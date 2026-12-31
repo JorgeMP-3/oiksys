@@ -127,6 +127,8 @@ export const CAPABILITIES = {
   "bff.clientes": { version: "1", path: "/api/bff/v1/clientes", query: [], permissions: ["anuncios:leer"], contract: "oiksys.bff-clientes.v1", kind: "read", published: true },
   "bff.my-tools": { version: "1", path: "/api/bff/v1/my-tools", query: [], permissions: [], contract: "oiksys.bff-my-tools.v1", kind: "read", published: true },
   "bff.my-permissions": { version: "1", path: "/api/bff/v1/my-permissions", query: [], permissions: [], contract: "oiksys.bff-my-permissions.v1", kind: "read", published: true },
+  "bff.my-name": { version: "1", path: "/api/bff/v1/my-name", query: [], permissions: [], contract: "oiksys.bff-my-name.v1", kind: "read", published: true },
+  "bff.my-team": { version: "1", path: "/api/bff/v1/my-team", query: [], permissions: [], contract: "oiksys.bff-my-team.v1", kind: "read", published: true },
   "bff.my-clients": { version: "1", path: "/api/bff/v1/my-clients", query: [], permissions: [], contract: "oiksys.bff-my-clients.v1", kind: "read", published: true },
   "bff.my-pieces": { version: "1", path: "/api/bff/v1/my-pieces", query: ["cursor_pending","cursor_to_review"], permissions: [], contract: "oiksys.bff-my-pieces.v1", kind: "read", published: true },
 } as const;
@@ -143,6 +145,8 @@ export interface CapabilityParams {
   "bff.clientes": Record<string, never>;
   "bff.my-tools": Record<string, never>;
   "bff.my-permissions": Record<string, never>;
+  "bff.my-name": Record<string, never>;
+  "bff.my-team": Record<string, never>;
   "bff.my-clients": Record<string, never>;
   "bff.my-pieces": { cursor_pending?: string; cursor_to_review?: string };
 }
@@ -192,6 +196,19 @@ export interface CapabilityAnswers {
     }>;
     label?: string;
     action_labels?: Record<string, string>;
+  }[];
+};
+  "bff.my-name": {
+  schema_version: "oiksys.bff-my-name.v1";
+  id: string;
+  /** null when there is none that can be shown */
+  name: string | null;
+};
+  "bff.my-team": {
+  schema_version: "oiksys.bff-my-team.v1";
+  people: {
+    id: string;
+    name: string;
   }[];
 };
   "bff.my-clients": {

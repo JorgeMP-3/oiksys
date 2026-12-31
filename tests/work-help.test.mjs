@@ -51,7 +51,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-done", { hasText: "Lo recibe quien administra" }).waitFor();
       assert.deepEqual(writes, ["/api/issues/create"]);
       await page.waitForURL((url) => url.searchParams.get("ver") === "problemas");
-      await row(page, "Falta el botón de exportar en Resultados").locator(".ok-row-main").click();
+      await row(page, "Falta el botón de exportar en CRM").locator(".ok-row-main").click();
       await page.locator(".ok-panel", { hasText: "Resuelto" }).getByText("no hay forma de descargar la tabla").waitFor();
     });
 
@@ -166,8 +166,13 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await field.inputValue(), "Otro");
     });
 
-    open("the first day and what has changed are told in a few lines that lead to the whole guide", "/next/guias/", async ({ page, origin }) => {
-      for (const [name, address, title] of [["Tu primer día", "/next/guias/primer-dia/", "Tu primer día"], ["La interfaz nueva", "/next/guias/interfaz/", "La interfaz nueva"]]) {
+    open("the first day is told in a few lines that lead to the whole guide, and the address of an answer that is gone opens the one in its place", "/next/guias/", async ({ page, origin }) => {
+      for (const gone of ["interfaz", "cliente"]) {
+        await page.goto(`${origin}/next/guias/?abrir=${gone}`);
+        await page.locator(".ok-panel-title", { hasText: "Qué hay en cada sitio" }).waitFor();
+        assert.equal(await page.getByText("Esa guía ya no está").count(), 0);
+      }
+      for (const [name, address, title] of [["Tu primer día", "/next/guias/primer-dia/", "Tu primer día"]]) {
         await page.goto(origin + "/next/guias/");
         await row(page, name).locator(".ok-row-main").click();
         await page.locator(".ok-panel").getByRole("link", { name: "Guía completa" }).click();
@@ -341,7 +346,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       const field = page.getByLabel("Qué ha pasado"), titles = () => page.evaluate(() => /Falta el botón de exportar|El tablero no guarda/.test(document.title + document.body.textContent));
       const away = () => page.evaluate(() => { const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); Date.now = () => now() + 61_000; set(false); Date.now = now; });
       await go("/next/guias/?ver=problemas");
-      await list(page).getByText("Falta el botón de exportar en Resultados").waitFor();
+      await list(page).getByText("Falta el botón de exportar en CRM").waitFor();
       assert.equal(await titles(), true);
       await page.locator("[data-ok-action]").click();
       await field.fill("No guarda los cambios");
@@ -353,7 +358,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       for (const path of ["me", "issues", "issue"]) change("/api/issues/" + path, null);
       await page.getByRole("button", { name: "Enviar" }).click();
       await page.locator(".ok-done", { hasText: "No guarda los cambios" }).waitFor();
-      await list(page).getByText("Falta el botón de exportar en Resultados").waitFor();
+      await list(page).getByText("Falta el botón de exportar en CRM").waitFor();
     });
 
     open("one whose answer was lost is said to have arrived when they send it corrected, and it can be seen", "admin", async ({ page, go }) => {
@@ -602,7 +607,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await panel(page).getByText("El vídeo no se ha podido cargar.").waitFor();
       assert.ok(await panel(page).getByRole("button", { name: "Reintentar" }).isVisible());
       await panel(page).getByRole("link", { name: "Dónde está ahora cada cosa" }).click();
-      await panel(page).getByRole("heading", { name: "La interfaz nueva" }).waitFor();
+      await panel(page).getByRole("heading", { name: "Qué hay en cada sitio" }).waitFor();
     });
 
     open("the address of the news opens them, and says so when there are none", "ok", async ({ page, go }) => {

@@ -5,6 +5,10 @@ import { quoted } from "./agent-reads.js";
 import { programName } from "./agents-model.js";
 
 const r = A.record;
+function settingName(key, config) {
+  const setting = config?.settings?.find(one => one.key === key);
+  return setting?.group === "agent_programs" ? A.agentProgram(setting.label) : A.settingNames[key]?.[0] ?? setting?.label ?? key;
+}
 const plainValue = (value, roleName) => (value === true ? A.yes.toLowerCase() : value === false ? A.no.toLowerCase() : Array.isArray(value) ? A.list(value.map(roleName)) || r.noRoles : value == null ? r.nothing : String(value));
 /**
  * @param {object} entry  a change, as GET /api/admin/audit gives it
@@ -19,7 +23,7 @@ export function sentenceOf(entry, { config, access, permits, who, roleName, scop
   if (entry.action?.startsWith("email_cleared_")) return r.emailCleared(target);
   if (entry.kind === "rol") return entry.before ? r.role(actor, target, roleName(entry.before), roleName(entry.after)) : r.firstRole(actor, target, roleName(entry.after));
   const level = (id) => (A.levels[id] ?? id ?? A.levels.none).toLowerCase();
-  if (entry.kind === "ajuste") return r.setting(actor, A.settingNames[entry.key]?.[0] ?? config?.settings?.find((one) => one.key === entry.key)?.label ?? entry.key, plainValue(entry.before, roleName), plainValue(entry.after, roleName));
+  if (entry.kind === "ajuste") return r.setting(actor, settingName(entry.key, config), plainValue(entry.before, roleName), plainValue(entry.after, roleName));
   if (entry.kind === "acceso") return r.level(actor, roleName(entry.role), access?.sections?.find((one) => one.id === entry.section)?.label ?? entry.section, level(entry.before), level(entry.after));
   if (entry.kind === "membresia") return r.type(actor, target, r.types[entry.before], r.types[entry.after] ?? entry.after);
   if (entry.action === "client_renamed" && entry.before && entry.after) return r.renamed(actor, r.clientVerbs.client_renamed, entry.before, entry.after);
@@ -33,9 +37,4 @@ export function sentenceOf(entry, { config, access, permits, who, roleName, scop
   }
   if (entry.action === "problem_deleted" && entry.actor?.id && entry.actor.id === entry.target?.id) return `${actor} ${r.verbs.problem_deleted}`;
   return r.verbs[entry.action] ? `${actor} ${r.verbs[entry.action]} ${target}` : r.other(actor, entry.action, entry.target ? target : "");
-}
-/** What an agent read of a client in a day, with whose it is. The name of the agent is not in the sentence: it could be another one. */
-export function readSentence({ person, client, known, questions }) {
-  const k = r.reads, did = !questions ? k.known(client.name, known) : !known ? k.asked(client.name, questions) : k.both(client.name, known, questions);
-  return `${k.whose(person?.name)} ${did}`;
 }

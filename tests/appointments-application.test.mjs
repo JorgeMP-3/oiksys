@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { appointments } from "../deploy/appointments/server/application.mjs";
-import { addDays, book, localDay, Refused } from "../deploy/appointments/server/book.mjs";
+import { addDays, book, FOUND, localDay, Refused } from "../deploy/appointments/server/book.mjs";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { tempDir } from "../test-support/tmp.mjs";
 import { execFileSync } from "node:child_process";
@@ -40,9 +40,61 @@ test("an appointment is written once, is seen only with its client and leaves In
 
   const week = app.list({ from: TODAY, reads: new Set(["cl_a"]), can: { edit: none, arrive: all }, person: bea });
   assert.deepEqual(week.items.map((one) => [one.id, one.can]), [[id(1), ["llegada"]], [id(3), []]]);
+  // Its page draws the hours of a day: which one it is there, and who noted each one, as in Inicio.
+  assert.match(week.now, /^\d\d:\d\d$/);
+  assert.deepEqual(week.items.map(({ by }) => by), [ana, ana]);
   app.cancel({ id: id(3), revision: 0 });
   assert.equal(app.find(id(3)), null);
   assert.throws(() => app.cancel({ id: id(3), revision: 0 }), refused(404));
+});
+
+const word = (text, ...clients) => ({ word: text, clients: new Set(clients) });
+test("the search finds an appointment of any day by what it is for, its hour or its client, first what is to come, and only of the clients of now", () => {
+  const app = visits(), at = (n, days, client, reason, time = "09:15") => app.make({ id: id(n), client, date: addDays(TODAY, days), time, reason }, ana);
+  at(1, -20, "cl_a", "Clase de violín"); at(2, 30, "cl_a", "Clase de violín"); at(3, 0, "cl_b", "Audición", "17:00"); at(4, -2, "cl_b", "Clase de canto");
+  app.arrive({ id: id(3), revision: 0, done: true }, ana);
+  const found = (reads, ...words) => app.found({ reads, words }).found.map((one) => one.id);
+  assert.deepEqual(app.found({ reads: all, words: [word("violin")] }), { schema_version: "oiksys-work.v1", more: false, found: [
+    { id: id(2), title: "09:15 · Clase de violín", due: "2027-01-27", time: "09:15", person: { id: ana }, client: { id: "cl_a" } },
+    { id: id(1), title: "09:15 · Clase de violín", due: "2026-12-08", time: "09:15", person: { id: ana }, client: { id: "cl_a" }, state: "Sin marcar si vino", done: true }] });
+  assert.deepEqual([found(all, word("cita")), found(all, word("17:00")), found(all, word("clase"), word("sol", "cl_b")), found(all, word("clase"), word("sol"))], [[id(3), id(2), id(4), id(1)], [id(3)], [id(4)], []]);
+  assert.deepEqual(app.found({ reads: all, words: [word("audicion")] }).found[0].state, "Vino");
+  // Of a client they do not see, nothing: neither by its words nor by naming the client.
+  assert.deepEqual([found(new Set(["cl_a"]), word("canto")), found(new Set(["cl_a"]), word("x", "cl_b")), found(none, word("clase"))], [[], [], []]);
+  for (let n = 10; n < 10 + FOUND; n++) at(n, n, "cl_a", "Clase de violín");
+  const many = app.found({ reads: all, words: [word("violin")] });
+  assert.deepEqual([many.found.length, many.more, many.found[0].id], [FOUND, true, id(10)]);
+});
+
+test("the approved move and its receipt survive together or neither does, even across a restart", async t => {
+  const file = join(await tempDir(t, "appointments-"), "book.db");
+  let db = new DatabaseSync(file), clock = new Date(2026, 11, 28, 8);
+  const options = { retention: 30, day: () => localDay(clock), now: () => clock.getTime() };
+  let app = book(db, options);
+  const visit = { id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" };
+  app.make(visit, ana);
+  const seal = app.prepareMove({ client: "cl_a", date: TODAY, time: "11:00" });
+  const move = () => app.approvedMove(id(2), bea, "cl_a", seal);
+  db.exec("CREATE TEMP TRIGGER cut BEFORE INSERT ON approved_moves BEGIN SELECT RAISE(ABORT, 'cut'); END");
+  assert.throws(move, /cut/);
+  db.close();
+  db = new DatabaseSync(file);
+  app = book(db, options);
+  assert.deepEqual([app.find(visit.id).revision, app.moved(id(2), bea)], [0, false]);
+  move();
+  db.close();
+  db = new DatabaseSync(file);
+  app = book(db, options);
+  move();
+  assert.deepEqual([app.find(visit.id).revision, app.moved(id(2), bea), app.moved(id(2), ana)], [1, true, false]);
+  app.cancel({ id: visit.id, revision: 1 });
+  move();
+  assert.equal(app.find(visit.id), null);
+  assert.equal(app.moved(id(2), bea), true);
+  clock = new Date(2027, 0, 29);
+  app.forget();
+  assert.equal(app.moved(id(2), bea), false);
+  db.close();
 });
 
 test("an appointment that was cancelled does not come back when somebody asks for it again", () => {
@@ -133,6 +185,16 @@ test("whoever opens the page with a pass that ran out on its way goes for anothe
   assert.deepEqual([await ask("/api/citas/v1/lista", late), await ask("/api/citas/v1/lista", late, written), await ask(item, late, { method: "POST" }), app.find(id(1))], [[401, null], [401, null], [401, null], null]);
 });
 
+test("the address of the search only reads, takes words and clients, and refuses what is not that", async (t) => {
+  const portal = await listen(t, (req, res) => res.end(JSON.stringify(answers[req.url.split("?")[0]]))), app = visits();
+  const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" }));
+  app.make({ id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" }, ana); app.make({ id: id(2), client: "cl_b", date: TODAY, time: "09:15", reason: "Clase" }, ana);
+  const ask = async (query, more) => { const got = await fetch(own + "/api/citas/v1/buscar" + query, { headers: { "x-oiksys-identity": passOf(0) }, ...more }), body = await got.json(); return [got.status, body.found?.map((one) => one.id) ?? body.error.code]; };
+  assert.deepEqual([await ask("?word=CLASE"), await ask("?word=sol+cl_a+cl_b"), await ask("?word=nada")], [[200, [id(1)]], [200, [id(1)]], [200, []]]);
+  for (const wrong of ["", "?word=", "?word=+cl_a", "?word=" + "a".repeat(101), "?" + "word=a&".repeat(51), "?word=a" + Array.from({ length: 101 }, (_, i) => "+cl_" + i).join("")]) assert.deepEqual(await ask(wrong), [422, "invalid_request"], wrong.slice(0, 20));
+  assert.deepEqual([await ask("?word=clase", { method: "POST", body: "{}" }), await ask("?word=clase", { headers: {} })], [[405, "method_not_allowed"], [401, "authentication_required"]]);
+});
+
 test("nothing is written of a client that is archived while the request arrives", async (t) => {
   // `comprobar` goes on saying yes to it, and the list no longer has it.
   let clients = ["cl_a"];
@@ -179,7 +241,7 @@ test("the portal takes the package as it is, and offers it in Inicio and beside 
   const out = execFileSync(process.execPath, ["--input-type=module", "-e", `import { ROUTES, INSTALLED } from "./src/modules.mjs"; console.log(JSON.stringify([ROUTES, INSTALLED.get("appointments").manifest.interfaz]))`],
     { cwd: new URL("..", import.meta.url), encoding: "utf8", env: { ...process.env, OIKSYS_INSTALLATION_DIR: dir } });
   assert.deepEqual(JSON.parse(out.trim().split("\n").at(-1)), [[{ id: "appointments", path: "citas", page: true, health: "/api/citas/salud", protected: "/api/citas/v1/lista", timeout: 5 }],
-    { menu: true, inicio: "/api/citas/v1/inicio", cliente: "/api/citas/v1/cliente" }]);
+    { menu: true, inicio: "/api/citas/v1/inicio", cliente: "/api/citas/v1/cliente", busqueda: ["leer"] }]);
 });
 
 test("Inicio writes the names that an application does not know, only of the clients this person sees, and asks for them only then", async () => {

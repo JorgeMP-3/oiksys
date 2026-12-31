@@ -141,6 +141,19 @@ handle_errors 502 503 504 {
 }
 ```
 
+## While OikSys is being updated
+
+The proxy answers in place of whatever is stopped, [until all of it is open](../install.md#update-and-return):
+
+| Who asks | What they get |
+|---|---|
+| A browser that opens a page: `GET` or `HEAD` outside `/api/` with `Accept: text/html` | `503` with a page of its own, which asks `/_updating` every three seconds and opens the address again once, at the end |
+| Any other request, and all of the door for agents | `503` with `Retry-After: 30` and no body. It was not passed on to anybody |
+| A write that was on its way when it closed | `502` without a body or `Retry-After`. **Nobody knows whether it was saved,** as after any answer of 500 or more without a code |
+
+`GET /_updating` answers `503` while it lasts and `204` when it is over, in the portal and in the sign-in, without a session. An
+application needs nothing for this. *Proved:* (T) every row, with the real proxy.
+
 ## «Sin acceso»
 
 A person who opens the page of a module without permission is taken to `/_shell/sin-acceso/<module>/`, with a 302, and

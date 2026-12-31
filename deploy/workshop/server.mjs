@@ -18,7 +18,7 @@ import { workshopAdmin } from "../example/admin-data.mjs";
 import { attachToolFixtures, toolManifest, publishTool, OWNER, ANA, BEA, GUEST } from "../../test-support/tools.mjs";
 
 const issuer = INSTALLATION.loginIssuer;
-const people = {
+const regulars = {
   dueno: { id: OWNER, name: "Lucía Roble", membership: "team" },
   empleado: { id: ANA, name: "Mateo Lino", membership: "team" },
   invitado: { id: GUEST, name: "Clara Prado", membership: "client" },
@@ -26,7 +26,7 @@ const people = {
 };
 
 /** `justInstalled`: the installer's roles and first owner, with no client or tool yet. */
-async function directory(db, justInstalled) {
+async function directory(db, justInstalled, people) {
   const identities = new IdentityMap({ db });
   for (const [subject, { id, name, membership }] of Object.entries(people)) {
     if (id === OWNER && justInstalled) await installOwner(db, issuer, subject, id);
@@ -35,10 +35,11 @@ async function directory(db, justInstalled) {
       await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',0)", [id]);
       await identities.bind(db, issuer, subject, id, OWNER);
     }
-    await db.run("INSERT INTO identities VALUES ($1,$2,true)", [id, name]);
+    await db.run("INSERT INTO identities VALUES ($1,$2,$3)", [id, name, Object.hasOwn(regulars, subject)]);
     if (membership && id !== OWNER) await db.run("INSERT INTO local_membership VALUES ($1,$2)", [id, membership]);
+    if (membership === "team" && id !== OWNER)
+      await db.run("INSERT INTO role_assignments VALUES ($1, $2, $3, 0)", [id, justInstalled ? "member" : "carpentry", OWNER]);
   }
-  await db.run("INSERT INTO role_assignments VALUES ($1, $2, $3, 0)", [ANA, justInstalled ? "member" : "carpentry", OWNER]);
   if (justInstalled) return;
   const clients = new ClientRegistry(db);
   const first = await clients.create(OWNER, { name: "Librería Papel de Río" }, async () => true);
@@ -54,13 +55,13 @@ async function publishCuts(root) {
   const file = name => readFile(new URL("./cut/" + name, import.meta.url), "utf8");
   await publishTool(root, toolManifest("cortes", {
     titulo: "Lista de cortes", descripcion: "Calcula los metros de listón que necesitas.",
-    dueno: { nombre: people.dueno.name, correo: "taller@veta.example" }, capacidades: [], permisos: [],
+    dueno: { nombre: regulars.dueno.name, correo: "taller@veta.example" }, capacidades: [], permisos: [],
   }), { "index.html": await file("index.html"), "assets/app-AbCd1234.js": await file("app.js"),
     "assets/cuts-CmMe1234.css": await file("style.css") });
 }
 
 /** `config`: more settings of the portal. `fetchImpl`: what the portal asks to others. `serve`: what answers before it, for what lives beside it, as the gateway does with an application. */
-export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null, justInstalled = false, config = {}, serve = null,
+export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null, justInstalled = false, config = {}, serve = null, team = {}, now = Date.now,
   fetchImpl = async () => { throw new Error("Unexpected external request"); } } = {}) {
   if (SERVICES.plane) throw new Error("Run pnpm start:workshop with the workshop installation");
   const closers = [], t = { after: fn => closers.push(fn) };
@@ -69,13 +70,14 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
   const db = await testDb(t);
   attachToolFixtures(t, dir, db);
   if (!justInstalled) await publishCuts(dir);
-  await directory(db, justInstalled);
+  const people = { ...regulars, ...Object.fromEntries(Object.entries(team).map(([subject, person]) => [subject, { ...person, membership: "team" }])) };
+  await directory(db, justInstalled, people);
   const server = createBffServer({
     key: randomBytes(32), dist, ownerIds: [OWNER], matrix: MATRIX, membershipMode: "1", clientsPanel: "1",
     // The local directory accepts an invitation, without delivering mail to the example address.
     accountsGateway: { send: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
     search: true, views: true, ...(justInstalled ? {} : { tools: { dir } }), oidc: { signIn: true, client: { issuer } }, ...config,
-  }, { db, fetchImpl });
+  }, { db, fetchImpl, now });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
   await once(server, "listening");

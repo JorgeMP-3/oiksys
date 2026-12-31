@@ -6,7 +6,7 @@ import { about, activeIn, byClient, isAbsent, listsOf, unclear } from "./home-mo
 import { refsOf } from "./client-id.js";
 import { changeProblem, onTheWay, TOGETHER } from "./work-actions.js";
 
-const REGISTRY = "/api/admin/client-registry";
+const REGISTRY = "/api/admin/client-registry", TASKS = "app:plane-tasks", UNCONNECTED = ["aviso.nombrar", "aviso.conectar"];
 
 /**
  * @param {object} o
@@ -36,7 +36,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   const query = (changes) => {
     const params = new URLSearchParams(address.search());
     // A link to another client, or a copy of the client's address, leaves the match behind.
-    if ("cliente" in changes) for (const name of ["texto", "version", "desde", "hasta", "corregir"]) params.delete(name);
+    if ("cliente" in changes) for (const name of ["texto", "version", "desde", "hasta", "corregir", "propuestas"]) params.delete(name);
     for (const [name, value] of Object.entries(changes)) value ? params.set(name, value) : params.delete(name);
     const text = params.toString();
     return text ? "?" + text : "";
@@ -190,7 +190,7 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     const key = keyOf(one, id), run = (runs.get(key) ?? 0) + 1;
     runs.set(key, run);
     if (!answers.has(key) || answers.get(key).kind === "down") { answers.set(key, { kind: "loading" }); set({}); }
-    const answer = await block.read(one, state.period).catch((error) => ({ kind: blockFailure(error, block) }));
+    const answer = await block.read(one, state.period).catch((error) => ({ kind: blockFailure(error, block), refused: [403, 404].includes(error?.status) }));
     if (runs.get(key) !== run) return;
     answers.set(key, answer);
     set({});
@@ -342,10 +342,13 @@ export function createClients({ reads, blocks, send, address, manages = false, f
 
   // A source that has not answered, or that says that a part of it is missing.
   const unsure = (id) => state.work[id].kind === "down" || Boolean(state.work[id].short?.length);
+  // The row in which Tareas says that this person has not connected Plane (oiksys-plane-tasks-v1.md). Nothing failed.
+  const unconnected = () => (state.work[TASKS] && !unsure(TASKS) && state.work[TASKS].rows.find(({ id }) => UNCONNECTED.includes(id))) || null;
   return {
     start: track(start), fresh, open, choosePeriod, filter, ask, again: seeNow, save: track(save), client, recover: track(recover),
     archived: track(async (on) => (on ? readArchived() : set({ archived: null }))),
-    type: (name) => say({ name, problem: null }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), tell: (action, title, of = client()?.id) => set({ done: { of, action, title } }),
+    type: (name) => say({ name, problem: null }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), /** `past`: how it is said, when it is an application that says it. */
+    tell: (action, title, of = client()?.id, past = null) => set({ done: { of, action, title, ...(past ? { past } : {}) } }),
     undo: track(undo),
     state: () => state, shown: () => matching(state.list.clients, state.filter),
     answer: (id) => { const one = client(); return one ? answers.get(keyOf(one, id)) ?? null : null; },
@@ -355,6 +358,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     retry: (id) => readBlock(client(), id), readFigures: () => readBeside(["figures"]),
     /** What Inicio has for this person about a client, in its order. */
     workOf: (id) => (state.together ? beside.get(id) ?? [] : []),
+    /** The same, each one with its whole row: what the page of the client draws of it. */
+    rowsOf: (id) => { const rows = new Map(Object.values(state.work).flatMap((source) => source.rows).map((row) => [row.key, row])); return (state.together ? beside.get(id) ?? [] : []).filter(({ key }) => rows.has(key)).map((one) => ({ ...one, row: rows.get(one.key) })); },
     /** Whether something waits that is of this client or of another one with the same name: the source says only the name. */
     workUnclear: ({ name }) => state.together && same.has(name),
     /** The end of the reference of a client, when another one has the same name. */
@@ -364,7 +369,9 @@ export function createClients({ reads, blocks, send, address, manages = false, f
     /** Which parts, by the name each one has in `missingNames` (es-work.js). */
     workLacks: () => [...new Set(WORK.filter(unsure).flatMap((id) => (state.work[id].kind === "down" ? [id] : state.work[id].short)))],
     /** Which parts will not come of this client, however many times they are asked for. In the list nothing is said of it. */
-    workUnseen: (id) => WORK.filter((one) => !unsure(one) && state.work[one].lacking?.includes(id)),
+    workUnseen: (id) => WORK.filter((one) => !unsure(one) && !(one === TASKS && unconnected()) && state.work[one].lacking?.includes(id)),
+    /** Why there are no tasks of this client, when it is only that their account is not connected: it is said as what it is. */
+    workUnconnected: (id) => (state.work[TASKS]?.lacking?.includes(id) ? unconnected() : null),
     /** Something of what waits has been done in the page of the client: those sources are read again. */
     ended: (...ids) => readBeside(ids.filter((id) => WORK.includes(id))),
     /** Reads again what could not be read. What was read of it stays meanwhile. */

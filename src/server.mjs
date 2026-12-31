@@ -21,6 +21,7 @@ import { aroundModule, writeFrame } from "./frame-person.mjs";
 import { personMenu, preferences } from "./person-menu.mjs";
 import { FRAME_ROOT, frameRoute, usualLocation } from "./frame-entry.mjs";
 import { RoleStore, UUID } from "./roles.mjs";
+import { preparePrograms } from "./agent-programs.mjs";
 import { SettingsStore } from "./admin-settings.mjs";
 import { CompanyError, companyService, roleMenus } from "./company.mjs";
 import { Invitations, InvitationError } from "./invitations.mjs";
@@ -49,19 +50,25 @@ import { ViewsStore, forgetPerson } from "./views.mjs";
 import { PermissionsStore, authenticatedService, createPermissionsService } from "./permissions.mjs";
 import { availableCapabilities, packagedCatalogue, readCatalogue } from "./capabilities.mjs";
 import { myPermissions } from "./my-permissions.mjs";
+import { myName, myTeam } from "./my-team.mjs";
 import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
+import { AgentSearch } from "./agent-search.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from "./agents.mjs";
-import { TaskProposals, createProposalService, handleProposal, proposalRoute, proposalsFor } from "./task-proposals.mjs";
+import { Proposals, createListService, handleList, listRoute } from "./proposals.mjs";
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { CARD_BODY, ClientCards, cardRoute, handleCard } from "./client-card.mjs";
-import { PHOTO_BODY, handlePhoto, photoRoute } from "./photos.mjs";
+import { PHOTO_BODY, handlePhoto, photoRoute, photosOf } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
+import { WorkNotices } from "./work-notices.mjs";
+import { posterSource } from "./poster-notices.mjs";
+import { telegramNotices } from "./telegram-notices.mjs";
 import { AgentReads, agentReadsRoute, handleAgentReads } from "./agent-reads.mjs";
 import { AgentRequests, createRequestsService } from "./requests-agent.mjs";
+import { ProposedTexts, createProposedTextsService, handleProposedTexts, proposedTextsRoute } from "./proposed-texts.mjs";
 import { problemError, problemStore } from "./problems.mjs";
 import { API as PROBLEMS, LIMITS as PROBLEM_LIMITS } from "../public/_frame/v1/problems-model.js";
 import { administrators } from "./administrators.mjs";
@@ -78,7 +85,7 @@ import { PEOPLE, inventedAnswer, inventedBox, inventedPerson, inventedRoute, una
 import HANDED from "../public/_frame/v1/es-handed-in.js";
 import { HandedIn, TURN, accessOf, handedInRoute, handleHandedIn, trialAddress } from "./handed-in.mjs";
 import { PAGE as CONNECTION_PAGE, ToolConnection, connectionReturn, connectionRoute, handleConnection, pageAt } from "./tool-connection.mjs";
-import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, toolCsp, toolPageCsp, toolPage, toolInFrame, trialNotice, mayUse } from "./tools.mjs";
+import { FILE_CSP, NO_LOOKUPS, OPEN_FONT, PAPER, PublishedTools, readBoxCatalogue, boxConfig, withGuard, admissibleDocument, paperCsp, paperPage, toolCsp, toolPageCsp, toolPage, toolInFrame, trialNotice, mayUse } from "./tools.mjs";
 import { INSTALLATION, SERVICES, TIME_ZONE, builtNoun } from "./installation.mjs";
 import { TeamActions } from "./team-actions.mjs";
 
@@ -205,7 +212,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const membership = new Membership(db, SERVICES.plane ? config.membershipMode ?? '0' : '1', undefined, config.ownerIds);
   const store = new SessionStore({ db, key: config.key, now });
   const personalTokens = createPersonalTokens(db, now);
-  const settings = new SettingsStore(db, matrix, now, noun);
+  const settings = new SettingsStore(db, matrix, now, noun, Boolean(config.agents && config.search));
   const roles = new RoleStore(db, matrix, config.ownerIds, now, settings);
   roles.membership = membership;
   const sectionAccess = new AccessStore(db, matrix, roles, now);
@@ -225,22 +232,27 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // What the company knows of a client (oiksys.context.v1): the page and the agent of a person ask the same store.
   const context = new ContextStore(db, permissions, now), cards = new ClientCards(context);
   const requests = new RequestStore(db, permissions, context, permissions.editable, now);
+  const proposedTexts = new ProposedTexts(context, cards, requests);
   const agentReads = new AgentReads(context, TIME_ZONE);
   const problems = problemStore(db, now);
   const contextService = createContextService({ store: context, cards, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const requestsService = createRequestsService({ store: new AgentRequests(requests), services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
+  const proposedTextsService = createProposedTextsService({ store: proposedTexts, services: config.permissions?.services ?? null,
+    isProxy: config.identity?.isInternalRequest ?? null });
   const agents = config.agents ? new Agents({ db, permissions, address: config.agents.address, now, cuts: context.cuts,
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
   const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
-  const proposals = appReads && proposalsFor(appReads.reads).length ? new TaskProposals(appReads) : null;
-  const proposalService = createProposalService({ store: proposals, services: config.permissions?.services ?? null,
+  if (appReads && config.search) appReads.search = new AgentSearch(appReads, { now, adapters: () => searchAdapters({ permissions, context, tools: publishedTools, toolPermission }) });
+  // A list of changes of any program that declares them (oiksys.proposals.v1).
+  const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold }) : null;
+  const listService = createListService({ store: changes, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   // Finish the upgrades to membership, client lists and read consent before answering anyone.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open())
-    .then(() => appReads?.prepare()).then(() => true, () => false);
+    .then(() => preparePrograms(db, now)).then(() => appReads?.prepare()).then(() => true, () => false);
   const appReadService = createAppReadService({ store: appReads, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const planeIdentityService = createPlaneIdentityService({ db, services: config.permissions?.services ?? null,
@@ -317,6 +329,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   settings.mfa = roles.mfa = mfa;
   // With the sign-in closed (OIKSYS_OIDC_ENTRADA=0), the links are administered but nobody starts an own sign-in.
   const signInOpen = Boolean(identities) && config.oidc.signIn === true;
+  const notices = signInOpen && config.accountsGateway?.notices
+    ? new WorkNotices({ requests, sectionAccess, gateway: config.accountsGateway, issuer: config.oidc.client.issuer,
+      posters: posterSource(config.identity?.signer, fetchImpl), telegram: telegramNotices({ permissions, signer: config.identity?.signer, fetchImpl }) }) : null;
   let revoking = null;
   // Tokens that the AS already gave but could not be stored or queued (database down): they are retried here, first by
   // queueing them and, if the database is still down, by revoking them directly at the AS.
@@ -717,7 +732,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
     }),
     clientsPanel: config.clientsPanel ?? '0', panelClients: (...args) => permissions.identityClients(...args),
-    personalTokenActive: activeToken, appReads, proposals,
+    personalTokenActive: activeToken, appReads, changes,
     capabilities: async userId => {
       const manage = await roles.canManage(userId);
       return { manage_people: manage, see_clients: manage && await roles.setting("personas.incluir_clientes", false) === true };
@@ -803,10 +818,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const own = await preferences(
       () => publishedTools ? usableTools(user, { tokens: {} }, true) : [],
       () => useViews ? views.menuOrder(user) : undefined,
-      () => teamLinks(db));
+      () => teamLinks(db), undefined,
+      async () => (await photosOf(db, [user.id])).get(user.id) ?? null);
     return personMenu({ matrix, user, see: id => roles.canSee(user, id, levels), readable, applications,
       connected: plane_connected, workspace: config.workspace, search,
-      events: config.events, gallery: Boolean(publishedTools), proposals: Boolean(proposals), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
+      events: config.events, gallery: Boolean(publishedTools), changes: Boolean(changes), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
   }
   const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
     views: config.views, search: config.search });
@@ -830,7 +846,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // A restart can change the set of installed modules since the static build, and the company the menu of a role.
       const dynamicRoles = path === "/roles.json" && (CONFIGURED.length || company.live().id > 1);
       const data = dynamicRoles ? Buffer.from(publicRoles(matrix)) : asset?.data ?? await readFile(file);
-      if (session && extname(file) === ".html" && data.includes("<!--ok:menu-->")) {
+      if (session && extname(file) === ".html" && data.includes("<!--ok:data-->")) {
         if (data.includes("<!--ok:box-->")) return errorPage(req, res, 404); // half a page: the server fills it in
         if (session.tokens.provider === "sonda") return res.writeHead(403).end();
         const page = await pageOf(session);
@@ -896,6 +912,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length, ...(built ? { "cache-control": "private, no-store" } : {}) });
       return res.end(req.method === "HEAD" ? undefined : html);
     }
+    if (rest === `/${PAPER}`) return sheetOfPaper(req, res, name);
     // Its frame never needs to go to another file: going to one or another of many would be a way of saying something.
     if (!isDocument && /^i?frame$/.test(req.headers["sec-fetch-dest"] ?? "")) return notFound();
     const file = await publishedTools.file(name, rest.slice(1));
@@ -917,6 +934,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     }
     res.writeHead(200, { "content-type": file.type, "content-length": file.data.length });
     return res.end(req.method === "HEAD" ? undefined : file.data);
+  }
+  // The empty sheet that a page of that folder is printed on: ours, with none of the tool's files. For whoever may open the page.
+  function sheetOfPaper(req, res, name) {
+    for (const [header, value] of Object.entries({ "Content-Security-Policy": paperCsp(PUBLIC_ORIGIN, name), "X-Content-Type-Options": "nosniff", ...NO_LOOKUPS })) res.setHeader(header, value);
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(paperPage) });
+    return res.end(req.method === "HEAD" ? undefined : paperPage);
   }
   // /m/~<digest>/: a version that has been handed in, for whoever administers to open it before publishing it. The
   // same box and the same policies, with the permissions of whoever is looking, and no actions. Nothing leads here from
@@ -951,6 +974,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": html.length, "cache-control": "private, no-store" });
       return res.end(req.method === "HEAD" ? undefined : html);
     }
+    if (inside === `/${PAPER}`) return sheetOfPaper(req, res, `~${digest}`);
     const file = await handedIn.file(bundle, digest, inside.slice(1)), text = file && isDocument ? admissibleDocument(file.data) : null;
     if (!file || (isDocument && text === null)) return notFound();
     res.setHeader("Content-Security-Policy", isDocument ? toolCsp(PUBLIC_ORIGIN, `~${digest}`) : FILE_CSP);
@@ -997,9 +1021,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (req.url?.split("?")[0] === "/internal/client-registry/v1/clients") return internalRegistry(req, res);
     if (await permissionsService(req, res)) return;
     if (await appReadService(req, res)) return;
-    if (await proposalService(req, res)) return;
+    if (await listService(req, res)) return;
     if (await contextService(req, res)) return;
     if (await requestsService(req, res)) return;
+    if (await proposedTextsService(req, res)) return;
     if (await directoryService(req, res)) return;
     if (await jevService(req, res)) return;
     if (await outboxService(req, res)) return;
@@ -1388,6 +1413,22 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           }
           throw new OAuthError(405, 'method_not_allowed');
         }
+        if (path === "/api/bff/v1/work-notices") {
+          res.setHeader("Cache-Control", "private, no-store");
+          if (!notices) throw new OAuthError(404, "not_found");
+          if (identity.is_guest !== false || !(session.tokens.provider === OIDC || session.tokens.oidc)) throw new OAuthError(403, "forbidden");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (req.method === "GET") return json(res, 200, await notices.preference(identity.id));
+          if (req.method !== "PUT") throw new OAuthError(405, "method_not_allowed");
+          const input = await requestBody(req, 256);
+          // Where, only with them turned on and in a company that has Telegram.
+          const chooses = notices.telegram && input?.enabled === true && ["mail", "telegram"].includes(input.way);
+          if (typeof input?.enabled !== "boolean" || Object.keys(input).length !== (chooses ? 2 : 1)) throw new OAuthError(400, "invalid_request");
+          const saved = await notices.choose(identity.id, input.enabled, input.way, tx => currentPerson(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))));
+          if (!saved) throw new OAuthError(403, "forbidden");
+          return json(res, 200, saved);
+        }
         if (path === "/auth/session" && req.method === "GET") return json(res, 200, { authenticated: true, user: identity, workspace: { slug: config.workspace }, csrf_token: session.csrf, client_access: clientAccess,
           ...(!SERVICES.plane || !SERVICES.correo || !SERVICES.vault ? { installed: SERVICES } : {}),
           // A guest of a company without Plane is a client, or somebody whose account nobody has confirmed yet (null).
@@ -1407,6 +1448,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             herramientas: Boolean(publishedTools && !identity.is_guest),
             // Present only while they are on: the page asks for the person's tokens on this signal.
             ...(config.personalTokens && !identity.is_guest ? { personal_tokens: true } : {}),
+            ...(notices && !identity.is_guest && (session.tokens.provider === OIDC || session.tokens.oidc) ? { work_notices: true } : {}),
             ...(agents && identity.is_guest === false ? { agents: true } : {}) } });
         // The agents people have connected (oiksys.agent-connections.v1).
         if (agentsRoute(path)) {
@@ -1416,25 +1458,25 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
                 () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) }));
           } catch (error) { throw [400, 403, 404, 405, 503].includes(error.status) ? new OAuthError(error.status, error.code) : error; }
         }
-        if (proposalRoute(path)) {
+        if (listRoute(path)) {
           if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            const person = await ownId(session);
-            return json(res, 200, await handleProposal(proposals, { method: req.method, search: url.search, person,
-              body: () => requestBody(req, 1024), issue: row => identityHandler.issueForApproval(req, res, session, row) }));
+            return json(res, 200, await handleList(changes, { method: req.method, search: url.search, person: await ownId(session), body: () => requestBody(req, 16_384) }));
           } catch (error) {
             if (error instanceof ContextError) return json(res, error.status, { error: { code: error.code } });
             throw error;
           }
         }
-        if (contextRoute(path) || requestsRoute(path)) {
+        if (contextRoute(path) || requestsRoute(path) || proposedTextsRoute(path)) {
           if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : [handleContext, context];
-            return json(res, 200, await handle(store, { path, search: url.search, method: req.method, identity, body: () => requestBody(req),
-              authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) }));
+            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : [handleContext, context];
+            const result = await handle(store, { path, search: url.search, method: req.method, identity, personId: () => ownId(session), body: () => requestBody(req),
+              authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) });
+            if (store === requests && result.request && req.method === "GET") await notices?.opened(identity.id, result.request);
+            return json(res, 200, result);
           } catch (error) {
             if (error instanceof ContextError || (error instanceof OAuthError && [400, 413, 415].includes(error.status)))
               return json(res, error.status, { error: { code: error instanceof ContextError ? error.code : error.status === 400 ? "invalid_request" : error.code }, ...error.extra });
@@ -1546,6 +1588,22 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }
+        if (path === "/api/bff/v1/my-name") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, myName(identity));
+        }
+        if (path === "/api/bff/v1/my-team") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          let result;
+          try { result = await myTeam(permissions, membership, roles, identity); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
         if (path === "/api/bff/v1/my-permissions") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
@@ -1569,7 +1627,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (query.length < 2 || query.length > 100 || !selected.length || new Set(selected).size !== selected.length || selected.some(s => !SEARCH_SOURCES.includes(s))) throw new OAuthError(400, "invalid_request");
           const adapters = searchAdapters({permissions, context, tools: publishedTools, toolPermission}).filter(a => selected.includes(a.fuente));
           res.setHeader("Cache-Control", "private, no-store");
-          return json(res, 200, await search(adapters, {identity, session, query}));
+          return json(res, 200, await search(adapters, {identity, session, query}, undefined, () => permissions.mark(identity.id)));
         }
         if (path === "/api/capacidades/v1") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
@@ -1802,7 +1860,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             }
           };
           const afterChange = async (tx, userId, before, after) => {
-            if (before === 'team' && after === 'client') await forgetPerson(tx, [userId]);
+            if (before !== 'team' || after !== 'client') return;
+            const [user] = await tx.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1", [userId]);
+            await forgetPerson(tx, [userId, user?.plane_user_id]);
           };
           const result = await membership.change(identity, body?.user_id, body?.member_type, authorized, now, beforeChange, afterChange);
           return json(res, result.status, result.body);
@@ -1899,7 +1959,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
           const result = req.method === "GET" ? await settings.read(identity) : await settings.update(identity, await requestBody(req), authorized);
-          return json(res, result.status, result.body);
+          const team = handedIn ? { state: "on" } : config.toolsOff;
+          return json(res, result.status, req.method === "GET" && result.status === 200 && team ? { ...result.body, team_tools: team } : result.body);
         }
         // Notices of Eventos in Inicio: only the clients this person may read, checked now. Off, 404.
         if (path === "/api/inicio/avisos") {
@@ -2025,10 +2086,26 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (!publishedTools) throw new OAuthError(404, "not_found");
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
-          const body = JSON.stringify({ schema_version: "oiksys-herramientas.menu.v1", herramientas: await usableTools(identity, session) });
+          const allowed = await usableTools(identity, session, true);
+          const editable = new Set(handedIn && identity.is_guest === false && session.tokens.provider !== "sonda" && allowed.length
+            ? (await db.query("SELECT DISTINCT tool_id FROM tool_bundles WHERE tool_id = ANY($1) AND source_commit IS NOT NULL", [allowed.map(tool => tool.id)])).map(row => row.tool_id) : []);
+          const body = JSON.stringify({ schema_version: "oiksys-herramientas.menu.v1", herramientas: allowed.map(({ id, ...tool }) =>
+            editable.has(id) ? { ...tool, edicion: true } : tool) });
           res.setHeader("Content-Type", "application/json; charset=utf-8");
           if (conditionalEtag(req, res, body)) return;
           return res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(body);
+        }
+        const editTool = path.match(/^\/api\/herramientas\/v1\/([a-z][a-z0-9-]{1,30}[a-z0-9])\/edicion$/)?.[1];
+        if (editTool !== undefined) {
+          if (!handedIn || session.tokens.provider === "sonda") throw new OAuthError(404, "not_found");
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          const version = url.searchParams.get("version");
+          if (url.search && (url.searchParams.size !== 1 || !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(version))) throw new OAuthError(400, "invalid_request");
+          const plan = await handedIn.edit(editTool, identity, version, manifest => mayUse(identity, manifest, toolPermission));
+          if (!plan) throw new OAuthError(404, "not_found");
+          res.setHeader("Cache-Control", "private, no-store");
+          res.setHeader("Content-Disposition", `attachment; filename="${editTool}-${version ?? plan.published.version}.json"`);
+          return json(res, 200, plan);
         }
         // May whoever is looking use this tool now, and in which version? The relay asks before each read, so that
         // withdrawing the permission or publishing another version also cuts off a box already open. What they may not:
@@ -2096,6 +2173,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const usual = home ? FRAME_ROOT + url.search : frame || written !== clean ? null : usualLocation(written, url.search);
       if (usual) return res.writeHead(302, { location: usual, "cache-control": "no-store" }).end();
       const session = live && portalPage && await pageSession(req, res);
+      if (clean === "/pendiente/" && session) {
+        const location = notices && session.user.is_guest === false && (session.tokens.provider === OIDC || session.tokens.oidc)
+          ? await notices.destination(session.user.id) : FRAME_ROOT;
+        return res.writeHead(302, { location, "cache-control": "private, no-store" }).end();
+      }
       // The frame around a page of a module is asked by its script, which is told how it is and not sent anywhere.
       if (clean === MODULE_FRAME && (!session || session.user.is_guest)) return res.writeHead(session ? 403 : 401).end();
       if (!live || (portalPage && !session)) {
@@ -2167,12 +2249,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // The pruning of the notices of Eventos goes here, without looking at the flag: when it is off, what was received
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
-    proposals?.prune().catch(() => {});
+    notices?.drain().catch(() => {}); proposedTexts.prune().catch(() => {});
+    changes?.prune().catch(() => {}); changes?.follow().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
-  server.once("listening", () => { problems.prune().catch(() => {}); });
-  server.on("close", () => { clearTimer(timer); homeTimes.close(); company.close(); if (!injected) db.close().catch(() => {}); });
+  // What somebody had said yes to goes on when the portal opens again.
+  server.once("listening", () => { problems.prune().catch(() => {}); changes?.follow().catch(() => {}); });
+  server.on("close", () => { clearTimer(timer); homeTimes.close(); company.close();
+    Promise.resolve(changes?.close()).catch(() => {}).then(() => { if (!injected) db.close().catch(() => {}); }); });
   Object.defineProperty(server, "noun", { get: () => company.live().noun });
-  return Object.assign(server, { db, company, pageFor, membershipReady, sessionStore: store, roleStore: roles, permisosStore: permissions, flushRevocations });
+  return Object.assign(server, { db, company, pageFor, membershipReady, sessionStore: store, roleStore: roles, permisosStore: permissions, flushRevocations, notices });
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   process.umask(0o077);

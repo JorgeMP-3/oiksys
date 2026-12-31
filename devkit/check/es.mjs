@@ -81,6 +81,7 @@ export default {
   testCancelled: "las pruebas de acciones deben comprobar cancelada_por_persona",
   testStale: "las pruebas de acciones deben comprobar vista_previa_desactualizada",
   ownApiOnlyFull: (file) => `src/${file}: callOwnApi y useOwnApi solo están disponibles en un módulo completo`,
+  stops: (file, line, { said, code }) => `${file}:${line} ${said} ${code}`,
   unusedCapability: (id) => `el manifiesto pide ${id} y el código no lo lee: quítalo si no hace falta`,
 
   // The server of a full module
@@ -92,7 +93,7 @@ export default {
   skippedServerTests: "servidor: no se permiten pruebas omitidas",
   serverForbiddenCall: (file) => `server/${file}: no se permiten fetch, require ni import dinámico`,
   serverForbiddenImport: (file, name) => `server/${file}: importación no permitida ${name}`,
-  partialIsolation: "cobertura parcial: el aislamiento solo prueba GET y POST /notes con el cuerpo de la plantilla; revisa y prueba las demás rutas y cuerpos que usan clientes",
+  partialIsolation: "cobertura parcial: el aislamiento solo prueba GET y POST /notes, y GET /notes/all, con el cuerpo de la plantilla; revisa y prueba las demás rutas y cuerpos que usan clientes",
 
   // Nothing from another server
   otherServer: (file, line, what) => `${file}:${line} apunta a otro servidor (${what}): todo sale del build`,
@@ -161,6 +162,7 @@ export default {
   cannotVerifyGet: (status) => `no se pudo verificar GET /notes con una persona autorizada (${status})`,
   cannotVerifyPost: (status) => `no se pudo verificar POST /notes con una persona autorizada (${status})`,
   wrongNotes: "GET /notes no devuelve exactamente las notas del cliente o persona autorizada",
+  wrongAll: "GET /notes/all no devuelve exactamente las notas de los clientes que ve la persona",
   deniedWrote: "POST /notes denegado modificó el estado almacenado",
   otherClientVisible: (method, status) => `una persona puede leer o escribir datos de un cliente que no ve (${method} /notes: ${status} o respuesta con datos)`,
   isolationFailed: (message) => `no se pudo comprobar el aislamiento de clientes: ${message}`,

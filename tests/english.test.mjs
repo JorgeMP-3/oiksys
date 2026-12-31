@@ -56,7 +56,8 @@ const SERVED = new Set([
   "public/_frame/v1/inicio-model.js",
   "mcp/web/widgets/piezas.html", "mcp/web/widgets/resultados.html",
   "public/_shell/v1/marca.js", "devkit/simulator/shell/marca.js", "public/dinero.js", "public/inicio-anuncios.js",
-  ...["caja.css", "caja.js", "dialogo.js", "guarda.js", "rele.js"].map((name) => `public/herramientas/${name}`),
+  // And the copy of them that the kit serves at the same address (devkit/scripts/frame.mjs).
+  ...["caja.css", "caja.js", "dialogo.js", "guarda.js", "rele.js"].flatMap((name) => [`public/herramientas/${name}`, `devkit/frame/${name}`]),
 ]);
 // Not ours, or made by a program. `devkit/herramientas/` holds the tools of whoever uses the kit, and Git ignores it.
 const SKIPPED = /^devkit\/herramientas\/|(^|\/)(node_modules|dist|test-results|vendor|\.[^/]+)(\/|$)/;

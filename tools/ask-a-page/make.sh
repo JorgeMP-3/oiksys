@@ -2,21 +2,25 @@
 # Makes the place where a page asked of an agent is seen and tried: its folder, its container and its address. Again, it
 # brings them up to date and keeps what the pages have, CLAUDE.md, lo-que-hay.md and herramientas/.
 #
-#     tools/ask-a-page/make.sh            from the worktree whose kit you want
+#     tools/ask-a-page/make.sh            from the worktree whose kit you want. With two containers, the last one (beside.sh)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd -P); repo=$(cd "$here/../.." && pwd -P)
-folder=${ASK_FOLDER:-/home/dev/oiksys/notes/ask-a-page}; state=${ASK_STATE:-$folder-place}
-port=8475; inner=18475; base=oiksys-ask-a-page
+base=oiksys-ask-a-page
+box=$(incus list -c n -f csv | grep -E "^$base-[0-9]{8}$" | sort | tail -1 || true)
+[ -z "${ASK_NEW:-}" ] || box=
+# Where a container that is already there has its things. ASK_… gives it others.
+of() { [ -n "$box" ] && incus config device get "$box" "$1" "$2" 2> /dev/null | grep . || echo "$3"; }
+folder=${ASK_FOLDER:-$(of kit source /home/dev/oiksys/notes/ask-a-page)}; state=${ASK_STATE:-$(of place source "$folder-place")}
+port=${ASK_PORT:-$(of link connect 8475)}; port=${port##*:}; inner=${ASK_INNER:-$(of web listen 18475)}; inner=${inner##*:}
 # Only over Tailscale, at the name this machine has there.
 self() { tailscale status --json | node -p "const { DNSName, TailscaleIPs } = JSON.parse(require('fs').readFileSync(0)).Self; $1"; }
 address="https://$(self 'DNSName.replace(/\.$/, "")'):$port"
 say() { echo "· $*"; }
 
-box=$(incus list -c n -f csv | grep -E "^$base-[0-9]{8}$" | tail -1 || true)
 if [ -z "$box" ]; then
   say "a new container"
   (cd "$repo" && box new "$base" "Las páginas que Jorge pide a un agente: donde se ven y se prueban (puerto $port)")
-  box=$(incus list -c n -f csv | grep -E "^$base-[0-9]{8}$" | tail -1)
+  box=$(incus list -c n -f csv | grep -E "^$base-[0-9]{8}$" | sort | tail -1)
   box keep "$box"
 fi
 [ "$(incus list "^$box$" -c s -f csv)" = RUNNING ] || incus start "$box"
@@ -51,14 +55,23 @@ root sh -c 'ls /home/ubuntu/.cache/ms-playwright/chromium_headless_shell-* > /de
 
 say "what it shares with this machine"
 # The kit goes read only: what runs in there cannot change the commands or the instructions that the agent follows out here.
-device() { incus config device get "$box" "$1" type > /dev/null 2>&1 || incus config device add "$box" "$@" > /dev/null; }
+device() {
+  if [ "$(incus config device get "$box" "$1" "${3%%=*}" 2> /dev/null)" = "${3#*=}" ]; then return; fi
+  incus config device remove "$box" "$1" > /dev/null 2>&1 || true
+  incus config device add "$box" "$@" > /dev/null
+}
+# One that changes of folder: the outer one cannot leave while the inner ones are in it.
+if [ "$(of kit source "$folder")" != "$folder" ]; then
+  root systemctl stop ask-a-page ask-a-page-browser
+  for one in kit-pages kit-pictures kit; do incus config device remove "$box" $one > /dev/null; done
+fi
 device kit disk source="$folder" path=/srv/kit readonly=true shift=true
 device kit-pages disk source="$folder/herramientas" path=/srv/kit/herramientas shift=true
 device kit-pictures disk source="$folder/pictures" path=/srv/kit/pictures shift=true
 device place disk source="$state" path=/srv/place shift=true
-device web proxy listen=tcp:127.0.0.1:$inner connect=tcp:127.0.0.1:4393
+device web proxy listen=tcp:127.0.0.1:"$inner" connect=tcp:127.0.0.1:4393
 # So that try.sh opens the real address from inside: its certificate and the way in are tried too.
-device link proxy bind=instance listen=tcp:127.0.0.2:$port connect=tcp:"$(self 'TailscaleIPs[0]')":$port
+device link proxy listen=tcp:127.0.0.2:"$port" connect=tcp:"$(self 'TailscaleIPs[0]')":"$port" bind=instance
 as sh -c 'ln -sfn /srv/app/node_modules /srv/place/node_modules'
 
 say "the packages of the two kinds of page, for ./devkit crear without the network"

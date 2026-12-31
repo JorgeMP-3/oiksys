@@ -124,7 +124,7 @@ The codes of `identidad` do not change:
 It never gives an email address or the identifier of the sign-in. The page names the author of an entry of `identidad`
 without `actor` as whoever administers the server, and shows an `action` it does not know as it is.
 
-What the agents of the people read of a client is not here: it is [apart](oiksys-agent-reads-v1.md), in the same page.
+What the agents of the people did is not here: it is [apart](oiksys-agent-reads-v1.md), in the same page.
 
 
 ## Following a departure · `oiksys.departures.v1`
@@ -144,11 +144,13 @@ so the page reminds administrators to check these agents separately when they ex
 * GET returns `{schema_version, version, programs, departures, projects, confirmedProjects}`. Each departure has `event` (audit ID as text),
   `user_id`, `at` (Unix milliseconds) and its own `programs`. A program has `id`, `kind` (integrated, connected or link),
   a name or the installation's mail/password identifier and, for outside services, `url`, `manage` and an optional
-  `responsible` (defaults to Administration). When Plane is connected, `application: {id, name}` identifies the installed
-  Tareas application. The [team menu](oiksys-work-v1.md#who-controls-access) receives only the current custom links,
+  `responsible` (defaults to Administration). When Plane is connected, `application: {id, name, key}` identifies the installed
+  Tareas application and the page where each person keeps their key. The [team menu](oiksys-work-v1.md#who-controls-access) receives only the current custom links,
   projected to the name and public destination by ID. `checked` and `failed` are milliseconds of the last attempt and first
   consecutive failure. A successful closure has `finished: {id, name}` of the administrator. For automatic closure
   the page credits Plane. The list shows open work first and keeps closed rows in the person's detail.
+  An open Plane line has `due`: whether the page may look at it by itself now. It is true for whoever may take that person
+  out, when nobody has looked in the last five minutes, or in the last one if that look could not tell.
 * POST `{action:"save",version,name,url,manage,responsible,id?}` adds or edits one link. HTTPS only, no credentials,
   query or fragment. The installation's own links only allow changing the responsible person and the manual management
   address. `{action:"remove",version,id}` drops a custom link for future departures. Limits are 50 entries, 60 characters
@@ -156,8 +158,17 @@ so the page reminds administrators to check these agents separately when they ex
 * POST `{action:"done",event,program}` for a manual reminder, or `"check"` for Plane. Only a
   [conclusive negative](oiksys-way-out-v1.md#membership-checks) closes Plane automatically. The person who submitted it and the time remain recorded. A repeated close leaves the first untouched.
   Unknown or superseded work gets 409. Successful writes return `{saved:true}`, including a recorded inability to check.
-  Read again for the outcome. The page checks automatically on opening Administration, after a departure and on
-  returning from the outside program. The button retries one check. No background use of personal keys.
+  `why: "no_key"` is added when the reason is the key of whoever looks, and the page sends them to `application.key`.
+  Read again for the outcome. No background use of personal keys.
+* Only whoever may take that person out closes what is left of them. `done`, `check` and `confirm` follow the same rule as
+  `desactivar`: of an administrator, only an owner. Any other administrator reads the lines, gets 409 and has no button.
+* The page looks by itself only at the lines that are `due`, on opening Administration, after a departure and on returning
+  to it, and adds `auto: true`. Those looks share what was read of a place and leave the administrator half of their
+  minute in Plane. When that half is spent the answer is `{saved:false}`: nobody looked, nothing is written, the page
+  stops there and the line waits for another visit. The button, and coming back from the page of Plane where somebody is
+  taken out, look again whenever it was, without `auto`.
+* «Marcar hecho» is sent six seconds later, or on leaving the page, and until then «Deshacer» takes it back. The portal
+  receives nothing that was taken back. Once it is written there is no way back, as before.
 
 ### Confirming an inconclusive Plane check
 
@@ -168,20 +179,32 @@ A known active member, stale attempt or repeated confirmation gets 409. This rec
 The immutable receipt includes the administrator ID, name and time. It is never credited to Plane.
 The workspace program returns `finished: {id, name, at}`. The project moves from `projects` to `confirmedProjects`
 with the same receipt while that withdrawal is still current and visible. Later withdrawals never reuse a receipt.
-The upgrade reopens earlier automatic closures once, since they could have relied on an unmatched email.
+The upgrade rechecks earlier automatic closures, including those since step 55. They did not record whether the account ID was known. Manual confirmations are preserved.
 
 ## Taking one client away
 
 * POST `{action:"preview", person, client}` checks a current, manageable grant while the administrator edits a
   person's client list. The portal resolves the current project itself. The answer is `{member:true, manage}` with the
-  project members URL, `{member:false}` for confirmed absence, or `{member:null}` for an inconclusive read. No work is
+  project members URL, `{member:false}` for confirmed absence, or `{member:null}` for an inconclusive read. An administrator who does
+  not have that client in Tareas gets `{member:null, who}` without a request to Plane: `who` has the names of the
+  administrators who may look, and may be empty. With `auto: true` it may use a list of up to 20 seconds before. No work is
   saved by a preview. Neither a slow answer nor a failed check delays saving the permission.
 * GET includes `projects`, the pending [client withdrawals](oiksys-permisos-v1.md#taking-one-client-away).
-  Each has `id`, `person`, `client`, client `name`, project members URL `manage`, and nullable `checked` and `failed`
+  Each has `id`, `person`, `client`, client `name`, nullable project members URL `manage`, and nullable `checked` and `failed`
   in Unix milliseconds. POST `{action:"project",id}` checks only that recorded loss. It returns `{saved:true}` as
   for a workspace check. A complete negative read clears it. An inconclusive read keeps it with the first failure time.
-* Only an administrator who can read that client in Tareas sees or checks its project. No self-checks. The
-  administrator, person, grant, generation and link must still match after the read. A hidden or stale request gets 409.
-  Restoring access or leaving the company hides that work. A new withdrawal gets a fresh ID.
+* `project` and `confirm` need the client in Clientes and in Tareas, and whoever may take that person out, as above. An
+  open row also has `due`, false for anybody else. `auto`, `why` and `{saved:false}` mean the same as for a departure.
+* An administrator without the client in Tareas still sees that something is left: `manage`, `checked` and `failed` are null
+  and `who` has the names of the administrators who may look. Without the client in Clientes, `client` and `name` are null
+  too, and only whoever may take that person out sees the row: it says that a client is left and not which one. Neither of
+  them can check or confirm it, nor sees what was confirmed. No self-checks. Hidden or stale
+  requests get 409. The administrator, person, grant, generation and link must still match after a read.
+* The reminder belongs to the project recorded when the client was withdrawn. It is hidden while the person
+  is disabled or the client is archived and returns if the loss still applies. If the link changed or was removed,
+  `previous: true` marks the original project URL. The portal cannot check another account generation or a
+  detached project. The attempt stays inconclusive and can be confirmed by hand. Restoring the client clears
+  the reminder. A new withdrawal gets a fresh ID.
 
-Proved by `tests/departures.test.mjs` and `tests/project-departures.test.mjs` with an invented Plane.
+Proved by `tests/departures.test.mjs`, `tests/project-departures.test.mjs`, `tests/departures-follow.test.mjs` and
+`tests/departures-page.test.mjs` with an invented Plane.

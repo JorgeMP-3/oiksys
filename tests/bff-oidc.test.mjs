@@ -16,6 +16,7 @@ import { createBffServer } from "../src/server.mjs";
 import { OidcClient, challenge } from "../src/auth-oidc/client.mjs";
 import { IdentityMap } from "../src/auth-oidc/identity-map.mjs";
 import { PlaneLinkError } from "../src/plane-oidc-link.mjs";
+import { migrationsFrom } from "../test-support/migrations.mjs";
 import { testDb } from "../test-support/pg.mjs";
 import { IDENTITY_MODULES, createIdentitySigner } from "../src/identity/jwt.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -735,7 +736,7 @@ test("Webs keys and decisions survive the migration but no longer allow publicat
     const [, query] = /```sql\n([\s\S]*?)```/.exec(await readFile(new URL("../docs/install.md", import.meta.url), "utf8"));
     assert.deepEqual(await db.query(query), [{ web: "owner", made_by: "Propietaria", in_a_project: false },
       { web: "project", made_by: "Publica", in_a_project: true }, { web: "workspace", made_by: "Publica", in_a_project: false }]);
-    assert.deepEqual(await migrate(db), [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]);
+    assert.deepEqual(await migrate(db), await migrationsFrom(36));
     return db;
   } });
   await f.db.run("INSERT INTO webs_versions VALUES ('version','project','v1','{}','2026-01-01','aprobada',10,'digest')");
@@ -957,7 +958,7 @@ for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`halfway through a PO
 
 for (const down of ["network", "nexo"]) test("the first document keeps the connected sources during an outage: " + down, async t => {
   const f = await fixture(t, { identity: true, configExtra: { clientsPanel: "1" } });
-  await writeFile(join(f.config.dist, "next/index.html"), "<!--ok:menu--><!--ok:data-->");
+  await writeFile(join(f.config.dist, "next/index.html"), "<!--ok:pages--><!--ok:data-->");
   await f.map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   await f.db.run("INSERT INTO identities VALUES ($1, 'Persona', false)", [PLANE]);
   await f.db.run("INSERT INTO role_assignments VALUES ($1, 'paid', $2, 0)", [PLANE, OWNER]);
@@ -972,7 +973,7 @@ for (const down of ["network", "nexo"]) test("the first document keeps the conne
   assert.ok((await page()).notes.includes("connect_plane"));
   assert.equal((await f.connect(cookie)).status, 303);
   const up = await page();
-  assert.deepEqual(up.sources, ["tasks", "reception", "requests", "context", "unconfirmed", "signals", "notifications", "agents"]);
+  assert.deepEqual(up.sources, ["tasks", "reception", "requests", "proposed", "context", "unconfirmed", "signals", "notifications", "agents"]);
   f.planeAs.down = down;
   const unavailable = await page();
   assert.equal((await (await get("/auth/session")).json()).plane_connected, true);

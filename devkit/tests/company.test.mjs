@@ -41,6 +41,8 @@ let sim;
 before(async () => { sim = await start({ port: 0, silent: true, bar: true }); await sim.mount(version("First"), { version: "1" }); });
 after(async () => { await sim.close(); rmSync(root, { recursive: true, force: true }); });
 const get = (route, headers = {}) => fetch(sim.url + route, { headers, redirect: "manual" });
+const FRAME = { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" };
+const documentOf = async () => (await get("/m/a-page/index.html", FRAME)).text();
 const clientsOf = async (person) => { const r = await get("/api/bff/v1/clientes", { "x-oiksys-sim-persona": person }); return r.status === 200 ? (await r.json()).clients.map((c) => c.name) : r.status; };
 
 test("each person sees the clients of the file, and the people of the checks follow them", async () => {
@@ -71,7 +73,8 @@ test("the bar says whom the page is seen as, and offers only the people of the c
   assert.match(html, /La ves como <strong>Pablo &lt;b&gt;Gil&lt;\/b&gt;, de Taller<\/strong>/);
   assert.match(html, /\?persona=sara/);
   assert.doesNotMatch(html, /ana|bruno|carla|invitado|<b>/);
-  assert.match(r.headers.get("content-security-policy"), /connect-src [^;]*\/api\/bff\/v1\/clientes/);
+  assert.ok(html.indexOf("sim-bar") < html.indexOf("<iframe data-caja"), "over the frame, where the page cannot touch it");
+  assert.doesNotMatch(await documentOf(), /sim-bar|persona/);
   for (const [route, cookie, person] of [["/m/a-page/", "", "sara"], ["/m/a-page/?persona=carla", "", "sara"], ["/m/a-page/?x=1", "oiksys_sim_persona=pablo", "pablo"]]) {
     const other = await get(route, { cookie });
     assert.equal(other.status, 302);
@@ -79,16 +82,18 @@ test("the bar says whom the page is seen as, and offers only the people of the c
   }
 });
 
-test("behind https, the page may ask at that same address", async () => {
-  const r = await get("/m/a-page/?persona=sara", { "x-forwarded-proto": "https" });
-  assert.match(r.headers.get("content-security-policy"), /connect-src https:/);
+test("behind https, the frame is of that same address, and so is what the page loads", async () => {
+  const https = { "x-forwarded-proto": "https" }, address = sim.url.replace("http:", "https:");
+  assert.ok((await get("/m/a-page/?persona=sara", https)).headers.get("content-security-policy").includes(`frame-src ${address}/m/a-page/`));
+  assert.ok((await get("/m/a-page/index.html", { ...FRAME, ...https })).headers.get("content-security-policy").includes(`script-src ${address}/`));
+  assert.equal((await get("/m/a-page/index.html")).status, 404, "outside its frame there is no page");
 });
 
 test("a new version takes the place of the one before, and the open tabs can know it", async () => {
   assert.deepEqual(await (await get("/_sim/version/a-page")).json(), { version: "1" });
   await sim.mount(version("Second"), { version: "2" });
   assert.deepEqual(await (await get("/_sim/version/a-page")).json(), { version: "2" });
-  assert.match(await (await get("/m/a-page/?persona=sara")).text(), /Second/);
+  assert.match(await documentOf(), /Second/);
   assert.equal(sim.mounted().length, 1);
   assert.equal((await get("/_sim/version/another")).status, 404);
 });

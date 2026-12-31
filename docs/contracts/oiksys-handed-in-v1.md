@@ -3,7 +3,7 @@
 How a tool goes from its private repository to the portal: what the collector leaves, what whoever administers sees, and
 what publishing does. The kit's side is in [`publishing.md`](../../devkit/publishing.md), and the plan it belongs to in
 [Tools from GitHub](../tools-from-github.md). **Only for tools that read.** The example company uses a local stand-in. An installed portal
-answers 404 at these addresses until the operator enables [handed-in tools](../install.md#tools-handed-in-by-the-team).
+answers 404 at these addresses until the operator enables [handed-in tools](../install.md#tools-handed-in-by-the-team), and again when they [turn them off](#turned-off).
 
 ## Who has what
 
@@ -19,6 +19,23 @@ installation, including in its private backup. Each new key is staged inside the
 directory. After a cut, `start` removes any unfinished staging before backups resume. The portal can ask the
 collector to look now and receive a status. The key stays out of responses, pages, logs and trial files.
 The same goes for the key of the application that an owner [connects from Administración](#connecting-github).
+
+## From the kit
+
+`proponer` retains the commit from which the work started in the local `.oiksys-repository.json`. Saving a draft does not advance it. The confirmation covers the destination, the starting point, the source including the audience and the built tree. A new delivery requires the expected tip of `main` and an atomic fast-forward of the branch with a new tag. A retry of an identical tag and tree succeeds without another commit.
+
+`guardar` separately remembers the last draft saved or cloned in this folder. A copy from a publication alone has seen no draft. A save extends exactly that remembered draft, or creates one if none exists. If it has changed, the person keeps their local work and is told to compare both copies. Retrying identical files records the existing commit.
+
+For a colleague, the private ZIP carries a versioned `oiksys-transfer-v2` header in `PROPUESTA.md`: tool reference, tree, source commit, expected tip and previous proposed tree (`-` for absent fields), then optionally base64url of a JSON pair of requester and restored version. A maker without an account can continue if the last file they prepared has exactly the tree now at the tip. The colleague confirms the header and tree together. Older files must be proposed again. These are safeguards against accidentally losing work. They grant no authority and cannot prevent a writer bypassing the kit.
+
+## Changing a published tool
+
+`GET /api/herramientas/v1/{nombre}/edicion` downloads a private, uncached JSON file. It requires a team session and current use of the tool, or administration. Guests and probe sessions have no access. An administrator may request `?version=0.1.0` for a previously published version, including while withdrawn. A private, present, unarchived repository and an unchanged tag pinned to the published source are required. No access or missing publication gives 404. Bad parameters give 400.
+
+- `schema_version: "oiksys-edit.v1"`, `name`, `repository`, `requested` (the signed-in display name or null), `published: {version, commit}` and `restore` (same shape or null). The live link, or last withdrawn link for an administrator, chooses the publication. A pending registration is never the starting point.
+- `reviewed` is SHA-256 of JSON.stringify of the most recently reviewed tip (published commit, or the latest returned delivery's commit). This lets the agent compare with Git without revealing a trial digest, an unpublished source identifier, a return note or any credentials. An unmatched tip stops the kit until the other proposal has been decided and a fresh file obtained.
+- `continuar` reads only known source files into a new directory, gives them a higher number and optionally runs Git's three-way file merge with a local copy. Restoration reads the selected source. Both require a new proposal, build, trial and explicit publication. A changed publication that no longer matches the delivery's recorded base gives 409 `base_changed` on update. This also covers a returned version published while another is being prepared.
+- A file is a reference for the kit. It grants no Git or portal rights. The collector still only reads. Anyone able to write Git directly can bypass the kit's merge check. A human must review the source.
 
 ## What the collector leaves
 
@@ -125,9 +142,10 @@ With the session of whoever administers (`can_manage_roles`): 403 for anybody el
   that change, and is `null` if there is none.
 - `has` and `holds`, only with something `published`: who has it now, and the name of that, for withdrawing it.
 - `withdrawn` is `{version, at, by}` while the tool is withdrawn, also in an `update`. There, `begins` is everybody who will have it.
-- `owner` is what the manifest says. It proves nothing and gives no permission, so the pages say it as «Según su archivo, la hizo…». `owner_before`, only in an
+- `owner` is what the manifest says. It proves nothing and gives no permission, so the pages say it as «Según su archivo, responde…». `owner_before`, only in an
   `update`: `{name, same_name}`, who made the version in use by its own file, if it is not the same name and address, and `null` if it is. Whoever administers reads both
-  names before publishing. `same_name` is true if only the address is another. Which account of GitHub uploaded it is not shown: only the real GitHub can tell.
+  names before publishing. `same_name` is true if only the address is another. The responsible person can differ from the requester or submitter.
+- `history` is the accepted deliveries in a private, available repository, newest first. Each has `version`, `requested`, `submitted`, `owner`, `restore` (a version number), `published` (null or `{by, at}`) and `recoverable`. Unknown names and source versions are null. The collector reads the kit’s `Delivery:` JSON line on the tag commit and the responsible person from its manifest. These names are claims. The publisher comes from the authenticated registration in `tool_bundles`. A moved tag is ineligible for recovery. A reclaimed trial keeps its history. Older entries may have no attribution.
 - `reader` and `returned`, only in a `new` or an `update`: who would read why it is returned, and what was said if it was
   (`{reason, at, by, reader}`, with names). `arrived` is when its copy came.
 
@@ -187,7 +205,7 @@ Of each version published this way, `tool_bundles` keeps the commit, who publish
 ## Returning it
 
 Whoever administers returns the last version of a tool, with the reason, up to 1,000 characters. **Returned is not refused:** it leaves
-«Te toca», its card says so with the reason, and it can still be published.
+their Inicio, its card says so with the reason, and it can still be published.
 
 - **Who reads the reason.** `reader` is `{state, id, name}`: `one`, if a single active person of the team signs in with the address that the manifest
   says (`dueno.correo`, against the verified one of [their account](oiksys-directorio-v1.md)) and the company has a name for them; `nobody` or `many` in any other case.
@@ -218,10 +236,10 @@ open reads nothing more: [the box](oiksys-caja-v1.md) asks before each read, and
 `GET /api/bff/v1/handed-in` answers `{schema_version, arrived, returned}`. 404 without a collector, and 403 for a guest.
 
 - **`arrived`**, only for whoever administers and empty for the rest: the tools in `new` or `update` that have not been returned, as in the list. One that is withdrawn is not there, and its next version is.
-  They are in «Te toca», where they are read, opened, published and returned.
+  They are in their Inicio, where they are read, opened, published and returned.
 - **`returned`**, what was returned to whoever asks: `{id, version, title, reason, at, by}`. The `id` is of the note and leads to nothing: whoever the file names may not be who made the tool,
   and with the digest they could get its files. Nobody gets what was returned to another
-  person. It is in their «Te toca», and leaves by itself when a later version arrives or that one is published.
+  person. It is in their Inicio, and leaves by itself when a later version arrives or that one is published.
 
 An installed company looks for new versions every five minutes, and the example, whose host is on the same computer, every five seconds. Inicio reads its sources again when somebody comes back to the page, and every two minutes.
 
@@ -328,6 +346,32 @@ its code and asking for a pass. On a regular installation it negotiates
 TLS itself through a fixed byte relay to `api.github.com:443`. In a lab the socket goes to the stand-in and there is
 no relay. The portal can still serve what was published if the host becomes unavailable. On startup and every five
 minutes the installed collector also looks by itself. Concurrent looks share a single pass.
+
+### Turned off
+
+`oiksys tools-off` takes away the collector, the rebuilder, the publisher and the relay. The folder of the installation keeps
+everything and changes its name, and that name is the decision:
+
+| Folder | The addresses of this contract | The published tools |
+|---|---|---|
+| `tools` | Answer | Are served |
+| `tools-kept`, with `--keep-pages` | 404, and `/auth/session` carries no `handed_in` | Are served, from the same folder and with the same permissions |
+| `tools-closed`, with `--close-pages` | 404 | 404, as in an installation that never enabled them |
+
+- **One rename is the whole change.** The mark of maintenance carries the name that was ordered, so `start` finishes it after a cut.
+  The containers that mount the folder are removed before it: Docker would make the old one again, empty.
+- **The portal is told,** by the installer, with `OIKSYS_TOOLS_OFF` and `OIKSYS_TOOLS_LEFT`. Whoever administers reads it as
+  [`team_tools`](oiksys-config-v1.md#get), and «Ajustes» says it in one row.
+- **The database is not touched:** registrations, withdrawals and permissions are the ones of before. With the pages closed,
+  the panel of permissions does not show them, and saving another permission leaves them alone.
+- **A release from before this looks only for `tools`,** and so do the timers that it leaves on the server. It finds nothing, so it serves neither.
+- **The key and the application stay in the folder,** for `oiksys tools` to use them again. GitHub is not told. The order names
+  each application that `connection.json` and `pending.json` know of, and the organisation of the token. It never shows what else is in those files.
+  The same goes for a folder that is not used: put aside, or left by a release from before that enabled them again.
+- **The collector writes those two files, and the folders belong to the programs that use them.** Whatever is left there, or whatever mode a folder has,
+  the portal opens: a file that cannot be read is one application «that could not be read», and each start makes the folders private again.
+- **A copy brings back the folder that it has.** `restore` says before the portal opens that the pages open with it, and with `--close-pages` it
+  comes back as `tools-closed`.
 
 Backup, restore, update and rollback keep the same files, database grants and key. A release without the necessary
 services cannot replace one using them. [Rehearse the full path](../install.md#rehearse-tools-on-a-disposable-host).

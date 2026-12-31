@@ -102,6 +102,24 @@ document.body.appendChild(document.createElement("iframe")).srcdoc = '<script sr
 document.body.dataset.end = "1";
 `;
 
+// And one that tries what the browser stops without a word: each button is one of them.
+const STOPS = `
+const on = (id, html, f) => { const d = document.createElement("div"); d.innerHTML = html; const el = d.firstElementChild; el.id = id; document.body.append(el); f?.(el); };
+const press = (id, f) => on(id, "<button>" + id + "</button>", el => el.addEventListener("click", async () => { try { el.dataset.answer = String(await f()); } catch (e) { el.dataset.answer = e.name; } }));
+on("handled", "<form><button>handled</button></form>", f => f.addEventListener("submit", e => { e.preventDefault(); f.dataset.answer = "event"; }));
+on("form", '<form action="https://fuera.invalid/"><input name="a" value="secret"><button>form</button></form>');
+on("typed", "<input>"); document.getElementById("typed").value = "written";
+press("print", () => print()); press("copy", () => navigator.clipboard.writeText("copied"));
+press("paste", () => navigator.clipboard.readText()); press("window", () => window.open("https://fuera.invalid/")); press("dialog", () => confirm("Sign in again"));
+press("download", () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["x"])); a.download = "x.csv"; a.click(); });
+press("storage", () => { localStorage.setItem("k", "v"); return localStorage.getItem("k"); });
+on("link", '<a href="https://fuera.invalid/">link</a>'); on("hash", '<a href="#link">hash</a>');
+on("script", '<img src="x" onerror="document.body.dataset.ran = 1">');
+const by = data => parent.postMessage({ v: 1, ...data }, "*");
+press("forged", () => { by({ tipo: "oiksys-caja.v1/notice", what: "constructor" }); by({ tipo: "oiksys-caja.v1/notice", what: "<b>x</b>", detail: "<b>x</b>" }); by({ tipo: "oiksys-caja.v1/print", title: 1, html: {} }); });
+print();
+`;
+
 async function open(t, allowed, full = null) {
   const env = await bff(t, { buildPages: true, permission: async (id, name) => allowed.has(`${id}:${name}`) });
   await publishTool(env.toolsRoot, toolManifest("prueba", { titulo: "Herramienta de prueba" }),
@@ -117,6 +135,7 @@ async function open(t, allowed, full = null) {
     { "index.html": `<!doctype html><body>${SHADOW_ROOTS[0].replace("/m/x/", "/m/sombra/")}`, "assets/hijo.js": 'parent.postMessage({ hijo: typeof RTCPeerConnection }, "*");' });
   await publishTool(env.toolsRoot, toolManifest("nombres", { titulo: "Nombres" }), { "index.html": INDEX.replaceAll("/m/prueba/", "/m/nombres/"), "assets/app-AbCd1234.js": NAMES, "assets/app-AbCd1234.css": "main{color:#123}",
     "assets/hijo.js": 'const p = new RTCPeerConnection({ iceServers: [{ urls: "stun:x-rtc.fuera.invalid:3478" }] }); p.createDataChannel("x"); p.setLocalDescription();' });
+  await publishTool(env.toolsRoot, toolManifest("paradas", { titulo: "Lo que se para" }), { "index.html": INDEX.replaceAll("/m/prueba/", "/m/paradas/"), "assets/app-AbCd1234.js": STOPS, "assets/app-AbCd1234.css": "main{color:#123}" });
   for (const id of [ANA, BEA]) await handleProfile({ method: "PUT", userId: id, db: env.server.db, body: { status: "skipped" } });
   const { chromium } = await import(browserModule), 
     // The light Chromium of the tests makes no lookups in advance; the whole one, with a profile of its own, does.
@@ -174,14 +193,14 @@ test("box: the tool does not see the session, does not go out to the network and
   await page.goto(PUBLIC_ORIGIN + "/m/prueba/");
   // The page is the portal's, with its menu and the name of the tool.
   assert.equal(await page.locator("h1").innerText(), "Herramienta de prueba");
-  assert.equal(await page.locator('.ok-menu a[href="/next/"]').isVisible(), true);
+  assert.equal(await page.locator('.ok-topnav > ul > li > a[href="/next/"]').isVisible(), true);
 
   const frame = page.frameLocator("iframe[data-caja]");
   await frame.locator("body[data-resultado]").waitFor({ state: "attached" });
   const r = JSON.parse(await frame.locator("body").getAttribute("data-resultado"));
-  assert.equal(r.cookie, "bloqueado:SecurityError", "no cookies: the opaque origin cannot even read them");
+  assert.equal(r.cookie, "", "no cookies: the opaque origin has none");
   assert.equal(r.origen, "null", "opaque origin");
-  assert.match(String(r.storage), /^bloqueado:SecurityError$/);
+  assert.equal(r.storage, 0, "a storage of its own, empty, that lasts while the page is open");
   for (const k of ["fetchOikSys", "fetchAnuncios", "fetchFuera"]) assert.match(String(r[k]), /^bloqueado:TypeError$/, k);
   assert.equal(r.imagenFuera, "bloqueada");
   assert.equal(r.popup, "null", "no new windows");
@@ -297,6 +316,47 @@ test("box: a tool cannot make the browser look up a name, which would take out w
   const names = new Set([...(await readFile(log, "utf8")).matchAll(/([a-z0-9-]+)\.fuera\.invalid/g)].map(m => m[1]));
   assert.deepEqual([...names], ["control"]);
   assert.ok(!seen.rutas.includes("/m/nombres/assets/hijo.js"), "nor a child frame with the language changed");
+});
+
+test("box: what the frame does not let through is said, and a page copies and prints without more permissions", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
+  const allowed = new Set([`${ANA}:paradas`]), { como: as } = await open(t, allowed);
+  const { page, registro: seen, errores: errors } = await as(ANA);
+  const surprises = [], sheets = [];
+  for (const kind of ["dialog", "popup", "download"]) page.on(kind, () => surprises.push(kind));
+  page.on("console", m => { if (m.text().startsWith("SHEET ")) sheets.push(JSON.parse(m.text().slice(6))); });
+  await page.context().addInitScript(() => { if (location.pathname.endsWith("/~paper.html")) globalThis.print = () => console.log("SHEET " + JSON.stringify({ title: document.title, theme: document.documentElement.dataset.theme,
+    typed: document.getElementById("typed").value, link: document.querySelector("#link").hasAttribute("href"), scripts: document.body.querySelectorAll("script, [onerror]").length, ran: document.body.dataset.ran ?? null })); });
+  await page.goto(PUBLIC_ORIGIN + "/m/paradas/");
+  const frame = page.frameLocator("iframe[data-caja]"), notice = what => page.locator(`.caja-aviso[data-what="${what}"]`);
+  const press = async (id, answer) => { await frame.locator(["form", "handled"].includes(id) ? `#${id} button` : `#${id}`).click(); if (answer !== undefined) await frame.locator(`#${id}[data-answer="${answer}"]`).waitFor(); };
+
+  // It asks to print as soon as it opens: nothing is printed until the person says so, here and not in the page.
+  await notice("print").waitFor();
+  assert.equal(await page.locator("iframe.caja-papel").count(), 0);
+  await notice("print").getByRole("button", { name: "Imprimir" }).click();
+  await page.waitForFunction(() => !document.querySelector("iframe.caja-papel"));
+  await press("print");
+  await page.locator("iframe.caja-papel").waitFor({ state: "attached" }); await page.locator("iframe.caja-papel").waitFor({ state: "detached" });
+  assert.deepEqual(sheets, Array(2).fill({ title: "Prueba", theme: "light", typed: "written", link: false, scripts: 0, ran: null }));
+
+  await press("handled", "event"); await press("copy", "undefined");
+  assert.equal(await page.locator(".caja-aviso").count(), 0, "what works is not said");
+  for (const [id, answer] of [["form"], ["paste", "NotAllowedError"], ["window", "null"], ["dialog", "false"], ["download", "undefined"], ["storage", "v"], ["link"]]) {
+    await press(id, answer); await notice(id).waitFor();
+    // Closed, it comes back if the person tries again.
+    await notice(id).getByRole("button", { name: "Quitar este aviso" }).click(); await press(id); await notice(id).waitFor();
+  }
+  const said = await page.locator(".caja-avisos").innerText();
+  assert.doesNotMatch(said, /Sign in again|fuera\.invalid|secret/, "the words are ours, and none comes from the page");
+  // Without the permission there is no sheet to print on, and it is said.
+  allowed.clear(); await press("print"); await notice("paper").waitFor();
+  assert.deepEqual([sheets.length, await page.locator("iframe.caja-papel").count()], [2, 0]);
+  // What the page writes by hand chooses one of ours or nothing.
+  const before = await page.locator(".caja-aviso").count();
+  await press("forged", "undefined"); await press("hash"); await page.waitForTimeout(800);
+  assert.equal(await page.locator(".caja-aviso").count(), before);
+  assert.equal(await page.locator("iframe[data-caja]").count(), 1, "going to a part of itself does not close it");
+  assert.deepEqual([surprises, seen.externas, errors], [[], [], []]);
 });
 
 test("box: a click on its way when the dialog opens does not confirm; one made on purpose does", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {

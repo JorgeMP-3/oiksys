@@ -1,5 +1,5 @@
-// The script of the bar over a page that is being tried (bar.mjs). A classic script at the top of the page, so that it is
-// ready before the page asks for anything.
+// The script of the bar over a page that is being tried (bar.mjs), in the page around the frame. A classic script before the
+// frame, so that it is ready before anything is asked for.
 (() => {
   const { persona, tool, version } = document.currentScript.dataset;
 
@@ -12,23 +12,29 @@
     return ask(request);
   };
 
-  // A new version shows itself. Not over something half written: then the bar offers it.
-  let written = false, fresh = false;
-  addEventListener("input", (e) => { if (e.isTrusted) written = Boolean(e.target?.value); }, true);
-  addEventListener("submit", () => { written = false; }, true);
-  const busy = () => {
-    const field = document.activeElement;
-    return Boolean(document.querySelector("dialog[open], [role=dialog]")) || (written && field?.matches("input, textarea, select, [contenteditable]") === true);
-  };
+  // A new version shows itself. Not over something half written, which only the frame knows (writing.js): then the bar offers it.
+  let fresh = false;
   async function look() {
     try {
       const answer = await ask(`/_sim/version/${tool}`, { cache: "no-store" });
       if (answer.ok && String((await answer.json()).version) !== version) fresh = true;
     } catch { /* it does not answer now: the page stays, and it asks again */ }
     if (!fresh || document.hidden) return;
-    if (!busy()) return location.reload();
+    if (!(await busy())) return location.reload();
     const button = document.querySelector(".sim-bar-fresh");
     if (button) { button.hidden = false; button.onclick = () => location.reload(); }
+  }
+  /** Without an answer there is no page in the frame, and so nothing to lose. */
+  function busy() {
+    const frame = document.querySelector("iframe[data-caja]")?.contentWindow;
+    if (!frame) return false;
+    return new Promise((resolve) => {
+      const answer = (value) => { removeEventListener("message", hear); clearTimeout(late); resolve(value); };
+      const hear = ({ source, data }) => { if (source === frame && typeof data?.oiksysSimWriting === "boolean") answer(data.oiksysSimWriting); };
+      const late = setTimeout(answer, 1000, false);
+      addEventListener("message", hear);
+      frame.postMessage("oiksys-sim:writing", "*");
+    });
   }
   setInterval(look, 1500);
   document.addEventListener("visibilitychange", look);

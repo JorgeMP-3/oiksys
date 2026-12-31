@@ -26,10 +26,12 @@ const quickly = (page, ...steps) => page.evaluate(async (all) => {
 }, steps);
 // Nobody fills a form in half a second. A press in the same place as the one that opened it would be taken for its second one (twice.js).
 const calm = (page) => page.waitForTimeout(600);
+// What has changed has to be read: in the same place, a press waits longer.
+const reads = (page) => page.waitForTimeout(1100);
 const leaves = (page) => page.locator(".ok-ask-end").getByRole("button", { name: "Cerrar" }).click();
 const focused = (page) => page.evaluate(() => document.activeElement?.textContent ?? "");
 
-for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
   let browser, demo;
   // Each engine has a company of its own: the story begins with a client nobody has written about.
   before(async () => {
@@ -58,6 +60,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     const id = await client(page, called);
     await block(page).getByRole("button", { name: /^(Preguntar|Preguntar otra cosa|Seguir escribiendo)$/ }).click();
     await form(page).locator("textarea").fill(question);
+    // Where the button was: a press there in half a second would be the second one of that button (twice.js).
+    await calm(page);
     await form(page).getByRole("radio", { name: whom }).check();
     await calm(page);
     await button(form(page), "Preguntar").click();
@@ -117,7 +121,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await nothing(id);
 
     await olga.page.goto(demo.address + HOME);
-    assert.match(await row(olga.page, QUESTION).innerText(), new RegExp(`${EMPTY}.*Pregunta Bea Ejemplo`, "s"));
+    assert.match(await row(olga.page, QUESTION).innerText(), new RegExp(`Pregunta Bea Ejemplo.*${EMPTY}`, "s"));
     await opens(olga.page, QUESTION);
     await writes(olga.page, ANSWER);
     const kept = panel(olga.page).locator(".ok-kept-text"), approve = button(panel(olga.page), "Aprobar");
@@ -136,7 +140,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
 
     await approve.click();
     await olga.page.locator(".ok-done", { hasText: "Contestado" }).waitFor();
-    assert.deepEqual([await row(olga.page, QUESTION).count(), await panel(olga.page).count()], [0, 0]);
+    assert.deepEqual([await row(olga.page, QUESTION).count(), await panel(olga.page).filter({ hasText: QUESTION }).count()], [0, 0]);
 
     await page.goto(`${demo.address}${HOME}?ver=llegado`);
     const told = row(page, QUESTION);
@@ -144,14 +148,15 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await told.locator(".ok-row-main").click();
     await panel(page).getByText(/^Contestó Olga Ejemplo, hoy a las /).waitFor();
     assert.equal(await panel(page).locator(".ok-known-text").innerText(), ANSWER);
-    await page.goBack();
+    // On a computer the list has not gone anywhere: its own way closes what is open.
+    await (wide ? page.getByRole("link", { name: /^Avisos/ }).click() : page.goBack());
     await panel(page).waitFor({ state: "detached" });
     await page.locator(".ok-list-area[aria-busy=false]").waitFor();
     // Read, it goes with the ones that were seen, once the list has been read again.
     await row(page, QUESTION).waitFor({ state: "detached" });
     await client(page, EMPTY);
     await block(page).getByText(`Contesta a tu pregunta: «${QUESTION}»`).waitFor();
-    assert.match(await block(page).locator(".ok-known").innerText(), /Confirmado\s+No\. A 30 días, por transferencia\.\nA 45 ya lo pidieron\.\s+Lo escribió Olga Ejemplo, .+ Lo confirmó Olga Ejemplo, /);
+    assert.match(await block(page).locator(".ok-known").innerText(), /No\. A 30 días, por transferencia\.\nA 45 ya lo pidieron\.\s+[^]*Lo confirmó Olga hoy/);
     await nothing(id);
   });
 
@@ -167,15 +172,17 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     assert.deepEqual([await where.count(), await panel(olga.page).getByRole("radio", { checked: true }).count()], [3, 0]);
     await button(panel(olga.page), "Aprobar").click();
     await panel(olga.page).getByText("Elige dónde va.").waitFor();
+    // What there is to choose comes to sight, and nothing of it is chosen.
+    assert.deepEqual([await where.first().evaluate((it) => { const { left, top, width, height } = it.getBoundingClientRect(); return it.closest("fieldset").contains(document.elementFromPoint(left + width / 2, top + height / 2)); }), await panel(olga.page).getByRole("radio", { checked: true }).count()], [true, 0]);
     await panel(olga.page).getByRole("radio", { name: /En lugar de «Cómo paga»\s*Ahora dice: A 30 días\./ }).check();
     // Somebody else writes meanwhile: it is read again before anything is approved.
     assert.equal((await olga.api(`${at}/${crypto.randomUUID()}`, "PUT", { version: 0, title: "Horario", text: "Cierra en agosto." })).status, 200);
     await button(panel(olga.page), "Aprobar").click();
     await panel(olga.page).getByText(/^Mientras lo mirabas ha cambiado/).waitFor();
     assert.deepEqual([await where.count(), await button(panel(olga.page), "Aprobar").count(), (await texts()).length], [0, 0, 3]);
-    await calm(olga.page);
+    await reads(olga.page);
     await button(panel(olga.page), "He leído el cambio").click();
-    await calm(olga.page);
+    await reads(olga.page);
     assert.deepEqual([await where.count(), await panel(olga.page).getByRole("radio", { checked: true }).count()], [4, 0]);
     await panel(olga.page).getByRole("radio", { name: /En lugar de «Cómo paga»/ }).check();
     // The answer to the approval is lost: it says so, and pressing again repeats nothing.
@@ -227,7 +234,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await page.locator(".ok-done", { hasText: "Pregunta retirada" }).waitFor();
     assert.equal(await block(page).locator(".ok-asked").count(), 0);
     await button(form(olga.page), "Ver cómo queda").click();
-    await form(olga.page).getByText(/^Esta pregunta ya no está pendiente\./).waitFor();
+    await form(olga.page).getByText(/^Esta pregunta ya no está, o ya no la ves\./).waitFor();
     assert.equal(await form(olga.page).locator("textarea").inputValue(), "La encargada.");
     await leaves(olga.page);
     await olga.page.getByText("Esto ya no está pendiente. Puede que alguien lo haya resuelto.").waitFor();
@@ -288,6 +295,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
       sent.splice(1);
       await desk.goto(demo.address + HOME);
       await row(desk, QUESTION).waitFor();
+      // Whoever has not touched anything sees each thing go to its place while it is read.
+      await desk.locator(".ok-list-area[aria-busy=false]").waitFor();
       let at = await middle(row(desk, QUESTION));
       if (touch) { await desk.evaluate((by) => scrollBy(0, by), at[1] - y); at = [x, (await middle(row(desk, QUESTION)))[1]]; assert.ok(Math.abs(at[1] - y) < 8, `the row is ${at[1] - y} from the button`); }
       await desk.evaluate(() => { globalThis.pressed = []; addEventListener("pointerdown", ({ timeStamp }) => globalThis.pressed.push(timeStamp), { capture: true }); });
@@ -319,7 +328,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     const approve = button(panel(desk), "Aprobar"), where = panel(desk).getByRole("radio", { name: "Como un texto más" });
     await approve.waitFor();
     await calm(desk);
-    if (touch) await desk.evaluate((by) => scrollBy(0, by), (await middle(approve))[1] - (context.viewport.height - 36)); else await approve.scrollIntoViewIfNeeded();
+    if (touch) await desk.evaluate((by) => scrollBy(0, by), (await middle(approve))[1] - (context.viewport.height - 36)); else await where.evaluate((it) => it.scrollIntoView({ block: "center" }));
     const last = await middle(approve);
     if (touch) assert.ok(Math.abs(last[1] - (context.viewport.height - 36)) < 8, `«Aprobar» is at ${last[1]}`);
     await desk.evaluate(() => { globalThis.samePage = true; });
@@ -344,7 +353,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     let by = {};
     await desk.route("**" + one, async (route) => { const response = await route.fetch(), body = await response.json(); await route.fulfill({ response, json: { ...body, request: { ...body.request, ...by } } }); });
     const says = async (text, who) => { await read.waitFor(); await panel(desk).getByText(who ? `${who} ha cambiado la respuesta mientras la mirabas. Esto es lo que hay ahora.` : "Has escrito una respuesta en otro sitio. Esto es lo que hay ahora.").waitFor(); assert.deepEqual([await kept.innerText(), await approve.count(), await button(panel(desk), "Descartar").count(), await panel(desk).getByRole("radio").count(), sent], [text, 0, 0, 0, []]); };
-    const goesOn = async () => { await calm(desk); await read.click(); await approve.waitFor(); await calm(desk); };
+    const goesOn = async () => { await reads(desk); await read.click(); await approve.waitFor(); await reads(desk); };
 
     await change("El dueño.");
     await back();
@@ -381,7 +390,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await closed(desk);
     await says("Todos.", "Tu agente");
     await goesOn();
-    // Bea takes the question back while Olga writes: the form stays, with her words and what happened, until she closes it.
+    // Bea takes the question back while Olga writes: the form stays, with her words alone and what happened, until she closes it.
     await button(panel(desk), "Cambiar").click();
     await form(desk).locator("textarea").fill("Los dos, y siempre juntos.");
     await button(block(page), `Retirar: ${QUESTION}`).click();
@@ -389,8 +398,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await button(form(page), "Retirar").click();
     await page.locator(".ok-done", { hasText: "Pregunta retirada" }).waitFor();
     await back();
-    await form(desk).getByText("Esta pregunta ya no está pendiente. Lo que has escrito sigue aquí: cópialo antes de cerrar.").waitFor();
-    assert.deepEqual([await form(desk).locator("textarea").inputValue(), await row(desk, QUESTION).count(), sent], ["Los dos, y siempre juntos.", 1, []]);
+    await form(desk).getByText("Esta pregunta ya no está, o ya no la ves. Lo que has escrito sigue aquí: cópialo antes de cerrar.").waitFor();
+    assert.deepEqual([await form(desk).locator("textarea").inputValue(), await row(desk, QUESTION).count(), await row(desk, "Lo que estabas escribiendo").count(), sent], ["Los dos, y siempre juntos.", 0, 1, []]);
     await calm(desk);
     await leaves(desk);
     await closed(desk);
@@ -410,12 +419,12 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await presses(desk, touch, 0, where);
     await panel(desk).getByText(/^Mientras lo mirabas ha cambiado/).waitFor();
     for (const ms of [400, 700]) { await desk.waitForTimeout(ms); await presses(desk, touch, 0, where); }
-    await calm(desk);
+    await reads(desk);
     const { text, confirmed } = await one(), asked = new URL(desk.url()).searchParams.get("abre").split(":")[1];
     assert.deepEqual([sent, text, confirmed, (await other.api("/api/bff/v1/requests/" + asked)).body.request.state], [["POST"], "A 120 días.", null, "waiting"]);
     await desk.unroute("**/approve");
     await button(panel(desk), "He leído el cambio").click();
-    await calm(desk);
+    await reads(desk);
     await button(panel(desk), "Esto ya lo contesta: Cómo paga").click();
     await desk.locator(".ok-done", { hasText: "Contestado" }).waitFor();
   });
@@ -429,6 +438,11 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     for (const [from, to] of [[20, 12], [12, 9]]) {
       await put(lines(from, "Antes"));
       await opens(desk, QUESTION);
+      // On a computer the yes is in sight before anything is moved, however long the answer is.
+      if (wide && from === 20) for (const [width, height] of [[1440, 900], [1280, 720], [context.viewport.width, context.viewport.height]]) {
+        await desk.setViewportSize({ width, height });
+        assert.equal(await approve.evaluate((it) => { const { left, right, top, bottom } = it.getBoundingClientRect(); return scrollY === 0 && top > 0 && bottom <= innerHeight && [top + 2, bottom - 2].every((y) => it.contains(document.elementFromPoint((left + right) / 2, y))); }), true, `${width} × ${height}`);
+      }
       await panel(desk).getByRole("radio", { name: "Como un texto más" }).check();
       await approve.evaluate((it) => it.scrollIntoView({ block: "end" }));
       await calm(desk);
@@ -444,7 +458,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
       assert.ok(notice.y > 0 && notice.y + notice.height < first.y && first.y < (await desk.evaluate(() => innerHeight)) - 40, JSON.stringify([notice, first]));
     }
     await read.click();
-    await calm(desk);
+    await reads(desk);
     await panel(desk).getByRole("radio", { name: "Como un texto más" }).check();
     await approve.click();
     await desk.locator(".ok-done", { hasText: "Contestado" }).waitFor();

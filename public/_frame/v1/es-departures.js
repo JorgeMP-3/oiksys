@@ -1,4 +1,11 @@
+const any = names => new Intl.ListFormat("es", { type: "disjunction" }).format(names);
+const who = names => names.length ? ` Puede hacerlo ${any(names)}.` : " Ahora no lo tiene nadie que administre.";
 export default {
+  needsTasks: names => "Puede que siga en su proyecto de Plane. Para comprobarlo hay que tener este cliente en Tareas." + who(names), hidden: "Un cliente que no tienes",
+  notYours: (name, names) => `Puede que siga en el proyecto de ${name} en Plane. Tú no puedes comprobarlo: hay que tener ese cliente en Tareas.` + who(names),
+  ownKey: "No se ha podido mirar con tu clave de Plane. Prueba otra vez en un minuto. Si sigue igual, revísala en Tareas.", key: "Tu clave de Plane",
+  marking: "Marcando como hecho…",
+  previousProject: "El enlace lleva al último proyecto conocido de este cliente.",
   projects: "Proyectos de Plane por revisar", manageProject: "Gestionar miembros en Plane",
   before: name => `Sigue en el proyecto de ${name} en Plane. Al guardar perderá el acceso en OikSys. Quítaselo también en Plane.`,
   after: when => "Ya no lo ve en OikSys. Sigue en el proyecto de Plane · " + when,
@@ -7,17 +14,18 @@ export default {
   out: (names) => "Fuera de " + names + ".", own: "Sus agentes personales ya no pueden entrar.",
   company: "Los agentes de empresa conservan sus propios permisos. Revisa cuáles estaban a su cargo.",
   applications: "Aplicaciones y responsables de las bajas", detail: "El equipo verá los enlaces en Menú completo. Los cambios de responsables se aplican a las próximas bajas.",
+  remover: name => "Lo quita " + name,
   responsible: "Quién quita el acceso", admin: "Administración", account: "Contraseñas", mail: "Correo",
   name: "Nombre del programa", url: "Enlace para el equipo", manage: "Enlace para quitar el acceso",
   add: "Añadir programa", edit: "Editar", save: "Guardar", cancel: "Cancelar", remove: "Quitar de la lista",
   unavailable: "No se han podido leer las bajas pendientes.", retry: "Volver a leer", reading: "Consultando Plane…",
   later: "Pendiente de comprobar", still: when => "Sigue en Plane · " + when,
-  failure: when => "No se ha podido comprobar desde " + when + ".", check: "Comprobar", done: "Marcar hecho",
+  failure: when => "Puede que siga dentro. No se ha podido comprobar desde " + when + ".", check: "Comprobar", done: "Marcar hecho",
   confirmPlane: "Confirmar a mano", confirmedOutside: "Ya no tiene acceso",
   verifyOutside: "Comprueba su cuenta en Plane antes de cerrar este aviso. Se guardarán tu nombre y la fecha.",
   confirmedProjects: "Proyectos revisados a mano",
   manual: "Comprobación manual", recorded: "Accesos cerrados", confirmed: (who, when) => "Hecho por " + who + " · " + when,
   verified: when => "Lo confirmó Plane · " + when, change: "La lista ha cambiado. Vuelve a abrirla.",
-  invalid: "Revisa el nombre, el responsable y los enlaces. Usa direcciones https sin cuentas, parámetros ni fragmentos.",
+  invalid: "Revisa el nombre, el responsable y los enlaces. Cada enlace empieza por https:// y no lleva usuario, «?» ni «#».",
   failed: "No se ha podido confirmar. Vuelve a leer la lista.", checking: "Leyendo las bajas…",
 };

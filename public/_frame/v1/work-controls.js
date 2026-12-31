@@ -13,9 +13,9 @@ import { together } from "./together.js";
 
 /** An icon of the frame. Its shapes are the repository's own markup, never data. */
 export const icon = (name) => html`<svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true">${unsafeSVG(ICONS[name] ?? ICONS.apps)}</svg>`;
-/** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, type?: string, disabled?: boolean, popup?: string, about?: string }} o  `only`: the icon alone, with the label for who cannot see it; `about`: which row it is of, for who hears the button without its row */
-export const button = ({ label: name, click, variant, icon: sign, only = false, type = "button", disabled = false, popup, about }) => html`<button
-  class="ok-btn ${variant ? "is-" + variant : ""} ${only ? "is-icon" : ""}" type=${type} ?disabled=${disabled} aria-label=${about ? `${name}: ${about}` : only ? name : nothing} title=${only ? name : nothing} aria-haspopup=${popup ?? nothing}
+/** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, type?: string, disabled?: boolean, popup?: string, about?: string, name?: string, keys?: string }} o  `only`: the icon alone, with the label for who cannot see it; `about`: which row it is of, for who hears the button without its row; `keys`: the letter that also presses it, which is drawn in the label, and then `name` is the label without it */
+export const button = ({ label: name, click, variant, icon: sign, only = false, type = "button", disabled = false, popup, about, name: heard = name, keys }) => html`<button
+  class="ok-btn ${variant ? "is-" + variant : ""} ${only ? "is-icon" : ""}" type=${type} ?disabled=${disabled} aria-label=${about ? `${heard}: ${about}` : only ? name : nothing} aria-keyshortcuts=${keys ?? nothing} title=${only ? name : nothing} aria-haspopup=${popup ?? nothing}
   @click=${click}>${sign ? icon(sign) : nothing}${only ? nothing : name}</button>`;
 export const linkButton = ({ label: name, href, out = false, variant }) => html`<a class="ok-btn ${variant ? "is-" + variant : ""}" href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}>${name}</a>`;
 
@@ -83,6 +83,33 @@ let asked = 0;
 /** What gets the focus after a finger or the mouse needs no ring (work.css); the first key brings it back. */
 const touched = (event) => document.documentElement.toggleAttribute("data-ok-touched", event.type === "pointerdown");
 for (const type of ["pointerdown", "keydown"]) addEventListener(type, touched, true);
+/** Where somebody writes. */
+export const inField = (node) => Boolean(node?.closest?.("input, textarea, select, [contenteditable]"));
+const STOPPED = 2000;
+/**
+ * For a page where a letter alone does something. Whoever was writing goes on when the field is no longer there: they pressed Intro where they
+ * wanted another line, or somebody else decided meanwhile what they had open. From a field on, no letter is for the page until they press something
+ * that is no part of a sentence, or have stopped. The clock begins with what closes a field, or with the first letter outside: of a field that went by
+ * itself they may not have seen it. The page is marked meanwhile (`data-ok-typing`), so that the keys on its buttons say whether they are heard.
+ * @returns {() => boolean}  whether what is pressed now may be of a sentence
+ */
+export function goingOn() {
+  let typing = false, stops = null;
+  function types(is, stopping = false) {
+    clearTimeout(stops);
+    if (is && stopping) stops = setTimeout(() => types(inField(document.activeElement)), STOPPED);
+    typing = is;
+    document.documentElement.toggleAttribute("data-ok-typing", is);
+  }
+  document.addEventListener("focusin", ({ target }) => { if (inField(target)) types(true); });
+  document.addEventListener("pointerdown", ({ target }) => types(inField(target)), true);
+  document.addEventListener("keydown", ({ key, shiftKey, target }) => {
+    if (key === "Tab") types(false);
+    else if (inField(target)) types(true, key === "Escape" || (key === "Enter" && !shiftKey));
+    else if (typing) types(!/^(Escape|Arrow|Page)/.test(key), true);
+  }, true);
+  return () => typing;
+}
 // What opens the keyboard of a phone: a day or a choice do not.
 const TYPED = ':is(textarea, input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="tel"], [type="url"], [type="number"], [type="password"])):not([readonly])';
 /**
@@ -170,21 +197,25 @@ export const askEnd = (close, yes) => html`<div class="ok-ask-end">${button({ la
 const narrow = matchMedia("(max-width: 45rem)");
 /** Whether this is a screen of one column, as a phone has. */
 export const isNarrow = () => narrow.matches;
+const stacked = matchMedia("(max-width: 59.99rem)");
+/** Whether what opens in Inicio takes the page: the list and the one that leads do not fit side by side (home.css). */
+export const isStacked = () => stacked.matches;
 /**
  * On a phone what opens takes the place of the list. It starts at its beginning, wherever the list was, and the list comes
  * back where it was. The browser is told not to do it as well, because it would leave one at the height of the other.
  * Its height is noted while it moves: when something opens, the page is already another one, and shorter.
+ * @param {() => boolean} [alone]  whether what opens takes that place now
  * @returns {{ opened: () => void, closed: () => void }}  to be called once it is drawn
  */
-export function heights() {
+export function heights(alone = isNarrow) {
   let list = 0;
   history.scrollRestoration = "manual";
   addEventListener("scroll", () => { if (!document.body.hasAttribute("data-ok-open")) list = scrollY; }, { passive: true });
-  const to = (y) => { if (narrow.matches) scrollTo(0, y); };
+  const to = (y) => { if (alone()) scrollTo(0, y); };
   return { opened: () => to(0), closed: () => to(list) };
 }
 /** Tells whoever draws that the screen went from phone to computer or back: a menu is not the same in both. */
-export const onNarrow = (tell) => narrow.addEventListener("change", tell);
+export const onNarrow = (tell) => { for (const one of [narrow, stacked]) one.addEventListener("change", tell); };
 
 const inside = (item) => html`${item.icon ? icon(item.icon) : nothing}${item.label}${item.hint ? html`<small>${item.hint}</small>` : nothing}`;
 const entry = (item, role, choose) => (item.href
@@ -221,7 +252,7 @@ export function menu({ title, items, trigger }) {
 }
 
 export const loading = () => html`<div class="ok-wait" aria-hidden="true">${[0, 1, 2, 3, 4].map(() => html`<span><i></i><i></i></span>`)}</div>`;
-export const empty = ([title, text], more = nothing) => html`<div class="ok-none"><b>${title}</b>${text ? html`<p>${text}</p>` : nothing}${more}</div>`;
+export const empty = ([title, text], more = nothing) => html`<div class="ok-none">${title ? html`<b>${title}</b>` : nothing}${text ? html`<p>${text}</p>` : nothing}${more}</div>`;
 export const problemLine = (text, way = nothing, id = nothing) => html`<p class="ok-problem" role="alert" id=${id}><span>${text}</span>${way}</p>`;
 
 /** What has just been done, with the way back. It stays until the person closes it or does something else. */

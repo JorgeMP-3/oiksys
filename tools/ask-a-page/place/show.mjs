@@ -10,6 +10,7 @@ import { chromium } from "playwright-core";
 import { ADDRESS, BROWSER, BUILDING, CACHE, KIT, NAME, SOCKET, WORK, folderOf, keepVersion, stateOf } from "./paths.mjs";
 import { lock } from "./work.mjs";
 import { dress } from "./routes.mjs";
+import { frameOf, inside } from "./frame.mjs";
 import { SERVER_TESTS, passedOf } from "./server-tests.mjs";
 import { cardOf } from "./list.mjs";
 import es from "./es.mjs";
@@ -89,7 +90,7 @@ async function browserOf() {
     try { return await chromium.connect(readFileSync(BROWSER, "utf8"), { timeout: 5000 }); } catch (error) { if (Date.now() > end) throw new Failed("look", `${es.noBrowser}\n${error.message}`); }
   }
 }
-const texts = (page) => page.evaluate(() => (document.querySelector("#root") ?? document.body).innerText.replace(/\n{2,}/g, "\n").trim().slice(0, 1500)).catch(() => "");
+const texts = (page) => inside(page).evaluate(() => (document.querySelector("#root") ?? document.body).innerText.replace(/\n{2,}/g, "\n").trim().slice(0, 1500)).catch(() => "");
 
 /** Does in the copy what the page says that somebody does with it (steps.mjs). */
 async function follow(folder, context, address, person) {
@@ -99,7 +100,7 @@ async function follow(folder, context, address, person) {
     page.setDefaultTimeout(5000);
     opened.push(page);
     await page.goto(address(alias), { timeout: 15000 });
-    return page;
+    return inside(page);
   };
   let timer;
   try {
@@ -113,6 +114,12 @@ async function follow(folder, context, address, person) {
     await page?.screenshot({ path: at }).catch(() => {});
     throw new Failed("steps", [...(line ? [es.step(line, readFileSync(file, "utf8").split("\n")[line - 1].trim())] : []), said, ...(page ? [es.onScreen, await texts(page), es.stepsPicture(path.basename(at))] : [])].join("\n"));
   } finally { clearTimeout(timer); }
+}
+
+/** The page scrolls inside its frame: to see it whole in a picture, the window grows to what it has. */
+async function whole(page, frame) {
+  const { width, height } = page.viewportSize(), more = await frame.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  if (more > 0) { await page.setViewportSize({ width, height: Math.min(height + more, 9000) }); await wait(150); }
 }
 
 const DESK = { viewport: { width: 1280, height: 800 }, colorScheme: "light" };
@@ -152,15 +159,17 @@ async function look(folder, full, again) {
         await page.goto(address(person.alias), { waitUntil: "load", timeout: 15000 });
         // Drawn and still: what it asked for has arrived, and what was loading is not any more.
         await page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {});
-        const loading = await page.waitForFunction(() => !document.querySelector('#root [data-slot="skeleton"]'), null, { timeout: 6000 }).then(() => false, () => true);
-        const state = await page.evaluate(() => ({ text: document.querySelector(".ox-main, main, #root")?.innerText.trim() ?? "", more: document.querySelectorAll("#root :is(img, svg, canvas, input)").length,
+        const frame = await frameOf(page);
+        const loading = await frame.waitForFunction(() => !document.querySelector('#root [data-slot="skeleton"]'), null, { timeout: 6000 }).then(() => false, () => true);
+        const state = await frame.evaluate(() => ({ text: document.querySelector(".ox-main, main, #root")?.innerText.trim() ?? "", more: document.querySelectorAll("#root :is(img, svg, canvas, input)").length,
           failed: [...document.querySelectorAll('[data-slot="empty-state"][role="alert"]')].map((e) => e.innerText).join(" ") }));
         if (loading) problems.push(es.loading(person.name));
         else if (!state.text && !state.more) problems.push(es.blank(person.name));
         else if (/No se ha podido mostrar/.test(state.failed)) problems.push(es.broken(person.name));
         if (wrong.length) problems.push(es.answers(person.name, wrong.join(", ")));
         if (only) await page.locator(".sim-bar").evaluate((bar) => bar.remove());
-        await page.screenshot({ path: path.join(pictures, file), fullPage: !only });
+        else await whole(page, frame);
+        await page.screenshot({ path: path.join(pictures, file) });
       } finally { await context.close(); }
     };
     const owner = PEOPLE.find((p) => p.name === cardOf(manifest).owner) ?? PEOPLE.find((p) => p.alias === COMPANY.default);

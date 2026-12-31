@@ -1,6 +1,6 @@
 # Tools from GitHub
 
-**Block 5 of [the plan](plan.md#next) goes on from here.** On 30 December 2026 two invented people changed the same tool, and the second lost the work of the first without a warning. That comes first, with a way to turn all of it off.
+**Block 5 of [the plan](plan.md#next) goes on from here.** On 30 December 2026 two invented people changed the same tool, and the second lost the work of the first without a warning. The [two-author walkthrough](../devkit/publishing.md#change-a-published-tool) covers the fix, conflicting changes, returned deliveries and restoring an earlier publication. The real organisation still needs a trial with two writers, GitHub login attribution, atomic tag pushes, the read-only collector and an administrator publishing the combined result. Whoever runs the server can [turn all of it off again](install.md#turn-them-off-and-on-again).
 
 A plan of 29 December 2026. **All six parts are built, against a stand-in for GitHub:** [what it promises](contracts/oiksys-handed-in-v1.md), [what the kit does](../devkit/publishing.md) and [how to try it](../deploy/example/README.md#hand-in-a-tool). Nobody has tried them with the real one. [Parts 3 and 4](install.md#tools-handed-in-by-the-team) run on an installed company with invented data. The owner asked for it that day: what people make with their agent goes to the company's organisation in GitHub, and OikSys takes it from there. It is only for **tools that read**.
 
@@ -9,7 +9,7 @@ A plan of 29 December 2026. **All six parts are built, against a stand-in for Gi
 ## The story
 
 1. Nora tells her agent: «Entrégala». The kit checks the tool, creates its repository the first time, and uploads it as version 0.1.0.
-2. Within five minutes Olga, who administers, has it in «Te toca»: what it does, what it reads, and who it is for.
+2. Within five minutes Olga, who administers, has it in Inicio: what it does, what it reads, and who it is for.
 3. Olga opens it three times, from there: as two invented people with different clients, and as herself, with what the portal really answers. The invented people, Vera and Leo, only get invented data, also in a company with real clients. In the trial of 29 December only that last one would have shown the blank page.
 4. She presses «Publicar para Paid Media», which publishes and gives the permission. Or «Devolver», and Nora reads why in Inicio.
 5. Ana, of Paid Media, opens it from her menu, and sees her clients only.
@@ -20,7 +20,7 @@ A plan of 29 December 2026. **All six parts are built, against a stand-in for Gi
 
 - **An account of GitHub in the organisation.** Once, the person makes it, accepts [the invitation](https://docs.github.com/en/organizations/managing-membership-in-your-organization/inviting-users-to-join-your-organization) within seven days, and signs in from the browser. Members [can create repositories](https://docs.github.com/en/organizations/managing-peoples-access-to-your-organization-with-roles/roles-in-an-organization) unless the owner forbids it.
 - **The kit does the rest:** `guardar` keeps a copy at any time, on a branch of its own that no version descends from, and `proponer` hands in a version. Both create the private repository if there is none.
-- **Without an account,** they send the file that `proponer` leaves to a colleague who has one. The colleague's agent asks them who sent it, runs nothing of it, and hands it in with the name of whoever made it.
+- **Without an account,** they send the file that `proponer` leaves to a colleague who has one. The colleague's agent asks them who sent it and runs nothing of it. The history shows the requester from the proposal, the colleague who submitted it, the person responsible from the manifest and the person who published it. Only the publisher is authenticated by the portal.
 
 ## How OikSys reads it
 

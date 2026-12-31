@@ -12,6 +12,9 @@
 .sim-bar :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .sim-bar-notice { margin-left: auto !important; opacity: 0.7; }
 .sim-bar-fresh[hidden] { display: none; }
-.ox-app { min-height: calc(100vh - 36px); }
+/* The frame takes what the bar leaves, and what stopped is said under it (../frame/caja.css). */
+.ox-main:has(> .caja-herramienta) { display: flex; flex-direction: column; height: 100dvh; }
+.ox-main > .caja-herramienta { flex: 1; min-height: 0; }
+.ox-main > .caja-herramienta iframe { min-height: 0; }
 @media (max-width: 860px) { .sim-bar { flex-wrap: wrap; padding: 6px 12px; } .sim-bar-notice { margin-left: 0 !important; } }
 @media print { .sim-bar { display: none; } }

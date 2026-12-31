@@ -12,7 +12,8 @@ import { readKinds } from "../deploy/plane-tasks/server/kinds.mjs";
 import { planeReader } from "../deploy/plane-tasks/server/plane.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { openRecord, recordAt } from "../deploy/plane-tasks/server/record.mjs";
-import { textFor } from "../deploy/plane-tasks/server/text.mjs";
+import { priceLike, pricesIn, textFor, told } from "../deploy/plane-tasks/server/text.mjs";
+import { foundOf } from "../public/_frame/v1/application-work.js";
 import { applicationRows, listsOf } from "../public/_frame/v1/home-model.js";
 import { inventedPlane, largeProject, listening, shortName, standInWayOut, stateId, task, uuid } from "../test-support/invented-plane.mjs";
 
@@ -157,6 +158,24 @@ test("of a large project only the open tasks are read, one page after another, a
   assert.equal(world.plane.most, 6);
 });
 
+test("the open steps of a piece are found in any page of a large project, and it is read again if something moved meanwhile", async (t) => {
+  const tasks = largeProject(900, [], 600), open = tasks.filter(({ state }) => state !== "Hecha"), piece = uuid(7, 5000), steps = [open[590], open[300], open[2]];
+  for (const one of steps) one.parent = piece;
+  tasks.find(({ state }) => state === "Hecha").parent = piece;
+  const plane = await inventedPlane(t, { people: [{ id: uuid(2, 1), key: "plane_api_olga" }], projects: { [uuid(3, 1)]: { members: { [uuid(2, 1)]: 20 }, tasks } }, perMinute: 1000 });
+  const ask = async (path, signal) => { const answer = await fetch(`${plane.address}/api/v1/workspaces/demo/projects/${path}`, { signal, headers: { "x-api-key": "plane_api_olga" } }); return { status: answer.status, body: await answer.json() }; };
+  const read = async () => { const before = plane.asked.length, found = await planeReader().unfinished({ project: uuid(3, 1), ask, end: AbortSignal.timeout(8000) }); return [[...found], plane.asked.length - before]; };
+  const names = steps.map(({ name }) => name).reverse();
+  assert.deepEqual(await read(), [[[piece, names]], 3], "nothing after the first closed one");
+  // One of the first page is finished while the second one is on its way, and pushes a step out of sight.
+  let moved = false;
+  plane.after = ({ page }) => { if (page === 0 && !moved) { moved = true; open[599].state = "Hecha"; } };
+  assert.deepEqual((await read())[0], [[piece, names]]);
+  // If it never stops, it is not said that there are none.
+  plane.after = () => { tasks.push({ ...open[1], id: uuid(7, 6000 + tasks.length), created: 6000 + tasks.length }); };
+  await assert.rejects(read(), { status: 503, code: "unavailable" });
+});
+
 test("what could not be read is said, and forty requests are the most", async (t) => {
   const mine = [[olgaThere, 50]], world = await company(t, { can: { [olga]: ["cl_a", "cl_b"] }, projects: { [mill]: project(largeProject(50_000, mine)), [bakery]: project([task(900_001, { name: "Del pan", assignees: [olgaThere] })]) } });
   const huge = await world.list(olga);
@@ -225,6 +244,49 @@ test("a permission that is taken away counts on the next request, also with what
   // The memory is of one person: nobody else gets it.
   world.can[hugo] = ["cl_b"];
   assert.deepEqual((await world.list(hugo)).items, []);
+});
+
+test("whoever looks for a task finds the open ones that are theirs, by its words, its state or its client, also the ones that wait for another step", async (t) => {
+  const mine = { assignees: [olgaThere] }, his = { assignees: [hugoThere] };
+  const world = await company(t, { can: { [olga]: ["cl_a", "cl_b"], [hugo]: ["cl_a"] }, projects: {
+    [mill]: project([task(1, { ...mine, name: "Presupuesto de la cámara", target_date: "2026-12-30", state: "En curso" }), task(2, { ...his, name: "Presupuesto de Hugo" }), task(3, { ...mine, name: "Presupuesto cerrado", state: "Hecha" }), task(4, { ...mine, name: "\u3164" })]),
+    [bakery]: project([task(20, { ...mine, name: "Fotos del pan", target_date: "2026-12-29" })]), [choir]: project([task(30, { ...mine, name: "Presupuesto de nadie" })]) } });
+  const look = async (words, person = olga) => { const { status, body } = await world.ask("/api/tareas/v1/buscar?" + new URLSearchParams(words.map((word) => ["word", word])), { person }); return status === 200 ? body : [status, body.error.code]; };
+  const all = await look(["presupuesto"]);
+  assert.deepEqual(all, { schema_version: "oiksys-work.v1", more: false, found: [{ id: `${mill}.${uuid(7, 1)}`, title: "Presupuesto de la cámara", client: { id: "cl_a" }, state: "En curso", due: "2026-12-30" }] });
+  assert.deepEqual(foundOf(all, { id: "plane-tasks", label: "Tareas", icon: "apps", search: "/api/tareas/v1/buscar", href: "/tareas/" }).found.map(({ title, href }) => [title, href]), [["Presupuesto de la cámara", `/tareas/?item=${mill}.${uuid(7, 1)}`]]);
+  for (const [words, titles_] of [[["camara", "presupuesto"], ["Presupuesto de la cámara"]], [["curso"], ["Presupuesto de la cámara"]], [["obrador cl_b"], ["Fotos del pan"]], [["obrador cl_b", "camara"], []], [["tarea"], ["Fotos del pan", "Presupuesto de la cámara", "Tarea sin nombre"]], [["presupuesto cl_choir"], ["Presupuesto de la cámara"]]])
+    assert.deepEqual((await look(words)).found.map(({ title }) => title), titles_, String(words));
+  assert.deepEqual((await look(["presupuesto"], hugo)).found.map(({ title }) => title), ["Presupuesto de Hugo"]);
+  // Plane was asked once for each project and person, however many letters they wrote, and what Inicio reads is never older than thirty seconds.
+  assert.equal(world.plane.asked.length, 3);
+  world.clock += 60_000; await look(["pan"]); assert.equal(world.plane.asked.length, 3);
+  await world.home(olga); assert.equal(world.plane.asked.length, 5);
+  world.clock += 5 * 60_000; await Promise.all(["p", "pa", "pan"].map((word) => look([word]))); assert.equal(world.plane.asked.length, 7, "three at once are one reading");
+  // What was finished or taken away from here is not found, and a client that they lose, neither.
+  world.finishes[olga] = ["cl_b"]; assert.deepEqual(await world.finish(20, { project: bakery }), [200, true]);
+  assert.deepEqual((await look(["pan"])).found, []);
+  world.can[olga] = ["cl_b"]; assert.deepEqual((await look(["presupuesto"])).found, []);
+  // What is not right, who has no account and who has no permission.
+  assert.deepEqual([await look([]), await look([" cl_a"]), await look(["a".repeat(101)])], Array(3).fill([422, "invalid_request"]));
+  assert.equal((await world.ask("/api/tareas/v1/buscar?word=pan", { method: "POST", body: {} })).status, 405);
+  for (const state of ["not_named", "named", "refused", "ended"]) { world.accounts[hugo].state = state; assert.deepEqual(await look(["presupuesto"], hugo), { schema_version: "oiksys-work.v1", more: false, found: [] }, state); }
+  world.granted = null; world.can[hugo] = []; assert.deepEqual(await look(["presupuesto"], hugo), [403, "forbidden"]);
+});
+
+test("a search that could not read everything says so, does not ask Plane at every letter, and with nothing read it is a failure", async (t) => {
+  const mine = { assignees: [olgaThere] }, look = async (word) => { const { status, body } = await world.ask("/api/tareas/v1/buscar?word=" + word); return [status, body.incomplete, body.more, body.found?.length]; };
+  const world = await company(t, { can: { [olga]: ["cl_a", "cl_b"] }, projects: { [mill]: project(Array.from({ length: 12 }, (_, n) => task(n + 1, { ...mine, name: "Cartel " + n }))), [bakery]: project([]) } });
+  world.plane.fault = ({ project: one }) => (one === bakery ? 500 : null);
+  assert.deepEqual([await look("cartel"), await look("carteles")], [[200, true, true, 10], [200, true, false, 0]]);
+  const asked = world.plane.asked.length;
+  await look("car"); assert.equal(world.plane.asked.length, asked, "it rests for ten seconds");
+  world.clock += 11_000; world.plane.fault = () => null;
+  assert.deepEqual(await look("cartel"), [200, undefined, true, 10]);
+  world.clock += 6 * 60_000; world.plane.fault = () => 500;
+  assert.deepEqual(await look("cartel"), [503, undefined, undefined, undefined]);
+  world.clock += 11_000; world.plane.fault = ({ project: one }) => (one === bakery ? 403 : null);
+  assert.deepEqual(await look("cartel"), [200, undefined, true, 10], "a project where they are not: nobody can solve it here");
 });
 
 test("one task is opened as it is in Plane at that moment, and only if it is of this person", async (t) => {
@@ -712,6 +774,7 @@ test("a step appears in Inicio when the one it waits for is finished inside Plan
   assert.deepEqual(await shown(world, hugo), [["Diseño · Nimbo", "2027-01-07", "Pendiente"], ["Vídeo · Nimbo", "2027-01-07", "Pendiente"]], "what waits for nobody is as it was");
   const said = async () => (await world.list(olga)).items.map(({ title, waits, left, ready }) => [title, waits ?? left ?? ready?.where]);
   assert.deepEqual(await said(), [["Nimbo", ["Diseño", "Publicar", "Vídeo", "Publicar vídeo"]], ["Publicar · Nimbo", ["Diseño"]], ["Publicar vídeo · Nimbo", ["Vídeo"]]].map(([title, names]) => [title, names]));
+  assert.deepEqual((await world.ask("/api/tareas/v1/buscar?word=publicar", { person: olga })).body.found.map(({ title }) => title), ["Publicar · Nimbo", "Publicar vídeo · Nimbo"], "whoever looks for one finds it, although it waits");
   const first = world.clock;
   inside(world, "Diseño · Nimbo");
   assert.deepEqual(await shown(world), [["Publicar · Nimbo", today, `web y escaparate · espera desde las ${hour(first)} · vence el 7 ene 2027`]]);
@@ -887,6 +950,17 @@ test("the text of a copy has no image and no address of this Plane, and mentions
   assert.deepEqual([of('<p>a<img src="x"></p>'), of('<input type="checkbox" checked="">'), of(null), of("")], ["<p>a</p>", '<input type="checkbox">', "<p></p>", "<p></p>"]);
 });
 
+test("what is read before a yes says all that would be created, and with something that it does not know how to say there is nothing to read", () => {
+  const of = (html) => told(textFor(html, { outside: "https://plane.example.test/demo", people: new Map([["here", {}]]) }), () => "Lucía <b>");
+  assert.equal(of('<p><a href="https://example.test/a?b=1&amp;c=2">aquí</a></p><p><mention-component entity_identifier="here" entity_name="user_mention"></mention-component></p>'), "aquí (https://example.test/a?b=1&c=2)\n@Lucía <b>");
+  assert.equal(of('<ol start="3"><li>a</li></ol><ul data-type="taskList"><li data-type="taskItem" data-checked="true"><input type="checkbox" checked>b</li></ul>'), "• a\n\n• ☐ b");
+  for (const html of ['<p title="x">a</p>', '<a href="https://example.test/a" class="x">a</a>', '<mention-component entity_identifier="x" entity_name="issue_mention"></mention-component>', '<img src="x">']) assert.throws(() => told(html, () => "x"), /would not be read/, html);
+  // The emojis are as they are drawn; what hides beside them is not.
+  assert.equal(textFor("<p>❤️ 1️⃣ 👍🏽 a\ufe0f\u{e0101}b\u200bc\u2800</p>", { outside: "https://plane.example.test/demo", people: new Map() }), "<p>❤️ 1️⃣ 👍🏽 abc</p>");
+  // Many spaces are drawn as one, so their number would be read by nobody. In what is drawn as it is written, they stay.
+  assert.equal(textFor("<p>1\ufe0f❤️\ufe0f a \u2003\u2009 b&nbsp;€</p><pre>a   b</pre>", { outside: "https://plane.example.test/demo", people: new Map() }), "<p>1❤️ a b&nbsp;€</p><pre>a   b</pre>");
+});
+
 /** Who may also hand over in the client where it is created. */
 const giving = (t, more = {}) => studio(t, { hands: { [olga]: ["cl_a", "cl_b"] }, ...more }), left = (world) => world.written.prepare("SELECT people FROM parts ORDER BY rowid").all().map(({ people: one }) => one);
 
@@ -1019,9 +1093,12 @@ test("no form of an address, an identifier or something embedded of the first cl
 test("a long text made on purpose does not hold everybody back", () => {
   const more = { outside: "https://plane.example.test/demo", people: new Map() };
   for (const one of ["<input ", '<input value="  ', "<a ", '<a href="x">', "<img ", "<!--", "<script>", "&#x", "%2", "<", "plane.example.test/", "<p>Una frase.</p>"]) {
-    const began = performance.now();
-    textFor(one.repeat(256 * 1024 / one.length), more);
-    assert.ok(performance.now() - began < 1500, `${one}: 256 KB in ${Math.round(performance.now() - began)} ms`);
+    // The time of this process, not of the clock: other work of the machine is not counted. It takes one second at most. A pattern that looks again
+    // from every beginning takes from 6 to 95.
+    const began = process.cpuUsage();
+    told(textFor(one.repeat(256 * 1024 / one.length), more), String);
+    const { user, system } = process.cpuUsage(began), spent = Math.round((user + system) / 1000);
+    assert.ok(spent < 5000, `${one}: 256 KB in ${spent} ms`);
   }
 });
 
@@ -1065,4 +1142,12 @@ test("of one that was left half way it is said how many parts there are", async 
   await post(world, piece(1));
   await post(world, { id: uuid(60, 1), leave: true });
   assert.deepEqual((({ done, made, of }) => [done, made, of])(await post(world, { id: uuid(60, 1) })), [true, 1, 3]);
+});
+
+test("the only price of a text is found as it is written, and a number alone keeps its euros", () => {
+  for (const [text, ...prices] of [["Desde 39 € el metro, o 39\u00a0€", "39 €"], ["1.250,50 € y €45", "1.250,50 €", "€45"], ["12 euros", "12 euros"], ["CP 28001, 20 europeos, 3 km", ], ["3\n200 €", "200 €"], ["1.2.3 €", ]]) assert.deepEqual(pricesIn([text]), prices, text);
+  assert.deepEqual([priceLike("1.250 €", "1.300"), priceLike("€39", " 45,50 "), priceLike("39 €", "45 euros"), priceLike("39 €", "gratis")], ["1.300 €", "€45,50", "45 euros", "gratis"]);
+  const start = performance.now();
+  pricesIn(["9 ".repeat(200_000), "1".repeat(400_000)]);
+  assert.ok(performance.now() - start < 2000, "a long text takes as long as it is long");
 });

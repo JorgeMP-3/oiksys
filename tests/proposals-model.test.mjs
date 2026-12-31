@@ -1,0 +1,162 @@
+// A list of changes with one yes, in Inicio: what its row says, what is sent, and what is said when an answer does not come.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { listsOf } from "../public/_frame/v1/home-model.js";
+import { apartIn, callsIn, changeRows, createChanges, PROPOSALS } from "../public/_frame/v1/proposals-model.js";
+
+const person = (name, id = null, photo = null) => ({ name, id, photo });
+const item = (title, who = [person("Mateo")]) => ({ title, who, due: null, labels: [] });
+const part = (id, name, own = {}) => ({ client: { id, name }, things: 2, items: [item("Cartel"), item("Guion · Cartel", [])], text: null, without: [{ kind: "person", name: "Iria", item: 1 }], ...own });
+const waiting = (own = {}) => ({ id: "l1", operation: "plane-tasks.copy@1", purpose: "x", program: "Claude Code", verified: true, at: "2026-12-30T10:00:00Z", state: "prepared", leaves: "Plane", undo: false, subject: "Cartel", seen: "s1", parts: [part("a", "Benimar"), part("b", "Cierzo")], ...own });
+const begun = { yes_at: "2026-12-30T10:20:00Z", begins_at: "2026-12-30T10:20:06Z" };
+const over = (first, second, state = "ended") => ({ ...waiting({ state }), ...begun, seen: undefined, parts: [part("a", "Benimar", first), part("b", "Cierzo", second)] });
+const done = { state: "done", made: 2, outcome: ["done", "done"], reason: null };
+const rowsOf = (...lists) => changeRows({ proposals: lists });
+
+test("a list says which agent prepared it, marks a name that nobody has checked and bounds what is drawn", () => {
+  const agent = (program, verified) => rowsOf(waiting({ program, verified }))[0].proposal.program;
+  assert.equal(agent("Mateo Lino"), "Agente · Nombre sin comprobar · «Mateo Lino»");
+  assert.equal(agent("Mateo Lino", true), "Agente · «Mateo Lino»");
+  assert.equal(agent("A" + "\u0303".repeat(270) + "\u202e", false), "Agente · Nombre sin comprobar · «A\u0303\u0303»");
+  assert.equal(agent("W".repeat(300), false), "Agente · Nombre sin comprobar · «" + "W".repeat(59) + "…»");
+});
+
+test("a list waits in «Te toca» while there is something to say or to do, and once it is whole it is a notice", () => {
+  const said = (one) => { const { mine, arrived } = listsOf(rowsOf(one)); return [mine.map(({ id }) => id).join() || (arrived.length ? "arrived" : ""), ...[...mine.flatMap(({ rows }) => rows), ...arrived].map(({ label, title, context, actions }) => [label, title, context, actions.join()])]; };
+  const title = "Cartel, para dos clientes más";
+  assert.deepEqual(said(waiting()), ["today", ["Copia preparada", title, "4 tareas · Benimar y Cierzo", "review"]]);
+  assert.deepEqual(said(over(done, { state: "waiting", made: 1, outcome: ["done", "none"], reason: null }, "approved")), ["today", ["En marcha", title, "3 de 4 tareas creadas · Benimar y Cierzo", "see"]]);
+  assert.deepEqual(said(over(done, { state: "stopped", made: 0, outcome: ["none", "none"], reason: "changed" })), ["today", ["Sin terminar", title, "2 de 4 tareas creadas · Benimar y Cierzo", "see"]]);
+  assert.deepEqual(said(over(done, done)), ["arrived", ["Terminado", title, "4 tareas creadas · Benimar y Cierzo", "see"]]);
+  // With other people than the ones that were read, or nobody knows: it is not a notice that can be missed.
+  for (const what of ["differs", "unknown"]) assert.equal(said(over(done, { ...done, outcome: ["done", what] }))[0], "today");
+  assert.deepEqual(said(waiting({ disabled: true }))[1].slice(0, 2), ["Plane desactivado para agentes", title]);
+  // A client that they no longer have, and a change that no word here knows.
+  assert.deepEqual(said({ ...over(done, { client: null, items: null, state: "stopped", made: 1, outcome: ["done", "none"], reason: "client" }), subject: null })[1].slice(1, 3), ["Una pieza, para dos clientes más", "3 de 4 tareas creadas · Benimar"]);
+  // Many tasks of one client: each one is a part, and the client is said once.
+  const each = (operation) => said(waiting({ operation, subject: "Medir el alero", parts: ["Medir el alero", "Pedir la chapa"].map((title) => part("a", "Benimar", { things: 1, items: [item(title)], without: [] })) }))[1].slice(0, 3);
+  assert.deepEqual(each("plane-tasks.finish@2"), ["Tareas para terminar", "Terminar dos tareas", "2 tareas · Benimar"]);
+  assert.deepEqual(each("plane-tasks.handover@2"), ["Tareas para pasar", "Pasar dos tareas a Mateo", "2 tareas · Benimar"]);
+  assert.deepEqual(said(waiting({ operation: "otra.cosa@1", parts: [part("a", "Benimar")] }))[1].slice(0, 3), ["Cambios preparados", "Cartel, en Benimar", "2 cambios · Benimar"]);
+});
+
+test("nothing is believed of an answer that is not one, and a character that is not seen does not reach the page", () => {
+  for (const wrong of [null, {}, { proposals: [null] }, { proposals: [waiting({ seen: undefined })] }, { proposals: [waiting({ parts: [] })] }, { proposals: [waiting({ parts: [part("a", "B", { items: [item("one")] })] })] },
+    { proposals: [waiting({ parts: [part("a", "B", { client: null })] })] }, { proposals: [over(done, { ...done, outcome: ["yes", "done"] })] },
+    { proposals: [waiting({ parts: [part("a", "B", { items: [item("one", ["Mateo"]), item("two")] })] })] }, { proposals: [{ ...over(done, done), yes_at: undefined }] }, { proposals: [{ ...over(done, done), begins_at: "soon" }] }]) assert.throws(() => changeRows(wrong), { message: "proposals_invalid" });
+  const [row] = rowsOf(waiting({ subject: "Car\u202Etel\nx", parts: [part("a", "Benimar", { text: "uno\ndos\u200B\u0007", items: [item("a\u2066b", [person("Ma\u200Dteo", "p1", { src: "/photo", version: 2 })]), item("c")] })] }));
+  assert.equal(row.title, "Car tel x, para Benimar");
+  assert.deepEqual([row.list.parts[0].text, row.list.parts[0].items[0].title, row.list.parts[0].items[0].who], ["uno\ndos", "a b", [{ name: "Ma teo", id: "p1", photo: { src: "/photo", version: 2 } }]]);
+});
+
+const talk = (text, own = {}, more = {}) => waiting({ operation: "canales.say@1", leaves: "Canales", subject: "Obrador Lumbre", parts: [{ client: null, things: 1, text, message: { program: "Canales", account: "marta", place: "Canal", where: "Obrador Lumbre", everybody: ["@canal", "@todos"], ...own }, items: [item("Obrador Lumbre", [])], without: [], ...more }] });
+
+test("a message for a program of outside says where it goes, and what others wrote there is only a name", () => {
+  const [row] = rowsOf(talk("Hola"));
+  assert.deepEqual([row.title, row.context, row.label, row.client], ["Mensaje para «Obrador Lumbre»", "«Hola» · Canales", "Mensaje preparado", null]);
+  const [strange] = rowsOf(talk("Hola", { account: null, where: "Lum\u202ebre» · Enviado «", program: "Otro" }, {}));
+  assert.deepEqual([strange.title, strange.context, strange.list.parts[0].message.account], ["Mensaje para «Lum bre' · Enviado '»", "«Hola» · Otro", null]);
+  // Many for the same place are told apart by their words, and one that did not leave says it before them.
+  const ends = (state, outcome) => rowsOf({ ...talk("El cartel de Reyes está mañana a las diez,\nen la puerta de la tienda", {}, { state, made: 0, outcome, reason: null }), ...begun, state: "ended", seen: undefined })[0].context, words = "«El cartel de Reyes está mañana a las diez, en…» · Canales";
+  assert.deepEqual([ends("done", ["done"]), ends("stopped", ["none"]), ends("stopped", ["unknown"]), ends("stopped", null)], [words, "Sin enviar · " + words, "No se sabe si salió · " + words, "No se sabe si salió · " + words]);
+  for (const wrong of [talk("Hola", { where: "" }), talk("Hola", { account: undefined }), talk("Hola", { everybody: undefined }), talk("Hola", { everybody: [""] }), talk(null), talk("Hola", {}, { client: { id: "a", name: "Benimar" } }),
+    talk("Hola", {}, { things: 2, items: [item("a"), item("b")] })]) assert.throws(() => changeRows({ proposals: [wrong] }), { message: "proposals_invalid" });
+  const { message } = row.list.parts[0];
+  assert.deepEqual(["Hola", "Hola @Canal", "＠TODOS y @canal", "@cana"].map((text) => callsIn(message, text)), [[], ["@canal"], ["@canal", "@todos"], []]);
+});
+
+/** Inicio with one list, whose state is what the server says each time it is read. */
+function page(answer, after, first = waiting()) {
+  let rows = rowsOf(first), fresh = 0;
+  const sent = [], left = [], waits = [];
+  const home = { find: (key) => rows.find((row) => row.key === key) ?? null, load: async () => { rows = after ? rowsOf(after) : rows; }, finished: (key, what) => { left.push([key, what]); rows = []; }, fresh: () => { fresh++; }, state: () => ({ sources: { changes: { rows } } }) };
+  const changes = createChanges({ home, send: async (url, body) => { sent.push([url, body]); if (!answer) throw new Error("down"); return answer; }, wait: (run, ms) => { waits.push([run, ms]); return waits.length; }, now: () => 5 });
+  return { changes, sent, left, waits, row: () => rows[0], turn: (next) => { after = next; }, fresh: () => fresh };
+}
+
+test("the yes is for what was on the screen, and whatever is answered, what is shown is what the server says", async () => {
+  const key = "changes:l1", yes = async (...o) => { const one = page(...o); await one.changes.decide(one.row(), "approve"); return one; };
+  const good = await yes({ status: 200, body: { result: "approved" } }, over(done, { state: "waiting", made: 0, outcome: null, reason: null }, "approved"));
+  assert.deepEqual(good.sent, [[PROPOSALS, { id: "l1", decision: "approve", seen: "s1" }]]);
+  assert.deepEqual([good.row().list.state, good.changes.problem(key), good.left], ["approved", null, []]);
+  // Somebody changed something: what there is now is shown, with its own `seen`, and nothing is sent again by itself.
+  const changed = await yes({ status: 409, body: {} }, waiting({ seen: "s2" }));
+  assert.deepEqual([changed.changes.problem(key), changed.row().list.seen, changed.sent.length], ["changed", "s2", 1]);
+  // The answer was lost: it had arrived, or it had not.
+  assert.equal((await yes(null, over(done, { state: "waiting", made: 0, outcome: null, reason: null }, "approved"))).changes.problem(key), null);
+  assert.equal((await yes(null)).changes.problem(key), "unsent");
+  for (const [answer, decision, what] of [[200, "discard", "proposalDiscarded"], [404, "discard", "proposalGone"], [200, "read", "seen"], [404, "read", "seen"]]) {
+    const one = page({ status: answer, body: {} });
+    await one.changes.decide(one.row(), decision);
+    assert.deepEqual([one.left, "seen" in one.sent[0][1]], [[[key, what]], false]);
+  }
+  const down = page({ status: 503, body: {} });
+  await down.changes.decide(down.row(), "discard");
+  assert.deepEqual([down.left, down.changes.problem(key)], [[], "unsent"]);
+});
+
+test("a change can finish before the first read after the yes and still refresh today's appointments", async () => {
+  const one = page({ status: 200 }, over(done, done));
+  one.changes.follow();
+  await one.changes.decide(one.row(), "approve");
+  one.changes.follow(); one.changes.follow();
+  assert.deepEqual([one.fresh(), one.waits.length], [1, 0]);
+});
+
+test("two presses send one, and what is being done is read again until it ends", async () => {
+  const one = page({ status: 200, body: {} }, over(done, { state: "waiting", made: 0, outcome: null, reason: null }, "approved")), row = one.row();
+  await Promise.all([one.changes.decide(row, "approve"), one.changes.decide(row, "approve")]);
+  assert.equal(one.sent.length, 1);
+  one.changes.follow(); one.changes.follow();
+  assert.deepEqual(one.waits.map(([, ms]) => ms), [1500], "one reading at a time");
+  await one.waits[0][0]();
+  assert.deepEqual([one.waits.length, one.fresh()], [2, 0]);
+  one.turn(over(done, done));
+  await one.waits[1][0]();
+  assert.deepEqual([one.waits.length, one.fresh()], [2, 1], "there may be new tasks of theirs");
+});
+
+test("for some seconds the yes can be taken back, and a page that is late is told that it has begun", async () => {
+  const running = over({ state: "waiting", made: 0, outcome: null, reason: null }, { state: "waiting", made: 0, outcome: null, reason: null }, "approved"), key = "changes:l1";
+  const one = page({ status: 200, body: { result: "undone" } }, running);
+  assert.equal(one.changes.holds(one.row()), false, "nothing to take back yet");
+  await one.changes.decide(one.row(), "approve");
+  const [{ list }] = [one.row()];
+  assert.deepEqual([list.yes, list.begins, one.changes.holds(one.row()), one.changes.holds({ list: { ...list, begins: new Date(5).toISOString() } })], [begun.yes_at, begun.begins_at, true, false]);
+  one.turn(waiting({ seen: "s2" }));
+  await one.changes.decide(one.row(), "undo");
+  assert.deepEqual([one.sent[1][1], one.row().list.state, one.row().list.seen, one.changes.problem(key)], [{ id: "l1", decision: "undo" }, "prepared", "s2", null]);
+  for (const [answer, what] of [[{ status: 409, body: {} }, "begun"], [null, "unsent"]]) {
+    const late = page(answer, running);
+    await late.changes.decide(late.row(), "approve");
+    await late.changes.decide(late.row(), "undo");
+    assert.deepEqual([late.changes.problem(key), late.row().list.state], [what, "approved"]);
+  }
+});
+
+test("what is not the same for the other clients is marked, a price whole and nothing else", () => {
+  const said = (text, ...others) => apartIn(text, others).map((one) => (one.apart ? `[${one.text}]` : one.text)).join("");
+  assert.equal(said("Diseño · Desayunos a 3,50 €", "Diseño · Desayunos a 4 €"), "Diseño · Desayunos a [3,50 €]");
+  assert.equal(said("Un taller desde 39 €. Se reserva.", "Un taller desde 45 €. Se reserva.", "Un taller desde 39 €. Se reserva."), "Un taller desde [39 €]. Se reserva.");
+  assert.equal(said("Fotos de Benimar y el logo nuevo", "Fotos de Cierzo y el logo nuevo de siempre"), "Fotos de [Benimar] y el logo nuevo");
+  assert.equal(said("Ven el sábado por la tarde", "Ven el viernes por la mañana"), "Ven el [sábado] por la [tarde]");
+  assert.equal(said("Dos palabras juntas aquí", "Otra cosa aquí"), "[Dos palabras juntas] aquí");
+  assert.deepEqual([said("igual", "igual"), said("solo"), said("", "algo"), said("algo", "")], ["igual", "solo", "", "[algo]"]);
+  const long = (word) => `${word} `.repeat(20_000), began = performance.now();
+  assert.equal(apartIn(long("uno"), [long("dos")]).filter(({ apart }) => apart).length, 1, "two long texts that share nothing");
+  assert.ok(performance.now() - began < 1000);
+});
+
+test("the yes to a message carries its words, and that they call everybody only when they do", async () => {
+  const good = { status: 200, body: {} }, first = page(good, talk("Hola"), talk("Hola")), sent = async (own, write) => { const row = own.row(); if (write !== undefined) own.changes.edit(row.list, write); await own.changes.decide(row, "approve"); return own.sent.at(-1)[1]; };
+  assert.deepEqual(await sent(first), { id: "l1", decision: "approve", seen: "s1", text: "Hola" });
+  assert.deepEqual(await sent(page(good, talk("Hola"), talk("Hola")), "Hola, @Todos"), { id: "l1", decision: "approve", seen: "s1", text: "Hola, @Todos", everybody: true });
+  await first.changes.decide(first.row(), "undo");
+  assert.deepEqual(first.sent.at(-1)[1], { id: "l1", decision: "undo" });
+  // Why nothing was sent, and the words that were written stay.
+  for (const [status, code, problem] of [[409, "calls_everybody", "everybody"], [409, "changed", "changed"], [400, "invalid", "message"], [503, "unavailable", "unsent"]]) {
+    const own = page({ status, body: { error: { code } } }, talk("Hola"), talk("Hola"));
+    await sent(own, "Hola a las 10");
+    assert.deepEqual([own.changes.problem(own.row().key), own.changes.draft(own.row().list)], [problem, "Hola a las 10"], code);
+  }
+});

@@ -40,7 +40,7 @@ test("one line for each day, agent and client, with how many times and the last 
   f.clock.now += DAY;
   await f.reads(BEA, f.hotel, f.beas); await f.reads(BEA, null, f.beas);
   const body = await f.own(BEA);
-  assert.deepEqual(Object.keys(body), ["schema_version", "days", "total", "lines"]);
+  assert.deepEqual(Object.keys(body), ["schema_version", "days", "total", "lines", "asked", "changes", "personal"]);
   assert.deepEqual([body.schema_version, body.days, body.total], [SCHEMA, 30, 2], "the list of the clients is of no client");
   assert.deepEqual(body.lines[1], { day: "2026-11-12", agent: { id: f.beas.connection, program: "Claude Code" }, client: { id: f.bakery, name: "Panadería Calamiga" }, known: 3, questions: 0, last_at: last });
   assert.deepEqual(f.short(body), [["2026-11-13", "Claude Code", "Hotel Cala Surna", 1, 0], ["2026-11-12", "Claude Code", "Panadería Calamiga", 3, 0]]);
@@ -102,7 +102,7 @@ test("a client taken away goes from the list and from its count, for its person 
   assert.deepEqual([all.total, all.clients.map(one => one.name), asked.total, asked.lines], [1, ["Hotel Cala Surna"], 0, []]);
   assert.doesNotMatch(JSON.stringify([all, asked]), new RegExp(`Calamiga|${f.bakery}`), "nor that there is another one");
   await f.give(OWNER, f.hotel);
-  assert.deepEqual(await f.all(), { schema_version: SCHEMA, days: 30, total: 0, lines: [], agents: [], clients: [] });
+  assert.deepEqual(await f.all(), { schema_version: SCHEMA, days: 30, total: 0, lines: [], asked: { total: 0, lines: [] }, changes: { total: 0, lines: [] }, agents: [], clients: [] });
   await f.give(OWNER, [f.bakery, f.hotel], ...READS);
   assert.equal((await f.all()).total, 2);
   assert.equal((await f.as(OWNER, "PATCH", "/api/admin/client-registry/" + f.hotel, { version: 1, state: "archived" })).status, 200);

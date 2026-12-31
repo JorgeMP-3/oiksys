@@ -1,0 +1,143 @@
+/* What each agent has done (agent-record-view.js), in the record of Administración and in Mi perfil. Everything goes by the width of its place, not of the
+   window: in Mi perfil it is a panel. Drawn on 30 December 2026: ~/oiksys/notes has the drawing, and here are its measures with the tokens of the frame. */
+.ok-rec { container: ok-rec / inline-size; --ok-rec-full: var(--ok-accent); --ok-rec-pad: 0px; }
+[data-ok-mode="dark"] .ok-rec { --ok-rec-full: var(--ok-fg); }
+.is-admin .ok-rec { --ok-rec-pad: var(--ok-gutter); margin-top: 0.75rem; }
+.ok-rec-in { display: grid; grid-template-columns: minmax(0, 1fr); font-size: 1rem; line-height: 1.35; }
+.ok-rec-in > section { min-width: 0; padding: 1.75rem var(--ok-rec-pad); }
+.ok-rec :is(ul, ol, dl) { margin: 0; padding: 0; list-style: none; }
+.ok-rec small { display: block; margin-top: 0.125rem; color: var(--ok-fg-2); font-size: 0.9375rem; font-weight: 400; line-height: 1.3; }
+.ok-work .ok-rec-h { margin: 0; color: var(--ok-fg); font: var(--ok-head-weight) 1.5rem / 1.15 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: -0.02em; }
+.ok-rec-in > section > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.375rem 1.625rem; margin-bottom: 0.75rem; }
+.ok-rec-in > .ok-rec-read > header { justify-content: start; }
+.ok-rec-read > header > p, .ok-rec-more { color: var(--ok-fg-2); }
+.ok-rec-who { display: flex; align-items: center; gap: 1.125rem; min-width: 0; }
+.ok-rec-who > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.ok-rec-open { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.25em; cursor: pointer; }
+.ok-rec-open:hover { text-decoration-thickness: 2px; }
+.ok-rec-turn { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.875rem; }
+.ok-rec-more { margin-top: 0.875rem; }
+
+/* ── A mark for each thing: full, done; empty, not done; «?», nobody knows ── */
+.ok-rec i { display: grid; place-items: center; box-sizing: border-box; font: 820 calc(var(--m) * 0.62) / 1 var(--ok-font); width: var(--m); height: var(--m); }
+.ok-rec i[data-mark="done"] { background: var(--ok-rec-full); }
+.ok-rec i[data-mark="none"] { border: 2px solid var(--ok-fg-3); }
+.ok-rec i[data-mark="doubt"] { border: 2px dashed var(--ok-bad); color: var(--ok-bad); }
+
+/* ── What nobody knows, first ─────────────────────────────────────────────── */
+.ok-work .ok-rec-in > .ok-rec-lead { display: grid; align-content: center; gap: 1.75rem; padding: 1.75rem var(--ok-rec-pad) 2rem; background: var(--ok-surface-2); --ok-around: var(--ok-surface-2); }
+.ok-work .ok-panel .ok-rec-in > .ok-rec-lead { padding-inline: 1.25rem; }
+.ok-rec-many { --m: 3.25rem; display: grid; gap: 0.75rem; }
+.ok-rec-many > div { display: grid; grid-template-columns: var(--m) minmax(0, 1fr); gap: 0.625rem; }
+.ok-rec-many > div > span:last-child { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+.ok-work .ok-rec-many .ok-logo { --s: var(--m); }
+.ok-work .ok-rec-say { margin: 0; color: var(--ok-fg); font: var(--ok-head-weight) clamp(1.75rem, 7.4cqi, 2.75rem) / 1.03 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; overflow-wrap: anywhere; }
+.ok-rec-lead .ok-rec-who { margin: 1.25rem 0; font-size: 1.125rem; }
+.ok-work .ok-rec-lead .ok-btn { min-height: 3rem; padding-inline: 1.25rem; font-size: 1rem; }
+.ok-rec-lead.is-one dl { display: grid; gap: 0.5rem; margin: 1.125rem 0 1.375rem; font-size: 1.125rem; }
+.ok-rec-lead.is-one dl > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.875rem; }
+.ok-rec-lead.is-one dt { color: var(--ok-fg-2); }
+.ok-rec-lead.is-one dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ok-rec-lead.is-one > .ok-agent { --s: 6rem; }
+.ok-work .ok-rec-lead.is-one > .ok-agent > .ok-face { --s: 2.5rem; right: -0.75rem; bottom: -0.75rem; }
+.ok-rec-lead.is-one .ok-rec-say { margin-top: 0.5rem; }
+
+/* ── What they consulted: a logo for each client and day ──────────────────── */
+.ok-rec table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.ok-rec thead { font: 600 0.9375rem / 1.3 var(--ok-font-num); color: var(--ok-fg-2); }
+.ok-rec thead td { width: 11.5rem; }
+.ok-rec thead :is(th, td) { padding: 0.375rem 0.5rem 0.625rem; font-weight: 600; text-align: left; }
+.ok-rec tbody th { padding: 0.75rem 0.75rem 0.75rem 0; text-align: left; font-weight: 650; }
+.ok-rec tbody tr { border-top: 1px solid var(--ok-line); }
+.ok-rec tbody td { padding: 0.5rem 0.25rem; vertical-align: middle; }
+.ok-rec [data-today] { background: var(--ok-surface-2); }
+.ok-rec thead [data-today] { color: var(--ok-fg); }
+.ok-rec td > button { display: inline-grid; justify-items: center; gap: 0.1875rem; min-width: 2.75rem; padding: 0.25rem; border: 0; background: none; color: inherit; cursor: pointer; }
+.ok-rec td > button:hover { background: var(--ok-accent-soft); }
+.ok-rec td > button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ok-accent); }
+.ok-rec td time { color: var(--ok-fg-2); font: 600 0.8125rem / 1.2 var(--ok-font-num); letter-spacing: -0.03em; }
+.ok-work .ok-rec td .ok-logo { --s: 2.125rem; }
+/* What is only of the person who looks: the drawing of its program, and never the ground of a client. */
+.ok-work .ok-rec .ok-rec-app { display: grid; place-items: center; border: 2px solid var(--ok-line); background: var(--ok-surface); color: var(--ok-accent); }
+.ok-work .ok-rec-app .ok-ic { width: 62%; height: 62%; }
+.ok-rec-said { min-height: 2.8em; margin-top: 0.875rem; }
+
+/* ── What they asked to change: who said yes apart from whether it was done ─ */
+.ok-rec-tones { display: flex; flex-wrap: wrap; }
+.ok-rec-tones button { min-height: 2.75rem; padding: 0 0.625rem; border: 0; background: none; color: var(--ok-fg-2); font: 600 0.9375rem / 1 var(--ok-font); cursor: pointer; }
+.ok-rec-tones button:hover { color: var(--ok-fg); }
+.ok-rec-tones button[aria-pressed="true"] { background: var(--ok-fg); color: var(--ok-surface); }
+.ok-rec-search { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; padding: 0 0.75rem; }
+.ok-work .ok-rec-search input { flex: 1; min-width: 0; min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--ok-fg); font: 400 1rem / 1.4 var(--ok-font); }
+.ok-rec-asked li { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); gap: 0.5rem 0.875rem; align-items: center; min-height: 5.25rem; padding: 1rem 0; border-top: 1px solid var(--ok-line); }
+.ok-rec-asked li > :nth-child(n + 3) { grid-column: 2; }
+.ok-rec-asked li > .ok-agent { align-self: start; }
+.ok-rec-asked b { display: block; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.ok-rec-what a { color: inherit; text-decoration-thickness: 1px; text-decoration-color: var(--ok-link-line); text-underline-offset: 0.2em; }
+.ok-rec-of { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
+.ok-work .ok-rec-of .ok-logo { --s: 2.125rem; }
+.ok-rec-of > span:last-child { flex: 1 1 7.5rem; min-width: 0; margin-left: 0.375rem; color: var(--ok-fg-2); font-size: 0.9375rem; overflow-wrap: anywhere; }
+.ok-rec-yes, .ok-rec-end { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.ok-work .ok-rec-yes .ok-face { --s: 2.125rem; }
+.ok-rec-yes[data-answered="false"] b, li:is([data-state="discarded"]) .ok-rec-yes b { font-weight: 450; }
+.ok-rec-nobody { flex: none; box-sizing: border-box; width: 2.125rem; height: 2.125rem; border: 2px dashed var(--ok-fg-3); border-radius: 50%; }
+.ok-rec-marks { --m: 1rem; flex: none; display: grid; grid-template-columns: repeat(4, var(--m)); gap: 0.25rem; }
+.ok-rec-marks:empty { display: none; }
+.ok-rec-marks[data-one] { --m: 2.125rem; grid-template-columns: var(--m); }
+li:is([data-state="partly"], [data-state="unknown"]) .ok-rec-end b { color: var(--ok-bad); }
+li:is([data-tone="no"], [data-state="waiting"], [data-state="doing"]) .ok-rec-end b { color: var(--ok-fg-2); font-weight: 450; }
+
+/* In a narrow place each agent has its days one under another, and the ones without anything are not there. */
+@container ok-rec (max-width: 43.99rem) {
+  .ok-rec :is(table, tbody, tr, th, td) { display: block; }
+  .ok-rec thead { display: none; }
+  .ok-rec tbody tr { padding: 0.75rem 0; }
+  .ok-rec tbody th { padding: 0 0 0.375rem; }
+  .ok-rec tbody td { display: grid; grid-template-columns: 6.5rem repeat(auto-fill, 2.75rem); gap: 0 0.375rem; align-items: center; padding: 0.375rem 0.5rem; }
+  .ok-rec tbody td::before { content: attr(data-day); color: var(--ok-fg-2); font: 600 0.9375rem / 1.3 var(--ok-font-num); }
+  .ok-rec tbody td > button { grid-column: auto; }
+  .ok-rec tbody td[data-empty] { display: none; }
+}
+@container ok-rec (min-width: 44rem) {
+  .ok-rec-many { --m: 4rem; }
+  .ok-rec-lead.is-one { grid-template-columns: auto minmax(0, 1fr); gap: 2.75rem; }
+  .ok-rec-asked li { grid-template-columns: 3.25rem minmax(0, 1.05fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.35fr); gap: 1.375rem; padding: 0.75rem 0; }
+  .ok-rec-asked li > :nth-child(n + 3) { grid-column: auto; }
+  .ok-rec-asked li > .ok-agent { align-self: center; }
+  .ok-rec-tones button { padding: 0 0.75rem; font-size: 1rem; }
+}
+/* What leads is beside what was consulted, and the changes under the two. */
+@container ok-rec (min-width: 52rem) and (max-width: 129.99rem) {
+  .ok-rec-in[data-lead] { grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr); }
+  .ok-rec-in[data-lead] > section:nth-child(3) { grid-column: 1 / -1; }
+  .ok-rec-in[data-lead] > .ok-rec-read { padding-inline: 2.25rem var(--ok-rec-pad); }
+  .ok-rec-in[data-lead] > .ok-rec-asked:nth-child(2) { grid-column: 1 / -1; }
+  .ok-work .ok-rec-in[data-lead] > .ok-rec-lead.is-one { grid-column: 1 / -1; }
+  .ok-work .ok-rec-say { font-size: clamp(2rem, 3.6cqi, 4rem); }
+}
+/* A very wide window: the lead is as high as the page, and the rest goes beside it. */
+@container ok-rec (min-width: 130rem) {
+  .ok-rec-in[data-lead] { grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: calc(100vh - 12rem); }
+  .ok-work .ok-rec-in[data-lead] > .ok-rec-lead, .ok-work .ok-rec-in[data-lead] > .ok-rec-lead.is-one { grid-column: 1; grid-row: 1 / 3; align-content: center; gap: 3rem; padding: 2.5rem 2.5rem 4rem; }
+  .ok-work .ok-rec-in[data-lead] > .ok-rec-lead.is-one { grid-template-columns: minmax(0, 1fr); }
+  .ok-rec-in[data-lead] > section:is(.ok-rec-read, .ok-rec-asked, :nth-child(3)) { grid-column: 2; padding: 1.75rem 3.75rem; }
+  .ok-rec thead td { width: 16rem; }
+  .ok-rec-in:not([data-lead])[data-both] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ok-work .ok-rec-say { font-size: clamp(4rem, 2.75cqi, 6.25rem); }
+  .ok-rec-many { --m: 7.5rem; gap: 1.25rem; }
+  .ok-rec-many > div, .ok-rec-many > div > span:last-child { gap: 1.125rem; }
+  .ok-rec-many i { border-width: 4px; }
+  .ok-rec-lead.is-one > .ok-agent { --s: 14rem; }
+  .ok-work .ok-rec-lead.is-one > .ok-agent > .ok-face { --s: 5rem; }
+  .ok-rec-lead.is-one dl { font-size: 1.375rem; }
+  .ok-work .ok-rec td .ok-logo { --s: 3.25rem; }
+  .ok-rec td > button { padding: 0.375rem; }
+  .ok-rec-marks { --m: 1.375rem; grid-template-columns: repeat(8, var(--m)); }
+  .ok-rec-marks[data-one] { --m: 2.75rem; }
+  .ok-work :is(.ok-rec-of .ok-logo, .ok-rec-yes .ok-face) { --s: 2.625rem; }
+}
+/* In Mi perfil it is beside the list, which gives it the room that it does not need, on the ground of a page. */
+@media (min-width: 60rem) {
+  .ok-split.is-profile[data-side][data-record] { grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr); }
+  .ok-split.is-profile[data-side][data-record] > .ok-panel { background: var(--ok-surface); }
+}

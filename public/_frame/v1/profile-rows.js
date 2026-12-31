@@ -6,7 +6,7 @@ import { shortDay } from "./work-dates.js";
 import T from "./es-profile.js";
 
 /** The parts that open, in the address as `?ver=`. */
-export const PARTS = ["menu", "puesto", "permisos", "plane", "claves", "agente", "puestos", "guardado"];
+export const PARTS = ["menu", "puesto", "permisos", "plane", "claves", "agente", "registro", "puestos", "guardado"];
 export const openOf = (search) => { const own = new URLSearchParams(search).get("ver"); return PARTS.includes(own) ? own : null; };
 export const addressOf = (search, open) => { const params = new URLSearchParams(search); open ? params.set("ver", open) : params.delete("ver"); const text = params.toString(); return text ? "?" + text : ""; };
 /** The addresses of before pointed inside the page: each one opens what follows it. */
@@ -73,7 +73,7 @@ export function untilOf(ms, now = new Date()) {
 }
 
 /** How many entries the menu shows, and how many of them, the bar of the phone (src/frame-person.mjs). */
-export const IN_MENU = 6, IN_BAR = 4;
+export const IN_BAR = 4;
 /** The menu being ordered: what it has, what is only in Todo, and whether it is the one that is saved. */
 export function orderOf(entries, order, saved) {
   const of = (id) => entries.find((entry) => entry.id === id);

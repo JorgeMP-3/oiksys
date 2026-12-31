@@ -21,7 +21,7 @@ try {
   saved = path.join(WORK, output.match(/herramientas\/(\.[\w-]+)/)[1]);
   const after = manifest();
   assert.equal(after.datos_propios.alcance, "cliente");
-  assert.equal(after.datos_propios.clientes_de, "anuncios");
+  assert.equal(after.datos_propios.clientes_de, "clientes");
   assert.deepEqual(after, { ...before, tipo: "modulo-completo", datos_propios: after.datos_propios, servidor: { memoria_mb: 256 } });
   assert.deepEqual(files.map(read), original);
   assert.throws(() => create("--completo", "--alcance", "persona"), /Ya existe/);

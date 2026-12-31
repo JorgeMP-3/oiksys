@@ -33,9 +33,10 @@ export const companyWithTasks = async (t, { beside, ...options } = {}) => withTa
 
 async function withTasks(t, start, beside) {
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
-  /** `projects`, `people`: the ones of the invented Plane. `kinds`, what its two kinds have of their own. `now`: the clock of the application and of the way out. */
-  return async ({ projects = {}, people = [], kinds = [], wire, recordPath, ...more } = {}) => {
-    const file = kindsWith(...kinds);
+  /** `projects`, `people`: the ones of the invented Plane. `kinds`, what its two kinds have of their own. `now`: the clock of the application and of the way out. `hold`: how long after a yes a list begins.
+   * What it gives has `kinds()`, the file with the kinds of piece, and with an argument it is that one from then on: null, there is none; a function, what reading it does. */
+  return async ({ projects = {}, people = [], kinds = [], wire, recordPath, hold = 0, ...more } = {}) => {
+    let file = kindsWith(...kinds);
     // What docs/install.md asks of the Plane of a company: with the 60 it comes with, a copy to several clients waits for the next minute.
     const plane = await inventedPlane(t, { projects, people, perMinute: 300 });
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"], ...(beside ? { [beside]: ["team"] } : {}) } });
@@ -59,7 +60,7 @@ async function withTasks(t, start, beside) {
         return true;
       }
       // The portal answers both at its own address, which is not known before.
-      tasks ??= planeTasks({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, outside: address, base: base + "/internal/", wayOut: out.own + "/", record, kinds: () => file });
+      tasks ??= planeTasks({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, outside: address, base: base + "/internal/", wayOut: out.own + "/", record, kinds: () => (typeof file === "function" ? file() : file) });
       way ??= wayOut({ application: APP, path: "tareas", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, address, salida, operations, keep, base: base + "/internal/" });
       const appointment = calendarServer && url.pathname.startsWith("/api/citas/");
       if (!appointment && !MINE.test(url.pathname)) return false;
@@ -81,17 +82,26 @@ async function withTasks(t, start, beside) {
       if (calendarServer && url.startsWith("http://gateway-appointments:8080/")) return fetch(calendarServer.own + new URL(url).pathname, options);
       if (!url.startsWith("http://gateway-plane-tasks:8080/")) return wire.fetch(url, options);
       wire.pass = options.headers["X-Oiksys-Identity"];
-      return fetch(app.own + new URL(url).pathname, options);
+      const { pathname, search } = new URL(url);
+      return wire.gateway ? wire.gateway(app.own + pathname + search, options) : fetch(app.own + pathname + search, options);
     };
-    const readApp = async (connection, extra = {}, propose = false) => {
+    // To the program directly, as only its gateway can.
+    if (wire) wire.gate = (path, options) => fetch(app.own + path, options);
+    /** What the connector asks for when an agent prepares a change that a program declares. */
+    const prepare = async (connection, input, operation = "plane-tasks.copy@1") => {
+      const response = await fetch(portal + "/internal/proposals/v1/prepare", { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
+        body: JSON.stringify({ person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id, program: connection.program, operation, input }) });
+      return { status: response.status, body: await response.json() };
+    };
+    const readApp = async (connection, extra = {}) => {
       const body = { person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id,
-        program: connection.program, ...propose ? extra : extra === null ? {} : { operation: "plane-tasks.mine@1", ...extra } };
-      const response = await fetch(portal + (propose ? "/internal/task-proposals/v1/" + propose : "/internal/app-reads/v1/" + (extra === null ? "list" : "read")), { method: "POST",
+        program: connection.program, ...extra === null ? {} : { operation: "plane-tasks.mine@1", ...extra } };
+      const response = await fetch(portal + "/internal/app-reads/v1/" + (extra === null ? "list" : "read"), { method: "POST",
         headers: { authorization: "Bearer " + secret, "content-type": "application/json" }, body: JSON.stringify(body) });
       return { status: response.status, body: await response.json() };
     };
-    const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
-    return { ...company, visits, readApp, propose: (agent, input, action = "finish") => readApp(agent, input, action), listReads: connection => readApp(connection, null), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
+    const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { proposalHold: hold, ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
+    return { ...company, visits, readApp, prepare, kinds: (...other) => (other.length ? ([file] = other) : file), listReads: connection => readApp(connection, null), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
       close: async () => { await company.close(); for (const { server } of [app, out, calendarServer].filter(Boolean)) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
   };
 }

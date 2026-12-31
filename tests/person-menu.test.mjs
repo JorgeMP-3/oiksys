@@ -14,7 +14,7 @@ import ICONS from "../src/work-icons.mjs";
 import { HELP } from "../public/_frame/v1/menu-model.js";
 import { wholeList } from "../test-support/whole-list.mjs";
 
-const template = '<nav><!--ok:menu--></nav><footer><!--ok:foot--></footer><!--ok:name--><!--ok:role--><!--ok:data-->';
+const template = '<nav><!--ok:tabs--></nav><footer><!--ok:foot--></footer><!--ok:name--><!--ok:role--><!--ok:data-->';
 const data = html => JSON.parse(/<script type="application\/json" id="ok-data">([^<]+)<\/script>/.exec(html)[1]);
 const ids = html => data(html).catalogue.flatMap(group => group.items.map(item => item.id));
 const links = html => Array.from(html.split("</nav>")[0].matchAll(/href="([^"]+)"/g), m => m[1]);
@@ -47,21 +47,21 @@ test("every icon the frame asks for has its own drawing", async () => {
   assert.equal(new Set(pages).size, pages.length);
 });
 
-test("a page that is in no list of the menu is under «Menú», on a computer and on a phone", () => {
+test("a page that has no place of its own at the foot of a phone is under «Menú», and what the person has under their face marks its own", () => {
   const one = id => ({ id, label: id, href: `/${id}/`, icon: "home" }), page = { person: { name: "Ana", role: "" }, menu: [one("home"), one("clients")], foot: [one("all"), one("help")] };
-  const marked = current => Array.from(writeFrame(`<body data-ok-current="${current}"><!--ok:menu--><!--ok:foot-->|<!--ok:tabs-->`, page).matchAll(/href="([^"]+)"[^>]* aria-current="page"/g), found => found[1]);
-  assert.deepEqual([marked("clients"), marked("help"), marked("perfil")], [["/clients/", "/clients/"], ["/help/", "/all/"], ["/all/", "/all/"]]);
+  const marked = current => Array.from(writeFrame(`<body data-ok-current="${current}"><!--ok:foot-->|<!--ok:tabs-->`, page).matchAll(/href="([^"]+)"[^>]* aria-current="page"/g), found => found[1]);
+  assert.deepEqual([marked("clients"), marked("help"), marked("perfil")], [["/clients/"], ["/help/", "/all/"], ["/all/"]]);
   for (const id of ["guias", "conexiones"]) assert.deepEqual(marked(id), ["/help/", "/all/"], "Ayuda opens it, and it is under it");
 });
 
 test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {
   const sources = (more, sees = () => true) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), workspace: "demo", events: true, tools: [], ...more }).data;
-  assert.deepEqual(sources({ connected: true }).sources, ["tasks", "reception", "requests", "context", "unconfirmed", "signals", "notifications", "agents", "clients"]);
+  assert.deepEqual(sources({ connected: true }).sources, ["tasks", "reception", "requests", "proposed", "context", "unconfirmed", "signals", "notifications", "agents", "clients"]);
   const ADMIN = { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, lists = (more) => sources(more).catalogue[0].items.some((item) => item.href === "/next/herramientas/");
   assert.deepEqual([lists({ handedIn: true, user: ADMIN }), lists({ handedIn: true }), lists({ user: ADMIN })], [true, false, false], "only whoever administers, and only in a company with a collector");
   assert.equal(sources({ connected: true, handedIn: true }).sources[1], "handed", "only in a company with a collector, and before what is long");
   const without = sources({ connected: false });
-  assert.deepEqual([without.sources, without.notes], [["reception", "requests", "context", "unconfirmed", "agents", "clients"], ["connect_plane"]]);
+  assert.deepEqual([without.sources, without.notes], [["reception", "requests", "proposed", "context", "unconfirmed", "agents", "clients"], ["connect_plane"]]);
   assert.deepEqual(sources({ connected: true }, id => id !== "home").sources, ["signals"], "whoever does not have Inicio has none of its lists");
 });
 
@@ -75,10 +75,17 @@ test("Plane, the mail and the passwords are in Menú completo for everybody of t
   }
 });
 
+test("each page lights its own name in the bar once: beside the others, or the menu itself on the page that is called as it is", () => {
+  const bar = (current, title) => writeFrame(`<body data-ok-current="${current}"><h1 class="ok-band-title">${title}</h1><nav><!--ok:pages--></nav></body>`, { person: { name: "Ana", role: "Admin" }, menu: [], foot: [],
+    data: { catalogue: [{ id: "pages", items: [{ id: "home", label: "Inicio", href: "/next/", icon: "home" }] }, { id: "applications", items: [{ id: "crm", label: "CRM", href: "/crm/", icon: "crm" }] }] } });
+  const lit = (html) => Array.from(html.matchAll(/<(a|summary)[^>]* aria-current="page"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)/g), ([, tag, name]) => [tag, name]);
+  assert.deepEqual([lit(bar("home", "Inicio")), lit(bar("help", "Ayuda")), lit(bar("help", "Aplicaciones"))], [[["a", "Inicio"]], [["a", "Ayuda"]], [["summary", "Aplicaciones"]]]);
+});
+
 test("Menú completo says which module does not answer and why the tools are not there, and the pages that hang from Ayuda leave it marked", () => {
   const person = { name: "Ana", role: "Admin" }, foot = [{ id: "all", label: "Menú completo", href: "/next/todo/", icon: "all" }, { id: "help", label: "Ayuda", href: "/next/guias/", icon: "help" }];
   const items = [{ id: "crm", label: "CRM", href: "/crm/", icon: "crm", health: "crm" }, { id: "boards", label: "Tableros", href: "/tableros/", icon: "boards" }];
-  const page = current => writeFrame(`<body data-ok-current="${current}"><nav><!--ok:menu--></nav><footer><!--ok:foot--></footer><main><!--ok:catalogue--></main></body>`, { person, menu: [], foot, data: { catalogue: [{ id: "applications", items }] } });
+  const page = current => writeFrame(`<body data-ok-current="${current}"><nav><!--ok:pages--></nav><footer><!--ok:foot--></footer><main><!--ok:catalogue--></main></body>`, { person, menu: [], foot, data: { catalogue: [{ id: "applications", items }] } });
   const missing = writeFrame("<main><!--ok:catalogue--></main>", { person, menu: [], foot,
     data: { catalogue: [{ id: "applications", items: [] }], partial: ["links"] } });
   assert.match(missing, /enlaces del equipo.*Reintentar/);
@@ -192,7 +199,7 @@ test("the first document uses this session and the current panel, even with a ch
     return res.text();
   }
   const first = await open(ana);
-  assert.deepEqual(links(first), ["/next/", "/anuncios/", "/next/clientes/"]);
+  assert.deepEqual(links(first), ["/next/", "/anuncios/", "/next/clientes/", "/next/todo/"]);
   assert.equal(data(first).person.name, name);
   assert.equal(data(first).search, true);
   assert.ok(ids(first).includes("tool:propia"));
@@ -201,12 +208,12 @@ test("the first document uses this session and the current panel, even with a ch
   assert.ok(!first.includes(tool));
   const { view } = await write(ana, "/api/views/v1", "POST", { name: "Mine", menu: ["home", "clients", "tool:" + tool, "ads"] });
   await write(ana, "/api/views/v1/active", "PUT", { view_id: view.id });
-  assert.deepEqual(links(await open(ana)), ["/next/", "/next/clientes/", "/m/propia/", "/anuncios/"]);
+  assert.deepEqual(links(await open(ana)), ["/next/", "/next/clientes/", "/m/propia/", "/anuncios/", "/next/todo/"]);
   await write(admin, "/api/admin/access", "PUT", { version: 0, changes: [{ role: "paid", section: "paid", level: "none" }] });
   await db.run("UPDATE permisos_herramientas_persona SET permitido=false WHERE user_id=$1", [ANA]);
   await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer','[]',$2,0)", [ANA, OWNER]);
   const closed = await open(ana, "/next/clientes/", { headers: { range: "bytes=0-9", "if-none-match": "*" } });
-  assert.deepEqual(links(closed), ["/next/", "/next/clientes/"]);
+  assert.deepEqual(links(closed), ["/next/", "/next/clientes/", "/next/todo/"]);
   assert.ok(!data(closed).sources.includes("signals"));
   assert.doesNotMatch(closed, /"studio"|"ads"|tool:propia/);
   assert.equal((await f.request("/api/sections/paid", ana)).status, 403);
@@ -221,7 +228,7 @@ test("the first document uses this session and the current panel, even with a ch
   failLevels.mock.restore();
   const own = await open(bea);
   assert.equal(data(own).person.id, BEA);
-  assert.deepEqual(links(own), ["/next/", "/crm/", "/next/clientes/"]);
+  assert.deepEqual(links(own), ["/next/", "/crm/", "/next/clientes/", "/next/todo/"]);
   assert.doesNotMatch(own, /Ana|propia|administration|"ads"|"boards"/);
   assert.ok(!ids(await open(bea)).includes("webs"));
   assert.ok(!ids(await open(admin)).includes("webs"));

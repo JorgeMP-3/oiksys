@@ -240,7 +240,7 @@ test("each one is told how they get a permission, and nobody is sent to ask them
   // An owner gives it to themselves, alone or not. Alone, no step sends them to anybody.
   for (const who of [null, "Mateo Lino"]) assert.match(last({ own: true, who }, "falta"), /Dátelo en Administración\.$/);
   assert.doesNotMatch(all({ own: true, who: null }), /\{who\}|\{give\}|null|[Pp]ídeselo|díselo/);
-  assert.match(all({ own: true, who: "Mateo Lino" }), /díselo también a Mateo Lino\./);
+  assert.match(all({ own: true, who: "Mateo Lino" }), /díselo a Mateo Lino\./);
   // Whoever administers without being an owner, and everybody else, ask somebody.
   for (const who of ["otra persona que administra", "quien administra"]) assert.match(last({ own: false, who }, "falta"), new RegExp(`Pídeselo a ${who}\\.$`));
   // That nobody has given it to them is not known: the company may not have it.
@@ -249,16 +249,18 @@ test("each one is told how they get a permission, and nobody is sent to ask them
 });
 
 test("that each part of a client says which application it comes from is told where there is one", () => {
-  const ids = (data) => { const about = { guides: [], tools: {} }; return guidesFor(about, hasOf(data, about)).flatMap((group) => group.items.map((one) => one.id)); };
-  // What is known of a client is written in OikSys itself, and every company has it.
-  assert.deepEqual([{}, { blocks: [] }, { blocks: [{ id: "context" }] }, { blocks: [{ id: "context" }, { id: "plane" }] }].map((data) => ids(data).includes("cliente")), [false, false, false, true]);
+  const said = (data) => { const about = { guides: [], tools: {} }; return guidesFor(about, hasOf(data, about)).flatMap((group) => group.items).find((one) => one.id === "sitios").steps.join(" "); };
+  // What is known of a client is written in OikSys itself, and every company has it. The answer says it where the places are told.
+  assert.deepEqual([{}, { blocks: [] }, { blocks: [{ id: "context" }] }, { blocks: [{ id: "context" }, { id: "plane" }] }].map((data) => /venga de la aplicación/.test(said(data))), [false, false, false, true]);
 });
 
-test("the first day and where each thing is now are told with the menu of today, where there was one before", () => {
+test("the first day is told with the menu of today, in every company", () => {
   const names = { who: "Ana", clients: "Clientes", all: "Menú completo", mine: "Te toca", arrived: "Avisos" };
   const ids = (guides) => guidesFor({ guides, tools: {} }, hasOf({}, { guides }), names).flatMap((group) => group.items.map((one) => one.id));
-  assert.ok(["primer-dia", "interfaz"].every((id) => ids([{ id: "x", group: "first", title: "", about: "", steps: [] }]).includes(id) && !ids([]).includes(id)));
+  // Also where the company has recorded no guide of its own: whoever arrives begins there.
+  assert.ok(["primer-dia"].every((id) => ids([{ id: "x", group: "first", title: "", about: "", steps: [] }])[0] === id && ids([])[0] === id));
   assert.equal(Object.keys(T.answers)[0], "primer-dia", "who arrives finds it first");
+  assert.deepEqual(guidesFor({ guides: [], tools: {} }, hasOf({}, { guides: [] }), names)[0].items.filter((one) => one.href), [], "and without a whole guide, no link to one");
   // The few lines of the answer lead to the whole guide, where the company has it.
   const whole = { "primer-dia": "/next/guias/primer-dia/" }, given = guidesFor({ guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }], tools: {}, whole }, new Set(["guides"]), names)[0].items;
   assert.deepEqual(given.filter((one) => one.href).map((one) => [one.id, one.href]), [["primer-dia", whole["primer-dia"]]]);
@@ -289,6 +291,26 @@ test("nobody is sent to put their menu in order, or to add a client, where they 
   assert.deepEqual(["menu", "alta"].map((id) => ids({ can: ["clients"] }, { views: true }).includes(id)), [true, true]);
 });
 
+test("connecting an agent, saying yes to what it prepares and taking somebody out are told only to whoever can do it", () => {
+  const of = (data = {}, about = {}) => { const all = { guides: [], tools: {}, ...about }; return guidesFor(all, hasOf(data, all), { who: "Ana", mine: "Te toca" }).flatMap((group) => group.items); };
+  const ids = (data, about) => of(data, about).map((one) => one.id).filter((id) => ["agente", "aprobar", "baja"].includes(id)), admin = { catalogue: [{ items: [{ id: "administration" }] }] };
+  assert.deepEqual([ids(), ids({}, { agents: true }), ids({ sources: ["changes"] }), ids(admin)], [[], ["agente"], ["aprobar"], ["baja"]]);
+  // Where the agents are stopped for everybody is said to whoever can do it, and the guides of an installation to whoever has them.
+  const last = (id, data, about) => of(data, about).find((one) => one.id === id).steps.join(" ");
+  assert.deepEqual([/Ajustes/.test(last("aprobar", { sources: ["changes"] })), /«Ajustes», «Programas para agentes»/.test(last("aprobar", { ...admin, sources: ["changes"] }))], [false, true]);
+  assert.deepEqual([/Conectarlo/.test(last("agente", {}, { agents: true })), /Conectarlo/.test(last("agente", {}, { agents: true, guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }] }))], [false, true]);
+  // Until a permission is given an agent reads nothing of the applications: it is said where there is one to give. And where a task ends, only where there are tasks.
+  assert.deepEqual([/«Permitir»/.test(last("agente", { sources: ["changes"] }, { agents: true })), /«Permitir»/.test(last("agente", {}, { agents: true }))], [true, false]);
+  assert.deepEqual([/en Plane/.test(last("aprobar", { sources: ["changes"], catalogue: [{ items: [{ id: "plane-tasks" }] }] })), /en Plane/.test(last("aprobar", { sources: ["changes"] }))], [true, false]);
+  // None of the three is longer than ten lines.
+  for (const one of of({ ...admin, sources: ["changes"] }, { agents: true, guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }] }).filter((one) => ["agente", "aprobar", "baja"].includes(one.id))) assert.ok(one.steps.length <= 9, one.id);
+});
+
+test("the address of an answer that is gone opens the one that took its place, and only among the guides", () => {
+  assert.deepEqual(["interfaz", "cliente", "nexo", "menu", "constructor"].map((id) => placeOf(`?abrir=${id}`).open), ["sitios", "sitios", "sitios", "menu", "constructor"]);
+  assert.deepEqual([placeOf("?ver=problemas&abrir=cliente").open, placeOf("?ver=novedades&abrir=interfaz").open, placeOf("").open], ["cliente", "interfaz", null]);
+});
+
 test("the applications and «Cómo se conecta» open here at the addresses of their pages, and inside the map a fragment is a place of it", () => {
   assert.deepEqual([meantBy("#app-crm"), meantBy("#app-issues"), meantBy("#conexiones")].map((meant) => meant?.abrir), ["app-crm", "problema", "conexiones"]);
   assert.equal(meantBy("#app-crm", "?abrir=conexiones"), null);
@@ -299,8 +321,8 @@ test("the applications and «Cómo se conecta» open here at the addresses of th
 
 test("a step is said only to whoever has what it names", () => {
   const steps = (id, about = {}, data = {}) => { const all = { guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }], tools: {}, ...about }; return guidesFor(all, hasOf({ catalogue: [{ items: [{ id: "administration" }] }], ...data }, all), { who: "Ana", clients: "Clientes", all: "Menú completo", me: "tu nombre", mine: "Te toca", arrived: "Avisos" }).flatMap((group) => group.items).find((one) => one.id === id)?.steps.join(" "); };
-  // Without applications there is nothing of them in a client, without news nobody is told where they are, and only agents leave «Visto».
-  for (const [id, data, words] of [["sitios", { blocks: ["crm"] }, /venga de la aplicación/], ["interfaz", { news: true }, /noticias/], ["inicio", { sources: ["agents"] }, /«Visto»/], ["inicio", { sources: ["requests"] }, /hasta que lo envías tú/]]) assert.deepEqual([words.test(steps(id, {}, data)), words.test(steps(id))], [true, false], id);
+  // Without applications there is nothing of them in a client, and only agents leave «Visto».
+  for (const [id, data, words] of [["sitios", { blocks: ["crm"] }, /venga de la aplicación/], ["inicio", { sources: ["agents"] }, /«Visto»/], ["inicio", { sources: ["requests"] }, /hasta que lo envías tú/]]) assert.deepEqual([words.test(steps(id, {}, data)), words.test(steps(id))], [true, false], id);
   // To try a tool with real data the session has to say so, and not only that Mi perfil has a place for it.
   assert.deepEqual([steps("clave", { tokens: true }), steps("clave")], [undefined, undefined]);
   assert.match(steps("clave", { tokens: true, keys: true }), /«Volver a entrar»/);

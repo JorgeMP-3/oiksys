@@ -1,9 +1,12 @@
 // What this place adds to the simulator: the list of pages, one that is not here yet, the letters and the packages.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { KIT, PAGES, VENDOR, folderOf, stateOf } from "./paths.mjs";
 import { FONTS, listPage, missingPage, troublePage } from "./list.mjs";
 
+// What the frame of a page loads is asked for without an origin, as in OikSys.
+const { fileHeaders } = await import(pathToFileURL(path.join(KIT, "simulator/page.mjs")).href);
 const TYPES = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".png": "image/png" };
 const CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
@@ -16,7 +19,7 @@ export function dress(sim, ready) {
   sim.server.removeAllListeners("request");
   sim.server.on("request", async (req, res) => {
     const html = (status, text) => res.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": CSP }).end(text);
-    const file = (from) => existsSync(from) ? res.writeHead(200, { "content-type": TYPES[path.extname(from)] ?? "application/octet-stream", "cache-control": "max-age=31536000, immutable" }).end(readFileSync(from)) : res.writeHead(404).end();
+    const file = (from) => existsSync(from) ? res.writeHead(200, { ...fileHeaders, "content-type": TYPES[path.extname(from)] ?? "application/octet-stream", "cache-control": "max-age=31536000, immutable" }).end(readFileSync(from)) : res.writeHead(404).end();
     try {
       const { pathname } = new URL(req.url, "http://place");
       if (pathname === "/salud") return res.writeHead(waiting ? 503 : 200).end();
@@ -24,7 +27,7 @@ export function dress(sim, ready) {
       if (pathname === "/") return html(200, listPage());
       // As in OikSys, the base of a page also brings the letters.
       if (pathname === "/styles.css") return res.writeHead(200, { "content-type": TYPES[".css"], "cache-control": "no-cache" }).end(styles);
-      const font = pathname.match(/^\/_place\/([a-z0-9.-]+\.woff2)$/), vendor = pathname.match(/^\/_place\/vendor\/([0-9a-f]{12})\/([A-Za-z0-9_-]+\.js)$/), picture = pathname.match(/^\/_place\/([a-z0-9-]+)\/(\d+)\.png$/);
+      const font = pathname.match(/^\/_frame\/v1\/fonts\/([a-z0-9.-]+\.woff2)$/), vendor = pathname.match(/^\/m\/[a-z0-9-]+\/_vendor\/([0-9a-f]{12})\/([A-Za-z0-9_-]+\.js)$/), picture = pathname.match(/^\/_place\/([a-z0-9-]+)\/(\d+)\.png$/);
       if (font) return file(path.join(import.meta.dirname, "fonts", font[1]));
       if (vendor) return file(path.join(VENDOR, vendor[1], vendor[2]));
       if (picture) return file(path.join(PAGES, picture[1], picture[2], "pictures", "list.png"));

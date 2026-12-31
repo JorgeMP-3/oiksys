@@ -7,7 +7,8 @@
 // 3. The modules: they check that identity like the real ones and answer the catalogue's capabilities with synthetic
 //   data and the same errors.
 //
-// It also serves each tool's build on /m/<name>/ with OikSys's CSP, and /_sim/ to change person or simulate an outage.
+// It also serves each tool's build on /m/<name>/, in the frame that it has in OikSys (page.mjs), and /_sim/ to change person
+// or simulate an outage.
 //
 //     node simulator/server.mjs [--puerto 4810] [a tool's folder …]
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
@@ -18,8 +19,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadCatalogue, routePattern } from "../catalogue/catalogue.mjs";
-import { BUILT_INS } from "../modules/catalogue.mjs";
-import { withBar } from "./bar.mjs";
+import { BUILT_INS, CLIENT_LIST } from "../modules/catalogue.mjs";
+import { barOf } from "./bar.mjs";
 import { COMPANY } from "./company.mjs";
 import { CLIENTS } from "./data.mjs";
 import { installedModules } from "../installation.mjs";
@@ -27,12 +28,17 @@ import { ApiError, can, HANDLERS as ADS } from "./ads.mjs";
 import { HANDLERS as OWN, idOf, shownApps } from "./own.mjs";
 import { ISS, createSigner } from "./identity.mjs";
 import { commentOwner } from "./comment-action.mjs";
+import { ACCESS, documentHeaders, documentOf, fileHeaders, pageAround, PAPER, paperOf, portalFile, SANDBOX, toFrame, TOOL_ID } from "./page.mjs";
 import es from "./es.mjs";
+import says from "../frame/es.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DEVKIT = path.resolve(HERE, "..");
-const TOOL_ID = "00000000-0000-4000-8000-000000000001";
 const PEOPLE = COMPANY;
+const TEAM = PEOPLE.people.filter((one) => one.member_type === "team");
+
+// What tells the bar that something is half written, from inside the frame: of its folders, one that the frame may load.
+const WRITING = "/_shell/v1/writing.js";
 
 /** Which kinds of person each module admits (like the core's policy) and who answers its capabilities. */
 const MODULES = {
@@ -65,27 +71,17 @@ function send(res, status, body, headers = {}) {
   res.end(json);
 }
 const errorJson = (res, status, code) => send(res, status, { error: { code } });
+/** The object of a request, or null if it is too long or is not one. */
+async function jsonOf(req, most) {
+  let data = "";
+  for await (const part of req) { data += part; if (Buffer.byteLength(data) > most) return null; }
+  try { const value = JSON.parse(data); return value && typeof value === "object" ? value : null; } catch { return null; }
+}
 
 function serveFile(res, file, headers = {}) {
   if (!existsSync(file) || !statSync(file).isFile()) return errorJson(res, 404, "not_found");
   res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "Cache-Control": "no-cache", ...headers });
   res.end(readFileSync(file));
-}
-
-/** A tool's CSP: the shell's, with connect-src limited to the routes of its capabilities. */
-function cspOf(manifest, capabilities, origin) {
-  const routes = new Set(["/_sim/yo", "/_sim/version/", ...(manifest.tipo === "modulo-completo" ? [`/api/m/${manifest.nombre}/`] : [])]);
-  for (const { id } of manifest.capacidades ?? []) {
-    const c = capabilities.find((x) => x.id === id);
-    if (!c) continue;
-    const cut = c.ruta.indexOf("{");
-    routes.add(cut < 0 ? c.ruta : c.ruta.slice(0, c.ruta.lastIndexOf("/", cut) + 1));
-  }
-  const connect = [...routes].sort().map((r) => `${origin}${r}`).join(" ");
-  return [
-    "default-src 'self'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:", "font-src 'self'",
-    `connect-src ${connect}`, "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
-  ].join("; ");
 }
 
 function controlPage(back, person, fault, tools) {
@@ -151,6 +147,47 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
     return { status: response.status, body: await response.json() };
   }
 
+  /** An action, as its tests ask for it (`/_sim/acciones`) or as the page around does, which says the step in the path. */
+  async function simulateAction(req, res, step) {
+    const person = personOf(req, defaultPerson);
+    if (!person || person.member_type !== 'team') return errorJson(res, 403, 'forbidden');
+    let body = await jsonOf(req, 65536);
+    if (!body) return errorJson(res, 400, 'invalid_request');
+    if (step) body = { ...body, modo: step };
+    if (body.modo === 'vista_previa' && body.capacidad === 'simulador.marcar') {
+      const id = crypto.randomUUID();
+      actionPreviews.set(id, { person: person.alias, revision: actionRevision, token: crypto.randomUUID(), key: null, receipt: null });
+      if (body.cuerpo?.desactualizar === true) actionRevision++;
+      return send(res, 200, { confirmacion: id, titulo: es.mark.title, resumen: es.mark.summary, detalles: [] });
+    }
+    if (body.modo === 'vista_previa' && body.capacidad === 'anuncios.comentar') {
+      const params = body.params;
+      if (!params || Object.keys(params).sort().join(',') !== 'ad_id,client_id' || typeof params.client_id !== 'string' || typeof params.ad_id !== 'string') return errorJson(res, 400, 'invalid_body');
+      const result = await callCommentOwner(person, params, { modo: 'vista_previa', cuerpo: body.cuerpo });
+      if (result.status !== 200) return send(res, result.status, result.body);
+      const id = crypto.randomUUID(), { confirm_token, ...preview } = result.body;
+      actionPreviews.set(id, { person: person.alias, kind: 'comment', params, token: confirm_token, content: body.cuerpo, key: crypto.randomUUID() });
+      return send(res, 200, { confirmacion: id, titulo: es.comment.title, resumen: preview.resumen, detalles: preview.detalles });
+    }
+    if (body.modo === 'confirmar' || body.modo === 'consultar') {
+      const entry = actionPreviews.get(body.confirmacion);
+      if (!entry || entry.person !== person.alias) return errorJson(res, 403, 'forbidden');
+      if (entry.kind === 'comment') {
+        const mode = body.modo === 'confirmar' ? 'aplicar' : 'consultar';
+        const input = { modo: mode, confirm_token: entry.token, ...(mode === 'aplicar' ? { cuerpo: entry.content } : {}) };
+        const result = await callCommentOwner(person, entry.params, input, entry.key, faultOf(req));
+        return send(res, result.status, result.body);
+      }
+      if (body.modo !== 'confirmar') return errorJson(res, 400, 'invalid_request');
+      if (entry.receipt) return send(res, 200, entry.receipt);
+      if (entry.revision !== actionRevision) return errorJson(res, 409, 'vista_previa_desactualizada');
+      entry.key = crypto.randomUUID(); actionRevision++;
+      entry.receipt = { schema_version: 'oiksys.recibo-accion.v1', recibo: crypto.randomUUID(), resumen: es.mark.done, deshacer: false };
+      return send(res, 200, entry.receipt);
+    }
+    return errorJson(res, 400, 'invalid_request');
+  }
+
   async function handle(req, res) {
     const url = new URL(req.url, `http://${req.headers.host ?? "localhost"}`);
     const p = url.pathname;
@@ -169,13 +206,37 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
       const client = url.searchParams.get("cliente") ?? clients[0]?.id;
       if (block.lugar === "cliente" && !clients.some(c => c.id === client)) return errorJson(res, 400, "invalid_client");
       const available = capabilities.filter(c => tool.manifest.capacidades.some(m => m.id === c.id && m.version === c.version));
-      const config = { tool: tool.manifest, block, client: block.lugar === "cliente" ? client : null, clients, capabilities: available };
+      const config = { sandbox: SANDBOX, tool: tool.manifest, block, client: block.lugar === "cliente" ? client : null, clients, capabilities: available };
       if (url.searchParams.has("config")) return send(res, 200, config);
       res.writeHead(200, { "Content-Type": TYPES[".html"], "Cache-Control": "no-store" });
-      return res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${es.blocksTitle}</title><link rel="stylesheet" href="/styles.css"></head><body><main><h1>${es.blocksTitle}</h1><p>${es.synthetic}</p><a href="/_sim/?volver=${encodeURIComponent(p + url.search)}">${es.change}</a><div id="block"></div></main><script type="module" src="/_sim/blocks.js"></script></body></html>`);
+      return res.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${es.blocksTitle}</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/_shell/v1/shell.css"><link rel="stylesheet" href="/herramientas/caja.css"></head><body><main><h1>${es.blocksTitle}</h1><p>${es.synthetic}</p><a href="/_sim/?volver=${encodeURIComponent(p + url.search)}">${es.change}</a><div id="block"></div></main><script type="module" src="/_sim/blocks.js"></script></body></html>`);
     }
-    // The shell -------------------------------------------------------------------------------------------------------
+    // The shell and the page around a tool -----------------------------------------------------------------------------
+    const ours = portalFile(p);
+    if (ours) { res.writeHead(200, { "Content-Type": ours.type, "Cache-Control": "no-cache" }); return res.end(ours.body); }
+    if (p === "/auth/session") {
+      const me = personOf(req, defaultPerson);
+      return me ? send(res, 200, { user: { id: me.id }, csrf_token: "simulator" }) : errorJson(res, 401, "unauthenticated");
+    }
+    const access = ACCESS.exec(p);
+    if (access) {
+      // Like the portal: a tool is for the team, and it asks this again before each request.
+      const me = personOf(req, defaultPerson), [, name, version, action] = access;
+      if (!me) return errorJson(res, 401, "unauthenticated");
+      if (me.member_type !== "team") return errorJson(res, 404, "not_found");
+      if (!action) return req.method === "GET" ? send(res, 200, { id: TOOL_ID, nombre: name, version }) : errorJson(res, 405, "method_not_allowed");
+      if (req.method !== "POST") return errorJson(res, 405, "method_not_allowed");
+      return simulateAction(req, res, action === "confirmar" ? "confirmar" : "vista_previa");
+    }
+    if (p === "/_sim/notice" && req.method === "POST") {
+      const { what, detail } = await jsonOf(req, 4096) ?? {};
+      if (Object.hasOwn(says.notices, what ?? "") && typeof detail === "string") console.warn(es.stopped(says.forTheAuthor(says.notices[what], detail.replace(/[^\x20-\x7e\u00a0-\u024f]/g, ""))));
+      return res.writeHead(204).end();
+    }
+    // The bar of a page that somebody is trying -----------------------------------------------------------------------
     if (p === "/_sim/bar.js") return serveFile(res, path.join(HERE, "shell", "bar.js"));
+    if (bar && p === "/_shell/v1/shell.js") return serveText(res, "// The bar is already in the page (bar.mjs).\n", ".js");
+    if (bar && p === WRITING) return serveFile(res, path.join(HERE, "shell", "writing.js"));
     const version = p.match(/^\/_sim\/version\/([a-z0-9-]+)$/);
     if (version) {
       const tool = mounted.find((item) => item.manifest.nombre === version[1]);
@@ -208,44 +269,7 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
       });
     }
     if (p === "/_sim/jwks.json") return send(res, 200, signer.jwks);
-    if (p === '/_sim/acciones' && req.method === 'POST') {
-      const person = personOf(req, defaultPerson);
-      if (!person || person.member_type !== 'team') return errorJson(res, 403, 'forbidden');
-      let data = ''; for await (const part of req) { data += part; if (Buffer.byteLength(data) > 65536) return errorJson(res, 413, 'invalid_request'); }
-      let body; try { body = JSON.parse(data); } catch { return errorJson(res, 400, 'invalid_request'); }
-      if (body.modo === 'vista_previa' && body.capacidad === 'simulador.marcar') {
-        const id = crypto.randomUUID();
-        actionPreviews.set(id, { person: person.alias, revision: actionRevision, token: crypto.randomUUID(), key: null, receipt: null });
-        if (body.cuerpo?.desactualizar === true) actionRevision++;
-        return send(res, 200, { confirmacion: id, titulo: es.mark.title, resumen: es.mark.summary, detalles: [] });
-      }
-      if (body.modo === 'vista_previa' && body.capacidad === 'anuncios.comentar') {
-        const params = body.params;
-        if (!params || Object.keys(params).sort().join(',') !== 'ad_id,client_id' || typeof params.client_id !== 'string' || typeof params.ad_id !== 'string') return errorJson(res, 400, 'invalid_body');
-        const result = await callCommentOwner(person, params, { modo: 'vista_previa', cuerpo: body.cuerpo });
-        if (result.status !== 200) return send(res, result.status, result.body);
-        const id = crypto.randomUUID(), { confirm_token, ...preview } = result.body;
-        actionPreviews.set(id, { person: person.alias, kind: 'comment', params, token: confirm_token, content: body.cuerpo, key: crypto.randomUUID() });
-        return send(res, 200, { confirmacion: id, titulo: es.comment.title, resumen: preview.resumen, detalles: preview.detalles });
-      }
-      if (body.modo === 'confirmar' || body.modo === 'consultar') {
-        const entry = actionPreviews.get(body.confirmacion);
-        if (!entry || entry.person !== person.alias) return errorJson(res, 403, 'forbidden');
-        if (entry.kind === 'comment') {
-          const mode = body.modo === 'confirmar' ? 'aplicar' : 'consultar';
-          const input = { modo: mode, confirm_token: entry.token, ...(mode === 'aplicar' ? { cuerpo: entry.content } : {}) };
-          const result = await callCommentOwner(person, entry.params, input, entry.key, faultOf(req));
-          return send(res, result.status, result.body);
-        }
-        if (body.modo !== 'confirmar') return errorJson(res, 400, 'invalid_request');
-        if (entry.receipt) return send(res, 200, entry.receipt);
-        if (entry.revision !== actionRevision) return errorJson(res, 409, 'vista_previa_desactualizada');
-        entry.key = crypto.randomUUID(); actionRevision++;
-        entry.receipt = { schema_version: 'oiksys.recibo-accion.v1', recibo: crypto.randomUUID(), resumen: es.mark.done, deshacer: false };
-        return send(res, 200, entry.receipt);
-      }
-      return errorJson(res, 400, 'invalid_request');
-    }
+    if (p === '/_sim/acciones' && req.method === 'POST') return simulateAction(req, res);
     if (p === "/_sim/catalogo") return send(res, 200, document);
     if (p === "/_sim/identidad") {
       const me = personOf(req, defaultPerson);
@@ -263,7 +287,7 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
       if (!person) return errorJson(res, 503, "identity_unavailable");
       const snapshot = assertions.get(verified.claims.jti);
       if (!snapshot) return errorJson(res, 503, "identity_unavailable");
-      const clients = snapshot?.manifest.datos_propios?.alcance === "cliente" ? CLIENTS.filter((c) => person.clients.includes(c.alias) && can(person, snapshot.manifest.datos_propios.clientes_de, "leer", c)).map((c) => ({ id: idOf(c), nivel: "read" })).sort((a, b) => a.id.localeCompare(b.id)) : [];
+      const clients = snapshot?.manifest.datos_propios?.alcance === "cliente" ? CLIENTS.filter((c) => (snapshot.manifest.datos_propios.clientes_de === CLIENT_LIST || person.clients.includes(c.alias)) && can(person, snapshot.manifest.datos_propios.clientes_de, "leer", c)).map((c) => ({ id: idOf(c), nivel: "read" })).sort((a, b) => a.id.localeCompare(b.id)) : [];
       return send(res, 200, { schema_version: "oiksys.identity.v1", user: { id: person.id, member_type: person.member_type }, clients: [], clientes: clients, capabilities: {}, authorization_version: verified.claims.authorization_version, valid_until: new Date(verified.claims.exp * 1000).toISOString() });
     }
     const own = p.match(/^\/api\/m\/([a-z0-9-]+)\//);
@@ -296,29 +320,29 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
       const dist = path.join(h.dir, "dist");
       const requested = path.resolve(dist, `.${decodeURIComponent(m[2])}`);
       if (requested !== dist && !requested.startsWith(dist + path.sep)) return errorJson(res, 404, "not_found");
-      const file = m[2].endsWith("/") ? path.join(requested, "index.html") : requested;
-      const document = m[2].slice(1);
-      const isBlock = (h.manifest.bloques ?? []).some(b => b.documento === document);
-      const origin = `${bar && req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`;
-      const csp = isBlock ? `default-src 'none'; script-src http://${req.headers.host}; style-src http://${req.headers.host}; img-src http://${req.headers.host} data:; font-src http://${req.headers.host}; connect-src 'none'; frame-ancestors http://${req.headers.host}; sandbox allow-scripts` : cspOf(h.manifest, capabilities, origin);
-      const headers = { "Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*" };
-      // The page of a build comes without the bar (base/vite.mjs): in OikSys it is in the page around the tool, and here
-      // there is none around it.
-      if (bar && !isBlock && path.basename(file) === "index.html" && existsSync(file)) {
-        const person = listed.find((one) => one.alias === url.searchParams.get("persona"));
-        if (!person) {
-          const last = personOf(req, defaultPerson)?.alias;
-          url.searchParams.set("persona", listed.some((one) => one.alias === last) ? last : defaultPerson);
-          return redirect(res, p + url.search);
+      const origin = `${bar && req.headers["x-forwarded-proto"] === "https" ? "https" : "http"}://${req.headers.host}`, document = m[2].slice(1), isDocument = /\.html$/i.test(document);
+      if (!document) {
+        let person = null;
+        if (bar) {
+          person = listed.find((one) => one.alias === url.searchParams.get("persona"));
+          if (!person) {
+            const last = personOf(req, defaultPerson)?.alias;
+            url.searchParams.set("persona", listed.some((one) => one.alias === last) ? last : defaultPerson);
+            return redirect(res, p + url.search);
+          }
         }
-        res.writeHead(200, { "Content-Type": TYPES[".html"], ...headers, "Cache-Control": "no-store", "Set-Cookie": `oiksys_sim_persona=${person.alias}; Path=/; SameSite=Lax` });
-        return res.end(withBar(readFileSync(file, "utf8"), { person, people: listed, tool: h.manifest.nombre, version: h.version ?? "" }));
+        const { body, headers } = pageAround(h.manifest, { origin, before: person ? barOf({ person, people: listed, tool: h.manifest.nombre, version: h.version ?? "" }) : "" });
+        res.writeHead(200, { ...headers, ...(person ? { "Set-Cookie": `oiksys_sim_persona=${person.alias}; Path=/; SameSite=Lax` } : {}) });
+        return res.end(body);
       }
-      if (!isBlock && path.basename(file) === "index.html" && existsSync(file)) {
-        res.writeHead(200, { "Content-Type": TYPES[".html"], "Cache-Control": "no-cache", ...headers });
-        return res.end(readFileSync(file, "utf8").replace("</head>", '<script type="module" src="/_shell/v1/shell.js"></script></head>'));
-      }
-      return serveFile(res, file, headers);
+      // As in the portal: a document only to its frame, with the policy and the scripts of the frame, and to a frame, nothing else.
+      if (isDocument ? !toFrame(req) : /^i?frame$/.test(req.headers["sec-fetch-dest"] ?? "")) return errorJson(res, 404, "not_found");
+      if (document === PAPER) { const { body, headers } = paperOf(h.manifest, origin); res.writeHead(200, headers); return res.end(body); }
+      if (!isDocument) return serveFile(res, requested, fileHeaders);
+      const text = existsSync(requested) ? documentOf(readFileSync(requested)) : null;
+      if (text === null) return errorJson(res, 404, "not_found");
+      res.writeHead(200, documentHeaders(h.manifest, { origin }));
+      return res.end(bar ? text.replace("</script>", `</script><script src="${WRITING}"></script>`) : text);
     }
 
     // The owner route accepts only a simulated signed broker identity, never a tool session.
@@ -363,7 +387,7 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
     if (!route) return finish(404, "not_found");
     const args = url.pathname.match(route.pattern).slice(1).map(decodeURIComponent);
     try {
-      const body = mod.handlers[route.id]({ person, claims: v.claims, search: url.searchParams, args, fault, now: now?.(), tools: mounted.map((one) => one.manifest), apps: permissionApps() });
+      const body = mod.handlers[route.id]({ person, claims: v.claims, search: url.searchParams, args, fault, now: now?.(), people: TEAM.filter((one) => one.listed || !person.listed), tools: mounted.map((one) => one.manifest), apps: permissionApps() });
       return finish(200, body);
     } catch (e) {
       if (e instanceof ApiError) return finish(e.status, e.code);

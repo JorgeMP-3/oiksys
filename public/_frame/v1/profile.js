@@ -4,6 +4,7 @@
 import { ask } from "./session.js";
 import { band, data, read, send, session, startFrame } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
+import { createLooks } from "./agent-record-looks.js";
 import { createProfile } from "./profile-state.js";
 import { addressOf, meantBy } from "./profile-rows.js";
 import { mountProfile } from "./profile-view.js";
@@ -16,8 +17,9 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 const meant = meantBy(location.hash);
 if (meant) address.replace(addressOf(location.search, meant));
 
-const MENUS = ".ok-side .ok-menu:not(.is-foot), .ok-bar";
-const inMenu = () => [...document.querySelectorAll(".ok-side .ok-menu:not(.is-foot) a > span")].map((one) => one.textContent);
+const MENUS = ".ok-topnav, .ok-bar";
+/** Their names, as the bar has them: the pages, and what «Aplicaciones» opens but its last one, «Menú completo». */
+const inMenu = () => [...document.querySelectorAll(".ok-topnav > ul > li:not(.ok-topnav-here) > a, .ok-topnav-list li:not(:last-child) > a > span")].map((one) => one.textContent);
 /** The server writes the menu: when the person changes theirs, the one of this page is asked again and put in its place. */
 async function menuChanged() {
   const text = await ask(location.pathname).then((response) => (response.ok ? response.text() : null), () => null);
@@ -38,7 +40,7 @@ addEventListener("popstate", profile.moved);
 // Whoever comes back from saying yes in another tab finds their agent here, without asking for it.
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && profile.state().agents.kind === "ready") profile.readAgents(); });
 addEventListener("hashchange", () => { const again = meantBy(location.hash); if (again) profile.go(again, { replace: true }); });
-const view = mountProfile(place, { profile, about, data, who: () => who, inMenu, role: document.querySelector(".ok-who-name small")?.textContent ?? "", source });
+const view = mountProfile(place, { profile, about, data, who: () => who, inMenu, role: document.querySelector(".ok-who-name small")?.textContent ?? "", source, looksOf: (redraw) => createLooks({ read, redraw }) });
 // Who else administers, by name: until it is known, the sentence without names.
 readAdministrators().then((names) => { const named = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (named) { who = named; view.draw(); } });
 await profile.start();

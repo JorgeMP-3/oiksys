@@ -1,0 +1,194 @@
+// The page of a client as the people of the invented agency use it, with the real portal and the real applications: Bea approves what
+// waits from there and answers Luis with what is already written, Marta keeps whom to call and what the client looks like, and
+// whoever may only see has nothing to press. What each one does is still so when the page opens again.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, before, describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+
+const start = await companyWithApplications({ after }), CLIENT = "Obrador Lumbre", PIECE = "Cartel de Reyes", NOTE = "Encargos de roscón", ENGINES = browsers().filter(({ name }) => ["chromium, computer", "webkit, phone"].includes(name));
+
+for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
+  let browser, company, id;
+  before(async () => { company = await start(); await firstWeek(company); [{ id }] = await company.db.query("SELECT id FROM oiksys_clients WHERE name = $1", [CLIENT]); browser = await launch(); });
+  after(async () => { await browser?.close(); await company?.close(); });
+
+  const open = (title, who, use) => test(title, { timeout: 150_000 }, (t) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=" + who, ready: "main" }, async (tools) => {
+    const { page } = tools, form = page.locator(".ok-ask"), people = page.locator(".ok-cl-person");
+    const go = async () => { await page.goto(`${company.address}/next/clientes/?cliente=${id}`); await page.locator("#ok-client-title").waitFor(); await page.waitForLoadState("networkidle"); };
+    const named = (what, at = page) => at.getByRole("button", { name: what, exact: true });
+    await go();
+    await use({ ...tools, go, form, people, named, lead: page.locator(".ok-cl-lead"), wall: page.locator(".ok-wall li"), ask: page.locator(".ok-known-ask"), done: page.locator(".ok-done"),
+      as: async (other) => { await page.goto(`${company.address}/__entrar?quien=${other}`); },
+      // A press that comes right after another one is taken for its second one.
+      calm: () => page.waitForTimeout(700),
+      choose: async (what) => { await named("Más de este cliente").click(); await page.getByRole(wide ? "menuitem" : "button", { name: what, exact: true }).click(); await form.waitFor(); } });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "nothing goes out at the side");
+  }));
+
+  open("an answer can be taken back with the piece already closed, and then the piece waits again with what was written", "bea", async ({ page, go, named, lead, wall, writes, calm }) => {
+    const layer = page.locator(".ok-layer[open]"), title = lead.getByRole("heading", { name: `${PIECE}, para mañana` }), done = page.locator(".ok-done"), WORDS = "El precio, más grande", close = async () => { await page.keyboard.press("Escape"); await layer.waitFor({ state: "detached" }); };
+    await title.waitFor();
+    await named("Verlo en grande").click();
+    await named("Aprobar", layer).click();
+    await layer.getByRole("button", { name: "Deshacer" }).waitFor();
+    await close();
+    // It does not lead any more, and it is not said to be done.
+    assert.match((await done.innerText()).replace(/\s+/g, " "), new RegExp(`^Enviando tu respuesta… ${PIECE} Deshacer`));
+    assert.equal(await title.count(), 0);
+    assert.match(await wall.filter({ hasText: PIECE }).innerText(), /Enviando tu respuesta/);
+    await named("Deshacer", done).click();
+    await title.waitFor();
+    await done.getByText("Te sigue esperando").waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), "Verlo en grande");
+    await calm();
+    // With words, they come back too.
+    await named("Verlo en grande").click();
+    await named("Pedir un cambio", layer).click();
+    await layer.locator("textarea").fill(WORDS);
+    await calm();
+    await layer.getByRole("button", { name: /^Enviar a Nora/ }).click();
+    await close();
+    await named("Deshacer", done).click();
+    await layer.waitFor();
+    assert.equal(await layer.locator("textarea").inputValue(), WORDS);
+    await layer.getByRole("button", { name: /^Volver/ }).click();
+    await close();
+    await page.waitForTimeout(6_500);
+    assert.deepEqual(writes.filter((path) => path.startsWith("/api/campanas/")), [], "nothing was sent");
+    // Loaded again, it still waits.
+    await go();
+    await title.waitFor();
+  });
+
+  open("what waits is approved in large from the page of its client, once, and then it is in the work", "bea", async ({ page, go, named, lead, wall, writes, calm }) => {
+    await lead.getByRole("heading", { name: `${PIECE}, para mañana` }).waitFor();
+    await named("Verlo en grande").click();
+    const layer = page.locator(".ok-layer[open]");
+    await named("Aprobar", layer).dblclick();
+    await layer.locator(".ok-layer-said b", { hasText: "Aprobada" }).waitFor({ timeout: 12_000 });
+    assert.equal(writes.filter((path) => path.startsWith("/api/campanas/")).length, 1);
+    await calm();
+    await layer.getByRole("button", { name: /^Cerrar/ }).first().click();
+    await layer.waitFor({ state: "detached" });
+    // The page says it too, once its application has said yes.
+    assert.match((await page.locator(".ok-done").innerText()).replace(/\s+/g, " "), new RegExp(`^Aprobada ${PIECE}`));
+    await go();
+    assert.equal(await lead.filter({ hasText: PIECE }).count(), 0);
+    assert.match(await wall.filter({ hasText: PIECE }).innerText(), /Aprobada hoy/);
+  });
+
+  open("the answer that comes from a note is under that note: it can be taken back, and goes once with those words", "empleado", async ({ page, go, api, as, ask, named, calm }) => {
+    const question = randomUUID(), at = "/api/bff/v1/requests/" + question, QUESTION = "¿Hasta cuándo se puede encargar?";
+    const { areas } = (await api(`/api/bff/v1/clients/${id}/request-areas`)).body, area = areas.find(({ people }) => people.some((one) => one.display_name === "Bea Soto")).id;
+    assert.equal((await api(at, "PUT", { client_id: id, area, question: QUESTION, about: null })).status, 200);
+    await as("bea");
+    const note = (await api(`/api/bff/v1/clients/${id}/context`)).body.texts.find((one) => one.title === NOTE);
+    assert.equal((await api(at + "/draft", "PUT", { draft_id: null, title: note.title, text: note.text, source: { id: note.id, version: note.version } })).status, 200);
+    await go();
+    // It goes first, whichever its place was.
+    await ask.waitFor();
+    assert.equal(await page.locator(".ok-known h4").first().innerText(), NOTE);
+    assert.match((await ask.innerText()).replace(/\s+/g, " "), /^(LP )?Luis pregunta hoy: ¿Hasta cuándo se puede encargar\? Has propuesto contestarle con esto\. Enviárselo a Luis Contestar otra cosa$/);
+    await named("Enviárselo a Luis").click();
+    await named("Deshacer", ask).click();
+    await page.waitForTimeout(6_500);
+    assert.equal((await api(at)).body.request.state, "drafted", "nothing was sent");
+    await calm();
+    await named("Enviárselo a Luis").dblclick();
+    await ask.waitFor({ state: "detached", timeout: 12_000 });
+    await as("empleado");
+    const { request } = (await api(at)).body;
+    assert.deepEqual([request.state, request.answer.choice, request.answer.text.text], ["answered", "still_right", note.text]);
+  });
+
+  open("somebody to call is written, corrected and taken away, with the way back, and whoever leaves the page has taken them away", "dueno", async ({ page, go, form, people, named, choose, done, calm }) => {
+    const NEW = "Rosa Molino", one = people.filter({ hasText: NEW }), field = (label) => form.getByLabel(label, { exact: true });
+    await choose("Añadir a alguien");
+    await field("Teléfono").fill("no lo sé");
+    await field("Nombre").fill(NEW);
+    await calm();
+    await named("Guardar", form).click();
+    await form.getByText("Ese teléfono no vale.").waitFor();
+    await field("Teléfono").fill("600 000 009");
+    await field("Qué hace allí").fill("Lleva los encargos");
+    await named("Guardar", form).click();
+    await form.waitFor({ state: "detached" });
+    await go();
+    assert.equal(await one.getByRole("link", { name: "Llamar a " + NEW }).getAttribute("href"), "tel:600000009");
+    const edit = async () => { await one.hover(); await named("Cambiar los datos de " + NEW, one).click(); await form.waitFor(); await calm(); };
+    await edit();
+    await field("Teléfono").fill("600 000 010");
+    // What is half written is not lost by closing.
+    await named("Cerrar", form.locator(".ok-ask-end")).click();
+    await edit();
+    assert.equal(await field("Teléfono").inputValue(), "600 000 010");
+    await named("Guardar", form).click();
+    await one.getByText("600 000 010").waitFor();
+    await edit();
+    await named("Quitar", form).click();
+    await done.getByText("Has quitado a " + NEW).waitFor();
+    assert.equal(await one.count(), 0);
+    await named("Deshacer", done).click();
+    await one.waitFor();
+    await edit();
+    await named("Quitar", form).click();
+    await one.waitFor({ state: "detached" });
+    await page.goto(company.address + "/next/");
+    await go();
+    assert.equal(await one.count(), 0);
+  });
+
+  open("a logo, a colour and a line are changed there, and are the ones that everybody sees", "dueno", async ({ page, go, as, form, named, choose, calm }) => {
+    const mark = page.locator(".ok-cl-top .ok-logo img"), before = await mark.getAttribute("src"), LINE = "Pan de masa madre";
+    await choose("Cambiar logo, color y qué es");
+    await form.locator("input[type=file]").setInputFiles(fileURLToPath(new URL("../test-support/agency/cocinas-brizal.png", import.meta.url)));
+    await form.locator('.ok-logo img[src^="data:image/png"]').waitFor();
+    await form.getByLabel("Qué es, en una línea").fill(LINE);
+    await form.getByLabel("Su color").fill("#0b6e52");
+    await calm();
+    await named("Guardar", form).click();
+    await form.waitFor({ state: "detached" });
+    await as("bea");
+    await go();
+    assert.equal(await page.locator(".ok-cl-line").innerText(), LINE);
+    assert.notEqual(await mark.getAttribute("src"), before);
+    assert.equal(await mark.evaluate((one) => one.complete && one.naturalWidth > 0), true);
+    // Without a logo, its initial over the colour that somebody chose.
+    await choose("Cambiar logo, color y qué es");
+    await named("Quitar el logo", form).click();
+    await calm();
+    await named("Guardar", form).click();
+    await page.locator(".ok-cl-top .ok-logo.is-none").waitFor();
+    assert.deepEqual(await page.locator(".ok-cl-top .ok-logo").evaluate((one) => [one.textContent.trim(), getComputedStyle(one).backgroundColor]), ["O", "rgb(11, 110, 82)"]);
+  });
+
+  open("whoever may only see reads all of it, and is offered nothing to write", "dueno", async ({ page, go, api, as, people, named }) => {
+    const { users } = (await api("/api/admin/people")).body, reader = users.find((one) => one.display_name === "Nora Vidal").id, { version } = (await api("/api/admin/permisos")).body;
+    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: reader, app: "context", action: "editar", clients: [] }] })).status, 200);
+    await as("nora");
+    await go();
+    assert.ok(await people.count() > 0 && await page.locator(".ok-known").count() > 3);
+    assert.deepEqual([await page.locator(".ok-known-new").count(), await page.locator(".ok-cl-edit").count(), await page.getByRole("button", { name: /^Confirmar/ }).count()], [0, 0, 0]);
+    await named("Más de este cliente").click();
+    await page.getByText("Copiar enlace", { exact: true }).waitFor();
+    assert.equal(await page.getByText(/^(Cambiar logo|Añadir a alguien|Cambiar nombre|Archivar)/).count(), 0);
+  });
+
+  open("whoever may see only who the client is reads it once, and who gives the rest; a client with nothing yet says another thing", "dueno", async ({ page, go, api, as }) => {
+    const { users } = (await api("/api/admin/people")).body, reader = users.find((one) => one.display_name === "Nora Vidal").id, { version } = (await api("/api/admin/permisos")).body, only = page.locator(".ok-cl-do").getByText("solo puedes ver quién es");
+    const none = [["context", "leer"], ["context", "editar"], ["campaigns", "leer"], ["campaigns", "editar"], ["appointments", "leer"], ["appointments", "editar"], ["plane-tasks", "leer"]].map(([app, action]) => ({ kind: "persona", user_id: reader, app, action, clients: [] }));
+    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: none })).status, 200);
+    const { id: empty } = (await api("/api/admin/client-registry", "POST", { name: "Taller Sin Nada" })).body;
+    await page.goto(`${company.address}/next/clientes/?cliente=${empty}`);
+    await page.getByText("Todavía no hay piezas de este cliente.").waitFor();
+    assert.equal(await only.count(), 0);
+    await as("nora");
+    await go();
+    await only.waitFor();
+    assert.equal((await page.locator(".ok-cl-do").innerText()).trim(), "De este cliente solo puedes ver quién es. Si necesitas más, pídeselo a Marta Roble.");
+    assert.deepEqual([await page.locator(".is-lacking").count(), await page.locator(".ok-cl-known").count()], [0, 0]);
+  });
+});

@@ -9,21 +9,21 @@ import K from "../public/_frame/v1/es-context.js";
 import H from "../public/_frame/v1/es-help.js";
 import words from "./person-menu.es.mjs";
 
-// A slow directory or a broken view must not hold up the rest of the page. All three reads start together and share a deadline.
-export async function preferences(tools, order, links = () => [], ms = 1000) {
+// A slow directory or a broken view must not hold up the rest of the page. All the reads start together and share a deadline.
+export async function preferences(tools, order, links = () => [], ms = 1000, face = () => null) {
   let timer;
   const deadline = new Promise(resolve => { timer = setTimeout(resolve, ms); });
   // What fails or comes late is named: that page is not to be taken for another one of this person (`renew`, work-frame.js).
   const LATE = Symbol(), read = fn => Promise.race([Promise.resolve().then(fn).catch(() => LATE), deadline.then(() => LATE)]);
   try {
-    const [published, menu, outside] = await Promise.all([read(tools), read(order), read(links)]);
-    const partial = [["tools", published], ["order", menu], ["links", outside]].filter(([, answer]) => answer === LATE).map(([name]) => name);
-    return { tools: published === LATE ? [] : published ?? [], order: menu === LATE ? undefined : menu, links: outside === LATE ? [] : outside, partial };
+    const [published, menu, outside, photo] = await Promise.all([read(tools), read(order), read(links), read(face)]);
+    const partial = [["tools", published], ["order", menu], ["links", outside], ["photo", photo]].filter(([, answer]) => answer === LATE).map(([name]) => name);
+    return { tools: published === LATE ? [] : published ?? [], order: menu === LATE ? undefined : menu, links: outside === LATE ? [] : outside, partial, ...(photo && photo !== LATE ? { photo } : {}) };
   } finally { clearTimeout(timer); }
 }
 
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, events, gallery, proposals, handedIn, tools, order, links = [], partial = [], noun = CLIENT_NOUN }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), connected, workspace, search, events, gallery, changes, handedIn, tools, order, photo = null, links = [], partial = [], noun = CLIENT_NOUN }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map(), about = words(noun);
@@ -88,7 +88,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
 
   // Their agents and Recepción do not need the account of Plane: where one is not installed it answers 404, and nothing is
   // said about it. Without Recepción, the intake of Plane, which checks its own permission (home-model.js).
-  const sources = [["tasks", linked && home], ["handed", handedIn && home], ["reception", plane && home], ["requests", home], ["context", home], ["unconfirmed", home], ["signals", linked && see("paid")],
+  const sources = [["tasks", linked && home], ["handed", handedIn && home], ["reception", plane && home], ["changes", changes && home], ["requests", home], ["proposed", home], ["context", home], ["unconfirmed", home], ["signals", linked && see("paid")],
     ["notifications", linked && home], ["agents", plane && home], ["clients", events && home], ["problems", problems && home]].filter(([, on]) => on).map(([id]) => id);
   const can = [], notes = [], blocks = [];
   if (problems) can.push("problems");
@@ -109,16 +109,16 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   for (const item of applications) {
     const app = INSTALLED.get(item.id);
     if (!app || !readable.has(item.id)) continue;
-    const { inicio, cliente } = app.manifest.interfaz, id = "app:" + item.id;
+    const { inicio, cliente, busqueda } = app.manifest.interfaz, id = "app:" + item.id;
+    if (busqueda?.includes("leer")) item.search = `/api/${app.path}/v1/buscar`;
     if (home && inicio) {
       item.home = inicio;
       sources.push(id);
-      if (proposals && item.id === "plane-tasks") sources.push("proposals");
     }
     if (cliente) blocks.push({ id, label: item.label, href: item.href, endpoint: cliente });
   }
   const name = user.display_name ?? "";
-  return { person: { name, role: role?.label ?? "" }, menu, foot, search: search === true,
-    data: { schema_version: "oiksys-page.v1", person: { id: user.id, name }, plane, workspace: plane ? workspace : null, time_zone: TIME_ZONE,
+  return { person: { name, role: role?.label ?? "", photo }, menu, foot, search: search === true,
+    data: { schema_version: "oiksys-page.v1", person: { id: user.id, name, ...(photo ? { photo } : {}) }, plane, workspace: plane ? workspace : null, time_zone: TIME_ZONE,
       sources, can, notes, blocks, ...(SERVICES.plane && SERVICES.correo && SERVICES.vault ? { guides: true } : {}), ...(NEWS ? { news: true } : {}), catalogue: [{ id: "pages", items: pages }, { id: "applications", items: applications }, { id: "tools", items: published }], ...(partial.length ? { partial } : {}) } };
 }

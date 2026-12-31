@@ -1,15 +1,20 @@
 // OikSys frame v1 · Inicio: it reads the sources, keeps what the person does (home-state.js) and gives it to whoever
 // draws it (home-view.js). Which sources there are, the server says it in the page.
-import { data, session, read, send, drafts, band, returned, startFrame, PAGES } from "./work-frame.js";
+import { data, session, read, send, drafts, band, leaving, returned, startFrame, PAGES } from "./work-frame.js";
 import { createHome } from "./home-state.js";
 import { countOf, toClassify } from "./home-model.js";
 import { homeReads } from "./home-reads.js";
 import { connectHref } from "./plane-link.js";
 import { mountHome } from "./home-view.js";
+import { isStacked } from "./work-controls.js";
+import { createPeople } from "./people.js";
+import { createDecisions, sentOnLeaving } from "./decisions.js";
+import { createLater } from "./later.js";
 import { answersRead, createAnswers } from "./requests.js";
 import { answersView } from "./requests-view.js";
 import { createSending } from "./requests-send.js";
-import { proposalView } from "./task-proposals.js";
+import { createChanges } from "./proposals-model.js";
+import { changesView } from "./proposals.js";
 import { sendingView } from "./requests-send-view.js";
 import { changesSeen, createChanged } from "./context-changes.js";
 import { createUnconfirmed } from "./context-unconfirmed.js";
@@ -23,24 +28,51 @@ import T from "./es-work.js";
 // A link of the previous home named its section behind a fragment (/#plan…): it goes to the page of that section.
 const moved = pageOfFragment(location.hash, PAGES);
 if (moved) location.replace(moved);
-startFrame({ own: () => home.found() });
+startFrame();
 // The application installed on a phone opens here: its service worker keeps the styles, scripts and icons that carry a
 // fingerprint, so it opens at once, and nothing else (/sw.js). A browser tab does not need it.
 if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => { /* it opens without it */ });
 const may = (what) => (data.can ?? []).includes(what);
-const { sources } = homeReads({ data, read, pages: PAGES });
+const { sources } = homeReads({ data, read, pages: PAGES, held: () => answers?.held() ?? null });
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 let calm = true;
 for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "scroll"]) addEventListener(type, () => { calm = false; }, { once: true, capture: true, passive: true });
 // The questions about a client are read and answered in their own panel, and the ones that an agent prepared are sent from it. Both are made after the first read has begun.
 const OWN = "requests:";
 let answers = null, sending = null;
-const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm, writing: (key) => key.startsWith(OWN) && [answers, sending].some((one) => one?.writing(key.slice(OWN.length))) });
+// What this person leaves for later waits in this browser, and in no other place.
+const later = createLater({ person: data.person?.id ?? "" });
+const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm && !isStacked(), later: later.is, writing: (key) => key.startsWith(OWN) && [answers, sending].some((one) => one?.writing(key.slice(OWN.length))) });
+
+/** Six seconds to take back an answer: until then its row is apart. What its application says is said by the row, that comes back. */
+const decisions = createDecisions({ ready: session, run: async ({ key, action, press, title }) => {
+  // It may have gone from the list in those six seconds, handed over or of a client that they no longer see: nothing is sent, and it is said.
+  if (!home.find(key)) home.lost({ key, title });
+  else if (await home.act(action, key, press)) return { ok: true };
+  const { problems, done } = home.state();
+  return { ok: false, problem: problems.get(key) ?? { kind: "gone", text: T.actions.did[done?.key === key ? done.action : "left"] } };
+} });
+decisions.subscribe(() => {
+  const last = decisions.last(), aside = home.state().aside;
+  if (!last?.key) return;
+  if (last.kind === "held") { home.aside(last.key, true); if (home.state().open === last.key) home.go({ open: null }, { replace: true }); }
+  else if (last.kind !== "sending" && aside.has(last.key)) home.aside(last.key, false);
+  // One that is taken back is in front again. On a phone that would open its page under the layer.
+  if (last.kind === "undone" && !isStacked() && home.row(last.key)) home.go({ view: "mine", open: last.key }, { replace: true });
+  // What has just been approved is among what was done since yesterday.
+  if (last.kind === "done") home.load(last.key.slice(0, last.key.indexOf(":", 4)));
+});
+sentOnLeaving(decisions, { out: leaving });
+/** A piece in large. Its layer comes the first time that somebody opens one. */
+const open = async (series, key, back) => {
+  const { openLayer } = await import("./layer.js");
+  return openLayer({ series, at: key, decisions, back, find: (one) => home.row(one) });
+};
 
 const top = band({ onView: (view) => home.go({ view }), onBack: () => home.go({ open: null }) });
 const show = () => {
-  const { view, open, only, together } = home.state(), lists = home.lists(), beyond = home.beyond(), mine = countOf(lists);
-  top.view(view, together ? { mine: only ? mine : mine + beyond.mine, arrived: lists.arrived.length + beyond.arrived } : {});
+  const { view, open, together } = home.state(), lists = home.lists(), beyond = home.beyond(), mine = countOf(lists);
+  top.view(view, together ? { mine: mine + beyond.mine, arrived: lists.arrived.length + beyond.arrived } : {});
   top.open(Boolean(open));
 };
 home.subscribe(show);
@@ -60,22 +92,32 @@ const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(
 const place = document.querySelector("[data-ok-home]"), { okNewInterface: until, okNewGuide: guide } = place.dataset;
 // The first days of the new interface: one line with the way to the written guide, until the person closes it.
 if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close }) => { const user = data.person; if (user?.id && stillNew(until) && !closedBy(user)) notes.unshift({ id: "new_interface", href: guide, close: () => close(user) }); }).catch(() => { /* Inicio works without it */ });
-const me = data.person?.id ?? "";
-const kept = { read, send, drafts, finished: (id, what) => home.finished(OWN + id, what), left: () => home.load("requests") };
+const me = data.person?.id ?? "", people = createPeople({ read });
+const kept = { read, send, drafts, finished: (id, what, title) => home.finished(OWN + id, what, title), left: (id) => { home.bare(OWN + id); return home.load("requests"); } };
 sending = createSending(kept);
-answers = createAnswers({ ...kept, told: (id) => answersRead(me).add(id) && home.load("requests") });
+answers = createAnswers({ ...kept, stays: (id) => { home.go({ open: OWN + id }, { replace: true }); return home.load("requests"); }, told: (id) => answersRead(me).add(id) && home.load("requests") });
 // What somebody else changed of what they wrote opens in its own panel too, and having it in front is having seen it.
 const changed = createChanged({ read, seen: (one) => changesSeen(me).add(one) && home.load("context"), left: () => home.load("context") });
 // So does what nobody has confirmed. Confirming it ends the notice of that change too.
 const pending = createUnconfirmed({ read, send, me, left: () => home.load("unconfirmed"), finished: (id) => Promise.all([home.finished("unconfirmed:" + id, "confirmed"), home.load("context")]) });
 const handed = createHanded({ send, finished: (id, what) => home.finished("handed:" + id, what), again: () => home.load("handed") });
-home.subscribe(() => { const { open } = home.state(); for (const [own, one] of [[OWN, answers], [OWN, sending], ["context:", changed], ["unconfirmed:", pending]]) if (one.state() && open !== own + one.state().id) one.leave(); });
-const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, ...o }), toSend = sendingView({ sending, ...o });
-const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
+// A list of changes with one yes: it is followed until it is done, whatever is open.
+const changes = createChanges({ send, home, away: () => document.hidden });
+home.subscribe(() => { const open = home.front(); for (const [own, one] of [[OWN, answers], [OWN, sending], ["context:", changed], ["unconfirmed:", pending]]) if (one.state() && open !== own + one.state().id) one.leave(); });
+// The first one leads by itself, so its text may have been read long before somebody opens it: it is read again then.
+let opened = null;
+home.subscribe(() => {
+  const { open } = home.state();
+  if (open === opened) return;
+  opened = open;
+  for (const [own, one] of [["context:", changed], ["unconfirmed:", pending]]) if (one.state()?.kind === "ready" && open === own + one.state().id) one.look();
+});
+const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, name: data.person?.name, people, ...o }), toSend = sendingView({ sending, ...o });
+const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, decisions, later, open, people, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
   handed: handedView({ handed, ...o }),
-  proposals: proposalView({ home, send, draw: () => shown.draw(), ...o }),
-  requests: { panel: (row) => (row.prepared ? toSend : toAnswer).panel(row), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
-for (const one of [answers, sending, changed, pending, handed]) one.subscribe(shown.draw);
+  changes: { ...changesView({ changes, me: data.person, ...o }), whole: true },
+  requests: { panel: (row) => (row.prepared ? toSend : toAnswer).panel(row), turn: (row) => (row.prepared ? null : toAnswer.turn(row)), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
+for (const one of [answers, sending, changed, pending, handed, changes, people]) one.subscribe(shown.draw);
 // The conversations without a client had their own block in the previous home, and links that lead to it.
 const pointed = () => { if (location.hash === "#por-clasificar") started.then(() => home.point(toClassify)); };
 addEventListener("hashchange", pointed);
@@ -84,6 +126,12 @@ returned((sure) => Promise.all([home.fresh(sure), shown.again(sure), ...[answers
 // A page left open goes on saying what is true: somebody else may have done, or undone, what is on it. It is read again a
 // while after the last time, or after the last thing done here, and not in front of a question that is being answered.
 const EVERY = 120_000;
+// Somebody may be writing at the other end of the question that is open.
+setInterval(() => { const now = answers.state(); if (now?.request && !now.busy && !document.hidden && !document.querySelector(".ok-ask")) answers.look(); }, 15_000);
+// What was left for later comes back at its hour, and what another window of theirs has left goes there too.
+setInterval(() => { if (home.later().length !== waiting) { waiting = home.later().length; home.again(); } }, 15_000);
+let waiting = 0;
+addEventListener("storage", (event) => { if (later.changed(event.key)) home.again(); });
 let since = Date.now(), did = null;
 setInterval(() => {
   const { done } = home.state();

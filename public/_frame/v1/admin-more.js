@@ -4,14 +4,19 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
-import { READS, adoptionOf, nameOf, settingChanges } from "./admin-model.js";
-import { readSentence, sentenceOf } from "./admin-record.js";
+import { READS, adoptionOf, agentIn, nameOf, settingChanges } from "./admin-model.js";
+import { sentenceOf } from "./admin-record.js";
 import { quoted, twins } from "./agent-reads.js";
+import { named, onlyOf } from "./agent-record.js";
+import { agentCard, recordView } from "./agent-record-view.js";
+import D from "./es-agent-record.js";
 import { whyNot } from "./admin-actions.js";
 import { problemText } from "./work-actions.js";
 import { longDay, longMoment } from "./work-dates.js";
 import { button, empty, loading, problemLine } from "./work-controls.js";
 import { githubPanel } from "./admin-github-view.js";
+import { programsPanel } from "./admin-programs-view.js";
+import P from "./es-admin-programs.js";
 
 const r = A.record, s = A.settings;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`, moment = (at) => longMoment(new Date(at).toISOString()), dayOf = (at) => new Intl.DateTimeFormat("sv-SE").format(new Date(at)), hour = (at) => new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(new Date(at));
@@ -19,7 +24,8 @@ const quiet = (text) => html`<p class="ok-quiet">${text}</p>`, moment = (at) => 
 export const problemWords = (problem) => { const own = A.problems[problem.kind]; return typeof own === "function" ? own(problem.max) : own ?? problemText(problem); };
 const usd = (value) => new Intl.NumberFormat("es-ES", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(value);
 
-export function moreOf({ admin, name, roleName, scope, verb, leads }) {
+export function moreOf({ admin, looks, redraw, name, roleName, scope, verb, leads }) {
+  const draw = recordView({ redraw, ...looks });
   // What is being changed in the open topic, until it is saved.
   let draft = {}, draftOf = null, plan = "", links = null, badPlan = false;
   const state = () => admin.state(), who = (one, nobody = r.someone) => (one ? nameOf(one.display_name) || state().people.find((person) => person.id === one.id)?.name || nobody : nobody);
@@ -29,23 +35,20 @@ export function moreOf({ admin, name, roleName, scope, verb, leads }) {
   const dayTitle = (day) => longDay(day).replace(/^el /, "").replace(/^./, (letter) => letter.toUpperCase());
   /** The record has two lists. What people change is what whoever administers comes for, so it is the first one. */
   function record() {
-    const { reads: own, open } = state(), mode = (id, text) => html`<button type="button" aria-pressed=${String((open === READS) === (id === READS))} @click=${() => admin.go({ view: "record", open: id })}>${text}</button>`;
-    return html`${admin.agentsDoor || own.agents.length || open === READS ? html`<div class="ok-modes adm-lists" role="group" aria-label=${r.which}>${mode(null, r.modes.changes)}${mode(READS, r.modes.reads)}</div>` : nothing}${open === READS ? reads() : changes()}`;
+    const { reads: own, open } = state(), agent = agentIn(open), mode = (id, text) => html`<button type="button" aria-pressed=${String((agent !== null) === (id === READS))} @click=${() => admin.go({ view: "record", open: id })}>${text}</button>`;
+    return html`${admin.agentsDoor || own.agents.length || agent !== null ? html`<div class="ok-modes adm-lists" role="group" aria-label=${r.which}>${mode(null, r.modes.changes)}${mode(READS, D.everybody.mode)}</div>` : nothing}${agent === null ? changes() : reads(agent)}`;
   }
-  /** What the agents read: a line for each day, agent and client, by agent and by client. */
-  function reads() {
-    const { kind, lines, total, agents, clients, agent, client } = state().reads, k = r.reads, days = new Map(), again = () => admin.readReads();
-    for (const line of lines) days.set(line.day, [...(days.get(line.day) ?? []), line]);
+  /** What the agents have done, or only `alone`, with what the connector knows of it. */
+  function reads(alone) {
+    const { agents } = state().reads, kind = admin.readsKind(), k = D.everybody, one = agents.find((agent) => agent.id === alone), every = () => admin.go({ view: "record", open: READS });
     if (kind === "loading") return loading();
-    if (["down", "hidden"].includes(kind)) return empty([k.down, ""], button({ label: T.retry, click: again }));
+    if (["down", "hidden"].includes(kind)) return empty([k.down, ""], button({ label: T.retry, click: () => admin.readReads() }));
     if (!agents.length) return empty(k.none);
-    const apart = twins(agents, admin.agentSince), called = (one) => T.agentName(quoted(one.program), apart.get(one.id));
-    const choose = (name, any, now, options, set) => html`<label><span>${name}</span><span class="ok-select"><select @change=${(event) => set(event.target.value)}><option value="" .selected=${!now}>${any}</option>${options.map(([id, text]) => html`<option value=${id} .selected=${id === now}>${text}</option>`)}</select></span></label>`;
-    return html`<p class="ok-list-note">${k.note} ${k.named}</p>
-      <div class="ok-fill adm-only">${choose(k.agent, k.anyAgent, agent, agents.map((one) => [one.id, k.option(one.person?.name, called(one))]), (id) => admin.readReads({ agent: id }))}
-        ${choose(k.client, k.anyClient, client, clients.map((one) => [one.id, one.name]), (id) => admin.readReads({ client: id }))}</div>
-      ${lines.length ? repeat(days, ([day]) => day, ([day, own]) => html`<h2 class="ok-group">${dayTitle(day)}</h2><ul class="ok-rows">${own.map((line) => html`<li class="adm-entry"><span>${readSentence(line)}<small>${called(line.agent)}</small></span><time datetime=${line.last}>${hour(line.last)}</time></li>`)}</ul>`) : html`<p class="ok-list-note" role="status">${k.noMatch}</p>`}
-      ${total > lines.length ? html`<p class="ok-list-note">${k.some(lines.length, total)}</p>` : nothing}`;
+    if (alone && !one) return empty(k.gone, button({ label: D.card.back, click: every }));
+    const alike = twins(agents, admin.agentSince), called = (agent) => T.agentName(quoted(agent.program), alike.get(agent.id)), known = state().connected;
+    const now = one && (known?.agents.find((agent) => agent.id === alone) ?? null), own = now ?? { person: one?.person };
+    const card = one && agentCard({ agent: one, who: looks.person(one.person), one: now, waits: admin.agentsDoor && !known, may: now && A.connected.may(now.may), moment, close: every, end: () => admin.ask("disconnect", { agent: now, name: own.person.id === admin.me.id ? A.connected.you(own.person.name) : own.person.name || A.unnamed }) });
+    return draw(one ? onlyOf(state().reads, alone) : state().reads, { apart: named(agents), called, open: (id) => admin.go({ view: "record", open: `${READS}:${id}` }), card });
   }
   function changes() {
     const { kind, rows, next } = state().record, days = new Map();
@@ -60,7 +63,8 @@ export function moreOf({ admin, name, roleName, scope, verb, leads }) {
   // ── The settings ──
   const value = (setting) => (Array.isArray(setting.value) ? A.first(setting.value.map(roleName), 3) || A.noneRoles : setting.value ? A.yes : A.no);
   // How it is now, in a sentence. Each setting of Jev needs the one before, so counting them is enough.
-  const summary = (topic) => (topic.settings.length && A.settingNow[topic.id] ? A.settingNow[topic.id][topic.id === "jev" ? topic.settings.filter((one) => one.value).length : Number(topic.settings[0].value)] : topic.settings.length ? value(topic.settings[0]) : s[topic.id][2] ?? s[topic.id][1].replace(/^([^.]*)\.$/, "$1"));
+  const changedIn = (settings) => settings.filter(({ actions }) => state().programs[actions]?.actions?.some((one) => one.state === "changed")).map(({ label }) => label);
+  const summary = (topic) => topic.off ? A.teamTools.now[topic.off.state] : topic.id === "programs" ? [A.programsOff(topic.settings.filter(one => !one.value).map(one => one.label)), ...(changedIn(topic.settings).length ? [P.changed(changedIn(topic.settings))] : [])].join(". ") : (topic.settings.length && A.settingNow[topic.id] ? A.settingNow[topic.id][topic.id === "jev" ? topic.settings.filter((one) => one.value).length : Number(topic.settings[0].value)] : topic.settings.length ? value(topic.settings[0]) : s[topic.id][2] ?? s[topic.id][1].replace(/^([^.]*)\.$/, "$1"));
   const topics = (row) => html`<ul class="ok-rows">${repeat(state().topics, (one) => one.id, (one) => row(one, html`<b>${s[one.id][0]}</b><span class="ok-client-next">${summary(one)}</span>`))}</ul>`;
 
   function settingForm(topic) {
@@ -113,11 +117,16 @@ export function moreOf({ admin, name, roleName, scope, verb, leads }) {
         <span class="adm-do"><button type="button" class="ok-btn" aria-label=${k.endOf(one.program, whose(one))} @click=${() => admin.ask("disconnect", { agent: one, name: whose(one) })}>${k.end}</button></span></li>`)}</ul>${quiet(k.again)}` : nothing}
       ${past.length ? html`<details class="ok-more-of"><summary>${k.past} <span>${past.length}</span></summary><ul class="ok-panel-list">${past.map((one) => html`<li>${one.program}, ${whose(one)} <span class="ok-quiet">${k.ended(one.ended && moment(one.ended), k.why[one.by])}</span></li>`)}</ul></details>` : nothing}`;
   }
-  const github = githubPanel({ admin, moment });
+  const github = githubPanel({ admin, moment }), programs = programsPanel({ admin, moment });
+  /** The tools of the team are off. It was ordered on the server, so here it is only said. */
+  function teamTools({ off }) {
+    const t = A.teamTools, lines = [t.pages[off.state], ...(off.left ? off.left.map((one) => t.left(one.application)) : [t.unread]), t.on];
+    return lines.map((line) => html`<p class="ok-panel-text">${line}</p>`);
+  }
   function guests() {
     const { people, has } = state(), all = people.filter((one) => one.guest);
     return html`<section class="ok-block-of"><header><h3>${A.guests.who}</h3></header>${all.length ? html`<ul class="ok-todos">${all.map((one) => html`<li><span><b>${name(one)}</b></span></li>`)}</ul>` : has.guests === "ready" ? quiet(A.guests.none) : problemLine(A.guests.down, html`<button type="button" @click=${admin.start}>${T.retry}</button>`)}</section>`;
   }
-  const topic = (one, { panel }) => panel({ kind: A.kinds.setting, sign: "administration", title: s[one.id][0], body: html`<p class="ok-panel-text">${s[one.id][1]}${one.id === "guests" && !admin.local ? ` ${s.guestsPlane}` : ""}</p>${one.settings.length ? settingForm(one) : nothing}${{ jev, tokens, adoption, guests, github, connected }[one.id]?.() ?? nothing}` });
+  const topic = (one, { panel }) => panel({ kind: A.kinds.setting, sign: "administration", title: s[one.id][0], body: html`<p class="ok-panel-text">${s[one.id][1]}${one.id === "guests" && !admin.local ? ` ${s.guestsPlane}` : ""}</p>${one.settings.length ? settingForm(one) : nothing}${{ jev, tokens, adoption, guests, github, connected, teamTools, programs }[one.id]?.(one) ?? nothing}` });
   return { record, topics, topic };
 }

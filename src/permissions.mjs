@@ -54,7 +54,7 @@ const LIMITED = APPS.filter(a => a.por_cliente && a.id !== "clientes");
 /** Only an installed application with an accepted address has a key owner. */
 const keyOwner = appId => {
   const installed = INSTALLED.get(appId);
-  return installed?.outside && installed.wayOut?.clave.de;
+  return installed?.outside && installed.keyOf;
 };
 // An application of the installation only counts for the roles it admits.
 const admits = (appId, role) => !INSTALLED.has(appId) || INSTALLED.get(appId).roles.includes(role);
@@ -241,9 +241,15 @@ export class PermissionsStore {
         return { status: 403, body: { error: "agent_grant_out_of_scope" } };
       const templates = await this.templates(tx), { tree: exceptions, invalid: unreadable } = await this.exceptionRows(tx);
       const mfa = this.roles?.mfa ? await this.mfaBefore(tx, clean) : null;
-      const before = await beforeRemoval(tx, this, clean);
+      // A disabled person has no access, but an edit still changes the list they will have on return.
+      // Only the withdrawal record compares stored lists. No permission check sees a disabled person's grants.
+      const assigned = async id => {
+        const person = await this.#assignment(id, tx, true);
+        return allowedClients(person?.permisos.clientes?.leer, await tx.query(REGISTRY)).clientes;
+      };
+      const before = await beforeRemoval(assigned, clean);
       await this.write(tx, actor.id, clean.filter(c => !c.herramienta && c.kind !== "agente"), templates, exceptions, unreadable);
-      await rememberRemoval(tx, this, before, this.now());
+      await rememberRemoval(tx, assigned, before, this.now());
       await this.writeAgents(tx, actor.id, grants);
       await this.writeTools(tx, actor.id, clean.filter(c => c.herramienta));
       if (mfa) await this.mfaAfter(tx, mfa);
@@ -439,7 +445,8 @@ export class PermissionsStore {
   }
 
   // Effective permissions of a person, with the source of each one. null: unknown, removed or a guest.
-  async person(userId, handle = this.db) {
+  async person(userId, handle = this.db) { return this.#assignment(userId, handle, false); }
+  async #assignment(userId, handle, includeDisabled) {
     if (typeof userId !== "string" || !UUID.test(userId)) return null;
     const id = userId.toLowerCase();
     const [synthetic] = await handle.query("SELECT cliente, concedido, expires FROM sonda_principales WHERE id=$1", [id]);
@@ -461,7 +468,7 @@ export class PermissionsStore {
     if (guest === null) return null;
     if (guest) return { member_type: "client", role: "client", permisos: {}, sources: {} };
     // A removal in the own login closes their permissions too, even if a module still has an assertion of theirs.
-    if ((await handle.query("SELECT 1 FROM oiksys_users WHERE (id=$1 OR plane_user_id=$1) AND status='disabled'", [id])).length) return null;
+    if (!includeDisabled && (await handle.query("SELECT 1 FROM oiksys_users WHERE (id=$1 OR plane_user_id=$1) AND status='disabled'", [id])).length) return null;
     const { role } = await this.roles.effective({ id, is_guest: false }, handle);
     const template = role ? (await this.templates(handle, role))[role] ?? {} : TEAM_DEFAULT, own = (await this.exceptions(handle, id))[id] ?? {};
     const permissions = {}, sources = {};
@@ -600,6 +607,19 @@ export class PermissionsStore {
       return granted !== undefined && (appId !== "clientes" || listed) && clientAllowed(granted, client, index);
     } }));
   }
+  /** Of these people, those who write or confirm what is known of a client that this person reads. Each one's permissions are read once. */
+  async colleagues(userId, people, tx) {
+    const registry = await tx.query(REGISTRY);
+    const of = async id => {
+      const person = await this.person(id, tx);
+      const clients = (app, action) => person?.member_type === "team" ? allowedClients(person.permisos[app]?.[action], registry).clientes : [];
+      const listed = new Set(clients("clientes", "leer")), reads = new Set(clients("context", "leer").filter(client => listed.has(client)));
+      return { reads, answers: [...clients("context", "editar"), ...clients("context", "confirmar")].filter(client => reads.has(client)) };
+    };
+    const { reads } = await of(userId), found = new Set();
+    if (reads.size) for (const id of people) if (id !== userId && (await of(id)).answers.some(client => reads.has(client))) found.add(id);
+    return found;
+  }
   // «Which clients may X see (or edit…) in the app P?»: the `cl_` of the active clients that their
   // scope opens, reduced with the bridge and the registry read in the same snapshot as the permissions, before anything
   // else (if it cannot be, 503). It carries the versions it was reduced with: the `revision` of the registry and that
@@ -617,6 +637,42 @@ export class PermissionsStore {
         ...(projects ? { proyectos: Object.fromEntries((await tx.query(PROJECTS)).filter(row => open.has(row.client_id)).map(row => [row.client_id, row.project])) } : {}) };
     };
     return tx ? read(tx) : this.snapshot(read);
+  }
+  /**
+   * Of the active clients that a person reads in an application, the ones where somebody else of the team reads and has that action
+   * too. It says neither who nor how many. It stops at the first one of each client: whoever has the whole team in front looks at few.
+   */
+  async others(userId, appId, action) {
+    return this.snapshot(async tx => {
+      const registry = await tx.query(REGISTRY), found = [];
+      const of = async id => { const person = await this.person(id, tx); return ["leer", action].map(one => new Set(allowedClients(person?.member_type === "team" ? person.permisos[appId]?.[one] : undefined, registry).clientes)); };
+      const [left] = await of(userId), rows = await tx.query("SELECT user_id FROM identities UNION SELECT user_id FROM role_assignments");
+      for (const id of new Set([...this.roles.owners, ...rows.map(row => row.user_id)].map(one => one.toLowerCase()))) {
+        if (!left.size) break;
+        if (id === userId.toLowerCase()) continue;
+        const [reads, may] = await of(id);
+        for (const client of [...left]) if (reads.has(client) && may.has(client)) { found.push(client); left.delete(client); }
+      }
+      return found.sort();
+    });
+  }
+  /**
+   * What this person may do now, and of which active clients, as one short text: with the same permissions it is the same text. Whoever
+   * keeps something of theirs that was read with another one lets it go (docs/contracts/oiksys-busqueda-v1.md). It comes only from what
+   * they have, so nothing in it says that somebody else, or a client that they do not see, has changed.
+   */
+  async mark(userId) {
+    return this.snapshot(async tx => {
+      const registry = await tx.query(REGISTRY), person = await this.person(userId, tx);
+      if (person?.member_type !== "team") throw new Error("permisos_no_disponibles");
+      const may = Object.entries(person.permisos).flatMap(([appId, actions]) => Object.entries(actions).map(([action, granted]) => {
+        // Of what is not by client, only that they have it: every active client would say that one they do not see has come or gone.
+        if (!app(appId)?.por_cliente) return [appId + ":" + action, granted];
+        const { todos, clientes } = allowedClients(granted, registry);
+        return [appId + ":" + action, todos, clientes];
+      })).sort(([a], [b]) => (a < b ? -1 : 1));
+      return createHash("sha256").update(JSON.stringify([userId.toLowerCase(), person.role, may])).digest("base64url");
+    });
   }
   /** The clients that a person reaches with each of these pairs, `[app, action]`, reading them once, in the transaction of whoever calls. */
   async reaches(userId, pairs, tx) {
@@ -672,8 +728,8 @@ export function parseServices(text, report = console.error) {
   for (const [name, value] of Object.entries(raw)) {
     const apps = value?.apps, scopes = value?.scopes ?? [], directory = value?.directorio, jev = value?.jev, agentSubjects = value?.agent_subjects;
     if (!/^[a-z][a-z0-9-]{0,31}$/.test(name) || !/^[0-9a-f]{64}$/.test(value?.token_sha256 ?? "") || hashes.has(value.token_sha256)
-      || !Array.isArray(scopes) || new Set(scopes).size !== scopes.length || scopes.some(s => !["identidad:resolve", "identidad:person", "mcp-connect-consent", "context:read", "requests:agent", "apps:read", "apps:propose"].includes(s))
-      || ["mcp-connect-consent", "context:read", "requests:agent", "apps:read", "apps:propose"].some(s => scopes.includes(s)) && name !== "mcp"
+      || !Array.isArray(scopes) || new Set(scopes).size !== scopes.length || scopes.some(s => !["identidad:resolve", "identidad:person", "mcp-connect-consent", "context:read", "context:propose", "requests:agent", "apps:read", "apps:propose"].includes(s))
+      || ["mcp-connect-consent", "context:read", "context:propose", "requests:agent", "apps:read", "apps:propose"].some(s => scopes.includes(s)) && name !== "mcp"
       || ![undefined, "write"].includes(agentSubjects) || agentSubjects === "write" && name !== "agente"
       || ![undefined, "read"].includes(directory) || ![undefined, "productor"].includes(jev)
       || !Array.isArray(apps) || (!apps.length && !scopes.length && jev === undefined && agentSubjects === undefined) || new Set(apps).size !== apps.length
@@ -770,15 +826,18 @@ export function createPermissionsService({ store, services, isProxy }) {
         fail(400, "invalid_request");
       // «clientes» only makes sense in an app by client: in the MCP, the question is «comprobar» with no client.
       if (list && !app(appId).por_cliente) fail(400, "invalid_request");
-      if (params.has("con") && params.get("con") !== "proyectos") fail(400, "invalid_request");
+      const more = params.get("con");
+      if (more !== null && !(["proyectos", "otros"].includes(more) && agent === null)) fail(400, "invalid_request");
       if (!service.apps.includes(appId)) fail(403, "app_forbidden");
       // The projects are of the outside program: only for the application that goes out to it, asking for itself (oiksys.way-out.v1, section 9).
-      if (params.has("con") && !(service.name === appId && keyOwner(appId) === "persona")) fail(403, "app_forbidden");
+      if (more === "proyectos" && !(service.name === appId && keyOwner(appId) === "persona")) fail(403, "app_forbidden");
+      // Whether somebody else can do it is of the whole team: only for an installed application, asking for itself.
+      if (more === "otros" && !(service.name === appId && INSTALLED.has(appId))) fail(403, "app_forbidden");
       if (agent !== null) return send(req, res, { schema_version: PERMISSIONS_SCHEMA, ...await store.checkAgent(agent, appId, action, client) }), true;
       if ((await store.db.query("SELECT 1 FROM sonda_principales WHERE id=$1", [personId.toLowerCase()])).length
         && (service.name !== appId || !["anuncios", "tableros"].includes(appId))) fail(404, "not_found");
       if (list) return send(req, res, { schema_version: PERMISSIONS_SCHEMA, user_id: personId.toLowerCase(), app: appId, accion: action,
-        ...await store.clients(personId, appId, action, null, params.has("con")) }), true;
+        ...await store.clients(personId, appId, action, null, more === "proyectos"), ...(more === "otros" ? { otros: await store.others(personId, appId, action) } : {}) }), true;
       return send(req, res, { schema_version: PERMISSIONS_SCHEMA, ...await store.check(personId, appId, action, client) }), true;
     } catch (error) {
       const status = [400, 401, 403, 404, 405, 503].includes(error.status) ? error.status : 503;

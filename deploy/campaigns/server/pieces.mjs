@@ -13,20 +13,25 @@ const real = (day) => DAY.test(day) && addDays(day, 0) === day;
 /** Today where the company is: the installer sets TZ to its zone. */
 export const localDay = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 // Without what does not show and changes how the rest is read: a name that says «cartel.psd» is the one that was written. What
-// joins two drawings into one, as in many of a phone, stays.
+// joins two drawings into one, as in many of a phone, stays. With nothing to see in it, nothing has been written.
+const SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u;
 const clean = (text, most, lines = false) => {
   if (typeof text !== "string") return "";
   const said = text.normalize("NFC").replace(/\r\n?/g, "\n").replace(/[^\P{Cf}\u200d]/gu, "").replace(lines ? /[^\P{Cc}\n]/gu : /\p{Cc}/gu, " ").replace(/[\p{Zl}\p{Zp}]/gu, " ").trim();
-  return said.length <= most ? said : "";
+  return said.length <= most && SEEN.test(said) ? said : "";
 };
+
+/** As it is looked for: small letters without accents. */
+export const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** What somebody asked for is not right (422), is not theirs (404), has changed meanwhile (409) or has to be uploaded again (410). */
 export class Refused extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
 }
 export const HALF_WAY = 86400_000, WAITING = 5;
-/** How many pieces of a client the portal shows on its page, and how many it says that are more. `RECENT`: how many of the last approved ones Inicio gets. */
-export const SHOWN = 12, RECENT = 20;
+const HOUR = 3600_000, WEEK = 7 * 24 * HOUR;
+/** How many pieces of a client the portal shows on its page, and how many it says that are more. `RECENT`: how many of the last approved ones Inicio gets. `FOUND`: how many a search. */
+export const SHOWN = 12, RECENT = 20, FOUND = 10;
 
 export function pieces(db, { retention, day = localDay, now = Date.now }) {
   // Another process may have it for a moment, as when root takes a piece away (remove.mjs): it is waited for.
@@ -45,10 +50,16 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
     CREATE TABLE IF NOT EXISTS decisions (piece TEXT NOT NULL, n INTEGER NOT NULL, id TEXT NOT NULL UNIQUE, what TEXT NOT NULL,
       text TEXT NOT NULL, person TEXT NOT NULL, made_at INTEGER NOT NULL, PRIMARY KEY (piece, n),
       FOREIGN KEY (piece, n) REFERENCES versions (piece, n)) STRICT;
+    CREATE TABLE IF NOT EXISTS work_opened (picture TEXT NOT NULL REFERENCES pictures (id) ON DELETE CASCADE,
+      person TEXT NOT NULL, PRIMARY KEY (picture, person)) STRICT;
+    CREATE TABLE IF NOT EXISTS withdrawn (id TEXT PRIMARY KEY, client TEXT NOT NULL, name TEXT NOT NULL, due TEXT,
+      person TEXT NOT NULL, made_at INTEGER NOT NULL, versions TEXT NOT NULL) STRICT;
+    CREATE INDEX IF NOT EXISTS by_arrival ON versions (made_at);
     PRAGMA user_version = 1`);
-  // Each piece with its last version, what was decided of it, and which one is good: the last one that was approved.
+  // Each piece with its last version, what was decided of it, and which one is good: the last one that was approved. `owner`, who
+  // uploaded the piece; `shared`, whether somebody else has uploaded a version of it.
   const LAST = `SELECT p.id, p.client, p.name, p.due, v.n, v.picture, v.file, v.made_by, v.made_at, d.what, d.text, d.person, d.made_at AS decided_at,
-      g.n AS good, g.file AS good_file
+      g.n AS good, g.file AS good_file, p.made_by AS owner, EXISTS (SELECT 1 FROM versions WHERE piece = p.id AND made_by <> p.made_by) AS shared
     FROM pieces p JOIN versions v ON v.piece = p.id AND v.n = (SELECT max(n) FROM versions WHERE piece = p.id)
     LEFT JOIN decisions d ON d.piece = v.piece AND d.n = v.n
     LEFT JOIN versions g ON g.piece = p.id AND g.n = (SELECT max(n) FROM decisions WHERE piece = p.id AND what = 'approve')`;
@@ -56,8 +67,22 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
   const history = db.prepare(`SELECT v.n, v.picture, v.file, v.made_by, v.made_at, i.width, i.height, d.what, d.text, d.person, d.made_at AS decided_at
     FROM versions v JOIN pictures i ON i.id = v.picture LEFT JOIN decisions d ON d.piece = v.piece AND d.n = v.n WHERE v.piece = ? ORDER BY v.n DESC`);
   const whose = db.prepare("SELECT p.client, v.piece, v.n, v.made_by FROM versions v JOIN pieces p ON p.id = v.piece WHERE v.picture = ?");
+  // The portal needs neither the name nor the image. Never return an old version or a decided one.
+  const pending = db.prepare(`SELECT p.id, p.client, v.n, v.made_by, v.made_at,
+      (SELECT json_group_array(person) FROM work_opened WHERE picture=v.picture) AS opened
+    FROM versions v JOIN pieces p ON p.id = v.piece
+    WHERE v.made_at >= ? AND v.n = (SELECT max(n) FROM versions WHERE piece = p.id)
+      AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece=v.piece AND n=v.n)
+    ORDER BY v.made_at DESC LIMIT 2000`);
+  const saw = db.prepare(`INSERT OR IGNORE INTO work_opened (picture, person)
+    SELECT picture, ? FROM versions v WHERE picture=? AND made_by<>? AND made_at>=?
+      AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece=v.piece AND n=v.n)`);
   const saidBefore = db.prepare(`SELECT v.n, v.picture, d.what, d.text, d.person, d.made_at AS decided_at FROM decisions d JOIN versions v ON v.piece = d.piece AND v.n = d.n
     WHERE d.piece = ? AND d.n < ? ORDER BY d.n DESC LIMIT 1`);
+  // What was withdrawn is in no other table, so that nothing that reads the pieces has to remember to leave it out. This is its record.
+  const withdrawal = db.prepare("SELECT id, client, name, due, person, made_at, versions FROM withdrawn WHERE id = ?");
+  /** For whoever comes after it: a change to what is no longer there says why, and nothing brings it back. */
+  function mustStay(id) { if (withdrawal.get(String(id))) throw new Refused(409, "withdrawn"); }
   const waits = db.prepare("SELECT person, client FROM pictures WHERE id = ? AND NOT EXISTS (SELECT 1 FROM versions WHERE picture = pictures.id)");
 
   const stateOf = ({ what }) => (what === "approve" ? "approved" : what === "changes" ? "changes" : "review");
@@ -72,10 +97,24 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
   }
   const readable = (reads) => every.all().filter(({ client }) => reads.has(client));
   /** What this person can do with it now. Whoever uploaded a version does not decide on it: another one has to have seen it. */
-  const doable = (piece, person, can) => ({ upload: can.edit.has(piece.client), decide: can.approve.has(piece.client) && !piece.what && piece.made_by !== person });
+  const doable = (piece, person, can) => ({ upload: can.edit.has(piece.client), decide: can.approve.has(piece.client) && !piece.what && piece.made_by !== person,
+    withdraw: can.edit.has(piece.client) && piece.owner === person && !piece.shared && !piece.good });
   const said = (row, person) => (row.what ? { what: row.what, text: row.text, at: row.decided_at, own: row.person === person, by: row.person } : null);
-  const shown = (piece, person, can) => ({ id: piece.id, client: piece.client, name: piece.name, due: piece.due, state: stateOf(piece), n: piece.n, picture: piece.picture, file: piece.file,
+  const shown = (piece, person, can) => ({ id: piece.id, client: piece.client, name: piece.name, due: piece.due, state: stateOf(piece), n: piece.n, picture: piece.picture, ...sizeOf.get(piece.picture), file: piece.file,
     at: piece.made_at, own: piece.made_by === person, by: piece.made_by, decision: said(piece, person), good: piece.good ? { n: piece.good, file: piece.good_file } : null, can: doable(piece, person, can) });
+
+  /**
+   * What waits for this person in a piece, as Inicio says it, or null. For whoever may decide, a version that nobody has decided on, with
+   * what they can answer and which version they answer about; for whoever uploaded one, the change that was asked for.
+   */
+  function rowOf(piece, person, can) {
+    const { upload, decide } = doable(piece, person, can), changes = !decide && upload && piece.what === "changes" && piece.made_by === person;
+    if (!decide && !changes) return null;
+    // `context` says it to a portal of before, that knows neither who nor what is asked.
+    const row = { id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client }, picture: pictureOf(piece) };
+    return decide ? { ...row, context: t.home.review(piece.n), text: t.home.look, person: { id: piece.made_by }, asks: t.home.asks, since: iso(piece.made_at), revision: piece.n, answers: t.home.answers(piece.n, piece.file), ...beforeOf(piece) }
+      : { ...row, context: t.home.changes(piece.n), text: piece.text, person: { id: piece.person }, asks: t.home.asksChange, since: iso(piece.decided_at) };
+  }
 
   function together(write) {
     db.exec("BEGIN IMMEDIATE");
@@ -109,6 +148,13 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
   return {
     today: day,
     find: (id) => one.get(String(id)) ?? null,
+    // A thumbnail, the home list and the gallery never come here. Each upload has its own picture.
+    opened(picture, person) { saw.run(person, picture, person, now() - WEEK); },
+    waiting(history) {
+      return pending.all(now() - (history ? WEEK : HOUR)).map(row => ({ ...row, opened: JSON.parse(row.opened) }));
+    },
+    /** Whose client a piece is, also when it has been withdrawn: whoever changes it is asked for their permission before being told so. */
+    clientOfPiece: (id) => (one.get(String(id)) ?? withdrawal.get(String(id)))?.client ?? null,
     /** Whose client a picture is, when a version has it. */
     clientOf: (picture) => whose.get(String(picture))?.client ?? null,
     picture: (id) => db.prepare("SELECT picture FROM pictures WHERE id = ?").get(id).picture,
@@ -134,6 +180,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       const name = clean(asked.name, 120);
       if (!named(asked) || !clientId(asked.client) || !name || !real(asked.due ?? "")) throw new Refused(422, "invalid_request");
       return together(() => {
+        mustStay(asked.id);
         const before = madeBefore(asked, person);
         if (before) return before;
         mustWait(asked.picture, asked.client, person);
@@ -148,6 +195,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       return together(() => {
         const before = madeBefore(asked, person), piece = one.get(asked.id);
         if (before) return before;
+        mustStay(asked.id);
         if (!piece) throw new Refused(404, "not_found");
         if (piece.n !== asked.after) throw new Refused(409, "version_conflict");
         mustWait(asked.picture, piece.client, person);
@@ -171,11 +219,37 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
           AND v.n = (SELECT max(n) FROM versions WHERE piece = v.piece) AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece = v.piece AND n = v.n)`)
         .run(key, decision, words, person, now(), id, n, person);
       if (changes) return { id, n };
+      mustStay(id);
       const piece = one.get(id);
       if (!piece) throw new Refused(404, "not_found");
       if (piece.n === n && !piece.what && piece.made_by === person) throw new Refused(403, "own_version");
       // Which of the two it was: whoever pressed looks at the new one, or is told that it is already said.
       throw new Refused(409, piece.n > n ? "newer_version" : piece.n === n && piece.what ? "already_answered" : "version_conflict");
+    },
+
+    /**
+     * Whoever uploaded a piece by mistake takes it back, while nobody has approved it and every version is theirs. `n`: the last one that
+     * they were seeing. Its pictures go at once. What it was, and who withdrew it and when, stays as long as a piece does.
+     * Asked for again, because the answer was lost, it is the same one.
+     */
+    withdraw({ id, n }, person) {
+      if (!uuid(id) || !Number.isSafeInteger(n)) throw new Refused(422, "invalid_request");
+      const done = together(() => {
+        if (withdrawal.get(id)?.person === person) return false;
+        mustStay(id);
+        const piece = one.get(id);
+        if (!piece) throw new Refused(404, "not_found");
+        if (piece.owner !== person) throw new Refused(403, "not_yours");
+        if (piece.good) throw new Refused(409, "already_answered");
+        if (piece.n !== n) throw new Refused(409, "newer_version");
+        if (piece.shared) throw new Refused(403, "not_yours");
+        const versions = history.all(id).map(({ n, file, made_by, made_at, what, text, person, decided_at }) => ({ n, file, made_by, made_at, ...(what && { decision: { what, text, person, made_at: decided_at } }) }));
+        db.prepare("INSERT INTO withdrawn (id, client, name, due, person, made_at, versions) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, piece.client, piece.name, piece.due, person, now(), JSON.stringify(versions));
+        away(id);
+        return true;
+      });
+      if (done) giveBack();
+      return { id };
     },
 
     /** `reads`: the clients whose pieces this person sees; `can`: the ones where they upload or decide. `approved`: how many of the ones that are done. */
@@ -185,26 +259,28 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       const done = all.filter((piece) => piece.what === "approve").sort((a, b) => b.decided_at - a.decided_at);
       return { today: day(), me: person, items: [...open, ...done.slice(0, approved)].map((piece) => shown(piece, person, can)), more: Math.max(0, done.length - approved) };
     },
+    /** The clients of the pieces whose last version is of this person and nobody has decided on. */
+    waitingFrom: (person) => new Set(every.all().filter(({ what, made_by }) => !what && made_by === person).map(({ client }) => client)),
     detail(id, person, can) {
       const piece = one.get(String(id));
       return { ...shown(piece, person, can), today: day(), versions: history.all(piece.id).map((row) => ({ n: row.n, picture: row.picture, file: row.file, width: row.width, height: row.height, at: row.made_at, own: row.made_by === person, by: row.made_by, decision: said(row, person) })) };
     },
     /**
-     * The rows of Inicio: what waits for this person. For whoever may decide, a version that nobody has decided on, with what they
-     * can answer and which version they answer about; for whoever uploaded one, the change that was asked for. `recent`, what was
-     * approved since yesterday began. They never carry `completion`: that one does not wait until the picture has been seen.
+     * The rows of Inicio: what waits for this person. `recent`, what was approved since yesterday began. They never carry `completion`: that one does not wait until the picture has been seen.
      */
     home({ reads, can, person }) {
       const all = readable(reads), yesterday = addDays(day(), -1);
       const recent = all.filter((piece) => piece.what === "approve" && localDay(new Date(piece.decided_at)) >= yesterday).sort((a, b) => b.decided_at - a.decided_at).slice(0, RECENT);
-      return { ...work(all.flatMap((piece) => {
-        const { upload, decide } = doable(piece, person, can), changes = !decide && upload && piece.what === "changes" && piece.made_by === person;
-        if (!decide && !changes) return [];
-        // `context` says it to a portal of before, that knows neither who nor what is asked.
-        const row = { id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client }, picture: pictureOf(piece) };
-        return [decide ? { ...row, context: t.home.review(piece.n), text: t.home.look, person: { id: piece.made_by }, asks: t.home.asks, since: iso(piece.made_at), revision: piece.n, answers: t.home.answers(piece.n, piece.file), ...beforeOf(piece) }
-          : { ...row, context: t.home.changes(piece.n), text: piece.text, person: { id: piece.person }, asks: t.home.asksChange, since: iso(piece.decided_at) }];
-      })), recent: recent.map((piece) => ({ id: piece.id, title: piece.name, client: { id: piece.client }, picture: pictureOf(piece), person: { id: piece.person }, state: t.state.approved, at: iso(piece.decided_at) })) };
+      return { ...work(all.map((piece) => rowOf(piece, person, can)).filter(Boolean)), recent: recent.map((piece) => ({ id: piece.id, title: piece.name, client: { id: piece.client }, picture: pictureOf(piece), person: { id: piece.person }, state: t.state.approved, at: iso(piece.decided_at) })) };
+    },
+    /**
+     * What somebody looks for, approved or not: `words`, each one with the clients that are called so. First what waits, by day, and then
+     * what was approved, the last one first. One that waits for this person says it as in Inicio, and can be answered there.
+     */
+    found({ reads, can, person, words }) {
+      const all = readable(reads).filter((piece) => words.every(({ word, clients }) => clients.has(piece.client) || plain(`${t.kind} ${piece.name} ${t.state[stateOf(piece)]}`).includes(word)));
+      const hits = [...all.filter(({ what }) => what !== "approve"), ...all.filter(({ what }) => what === "approve").sort((a, b) => b.decided_at - a.decided_at)];
+      return { schema_version: "oiksys-work.v1", more: hits.length > FOUND, found: hits.slice(0, FOUND).map((piece) => ({ ...(rowOf(piece, person, can) ?? { id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client }, picture: pictureOf(piece) }), state: t.state[stateOf(piece)], done: piece.what === "approve" })) };
     },
     /**
      * The block of a client's page: what waits, and which file is the good one of the last piece that was approved. `work`, the pieces
@@ -215,7 +291,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       const line = (label, list) => (list.length ? [{ label, text: t.several(list.map(({ name }) => name)) }] : []), done = of("approved").sort((a, b) => b.decided_at - a.decided_at), [last] = done;
       const pieces = [...of("review"), ...of("changes"), ...done], seen = pieces.slice(0, SHOWN).map((piece) => {
         const state = stateOf(piece);
-        return { id: piece.id, title: piece.name, due: piece.due, picture: pictureOf(piece), person: { id: piece.made_by }, state: t.state[state], since: iso(piece.decided_at ?? piece.made_at), ...(state === "approved" && { done: true, text: piece.good_file }) };
+        return { id: piece.id, title: piece.name, due: piece.due, picture: pictureOf(piece), person: { id: piece.person ?? piece.made_by }, state: t.state[state], since: iso(piece.decided_at ?? piece.made_at), ...(state === "approved" && { done: true, text: piece.good_file }) };
       });
       return { ...work([...line(t.groups.review, of("review")), ...line(t.groups.changes, of("changes")), ...(last ? [{ label: t.lastGood, text: t.goodOf(last.name, last.good_file) }] : [])]), work: seen, more: pieces.length - seen.length, client_id: client };
     },
@@ -227,6 +303,8 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
         const old = db.prepare(`SELECT id FROM pieces p WHERE (due IS NULL OR due < ?) AND NOT EXISTS (SELECT 1 FROM versions WHERE piece = p.id AND made_at >= ?)
           AND NOT EXISTS (SELECT 1 FROM decisions WHERE piece = p.id AND made_at >= ?)`).all(last, before, before);
         for (const { id } of old) away(id);
+        db.prepare("DELETE FROM withdrawn WHERE made_at < ?").run(before);
+        db.prepare("DELETE FROM work_opened WHERE picture IN (SELECT picture FROM versions WHERE made_at < ?)").run(now() - WEEK);
         db.prepare("DELETE FROM pictures WHERE sent_at < ? AND NOT EXISTS (SELECT 1 FROM versions WHERE picture = pictures.id)").run(now() - HALF_WAY);
         return old.length;
       });
@@ -236,6 +314,8 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
     /** Only for root (remove.mjs): what each piece takes, the heaviest first, and one taken away for good. */
     weights: () => db.prepare(`SELECT p.id, p.client, p.name, count(*) AS versions, sum(length(i.picture) + length(i.small)) AS bytes, max(v.made_at) AS at
       FROM pieces p JOIN versions v ON v.piece = p.id JOIN pictures i ON i.id = v.picture GROUP BY p.id ORDER BY bytes DESC`).all(),
-    remove(id) { together(() => away(id)); giveBack(); },
+    remove(id) { together(() => { away(id); db.prepare("DELETE FROM withdrawn WHERE id = ?").run(id); }); giveBack(); },
+    /** Only for root too: the record of what was withdrawn, the last one first. */
+    withdrawals: () => db.prepare("SELECT id, client, name, due, person, made_at, versions FROM withdrawn ORDER BY made_at DESC, id").all().map((one) => ({ ...one, versions: JSON.parse(one.versions) })),
   };
 }

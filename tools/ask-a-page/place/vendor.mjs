@@ -17,11 +17,12 @@ function setOf(folder) {
   return createHash("sha256").update(JSON.stringify(IDS.map((id) => dependencies[id]))).update(readFileSync(path.join(KIT, "ui/vite.mjs"))).update(readFileSync(import.meta.filename)).digest("hex").slice(0, 12);
 }
 
-/** For Vite: the packages come from here, if there is a set of exactly these versions. Without it, it builds them all. */
+/** For Vite: the packages come from here, if there is a set of exactly these versions. Without it, it builds them all.
+ * Their address is in the folder of the page, the only one that its frame lets it load code from. */
 export function vendored(folder) {
-  const set = setOf(folder);
+  const set = setOf(folder), { nombre: name } = JSON.parse(readFileSync(path.join(folder, "oiksys-modulo.json"), "utf8"));
   if (!existsSync(path.join(VENDOR, set))) return [];
-  return [{ name: "vendored", enforce: "pre", resolveId: (id) => (IDS.includes(id) ? { id: `/_place/vendor/${set}/${fileOf(id)}`, external: "absolute" } : null) }];
+  return [{ name: "vendored", enforce: "pre", resolveId: (id) => (IDS.includes(id) ? { id: `/m/${name}/_vendor/${set}/${fileOf(id)}`, external: "absolute" } : null) }];
 }
 
 if (process.argv[1] === import.meta.filename) {

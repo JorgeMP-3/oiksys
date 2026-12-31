@@ -34,11 +34,14 @@ for (const { name, launch, context } of browsers()) {
     open("the owner is told where to give a permission, and is not sent to ask anybody nor to what is not there", "dueno", async ({ page, go, answers }) => {
       await go(HELP);
       const said = await answers(), all = Object.values(said).join(" ");
-      assert.deepEqual(Object.keys(said).filter((title) => /Plane|primer día|interfaz nueva|junto/i.test(title)), [], "nothing of what this company does not have");
+      assert.deepEqual(Object.keys(said).filter((title) => /Plane|interfaz nueva|junto/i.test(title)), [], "nothing of what this company does not have");
+      // The first day is told in every company, first, and here without a whole guide to lead to.
+      assert.equal(Object.keys(said)[0], "Tu primer día");
+      assert.doesNotMatch(said["Tu primer día"], /Guía completa/);
       assert.match(said["Falta algo que deberías ver"], /puede que no tengas permiso para verlo\. Dátelo en Administración\./);
       assert.match(said["Añadir una ficha en Clientes"], /Quien tiene permiso para ver todas las fichas también verá la nueva/);
       assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregúntaselo|\{|null|undefined/);
-      assert.match(said["Contar un problema y seguirlo"], /Los que cuenta tu equipo están en Inicio, en «Te toca»/);
+      assert.match(said["Contar un problema y seguirlo"], /Los que cuenta tu equipo están en Inicio hasta que alguien los contesta/);
       // Each one opens what it says, and what it names is there.
       const follow = async (title, link) => { await go(HELP); await page.locator(".ok-row-main", { hasText: title }).click(); await page.locator(".ok-panel").getByRole("link", { name: link }).click(); };
       await follow("Añadir una ficha en Clientes", "Abrir Clientes");
@@ -72,7 +75,7 @@ for (const { name, launch, context } of browsers()) {
       assert.deepEqual([new URL(page.url()).pathname, new URL(page.url()).searchParams.get("ver")], [HELP, "problemas"]);
       await page.goto(new URL("/next/todo/", page.url()).href);
       assert.match(await page.locator("main").getByRole("link", { name: /^Ayuda/ }).innerText(), /^Ayuda\s+Guías\.?$/, "Menú completo does not say that there are news");
-      const menu = await page.locator(".ok-side a, .ok-tabbar a").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
+      const menu = await page.locator(".ok-topbar a, .ok-bar a").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
       assert.deepEqual([menu.includes(HELP), menu.filter((href) => /noticias|incidencias/.test(href))], [true, []]);
     });
   });

@@ -45,7 +45,7 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/admin
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
     # Compiling Authentik's large policy queries costs more than reading these small tables.
-    command: [postgres, -c, jit=off, -c, log_min_error_statement=panic, -c, log_statement=none]
+    command: [postgres, -c, jit=off, -c, log_min_error_statement=panic, -c, log_statement=none, -c, log_error_verbosity=terse]
     secrets:
       - admin
       - {source: pg_iam, target: iam}
@@ -126,6 +126,7 @@ services:
       OIKSYS_BFF_IAM_ORIGIN: http://invitations:8082
       OIKSYS_BFF_IAM_INVITER: "1"
       OIKSYS_BFF_IAM_COMPANY: "1"
+      OIKSYS_BFF_IAM_NOTICES: "1"
     secrets: [bff, sessions, owners, oidc, door]
     volumes:
       - ${STATE}/site:/site:ro
@@ -156,6 +157,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${STATE}/caddy:/data
       - ../../public/_frame/v1/fonts:/fonts:ro
+      - ./waiting:/waiting:ro
       - ${STATE}/release/source.tar.gz:/source/oiksys-${REVISION}.tar.gz:ro
     networks:
       edge: {}
@@ -167,6 +169,8 @@ services:
       interval: 5s
       timeout: 4s
       retries: 12
+      # In an update it is there before the accounts are, to say so.
+      start_period: 720s
 
 networks:
   edge: {}

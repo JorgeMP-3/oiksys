@@ -19,7 +19,7 @@ opened again for the last two. [Creating a piece and copying it](#creating) came
 |---|---|
 | `nombre`, `ruta`, `titulo` | `plane-tasks`, `/tareas/`, «Tareas» |
 | `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona»; `crear`, «Crear y copiar tareas» |
-| `interfaz` | A page, and `inicio`. No block on the page of a client |
+| `interfaz` | A page, `inicio` and [`busqueda`](#looking-for-one). No block on the page of a client |
 | `servidor.timeout_s` | 12. A reading ends in 8, and Inicio waits 15 |
 | `datos_propios` | SQLite: who created, copied, finished or handed over each task from OikSys, and when. 730 days. Apart, without any person and as long as the application lasts, [what each thing created is](#which-one-it-comes-from-and-what-each-part-is). And [the kinds of piece](#the-kinds-of-piece) of the company, a file that whoever installs writes |
 | `capacidades` | None. [The read by an agent](oiksys-app-reads-v1.md) is separate. For changes, [what one will need](#how-to-ask-for-it) is in the server |
@@ -72,7 +72,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 | The account, because it [ended](oiksys-way-out-v1.md#6-how-a-key-ends): a cut, a recovered phone, a restored copy | One row, «Vuelve a conectar con Plane» | The same as the one before |
 | The key | One row, «Conecta tu cuenta de Plane» | The way to the page of the key |
 | The key, because Plane no longer accepts it | One row, «Vuelve a conectar con Plane» | The same, and that it may have expired |
-| A client without a project | Nothing | How many of their clients have none, to everybody, and that whoever administers links them |
+| A client without a project | Nothing | How many of their clients have none, to everybody. Whoever administers [links them there](#linking-a-client-to-its-project), and the others read who can |
 | The person, in the project of Plane | No row of that client, and `incomplete` with it | «En Plane no estás en el proyecto de…». A project that does not exist gives the same: Plane answers 403 to both |
 | The person, in **every** project of Plane | One row, «Plane no te deja ver ninguno de tus proyectos» | Which clients, and that whoever administers Plane has to add them |
 | A client, for a project of Plane | Nothing | Nothing, to anybody, also with the permission for every client. A project of the company itself needs a client in the registry |
@@ -90,7 +90,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 
 ### What every request does first
 
-1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent read of Inicio](oiksys-app-reads-v1.md).
+1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent read of Inicio](oiksys-app-reads-v1.md) and [a list of copies](#prepared-by-an-agent).
 2. At the same time, it asks the portal `/me`, for the session and the team, and `clientes` with `con=proyectos`, for the clients and their projects; and the way out `_account`, for the account and its key.
 3. A client or a project that is not in that answer does not exist: 404.
 
@@ -138,6 +138,9 @@ list of the clients that it is about, so that only their pages say it:
 
 It does not come when the key only has to be renewed, nor to whoever has no clients. Without it, the answer is whole.
 
+The rows of an account that is not connected are `aviso.nombrar` (nobody has said which one it is) and `aviso.conectar` (there is no key, or it no longer works). The portal knows them by that `id`: nothing has failed, so the page
+of a client says their title, calmly and with the way to open it, instead of «Falta por leer». With any other row, or none, what is in `incomplete` is said to be missing.
+
 `GET /api/tareas/v1/tarea?item=<project>.<task>` opens one. It reads it from Plane at that moment, never from memory, and it has to be of this person. Its page has the title, the client,
 the day, the state, the priority and «Abrir en Plane», which leads to its short name («NUBE-12») or, if Plane did not give it, to the address with its identifiers. Any other task is 404, also if it exists. Two weeks before the key is a year old, a row says that it has to be renewed.
 
@@ -148,6 +151,29 @@ Tareas includes the year when a calendar date belongs to a different year from t
 This applies to the list, detail, renewal notice and the dates in the text of a ready step, including the
 compact wording sent to Inicio. Date-only values stay on the same calendar day. The agent's ISO dates
 and the sorting order stay the same.
+
+#### Looking for one
+
+`GET /api/tareas/v1/buscar?word=…` is [what the search of the portal asks](oiksys-work-v1.md#what-an-application-finds). It finds the open tasks of this person that have every word in the
+title, in the state or in «tarea», or that are of a client called so. Also the ones that Inicio leaves out because they [wait for another step](#waiting-for-another-step). Ten at most, the first ones by day.
+
+- **Plane is not asked at every letter.** What was read is looked through for five minutes, by this person and with the clients that they have now, and several searches at once are one reading. So a task that was
+  created or changed inside Plane can take five minutes to be found so. What is changed from OikSys is forgotten at once, as above, and opening one reads it from Plane at that moment. Inicio and the page still keep nothing for more than 30 seconds.
+- With a project that could not be read, `incomplete: true`, and Plane rests for ten seconds before it is asked again. With none, 503.
+- Without the account or the key, or without clients, nothing is found: Inicio already says what is missing.
+- A title with nothing to see in it is «Tarea sin nombre», here and in the list.
+
+*Proved:* (T) by its words in any order and without accents, its state and its client; a task that waits; one of somebody else, a closed one, and one of a client that is lost between two searches; three searches at once; a project that fails, all of them, and one that Plane closes.
+
+#### Linking a client to its project
+
+`GET /api/tareas/v1/lista` says in `unlinked` which clients of this person have no project, and then in `place` the address of Plane with its workspace. **The page asks the portal whether this person administers**
+(`can_manage_roles` of `/auth/session`), only when there is one. If so, the notice has «Enlazar con Plane»: it chooses the client, takes the address of the project as the browser shows it in Plane, and
+saves it with the [registry of clients](oiksys-client-registry-v1.md). The application saves nothing and gives no permission: the portal decides on that change, also if the button was there. Another workspace is refused before asking.
+
+**A project is of one client for ever,** also after the link is taken away, and the page says it before saving. If the answer is lost, the page looks at the registry and says which one is linked.
+
+*Proved:* (T) in a browser, by whoever administers and by whoever does not; an address of another place, a project of another client, and a client that somebody changed meanwhile.
 
 #### Waiting for another step
 
@@ -170,7 +196,7 @@ The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits 
 
 ### Finishing (step 2)
 
-A [proposal approved in Inicio](oiksys-task-proposals-v1.md) uses this same operation with a fresh session pass. In that case the way out also requires the project to have only one completed state.
+What an agent leaves prepared and its person approves in Inicio [follows its own contract](oiksys-proposals-v1.md#finishing-tasks-and-handing-them-over), with `/api/tareas/v1/propuesta`, `aprobada` and `hecha`. The checks below are the same, and the project needs to have only one state for it.
 
 `POST /api/tareas/v1/inicio`, `{"id", "revision", "done": true}`: [the address and the body of any application that lets a row be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application), which also says what the page answers to each case.
 Each task of a client where this person has `terminar` carries `completion`: «Terminar», «Terminada» and «Queda terminada en Plane para todo el equipo, con tu nombre.» The rows that are not a task never do. After the three things above:
@@ -188,7 +214,7 @@ Each task of a client where this person has `terminar` carries `completion`: «T
 ### Handing over (step 3)
 
 It is done from the page of the task, in Tareas. `GET /api/tareas/v1/tarea` says with `hand` whether this person may hand it over, and with `shared`, whether it has more people: then there is no button, and the page says that it is changed in Plane.
-A [handover approved in Inicio](oiksys-task-proposals-v1.md#handover) uses the same POST with the bound recipient and a one-use session approval.
+The one that an agent leaves prepared [is described with its list](oiksys-proposals-v1.md#finishing-tasks-and-handing-them-over).
 
 `GET /api/tareas/v1/personas?item=` gives who can receive it, `{"people": [{"id", "name"}]}`, and `POST /api/tareas/v1/pasar`, `{"item", "revision", "to"}`, hands it over, `to` being one of those `id`. It is the same, with these differences:
 
@@ -241,7 +267,7 @@ They are of each company: `/data/kinds.json` in the container, `kinds.json` besi
 
 #### How to ask for it
 
-The page only draws. **The whole operation is in the server,** and whoever comes later, such as the agent of a person, asks for the same. Today a pass with `canal` is refused, as in all the rest.
+The page only draws. **The whole operation is in the server,** and [an agent](#prepared-by-an-agent) gets the same one. No other pass with `canal` is taken here.
 
 | Address | Answer |
 |---|---|
@@ -297,6 +323,23 @@ From a task of theirs that is not a step, a person copies it to another client. 
 - A text that does not fit is said before anything is created. It cannot be cut in two. One of more than 256 KB is not even read.
 - To several clients at once, whoever asks makes one request for each one, each with its own `id` and its own result. The page does so, one after another.
 
+#### Prepared by an agent
+
+[One yes for several copies](oiksys-proposals-v1.md): the agent of a person prepares them, and its person approves them in Inicio. It is the same copy, with these differences:
+
+| | |
+|---|---|
+| `POST /api/tareas/v1/propuesta` | Only with the pass of an agent for `plane-tasks.copy@1`. `{"input": {"item", "copies": [{"client", "title", "due", "replace"}]}}`, from 1 to 10. It changes nothing |
+| `POST /api/tareas/v1/aprobada` | Only with the pass of an approved part. Its `id` is the one of the piece here. It starts only if what it would create now has the same seals. The page never says it was left half way: the portal goes on with it |
+| `GET /api/tareas/v1/hecha?id=` | Only with that pass and for that part. What is written down here of it |
+| `replace` | Up to 5 pairs, `text` and `with`, in the title, the steps and the text, each exactly as it is read. Words that are not there are 409 `text_missing`, and words that change style half way, such as «desde **39 €**», 409 `text_split`: the price would have stayed as it was |
+| `replace` without `text` | The agent does not see the text of the piece, and its person says «en ese, a 45 €». So it is the only price in euros that there is in the title, the steps and the text. With none it is 409 `price_missing`, with two different ones `price_several`. A number alone in `with` keeps the euros as they were written |
+| Labels and people | The ones that go without anybody choosing: those of `choices` that the piece has and exist there, of its kind and of `carried`. Who is not in that project is said by name, and their step stays without anybody |
+| The same piece, copied there before | [Its person reads when](oiksys-proposals-v1.md#the-same-copy-again). The same copy made while the list waited stops that part with `already_copied` |
+| Another account of Plane in between, or Tareas or its way out put back from an older copy | [Nothing else is created, or it goes on without repeating](oiksys-proposals-v1.md#4-doing-it) |
+| Somebody who leaves in between | Nothing is created without them on its own, as the page does: that part stops with `changed` |
+| What its person reads | The title, the steps and the text that would be created, worked out from it and with nothing left out. Beside the words of a link is where it leads, and a mention has the name of that person. Also when the agent has changed the words of the link |
+
 #### The text
 
 It is read once from beginning to end, and **only what is known is written again.** What a later version of Plane adds stays out until somebody puts it in the list.
@@ -306,6 +349,7 @@ It is read once from beginning to end, and **only what is known is written again
 | Paragraphs, headings, lists, boxes, quotations, code, bold and the like, tables, without their attributes | Colours, sizes and every other attribute |
 | A link with `http` or `https` to another machine | Any other link: its text stays |
 | A mention of somebody who is in the other project | Any other mention, images, files and embedded tasks or pages |
+| Each character that is seen, in the text, the title and the steps | The ones that are not seen, or that turn the line round: U+200B, U+202E, a variation selector that is of no emoji. Several spaces are one, as they are drawn, but not inside `pre` |
 | A word of the text | A word that has the name of the machine of this Plane, with or without `https`, coded or with other capitals, `<workspace>/projects` and the like, or an identifier like the ones of its projects and tasks: «…» |
 
 
@@ -340,7 +384,7 @@ A later cleanup failure does not stop the server. Writes still require a durable
 
 *Proved, for 2 and 3:* (T) each row; the permission withdrawn after the task was read; Plane that saves and does not answer; Plane that saves something else; two changes at the same time. (P) the name of each person in the history of Plane.
 
-**One gap stays.** Plane has no way of saying «only if nobody has changed it», so the `revision` cannot be compared in the same write. Between the last reading of the task and the change there are normally some milliseconds, **and up to 9 seconds if everything is slow.**
+**One gap stays.** Plane has no way of saying «only if nobody has changed it», so the `revision` cannot be compared in the same write. Between the last reading of the task and the change there are normally some milliseconds, **and up to 9 seconds if everything is slow,** or 10 for one of a [list that an agent prepared](oiksys-proposals-v1.md#finishing-tasks-and-handing-them-over).
 A task that somebody hands over, cancels or rewrites in that moment is finished all the same, with the name of whoever pressed. It is put right in Plane, by opening it again, and its history says who finished it. The states of the project are read before the task, and not after, to make it shorter.
 
 ## 4. Taking a client away
@@ -440,7 +484,7 @@ printf %s "$KEY" | node deploy/plane-tasks/check-plane.mjs https://plane.example
 - The key is of somebody who may create projects in that workspace. It goes by the standard input, and is neither shown nor kept.
 - It creates a project of its own, with three invented tasks, and does in it what Tareas does, **with the same code** (`server/plane.mjs`): who may have a task, creating, not creating twice, giving a step, reading a piece, the two lists, finishing, since when it is finished, and what is refused. Then it deletes the project. If it cannot, it says so.
 - **What the manifest declares and nobody called is also a failure,** and so is each field of a change, and anything that was called without being declared. So a new route cannot be left out of this.
-- It says the version, each thing that works or fails, and ends with 1 if something failed. Too many requests in a minute are said as that. It makes some 32, so it fits in the 60 of a key that nobody else is using.
+- It says the version, each thing that works or fails, and ends with 1 if something failed. Too many requests in a minute are said as that. It makes some 33, so it fits in the 60 of a key that nobody else is using.
 
 *Not looked at:* the pages of Plane, such as the one where a key is made; how long a large project takes; what Plane takes out of a text; and what updating does to the data that was there.
 

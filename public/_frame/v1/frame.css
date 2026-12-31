@@ -35,7 +35,7 @@
 .ok .ok-sheet { container: ok-sheet / inline-size; flex: 1; min-width: 0; padding: var(--ok-sp-6) clamp(var(--ok-sp-4), 3vw, 2.25rem); border: 1px solid var(--ok-line); border-radius: var(--ok-r-sheet); background: var(--ok-surface); box-shadow: var(--ok-shadow-1); }
 /* A page of a module until the frame is around it (mount.js): its content would be seen without a menu, and then move. Meanwhile
    there is the shape of the frame, with the measures of work.css: the place of the mark and of the tabs on a phone, and the one of
-   the menu on a wide screen. If the frame does not come, the page is seen as it is. */
+   the bar on a wide screen. If the frame does not come, the page is seen as it is. */
 .ok > [data-ok-frame]:not([data-ok-frame-error]) { visibility: hidden; animation: ok-alone 0s 4s both; }
 .ok:has(> [data-ok-frame]:not([data-ok-frame-error]))::before { content: ""; position: fixed; z-index: -1; inset: calc(3.25rem + env(safe-area-inset-top)) 0 0; background: linear-gradient(var(--ok-line) 0 0) 0 calc(100% - min(3.5rem, 80px) - env(safe-area-inset-bottom)) / 100% 1px no-repeat var(--ok-surface); animation: ok-alone 0s 4s reverse both; }
 .ok:has(> [data-frame-home]:not([hidden])) > [data-ok-frame] { visibility: visible; animation: none; }
@@ -45,7 +45,7 @@
   .ok:has(> [data-ok-frame]:not([data-ok-frame-error]))::before { inset: 0 0 0 calc(5rem + env(safe-area-inset-left)); border-left: 1px solid var(--ok-line); background: var(--ok-surface); }
 }
 @media (min-width: 60rem) {
-  .ok:has(> [data-ok-frame]:not([data-ok-frame-error]))::before { inset: 0 0 0 14rem; background: var(--ok-surface); box-shadow: -1px 0 0 var(--ok-line); }
+  .ok:has(> [data-ok-frame]:not([data-ok-frame-error]))::before { inset: 4.75rem 0 0; background: var(--ok-surface); }
 }
 /* A panel (Home, Clients, Pieces, Plan): no paper. Its cards sit on the ground, so no box holds another box. */
 .ok .ok-sheet.is-bare { padding: var(--ok-sp-5) clamp(var(--ok-sp-2), 2vw, var(--ok-sp-5)) var(--ok-sp-6); border-color: transparent; background: none; box-shadow: none; }
@@ -226,27 +226,50 @@
 .ok .ok-hint { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
 .ok .ok-field-error { display: flex; align-items: center; gap: 0.375rem; color: var(--ok-bad); font-size: var(--ok-t-small); font-weight: 500; }
 /* The search box of the top bar: the input with its lens and shortcut, and the list of results under it. */
-.ok .ok-search-box { position: relative; flex: 0 1 26rem; min-width: 0; }
-.ok .ok-btn.ok-search-open { display: none; }
-.ok .ok-search { display: flex; align-items: center; gap: 0.625rem; width: min(100%, 32.5rem); min-height: var(--ok-h); padding: 0 var(--ok-sp-3); border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); background: var(--ok-surface); color: var(--ok-fg-3); font: inherit; text-align: left; cursor: text; }
-.ok .ok-search:hover { border-color: var(--ok-line-strong); }
-.ok .ok-search:focus-within { border-color: var(--ok-line-strong); outline: var(--ok-focus-w) solid var(--ok-focus); outline-offset: 2px; }
-.ok .ok-search kbd { margin-left: auto; padding: 0.0625rem 0.375rem; border: 1px solid var(--ok-line); border-radius: var(--ok-r-ctl); font: 500 0.6875rem var(--ok-font-num); white-space: nowrap; }
-.ok .ok-search-input { flex: 1; min-width: 0; align-self: stretch; padding: 0; border: 0; background: none; color: var(--ok-fg); font: inherit; text-overflow: ellipsis; }
+.ok .ok-search-box { flex: 0 1 20.625rem; min-width: 0; }
+.ok .ok-search-box kbd { flex: none; min-width: 1.375rem; padding: 0.1875rem 0.375rem; border: 1.5px solid currentColor; border-radius: var(--ok-r-ctl); font: 600 0.78125rem/1 var(--ok-font-num); text-align: center; white-space: nowrap; }
+.ok .ok-search-open { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: var(--ok-h-lg); padding: 0 0.75rem; border: 0; border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); color: var(--ok-fg-2); font: inherit; font-size: 1rem; text-align: left; cursor: pointer; }
+.ok .ok-search-open:hover { background: var(--ok-line); }
+.ok .ok-search-open > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* What it opens, over any page (search.js): the field, and one list where each thing has its picture. */
+.ok .ok-search-layer { width: min(47.5rem, calc(100vw - 2rem)); max-width: none; max-height: 76dvh; margin: 10dvh auto auto; padding: 0; border: 0; background: var(--ok-raised); color: var(--ok-fg); color-scheme: var(--ok-scheme); box-shadow: var(--ok-shadow); }
+.ok .ok-search-layer[open] { display: flex; flex-direction: column; }
+.ok .ok-search-layer::backdrop { background: var(--ok-scrim); }
+.ok .ok-search { display: flex; flex: none; align-items: center; gap: 0.875rem; padding: 0.375rem 1.25rem; border-bottom: 1px solid var(--ok-line); }
+.ok .ok-search-input { flex: 1; min-width: 0; height: 3.875rem; padding: 0; border: 0; background: none; color: var(--ok-fg); font: inherit; font-size: 1.375rem; text-overflow: ellipsis; }
 .ok .ok-search-input::placeholder { color: var(--ok-fg-3); opacity: 1; }
+/* The only field of the layer, and the caret is in it. */
 .ok .ok-search-input:focus-visible { outline: none; }
 .ok .ok-btn.ok-search-close { display: none; }
-.ok .ok-search-panel { position: absolute; z-index: 35; top: calc(100% + var(--ok-sp-2)); left: 0; width: 100%; max-height: min(70vh, 26rem); padding: var(--ok-sp-2); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--ok-line); border-radius: var(--ok-r-card); background: var(--ok-surface); box-shadow: var(--ok-shadow); }
-.ok .ok-search-note { margin: 0; padding: var(--ok-sp-2); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.ok .ok-search-panel { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ok .ok-search-list { padding: 0.5rem; }
 .ok .ok-search-list:empty { display: none; }
-.ok .ok-search-group { margin: 0; padding: var(--ok-sp-2) var(--ok-sp-2) var(--ok-sp-1); }
-.ok .ok-search-option { display: flex; align-items: baseline; gap: var(--ok-sp-2); min-height: var(--ok-h); padding: var(--ok-sp-2); border-radius: var(--ok-r-ctl); color: var(--ok-fg); text-decoration: none; }
-.ok .ok-search-option > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.ok .ok-search-option > .ok-meta { margin-left: auto; white-space: nowrap; }
-.ok [aria-labelledby="ok-search-g-respuestas"] .ok-search-option { display: grid; gap: 0.25rem; overflow-wrap: anywhere; }
-.ok [aria-labelledby="ok-search-g-respuestas"] .ok-meta { margin-left: 0; white-space: normal; }
+.ok .ok-search-note { margin: 0; padding: 0.75rem 1.25rem 1rem; color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok .ok-search-note:empty { display: none; }
+.ok .ok-search-option { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); align-items: center; gap: 1rem; padding: 0.5rem 0.75rem; color: var(--ok-fg); text-decoration: none; overflow-wrap: anywhere; }
+.ok .ok-search-option b { display: block; font-size: 1rem; font-weight: 660; line-height: 1.25; }
+.ok .ok-search-option small { display: block; margin-top: 0.1875rem; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.3; }
 .ok .ok-search-option:hover { background: var(--ok-surface-2); }
-.ok .ok-search-option[aria-selected="true"] { background: var(--ok-surface-2); outline: 2px solid var(--ok-focus); outline-offset: -2px; }
+.ok .ok-search-option[aria-selected="true"] { background: var(--ok-accent-soft); box-shadow: inset 4px 0 0 var(--ok-accent); }
+/* In dark the ground is grey, and the cyan is only its line. */
+@supports (color: light-dark(red, red)) { .ok .ok-search-option[aria-selected="true"] { background: light-dark(var(--ok-accent-soft), var(--ok-line)); } }
+.ok .ok-search-look { display: grid; place-items: center; width: 3.5rem; height: 3.5rem; }
+.ok .ok-search-look > * { width: 3.5rem; height: 3.5rem; }
+/* A piece is seen whole, in its own proportion. */
+.ok .ok-search-piece { object-fit: contain; }
+.ok .ok-search-logo { object-fit: contain; }
+/* One that is lost over some ground takes its own with it. */
+.ok .ok-search-logo:is([data-on="light"], [data-on="dark"]) { padding: 0.375rem; background: var(--ok-logo-ground); }
+.ok .ok-search-logo[data-on="dark"] { background: var(--ok-hero); }
+.ok .ok-search-letter { display: grid; place-items: center; background: var(--ok-surface-2); color: var(--ok-fg); font-size: 1.9375rem; font-weight: 780; }
+.ok .ok-search-face { display: grid; place-items: center; border-radius: 50%; object-fit: cover; background: var(--ok-surface-2); color: var(--ok-fg); font-size: 1.25rem; font-weight: 700; }
+.ok .ok-search-tile { display: grid; place-items: center; background: var(--ok-hero); color: var(--ok-hero-piece-apps); }
+.ok .ok-search-tile .ok-ic { width: 1.75rem; height: 1.75rem; }
+@media (min-width: 137.5rem) and (min-height: 56rem) {
+  .ok .ok-search-layer { width: 56.25rem; }
+  .ok .ok-search-option b { font-size: 1.1875rem; }
+  .ok .ok-search-option small, .ok .ok-search-note { font-size: 1.0625rem; }
+}
 
 /* ── 5. Select and filters ────────────────────────────────────────────── */
 .ok .ok-select { position: relative; display: inline-flex; align-items: center; }
@@ -290,6 +313,19 @@
 /* A link that closes a card («Ficha en Aplicaciones») is as wide as its words, not as the card. */
 .ok .ok-app-card > a.ok-link { justify-self: start; }
 /* «Entregadas» (handed-in.js): its button and when it was pressed, over the list. */
+.ok .ok-tools-review { display: grid; gap: var(--ok-sp-6); container-type: inline-size; }
+.ok .ok-tool-decision { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--ok-sp-4); overflow-wrap: anywhere; font-size: var(--ok-t-lead); }
+.ok .ok-tool-history { background: var(--ok-surface-2); padding: 0 var(--ok-sp-4); }
+.ok .ok-tool-history summary { cursor: pointer; font-weight: 650; min-height: 44px; padding-block: var(--ok-sp-3); }
+.ok .ok-tool-history li { padding-block: var(--ok-sp-4); }
+.ok .ok-tool-history p { margin: var(--ok-sp-2) 0; }
+.ok .ok-tool-decision .ok-item-title { font: var(--ok-head-weight) clamp(2rem, 3vw, 3.5rem) / 1.06 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); }
+.ok .ok-tool-history ol:has(li:nth-child(5)) { max-height: 65vh; overflow-y: auto; }
+.ok [data-ok-gallery]:has(.ok-tool-decision) [data-ok-gallery-body]:has(.ok-state):not(:has(button)) { display: none; }
+.ok [data-ok-gallery] .ok-btn { min-height: max(44px, var(--ok-h)); }
+@container (min-width: 48rem) {
+  .ok .ok-tool-decision { grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr); gap: var(--ok-sp-7); }
+}
 .ok [data-ok-handed] > .ok-app-actions { margin-bottom: var(--ok-sp-4); }
 .ok .ok-app-more { display: grid; justify-items: start; }
 .ok .ok-app-more .ok-more { margin: 0; }
@@ -684,8 +720,11 @@
      never sends them to a second row: it is cut here, on one line, and is whole in the drawer. */
   .ok .ok-top-brand { display: flex; flex: 1 1 0; min-width: 0; max-width: max-content; min-height: 2.75rem; padding: 0; }
   .ok .ok-top-brand .ok-brand-company { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* The search is a button at the end of the bar; open, its input lies over the bar and the list under it. */
-  .ok .ok-search-box { position: static; flex: none; margin-left: auto; }
+  /* The search is its lens, at the end of the bar. */
+  .ok .ok-search-box { flex: none; margin-left: auto; }
+  .ok .ok-search-open { justify-content: center; width: 2.75rem; padding: 0; background: none; }
+  .ok .ok-search-open > :is(span, kbd), .ok .ok-search kbd { display: none; }
+  .ok .ok-btn.ok-search-close { display: inline-flex; }
   /* The person, at the end of the bar: the avatar is the link to My profile, with the room a finger needs. It comes
      after the search button, or alone at the end when search is off. */
   .ok .ok-top-me { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 2.75rem; min-height: 2.75rem; margin-left: auto; border-radius: var(--ok-r-pill); text-decoration: none; }
@@ -694,12 +733,6 @@
      drawn in the order of the document, which is the order Tab walks it in (WCAG 2.4.3). */
   .ok .ok-top > .ok-top-grow { flex-basis: 100%; align-items: center; margin: 0; }
   .ok .ok-top-me[aria-current="page"] > .ok-avatar { box-shadow: 0 0 0 2px var(--ok-bg), 0 0 0 4px var(--ok-action); }
-  .ok .ok-btn.ok-search-open { display: inline-flex; }
-  .ok .ok-search-box > .ok-search { display: none; }
-  .ok .ok-search-box[data-open] > .ok-search { display: flex; position: absolute; z-index: 1; inset: var(--ok-sp-2) 0; width: auto; padding-right: var(--ok-sp-1); }
-  .ok .ok-search kbd { display: none; }
-  .ok .ok-btn.ok-search-close { display: inline-flex; }
-  .ok .ok-search-panel { top: 100%; }
   .ok .ok-skip { display: none; }
   .ok .ok-rail { position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(var(--ok-rail-w), 86vw); background: var(--ok-bg); box-shadow: var(--ok-shadow); transform: translateX(-102%); visibility: hidden; transition: transform var(--ok-dur) var(--ok-ease), visibility var(--ok-dur); }
   /* Opening shows it at once, so focus can move in; closing hides it when the slide ends. */
@@ -717,6 +750,12 @@
   .ok .ok-board-cols { display: none; }
   .ok .ok-board-when { display: block; }
   .ok .ok-item > .ok-btn { grid-column: 2; justify-self: start; }
+}
+/* On a phone it takes the whole screen. */
+@media (max-width: 44.99rem) {
+  .ok .ok-search-layer { width: 100vw; height: 100dvh; max-height: none; margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  .ok .ok-search { gap: 0.625rem; padding: 0 0.5rem 0 1rem; }
+  .ok .ok-search-input { height: 3.5rem; font-size: 1.125rem; }
 }
 @media (max-width: 30rem) {
   /* A phone: a table fits the sheet before it scrolls. Its headings wrap (a heading longer than its figures shows a

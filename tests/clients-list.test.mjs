@@ -24,7 +24,7 @@ const { MATRIX } = await import("../src/installation-roles.mjs"), { INSTALLED } 
 const { APPS, MAX_CLIENTS, MAX_LISTED, PermissionsStore, TEAM_DEFAULT, actionsFor } = await import("../src/permissions.mjs");
 const { ClientRegistry, allowedClients, clientAllowed, registryIndex } = await import("../src/clients.mjs");
 const { RoleStore } = await import("../src/roles.mjs"), { Membership } = await import("../src/membership.mjs"), { myClients } = await import("../src/my-clients.mjs");
-const { createBffServer } = await import("../src/server.mjs"), { migrate } = await import("../src/db.mjs"), { testDb } = await import("../test-support/pg.mjs");
+const { createBffServer } = await import("../src/server.mjs"), { migrate } = await import("../src/db.mjs"), { testDb } = await import("../test-support/pg.mjs"), { backTo, migrationsFrom } = await import("../test-support/migrations.mjs");
 
 const person = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, project = n => `11111111-1111-4111-8111-${String(n).padStart(12, "0")}`;
 const [LUIS, OTHER] = [person(1), person(2)], ok = async () => true;
@@ -160,12 +160,8 @@ async function before(db) {
 }
 /** The company goes from the version before to this one, up to the moment when the portal starts. */
 async function update(db) {
-  await db.run("ALTER TABLE oiksys_identity_audit DROP COLUMN departure");
-  for (const table of ["oiksys_client_cards", "oiksys_client_contacts", "oiksys_client_contacts_removed", "oiksys_photos", "plane_confirmations", "project_departures", "departure_checks", "departure_programs", "tool_connection_audit", "oiksys_tool_returns", "oiksys_handover_attempts", "oiksys_task_proposals", "oiksys_task_proposal_log", "oiksys_app_read_grants", "oiksys_app_reads", "problem_deletions", "problem_receipts", "problem_pictures", "problem_messages", "problems", "oiksys_request_log", "oiksys_requests", "oiksys_clients_list"]) await db.run("DROP TABLE " + table);
-  await db.run("ALTER TABLE tool_registry DROP COLUMN repository, DROP COLUMN withdrawn_at, DROP COLUMN withdrawn_by");
-  await db.run("ALTER TABLE tool_bundles DROP COLUMN source_commit, DROP COLUMN published_by, DROP COLUMN published_at");
-  await db.run("DELETE FROM schema_migrations WHERE version >= 40");
-  assert.deepEqual(await migrate(db), [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]);
+  await backTo(db, 40);
+  assert.deepEqual(await migrate(db), await migrationsFrom(40));
 }
 
 test("the update does not open what is known of a client to whoever only reached that client in another application", async t => {

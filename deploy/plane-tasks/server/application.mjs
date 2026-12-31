@@ -3,13 +3,14 @@
 // the key of that person, which never comes here. Nothing of a request goes to the output.
 import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { changes, FINISH, HAND } from "./changes.mjs";
 import t from "./es.mjs";
 import { pieces } from "./pieces.mjs";
-import { planeReader, Refused } from "./plane.mjs";
+import { LOOK, planeReader, Refused } from "./plane.mjs";
 import { waits } from "./waits.mjs";
 
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
-const files = new Map([["/tareas/", "page.html"], ["/tareas/page.js", "page.js"], ["/tareas/piece.js", "piece.js"], ["/tareas/page.css", "page.css"], ["/tareas/es.mjs", "es.mjs"], ["/tareas/frame-link.js", "frame-link.js"]]
+const files = new Map([["/tareas/", "page.html"], ["/tareas/page.js", "page.js"], ["/tareas/piece.js", "piece.js"], ["/tareas/link.js", "link.js"], ["/tareas/page.css", "page.css"], ["/tareas/es.mjs", "es.mjs"], ["/tareas/frame-link.js", "frame-link.js"]]
   .map(([path, name]) => [path, { type: TYPES[name.split(".").at(-1)], body: readFileSync(new URL(name, import.meta.url)) }]));
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
@@ -23,10 +24,17 @@ const PARTS = { last: 6000, change: 4000, after: 1500 };
 const ROWS = 200;
 // What fits under the name of a row of Inicio (docs/contracts/oiksys-work-v1.md).
 const CONTEXT = 120;
+// How many tasks are given to whoever looks for some (docs/contracts/oiksys-work-v1.md). After a reading that did not come whole, Plane rests for this long.
+const FOUND = 10, REST = 10_000;
+const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// What an agent of a person asks for, and what it prepares (docs/contracts/oiksys-proposals-v1.md): saying what would be done, doing one part, and what became of it.
+const MINE = "plane-tasks.mine@1", COPY = "plane-tasks.copy@1", PLAN = "/api/tareas/v1/propuesta", DO = "/api/tareas/v1/aprobada", LEFT = "/api/tareas/v1/hecha";
+const PREPARED = new Set([COPY, FINISH, HAND]);
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, STATES = new Set(["not_named", "named", "connected", "refused", "ended"]);
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 const localDay = (at) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-const named = (task) => ({ ...task, title: task.title || t.untitled });
+/** With nothing to see in its name, one is said: the portal does not believe an answer with a row that says nothing. */
+const SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u, named = (task) => ({ ...task, title: SEEN.test(task.title) ? task.title : t.untitled });
 /** What is done to one task goes one after another. */
 function turns() {
   const last = new Map();
@@ -50,12 +58,15 @@ const byDay = (a, b) => (a.due ?? "9").localeCompare(b.due ?? "9") || a.title.lo
 export function planeTasks({ app, issuer, jwk, authorization, outside, base = "http://proxy:8081/internal/", wayOut = "http://way-out:8082/", now = Date.now, reader = planeReader({ now }), record, times = TIMES, parts = PARTS, kinds = () => null }) {
   const inTurn = turns(), key = createPublicKey({ format: "jwk", key: jwk }), projectsOf = `out/api/v1/workspaces/${outside.split("/").at(-1)}/projects/`;
   const flow = waits({ reader, record, kinds, now });
+  const passing = changes({ reader, record, may: (person, action, place, end) => onProject(person, action, place, end), endOf: (task, states) => endOf(task, states), times: { change: times.change, after: times.after }, now });
   const making = pieces({ reader, record, outside, kinds, now, times: parts });
 
   async function read(url, headers, signal) {
     const response = await fetch(url, { headers, signal });
     // Of the credential of this application, it is a fault. Of the pass, it ran out on the way.
     if ([401, 403].includes(response.status)) throw new Refused(response.status, response.status === 403 ? "forbidden" : headers.authorization ? "authentication_required" : "expired");
+    // Only an agent is told that it has asked too much.
+    if (response.status === 429) throw new Refused(429, "try_later");
     if (!response.ok) throw Error();
     return response.json();
   }
@@ -70,11 +81,14 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       || pass.aud !== app || pass.iss !== issuer || pass.iat !== pass.nbf || pass.nbf > at || pass.exp - pass.iat > 15) throw new Refused(401, "authentication_required");
     // The portal gives the same one for some seconds, and it may arrive with three left (REUSE_MARGIN, src/identity/routes.mjs).
     if (at >= pass.exp) throw new Refused(401, "expired");
-    const agent = pass.canal === "agent" && app === "plane-tasks" && pass.operation === "plane-tasks.mine@1"
-      && UUID.test(pass.connection_id) && UUID.test(pass.jti) && UUID.test(pass.sub) && !("herramienta" in pass || "intento" in pass);
-    if (pass.member_type !== "team" || pass.canal !== undefined && !agent) throw new Refused(403, "forbidden");
+    // An agent reads and prepares. What its person approved is asked for by the portal, one part at a time.
+    const known = app === "plane-tasks" && UUID.test(pass.connection_id) && UUID.test(pass.jti) && UUID.test(pass.sub) && !("herramienta" in pass || "intento" in pass)
+      && (pass.canal === "agent" ? pass.operation === MINE || PREPARED.has(pass.operation) : pass.canal === "approved" && PREPARED.has(pass.operation) && UUID.test(pass.approval) && UUID.test(pass.approved_part));
+    if (pass.member_type !== "team" || pass.canal !== undefined && !known) throw new Refused(403, "forbidden");
     return pass;
   }
+  /** The only thing that each pass without a person in front is good for. */
+  const onlyFor = (pass) => (pass.canal === "agent" ? PREPARED.has(pass.operation) ? "POST " + PLAN : "GET /api/tareas/v1/inicio" : null);
   /** On which clients they may do something now, and which project each one has. */
   async function clientsFor(person, action, signal) {
     const { clientes, proyectos } = await portal("permisos/v1/clientes?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action], ["con", "proyectos"]]), { authorization }, signal);
@@ -89,7 +103,15 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (!proyectos || typeof proyectos !== "object") throw Error();
     const projects = new Map(clientes.filter((id) => Object.hasOwn(proyectos, id)).map((id) => [id, proyectos[id]]));
     if ([...projects.values()].some((id) => !UUID.test(id))) throw Error();
-    const agent = pass.canal === "agent";
+    const agent = pass.canal === "agent", only = PREPARED.has(pass.operation);
+    // A change is prepared and done only in the clients that were named: each one has to be here too, and nothing else is looked at.
+    if (only) {
+      if (!Array.isArray(me.clientes) || !me.clientes.length || me.clientes.some(({ id }) => !projects.has(id) || me.proyectos?.[id] !== projects.get(id))) throw new Refused(403, "forbidden");
+      for (const id of [...projects.keys()]) if (!me.clientes.some((one) => one.id === id)) projects.delete(id);
+      const { approval } = me;
+      if (pass.canal === "approved" && (approval?.id !== pass.approval || approval.part !== pass.approved_part || approval.operation !== pass.operation || !Array.isArray(approval.seal))) throw new Refused(403, "forbidden");
+      return { person, token, projects, agent, approval, operation: pass.operation, unlinked: [], waiting: null };
+    }
     if (agent && (!Array.isArray(me.clientes) || clientes.some(id => !me.clientes.some(one => one.id === id)
       || me.proyectos?.[id] !== proyectos[id]) || me.clientes.length !== clientes.length)) throw new Refused(403, "forbidden");
     return { person, token, projects, agent, unlinked: clientes.filter((id) => !projects.has(id)), waiting: clientes.length ? null : await waitsFor(person, signal) };
@@ -129,6 +151,34 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const tasks = read.flatMap((one) => one.tasks), said = agent ? tasks : await flow(tasks, { ask, end: AbortSignal.timeout(Math.max(1, Math.round(READ - (performance.now() - began)))) });
     out.items = said.map(({ step, parent, ...task }) => named(task)).sort(inOrder);
     return out;
+  }
+  /** What is looked for: each word, and the clients that are called so. The names are only in the portal. */
+  function wordsOf(ask) {
+    const words = ask.getAll("word").map((one) => { const [word, ...clients] = one.split(" "); return { word: plain(word), clients: new Set(clients) }; });
+    if (!words.length || words.length > 50 || words.some(({ word, clients }) => !word || word.length > 100 || clients.size > 100)) throw new Refused(422, "invalid_request");
+    return words;
+  }
+  // Whoever writes a word asks several times in a second, and Plane counts what is asked of it: it is read once for all of them.
+  const looking = new Map();
+  function toLookThrough({ person, token, projects }, { account }) {
+    const key = JSON.stringify([person, account, ...projects]), one = looking.get(key);
+    if (one && one.until > now()) return one.read;
+    const mine = { until: Infinity, read: reader.list({ person, account, projects, keep: LOOK, ask: asker(token) }) }, over = () => { if (looking.get(key) === mine) looking.delete(key); };
+    looking.set(key, mine);
+    mine.read.then((read) => { if (!read.some(({ why }) => why === "unread")) return over(); mine.until = now() + REST; setTimeout(over, REST).unref(); }, over);
+    return mine.read;
+  }
+  /** The open tasks of whoever asks that have every word, by day: also the ones that Inicio leaves out because they wait for another step. */
+  async function found(ask, who, account) {
+    const words = wordsOf(ask), none = { schema_version: "oiksys-work.v1", more: false, found: [] };
+    // What is missing to see any is said in Inicio.
+    if (who.waiting || account.state !== "connected") return none;
+    const read = await toLookThrough(who, account).catch((error) => { if (error.code === "no_key") return null; throw error; });
+    if (!read) return none;
+    const unread = read.some(({ why }) => why === "unread");
+    if (unread && !read.some(({ some }) => some)) throw Error();
+    const hits = read.flatMap(({ tasks }) => tasks).map(named).filter(({ title, state, client }) => words.every(({ word, clients }) => clients.has(client) || plain(`${t.kind} ${title} ${state}`).includes(word))).sort(byDay);
+    return { ...none, more: hits.length > FOUND, ...(unread ? { incomplete: true } : {}), found: hits.slice(0, FOUND).map(({ id, title, client, state, due }) => ({ id, title, client: { id: client }, ...(state && state.length <= 40 ? { state } : {}), ...(due ? { due } : {}) })) };
   }
   /** What Inicio shows. What is not a task has the day of today: without one it would be the last thing on the page. */
   function rows({ state, renew, items: open, unread, outside: closed, waiting }, projects, finishes) {
@@ -264,11 +314,54 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const one = client && await reader.called({ project: from, id: first, ask: asker(token), end: AbortSignal.timeout(WHO) }).catch(() => null);
     return one ? { title: one.title, client, url: addressOf(`${from}.${first}`, one.short) } : null;
   }
+  /** What copying a piece would do in each client, for whoever will read it before saying yes. It changes nothing (docs/contracts/oiksys-proposals-v1.md). */
+  async function planCopy({ input, ...more }, who, account) {
+    const { item, copies } = input ?? {}, wrong = () => { throw new Refused(422, "invalid_request"); };
+    if (Object.keys(more).length || typeof item !== "string" || !Array.isArray(copies) || !copies.length) wrong();
+    const once = new Set(copies.map((one) => JSON.stringify([one?.client, one?.title, one?.due, one?.replace])));
+    if (once.size !== copies.length) throw new Refused(409, "repeated");
+    if (account.state !== "connected") throw new Refused(409, "no_key");
+    // Neither the task nor the client is wrong: the company has not said yet which kinds of piece it has, and then nobody creates anything.
+    let ready;
+    try { ready = making.ready(); } catch { throw new Refused(409, "kinds_unreadable"); }
+    if (!ready) throw new Refused(409, "no_kinds");
+    // Who each account is here is only for a photo beside the name: without it, the name is enough.
+    const from = { ...taskNamed(item, who), ask: asker(who.token), end: AbortSignal.timeout(READ) }, [may, known] = await Promise.all([canCreate(who), accountsNow(who.token, AbortSignal.timeout(WHO)).catch(() => [])]);
+    if (copies.some(({ client }) => client === from.client)) throw new Refused(409, "same_client");
+    if (copies.some(({ client }) => !may.has(client))) throw new Refused(404, "not_found");
+    const people = new Map(known.map((one) => [one.account, one.user_id])), first = await making.original(from, account.account).catch(theirs).catch(later);
+    const all = await Promise.all(copies.map((copy) => making.planned(copy, first, { from, item, account: account.account, place: { client: copy.client, project: may.get(copy.client), ask: from.ask, end: from.end } }))).catch(later);
+    return { operation: COPY, subject: all[0].subject, parts: all.map(({ parts: items, text, without, last }, n) => ({ client: { id: copies[n].client }, do: { ...copies[n], item, last }, text, without,
+      items: items.map(({ who: those, ...one }) => ({ ...one, who: those.map(({ name, account: id }) => ({ name, person: people.get(id) ?? null })) })) })) };
+  }
+  // The person has that client, so it is the task: it is of somebody else or it is not there, and which of them is not said.
+  const theirs = (error) => { throw error.code === "not_found" ? new Refused(409, "not_theirs") : error; };
+  // An agent is not told to wait here, as a page is: it asks its person, and that needs to know why.
+  const later = (error) => { throw error.busy ? new Refused(429, "try_later") : error; };
+  const changing = (who, account) => ({ person: who.person, account: account.account, ask: asker(who.token), taskNamed: (item) => taskNamed(item, who) });
+  /** What a change that an agent asked for would do, one part for each thing that is done in one go. */
+  async function plan(body, who, account) {
+    if (who.operation === COPY) return planCopy(body, who, account);
+    const { input, ...more } = body, end = AbortSignal.timeout(READ);
+    if (Object.keys(more).length) throw new Refused(422, "invalid_request");
+    if (account.state !== "connected") throw new Refused(409, "no_key");
+    return passing.planned(who.operation, input, { ...changing(who, account), accounts: who.operation === HAND ? await accountsNow(who.token, end) : [], end }).catch(later);
+  }
+  const busy = (error) => { throw error.busy ? new Refused(503, "too_many") : error; };
+  /** What a part of an approved list, and the page, need to create in the name of whoever asks. */
+  const creating = (who, account, since) => ({ person: who.person, account: account.account, ask: asker(who.token), since, may: (client) => allowed(who, client), hands: (client, project, end) => onProject(who.person, "pasar", { client, project }, end), taskNamed: (item) => taskNamed(item, who) });
+  /** One part of a list that its person approved. The pass says which one, and the portal what they saw. */
+  function fulfil({ id, do: copy, ...more }, who, account, since) {
+    if (Object.keys(more).length || id !== who.approval.part || !copy || typeof copy !== "object") throw new Refused(422, "invalid_request");
+    if (account.state !== "connected") throw new Refused(409, "no_key");
+    if (who.operation !== COPY) return inTurn(copy.item, () => passing.fulfil(id, copy, { ...changing(who, account), operation: who.operation, seal: who.approval.seal, since, accounts: () => accountsNow(who.token, AbortSignal.timeout(WHO)) }).catch(busy));
+    return inTurn(`${who.person} ${id}`, () => making.fulfil(id, copy, { ...creating(who, account, since), seal: who.approval.seal, list: who.approval.id }).catch(busy));
+  }
   function make(body, who, account, since) {
     if (account.state !== "connected") throw new Refused(409, "no_key");
     return inTurn(`${who.person} ${body.id}`, async () => {
       // The page waits longer, and says why.
-      const busy = (error) => { throw error.busy ? new Refused(503, "too_many") : error; }, said = await making.make(body, { person: who.person, account: account.account, ask: asker(who.token), since, may: (client) => allowed(who, client), hands: (client, project, end) => onProject(who.person, "pasar", { client, project }, end), taskNamed: (item) => taskNamed(item, who) }).catch(busy);
+      const said = await making.make(body, creating(who, account, since)).catch(busy);
       if (!said.item) return said;
       // It is there already: without its short name it is answered all the same.
       const { project, id } = taskNamed(said.item, who), one = await reader.called({ project, id, ask: asker(who.token), end: AbortSignal.timeout(parts.after) }).catch(() => null);
@@ -278,12 +371,18 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
 
   async function answer(req, url, who, account, left, since) {
     const path = url.pathname.startsWith("/api/tareas/v1/") ? url.pathname.slice("/api/tareas/v1/".length) : "";
-    if (!["inicio", "lista", "tarea", "personas", "pasar", "crear", "copiar"].includes(path)) throw new Refused(404, "not_found");
-    if (!record && req.method === "POST" && ["inicio", "pasar", "crear"].includes(path)) throw new Refused(503, "unavailable");
+    if (!["inicio", "lista", "buscar", "tarea", "personas", "pasar", "crear", "copiar", ...(who.agent || who.approval ? ["propuesta", "aprobada"] : [])].includes(path)) throw new Refused(404, "not_found");
+    if (!record && req.method === "POST") throw new Refused(503, "unavailable");
+    if (url.pathname === PLAN || url.pathname === DO) {
+      if (req.method !== "POST" || url.search) throw new Refused(405, "method_not_allowed");
+      const body = await bodyOf(req);
+      return url.pathname === PLAN ? plan(body, who, account) : fulfil(body, who, account, since);
+    }
     if (path === "inicio" && req.method === "POST") { const body = await bodyOf(req); return inTurn(body.id, () => finish(body, who, account, left)); }
     if (path === "pasar" && req.method === "POST") { const body = await bodyOf(req); return inTurn(body.item, () => hand(body, who, account, left)); }
     if (path === "crear" && req.method === "POST") return make(await bodyOf(req), who, account, since);
     if (req.method !== "GET" || path === "pasar") throw new Refused(405, "method_not_allowed");
+    if (path === "buscar") return found(url.searchParams, who, account);
     if (path === "crear" || path === "copiar") return choices(url, who, account, path === "copiar");
     if (path === "personas") return receivers(url.searchParams.get("item") ?? "", who, account, AbortSignal.timeout(READ));
     if (path === "tarea") {
@@ -304,7 +403,8 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       return { operation: "plane-tasks.mine@1", status, items: home.items.filter(one => one.client)
         .map(({ id, title, due, context, revision, client }) => ({ id, title, due, state: context, revision: revision ?? null, client: { id: client.id } })) };
     }
-    return { ...tasks, today: localDay(new Date(now())), creates: open.size > 0, ...(record ? { unfinished: making.unfinished(who.person, open) } : { readOnly: true, unfinished: [] }) };
+    // Whoever administers links them there, with the address that each project has in Plane.
+    return { ...tasks, ...(tasks.unlinked.length ? { place: outside } : {}), today: localDay(new Date(now())), creates: open.size > 0, ...(record ? { unfinished: making.unfinished(who.person, open) } : { readOnly: true, unfinished: [] }) };
   }
 
   return async (req, res) => {
@@ -313,7 +413,13 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const url = new URL(req.url, "http://application"), file = files.get(url.pathname), token = req.headers["x-oiksys-identity"], signal = AbortSignal.timeout(WHO);
     try {
       if (!token && req.url === "/api/tareas/salud" && req.method === "GET") return json(200, { ok: true });
-      if (passOf(token).canal === "agent" && (req.url !== "/api/tareas/v1/inicio" || req.method !== "GET")) throw new Refused(403, "forbidden");
+      const pass = passOf(token), asks = req.method + " " + req.url;
+      if (pass.canal === "agent" && asks !== onlyFor(pass)) throw new Refused(403, "forbidden");
+      if (pass.canal === "approved") {
+        // What is written down here of its own part, for the portal. Nothing leaves, and nobody has to have any permission left.
+        if (asks === `GET ${LEFT}?id=${pass.approved_part}`) { if (!record) throw new Refused(503, "unavailable"); return json(200, { items: (pass.operation === COPY ? making : record).became(pass.sub, pass.approved_part) }); }
+        if (asks !== "POST " + DO) throw new Refused(403, "forbidden");
+      }
       if (url.pathname.startsWith("/api/")) {
         // The pass may have three seconds left: the way out sees it now, and not after the portal has answered.
         const [who, account] = await Promise.all([whoAsks(token, signal), accountOf(token, signal)]);

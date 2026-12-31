@@ -7,9 +7,9 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
 import { departurePanel } from "./admin-departures.js";
-import { read, send } from "./work-frame.js";
+import { leaving, read, send } from "./work-frame.js";
 import { departureOf } from "./admin-actions.js";
-import { LEVELS, LIST, GROUPS, admits, clientNamed, levelOf, limitOf, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
+import { LEVELS, LIST, GROUPS, admits, agentIn, clientNamed, levelOf, limitOf, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { wayOut } from "./work-actions.js";
 import { longMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, facts, focusRow, icon, linkButton, loading, menu, onNarrow, plain, problemLine, walk } from "./work-controls.js";
@@ -22,7 +22,7 @@ const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const bundles = (lines) => { const of = new Map(); for (const line of lines) { const key = `${line.thing.id} ${JSON.stringify(line.value)} ${line.invalid}`; of.set(key, { ...line, key, actions: [...(of.get(key)?.actions ?? []), line.action] }); } return [...of.values()]; };
 
 /** @param {Element} place @param {{ admin: ReturnType<typeof import("./admin-state.js").createAdmin>, company: ReturnType<typeof import("./company-state.js").createCompany>, data: object }} o */
-export function mountAdmin(place, { admin, company, data }) {
+export function mountAdmin(place, { admin, company, data, looksOf }) {
   const seenBefore = { open: null, focus: null, form: null, problem: null };
   let question = null;
   const state = () => admin.state(), roleName = (id) => state().roles.find((role) => role.id === id)?.label ?? (id ? id : A.noRole), name = (one) => one.name || A.unnamed;
@@ -37,8 +37,8 @@ export function mountAdmin(place, { admin, company, data }) {
   const leads = (one, view, text = name(one)) => html`<a href=${admin.href(one.id, view)} @click=${(event) => { if (plain(event)) { event.preventDefault(); admin.go({ view, open: one.id }); } }}>${text}</a>`;
   /** Who can, when it is not whoever is looking. */
   const onlyOwner = (target) => (!admin.locked(target) ? nothing : html`<p class="ok-note">${!state().admins ? A.only.unread : (target.kind === "role" ? A.only.role : target.mine ? A.only.self : A.only.person)(admin.owners())}</p>`);
-  const exits = departurePanel({ admin, read, send, redraw: () => draw(), leads });
-  const more = moreOf({ admin, data, name, roleName, scope, verb, leads });
+  const exits = departurePanel({ admin, read, send, redraw: () => draw(), leads, leaving });
+  const more = moreOf({ admin, looks: looksOf(() => draw()), redraw: () => draw(), name, roleName, scope, verb, leads });
 
   // ── The list ──────────────────────────────────────────────────────────────
   const main = (one, inside) => html`<a class="ok-row-main" href=${one.href ?? admin.href(one.id)} aria-current=${one.id === state().open ? "true" : nothing} @click=${(event) => { if (!one.href && plain(event)) { event.preventDefault(); admin.go({ view: state().view, open: one.id }); } }}>${inside}</a>`;
@@ -287,11 +287,17 @@ export function mountAdmin(place, { admin, company, data }) {
     const { kind, view, open, focus, done } = state(), one = kind === "ready" && open ? admin.one() : null, side = Boolean(open) && kind !== "loading" && view !== "record", now = side ? `${view} ${open}` : null, opened = now !== seenBefore.open;
     const words = done && doneWords(done), content = () => (!one ? (kind === "ready" ? html`<article class="ok-panel">${empty(A.choose[view], button({ label: T.close, click: close }))}</article>` : nothing) : view === "settings" ? more.topic(one, { panel }) : view === "roles" ? role(one) : one.kind === "agent" ? agent(one) : person(one));
     render(html`<div class="ok-split is-admin" data-view=${view} ?data-side=${side}>${list()}${keyed(now, side ? content() : nothing)}
-      ${doneLine({ done: done && { ...done, title: words.title, problem: done.problem && { ...done.problem, text: problemWords(done.problem) } }, name: words?.name, undo: done?.undo && admin.undo, dismiss: admin.dismiss })}</div>`, place);
+      ${exits.marking() ?? doneLine({ done: done && { ...done, title: words.title, problem: done.problem && { ...done.problem, text: problemWords(done.problem) } }, name: words?.name, undo: done?.undo && admin.undo, dismiss: admin.dismiss })}</div>`, place);
     if (opened && now && one) place.querySelector("#ok-admin-title")?.focus({ preventScroll: true });
     if (opened && now) scrollTo(0, 0);
     // The two lists of the record are changed with a button, which keeps the focus.
     if (focus !== seenBefore.focus && focus && !open && view !== "record") focusRow(focus.key);
+    // An agent alone and all of them are the same list: whoever goes from one to the other finds the focus where they come from.
+    const alone = view === "record" ? agentIn(open) : null, from = seenBefore.alone;
+    if (kind === "ready" && alone !== from && (alone === null || admin.readsKind() !== "loading")) {
+      if (from !== undefined && alone !== null && (alone || from)) { place.querySelector(alone ? "#ok-rec-back" : `[data-agent="${from}"]`)?.focus({ preventScroll: true }); if (alone) scrollTo(0, 0); }
+      seenBefore.alone = alone;
+    }
     Object.assign(seenBefore, { open: one || !side ? now : seenBefore.open, focus });
     askWhatIsAsked();
   }

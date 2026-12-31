@@ -64,7 +64,7 @@ test("sent as it is: once, and when the answer is lost it says so and pressing a
   it.next = ["lost after"]; await it.sending.send();
   assert.deepEqual([it.state, it.now().problem], ["waiting", "unknown"]);
   await it.sending.send();
-  assert.deepEqual([it.done, it.writes.at(-1)], [[["one", "sent"]], ["PUT", QUESTION, "paid"]]);
+  assert.deepEqual([it.done, it.writes.at(-1)], [[["one", "sent", QUESTION]], ["PUT", QUESTION, "paid"]]);
   for (const [status, kind] of [[400, "invalid"], [403, "denied"]]) {
     const other = await desk().open(); other.next = [{ status, body: {} }]; await other.sending.send();
     assert.deepEqual([other.now().problem, other.state, other.done], [kind, "prepared", []]);
@@ -82,7 +82,7 @@ test("corrected: what goes is what they wrote, what is half written waits in tha
   assert.equal(again.now().form.question, "¿Cómo pagan? Es para enero.");
   for (const [change, kind] of [[{ question: " " }, "noQuestion"], [{ question: "x".repeat(1001) }, "longQuestion"], [{ question: "¿Cómo pagan en enero?", area: null }, "noArea"]]) { again.sending.type(change); await again.sending.submit(); assert.equal(again.now().form.problem.kind, kind); }
   again.sending.type({ area: "studio" }); await again.sending.submit();
-  assert.deepEqual([again.writes, again.done, again.sending.half("one"), again.now().form], [[["PUT", "¿Cómo pagan en enero?", "studio"]], [["one", "sent"]], false, null]);
+  assert.deepEqual([again.writes, again.done, again.sending.half("one"), again.now().form], [[["PUT", "¿Cómo pagan en enero?", "studio"]], [["one", "sent", "¿Cómo pagan en enero?"]], false, null]);
 });
 
 test("one from before with characters that nobody sees does not go as it is, and is corrected without them", async () => {
@@ -92,7 +92,7 @@ test("one from before with characters that nobody sees does not go as it is, and
   await it.sending.change();
   assert.deepEqual([it.now().form.question, it.sending.half("one")], [QUESTION, false]);
   it.sending.type({ question: "¿Cómo pagan\u2066 ahora?" }); await it.sending.submit();
-  assert.deepEqual([it.writes.at(-1), it.done], [["PUT", "¿Cómo pagan ahora?", "paid"], [["one", "sent"]]]);
+  assert.deepEqual([it.writes.at(-1), it.done], [["PUT", "¿Cómo pagan ahora?", "paid"], [["one", "sent", "¿Cómo pagan ahora?"]]]);
 });
 
 test("nobody there can answer now: it is said, and another area can be chosen", async () => {
@@ -102,7 +102,7 @@ test("nobody there can answer now: it is said, and another area can be chosen", 
   it.areas = [AREAS[1]]; await it.sending.change();
   assert.equal(it.now().form.area, "studio", "the only one that there is");
   await it.sending.submit();
-  assert.deepEqual([it.done, it.area], [[["one", "sent"]], "studio"]);
+  assert.deepEqual([it.done, it.area], [[["one", "sent", QUESTION]], "studio"]);
   const late = await desk().open(); await late.sending.change(); late.can = false; late.areas = AREAS.slice(1).concat({ id: "sales", name: "Ventas", people: [] }); await late.sending.submit();
   assert.deepEqual([late.now().form.area, late.now().form.areas.list.length, late.state], [null, 2, "prepared"]);
 });
@@ -119,13 +119,24 @@ test("thrown away: it is gone, and one that was sent from another place meanwhil
 });
 
 test("sent, thrown away or out of reach in another place: nothing more is sent, and what is half written stays until they close it", async () => {
-  for (const change of [{ state: "waiting" }, { state: "gone" }, { refuse: 403 }]) {
+  // One that was sent can still be read. One that nobody lets them read leaves nothing of what it said.
+  for (const [change, away] of [[{ state: "waiting" }, false], [{ state: "gone" }, true], [{ refuse: 403 }, true]]) {
     const it = await desk().open(); Object.assign(it, change); await it.sending.look();
     assert.deepEqual([it.now().kind, it.now().request, it.left], ["gone", null, 1]);
     const writing = await desk().open(); await writing.sending.change(); writing.sending.type({ question: "¿Otra?" }); Object.assign(writing, change); await writing.sending.look();
-    assert.deepEqual([writing.now().form.question, writing.now().form.problem, writing.left], ["¿Otra?", { kind: "gone" }, 0]);
+    assert.deepEqual([writing.now().form.question, writing.now().form.problem, writing.left], ["¿Otra?", { kind: away ? "away" : "gone" }, away ? 1 : 0]);
+    assert.deepEqual([writing.now().request === null, writing.now().form.areas.list.length === 0], [away, away]);
     writing.sending.close();
-    assert.deepEqual([writing.now().kind, writing.left, writing.sending.half("one")], ["gone", 1, false]);
+    assert.deepEqual([writing.now().kind, writing.left, writing.sending.half("one")], ["gone", away ? 2 : 1, away]);
+    if (!away) continue;
+    // The form was open and they had changed nothing: those are the words of their agent.
+    const untouched = await desk().open(); await untouched.sending.change(); Object.assign(untouched, change); await untouched.sending.look();
+    assert.deepEqual([untouched.now().kind, untouched.now().form, untouched.now().request], ["gone", null, null]);
+    // Given back while it is still open, it goes on.
+    const back = await desk().open(); await back.sending.change(); back.sending.type({ question: "¿Otra?" }); Object.assign(back, change); await back.sending.look();
+    back.sending.submit(); assert.deepEqual(back.writes, []);
+    Object.assign(back, { state: "prepared", refuse: null }); await back.sending.look(); await tick();
+    assert.deepEqual([back.now().kind, back.now().form.question, back.now().form.area, back.now().form.problem, back.now().form.areas.kind], ["ready", "¿Otra?", "paid", null, "ready"]);
   }
   // With other words, from another tab.
   const other = await desk().open(); Object.assign(other, { state: "waiting", question: "¿Otra?" }); await other.sending.send();
@@ -134,11 +145,11 @@ test("sent, thrown away or out of reach in another place: nothing more is sent, 
   down.refuse = null; await down.sending.look(); assert.equal(down.now().kind, "ready");
 });
 
-test("in the list: it leaves when it is sent, and says so", async () => {
+test("in the list: it leaves when it is sent, and says so with the words that went", async () => {
   const it = desk(), tab = new Map(); let waits = true;
   const rows = () => requestRows({ schema_version: SCHEMA, mine: [], to_answer: [], to_send: waits ? [{ id: "one", state: "prepared", client: HOTEL, question: QUESTION, asked_at: AT }] : [] }, { me: "lucia", read: () => false });
   const home = createHome({ sources: { requests: async () => rows() }, send: async () => ({}), address: { search: () => "?abrir=requests:one", push() {}, replace() {} } });
   await home.start();
-  waits = false; await home.finished("requests:one", "sent");
-  assert.deepEqual([home.find("requests:one"), home.state().done.action, tab.size, it.writes], [null, "sent", 0, []]);
+  waits = false; await home.finished("requests:one", "sent", "¿Cómo pagan en enero?");
+  assert.deepEqual([home.find("requests:one"), home.state().done, tab.size, it.writes], [null, { key: "requests:one", action: "sent", title: "¿Cómo pagan en enero?" }, 0, []]);
 });

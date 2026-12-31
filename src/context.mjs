@@ -2,8 +2,9 @@
 // function, so they cannot give two answers. The permission is asked here, on every read and every write, in the same
 // transaction as the texts.
 import { AgentCuts } from "./agent-cuts.mjs";
-import { UNSEEN, holdsAddress, legible } from "./characters.mjs";
+import { UNSEEN, bare, holdsAddress, legible } from "./characters.mjs";
 import { CLIENT_ID } from "./clients.mjs";
+import { LOOK } from "./my-clients.mjs";
 import { TIME_ZONE } from "./installation.mjs";
 import { authenticatedService } from "./permissions.mjs";
 import { UUID } from "./roles.mjs";
@@ -31,15 +32,20 @@ export const exactly = (body, keys) => {
 // What a text admits besides its letters: a title is one line, and a text keeps its lines and its tabs.
 export const LINES = /[\n\t\p{Zl}\p{Zp}]/gu;
 const seen = value => Number.isInteger(value) && value >= 0 && value < 2 ** 31 ? value : invalid();
-/** Every text that is written goes through here, by hand and by an agent. A text keeps its lines and its tabs, a title has neither. What
- * is written already is read as it is, also with characters that are refused now. */
+/** A text that can be read as it is. It keeps its lines and its tabs, and a title has neither. */
 export function plain(value, max, allowed) {
   if (typeof value !== "string") invalid();
   const text = value.replaceAll("\r\n", "\n").trim();
   if (text.length > max || !legible(text, allowed)) invalid();
   return text;
 }
+/** Every text that somebody writes or says yes to goes through here, by hand and by an agent: what draws nothing goes out before it is counted. What
+ * is written already is read as it is, also with characters that are refused or go out now. The words that an application has to find in a
+ * piece of its own do not come here (proposals.mjs): there they are the ones of the piece. */
+export const written = (value, max, allowed) => plain(typeof value === "string" ? bare(value) : value, max, allowed);
 export const iso = at => new Date(Number(at)).toISOString();
+/** Who said it and which day, only when somebody knows one of them. */
+const saidOf = (by, on) => by || on ? { said: { by, on } } : {};
 
 // The page and search see the same two versions, even after an edit or another confirmation.
 const VERSIONS = `FROM oiksys_context c
@@ -55,14 +61,17 @@ export class ContextStore {
     this.day = at => new Intl.DateTimeFormat("en-CA", { timeZone }).format(Number(at));
   }
 
-  /** The client and what this person may do with its texts. A client that is hidden, archived or unknown is the same refusal. */
-  async access(tx, person, clientId) {
-    const may = async (app, action) => (await this.permissions.check(person, app, action, clientId, tx)).permitido === true;
+  /** The client, for whoever sees it. One that is hidden, archived or unknown is the same refusal. */
+  async client(tx, person, clientId) {
     const [client] = typeof clientId === "string" && CLIENT_ID.test(clientId)
       ? await tx.query("SELECT id, name FROM oiksys_clients WHERE id=$1 AND state='active'", [clientId]) : [];
-    if (!client || !await may("clientes", "leer")) fail(404, "not_found");
-    if (!await may("context", "leer")) fail(403, "forbidden");
-    return { client, edit: await may("context", "editar"), confirm: await may("context", "confirmar") };
+    return client && (await this.permissions.check(person, "clientes", "leer", clientId, tx)).permitido === true ? client : fail(404, "not_found");
+  }
+  /** That client and what this person may do with its texts. */
+  async access(tx, person, clientId) {
+    const client = await this.client(tx, person, clientId), may = async action => (await this.permissions.check(person, "context", action, clientId, tx)).permitido === true;
+    if (!await may("leer")) fail(403, "forbidden");
+    return { client, edit: await may("editar"), confirm: await may("confirmar") };
   }
 
   /** Read candidates in small batches in one snapshot. Stop as soon as the box knows it has more.
@@ -82,8 +91,8 @@ export class ContextStore {
       if (!clients.length) return;
       await limit();
       await tx.query(`DECLARE answers NO SCROLL CURSOR FOR SELECT c.id, c.client_id, o.name, v.version, v.title, v.body,
-          k.version AS k_version, k.title AS k_title, CASE WHEN k.version <> v.version THEN k.body END AS k_body
-        ${VERSIONS} JOIN oiksys_clients o ON o.id = c.client_id
+          k.version AS k_version, k.title AS k_title, CASE WHEN k.version <> v.version THEN k.body END AS k_body, ${LOOK.replace(/\w+/g, "l.$&")}
+        ${VERSIONS} JOIN oiksys_clients o ON o.id = c.client_id LEFT JOIN oiksys_client_cards l ON l.client_id = c.client_id
         WHERE c.client_id = ANY($1) AND (
           (v.title || ' ' || v.body) COLLATE "C" ~* ALL($2::text[]) OR
           (k.version <> v.version AND (k.title || ' ' || k.body) COLLATE "C" ~* ALL($2::text[])))
@@ -99,17 +108,17 @@ export class ContextStore {
   }
 
   async texts(tx, clientId, id = null) {
-    const rows = await tx.query(`SELECT c.id, c.author AS owner, v.version, v.title, v.body, v.author, v.at,
-        k.version AS k_version, k.title AS k_title, k.body AS k_body, k.author AS k_author, k.at AS k_at, k.person, k.confirmed_at
+    const rows = await tx.query(`SELECT c.id, c.author AS owner, v.version, v.title, v.body, v.author, v.at, v.said_by, v.said_on,
+        k.version AS k_version, k.title AS k_title, k.body AS k_body, k.author AS k_author, k.at AS k_at, k.said_by AS k_said_by, k.said_on AS k_said_on, k.person, k.confirmed_at
       ${VERSIONS}
       WHERE c.client_id = $1${id ? " AND c.id = $2" : ""} ORDER BY c.created_at, c.id`, id ? [clientId, id] : [clientId]);
     const who = await this.people(tx, rows.flatMap(row => [row.author, row.k_author, row.person]));
     return rows.map(row => {
       const confirmed = row.k_version === null ? null : { by: who(row.person), at: iso(row.confirmed_at) }, last = row.k_version === row.version;
       return { owner: row.owner, writtenBy: row.author, view: {
-        id: row.id, version: row.version, title: row.title, text: row.body, written_by: who(row.author), written_at: iso(row.at),
+        id: row.id, version: row.version, title: row.title, text: row.body, ...saidOf(row.said_by, row.said_on), written_by: who(row.author), written_at: iso(row.at),
         confirmed: last ? confirmed : null, holds_today: last && this.day(row.confirmed_at) === this.day(this.now()) ? true : null,
-        last_confirmed: confirmed && !last ? { version: row.k_version, title: row.k_title, text: row.k_body,
+        last_confirmed: confirmed && !last ? { version: row.k_version, title: row.k_title, text: row.k_body, ...saidOf(row.k_said_by, row.k_said_on),
           written_by: who(row.k_author), written_at: iso(row.k_at), confirmed } : null } };
     });
   }
@@ -184,8 +193,9 @@ export class ContextStore {
     return this.one(tx, access, person, owner, clientId, id);
   }
   /** Keeps the words with their author and says which version they are. **It asks for no permission:** the caller holds the lock and has
-   * asked. There are two: `write`, and the approval of a request (oiksys.requests.v1), where the author and the moment are those of the draft. */
-  async keep(tx, author, clientId, id, { version, title, text }, at) {
+   * asked. There are three: `write`, the approval of a request (oiksys.requests.v1), where the author and the moment are those of the draft, and the
+   * yes to what an agent proposed (oiksys.proposed-texts.v1), the only one that brings `said`: who said it and which day. */
+  async keep(tx, author, clientId, id, { version, title, text, said = null }, at) {
     const [last] = await this.texts(tx, clientId, id);
     // The same words again are the save whose answer was lost, or a save of nothing: the confirmation stays.
     if (last && last.view.title === title && last.view.text === text) return last.view.version;
@@ -195,7 +205,7 @@ export class ContextStore {
       if (version !== 0 || (await tx.query("SELECT 1 FROM oiksys_context_deletions WHERE id=$1", [id])).length
         || !await tx.run("INSERT INTO oiksys_context VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [id, clientId, author, at])) fail(404, "not_found");
     }
-    await tx.run("INSERT INTO oiksys_context_versions VALUES ($1, $2, $3, $4, $5, $6)", [id, version + 1, title, text, author, at]);
+    await tx.run("INSERT INTO oiksys_context_versions (context_id, version, title, body, author, at, said_by, said_on) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)", [id, version + 1, title, text, author, at, said?.by ?? null, said?.on ?? null]);
     return version + 1;
   }
   async confirm(tx, person, owner, clientId, id, { version }) {
@@ -278,7 +288,7 @@ export async function handleContext(store, { path, search, method, body, identit
   if (!UUID.test(text)) invalid();
   const id = text.toLowerCase(), given = await body();
   exactly(given, method === "PUT" ? ["version", "title", "text"] : ["version"]);
-  const change = { version: seen(given.version), ...(method === "PUT" ? { title: plain(given.title, MAX_TITLE, ""), text: plain(given.text, MAX_TEXT, LINES) } : {}) };
+  const change = { version: seen(given.version), ...(method === "PUT" ? { title: written(given.title, MAX_TITLE, ""), text: written(given.text, MAX_TEXT, LINES) } : {}) };
   return store.db.tx(async tx => {
     await store.permissions.lock(tx);
     const me = await authorized(tx) ?? fail(403, "forbidden");
@@ -293,7 +303,7 @@ export function connected(body, ...fields) {
   exactly(body, [...CONNECTION, "program", ...fields]);
   if (!CONNECTION.every(key => isUuid(body[key]))) invalid();
   // The name that an agent gave itself when it was connected: with something unseen in it, it goes on working without that.
-  return { ...body, program: plain(typeof body.program === "string" ? body.program.replace(UNSEEN, "") : null, 300, "") };
+  return { ...body, program: written(typeof body.program === "string" ? body.program.replace(UNSEEN, "") : null, 300, "") };
 }
 /** A door for the connector, which speaks for the agent of a person. `services`: those of oiksys.permisos.v1. `isProxy(req)`: the
  * connection comes from the peer «proxy». `routes(path)`: what answers there, given the body, or nothing. `scope`: the one that opens it. */

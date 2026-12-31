@@ -65,6 +65,7 @@ From the folder of the tool:
 | Command | What it does |
 |---|---|
 | `cuenta` | Explains [first sign-in](publishing.md#what-the-person-needs) in two sentences without connecting |
+| `continuar <file.json> <new directory> [--reunir <local directory>]` | [Change or recover a published tool](publishing.md#change-a-published-tool) using the file from Herramientas |
 | `entorno` | Checks Node, pnpm, Git and, optional, GitHub's `gh` |
 | `crear <name> [--titulo "…"] [--completo [--alcance persona\|herramienta\|cliente]]` | Makes a tool from a template, in `herramientas/<name>/` |
 | `preparar <folder> [--no-publicadas]` | Writes its `oiksys/` folder again: do it when the kit changes |
@@ -80,6 +81,7 @@ From the folder of the tool:
 | Folder | What it is |
 |---|---|
 | [`templates/`](templates/) | Where a new tool comes from: `light-tool` and `full-module` |
+| [`screens/`](screens/clients/App.tsx) | The first screen of a full module with `--alcance cliente`: the rows of all the clients, with their names |
 | [`examples/`](examples/) | Two finished tools to copy ideas from: a [list of clients](examples/client-summary/README.md) and a [dashboard](examples/client-dashboard/README.md) with filters, tabs, a chart and a dialog |
 | [`catalogue/`](catalogue/README.md) | What a tool can read or propose |
 | `modules/` | The names of the applications of OikSys, their permissions and the reserved names. The portal reads this list too |
@@ -95,6 +97,7 @@ From the folder of the tool:
 - **Which OikSys it works for** is in `installation.json`: its address and, in `repositories`, the organisation of GitHub where the tools are handed in. Without it, `proponer` uploads nothing and only leaves the file to send. `administrator`, optional, has the `name` and `mail` of who receives it, and `proponer` says them. The one here belongs to an invented company; `OIKSYS_KIT_INSTALLATION` points at another file.
 - **The people and clients of the simulator** can be the ones of an invented company of yours: [`company.json`](simulator/README.md#your-own-invented-company).
 - **The roles a tool can be for** come from the company's `roles.json`, beside that file or in the folder `OIKSYS_INSTALLATION_DIR` names. Without it, the kit uses the ones of the invented company, `default-roles.json`: `node scripts/roles.mjs` renews that copy.
+- **The frame** a page is tried in is the portal's: `node scripts/frame.mjs` renews `frame/`.
 - **The colours** of the simulator are a copy of the portal's: `node scripts/tokens.mjs` renews it.
 - **After changing** `ui/`, `client/`, `server/`, `base/` or the catalogue, the tools that already exist need `./devkit preparar <folder>` before `comprobar` accepts them.
 - **The tests:** `npm test` here, or `pnpm test kit` at the root of the repository. They need Linux or macOS, Git and pnpm. They create whole tools and check them, and the first time they download their packages.
@@ -105,4 +108,4 @@ The simulator already answers some reads that are not in the team's catalogue ye
 
 ## Licence
 
-The kit and its templates are under Apache 2.0 ([`LICENSE`](LICENSE)). `ui/`, the interface the portal and the tools share, is under AGPL 3.0 ([`ui/LICENSE`](ui/LICENSE)). The templates use it, so a tool that is given to others with that interface, or offered to them over a network, has to follow the AGPL too.
+The kit and its templates are under Apache 2.0 ([`LICENSE`](LICENSE)). `ui/`, the interface the portal and the tools share, and `frame/`, the portal's scripts of the frame, none of which goes in a tool, are under AGPL 3.0 ([`ui/LICENSE`](ui/LICENSE)). The templates use it, so a tool that is given to others with that interface, or offered to them over a network, has to follow the AGPL too.

@@ -8,6 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { appointments } from "../deploy/appointments/server/application.mjs";
 import { book, localDay } from "../deploy/appointments/server/book.mjs";
+import { AGENTS } from "./connected-agents.mjs";
 import { justInstalled } from "./just-installed.mjs";
 
 const APP = "appointments", MINE = /^\/(?:api\/)?citas(?:\/|$)/;
@@ -18,18 +19,19 @@ export const companyWithAppointments = async (t, options = {}) => withAppointmen
 /** What starts a company, as `start` does, with Citas beside it. Its installation already has the application. `day`: today, for its server. */
 export async function withAppointments(start) {
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
-  return async ({ day = localDay, ...more } = {}) => {
+  return async ({ day = localDay, now, wire, ...more } = {}) => {
     const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"] } });
-    const token = randomBytes(32).toString("base64url"), visits = book(new DatabaseSync(":memory:"), { retention: 30, day });
-    let answers = null;
+    const token = randomBytes(32).toString("base64url"), visits = book(new DatabaseSync(":memory:"), { retention: 30, day, now });
+    let answers = null, portal;
     const server = createServer((req, res) => answers(req, res));
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     const own = "http://127.0.0.1:" + server.address().port;
     async function serve(req, res, { url, base, cookie }) {
-      if (!MINE.test(url.pathname)) return false;
+      portal = base;
       // The portal answers the application at its own address, which is not known before.
       answers ??= appointments({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, visits, base: base + "/internal/" });
+      if (!MINE.test(url.pathname)) return false;
       const kept = (names) => Object.fromEntries(names.flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : [])));
       const writes = !["GET", "HEAD"].includes(req.method), pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": APP, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,
         ...kept(["accept", "x-csrf-token", "sec-fetch-mode", "sec-fetch-site"]), ...(writes ? { origin: PUBLIC_ORIGIN } : {}) } });
@@ -40,8 +42,18 @@ export async function withAppointments(start) {
       res.writeHead(answer.status, { ...headers, "cache-control": "private, no-store" }).end(Buffer.from(await answer.arrayBuffer()));
       return true;
     }
-    const services = parseServices(JSON.stringify({ [APP]: { token_sha256: tokenHash(token), apps: [APP] } }));
-    const company = await start({ ...more, serve, config: { identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
+    const secret = randomBytes(40).toString("hex");
+    const services = parseServices(JSON.stringify({ [APP]: { token_sha256: tokenHash(token), apps: [APP] },
+      ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read", "apps:propose"] } } : {}) }));
+    if (wire) wire.ask = async (agent, path, extra = {}) => {
+      const answer = await fetch(portal + "/internal/" + path, { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
+        body: JSON.stringify({ person_id: agent.person_id, agents_generation: agent.agents_generation, connection_id: agent.id, program: agent.program, ...extra }) });
+      return { status: answer.status, body: await answer.json() };
+    };
+    const fetchImpl = (url, options) => url.startsWith("http://gateway-appointments:8080/")
+      ? (wire.gateway ?? fetch)(url.replace("http://gateway-appointments:8080", own), options) : wire.fetch(url, options);
+    const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}),
+      config: { proposalHold: 0, ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
     return { ...company, visits, close: async () => { await company.close(); server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } };
   };
 }

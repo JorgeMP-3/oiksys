@@ -4,7 +4,7 @@ The look and the menu of OikSys, as the portal publishes them under `/_frame/v1/
 
 This is the promise to modules, tools and whoever installs OikSys. How each page of the portal is made inside is not promised: it is in the code and its tests. A company can call its clients by another word: the [vocabulary of the installation](installation-vocabulary.md).
 
-[What a page links](#what-a-page-links) · [A page of a module](#a-page-of-a-module) · [The bridge](#the-bridge) · [The end of the session](#the-end-of-the-session) · [Themes and modes](#themes-and-modes) · [Tokens](#tokens) · [Components](#components) · [On paper](#on-paper) · [Addresses](#addresses) · [What the server says](#what-the-server-says) · [Versions](#versions)
+[What a page links](#what-a-page-links) · [A page of a module](#a-page-of-a-module) · [The bridge](#the-bridge) · [The end of the session](#the-end-of-the-session) · [Themes and modes](#themes-and-modes) · [Tokens](#tokens) · [Components](#components) · [The bar at the top](#the-bar-at-the-top) · [A piece in large](#a-piece-in-large) · [What an application may use](#what-an-application-may-use) · [On paper](#on-paper) · [Addresses](#addresses) · [What the server says](#what-the-server-says) · [Versions](#versions)
 
 ## What a page links
 
@@ -21,7 +21,7 @@ This is for a page that the proxy serves directly: a module. **A [tool](oiksys-c
 | `/_frame/v1/fonts/` | Archivo and JetBrains Mono (SIL OFL), with their version in the file name |
 | `/_frame/v1/session.js` | A module, only if the page makes requests with the session of the person: [`ask`](#the-end-of-the-session) |
 
-The other files of the folder belong to the pages of the portal: do not link them.
+[Some more](#what-an-application-may-use) can be used to draw people, clients and pieces. The rest of the folder belongs to the pages of the portal: do not link it.
 
 - **It does not touch what is outside.** `frame.css` only styles the element with the class `ok` and what is inside it. `tokens.css` only sets `--ok-*` on the root element.
 - **It is always today's.** At these addresses, scripts and stylesheets are served with `Cache-Control: public, no-cache` and an `ETag`: the browser asks on each load whether they changed. Do not add `?v=`: the portal's own pages use it, with the hash of the file, to keep it for a year.
@@ -50,9 +50,18 @@ A module serves its own page and asks for the frame:
 
 - **Order.** As above: the sheets of the module after those of the frame, and its scripts after `mount.js`. `marca.js` gives the visible name of the product ([`oiksys-shell.v1`](oiksys-shell-v1.md)).
 - **The host** is the one element with `data-ok-frame`. It becomes the sheet of the page and gets the class `ok-sheet`, so `:not(.ok-sheet)` styles it until then, or if the frame never comes. Use `<main>`, or a `<div>` if the content already has its own `<main>`. `data-ok-current` is the entry of the menu to mark.
+- **On a computer the frame is [the bar at the top](#the-bar-at-the-top)** (from 60 rem), with the name of this page lit in it, and under the bar one sheet with its margins. The module changes nothing for that. One that lays out its first screen up to the edges of the window says so in the host:
+
+  | In the host | What it does |
+  |---|---|
+  | `data-ok-wide` | No sheet and no margins, at any width: the module draws its own. The ground of the page is `--ok-bg` |
+  | `data-ok-ground="hero"` | The first half of the bar is over the blue ground: its text is `--ok-on-hero`. The module gives the ground, as below |
+  | `data-ok-ground="hero-whole"` | Both halves are over it, with `--ok-hero` already given. From 137.5 rem by 56.25 rem only the first one, because a page has one more column there |
+
+  Its own sheet sets the columns and the grounds of the bar in `.ok-work[data-ok-current="…"]`, with the four `--ok-topbar-*` of [the bar at the top](#the-bar-at-the-top), and only from 60 rem: under that width there is no bar.
 - **Until the frame comes** the content is not seen, and in its place there is the shape of the frame. After 4 seconds without it, the content is seen as it is.
-- **The title** of the page is in the band, with the name that the entry has in the menu. A `.ok-ph h1` that says the same is only for a screen reader; one that says something else is seen too.
-- **The window scrolls,** not a box inside the page. What the module keeps in sight with `position: sticky` or `fixed` in its own sheets stays free of the frame on a phone: what is at the `bottom` goes over the tabs, and what is `sticky` at the `top` goes down by the height of the clock. Count 3.75 rem for the band. A `<dialog>` goes over everything, and nothing in it is moved.
+- **The title** of the page is in the band, and on a computer in the bar, with the name that the entry has in the menu. A `.ok-ph h1` that says the same is only for a screen reader; one that says something else is seen too.
+- **The window scrolls,** not a box inside the page. What the module keeps in sight with `position: sticky` or `fixed` in its own sheets stays free of the frame on a phone: what is at the `bottom` goes over the tabs, and what is `sticky` at the `top` goes down by the height of the clock. Count 3.75 rem for the band, and nothing for the bar of a computer, which goes up with the page. A `<dialog>` goes over everything, and nothing in it is moved.
 - **When the person comes back** to a page that was open, the menu is put as it is for them now, without touching the content. If this entry is not theirs any more, the page is loaded again.
 - **If the frame fails, the content stays,** without a menu: when `mount.js` cannot read `module.html`, also for lack of a session (401), or the sheet of the frame, the host gets `data-ok-frame-error` and a link to `/`. A session that ends later, with the page open, is [another matter](#the-end-of-the-session): the content goes.
 - **A guest** has no menu: the page takes them to `/`, which is theirs.
@@ -147,6 +156,7 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 | Choice and filters | `.ok-select` around a `<select>`, `.ok-seg`, `.ok-filters` (`.is-bar`), `.ok-chips`, `.ok-chip`, `.ok-chip-n`, `label.ok-check` around a checkbox | `.ok-seg` with `aria-pressed` or `aria-checked`; `.ok-chip` with `aria-pressed` |
 | Form | `.ok-form`, `.ok-form-row`, `.ok-fieldset` (`.is-inline`) | Each field keeps its `<label>`, and a group its `<legend>` |
 | Tabs | `.ok-tabs`, `.ok-tab` | Links in a `<nav>`, with `aria-current="page"`. If they change a panel in place, the page does the whole pattern of `role="tab"` |
+| Tool review | `.ok-tools-review`, `.ok-tool-decision`, `.ok-tool-history` | On a wide screen keep the trial and decision beside the expandable version history |
 | Section and card | `.ok-section`, `.ok-card` (`.is-sunk`), `.ok-cols`, `.ok-grid` (`.is-pairs`, `.is-fill`), `.ok-block`, `.ok-app-card` with `.ok-app-head`, `.ok-app-ic`, `.ok-app-more`, `.ok-app-actions` | A card does not go inside another |
 | Figure | `.ok-metrics` (`.is-strip`), `.ok-metric`, `.ok-figure` (`.is-unknown`), `.ok-delta` (`.is-good`, `.is-bad`), `.ok-pace` on `<progress>` (`.is-over`), `.ok-num`, `.ok-notice` (`.is-hot`) | An unknown figure is «—» with `.is-unknown`, never zero. Good or bad is also said in words |
 | Table | `.ok-table-wrap`, `.ok-table` (`.is-dense`, `.is-rows`, `.is-text`), `.is-num` | Headings with `scope`. The wrapper scrolls sideways and takes the focus. With `.is-rows` each row is a block on a phone: its cells need `data-ok-label` and the roles of a table |
@@ -165,11 +175,82 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 | Where | Classes |
 |---|---|
 | The menu and the bar | `.ok-app`, `.ok-main`, `.ok-sheet` (`.is-bare`), `.ok-top`, `.ok-top-grow`, `.ok-top-brand`, `.ok-top-me`, `.ok-rail`, `.ok-rail-foot`, `.ok-nav`, `.ok-nav-group`, `.ok-nav-more`, `.ok-me`, `.ok-menu-btn`, `.ok-scrim`, `.ok-skip` |
+| The bar at the top | `.ok-topbar`, `.ok-topbar-main`, `.ok-topbar-me`, `.ok-topnav`, `.ok-topbar-own`, `.ok-topbar-day` |
+| A person, an agent and the work, seen | `.ok-face` and `.ok-agent` (`.is-s`, `.is-m`, `.is-l`), `.ok-shot`, `.ok-wall` (`.is-large`), of `pieces.css`; `faces.js` and `wall.js` draw them |
 | The mark and the company | `.ok-brand`, `.ok-brandset` (`.is-beside`, `.is-above`), `.ok-brand-mark`, `.ok-brand-name`, `.ok-brand-company`, `.ok-company-logo`, `.ok-inst`, `.ok-inst-mark`, `.ok-lockup`, `.ok-wordmark`, `.ok-piece-people`, `.ok-piece-agents`, `.ok-piece-apps` |
-| The search | `.ok-search-box`, `.ok-search`, `.ok-search-input`, `.ok-search-open`, `.ok-search-close`, `.ok-search-panel`, `.ok-search-note`, `.ok-search-list`, `.ok-search-group`, `.ok-search-option` On a touch screen, closing the keyboard leaves the results where they are; a press outside the box closes them |
+| The search | In the bar, `.ok-search-box` and its button `.ok-search-open`. What it opens: `.ok-search-layer`, `.ok-search`, `.ok-search-input`, `.ok-search-close`, `.ok-search-panel`, `.ok-search-list`, `.ok-search-note` and `.ok-search-option`, each with its picture in `.ok-search-look`: `.ok-search-piece`, `.ok-search-logo`, `.ok-search-letter` (a client without a logo), `.ok-search-face` or `.ok-search-tile`. The markup is one for every page (`src/render-search.mjs`) |
 | One page | `.ok-org`, `.ok-area`, `.ok-new`, `.ok-approval`, `.ok-approval-actions`, `.ok-player`, `.ok-plan-heading`, `.ok-plan-chain`, `.ok-plan-area`, `.ok-tray-mine`, `.ok-tray-body`, `.ok-tray-row`, `.ok-tray-mark`, `.ok-tray-what`, `.ok-tray-line`, `.ok-tray-when`, `.ok-tray-actions` |
 | The map of connections | `.ok-map`, `.ok-dg`, `.ok-dg-wide`, `.ok-dg-tall`, `.ok-dg-node`, `.ok-dg-center`, `.ok-dg-core`, `.ok-dg-core-label`, `.ok-dg-label`, `.ok-dg-sub`, `.ok-dg-start`, `.ok-dg-edge`, `.ok-dg-dashed`, `.ok-dg-head`, `.ok-dg-flow-number`, `.ok-dg-legend`, `.ok-dg-n` |
 | Pages without a menu | `.ok-outside`, `.ok-outside-title`, `.ok-standin-actions` |
+
+## The bar at the top
+
+On a computer, from 60 rem, every page has the menu in a bar at the top. What is not in it is one press away: in «Aplicaciones», which ends in «Menú completo»,
+or under the face of the person, with Mi perfil, Ayuda and, for who administers, Administración. On a phone the menu is at the foot.
+
+`workDocument({ ground, sheet })` of `src/render-layout.mjs` writes it, and `writeFrame` fills it for each person: Inicio and Clientes,
+«Aplicaciones» with each application and tool of theirs in their order, the search, the day of the company, their notices, their agent and their menu.
+**The page that is open has its own name lit.** One that is neither Inicio nor Clientes has it after «Aplicaciones». A page has one sheet under the bar,
+with its margins, and what moves is that sheet; with `sheet: false` it has columns of its own, up to the edges of the window, and the window moves.
+
+| What a page may set, on its `.ok-work` | What for |
+|---|---|
+| `--ok-topbar-cols` | The columns of the bar, the same as the ones of the page: the first is the bar, and the last holds the day and the person |
+| `--ok-topbar-ground`, `--ok-topbar-me-ground` | The ground of each half. With `ground: "hero"` the text of the first one is `--ok-on-hero`. The ground comes from the page, and is `--ok-hero` |
+| `--ok-topbar-pad` | The space at its sides |
+
+`--ok-topbar-h`, its height, is only read: what stays in sight goes under it. A `<details data-ok-drop>` in the bar closes with Escape, with a press outside
+and when another one opens.
+
+## A piece in large
+
+`/_frame/v1/layer.js` opens a piece over the page, nearly as large as the window: the version before and the one of now, who made it, what was asked for and the
+answers that its application takes ([`oiksys-work.v1`](oiksys-work-v1.md#answering-a-row-of-an-application)). It is for the pages of the portal, and **it does not
+know which page it is in**. It brings its own styles.
+
+```js
+import { openLayer, openWork } from "/_frame/v1/layer.js";
+await openLayer({ series, at, changed });   // a series, in the order of the page, and the key of the one that opens
+await openWork(row, { changed });           // one alone, also one that waits for nobody
+```
+
+- **Each one** is what `application-work.js` gives, with `key`, its client, `label` (the application) and `href`: a row of Inicio, or a work of a client.
+  Its client may bring its `logo`, as `GET /api/bff/v1/my-clients` gives it; without one it is the first letter of its name. Its words are not said beside its
+  picture and its answers: in a list they say how to get here.
+- **`changed(key)`** is called when the application has said yes, and never before. The promise ends when the layer closes, with the focus where it was.
+- **Six seconds.** An answer is held for six seconds with «Deshacer», and then it is sent. The next answer, closing the page or signing out send it at once.
+  Closing the layer does not: a page that gives its own `decisions` (`decisions.js`), as Inicio and Clientes do, goes on saying it, with «Deshacer», until the six seconds end.
+  Signing out waits for its answer. If the session ends in another tab, or by itself, what waited is dropped before the page is loaded again: nothing is sent without a session, or with the one of somebody else.
+  The buttons that decide are off until what a sending needs, the token of the session, has been read: whoever presses and leaves at once loses nothing.
+  `back` opens the piece with the words that were taken back.
+  Until its application says yes, nobody is told «Aprobada»: what was pressed is there, with «Enviando…». When it says no, the piece takes answers again and the reason is beside them.
+- **Once decided, it stays in front** and the next one that waits is a button: it does not come by itself, so a double click decides once.
+- **Nobody answers about what they have not seen:** the buttons wait until the whole picture has loaded. If another version comes meanwhile, it is said, and it has to be seen too.
+- **A text half written** stays with its piece when somebody passes to another one, closes the layer or loads the page again, as [every draft](oiksys-work-v1.md#the-frame-around-it).
+- **Keys:** ← and → pass through the series, the space bar shows the version before while it is held, Intro sends what is written, Ctrl Z takes back, and Esc leaves the words first and then the layer.
+
+## What an application may use
+
+A page that [links the frame](#a-page-of-a-module) can draw the people, the clients and the work as Inicio does. It links the two sheets itself, after
+`frame.css`: `mount.js` brings only the styles of the frame. Campañas does.
+
+| From `/_frame/v1/` | What it gives |
+|---|---|
+| `pieces.css` | `.ok-face`, `.ok-agent` and `.ok-logo` (`.is-s`, `.is-m`, `.is-l`), `.ok-shot`, and `.ok-wall`: rows of one height that fill the width. Each `li` says its proportion, width by height, in `--r`; the height is `--rh` |
+| `layer.css` | The look of [a piece in large](#a-piece-in-large), on a `<dialog class="ok-layer ok-work">`: `.ok-layer-top` (`-app`, `-go`, `-shut`), `.ok-layer-see` (`-pics`, `-vs`) and `.ok-layer-side` (`-text`, `-client`, `-due`, `-hist`, `-act`, `-next`), and `.ok-layer-said` over it |
+| `faces.js` | `face(person, size)`, `agentFace(person, size)` and `logo(client, size)`, with what [people](oiksys-bff-people-v1.md) and [my-clients](oiksys-bff-my-clients-v1.md) answer |
+| `wall.js` | `shot(picture)`: a picture, or its frame when there is none |
+| `set-vars.js` | `vars({ "--r": 0.7 })`, on an element of a template: the content policy takes no `style=` |
+| `decisions.js` | `createDecisions({ run, ready })` and `sentOnLeaving(decisions, { out })`: six seconds with «Deshacer», one decision at a time, and it is sent when the page is left. `ready` reads what a sending needs, and until `decisions.can()` the buttons that decide are off: nothing is held before |
+| `work-frame.js` | Only `leaving`, for that `out`: what has to be sent before whoever signs out has no session |
+| `lib/lit-html.js`, `lib/directives/repeat.js` | `html`, `svg`, `nothing`, `render` and `repeat`, to draw what the ones above return |
+
+- **`openLayer()` is not one of them.** It is of the pages of the portal, that do not know the inside of any application. One that has more to show of a piece
+  (every version, its original file) draws its own, with these classes, and answers from its own server.
+- **The names and the photos are of the portal.** An application has the identifier of a person and of a client. What the portal does not say, it does not
+  say either: «otra persona», and no logo.
+- **Nothing is «Aprobado» before the server of the application has said so.** `run` gives `{ ok: true }`, or `{ ok: false, problem }` with what is said.
+- Fields, classes and sizes are added, and the ones above are not taken away while this is `v1`.
 
 ## On paper
 
@@ -208,12 +289,13 @@ These can be linked and shared. Nothing in an address gives access: the page ask
 |---|---|
 | `/next/clientes/?cliente=<cl_…>` | The page of a client. The same answer if it does not exist and if the person may not see it. `periodo`: `last_7_days`, `last_30_days`, `month`, `last_month` or `last_90_days` |
 | `/next/clientes/?cliente=<cl_…>&texto=<uuid>&version=<n>` | The same page focused on a text it can still show. [Search](oiksys-busqueda-v1.md) may add `desde` and `hasta` to mark a passage |
+| `/next/clientes/?cliente=<cl_…>&contacto=<uuid>` | The same page with who to call there. One that is not there any more opens the page, and says nothing |
 | `/next/clientes/?buscar=<text>` | The list, filtered, 80 characters at most |
 | `/next/incidencias/#ver=<owner>/<repository>/<number>` | An issue. `#crear`: the form. `#admin`: its administration |
 | `/next/noticias/?tipo=<application>` | The news of that application |
 | `/next/guias/?tipo=<application>` | The guides of that application |
 | `/next/conexiones/#app-<application>` | Its place in the map |
-| `/next/perfil/?ver=<part>` | A part of Mi perfil: `menu`, `puesto`, `permisos`, `plane`, `claves`, `agente`, `puestos` or `guardado`. The older `#mi-vista` leads to `menu` and `#mi-agente` to `agente` |
+| `/next/perfil/?ver=<part>` | A part of Mi perfil: `menu`, `puesto`, `permisos`, `plane`, `claves`, `agente`, `registro`, `puestos` or `guardado`. The older `#mi-vista` leads to `menu` and `#mi-agente` to `agente` |
 | `/equipo/?ver=<view>` | Administración: `puestos`, `registro` or `ajustes`, and without it, the people. `abre=<id>` opens one of its list. The tabs of the page before (`#permisos`, `#altas`…) lead to the same place |
 
 A filter that is not one of these is ignored.

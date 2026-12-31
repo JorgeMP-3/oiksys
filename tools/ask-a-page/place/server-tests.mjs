@@ -31,7 +31,7 @@ if (process.argv[1] === import.meta.filename) {
     symlinkSync(path.join(from, "node_modules"), path.join(folder, "node_modules"));
     const manifest = JSON.parse(readFileSync(file, "utf8"));
     // As ./devkit crear leaves it.
-    Object.assign(manifest.datos_propios, { alcance: scope, ...(scope === "cliente" ? { clientes_de: "anuncios" } : {}) });
+    Object.assign(manifest.datos_propios, { alcance: scope, ...(scope === "cliente" ? { clientes_de: "clientes" } : {}) });
     writeFileSync(file, JSON.stringify(manifest));
     const passed = passedOf(folder);
     if (!existsSync(passed)) {

@@ -12,7 +12,7 @@ export default {
   looked: (when) => `Mirado ${when}.`,
   never: "Todavía no se ha mirado.",
   loading: "Cargando lo que se ha entregado…",
-  none: ["No hay nada entregado", "Cuando alguien le diga «entrégala» a su agente, saldrá sola aquí y en tu Inicio, en «Te toca»."],
+  none: ["No hay nada entregado", "Cuando alguien le diga «entrégala» a su agente, saldrá sola aquí y en tu Inicio."],
   down: "No se ha podido leer lo que se ha entregado.",
   retry: "Reintentar",
   // Why «Mirar ahora» brought nothing new. What was there stays.
@@ -25,9 +25,21 @@ export default {
   },
   states: { new: ["Nueva", "is-accent"], update: ["Cambio", "is-info"], published: ["Publicada", "is-good"], refused: ["No se puede publicar", "is-bad"], withdrawn: ["Retirada", "is-warn"] },
   // Nobody proves who made it: that is what its file says, and it is said that way wherever the name is.
-  by: (owner, version) => `Según su archivo, la hizo ${owner}. Versión ${version}.`,
-  otherMaker: (owner, { name, same_name: same }) => (same ? `Según su archivo, la hizo ${owner}, pero con otro correo que la versión que se usa ahora. Pregúntale si es suya antes de publicar.`
-    : `Según su archivo, esta versión la hizo ${owner}. La que se usa ahora la hizo ${name}. Pregunta a ${name} antes de publicar.`),
+  by: (owner, version) => `Versión ${version}. Según su archivo, responde ${owner}.`,
+  otherMaker: (owner, { name, same_name: same }) => (same ? `Según su archivo, responde ${owner}, pero con otro correo que la versión que se usa ahora. Pregúntale si es suya antes de publicar.`
+    : `Según su archivo, de esta versión responde ${owner}. De la que se usa ahora responde ${name}. Pregunta a ${name} antes de publicar.`),
+  history: "Historial de versiones",
+  edit: "Ficha para tu agente",
+  active: version => `Se usa la ${version}`,
+  recovery: version => `Recuperar la ${version}`,
+  recoverHelp: "Pasa la ficha a tu agente. Te preparará otra versión para que la pruebes antes de publicarla.",
+  delivery: ({ requested, submitted }) => requested || submitted
+    ? `Según la entrega, la pidió ${requested ?? "—"} y la entregó ${submitted ?? "—"}.`
+    : "No consta quién la pidió ni quién la entregó.",
+  responsible: owner => `Responde ${owner ?? "—"}.`,
+  restored: version => `Recupera la versión ${version}.`,
+  publisher: (by, when) => `La publicó ${by ?? "—"} ${when}.`,
+  noPublication: "Sin publicar.",
   version: (version) => (version ? `Versión ${version}.` : ""),
   inUse: (version) => `Ahora se usa la ${version}.`,
   forWhom: (everybody, roles) => `Es para ${everybody ? "todo el equipo" : list(roles)}.`,
@@ -52,6 +64,7 @@ export default {
   what: {
     "anuncios.totales": "el gasto y los leads de los anuncios", "crm.resultados": "los leads, las citas y las ventas del CRM", "plane.encargos": "los encargos de cada cliente", "plane.encargo": "un encargo",
     "bff.clientes": "la lista de clientes", "bff.my-clients": "los clientes de cada persona", "bff.my-tools": "sus herramientas", "bff.my-permissions": "sus permisos", "bff.my-pieces": "sus piezas",
+    "bff.my-name": "el nombre de quien la abre", "bff.my-team": "los nombres de sus compañeros",
   },
   open: "Abrir",
   // One that was taken away, and taking it.
@@ -75,8 +88,8 @@ export default {
   turn: {
     kinds: { new: "Herramienta nueva", update: "Cambio en una herramienta" },
     // One line on a phone. Whom it is for is the first thing in the panel.
-    context: (owner) => `De ${owner}, según su archivo`,
-    everybody: "todo el equipo", facts: { owner: "La hizo", version: "Versión", reads: "Lee", whom: "Es para" },
+    context: (owner) => `Responde ${owner}, según su archivo`,
+    everybody: "todo el equipo", facts: { owner: "Responde", version: "Versión", reads: "Lee", whom: "Es para" },
     version: (version, before) => (before ? `${version}. Ahora se usa la ${before}` : version),
     nothing: "Nada de OikSys", proves: "según su archivo. OikSys no puede comprobarlo",
     try: "Pruébala antes", tryAs: (name) => `Como ${name}`, tryMine: "Con tus permisos",
@@ -121,12 +134,13 @@ export default {
   failed: {
     own_permissions: "Cambia lo que tiene alguien que administra, y eso solo puede decidirlo la persona dueña.",
     who_changed: "No se ha publicado: mientras mirabas ha cambiado quién la tiene. Léelo otra vez en su ficha.",
+    base_changed: "Ha cambiado la versión en uso. Devuelve esta entrega desde Inicio y pide que reúnan los cambios.",
     older_version: "Ya se usa una versión posterior.",
     area_title_conflict: "El nombre de su apartado del menú no es el que ya se usa.",
     not_found: "Esa versión ya no está. Pulsa «Mirar ahora».",
     other: "No se ha podido publicar. Prueba otra vez.",
     // What «Devolver» can be told.
-    another_version: "No se ha hecho nada: ha llegado otra versión mientras mirabas. Está en «Te toca».",
+    another_version: "No se ha hecho nada: ha llegado otra versión mientras mirabas. Está en Inicio.",
     notReturned: "No se ha podido devolver. Prueba otra vez.",
     already_published: "No se ha devuelto: esa versión ya está publicada.",
     already_returned: "Otra persona la ha devuelto antes.",
@@ -136,6 +150,6 @@ export default {
     not_published: "Ya no está publicada.",
     notWithdrawn: "No se ha podido retirar. Prueba otra vez.",
     holds_changed: "No se ha retirado: mientras mirabas ha cambiado quién la tiene o qué versión se usa. Prueba otra vez.",
-    unknown: "No se sabe si se ha guardado. Mira si sigue en «Te toca» antes de repetirlo.",
+    unknown: "No se sabe si se ha guardado. Mira si sigue en Inicio antes de repetirlo.",
   },
 };

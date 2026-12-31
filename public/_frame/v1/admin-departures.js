@@ -1,6 +1,7 @@
 import { html, nothing } from "./lib/lit-html.js";
 import { keyed } from "./lib/directives/keyed.js";
-import { button } from "./work-controls.js";
+import { button, doneLine } from "./work-controls.js";
+import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { LIST, thingOf, valueOf } from "./admin-model.js";
 import { longMoment } from "./work-dates.js";
 import D from "./es-departures.js";
@@ -12,11 +13,21 @@ const label = one => one.name || (one.id === "vault" ? D.account : D.mail);
 const pending = one => one.kind !== "integrated" && !one.finished;
 const open = (app, title = label(app)) => html`<a href=${app.manage} target="_blank" rel="noopener noreferrer">${title} ↗</a>`;
 
-// The list and the checks are independent of taking access away. A return from an outside program checks Plane again.
-export function departurePanel({ admin, read, send, redraw, leads }) {
-  let data, previous, editing, problem, writing = false, reading = 0;
+// The list and the checks are independent of taking access away. Of what it looks at by itself, the portal says which lines are due (`due`).
+// Coming back from the page of Plane where somebody is taken out looks at that line again, whenever it was.
+export function departurePanel({ admin, read, send, redraw, leads, leaving }) {
+  let data, previous, editing, problem, why, writing = false, reading = 0;
   let selection = "", preview = [], checkingForm = false;
-  const checking = new Set();
+  const checking = new Set(), visited = new Set();
+  // «Marcar hecho» can be taken back for the same six seconds as a decision in Inicio: only then it is sent.
+  const marks = createDecisions({ run: async ({ job }) => {
+    const result = await send(path, job).catch(() => null);
+    if (result?.status !== 200) problem = result?.status === 409 ? D.change : D.failed;
+    await load();
+    return { ok: result?.status === 200 };
+  } });
+  marks.subscribe(redraw);
+  sentOnLeaving(marks, { out: leaving });
   async function load(look = false) {
     const round = ++reading, answer = await read(path).catch(() => null);
     if (round !== reading) return;
@@ -24,24 +35,27 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
     if (data) data.projects ??= [];
     redraw();
     if (!look || !data) return;
-    const jobs = data.departures.filter(exit => exit.programs.some(one => pending(one) && one.kind === "connected"))
-      .map(exit => ({ action: "check", event: exit.event, program: "plane" }));
-    jobs.push(...data.projects.map(row => ({ action: "project", id: row.id })));
-    for (const job of jobs) {
+    const jobs = data.departures.flatMap(exit => exit.programs.filter(one => pending(one) && one.kind === "connected").map(one => ({ key: exit.event, due: one.due, job: { action: "check", event: exit.event, program: one.id } })));
+    jobs.push(...data.projects.filter(row => row.manage).map(row => ({ key: row.id, due: row.due, job: { action: "project", id: row.id } })));
+    for (const { key: line, due, job } of jobs) {
       if (round !== reading) break;
-      await check(job, false);
+      const back = visited.delete(line);
+      if ((back || due) && !await check(back ? job : { ...job, auto: true }, false)) break;
     }
     if (round === reading && jobs.length) await load();
   }
+  /** Whether there is any use in looking at the next one: not when their minute in Plane is for their own work. */
   async function check(job, refresh = true) {
-    const key = job.event ?? job.id;
-    if (checking.has(key)) return;
-    checking.add(key);
+    const line = job.event ?? job.id;
+    if (checking.has(line)) return true;
+    checking.add(line);
     redraw();
     const result = await send(path, job).catch(() => null);
-    checking.delete(key);
+    checking.delete(line);
     if (![200, 409].includes(result?.status)) problem = D.failed;
+    if (result?.body?.saved) why = result.body.why;
     if (refresh) await load();
+    return result?.body?.saved !== false;
   }
   // An answer to a previous selection never enters the next question.
   async function before({ form, clients, permits, projects }) {
@@ -58,10 +72,10 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
     preview = [];
     checkingForm = !!key;
     for (const { id, name } of removed) {
-      const result = await send(path, { action: "preview", client: id, person: form.target.id }).catch(() => null);
+      const result = await send(path, { action: "preview", client: id, person: form.target.id, auto: true }).catch(() => null);
       if (selection !== key) return;
       if (result?.status === 200 && result.body?.member === true) preview.push({ name, manage: result.body.manage });
-      else if (result?.status === 200 && result.body?.member === null) preview.push({ name });
+      else if (result?.status === 200 && result.body?.member === null) preview.push({ name, who: result.body.who });
       else if (result?.status !== 409 && result?.status !== 200) preview.push({});
       redraw();
     }
@@ -70,10 +84,10 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
   }
   function warningBefore() {
     if (!preview.length && !checkingForm) return nothing;
-    return html`<div class="adm-preview">${preview.map(row => html`<p class="ok-fill-note" role="status">${row.manage ? html`${D.before(row.name)} ${manage(row)}` : row.name ? D.unknown(row.name) : D.failed}</p>`)}
+    return html`<div class="adm-preview">${preview.map(row => html`<p class="ok-fill-note" role="status">${row.manage ? html`${D.before(row.name)} ${manage(row)}` : row.who ? D.notYours(row.name, row.who) : row.name ? D.unknown(row.name) : D.failed}</p>`)}
       ${checkingForm ? html`<p class="ok-fill-note" role="status">${D.reading}</p>` : nothing}</div>`;
   }
-  const manage = row => html`<a href=${row.manage} target="_blank" rel="noopener noreferrer">${D.manageProject} ↗</a>`;
+  const manage = row => html`<a href=${row.manage} target="_blank" rel="noopener noreferrer" @click=${() => row.id && visited.add(row.id)}>${D.manageProject} ↗</a>`;
   function update() {
     const state = admin.state();
     if (state.kind !== "ready") { data = previous = undefined; reading++; return; }
@@ -129,13 +143,13 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
       })}</ul>` : nothing}
       ${data.projects.length ? html`<h2 class="ok-group">${D.projects}</h2><ul class="ok-todos is-own">${data.projects.map(row => {
         const person = admin.one(row.person);
-        return person ? html`<li><span><b>${leads(person, "people")}</b><small>${row.name}</small></span></li>` : nothing;
+        return person ? html`<li><span><b>${leads(person, "people")}</b><small>${row.name ?? D.hidden}</small></span></li>` : nothing;
       })}</ul>` : nothing}
       <details class="ok-more-of"><summary>${D.applications}</summary><p>${D.detail}</p>
         <ul class="ok-todos">${data.programs.map(app => html`<li><span>
           <b>${app.manage ? open(app, app.application ? app.application.name + " · " + label(app) : label(app)) : label(app)}</b>
           <small>${T.all.kinds[app.kind]} · ${T.all.access[app.kind]}</small>
-          ${app.manage ? html`<small>${app.responsible || D.admin} · ${new URL(app.manage).host}</small>` : nothing}</span>
+          ${app.manage ? html`<small>${D.remover(app.responsible || D.admin)} · ${new URL(app.manage).host}</small>` : nothing}</span>
           ${app.manage ? button({ label: D.edit, click: () => edit(app), disabled: writing }) : nothing}</li>`)}</ul>
         ${editing ? form() : button({ label: D.add, click: () => edit({}) })}
         ${problem ? warning() : nothing}
@@ -148,18 +162,27 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
         <small>${D.verifyOutside}</small>
         ${button({ label: D.confirmedOutside, disabled: writing, click: () => write({ action: "confirm", ...target, checked: row.checked }) })}
       </details>`);
+  /** Why nobody could look, when it is the key of whoever looks and not the other person. */
+  const ownKey = () => {
+    const page = why === "no_key" && data.programs.find(app => app.application?.key)?.application.key;
+    return page ? html`<p class="ok-problem" role="status"><span>${D.ownKey}</span> <a href=${page}>${D.key}</a></p>` : nothing;
+  };
+  /** Of whom only an owner may take out, the page says it once and offers nothing here. */
   function person(one) {
+    const locked = admin.locked(one);
     if (one.status !== "out") {
       const rows = data?.projects.filter(row => row.person === one.id);
       const closed = data?.confirmedProjects?.filter(row => row.person === one.id) ?? [];
       if (!rows?.length && !closed.length) return nothing;
       return html`<section class="ok-block-of adm-exit">
         ${rows.length ? html`<h3>${D.projects}</h3><ul class="ok-todos">${rows.map(row => {
+          if (!row.manage) return html`<li><span><b>${row.name ?? D.hidden}</b><small>${D.needsTasks(row.who)}</small></span></li>`;
           const busy = checking.has(row.id);
           return html`<li><span><b>${row.name}</b>
             <small role="status">${busy ? D.reading : row.failed ? D.failure(longMoment(row.failed)) : row.checked ? D.after(longMoment(row.checked)) : D.later}</small>
-            ${manage(row)}${confirmOutside(row, { id: row.id })}</span>${button({ label: D.check, disabled: busy || writing, click: () => check({ action: "project", id: row.id }) })}</li>`;
-        })}</ul>` : nothing}
+            ${row.previous ? html`<small>${D.previousProject}</small>` : nothing}
+            ${manage(row)}${locked ? nothing : confirmOutside(row, { id: row.id })}</span>${locked ? nothing : button({ label: D.check, disabled: busy || writing, click: () => check({ action: "project", id: row.id }) })}</li>`;
+        })}</ul>${ownKey()}` : nothing}
         ${closed.length ? html`<details class="ok-more-of"><summary>${D.confirmedProjects}</summary><ul class="ok-todos">
           ${closed.map(row => html`<li><span><b>${row.name}</b><small>${receipt(row)}</small></span></li>`)}</ul></details>` : nothing}
         ${problem ? warning() : nothing}</section>`;
@@ -174,16 +197,23 @@ export function departurePanel({ admin, read, send, redraw, leads }) {
       ${admin.agents().length ? html`<p>${D.company}</p>` : nothing}
       <h3>${left.length ? D.pending : D.clear}</h3>
       <ul class="ok-todos">${left.map(app => {
-        const automatic = app.kind === "connected", busy = automatic && checking.has(exit.event);
-        const status = !automatic ? D.manual : busy ? D.reading : app.failed ? D.failure(longMoment(app.failed)) : app.checked ? D.still(longMoment(app.checked)) : D.later;
-        return html`<li><span><b>${open(app)}</b><small>${app.responsible || D.admin}</small><small role="status">${status}</small>
-          ${automatic ? confirmOutside(app, { event: exit.event }) : nothing}</span>
-          ${button({ label: automatic ? D.check : D.done, disabled: busy || writing, click: () => automatic ? check({ action: "check", event: exit.event, program: app.id }) : write({ action: "done", event: exit.event, program: app.id }) })}</li>`;
+        const automatic = app.kind === "connected", busy = automatic && checking.has(exit.event), job = { action: automatic ? "check" : "done", event: exit.event, program: app.id };
+        const mark = { key: exit.event + " " + app.id, title: label(app), job }, marked = ["held", "sending"].includes(marks.of(mark.key)?.kind);
+        const status = marked ? D.marking : !automatic ? D.manual : busy ? D.reading : app.failed ? D.failure(longMoment(app.failed)) : app.checked ? D.still(longMoment(app.checked)) : D.later;
+        return html`<li><span><b @click=${() => automatic && visited.add(exit.event)}>${open(app)}</b><small>${D.remover(app.responsible || D.admin)}</small><small role="status">${status}</small>
+          ${automatic && !locked ? confirmOutside(app, { event: exit.event }) : nothing}</span>
+          ${locked || marked ? nothing : button({ label: automatic ? D.check : D.done, disabled: busy || writing, click: () => automatic ? check(job) : marks.hold(mark) })}</li>`;
       })}</ul>
+      ${ownKey()}
       ${problem ? warning() : nothing}
       ${closed.length ? html`<details class="ok-more-of"><summary>${D.recorded}</summary><ul class="ok-todos">${closed.map(app => html`<li><span><b>${label(app)}</b>
         <small>${receipt(app)}</small></span></li>`)}</ul></details>` : nothing}
     </section>`;
   }
-  return { update, list, person, warningBefore, kind };
+  /** What was just marked, while it can be taken back or is on its way. */
+  function marking() {
+    const held = marks.held(), last = held ?? marks.last();
+    return held || last?.kind === "sending" ? doneLine({ done: { title: last.title }, name: D.marking, undo: held ? marks.undo : undefined, dismiss: marks.flush }) : null;
+  }
+  return { update, list, person, warningBefore, kind, marking };
 }

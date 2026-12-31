@@ -9,6 +9,17 @@ tools/ask-a-page/try.sh     # tries it whole in a browser at the real address, i
 
 It needs `box`, Incus and Tailscale, and the address is only for the tailnet, on port 8475.
 
+**To change the place without closing it,** with a new container beside the one in use:
+
+```sh
+tools/ask-a-page/beside.sh make    # a copy of the folder, the pages and what people wrote, with the kit of this worktree, on port 8476
+tools/ask-a-page/try.sh            # tries that one whole
+tools/ask-a-page/beside.sh move    # brings again what the one in use has, and puts the new one at 8475
+tools/ask-a-page/beside.sh back    # the one before, as it was. What was made or written after the move stays in the new one
+```
+
+**A page runs in its frame,** as in OikSys (`docs/contracts/oiksys-caja-v1.md`), with the bar in the page around it. In `steps.mjs`, `page` is what is in the frame, and `page.around` is the page with the bar.
+
 ## For the agent in the chat, in `~/oiksys/notes/ask-a-page`
 
 | Command | What it takes | Seconds |
@@ -36,7 +47,7 @@ They work from any folder with their whole path, `~/oiksys/notes/ask-a-page/show
 | `host/` | The commands above. They only call the container: nothing of a page runs outside it |
 | `place/` | What runs in the container: the server, the browser, how a page is built and shown, and what `try.sh` does |
 | `pages/` | The two first pages |
-| `guide/` | What the agent of the chat reads: `agent.md`, which is the `CLAUDE.md` of the folder, how a page is made, and the list of what the agency already has. `make.sh` does not put them there: copy them by hand to the folder and, the list, also to `ask-a-page-brief`, from where `./reset` takes it |
+| `guide/` | What the agent of the chat reads: `agent.md`, which is the `CLAUDE.md` of the folder, how a page is made, and the list of what the agency already has. `beside.sh` puts the first two there. The list has what was made since: copy it by hand, also to `ask-a-page-brief`, from where `./reset` takes it |
 | `company.json` | Agencia Tejado, invented |
 
 The kit goes into the container read only. The versions shown and what people write are in `~/oiksys/notes/ask-a-page-place`, outside it, so a restart or a new container loses nothing.

@@ -2,9 +2,9 @@
 // rule as the list of clients (`seenClients`), and whoever may write what is known of it writes this too. The permission is asked here on every
 // read, also of the logo, and on every write, in its own transaction.
 import { randomUUID } from "node:crypto";
-import { exactly, fail, invalid, iso, plain } from "./context.mjs";
+import { exactly, fail, invalid, iso, written } from "./context.mjs";
 import { LOOK, lookOf, seenClients } from "./my-clients.mjs";
-import { pixelPng } from "./pixel-png.mjs";
+import { drawInTurn, pixelPng } from "./pixel-png.mjs";
 import { UUID } from "./roles.mjs";
 import { MOST, colourOf, goodEmail, goodPhone } from "../public/_frame/v1/client-card-model.js";
 import { groundOf } from "../public/_frame/v1/company-logo.js";
@@ -18,7 +18,7 @@ const wrong = field => fail(400, "invalid_request", { field });
 function line(given, field, good = () => true) {
   if (given === null || typeof given === "string" && !given.trim()) return null;
   let text;
-  try { text = plain(given, MOST[field], ""); } catch { wrong(field); }
+  try { text = written(given, MOST[field], ""); } catch { wrong(field); }
   return good(text) ? text : wrong(field);
 }
 /** What was sent as the logo: none, the one there is by its identifier, or a new one, drawn again here from its pixels. */
@@ -73,6 +73,14 @@ export class ClientCards {
   /** What the agent of somebody who may read what is known of the client gets with it. The caller has asked for the permission. */
   async forAgent(tx, clientId) {
     return { line: (await this.card(tx, clientId)).line, contacts: (await this.contacts(tx, clientId)).map(({ changed, ...contact }) => contact) };
+  }
+
+  /** Asked before a picture is drawn, which costs: whoever may not write it is refused first. The write asks again under the lock. */
+  async allowed(viewer, clientId) {
+    return this.db.tx(async tx => {
+      await this.seen(tx, viewer, clientId);
+      if (!await this.mayWrite(tx, viewer.identity.id, clientId)) fail(403, "forbidden");
+    });
   }
 
   // The writes take the lock of the permissions and ask again under it who the person is, so what was allowed when one began is still allowed when it is
@@ -141,6 +149,8 @@ export async function handleCard(cards, { path, search, method, body, identity, 
     const words = { version: seen, name: line(given.name, "name") ?? wrong("name"), role: line(given.role, "role"), phone: line(given.phone, "phone", goodPhone), email: line(given.email, "email", goodEmail) };
     return cards.write(viewer, authorized, clientId, async (tx, person, at) => { await cards.keepContact(tx, person, at, clientId, id, words); return { contact: (await cards.contacts(tx, clientId, id))[0] }; });
   }
-  const card = { version: seen, line: line(given.line, "line"), colour: given.colour === null ? null : colourOf(given.colour) ?? wrong("colour"), logo: logoOf(given.logo) };
+  const card = { version: seen, line: line(given.line, "line"), colour: given.colour === null ? null : colourOf(given.colour) ?? wrong("colour") };
+  if (typeof given.logo?.png === "string") await cards.allowed(viewer, clientId);
+  card.logo = await drawInTurn(identity.id, () => logoOf(given.logo));
   return cards.write(viewer, authorized, clientId, async (tx, person, at) => { await cards.keepCard(tx, person, at, clientId, card); return { card: await cards.card(tx, clientId) }; });
 }

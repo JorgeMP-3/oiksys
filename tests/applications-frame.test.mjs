@@ -49,10 +49,12 @@ for (const { name, wide, launch, context } of browsers()) {
       await use({ ...tools, to: (path) => tools.page.goto(company.address + path) });
       assert.deepEqual(refused, [], "nothing is refused by the policy of the application");
     }));
-    const framed = (page) => page.locator(".ok-frame.is-module > .ok-page > .ok-stage > [data-ok-frame]"), menu = (page) => page.locator(wide ? ".ok-side" : ".ok-bar");
+    const framed = (page) => page.locator(".ok-frame.is-module > .ok-page > .ok-stage > [data-ok-frame]"), menu = (page) => page.locator(wide ? ".ok-topnav" : ".ok-bar"),
+      // On a computer Inicio has the bar at the top, and its applications are in a list that opens there.
+      fromHome = async (page, path) => { const more = page.locator(".ok-topnav-more"); await more.locator("summary").click(); await more.locator(`a[href="${path}"]`).click(); };
     /** What the frame is made of on this size, as it is on the screen. */
     const shape = (page) => page.evaluate((places) => places.map((place) => { const { x, y, width, height } = document.querySelector(place).getBoundingClientRect(); return [place, ...[x, y, width, height].map(Math.round)].join(" "); }),
-      wide ? [".ok-side", ".ok-side > .ok-brand", ".ok-band", ".ok-who.is-side"] : [".ok-crown", ".ok-crown > .ok-brand", ".ok-band", ".ok-bar", ".ok-who.is-top"]);
+      wide ? [".ok-topbar", ".ok-topbar .ok-brand", ".ok-topnav li", ".ok-topnav-more", ".ok-who.is-bar"] : [".ok-crown", ".ok-crown > .ok-brand", ".ok-band", ".ok-bar", ".ok-who.is-top"]);
 
     open("from Inicio to each application and back, the frame is the same and in the same place", async ({ page }) => {
       // Nobody presses «Ver» here: the list of Inicio is not what is looked at.
@@ -61,14 +63,17 @@ for (const { name, wide, launch, context } of browsers()) {
       for (const [path, label] of Object.values(PAGES)) {
         const direct = menu(page).locator(`a[href="${path}"]`);
         // What is not among the tabs of a phone is in its menu.
-        if (await direct.count()) await direct.first().click();
+        if (wide) await fromHome(page, path);
+        else if (await direct.count()) await direct.first().click();
         else { await menu(page).locator('a[href="/next/todo/"]').click(); await page.locator(`.ok-all a[href="${path}"]`).click(); }
         await framed(page).waitFor();
         assert.equal(new URL(page.url()).pathname, path);
         assert.equal((await page.locator(".ok-band-title").innerText()).trim(), label);
         assert.equal(await page.locator(".ok-app").count(), 0, "nothing of the earlier frame");
         assert.deepEqual(await shape(page), home, label);
-        assert.equal(await menu(page).locator("[aria-current]").count(), 1, label);
+        const lit = page.locator(wide ? ".ok-topnav > ul > li > [aria-current]" : ".ok-bar [aria-current]");
+        assert.equal(await lit.count(), 1, label);
+        if (wide) assert.equal(await lit.innerText(), label, "its own name is the one that is lit");
         // Its own title is for whoever listens to the page: on the screen it is once.
         assert.ok((await page.locator(".ok-stage .ok-ph h1").boundingBox()).height <= 1, label);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label} fits`);
@@ -82,9 +87,9 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route(`**${FRAME}*`, async (route) => { await new Promise((done) => { release = done; }); await route.continue(); });
       await page.goto(company.address + "/citas/", { waitUntil: "commit" });
       await page.locator("body > [data-ok-frame]").waitFor({ state: "attached" });
-      const look = () => page.evaluate(() => { const host = document.querySelector("[data-ok-frame]"), shape = getComputedStyle(document.body, "::before"); return [getComputedStyle(host).visibility, shape.content, shape.left]; });
+      const look = () => page.evaluate(() => { const host = document.querySelector("[data-ok-frame]"), shape = getComputedStyle(document.body, "::before"); return [getComputedStyle(host).visibility, shape.content, shape.top]; });
       await page.waitForFunction(() => getComputedStyle(document.body, "::before").position === "fixed");
-      assert.deepEqual(await look(), ["hidden", '""', wide ? "224px" : "0px"]);
+      assert.deepEqual(await look(), ["hidden", '""', wide ? "76px" : "52px"]);
       while (!release) await page.waitForTimeout(20);
       release();
       await framed(page).waitFor();
@@ -96,18 +101,18 @@ for (const { name, wide, launch, context } of browsers()) {
       await to("/citas/");
       await page.locator("[data-ok-frame-error] > .ok-link").waitFor();
       assert.equal(await page.locator("[data-ok-frame-error] > .ok-link").getAttribute("href"), "/");
-      await page.locator(".cit").getByText("Fotos del local").first().waitFor();
+      await page.locator(".cit").getByText("Enseñar a Inés los carteles de enero").first().waitFor();
       await page.unroute(`**${FRAME}*`);
       await page.route("**/_frame/v1/mount.js*", (route) => route.abort());
       await to("/citas/");
       await page.locator("[data-frame-home] > a").waitFor();
-      await page.locator(".cit").getByText("Fotos del local").first().waitFor();
+      await page.locator(".cit").getByText("Enseñar a Inés los carteles de enero").first().waitFor();
     });
 
     open("somebody else signs in on another tab: the application that was open is not seen any more, and then it is theirs", async ({ page, to }) => {
       await to("/citas/");
       await framed(page).waitFor();
-      const name = page.locator(wide ? ".ok-who.is-side" : ".ok-who.is-top"), had = await name.textContent();
+      const name = page.locator(wide ? ".ok-who.is-bar" : ".ok-who.is-top"), had = await name.textContent();
       assert.match(had, /Nora|Marta|Lucía|[A-Z]/);
       const again = page.waitForEvent("load"), other = await page.context().newPage();
       await other.goto(`${company.address}/__entrar?quien=empleado`);
@@ -121,12 +126,12 @@ for (const { name, wide, launch, context } of browsers()) {
     open("the session ends with an application open: nothing of it stays, and the way back is the same address", async ({ page, to }) => {
       await to("/citas/?semana=2026-12-28");
       await framed(page).waitFor();
-      await page.locator(".cit").getByText("Fotos del local").first().waitFor();
+      await page.locator(".cit").getByText("Enseñar a Inés los carteles de enero").first().waitFor();
       await page.context().clearCookies();
       await page.evaluate(() => dispatchEvent(new Event("focus")));
       await page.locator("[data-ok-frame]").waitFor({ state: "detached" });
       await page.waitForURL((url) => url.searchParams.get("next") === "/citas/" || url.pathname !== "/citas/");
-      assert.ok(!(await page.locator("body").innerText()).includes("Fotos del local"));
+      assert.ok(!(await page.locator("body").innerText()).includes("Enseñar a Inés los carteles de enero"));
       // The sign-in leads straight to that address, and not by Inicio.
       await page.evaluate(() => fetch("/__entrar?quien=dueno", { redirect: "manual" }));
       await to("/citas/");
@@ -159,27 +164,32 @@ for (const { name, wide, launch, context } of browsers()) {
       await take("campaigns", ["leer", "editar"]);
       await framed(page).waitFor({ state: "detached" });
       await page.getByText("Sin acceso a Campañas").filter({ visible: true }).first().waitFor();
-      assert.equal(await page.locator(".cam-list").count(), 0);
+      assert.equal(await page.locator(".cam-page").count(), 0);
     });
 
-    if (!wide) open("what an application keeps at the foot of a phone is over the tabs, also with a form open", async ({ page, to }) => {
-      await to("/campanas/");
-      await framed(page).waitFor();
-      await page.locator(".cam-list a, .cam-list button").first().click();
+    if (!wide) open("what an application keeps at the foot of a phone is over the tabs, and what is written in one is over the keyboard", async ({ page, to }) => {
+      await to("/citas/");
+      await framed(page).locator(".cit-day li").first().waitFor();
       // In one look: the application paints itself again when each of its answers comes.
-      const over = () => page.waitForFunction(() => { const own = document.querySelector(".cam-do")?.getBoundingClientRect(), bar = document.querySelector(".ok-bar").getBoundingClientRect(); return own?.height > 0 && bar.height > 0 && own.bottom <= bar.top + 1; });
+      const over = () => page.waitForFunction(() => { const own = document.querySelector(".cit > [data-foot]")?.getBoundingClientRect(), bar = document.querySelector(".ok-bar").getBoundingClientRect(); return own?.height > 0 && bar.height > 0 && own.bottom <= bar.top + 1; });
+      await page.route("**/api/citas/v1/lista?*", (route) => route.abort());
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
       await over();
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
       await over();
-      // With the keyboard the tabs leave, and what is being written is in sight.
-      await page.locator(".cam-do").getByRole("button").first().click();
-      const text = page.locator("textarea:visible").first();
-      if (await text.count()) {
-        await text.focus();
-        await keyboard(page, 420);
-        assert.ok(await text.evaluate((field) => field.getBoundingClientRect().top < 420));
-        await keyboard(page);
-      }
+      // A piece takes the whole page, tabs and all, and ends where the keyboard begins: the words and what sends them are in sight.
+      await to("/__entrar?quien=bea");
+      await to("/campanas/");
+      await framed(page).waitFor();
+      await page.locator(".cam-lead li a").first().click();
+      const layer = page.locator(".cam-layer"), text = layer.locator("textarea"), acts = layer.locator(".ok-layer-act");
+      await acts.waitFor();
+      await acts.getByRole("button", { name: "Pedir un cambio" }).click();
+      await text.focus();
+      await keyboard(page, 420);
+      await page.waitForFunction(() => document.querySelector(".cam-layer .ok-layer-act").getBoundingClientRect().bottom <= 421);
+      assert.ok(await text.evaluate((field) => field.getBoundingClientRect().top >= 0));
+      await keyboard(page);
     });
   });
 }

@@ -23,8 +23,8 @@ flowchart LR
 - **Portal** (`src/`, `public/`, `content/`). `pnpm build` writes the pages in `dist/`; `src/server.mjs` serves them and answers their requests. In the code, this server is the **BFF** (*backend for frontend*: the server that exists to serve one interface). It owns the sessions, the people and their roles, the permissions and the registry of clients.
 - **Connector** (`mcp/`). A separate service in Python. An agent works in OikSys through it, as the person who connected it. It keeps its state in one SQLite file, so only one copy can run at a time.
 - **Kit** (`devkit/`). It creates, tries and checks **tools**: pages that read data with the permissions of whoever opens them. The portal also ships `devkit/modules/`, `devkit/LICENSE` and the four files of `devkit/simulator/` that write the invented answers of a trial. The optional collector image also carries the kit's manifest, catalogue and build checks. On an installed server a separate offline image builds each delivery again with the pinned light-tool template dependencies. The portal mounts both tool trees read-only. [Handed-in tools](contracts/oiksys-handed-in-v1.md) explains the two writers.
-- **Modules.** Whole applications, each with its own server and database, such as Anuncios (advertising) or CRM. The repository includes the Administración page, the portal side of Eventos and Citas (appointments), in `deploy/appointments`, which a standalone server [installs like any other](install.md#citas-the-first-application), and Campañas (what a client has to approve), in `deploy/campaigns`, which is [installed the same way](install.md#campañas-what-somebody-has-to-approve). An installation supplies any separate module services.
-- **From outside.** Accounts (Authentik, which handles sign-in) and PostgreSQL. Plane is an optional task manager. The connector’s Plane operations and the project screens need extra Plane routes outside this repository.
+- **Modules.** Whole applications, each with its own server and database, such as Anuncios (advertising) or CRM. The repository includes the Administración page, the portal side of Eventos and Citas (appointments), in `deploy/appointments`, which a standalone server [installs like any other](install.md#citas-the-first-application), Campañas (what a client has to approve), in `deploy/campaigns`, which is [installed the same way](install.md#campañas-what-somebody-has-to-approve), and [Buzón](install.md#buzón-what-somebody-has-written-to-a-person) (the mail of each person, for their agent), in `deploy/mail`. An installation supplies any separate module services.
+- **From outside.** Accounts (Authentik, which handles sign-in) and PostgreSQL. Plane is an optional task manager. The connector’s Plane operations, and [linking accounts by itself](../src/plane-oidc-link.mjs), need extra Plane routes outside this repository.
 
 In the example company, [`deploy/example/server.mjs`](../deploy/example/server.mjs) runs the real portal with a PostgreSQL that lives in memory (PGlite), signs you in by itself and answers for everything that is missing, with invented data.
 
@@ -42,7 +42,7 @@ In the example company, [`deploy/example/server.mjs`](../deploy/example/server.m
 | Skills | Not started |
 | Agents | `mcp/`, the door. In the portal, `src/agents.mjs` and `src/agent-cuts.mjs` |
 | Requests | `src/requests.mjs` and, for the agent of a person, `src/requests-agent.mjs` |
-| Record | `src/audit-log.mjs` and, for what the agents read, `src/agent-reads.mjs` |
+| Record | `src/audit-log.mjs` and, for what the agents did, `src/agent-reads.mjs` and `src/agent-record.mjs` |
 
 ## What happens when someone asks for something
 

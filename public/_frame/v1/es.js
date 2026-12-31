@@ -61,7 +61,7 @@ export default catalogue({
     home: "Volver a Inicio",
   },
   menuGuide: (modules, size, admin) => ({
-    foot: admin ? admin + ", si administras, y tu nombre: " : "Tu nombre: ",
+    foot: admin ? `${admin}, si administras, ` : "",
     applications: size ? modules + (size === 1 ? " conserva" : " conservan") + " por ahora su menú de antes." : "",
   }),
   // The written guide and the first-day guide share the installed names.
@@ -74,13 +74,13 @@ export default catalogue({
     // A third element says when the row is true: "search" (the session has the search box) or "views" (Views are on).
     // Such a row comes hidden and shell.js shows it (data-ok-if).
     changes: [
-      ["Un menú corto, el de tu trabajo", "Tu menú tiene las páginas que más usa tu puesto: seis en el ordenador y cuatro en la barra del móvil. Lo demás que puedes abrir está en «{all}», por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
+      ["Un menú corto, el de tu trabajo", "En el ordenador está arriba: {home}, {clients} y «Aplicaciones», que abre las tuyas y las herramientas del equipo. En el móvil está abajo, con las cuatro páginas que más usa tu puesto. Todo lo que puedes abrir está en «{all}», por grupos y con un filtro."],
       ["El menú ya no se agrupa por áreas", "Las áreas que tenía el menú se guardan, pero no se ven. Tu menú va en el orden de tu puesto, o en el tuyo si lo has cambiado."],
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
       ["En {home} ya no se eligen los bloques", "{home} es la misma lista para todo el equipo, y cada persona ve en ella lo suyo. Los bloques que había elegido cada una se guardan, pero no se ven."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],
-      ["Hay un buscador arriba", "Encuentra {found}. Escribe al menos dos letras, muévete con las flechas y pulsa Intro para abrir. En el móvil se abre con la lupa.", "search"],
-      ["Lo tuyo está en tu nombre", "Púlsalo, al pie del menú o arriba en el móvil: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu puesto, tus permisos y tu agente."],
+      ["Hay un buscador arriba", "Encuentra {found}. Pulsa «/» en cualquier página, escribe al menos dos letras y elige con las flechas e Intro. En el móvil se abre con la lupa.", "search"],
+      ["Lo tuyo está arriba a la derecha", "Pulsa tu foto o tus iniciales: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu puesto, tus permisos y tu agente."],
       ["Las aplicaciones, como estaban", "{applications}"],
     ],
     // The parts of Mi perfil in the order of its page, each with a name and a description.
@@ -94,6 +94,7 @@ export default catalogue({
       ["{posts}", "El menú de cada puesto y lo que puede abrir, para consultarlo."],
       ["{plane}", "Si tu cuenta está conectada y, si no, el botón para conectarla."],
       ["{agent}", "Cómo conectar tu Claude o tu ChatGPT con tu cuenta, los que tienes conectados, lo que se instala para tu puesto y, si lo tienes, el permiso de WhatsApp."],
+      ["{record}", "Si tienes un agente conectado, qué ha consultado de cada cliente, qué ha pedido cambiar y cómo acabó. Quien administra ve esto mismo."],
       ["{keys}", "Si tu empresa las usa, para probar una herramienta tuya con tus datos."],
       ["{secondFactor}", "Si entras con tu cuenta de {marca}, el enlace para añadir o quitar tu app de códigos o tu llave de acceso."],
       ["{stored}", "Lo que tienes guardado, y cómo borrarlo."],
@@ -106,7 +107,7 @@ export default catalogue({
     // Pages unique to this frame have no earlier address.
     fresh: "No existía",
     own: "Tu menú",
-    foot: "Al pie del menú",
+    foot: "En tu cuenta, arriba a la derecha",
     portal: "Portal",
     plane: "Desde Aplicaciones",
     // What the Inicio of before had, block by block: [its name, the page that has it now (pages.js), the part of it].
@@ -119,9 +120,9 @@ export default catalogue({
       ["{inbox}", "home", " › «{mine}»"],
     ],
     extra: [
-      ["{profile}, al pie de la barra", ": en tu nombre"],
-      ["El botón de claro y oscuro, al pie de la barra", " › «{look}», y en tu nombre"],
-      ["«{logout}», al pie de la barra", " › «{session}», y en tu nombre"],
+      ["{profile}, al pie de la barra", ": en tu cuenta, arriba a la derecha"],
+      ["El botón de claro y oscuro, al pie de la barra", " › «{look}», y en tu cuenta"],
+      ["«{logout}», al pie de la barra", " › «{session}», y en tu cuenta"],
     ],
     // The addresses of before that are no page of the menu (src/frame-pages.mjs: ALIASES): what each was, in words.
     aliases: { "/shell/": "El Inicio de antes, con tu sesión abierta", "/bienvenida/": "La página de bienvenida, con sus vídeos", "/movil/": "La app instalada en el móvil", "/tu-proyecto/": invited("La página de un cliente invitado, abierta con una cuenta del equipo", "La página de una persona invitada, abierta con una cuenta del equipo") },
@@ -152,15 +153,15 @@ export default catalogue({
     enterTitle: "Entrar",
     enter: [
       ["Una sola cuenta", "Tu cuenta de {marca} sirve para todo {marca}: no hay una contraseña distinta para cada aplicación. Abre {marca}, pulsa «{login}» y entra con la cara o la huella, o con tu correo de trabajo y tu contraseña."],
-      ["La primera vez", "Te llega un correo para activar tu cuenta. Ábrelo en el móvil: si puede, entrarás con la cara, la huella o el PIN. Si no, con una contraseña y una app de códigos. Si no te ha llegado el correo, pide tu alta a quien administra {marca}."],
+      ["La primera vez", "Te llega un correo para activar tu cuenta. Ábrelo en el ordenador o el móvil con el que vas a trabajar: si puede, entrarás con la cara, la huella o el PIN. Si no, con una contraseña y una app de códigos. Si no te ha llegado el correo, pide tu alta a quien administra {marca}."],
       ["En el móvil", "Es la misma dirección. El menú está abajo, y «{allShort}» abre todo lo demás."],
     ],
     menuTitle: "El menú",
     menu: [
-      ["Lo de cada día", "Las páginas que más usa tu puesto, con {home} la primera."],
+      ["Lo de cada día", "Arriba, en el ordenador: {home}, {clients} y «Aplicaciones», que abre las tuyas y las herramientas del equipo."],
       ["{all}", "Todo lo que puedes abrir, por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."],
       ["{help}", "Respuestas cortas y guías. Ahí están también {helpList}."],
-      ["Al pie", "{foot}el modo claro u oscuro, {profile} y «{logout}»."],
+      ["Tu cuenta", "Es tu foto o tus iniciales, arriba a la derecha: {foot}el modo claro u oscuro, {profile} y «{logout}»."],
     ],
     menuNote: "En tu menú solo sale lo que tu puesto incluye: no es raro que otra persona vea alguna entrada más o menos que tú.",
     homeTitle: "{home} y {views}",
@@ -225,22 +226,22 @@ export default catalogue({
   entry: {
     title: "Entrar · {marca}",
     headline: ["Todo tu trabajo, bajo un", "mismo techo."],
-    lead: "Una cuenta, los mismos permisos y una puerta para ti y otra para tu agente.",
+    lead: "Una sola cuenta para ti y para tu agente de inteligencia artificial, con los mismos permisos.",
     pieces: ["Personas", "Agentes", "Aplicaciones"],
     heading: "Entra a tu espacio de trabajo",
     text: "Las aplicaciones y los datos de tu equipo, con tu cuenta de siempre.",
     login: "Entrar",
     loginPlane: "Entrar con Plane",
-    first: "¿Primera vez? Pide tu alta a quien administra.",
+    first: "¿Primera vez? Pide una invitación a quien administra.",
     foot: "{marca} · instalación de",
     notices: {
       "sin-vinculo": "Esta cuenta no tiene acceso a {marca}. Si crees que debería tenerlo, habla con quien administra.",
       "segundo-factor": "Para administrar, vuelve a entrar y confirma tu segundo factor.",
       "entrada-sin-acabar": "La entrada se ha quedado a medias. Pulsa «Entrar» otra vez.",
-      "sesion-terminada": "Tu sesión ha terminado. Al entrar vuelves a esta página.",
-      "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña. Si no llegaste a ponerla, pide un enlace nuevo a quien te dio de alta.",
+      "sesion-terminada": "Tu sesión ha terminado. Entra otra vez para seguir.",
+      "cuenta-lista": "Tu cuenta de {marca} ya está lista: entra con tu correo y tu contraseña. Si no llegaste a ponerla, pide un enlace nuevo a quien te invitó.",
       // The emergency link of an administrator (/#emergencia=…), exchanged by entry.js.
-      "emergencia-no-valida": "El enlace de emergencia no es válido o ha caducado.",
+      "emergencia-no-valida": "El enlace de emergencia no es válido o ha caducado. Pide otro a quien te lo dio.",
       "emergencia-fallida": "No se ha podido completar la entrada de emergencia. Vuelve a abrir el enlace.",
     },
   },
@@ -292,12 +293,25 @@ export default catalogue({
     projectsUnavailable: "Tu cuenta está conectada. Ahora no podemos comprobar qué proyectos puedes abrir.",
   },
   search: {
-    hint: "Buscar páginas, clientes, herramientas y respuestas",
+    hint: "Buscar clientes, personas, trabajo, respuestas y páginas",
+    // What the field says while it is empty.
+    ask: "Un cliente, una pieza, una factura, una respuesta",
     open: "Buscar",
     close: "Cerrar la búsqueda",
     results: "Resultados de la búsqueda",
-    groups: { pages: "Ir a", clientes: "Clientes", herramientas: "Herramientas", respuestas: "Lo que sabemos" },
-    previous: (text) => `Lo último confirmado · ${text}`,
+    // Where it was looked for, for the line under what was found.
+    groups: { clientes: "Clientes", contactos: "Contactos", herramientas: "Herramientas", respuestas: "Lo que sabemos", personas: "Personas", inicio: "tu Inicio", ayuda: "Ayuda" },
+    // The line under each thing: what it is, and of whom.
+    said: {
+      client: "Cliente", contact: "Contacto de {client}", role: "{role} de {client}", known: "Lo que sabemos de {client}", confirmed: "Lo último confirmado de {client}",
+      tool: "Herramienta del equipo", app: "Aplicación", admin: "Administra {marca}", out: "Sin acceso", help: "Ayuda",
+      late: "Venció {day}", due: "Vence {day}", at: "{day}, a las {hour}", asks: "{person} {asks}",
+      // What an application calls its work, by its id: with its client, and without one. Another one has its name.
+      work: { "plane-tasks": ["Tarea de {client}, en Plane", "Tarea, en Plane"], appointments: ["Cita de {client}", "Cita"], campaigns: ["{client}", "Pieza"] },
+      other: "{name}. {client}",
+    },
+    // When nothing is found: the same words, in the answers of Ayuda.
+    inHelp: "Buscar «{text}» en la ayuda",
     // The sheets and written guides the box finds by name (the keys of pages.js); one without a name is not found.
     pages: { "app-plane": "Plane", "app-anuncios": "Anuncios", "app-crm": "CRM", "app-tableros": "Tableros", "app-administracion": "Administración",
       "app-mcp": "MCP de {marca}", "app-correo": "Correo para agentes", "app-vault": "Vaultwarden",
@@ -315,10 +329,15 @@ export default catalogue({
     video: "Vídeo",
     short: "Escribe al menos dos letras",
     searching: "Buscando…",
-    empty: "Sin resultados",
+    empty: "Nada con ese nombre",
     failed: "No se pudo buscar",
     busy: "Demasiadas búsquedas seguidas. Espera un momento y sigue escribiendo.",
     failedIn: "No se pudo buscar en",
+    // After it, when what did answer has nothing.
+    rest: "En lo demás no hay nada",
+    // A source that has not answered yet, and one that was read by halves.
+    still: "Buscando todavía en",
+    partial: "Puede faltar algo de",
     more: "Afina la búsqueda: hay más en",
     one: "1 resultado",
     many: "resultados",
@@ -523,6 +542,8 @@ export default catalogue({
     lede: "Lo que ha creado el equipo con su agente. Cada herramienta lee con tus permisos: en ella ves lo mismo que puedes ver en {marca}.",
     loading: "Cargando tus herramientas…",
     listName: "Herramientas que puedes usar",
+    change: "Ficha para tu agente",
+    changeHelp: "Para pedir un cambio, pasa esta ficha a tu agente con lo que quieres cambiar.",
     count: (n) => (n === 1 ? "1 herramienta." : `${n} herramientas.`),
     open: "Abrir",
     states: {

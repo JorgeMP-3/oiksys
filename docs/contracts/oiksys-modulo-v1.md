@@ -81,16 +81,25 @@ The page works as in a B1. A B2 adds a server at `/api/m/<nombre>/` and its own 
 
 ```json
 "datos_propios": {"base": "postgres", "que": "…", "datos_personales": false, "retencion_dias": 90,
-                  "alcance": "cliente", "clientes_de": "anuncios"}
+                  "alcance": "cliente", "clientes_de": "clientes"}
 ```
 
 `que` has 1 to 280 characters and `retencion_dias` goes from 1 to 3650. `alcance` says whose each row is:
 
 - `persona`: of whoever is asking. Nobody else reads or changes it.
 - `herramienta`: of everyone who may use the tool.
-- `cliente`: each row has a `cl_…`, and only who may `leer` that client in `clientes_de` reads it: `anuncios`, `crm`,
-  `tableros`, or an application of the installation that is by client and has `leer`. The server asks
+- `cliente`: each row has a `cl_…`, and only who may `leer` that client in `clientes_de` reads it. The server asks
   [`/me`](oiksys-identity-v1.md#me) on each request. A client the person does not see is 404.
+
+`clientes_de` is always written:
+
+- **`clientes`, unless there is a reason:** everybody of the team who sees that client. Every company has that list, and
+  `devkit crear` writes it.
+- `anuncios`, `crm`, `tableros`, or an application of the installation that is by client and has `leer`: only who may read that
+  client there. It is for what comes from that application, and a company without it cannot use the tool.
+
+**It does not change in a tool already published,** because its rows would be seen by people who did not see them:
+`client_list_changed`. For another list, publish another tool.
 
 **Storing never widens what someone sees.** `herramienta` rows hold only what people write in the tool, never the
 result of a read nor something worked out from it. A result is stored under `cliente` only if the capability's one
@@ -103,6 +112,8 @@ review checks it.
 - `GET /api/m/<nombre>/salud` is the only route without identity.
 - The rest arrive with `X-Oiksys-Identity`, signed by the portal for `herramienta:<uuid>` and valid for 15 s. The
   portal signs only if the person may use the tool. The server checks it and then applies `alcance`.
+- With `alcance: cliente`, a route that gives the rows of several clients together asks `/me` once in each request, and gives
+  only rows of the clients that it answers. If `/me` does not answer it is 503, never a part.
 - It may call its database and, with `alcance: cliente`, `/internal/identity/v1/me`. Nothing else.
 - The proxy has to add `nosniff` and `Content-Security-Policy: sandbox; default-src 'none'` to every answer.
 - No bodies, identities or rows in the logs.
@@ -139,6 +150,10 @@ exists. If another active UUID has the name and the archive is missing, the comm
 ## Installation applications
 
 `modules/<nombre>/oiksys-modulo.json`, beside the `roles.json` that turns the application on.
+Since 30 December 2026, `piezas`, `estudio`, `resultados` and `planificador` are reserved both as application names
+and as paths. Check `nombre` and `ruta` before updating. An application using either is left out of the catalogue.
+These reservations do not apply to [tools](#tool-fields) under `/m/`.
+
 [How to add one](../one-file-per-module.md) has a complete example. It takes `schema`, `titulo`, `descripcion`, `version`
 and `dueno` as above, and:
 
@@ -151,12 +166,12 @@ and `dueno` as above, and:
 | `permisos` | yes | Up to 50 `app:acción`, sorted and without repeats. It is not compared with `capacidades` |
 | `publicacion` | yes | `{"nivel": "personal"\|"grupo"\|"general"}`; with `grupo`, also `"roles"`, from 1 to 50 without repeats, each `^[a-z][a-z0-9_-]{0,40}$` and not `client` |
 | `datos_propios` | yes | `null`, or what its server keeps: `{"base", "que", "datos_personales", "retencion_dias"}`, with 1 to 60 characters, 1 to 280, a boolean and a whole number from 1 |
-| `servidor` | yes | `{"salud", "protegida", "timeout_s"}`: two different addresses (below), the first the only one without a pass, and a whole number of seconds from 1 to 60. Also `salida`, if it needs [a program from outside](oiksys-way-out-v1.md#1-what-an-application-declares), and then `por_cliente` has to be `true` |
+| `servidor` | yes | `{"salud", "protegida", "timeout_s"}`: two different addresses (below), the first the only one without a pass, and a whole number of seconds from 1 to 60. Also `salida`, if it needs [a program from outside](oiksys-way-out-v1.md#1-what-an-application-declares), and then `por_cliente` has to be `true`; or `correo`, if it reads [the mail of a person](oiksys-mail-v1.md#1-what-is-declared-and-accepted), and then it has to be `false`; or `mcp`, if it is [a program with an MCP of its own](oiksys-outside-mcp-v1.md#1-the-card), and then `false` too; or `bot`, if it is [a bot of the company](oiksys-telegram-v1.md#1-the-card), with `false` again and `interfaz.menu` in `false` |
 | `acceso` | yes | `{"por_cliente", "acciones"}`: whether its permissions are by client, and from 1 to 32 actions, `^[a-z][a-z0-9-]{0,31}$`, each with its name in Spanish of 1 to 60 characters: `{"leer": "Leer"}` |
 | `interfaz` | yes | `{"menu"}`: whether it has a page. With `false` it is only an API. The drawing of its entry [is not of this file](installation-vocabulary.md#directory-and-application-icons) |
 
 - **No text of a package has characters that are not seen or that change what is read,** because whoever installs reads them in a terminal
-  before saying yes: control and format characters, separators of lines and paragraphs, and U+E0000 to U+E0FFF. `review-app`, `add-app`
+  before saying yes: control and format characters, separators of lines and paragraphs, U+E0000 to U+E0FFF, and the others that no screen draws, as U+034F, U+115F or a variation selector (U+FE00 to U+FE0F) that is not one alone after its emoji. `review-app`, `add-app`
   and `update-app` refuse them. An application that was installed before with some of them is still read and goes on
   working, but it cannot be updated with a package that has them.
 - `capacidades`, `permisos` and `publicacion` only inform: they register nothing and give nothing.
@@ -175,7 +190,8 @@ and `dueno` as above, and:
   [Installed applications](oiksys-work-v1.md#installed-applications) says what the first two answer. The portal asks for them only with
   `"menu": true`, because a row opens the page, and for whoever has an action called `leer`. `cliente` also needs `por_cliente`.
   An update can add either address or both under those conditions. Existing addresses stay in place.
-  `busqueda` is reserved: nothing reads it yet.
+  With `leer` in `busqueda`, the search of the portal asks the application [what it finds](oiksys-work-v1.md#what-an-application-finds)
+  at `/api/<path>/v1/buscar`. Any other action there is reserved: nothing reads it yet.
 - Neither the name nor the path can be one of the portal's. The title cannot be that of a built-in application or of a
   section of the menu.
 - If two applications want the same name or path, the first valid one of `roles.json` keeps it.
@@ -213,6 +229,10 @@ The standalone server reserves the page path `/source/` for the release archive.
   `/data` directory. Put the application's own database there. Each application implements its declared retention.
   The container has 256 MiB of memory, half a CPU and at most 64 processes or threads. The default installation
   shares disk space with PostgreSQL without a per-application quota.
+- **Told to end, it finishes what it has in hand and ends** ([`ending.mjs`](../../deploy/server/ending.mjs), which the installer loads
+  before it, so a package needs nothing for it). It gets no more requests, the ones under way are answered, and the process ends when
+  nothing holds it. A timer that repeats does: write `setInterval(…).unref()`, or every closing waits for it. After ten seconds it is
+  stopped wherever it is, so save in one transaction and answer after it. Its way out ends after it.
 - `TZ` is the time zone of the company (`installation.timeZone`): today, on the server, is its day.
 - `OIKSYS_APPLICATION` is the audience and `OIKSYS_ORIGIN` the issuer. Verify the
   [signed pass](oiksys-identity-v1.md#the-pass) with the public JWK in `/run/identity.jwk`.
@@ -238,16 +258,18 @@ The standalone server reserves the page path `/source/` for the release archive.
   when the server and its data are ready. The startup window is `max(15, timeout_s + 5)` seconds. A failed
   check discards the candidate and its private copy of the data. The installer flushes the new package and
   data before confirmation. Failures after confirmation do not roll back the update automatically.
+  [`update --applications`](../install.md#update-and-return) asks the same while the portal is still closed, so starting
+  must not need the portal. One failed check there brings back the release and every application with its data.
 - A new server tree and `version` alone need no prompt. With explicit terminal confirmation, [`update-app`](../install.md#update-an-application)
   also accepts new places in `interfaz`, display text changes, new entries in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
   and new or changed `agent_operations`: [reads](oiksys-app-reads-v1.md#declarations) and [changes that an agent only
-  prepares](oiksys-proposals-v1.md#1-the-card). Each new or changed one starts off. None may disappear during an update.
-- The installer names each new place (`inicio` or `cliente`), its address and the read permission that applies.
+  prepares](oiksys-proposals-v1.md#1-the-card), and [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares). Each new or changed one starts off. None may disappear during an update.
+- The installer names each new place (`inicio`, `cliente` or `busqueda` with only `leer`), its address and the read permission that applies.
   It warns that the place must stay. For Inicio it explains when a person can finish a row there, and for
   Tareas that enabled agent proposals appear there too. The current client limits still apply.
-  Changing or removing a place, changing `menu` or `busqueda`, and changes to
-  `datos_propios`, including starting to keep data, are refused.
-- The installer shows the old and new wording for `titulo`, `descripcion`, labels in `acceso.acciones` and
+  Changing or removing a place, any other `busqueda`, changing `menu`, and changes to `datos_propios` other than the
+  words of its `que`, including starting to keep data, are refused.
+- The installer shows the old and new wording for `titulo`, `descripcion`, `datos_propios.que`, labels in `acceso.acciones` and
   instructions in `servidor.salida.clave.pasos`. A changed title cannot match another installed application's title.
   For a label change it shows the action key too. The same grants still apply to that key.
   On installation and update, action labels must be distinct within the application, ignoring case, equivalent Unicode

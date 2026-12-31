@@ -18,7 +18,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     // «Tu empresa» is a page of its own.
     const rows = page.locator(".ok-list-area .ok-row-main[href*='abre=']"), list = page.url(), title = page.locator(".ok-panel #ok-admin-title");
     const settings = await rows.evaluateAll((all) => all.map((row) => ({ name: row.querySelector("b").textContent.trim(), to: row.getAttribute("href") })));
-    assert.equal(settings.length, 8, "the settings of a company with Plane and with agents");
+    assert.equal(settings.length, 9, "the settings of a company with Plane and with agents");
     for (const { name: setting, to } of settings) {
       await page.locator(`.ok-row-main[href="${to}"]`).click();
       await title.filter({ hasText: setting }).waitFor();
@@ -27,6 +27,19 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
       await page.locator(".ok-list-area:not([aria-busy])").waitFor({ state: "attached" });
       await page.goto(list);
       await rows.first().waitFor();
+    }
+  }));
+
+  test("the tools of the team turned off on the server have a row that says it, with what is left in GitHub", (t) => openOn(t, { browser, context, origin: demo.address, path: "/equipo/?rol=admin&ver=ajustes", ready: ".ok-row-main" }, async ({ page }) => {
+    const list = page.url();
+    let team_tools;
+    await page.route("**/api/admin/config", async (route) => { const response = await route.fetch(); return route.fulfill({ response, json: { ...await response.json(), team_tools } }); });
+    for (const [state, left, row, said] of [["kept", [{ organisation: "workshop", application: "oiksys-workshop" }], /Apagadas.*siguen abiertas/, /«oiksys-workshop» todavía puede leer allí/], ["closed", null, /Apagadas.*están cerradas/, /No se ha podido leer qué aplicación/]]) {
+      team_tools = { state, left };
+      await page.goto(list);
+      await page.locator(".ok-row-main", { hasText: "Herramientas del equipo" }).filter({ hasText: row }).click();
+      await page.locator(".ok-panel", { hasText: said }).waitFor();
+      assert.equal(await page.locator(".ok-panel form").count(), 0, "it is only said: the order is given on the server");
     }
   }));
 });

@@ -1,4 +1,6 @@
 """Generate the private application services and proxy routes from the installed catalogue."""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from copy import deepcopy
 import hashlib
 import json
@@ -11,6 +13,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 from typing import NamedTuple
 import unicodedata
 import zoneinfo
@@ -22,6 +25,9 @@ MANIFEST = "oiksys-modulo.json"
 OPERATOR = "deploy/server/application.mjs"
 OVERLAY = "applications.json"
 GATEWAY_MODE = "com.docker.network.bridge.gateway_mode_ipv4"
+CHANGE = ".application-change"
+# The applications that change with the portal, in one closing: a folder for each one, like the one of a change alone.
+TOGETHER = ".application-updates"
 
 
 def read(path):
@@ -50,8 +56,9 @@ def time_zone(site):
 
 
 def services(state, name):
-    """What runs for one application: its gateway, itself and, if it goes out, its way out."""
-    return ["gateway-" + name, "app-" + name, *([way_out.service(name)] if name in way_out.names(policy(state / "site")) else [])]
+    """What runs for one application: its gateway, itself and, if it goes out, its way out. For a program with an MCP the last two are the same."""
+    entry = policy(state / "site").get(name, {})
+    return ["gateway-" + name, "app-" + name, *([way_out.service(name)] if "outside" in entry and "sign_in" not in entry else [])]
 
 
 def installed(state):
@@ -109,7 +116,7 @@ def check_private_routes(site, *, removing=None):
     for name, entry in policies.items():
         if "private_outside" in entry and name != removing:
             try:
-                way_out.private_target(site.parent, name, entry.get("outside"))
+                way_out.private_target(site.parent, name, entry)
             except ValueError as error:
                 raise ValueError(f"{application_label(site, name)}: {error}") from error
     return policies
@@ -122,8 +129,8 @@ def require_support(release, site=None, *, removing=None):
         raise ValueError("This release cannot host applications. Use a compatible release or retire "
                          "the installed applications first with remove-app --keep-data.")
     policies = check_private_routes(site, removing=removing) if site else {}
-    going = way_out.names(policies)
-    if going and not way_out.supported(release):
+    going = [name for name in way_out.names(policies) if not way_out.supported(release, way_out.program(read(site / "modules" / name / MANIFEST)))]
+    if going:
         raise ValueError("This release has no way out for " + ", ".join(going) + ". Use a compatible release or retire "
                          "it first with remove-app --keep-data.")
 
@@ -202,6 +209,10 @@ def digest(content, server):
 
     header(MANIFEST, len(content))
     result.update(content)
+    if only_card(content):
+        if server.is_symlink() or server.exists():
+            raise ValueError("This application is only its manifest. Take its server folder out.")
+        return result.hexdigest()
     for file in server_files(server):
         header("server/" + file.relative_to(server).as_posix(), file.stat().st_size)
         with file.open("rb") as stream:
@@ -212,15 +223,32 @@ def digest(content, server):
     return result.hexdigest()
 
 
-def hides(letter):
-    """Whether a character is not seen, or moves or erases what is beside it in a terminal. A label needs none of them, so
-    the ones that emojis use are here too. The rest are the ones that the portal refuses in a question (src/characters.mjs)."""
-    return unicodedata.category(letter) in ("Cc", "Cf", "Cs", "Zl", "Zp") or 0xE0000 <= ord(letter) <= 0xE0FFF
+# What is not seen, or moves or erases what is beside it in a terminal: one character of each match. A label needs none of them, so what joins several
+# emojis is here too, and an emoji only keeps, once, the one that gives it its colours. The rest are the ones that the portal refuses in a question
+# (src/characters.mjs): of the lists of Unicode, Python only has the categories, and what is of no category of them is written here.
+SELECTOR = "\ufe0e\ufe0f"
+UNDRAWN = "\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2065\ufe00-\ufe0d\ufff0-\ufff8\U000e0000-\U000e0fff"
+
+
+def hides(label):
+    """The characters of a text that nobody would see, in their order."""
+    found = []
+    for at, letter in enumerate(label):
+        before, after = label[at - 1:at], label[at + 1:at + 2]
+        if letter in SELECTOR:
+            own = before and (unicodedata.category(before) in ("So", "Sm", "Sk") or before in "\u203c\u2049\u2139\u3030\u303d"
+                              or before in "0123456789#*" and letter == "\ufe0f" and after == "\u20e3")
+        else:
+            own = unicodedata.category(letter) not in ("Cc", "Cf", "Cs", "Zl", "Zp") and not re.match(f"[{UNDRAWN}]", letter)
+        if not own:
+            found.append(at)
+    return found
 
 
 def visible(label):
     """Older installations may still have terminal controls in their wording."""
-    return "".join(ascii(c)[1:-1] if hides(c) else c for c in label)
+    unseen = set(hides(label))
+    return "".join(ascii(c)[1:-1] if at in unseen else c for at, c in enumerate(label))
 
 
 def package_manifest(content):
@@ -237,7 +265,7 @@ def package_manifest(content):
         elif isinstance(value, list):
             waiting.extend(value)
         elif isinstance(value, str):
-            found.update(filter(hides, value))
+            found.update(value[at] for at in hides(value))
     if found:
         raise ValueError("The manifest has characters that are not seen or that change what is read: "
                          + ", ".join(f"U+{ord(letter):04X}" for letter in sorted(found)) + ". Ask whoever made the application to take them out.")
@@ -250,7 +278,7 @@ def review(directory):
     print("Application pages share the portal origin and can act with the visitor's session.")
     print(way_out.TEXT["marked"])
     way_out.package_line(json.dumps({key: manifest.get(key) for key in ("nombre", "titulo", "version", "dueno")}))
-    if "salida" in manifest.get("servidor", {}):
+    if way_out.declared(manifest):
         way_out.describe(manifest)
     try:
         describe_operations(read_keys(manifest), manifest)
@@ -273,6 +301,12 @@ def released_digest(state, revision, directory):
     return expected
 
 
+def only_card(content):
+    """A program with an MCP of its own, or a bot, is only its manifest: what runs is of the release (docs/contracts/oiksys-outside-mcp-v1.md)."""
+    manifest = json.loads(content)
+    return isinstance(manifest, dict) and isinstance(manifest.get("servidor"), dict) and way_out.is_card(manifest)
+
+
 def copy_server(source, target):
     for file in server_files(source):
         destination = target / file.relative_to(source)
@@ -291,7 +325,7 @@ def describe_read(key, op):
     text = way_out.TEXT
     fields = op["output"]["fields"]
     count = op["output"]["maxItems"]
-    scope = text["oneClient"] if "client" in op["input"] else text["allClients"]
+    scope = text["ofPerson"] if not op["por_cliente"] else text["oneClient"] if "client" in op["input"] else text["allClients"]
     rows = text["oneRow"] if count == 1 else text["rows"].format(count=count)
     limits = [text["fieldLength"].format(field=name, limit=spec["maxLength"])
               for name, spec in fields.items() if spec["type"] == "string"]
@@ -299,15 +333,35 @@ def describe_read(key, op):
     statuses = [text["statuses"][status] for status in op["output"]["statuses"]]
     way_out.package_line(text["read"].format(purpose=visible(op["purpose"]), key=key))
     way_out.package_line(f"  {scope} {rows}")
-    way_out.package_line(text["fields"].format(fields=", ".join(fields), limits=", ".join(limits) or text["noText"]))
+    way_out.package_line(text["fields" if op["por_cliente"] else "ownFields"].format(fields=", ".join(fields), limits=", ".join(limits) or text["noText"]))
+    outside = [name for name, spec in fields.items() if spec.get("outside")]
+    if outside:
+        way_out.package_line(text["outsideFields"].format(fields=", ".join(outside)))
     way_out.package_line(text["nullable"].format(fields=", ".join(nullable)) if nullable else text["required"])
     way_out.package_line(text["responses"].format(statuses=", ".join(statuses)))
+    way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
+
+
+def describe_search(key, op):
+    """The search of the portal for an agent looks here too (docs/contracts/oiksys-agent-search-v1.md)."""
+    text = way_out.TEXT
+    way_out.package_line(text["search"].format(purpose=visible(op["purpose"]), key=key))
+    way_out.package_line(text["searchHow"])
     way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
 
 
 def input_names(fields):
     """What the agent says, with what each list has inside."""
     return ", ".join(name + (f" ({input_names(spec['fields'])})" if spec["type"] == "list" else "") for name, spec in fields.items())
+
+
+def input_help(fields):
+    """What the package tells the agent of each name. It is read before installing, as anything that an agent reads."""
+    for name, spec in fields.items():
+        if "help" in spec:
+            yield name, spec["help"]
+        if spec["type"] == "list":
+            yield from input_help(spec["fields"])
 
 
 def describe_change(key, op, manifest):
@@ -317,8 +371,16 @@ def describe_change(key, op, manifest):
     way_out.package_line(text["change"].format(purpose=visible(op["purpose"]), key=key))
     way_out.package_line(text["changeYes"].format(label=visible(manifest["acceso"]["acciones"][action]), action=action))
     way_out.package_line(text["changeAsks"].format(inputs=input_names(op["input"]), data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
+    for name, said in input_help(op["input"]):
+        way_out.package_line(text["changeHelp"].format(name=name, help=visible(said)))
     way_out.package_line(text["changeShows"].format(shows=", ".join(text["shows"][what] for what in op["shows"]), count=op["maxItems"]))
-    if op["leaves"]:
+    if key == "mail.reply@1":
+        way_out.package_line(text["mailReply" if op.get("smtp") == 465 else "mailDraft"])
+    elif "mcp" in op:
+        way_out.package_line(text["mcpSay"].format(program=visible(manifest["servidor"]["mcp"]["programa"])))
+    elif way_out.is_bot(manifest):
+        way_out.package_line(text["botSay"].format(program=visible(manifest["servidor"]["bot"]["programa"])))
+    elif op["leaves"]:
         way_out.package_line(text["changeLeaves"].format(program=visible(manifest["servidor"]["salida"]["programa"])))
         for when, title in (("prepare", "changePrepare"), ("do", "changeDo")):
             way_out.package_line(text[title])
@@ -337,7 +399,10 @@ def describe_operations(operations, manifest, previous=None, before=None):
     text = way_out.TEXT
 
     def describe(key, op, whole):
-        describe_change(key, op, whole) if op["tipo"] == "accion" else describe_read(key, op)
+        if op["tipo"] == "accion":
+            describe_change(key, op, whole)
+        else:
+            (describe_search if op["tipo"] == "busqueda" else describe_read)(key, op)
 
     for key, op in operations.items():
         if previous and key in previous:
@@ -346,7 +411,7 @@ def describe_operations(operations, manifest, previous=None, before=None):
             print(text["afterRead"])
         describe(key, op, manifest)
     kinds = {op["tipo"] for op in operations.values()}
-    for kind, line in (("lectura", "optIn"), ("accion", "changeOptIn")):
+    for kind, line in (("lectura", "optIn"), ("busqueda", "searchOptIn"), ("accion", "changeOptIn")):
         if kind in kinds:
             print(text[line], flush=True)
 
@@ -390,14 +455,22 @@ def presentation_changes(previous, kept):
             lines.append(text[field].format(before=visible(previous[field]), after=kept[field]))
             kept[field] = previous[field]
 
-    before = previous["servidor"].get("salida", {}).get("clave", {})
-    after = kept["servidor"].get("salida", {}).get("clave", {})
+    # The words of what it keeps. Where, whether it is of people and for how long stay in the comparison.
+    keeps, now = previous["datos_propios"], kept["datos_propios"]
+    if keeps and now and keeps["que"] != now["que"]:
+        lines.append(text["que"].format(before=visible(keeps["que"]), after=now["que"]))
+        now["que"] = keeps["que"]
+
+    before, after = way_out.key(previous), way_out.key(kept)
     steps_changed = "pasos" in before and "pasos" in after and before["pasos"] != after["pasos"]
     if steps_changed:
         after["pasos"] = before["pasos"]
 
     ui = kept["interfaz"]
     places = [key for key in ("inicio", "cliente") if key in ui and key not in previous["interfaz"]]
+    # Only the read that the search asks for. Any other action there is still reserved.
+    if ui.get("busqueda") == ["leer"] and "busqueda" not in previous["interfaz"]:
+        places.append("busqueda")
     if places:
         if not ui["menu"] or "leer" not in kept["acceso"]["acciones"]:
             raise ValueError(text["needsPage"])
@@ -426,6 +499,13 @@ def additions(previous, manifest):
         if old_actions[key] != label:
             changes.texts.append(way_out.TEXT["rename"].format(action=key, before=visible(old_actions[key]), after=label))
     actions.update(old_actions)
+    if way_out.is_mcp(previous) and way_out.is_mcp(kept) and kept["servidor"]["mcp"] != previous["servidor"]["mcp"]:
+        # Whoever installs reads all of it again. Each action is still accepted in the portal, by what the program says of it.
+        changes.texts.extend(way_out.mcp_lines(manifest))
+        kept["servidor"]["mcp"] = previous["servidor"]["mcp"]
+    if way_out.is_bot(previous) and way_out.is_bot(kept) and kept["servidor"]["bot"] != previous["servidor"]["bot"]:
+        changes.texts.extend([*way_out.bot_lines(manifest), *manifest["servidor"]["bot"]["steps"]])
+        kept["servidor"]["bot"] = previous["servidor"]["bot"]
     before = previous["servidor"].get("salida")
     routes = []
     if "salida" in kept["servidor"]:
@@ -454,15 +534,15 @@ def confirm_update(manifest, address, actions, routes, reads, changes, previous,
     way_out.package_line(text["update"].format(name=manifest["titulo"], version=manifest["version"]))
     for line in changes.texts:
         way_out.package_line(line)
-    first_outside = "salida" not in previous["servidor"]
-    steps = manifest["servidor"].get("salida", {}).get("clave", {}).get("pasos", [])
+    first_outside = way_out.declared(previous) is None
+    steps = way_out.key(manifest).get("pasos", [])
     if changes.steps_changed:
         print(text["oldSteps"])
-        way_out.describe_steps(map(visible, previous["servidor"]["salida"]["clave"]["pasos"]))
+        way_out.describe_steps(map(visible, way_out.key(previous)["pasos"]))
         print(text["newSteps"])
         way_out.describe_steps(steps)
     for place in changes.places:
-        way_out.package_line(text[place].format(path=manifest["interfaz"][place]))
+        way_out.package_line(text[place].format(path=f"/api{manifest['ruta']}v1/buscar" if place == "busqueda" else manifest["interfaz"][place]))
     if "inicio" in changes.places:
         print(text["finish"])
         if manifest["nombre"] == "plane-tasks":
@@ -484,7 +564,7 @@ def confirm_update(manifest, address, actions, routes, reads, changes, previous,
     print(text["pause"])
     print(text["summary"].format(actions=len(actions), places=len(changes.places), texts=len(changes.texts),
                                  steps=len(steps) if first_outside or changes.steps_changed else 0,
-                                 reads=sum(op["tipo"] == "lectura" for op in reads.values()),
+                                 reads=sum(op["tipo"] != "accion" for op in reads.values()),
                                  changes=sum(op["tipo"] == "accion" for op in reads.values()), routes=len(routes)))
     try:
         if sys.stdin.isatty() and sys.stdout.isatty() and input(text["confirm"]).strip().casefold() in ("sí", "si"):
@@ -494,16 +574,20 @@ def confirm_update(manifest, address, actions, routes, reads, changes, previous,
     raise ValueError(text["cancelled"])
 
 
-def prepare(state, revision, args):
-    """Check a complete candidate before interrupting any running service."""
-    require_support(state / "release", state / "site", removing=args.id if args.action == "remove-app" else None)
+def prepare(state, revision, args, *, release=None, pending=None, before=None):
+    """Check a complete candidate before interrupting any running service.
+
+    With an update of the portal: the release that comes, a folder for this application, and the one prepared just before,
+    whose site already has its changes.
+    """
+    release, pending = release or state / "release", pending or state / CHANGE
+    require_support(release, state / "site", removing=args.id if args.action == "remove-app" else None)
     time_zone(state / "site")
-    pending = state / ".application-change"
     if pending.exists():
         shutil.rmtree(pending)
     pending.mkdir()
     site = pending / "site"
-    shutil.copytree(state / "site", site)
+    shutil.copytree((before or state) / "site", site)
     roles = read(site / "roles.json")
     policies = roles.setdefault("applications", {})
     names = installed(state)
@@ -520,8 +604,10 @@ def prepare(state, revision, args):
         content = manifest_bytes(args.directory)
         package = pending / "package"
         package.mkdir()
-        copy_server(args.directory / "server", package / "server")
-        if digest(content, package / "server") != args.digest:
+        card = only_card(content)
+        if not card:
+            copy_server(args.directory / "server", package / "server")
+        if digest(content, (args.directory if card else package) / "server") != args.digest:
             raise ValueError("Package differs from the reviewed SHA-256 digest. Check with the reviewer.")
         manifest = package_manifest(content)
         name = manifest.get("nombre")
@@ -533,7 +619,8 @@ def prepare(state, revision, args):
         if adding and (name in policies or module.exists()):
             raise ValueError("This name already belongs to an application.")
         accepted, private_ip = way_out.accept(manifest, args.outside, read(state / "settings.json")["LAB"] == "1",
-                                              state / "release", private_outside=args.private_outside, current=policies.get(name, {}))
+                                              release, private_outside=args.private_outside, current=policies.get(name, {}),
+                                              sign_in=getattr(args, "sign_in", None))
         if updating:
             previous = read(module / MANIFEST)
             address = accepted.get("outside")
@@ -556,7 +643,7 @@ def prepare(state, revision, args):
             if actions or routes or reads or any(changes):
                 confirm_update(manifest, address, actions, routes, reads, changes, previous, private_ip=private_ip)
                 store(pending / "original-roles.json", (state / "site/roles.json").read_bytes())
-                route["additions"] = {"actions": list(actions), "firstOutside": bool(address and "salida" not in previous["servidor"])}
+                route["additions"] = {"actions": list(actions), "firstOutside": bool(address and way_out.declared(previous) is None)}
             store(pending / "plan", json.dumps(route).encode())
             flush_filesystem(pending)
             return
@@ -579,7 +666,7 @@ def prepare(state, revision, args):
     if adding:
         distinct_labels(manifest["acceso"]["acciones"])
         reads = prepare_reads(policies[name], manifest)
-        if reads or "salida" in manifest["servidor"]:
+        if reads or way_out.declared(manifest):
             print(way_out.TEXT["marked"])
         if reads:
             store(site / "roles.json", json.dumps(roles, ensure_ascii=False).encode())
@@ -591,7 +678,7 @@ def prepare(state, revision, args):
             os.chown(data, 1000, 1000)
         store(package / "credential", secrets.token_hex(40).encode(), private=True)
         if "outside" in route:
-            way_out.describe(manifest, route["outside"], private_ip=private_ip)
+            way_out.describe(manifest, route["outside"], private_ip=private_ip, sign_in=accepted.get("sign_in"))
     # The name of the retired folder is chosen once: a change that is cut and resumed leaves one.
     store(pending / "plan", json.dumps({"id": name, "add": adding, "path": route["path"], "retired": name + "-" + secrets.token_hex(8),
                                         "page": route["page"], "digest": args.digest if adding else None}).encode())
@@ -611,7 +698,7 @@ def intact_package(module, source, expected):
 
 def apply(state, compose, recovering=False):
     """Resume the same change after interruption. Never restart a withdrawn server."""
-    pending = state / ".application-change"
+    pending = state / CHANGE
     plan = read(pending / "plan")
     name = plan["id"]
     root = state / "applications"
@@ -639,15 +726,16 @@ def apply(state, compose, recovering=False):
         # Before the overlay exists the new application has never been live.
         retire = not plan["add"] and (not cancelled or (
             (state / OVERLAY).exists() and "app-" + name in read(state / OVERLAY)["services"]))
-        running = read(state / OVERLAY)["services"] if (state / OVERLAY).exists() else {}
-        going = [way_out.service(name)] if way_out.service(name) in running else []
+        overlay = read(state / OVERLAY) if (state / OVERLAY).exists() else {"services": {}}
+        going = [way_out.service(name)] if way_out.service(name) in overlay["services"] else []
+        leaves = bool(going) or "out-" + name in overlay.get("networks", {})
         targets = ["gateway-" + name, *going, "app-" + name] if retire else []
         compose("rm", "-sf", "proxy", "portal", *targets)
         if retire:
             compose("up", "-d", "--wait", "--wait-timeout", "180", "postgres")
             compose("run", "--rm", "--no-deps", "-T", "portal", "node", OPERATOR, "revoke", name)
             # Even a targeted Compose run can create every network of the old project.
-            subprocess.run(["docker", "network", "rm", "--force", "oiksys_app-" + name, *(["oiksys_out-" + name] if going else [])], check=True)
+            subprocess.run(["docker", "network", "rm", "--force", "oiksys_app-" + name, *(["oiksys_out-" + name] if leaves else [])], check=True)
         store(stopped, b"")
         flush_directory(pending)
     if plan["add"]:
@@ -742,16 +830,9 @@ def probe_service(state, revision, app, url, timeout, expected):
         raise ValueError(f"{url} failed its health check.")
 
 
-def try_update(state, revision, compose, door):
-    """Keep the original offline and the candidate out of public routing until it answers."""
-    pending = state / ".application-change"
-    route = read(pending / "plan")
-    name = route["id"]
-    app = "app-" + name
+def take_package(state, pending, name):
+    """Put the new package in the place of the installed one, which stays whole in `pending`. Nothing of it may be running."""
     current, candidate = state / "applications" / name, pending / "package"
-    stop_update(state, compose, route, door)
-    if "additions" in route:
-        check_unused(compose, name, route["additions"]["actions"])
     # Copy only after the last write. A failed startup may already have migrated /data.
     for item in ("credential", "data"):
         if (current / item).exists():
@@ -760,6 +841,147 @@ def try_update(state, revision, compose, door):
     flush_directory(pending)
     flush_directory(current.parent)
     candidate.rename(current)
+
+
+def give_package_back(state, pending, name):
+    """The untouched package returns with its data, however far it had gone. It can be repeated."""
+    if (pending / "package").exists():
+        # A failed data copy can leave no room to restart the original.
+        shutil.rmtree(pending / "package")
+    current, previous = state / "applications" / name, pending / "original"
+    if previous.exists():
+        if current.exists():
+            current.rename(pending / "failed")
+        previous.rename(current)
+    if (pending / "failed").exists():
+        shutil.rmtree(pending / "failed")
+    if (pending / "original.json").exists():
+        (pending / "original.json").replace(state / "site/modules" / name / MANIFEST)
+
+
+def changed(state, release):
+    """The installed applications that come with that release with another package."""
+    names = []
+    for name in sorted(installed(state)):
+        source = release / "deploy" / name
+        if (source / MANIFEST).is_file() and digest(manifest_bytes(source), source / "server") != digest(
+                manifest_bytes(state / "site/modules" / name), state / "applications" / name / "server"):
+            names.append(name)
+    return names
+
+
+def prepare_together(state, release, revision, names, compose):
+    """Check and ask everything while the company is open. The list is written at the end: without it there is nothing to do."""
+    root, before = state / TOGETHER, None
+    if root.exists():
+        shutil.rmtree(root)
+    root.mkdir()
+    for name in names:
+        source, pending = release / "deploy" / name, root / name
+        # It was reviewed with the commit of the release that comes.
+        args = SimpleNamespace(action="update-app", id=name, directory=source, outside=None, private_outside=False,
+                               digest=digest(manifest_bytes(source), source / "server"))
+        try:
+            prepare(state, revision, args, release=release, pending=pending, before=before)
+            # It is looked at again once nobody can write. A company that is stopped waits for that one.
+            with suppress(subprocess.CalledProcessError):
+                check_unused(compose, name, read(pending / "plan").get("additions", {}).get("actions"))
+        except ValueError as error:
+            raise ValueError(way_out.TEXT["togetherStops"].format(name=application_label(state / "site", name), problem=error)) from error
+        before = pending
+    store(root / "order", json.dumps(names).encode())
+    flush_filesystem(root)
+
+
+def together(state):
+    """What was prepared to change with the portal, in its order: the folder of each application and its route."""
+    root = state / TOGETHER
+    if not (root / "order").exists():
+        return []
+    return [(root / name, read(root / name / "plan")) for name in read(root / "order")]
+
+
+def take_together(state):
+    """With the company closed. The files of the site are the ones of a change alone, one after another."""
+    for pending, route in together(state):
+        take_package(state, pending, route["id"])
+        module = Path("site/modules") / route["id"] / MANIFEST
+        store(state / module, (pending / module).read_bytes())
+        if "additions" in route:
+            store(state / "site/roles.json", (pending / "site/roles.json").read_bytes())
+    flush_filesystem(state)
+
+
+def give_together_back(state):
+    """Before the previous release returns, so that a cut in between finds the mark of that release and repeats this."""
+    for pending, route in reversed(together(state)):
+        give_package_back(state, pending, route["id"])
+        if (pending / "original-roles.json").exists():
+            (pending / "original-roles.json").replace(state / "site/roles.json")
+    flush_filesystem(state)
+
+
+def trials(state):
+    """What goes out and has to answer without looking at anybody's account: its mark, and the service that is told. A program that is only
+    its card is tried whole, as in `try_update`."""
+    for pending, route in together(state):
+        name = route["id"]
+        card = only_card((pending / "site/modules" / name / MANIFEST).read_bytes())
+        if "outside" in route and ("additions" in route or card):
+            yield state / way_out.KEEP / name / ".trial", "app-" + name if card else way_out.service(name)
+
+
+def start_together(state, compose):
+    """The new servers start beside the accounts, which take longer. Their gateways stay closed, so nobody reaches them."""
+    services = ["app-" + route["id"] for _, route in together(state)]
+    for mark, service in trials(state):
+        store(mark, b"")
+        flush_directory(mark.parent)
+        services.append(service)
+    compose("up", "-d", "--no-deps", *dict.fromkeys(services))
+
+
+def check_together(state, revision, compose):
+    """Before the portal reads the new catalogue. After this, only the gateways are missing. All at once: the company is closed meanwhile."""
+    tried, probes = list(trials(state)), []
+    for _, route in together(state):
+        name = route["id"]
+        check_unused(compose, name, route.get("additions", {}).get("actions"))
+        probes.append(("app-" + name, f"http://app-{name}:8080{route['health']}", route["timeout"], 200))
+    # The way out must answer on the private network and refuse an unsigned request.
+    probes += [("app-" + mark.parent.name, "http://way-out:8082/_account", 5, 401) for mark, _ in tried]
+    with ThreadPoolExecutor(len(probes)) as pool:
+        list(pool.map(lambda probe: probe_service(state, revision, *probe), probes))
+    if tried:
+        # Its trial ends here, with nothing to finish. It starts again in earnest when its application opens, once the release is confirmed.
+        services = [service for _, service in tried]
+        compose("kill", *services)
+        compose("rm", "-f", *services)
+
+
+def end_together(state):
+    """Confirmed or given back: nothing is on trial any more. The names of the applications that it had."""
+    for mark, _ in trials(state):
+        if mark.exists():
+            mark.unlink()
+            flush_directory(mark.parent)
+    names = [route["id"] for _, route in together(state)]
+    # The list goes first: a folder half removed has nothing to say.
+    (state / TOGETHER / "order").unlink(missing_ok=True)
+    shutil.rmtree(state / TOGETHER, ignore_errors=True)
+    return names
+
+
+def try_update(state, revision, compose, door):
+    """Keep the original offline and the candidate out of public routing until it answers."""
+    pending = state / CHANGE
+    route = read(pending / "plan")
+    name = route["id"]
+    app = "app-" + name
+    stop_update(state, compose, route, door)
+    if "additions" in route:
+        check_unused(compose, name, route["additions"]["actions"])
+    take_package(state, pending, name)
     module = Path("site/modules") / name / MANIFEST
     if "additions" in route:
         store(state / module, (pending / module).read_bytes())
@@ -769,12 +991,21 @@ def try_update(state, revision, compose, door):
         flush_directory(state)
         (pending / "pages/dist").rename(state / "dist")
         configure(state, revision, door)
+    card = only_card((state / module).read_bytes())
+    if card:
+        # It is the application and its way out: it is tried without looking at anybody's account.
+        store(state / module, (pending / module).read_bytes())
+        folder = state / way_out.KEEP / name
+        store(folder / ".trial", b"")
+        flush_directory(folder)
     compose("up", "-d", "--no-deps", app)
     probe_service(state, revision, app, f"http://{app}:8080{route['health']}", route["timeout"], 200)
+    if card:
+        probe_service(state, revision, app, "http://way-out:8082/_account", 5, 401)
     if "additions" in route:
         # Load the new catalogue while the public listener is still down.
         compose("up", "-d", "--wait", "--wait-timeout", "120", "portal")
-        if "outside" in route:
+        if "outside" in route and not card:
             # The probe starts the real service, including its startup timer, with the gateway closed.
             folder = state / way_out.KEEP / name
             store(folder / ".trial", b"")
@@ -791,23 +1022,12 @@ def try_update(state, revision, compose, door):
 
 def finish_update(state, compose, confirmed, revision, door):
     """An interruption before the private check commits always restores the untouched package."""
-    pending = state / ".application-change"
+    pending = state / CHANGE
     route = read(pending / "plan")
     name = route["id"]
     if not confirmed:
         stop_update(state, compose, route, door)
-        if (pending / "package").exists():
-            # A failed data copy can leave no room to restart the original.
-            shutil.rmtree(pending / "package")
-        current, previous = state / "applications" / name, pending / "original"
-        if previous.exists():
-            if current.exists():
-                current.rename(pending / "failed")
-            previous.rename(current)
-        if (pending / "failed").exists():
-            shutil.rmtree(pending / "failed")
-        if (pending / "original.json").exists():
-            (pending / "original.json").replace(state / "site/modules" / name / MANIFEST)
+        give_package_back(state, pending, name)
         if "additions" in route:
             if (pending / "original-roles.json").exists():
                 (pending / "original-roles.json").replace(state / "site/roles.json")
@@ -820,10 +1040,11 @@ def finish_update(state, compose, confirmed, revision, door):
                 way_out.erase(state, name)
             configure(state, revision, door)
         flush_filesystem(state)
-    if "outside" in route and "additions" in route:
+    card = only_card((state / "site/modules" / name / MANIFEST).read_bytes())
+    if "outside" in route and ("additions" in route or card):
         # A fresh start runs the first due round against the chosen data, also after repair.
         if confirmed:
-            compose("rm", "-sf", way_out.service(name))
+            compose("rm", "-sf", "app-" + name if card else way_out.service(name))
         folder = state / way_out.KEEP / name
         if folder.exists():
             (folder / ".trial").unlink(missing_ok=True)
@@ -901,6 +1122,12 @@ def configure(state, revision, door=None):
             "environment": {"APP": app, "TIMEOUT": str(timeout) + "s", "HEALTH": route["health"]},
             "networks": {"front": {}, app: {"aliases": ["proxy"]}},
         }
+        if "sign_in" in policies[name]:
+            networks["out-" + name] = {}
+            services[app] = way_out.configure(state, name, policies[name], app, keys,
+                                              card=way_out.program(read(state / "site/modules" / name / MANIFEST)))
+            services[app]["environment"]["TZ"] = zone
+            continue
         mounts = [f"{package}/server:/server:ro", f"{package}/credential:/run/secrets/service:ro",
                   f"{keys}/public.jwk:/run/identity.jwk:ro"]
         if (package / "data").is_dir():
@@ -914,8 +1141,11 @@ def configure(state, revision, door=None):
             services[app]["environment"]["OIKSYS_OUTSIDE"] = route["outside"]
             networks["out-" + name] = {}
             services[way_out.service(name)] = way_out.configure(
-                state, name, route["outside"], app, keys, private_host="private_outside" in policies[name])
+                state, name, policies[name], app, keys,
+                mail=way_out.is_mail(read(state / "site/modules" / name / MANIFEST)))
             services[way_out.service(name)]["environment"]["TZ"] = zone
+            # Only for the order of stopping: the application finishes first, with its way out still there.
+            services[app]["depends_on"] = [way_out.service(name)]
     services["portal"] = {
         "environment": {"OIKSYS_IDENTITY_PEERS": json.dumps(peers), "OIKSYS_IDENTITY_KID": "installation",
                         "OIKSYS_IDENTITY_KEY_FILE": "/identity/signing",

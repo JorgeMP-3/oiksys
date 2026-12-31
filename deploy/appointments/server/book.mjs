@@ -9,6 +9,11 @@ const real = day => DAY.test(day) && addDays(day, 0) === day;
 export const localDay = (now = new Date()) => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 const short = day => new Date(day + "T12:00:00Z").toLocaleDateString("es-ES", { timeZone: "UTC", day: "numeric", month: "short" });
 
+/** As it is looked for: small letters without accents. */
+export const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** How many appointments a search gets. */
+export const FOUND = 10;
+
 /** What somebody asked for is not right (422), is no longer there (404), has changed meanwhile (409) or was cancelled (410). */
 export class Refused extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
@@ -19,10 +24,15 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     CREATE TABLE IF NOT EXISTS visits (id TEXT PRIMARY KEY, client TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL,
       reason TEXT NOT NULL, made_by TEXT NOT NULL, made_at INTEGER NOT NULL, arrived_by TEXT, revision INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX IF NOT EXISTS visits_by_day ON visits (date, time);
-    CREATE TABLE IF NOT EXISTS cancelled (id TEXT PRIMARY KEY, date TEXT NOT NULL)`);
+    CREATE TABLE IF NOT EXISTS cancelled (id TEXT PRIMARY KEY, date TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS approved_moves (part TEXT PRIMARY KEY, person TEXT NOT NULL, visit TEXT NOT NULL, at INTEGER NOT NULL)`);
   const one = db.prepare("SELECT * FROM visits WHERE id = ?"), wasCancelled = db.prepare("SELECT 1 FROM cancelled WHERE id = ?");
   const between = db.prepare("SELECT * FROM visits WHERE date >= ? AND date <= ? ORDER BY date, time, id");
   const ofClient = db.prepare("SELECT * FROM visits WHERE client = ? ORDER BY date, time, id");
+  const every = db.prepare("SELECT * FROM visits ORDER BY date, time, id");
+  const occupied = db.prepare("SELECT 1 FROM visits WHERE date = ? AND time = ? LIMIT 1");
+  const receipt = db.prepare("SELECT 1 FROM approved_moves WHERE part = ? AND person = ?");
+  const moved = (part, person) => Boolean(receipt.get(part, person));
   const work = (items) => ({ schema_version: "oiksys-work.v1", items });
   const known = (id, revision) => {
     const visit = one.get(String(id));
@@ -32,9 +42,12 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   };
   const mayUndo = (visit, person) => !visit.arrived_by || visit.arrived_by === person;
   // The client page, its link and the agent use the same local minute. An unmarked slot is not proof of arrival.
-  function schedule(client) {
+  function clock() {
     const current = new Date(now()), today = day(current), time = current.toTimeString().slice(0, 5);
-    const visits = ofClient.all(client), ahead = v => v.date > today || (v.date === today && v.time > time);
+    return { today, time, ahead: v => v.date > today || (v.date === today && v.time > time) };
+  }
+  function schedule(client) {
+    const { today, ahead } = clock(), visits = ofClient.all(client);
     return { today, next: visits.find(v => !v.arrived_by && ahead(v)), last: visits.findLast(v => v.arrived_by),
       unmarked: visits.findLast(v => !v.arrived_by && !ahead(v)), latest: visits.at(-1) };
   }
@@ -50,15 +63,16 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     ofClient(client) { const { next, latest } = schedule(client); return next ?? latest ?? null; },
     forget() {
       const last = addDays(day(), -retention);
+      db.prepare("DELETE FROM approved_moves WHERE at < ?").run(now() - retention * 86400_000);
       db.prepare("DELETE FROM cancelled WHERE date < ?").run(last);
       return db.prepare("DELETE FROM visits WHERE date < ?").run(last).changes;
     },
-    /** `reads`: the clients whose appointments this person sees; `can`: the ones they change, by action. */
+    /** `reads`: the clients whose appointments this person sees; `can`: the ones they change, by action. `now`: the hour in the company. */
     list({ from, days = 7, reads, can, person }) {
       if (!real(from) || !Number.isInteger(days) || days < 1 || days > 31) throw new Refused(422, "invalid_request");
       const today = day();
-      return { today, from, days, items: between.all(from, addDays(from, days - 1)).filter(({ client }) => reads.has(client)).map((visit) => ({
-        id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by),
+      return { today, now: clock().time, from, days, items: between.all(from, addDays(from, days - 1)).filter(({ client }) => reads.has(client)).map((visit) => ({
+        id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by), by: visit.made_by,
         can: [...(can.arrive.has(visit.client) && visit.date === today && mayUndo(visit, person) ? ["llegada"] : []), ...(can.edit.has(visit.client) ? ["editar"] : [])] })) };
     },
     /** The browser names each new one, so asking twice for the same makes one, and none once somebody has cancelled it. */
@@ -92,6 +106,40 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       db.prepare("UPDATE visits SET date = ?, time = ?, revision = revision + 1 WHERE id = ?").run(date, time, id);
       return { revision: revision + 1 };
     },
+    /** With no original slot, the same next appointment as in the read. Never choose between two at the same time. */
+    prepareMove({ client, date, time, from_date: fromDate, from_time: fromTime }) {
+      const { ahead } = clock(), specified = fromDate !== undefined || fromTime !== undefined;
+      if (!real(date) || !TIME.test(time) || specified && (!real(fromDate) || !TIME.test(fromTime))) throw new Refused(422, "invalid_slot");
+      if (!ahead({ date, time })) throw new Refused(409, "past_slot");
+      const upcoming = ofClient.all(client).filter(v => !v.arrived_by && ahead(v));
+      const visit = specified ? upcoming.find(v => v.date === fromDate && v.time === fromTime) : upcoming[0];
+      if (!visit) throw new Refused(409, "no_appointment");
+      if (upcoming.some(v => v.id !== visit.id && v.date === visit.date && v.time === visit.time)) throw new Refused(409, "ambiguous_slot");
+      if (date === visit.date && time === visit.time) throw new Refused(409, "same_slot");
+      const change = { id: visit.id, revision: visit.revision, date, time };
+      return { change, from: { date: visit.date, time: visit.time, reason: visit.reason }, busy: Boolean(occupied.get(date, time)) };
+    },
+    moved,
+    /** The receipt survives another move or cancellation. A move by hand to the proposed time is never our receipt. */
+    approvedMove(part, person, client, { change, from, busy }) {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        if (!moved(part, person)) {
+          const visit = one.get(change.id);
+          if (!visit && wasCancelled.get(change.id)) throw new Refused(409, "appointment_cancelled");
+          if (!visit || visit.client !== client) throw new Refused(409, "changed");
+          if (visit.arrived_by) throw new Refused(409, "appointment_arrived");
+          if (visit.date !== from.date || visit.time !== from.time) throw new Refused(409, "appointment_moved");
+          if (visit.revision !== change.revision || visit.reason !== from.reason) throw new Refused(409, "changed");
+          if (!clock().ahead(change)) throw new Refused(409, "past_slot");
+          // Citas allows simultaneous appointments. Only accept a clash the person saw before approving.
+          if (busy !== true && occupied.get(change.date, change.time)) throw new Refused(409, "slot_taken");
+          this.move(change);
+          db.prepare("INSERT INTO approved_moves VALUES (?, ?, ?, ?)").run(part, person, visit.id, now());
+        }
+        db.exec("COMMIT");
+      } catch (error) { db.exec("ROLLBACK"); throw error; }
+    },
     arrive({ id, revision, done }, person) {
       if (typeof done !== "boolean" || !Number.isSafeInteger(revision)) throw new Refused(422, "invalid_request");
       const visit = known(id, revision);
@@ -105,6 +153,13 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     home: ({ reads, can }) => work(between.all(day(), day()).filter((visit) => reads.has(visit.client) && !visit.arrived_by).map((visit) => ({
       ...seen(visit), client: { id: visit.client },
       ...(can.arrive.has(visit.client) && { completion: { label: t.arrived, past: t.registered }, revision: visit.revision }) }))),
+    /** What somebody looks for, of any day: `words`, each one with the clients that are called so. First what is to come, and then the last ones. */
+    found({ reads, words }) {
+      const today = day(), all = every.all().filter((visit) => reads.has(visit.client) && words.every(({ word, clients }) => clients.has(visit.client) || plain(`${t.found.kind} ${visit.reason} ${visit.time}`).includes(word)));
+      const hits = [...all.filter(({ date }) => date >= today), ...all.filter(({ date }) => date < today).reverse()];
+      return { schema_version: "oiksys-work.v1", more: hits.length > FOUND, found: hits.slice(0, FOUND).map((visit) => ({ ...seen(visit), client: { id: visit.client },
+        ...(visit.arrived_by ? { state: t.found.came, done: true } : visit.date < today && { state: t.found.unmarked, done: true }) })) };
+    },
     /** The block of a client's page: the last one they came to, the last one that passed without a mark and the next one, in words and, in `work`, as they are drawn. The next one goes first there. An arrival is marked on its day: after it, nothing waits in one without a mark. */
     record(client) {
       const { today, last, unmarked, next } = schedule(client);

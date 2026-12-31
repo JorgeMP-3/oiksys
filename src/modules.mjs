@@ -1,5 +1,5 @@
 import { APPLICATIONS } from "./installation-roles.mjs";
-import { BUILT_INS as SHARED, RESERVED, CLIENT_MODULES as CLIENTS, ACTION_OWNERS as OWNERS } from "../devkit/modules/catalogue.mjs";
+import { BUILT_INS as SHARED, RESERVED, CLIENT_MODULES as CLIENTS, ACTION_OWNERS as OWNERS, CLIENT_LIST } from "../devkit/modules/catalogue.mjs";
 export { ACTIONS } from "../devkit/modules/catalogue.mjs";
 import { SERVICES } from "./installation.mjs";
 import { clientText } from "../public/_frame/v1/client-words.js";
@@ -18,7 +18,7 @@ const BUILT_INS = SHARED.map(m => ({ ...m, ...portal[m.id] }));
 export const BUILT_IN_IDS = new Set(BUILT_INS.map(m => m.id));
 export const INSTALLED = new Map(APPLICATIONS.map(app => [app.id, app]));
 // A company key does not give a person a second way in. A personal outside account does.
-export const applicationKind = app => app?.wayOut?.clave.de === "persona" ? "connected" : "integrated";
+export const applicationKind = app => app?.keyOf === "persona" ? "connected" : "integrated";
 const modules = [...BUILT_INS, ...APPLICATIONS];
 export const RESERVED_NAMES = new Set([...RESERVED, ...APPLICATIONS.flatMap(m => [m.id, m.path])]);
 export const APPS = modules.filter(m => m.label).map(m => ({ id: m.id, label: m.label, por_cliente: !!m.perClient }));
@@ -29,6 +29,7 @@ if (!SERVICES.plane) APPS.sort((a, b) => Number(b.id === "clientes") - Number(a.
 export const APP_ACTIONS = Object.fromEntries(modules.filter(m => m.actions).map(m => [m.id, m.actions]));
 export const ACTION_LABELS = Object.fromEntries(modules.filter(m => m.labels).map(m => [m.id, m.labels]));
 export const AGENT_APPS = modules.filter(m => m.agent).map(m => m.id);
+export { CLIENT_LIST };
 export const CLIENT_MODULES = [...CLIENTS, ...APPLICATIONS.filter(m => m.perClient && m.actions.includes("leer")).map(m => m.id)];
 export const ACTION_OWNERS = [...OWNERS, ...APPLICATIONS.map(m => m.id)];
 

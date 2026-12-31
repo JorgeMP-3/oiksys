@@ -57,7 +57,8 @@ test("only the installation admits applications, with isolated diagnostics for b
 
 test("an application only goes out by what it declares, to an address that somebody accepted", async t => {
   const tasks = JSON.parse(await readFile("deploy/plane-tasks/oiksys-modulo.json")), out = tasks.servidor.salida, whole = [], [list] = out.rutas;
-  const read = change => application({ ...tasks, servidor: { ...tasks.servidor, salida: { ...out, ...change } } });
+  // Without the change that an agent prepares, which needs every route: each case here is of the way out alone.
+  const reads = tasks.agent_operations.filter(({ tipo }) => tipo === "lectura"), read = change => application({ ...tasks, agent_operations: reads, servidor: { ...tasks.servidor, salida: { ...out, ...change } } });
   assert.deepEqual([application(tasks).wayOut, application(manifest).wayOut], [out, null]);
   const route = more => ({ rutas: [{ ...list, ...more }] }), key = more => ({ clave: { ...out.clave, ...more } }), who = more => key({ quien: { ...out.clave.quien, ...more } });
   const alternate = { ...list, ruta: "/api/v1.2/{proyecto}/*" };
@@ -106,11 +107,13 @@ test("a change that an agent prepares is declared whole, as the contract prints 
     "more than one yes can cover": op => { op.maxItems = 41; }, "without any client": op => { op.input = { name: { type: "string", maxLength: 20 } }; }, "a client that may be missing": op => { list(op).fields.client.optional = true; },
     "clients only in a list that may be missing": op => { delete op.input.item; list(op).optional = true; }, "a client without its permission": op => { delete list(op).fields.client.action; }, "a client with the permission of something else": op => { list(op).fields.client.action = "pasar"; },
     "a list without an end": op => { delete list(op).maxItems; }, "a list too deep": op => { list(op).fields.replace.fields.more = structuredClone(list(op)); }, "a text without an end": op => { list(op).fields.title.maxLength = 1e6; }, "an unknown type": op => { op.input.route = { type: "url" }; },
+    "somebody with no client beside them": op => { list(op).fields.replace.fields.to = { type: "person" }; }, "somebody who may be missing": op => { list(op).fields.to = { type: "person", optional: true }; }, "somebody with a permission of their own": op => { list(op).fields.to = { type: "person", action: "crear" }; }, "a help that is too long": op => { list(op).fields.title.help = "x".repeat(201); }, "a help with a hidden character": op => { list(op).fields.title.help = "Uno\u0007dos"; },
     "a change while it is prepared": op => { out(op).prepare.push(out(op).do.at(-1)); }, "a route that the program does not declare": op => { out(op).do[0].ruta = "/api/v1/users/me/"; }, "a route with the permission of another": op => { out(op).prepare[0].accion = "terminar"; },
     "a field that the program does not declare": op => { out(op).do.at(-1).campos.push("priority"); }, "a query with something to fill in that nobody knows": op => { out(op).prepare[1].query += "&x={all}"; }, "a query that opens another one": op => { out(op).prepare[2].query += "#x"; },
     "the same route twice": op => { out(op).prepare.push(structuredClone(out(op).prepare[0])); }, "no route at all": op => { out(op).prepare = []; }, "deleting": op => { out(op).do.push({ metodo: "DELETE", ruta: out(op).do[0].ruta, campos: ["name"] }); },
     "the name of a read": op => { op.id = "plane-tasks.mine"; }, "somebody else's name": op => { op.id = "crm.copy"; } };
   for (const [why, change] of Object.entries(refused)) assert.throws(() => read(op => { change(op); }), /agent_operations/, why);
+  assert.equal(read(op => { list(op).fields.to = { type: "person", help: "Who receives it" }; }).manifest.agent_operations.length, 2);
   // One that changes something of its own does not leave.
   const own = { ...card, id: "cita.move", dueno: "cita", permisos: ["cita:confirmar"], prepare: "/api/citas/v1/propuesta", do: "/api/citas/v1/mover", check: "/api/citas/v1/movida", leaves: false, input: { client: { type: "client", action: "confirmar" } } };
   delete own.salida;
@@ -320,4 +323,13 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   assert.deepEqual(removed.matrix, example);
   const { stderr } = await restart();
   assert.ok(stderr.includes(join(dir, "modules/cita/oiksys-modulo.json") + " field ENOENT"));
+});
+
+test("an application says where the search of an agent looks, only at the address where a person already searches in it", async () => {
+  const campaigns = JSON.parse(await readFile("deploy/campaigns/oiksys-modulo.json")), change = (work) => { const card = structuredClone(campaigns); work(card.agent_operations[0], card); return card; };
+  assert.equal(application(campaigns).manifest.agent_operations.length, 1);
+  for (const wrong of [(op) => { op.id = "campaigns.look"; }, (op) => { op.path = "/api/campanas/v1/lista"; }, (op) => { op.path = "/api/citas/v1/buscar"; }, (op) => { op.method = "POST"; }, (op) => { op.permisos = ["campaigns:editar"]; },
+    (op) => { op.por_cliente = false; }, (op) => { op.input = {}; }, (op) => { op.output = {}; }, (op) => { op.tipo = "buscar"; }, (op) => { delete op.datos_personales; }, (op, card) => { card.agent_operations.push({ ...op, version: "2" }); },
+    (op, card) => { delete card.interfaz.busqueda; }, (op, card) => { card.interfaz.busqueda = ["aprobar"]; }])
+    assert.throws(() => application(change(wrong)), /agent_operations|interfaz/, String(wrong));
 });

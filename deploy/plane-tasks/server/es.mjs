@@ -6,25 +6,32 @@ const day = (value, today, month = "long") => new Date(value + "T12:00:00Z").toL
   timeZone: "UTC", day: "numeric", month, year: sameYear(value, today) ? undefined : "numeric",
 });
 const brief = (value, today) => day(value, today, "short");
+/** The day of a moment where this runs, as Plane writes one. */
+export const onDay = (at) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+const hours = (at) => `${at.getHours() === 1 ? "la" : "las"} ${at.toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit" })}`;
 /** Since when, as it is said: the hour if it was today or yesterday, and the day if it was before. `said`, how a day is written. */
 function sinceWhen(moment, today, said = day) {
-  const at = new Date(moment), on = (one) => [one.getFullYear(), one.getMonth() + 1, one.getDate()].map((n) => String(n).padStart(2, "0")).join("-"), hour = at.toLocaleTimeString("es-ES", { hour: "numeric", minute: "2-digit" }), hours = `${at.getHours() === 1 ? "la" : "las"} ${hour}`;
+  const at = new Date(moment);
   const before = new Date(today + "T12:00:00");
   before.setDate(before.getDate() - 1);
-  return on(at) === today ? "desde " + hours : sameYear(on(at), today) && on(at) === on(before) ? "desde ayer a " + hours : "desde el " + said(on(at), today);
+  return onDay(at) === today ? "desde " + hours(at) : sameYear(onDay(at), today) && onDay(at) === onDay(before) ? "desde ayer a " + hours(at) : "desde el " + said(onDay(at), today);
 }
 const dated = (due, today) => (!due ? "sin fecha" : due === today ? "vence hoy" : `${due < today ? "venció" : "vence"} el ${brief(due, today)}`);
 const and = (names) => new Intl.ListFormat("es").format(names);
 
 export default {
   day,
-  readOnly: "Puedes consultar tus tareas. Ahora no se pueden guardar cambios ni ver las piezas a medias. Avisa a quien administra OikSys.",
+  // Any of them is found by it in the search of the portal.
+  kind: "tarea",
+  readOnly: "Puedes consultar tus tareas. Ahora no se pueden guardar cambios ni ver las tareas que se quedaron a medias. Avisa a quien administra OikSys.",
   // A step whose turn has come, in Inicio: where its piece goes out, since when it waits, and its day. A phone shows one line, so what matters most goes first. With `most`, only the places that fit, and it is said that there are more.
   ready({ since, where }, due, today, most = Infinity) {
     for (let n = where.length; ; n--) { const text = [n < where.length ? [...where.slice(0, n), "y más"].join(", ") : and(where), "espera " + sinceWhen(since, today, brief), dated(due, today)].filter(Boolean).join(" · "); if (text.length <= most || !n) return text; }
   },
   readyShort: ({ since, where }, today) => ["Te espera " + sinceWhen(since, today), and(where)].filter(Boolean).join(" · "),
-  waits: (steps) => `Espera a ${and(steps)}`, left: (steps) => `Pasos sin terminar: ${and(steps)}`,
+  waits: (steps) => `Espera a ${and(steps)}`, left: (steps) => `Pasos sin terminar: ${and(steps)}`, more: (n) => `${n} más`, several: "Es de varias personas",
+  // Before the yes to a copy. With its day and never «hoy»: a list may be read the day after it was prepared.
+  copied: ({ at, made, total }, today) => `Ya se copió aquí el ${day(onDay(new Date(at)), today)} a ${hours(new Date(at))}${made < total ? `, con ${made} de sus ${total} tareas` : ""}. Si dices que sí, habrá otra copia.`,
   untitled: "Tarea sin nombre", nameless: "Persona sin nombre en Plane",
   // The rows of Inicio that are not a task.
   home: {
@@ -37,7 +44,8 @@ export default {
     outside: "Plane no te deja ver ninguno de tus proyectos", outsideAbout: "Ábrelo para ver qué hacer",
     renew: (until, today) => `Renueva tu conexión con Plane antes del ${day(until, today)}`, renewAbout: "Después dejarás de ver tus tareas",
   },
-  title: "Tareas", loading: "Cargando tus tareas…", all: "Todas mis tareas", retry: "Reintentar",
+  // What follows the one that leads.
+  title: "Tareas", after: "Después", loading: "Cargando tus tareas…", all: "Todas mis tareas", retry: "Reintentar",
   none: "No tienes tareas abiertas.", unread: "No se han podido leer tus tareas de Plane.", old: "No se han podido poner al día tus tareas. Puede haber cambiado algo.",
   gone: "Esa tarea ya no está, o ya no es tuya.", handedOver: "Esa tarea ya no es tuya.", hidden: clientText(agree("un cliente que no ves en Clientes", "una cliente que no ves en Clientes")), connection: "Tu conexión con Plane",
   count: (n) => (n === 1 ? "1 tarea abierta" : `${n} tareas abiertas`), late: (on) => `Venció el ${on}`, due: (on) => `Vence el ${on}`, dueToday: "Vence hoy", noDue: "Sin fecha",
@@ -49,7 +57,7 @@ export default {
     nobody: clientText(agree("Nadie más puede recibirla todavía. Hace falta que esa persona haya conectado su cuenta de Plane, esté en este proyecto y vea a este cliente en OikSys.", "Nadie más puede recibirla todavía. Hace falta que esa persona haya conectado su cuenta de Plane, esté en este proyecto y vea a esta cliente en OikSys.")),
     unread: "No se ha podido mirar quién puede recibirla.", shared: "Esta tarea es de varias personas. Quién la lleva se cambia en Plane.",
     // Why it was not handed over, by what is answered.
-    not: { changed: "Alguien la ha cambiado antes. Mírala otra vez.", shared: "Esta tarea es de varias personas. Quién la lleva se cambia en Plane.", cannot_receive: "Esa persona ya no puede recibirla. Elige a otra.", forbidden: "Ya no tienes permiso para pasar tareas de aquí.", no_key: "No se ha pasado: tu cuenta de Plane ya no está conectada.", failed: "No se ha pasado. Vuelve a intentarlo." },
+    not: { changed: "Alguien la ha cambiado antes. Mírala otra vez.", shared: "Esta tarea es de varias personas. Quién la lleva se cambia en Plane.", cannot_receive: "Esa persona ya no puede recibirla. Elige a otra.", forbidden: "Ya no tienes permiso para pasar tareas de aquí. Lo da quien administra, en Administración.", no_key: "No se ha pasado: tu cuenta de Plane ya no está conectada. Conéctala en Mi perfil.", failed: "No se ha pasado. Prueba otra vez." },
     unknown: "No se sabe si se ha pasado. Si la ves aquí, sigue siendo tuya.",
   },
   // Creating a piece with its steps, and copying one to another client. The words of each kind and of its steps are of the company, in its own file.
@@ -66,13 +74,24 @@ export default {
     half: (title, made, of) => (made < of ? `«${title}» se quedó a medias: hay ${made} de ${of} en Plane.` : `«${title}» se quedó a medias: está en Plane, pero falta poner a las personas en sus pasos.`), halfAbout: "Seguir hace solo lo que falta.", leave: "Dejarla así",
     unknown: "No se sabe si ha terminado. Pulsa «Seguir»: lo que ya está creado no se repite.",
     not: { title_too_long: "El título es demasiado largo para Plane. Acórtalo.", text_too_long: "El texto del original es demasiado largo para copiarlo desde aquí. No se ha creado nada.", cannot_do_it: "Alguna de esas personas ya no está en el proyecto. Elige a otra.", label_gone: "Una de esas etiquetas ya no está en Plane. Vuelve a elegirlas.",
-      label_missing: "A este proyecto de Plane le falta una etiqueta de ese tipo. La crea quien lo administra en Plane.", kind_gone: "Los tipos han cambiado. Vuelve a abrir esta página.", outside: "En Plane no estás en ese proyecto, o no puedes crear en él. Pide a quien lo administra que te añada.", forbidden: "Ya no tienes permiso para crear ahí.",
-      not_found: "Ya no se puede: ha cambiado tu permiso, o el original ya no es tuyo.", is_a_step: "Es un paso de otra tarea. Se copia la tarea entera.", no_key: "Tu cuenta de Plane ya no está conectada.", kinds_unreadable: "El archivo con los tipos de esta empresa no se entiende. Lo arregla quien administra el servidor.", refused: "Plane no lo ha admitido, y no se ha creado nada.", half_refused: "Plane no ha admitido uno de los pasos. Lo que ya estaba creado se queda allí.", different: "Esta ya se empezó con otros datos. Vuelve a la lista: ahí puedes seguirla.", failed: "No se ha creado. Vuelve a intentarlo." },
+      label_missing: "A este proyecto de Plane le falta una etiqueta de ese tipo. La crea quien lo administra en Plane.", kind_gone: "Los tipos han cambiado. Vuelve a abrir esta página.", outside: "En Plane no estás en ese proyecto, o no puedes crear en él. Pide a quien lo administra que te añada.", forbidden: "Ya no tienes permiso para crear ahí. Lo da quien administra, en Administración.",
+      not_found: "Ya no se puede: ha cambiado tu permiso, o el original ya no es tuyo.", is_a_step: "Es un paso de otra tarea. Se copia la tarea entera.", no_key: "Tu cuenta de Plane ya no está conectada. Conéctala en Mi perfil.", kinds_unreadable: "El archivo con los tipos de esta empresa no se entiende. Lo arregla quien lleva el servidor.", refused: "Plane no lo ha admitido, y no se ha creado nada.", half_refused: "Plane no ha admitido uno de los pasos. Lo que ya estaba creado se queda allí.", different: "Esta ya se empezó con otros datos. Vuelve a la lista: ahí puedes seguirla.", failed: "No se ha creado. Prueba otra vez." },
   },
   fields: { client: clientText("Cliente"), due: "Fecha", state: "Estado", priority: "Prioridad" }, open: "Abrir en Plane", openAbout: "Se abre Plane. Puede pedirte que entres.",
   // What there is to say of what was read. `who`, the names, already joined.
   missing: (who) => `Faltan tareas: no se han podido leer las de ${who}.`, outside: (who) => `En Plane no estás en el proyecto de ${who}. Pide a quien administra Plane que te añada.`,
-  unlinked: (n) => clientText(n === 1 ? agree("Uno de tus clientes no tiene proyecto en Plane. Lo enlaza quien administra, en Clientes.", "Una de tus clientes no tiene proyecto en Plane. La enlaza quien administra, en Clientes.") : `${n} de tus clientes no tienen proyecto en Plane. Los enlaza quien administra, en Clientes.`),
+  // `own`: whoever reads it administers, and has the button beside it.
+  unlinked: (n, own) => clientText(n === 1 ? agree("Uno de tus clientes no tiene", "Una de tus clientes no tiene") : `${n} de tus clientes no tienen`) + ` proyecto en Plane, así que aquí no salen sus tareas.${own ? "" : clientText(n === 1 ? agree(" Lo enlaza", " La enlaza") : agree(" Los enlaza", " Las enlaza")) + " quien administra."}`,
+  // Linking a client to its project, that is for ever: with the address that the browser shows in Plane.
+  link: {
+    start: "Enlazar con Plane", client: clientText("Cliente"), pick: clientText("Elige el cliente"), address: "Dirección de su proyecto en Plane", example: (place) => `${place}/projects/…`,
+    about: "Abre el proyecto en Plane y copia la dirección que sale arriba, en el navegador.", see: "Abrir Plane", forever: clientText("Comprueba antes el proyecto: se queda con ese cliente para siempre, también si después se quita el enlace."),
+    send: "Enlazar", sending: "Enlazando…", cancel: "Cancelar", loading: clientText("Mirando qué clientes faltan…"), unread: clientText("No se han podido leer los clientes."), done: (name) => `${name} ya tiene su proyecto de Plane.`, none: agree("Ya no falta ninguno: alguien lo ha enlazado antes.", "Ya no falta ninguna: alguien la ha enlazado antes."),
+    // What is missing, each beside its field.
+    missing: { client: clientText("Elige el cliente."), address: "Pega la dirección del proyecto.", wrong: (place) => `Esa no es la dirección de un proyecto de este Plane. Empieza por ${place}/projects/.` },
+    not: { taken: (name) => (name ? `Ese proyecto es, o fue, de ${name}. Un proyecto no cambia de cliente.` : clientText(agree("Ese proyecto es, o fue, de otro cliente. Un proyecto no cambia de cliente.", "Ese proyecto es, o fue, de otra cliente. Un proyecto no cambia de cliente."))),
+      changed: clientText(agree("Alguien ha cambiado ese cliente antes. Mira cómo está y prueba otra vez.", "Alguien ha cambiado esa cliente antes. Mira cómo está y prueba otra vez.")), agent: "Un agente de la empresa ya tiene permiso en ese proyecto. Lo enlaza un propietario.", forbidden: "Ya no administras, así que no se ha enlazado.", failed: "No se ha enlazado. Prueba otra vez.", unknown: "No ha llegado la respuesta y no se sabe si se ha enlazado. Prueba otra vez: no se hace dos veces." },
+  },
   renew: (until, today) => `Tu conexión con Plane se acaba el ${day(until, today)}.`, renewDo: "Renovarla",
   // Why there is nothing to read yet, and what to do about it.
   states: {
@@ -82,7 +101,7 @@ export default {
     ended: { title: "Vuelve a conectar con Plane", text: "Tu conexión se ha cerrado. Pide a quien administra que vuelva a decir cuál es tu cuenta.", go: "Ver la conexión" },
   },
   waiting: {
-    company: { title: clientText("Primero hace falta un cliente"), text: clientText(agree("Cada tarea es de un cliente de la empresa, y no hay ninguno en activo. Lo registra quien administra.", "Cada tarea es de un cliente de la empresa, y no hay ninguna en activo. La registra quien administra.")) },
-    person: { title: clientText("No tienes ningún cliente que ver aquí"), text: clientText("Los clientes que tienes en Tareas ya no están en activo, o faltan en tu lista de Clientes. Lo arregla quien administra, en Permisos.") },
+    company: { title: clientText("Primero hace falta un cliente"), text: clientText(agree("Cada tarea es de un cliente de la empresa, y no hay ninguno en activo. Lo crea quien administra.", "Cada tarea es de un cliente de la empresa, y no hay ninguna en activo. La crea quien administra.")) },
+    person: { title: clientText("No tienes ningún cliente que ver aquí"), text: clientText("Los clientes que tienes en Tareas ya no están en activo, o faltan en tu lista de Clientes. Lo arregla quien administra, en Administración.") },
   },
 };

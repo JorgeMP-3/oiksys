@@ -4,11 +4,13 @@ import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeF
 import path from "node:path";
 import { ADMINISTRATOR, installedModules } from "../installation.mjs";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
+import { CLIENT_LIST } from "../modules/catalogue.mjs";
 import { check } from "../check/check.mjs";
 import { start } from "../simulator/server.mjs";
 import { environment, run } from "./environment.mjs";
 import { propose } from "./propose.mjs";
 import { save } from "./save.mjs";
+import { resume } from "./continue.mjs";
 import { forward } from "./forward.mjs";
 import { DEVKIT, prepare } from "./prepare.mjs";
 import es from "./es.mjs";
@@ -49,6 +51,7 @@ function create(args) {
   }
   const template = path.join(DEVKIT, "templates", full ? "full-module" : "light-tool");
   cpSync(template, destination, { recursive: true, filter: (f) => !/[\\/](node_modules|dist|oiksys)([\\/]|$)/.test(path.relative(template, f)) });
+  if (scope === "cliente") cpSync(path.join(DEVKIT, "screens/clients"), path.join(destination, "src"), { recursive: true }); // the rows of all of them, with their names
   // The sample name and title of the template give way to the ones of this tool.
   const sample = JSON.parse(readFileSync(path.join(template, "oiksys-modulo.json"), "utf8"));
   const visible = title ?? name.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -61,7 +64,10 @@ function create(args) {
     const file = path.join(destination, "oiksys-modulo.json");
     const manifest = JSON.parse(readFileSync(file, "utf8"));
     manifest.datos_propios.alcance = scope;
-    if (scope === "cliente") manifest.datos_propios.clientes_de = "anuncios";
+    if (scope === "cliente") {
+      manifest.datos_propios.clientes_de = CLIENT_LIST;
+      manifest.capacidades = [{ id: "bff.my-clients", version: "1" }];
+    }
     writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
   }
   prepare(destination);
@@ -105,20 +111,29 @@ switch (command) {
     console.log(es.account(ADMINISTRATOR, run("gh", ["--version"]).status === 0));
     code = 0;
     break;
+  case "continuar": {
+    const local = option(args, "--reunir");
+    if (args.length !== 2 || (!local && process.argv.includes("--reunir"))) { console.error(es.usageResume); code = 2; break; }
+    code = await resume(path.resolve(args[0]), path.resolve(args[1]), local && path.resolve(local));
+    break;
+  }
   case "entregar":
   case "guardar": {
-    const [input, flag, approved] = args, archive = command === "entregar";
-    if (![1, 3].includes(args.length) || (args.length === 3 && (flag !== "--confirmar" || !approved)) ||
+    const archive = command === "entregar", by = archive ? option(args, "--por") : undefined;
+    const [input, flag, approved] = args;
+    if ((archive && process.argv.includes("--por") && !by) || ![1, 3].includes(args.length) || (args.length === 3 && (flag !== "--confirmar" || !approved)) ||
         (!archive && !statSync(input, { throwIfNoEntry: false })?.isDirectory())) { console.error(archive ? es.usageForward : es.usageSave); code = 2; break; }
-    code = await (archive ? forward : save)(path.resolve(input), approved);
+    code = await (archive ? forward : save)(path.resolve(input), approved, by);
     break;
   }
   case "proponer": {
     const asked = args.includes("--entregar"), shown = option(args, "--entregar");
+    const requested = option(args, "--solicita"), by = option(args, "--por");
     const dirs = args.filter((arg) => !arg.startsWith("--")), fileOnly = args.includes("--archivo"), dry = args.includes("--seco");
-    if (dirs.length !== 1 || args.length !== 1 + Number(fileOnly || dry) || (asked && (!shown || fileOnly || dry))
+    if ((process.argv.includes("--solicita") && !requested) || (process.argv.includes("--por") && !by)
+      || dirs.length !== 1 || args.length !== 1 + Number(fileOnly || dry) || (asked && (!shown || fileOnly || dry || requested || by))
       || !statSync(dirs[0], { throwIfNoEntry: false })?.isDirectory()) { console.error(es.usagePropose); code = 2; break; }
-    code = await propose(path.resolve(dirs[0]), { dry, fileOnly, approved: shown });
+    code = await propose(path.resolve(dirs[0]), { dry, fileOnly, approved: shown, requested, by });
     break;
   }
   case "crear": code = create(args); break;

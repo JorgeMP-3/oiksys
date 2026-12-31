@@ -6,6 +6,7 @@ import { lstat, mkdir, mkdtemp, readdir, readFile, readlink, rename, rmdir, syml
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { startExample } from "../deploy/example/server.mjs";
+import { stageBundle } from "../deploy/herramientas/bundle.mjs";
 import { publish } from "../deploy/herramientas/publish.mjs";
 import { PublishedTools } from "../src/tools.mjs";
 import { OWNER } from "../test-support/tools.mjs";
@@ -151,6 +152,24 @@ test("a failed commit can be retried without losing the active version, identity
   await assert.rejects(fail({ command: "withdraw", id }, true), /after_commit/);
   assert.deepEqual(await reader.published(), []);
   assert.deepEqual(await readdir(root), [".retired-" + id]);
+});
+
+test("a published tool with rows of clients keeps the list of clients that decides who sees them", async t => {
+  const root = await tempDir(t, "scope-"), src = await tempDir(t, "review-"), db = await testDb(t), save = await source(src), file = join(src, "oiksys-modulo.json");
+  const version = async (number, list) => {
+    await save(number, number);
+    const manifest = JSON.parse(await readFile(file)), rows = { base: "postgres", que: "Notas", datos_personales: false, retencion_dias: 30, alcance: list ? "cliente" : "persona", ...(list ? { clientes_de: list } : {}) };
+    await writeFile(file, JSON.stringify({ ...manifest, tipo: "modulo-completo", datos_propios: rows, servidor: { memoria_mb: 64 } }));
+    const staged = await stageBundle(root, src, true); await staged.cleanup();
+    return { source: src, digest: staged.digest };
+  };
+  const live = async () => (await new PublishedTools({ db, dir: root, b2: true }).active("libreta")).manifest;
+  const { id } = await publish({ db, root, b2: true }, { command: "publish", ...await version("1.0.0", "anuncios") });
+  const update = async (...what) => publish({ db, root, b2: true }, { command: "update", id, ...await version(...what) });
+  await assert.rejects(update("1.1.0", "clientes"), /client_list_changed/);
+  assert.deepEqual([(await live()).version, (await live()).datos_propios.clientes_de], ["1.0.0", "anuncios"], "it goes on as it was");
+  await update("1.1.0", "anuncios");
+  assert.equal((await live()).version, "1.1.0");
 });
 
 test("withdrawal can be repeated after a lost reply and an unavailable database", async t => {

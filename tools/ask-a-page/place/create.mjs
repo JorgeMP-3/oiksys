@@ -25,7 +25,7 @@ async function complete(name, scope) {
   const saved = await stage(name, page, (next) => {
     const { tipo, datos_propios, servidor } = read(full, "oiksys-modulo.json");
     datos_propios.alcance = scope;
-    if (scope === "cliente") datos_propios.clientes_de = "anuncios";
+    if (scope === "cliente") datos_propios.clientes_de = "clientes";
     write(next, "oiksys-modulo.json", { ...manifest, tipo, datos_propios, servidor });
     for (const file of [...files, "pnpm-lock.yaml"]) cpSync(path.join(full, file), path.join(next, file), { recursive: true });
 

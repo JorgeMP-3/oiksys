@@ -23,6 +23,8 @@ Handing the key to the application would be one program less, and was ruled out 
 In the tables, **how it is proved** says where: (T) a test of the repository with invented programs, `tests/way-out.test.mjs`, which calls
 the way out directly, without an application; (S) on an installed server, `deploy/server/test/applications.mjs`; (B) in a real browser; (P) with Plane 1.5.1 as published.
 
+The mail of a person goes out by [another program](oiksys-mail-v1.md), in the same place and with the same folders.
+
 ## 1. What an application declares
 
 `servidor.salida`, a new optional field of its [manifest](oiksys-modulo-v1.md#installation-applications). One for each application:
@@ -97,8 +99,11 @@ It has the private network of the application and one of its own with exit. The 
 | Rule | How it is proved |
 |---|---|
 | The pass has to be valid when it first arrives, and of this application. The same one serves until 15 seconds after that first arrival, because an answer of several pages outlives it | (T) one that arrives late; a known one, 14 and 16 seconds after it first arrived; one of another application, one with a bad signature, one of [the key](#8-addresses-of-the-key) |
-| No guest or pass with `canal` opens a key. The only exception is the [agent's bounded task list](oiksys-app-reads-v1.md#the-way-out), with its own lifetime, per-person budget and checks | (T) each kind of `canal`, and a guest |
-| A [session approval](oiksys-task-proposals-v1.md) permits one finish or one handover on the bound task. A handover requires the signed recipient, the only assignee and active project membership. The way out keeps the state ID and both account IDs with the proposal ID during the fresh list read. The live `/me` check comes after waiting. The account IDs, last state ID, grant IDs and revision must still match. The SQLite claim lasts through the pass's expiry | (T) wrong project, task, fields, open state with unchanged revision, new recipient account, restart, concurrent approvals and permission removal during the read |
+| No guest or pass with `canal` opens a key. The exceptions are the [agent's bounded task list](oiksys-app-reads-v1.md#the-way-out), with its own lifetime, per-person budget and checks, and the four rows below | (T) each kind of `canal`, and a guest |
+| While an agent prepares [a list of changes](oiksys-proposals-v1.md), only the GETs that its card has in `prepare`, with their whole query: 40 for each pass, and the same budget as its list | (T) `tests/proposals-company.test.mjs`: nothing but GETs before the yes |
+| Of a part that its person approved, only what the card has in `do`, 120 for each pass. **Each change is compared with what was seen just before it leaves:** the title, the text, the day and the labels by their digest, the same people or nobody yet, the identifier that OikSys gives to that thing of that part, and a step only inside its piece. Then only the people of a step that this part created, and only the ones that were seen. The portal is asked before each one | (T) twenty-one changes that were not seen, and passes of another list, another part, an agent and one that the portal no longer knows: nothing leaves |
+| Of a task that was already there, that part changes only the field that was seen, to the value that was seen: its state, or who has it. This part has to have read the task before, and its `updated_at`, its state and its people have to be the ones of `seal`, with the account of the pass among them. It is handed over only by whoever is the only one that has it, to the person that `people` of `/me` still has, with the account that they have connected now | (T) another state, field, task, person and method; words, state and people that change in the middle; a receiver that is gone, or with another account; a shared task: nothing leaves |
+| In [a list](oiksys-proposals-v1.md), `/_accounts` says which account each connected person has, to prepare a part and to do it, so that the program can say who each one is. The agent does not receive it | (T) `tests/proposals-tasks.test.mjs` |
 | **It asks the portal whether this person may do this action on this project,** with the credential of the application: `personas/<person>`, for the team and the [generation](#6-how-a-key-ends), and `clientes` with the `accion` of the route, or of each field, and `con=proyectos`. The project of the address has to be in that answer | (T) a PATCH with only `leer`; `assignees` with only `terminar`; a GET of a project of another client, of no client and of an archived one, also with `"*"`. The five get 403, and the invented Plane receives nothing |
 | It asks once for each pass **and action** in a reading, so that a yes to `leer` does not serve for a route that asks for `terminar`, **and again before each change.** If the portal does not answer, no | (T) the permission is taken away between two requests of one pass: the change does not leave. At worst, somebody reads for 15 seconds what they could read just before |
 | **Before the second delivery it sends no change,** whatever is declared or granted: a method other than GET is 403 `not_declared`. It is written in the program, and is not a setting | (T) in the first one, each declared change, by somebody with the three permissions |
@@ -133,7 +138,7 @@ An answer of the way out itself has the header `X-Oiksys-Way-Out` with its code.
 | Status and code | When |
 |---|---|
 | 401 `authentication_required` | No pass, or one that is not valid here |
-| 403 `forbidden` | A pass with `canal` outside that exception, a person who is not of the team, or an action they may not do on that project |
+| 403 `forbidden` | A pass with `canal` outside those exceptions, a change that is not what was approved, a person who is not of the team, or an action they may not do on that project |
 | 403 `not_declared` | The method, the route or a field is not declared |
 | 409 `no_key` | This person has no key that works |
 | 502 `outside_failed`, 504 `outside_timeout` | The outside did not answer well. **For a change it means that nobody knows whether it was done:** the application reads again and does not repeat it |
@@ -241,6 +246,7 @@ Becoming a guest or losing every permission does not change the generation: whoe
 | The file does not open: it is damaged, or the credential changed | The file | When somebody needs it. The person connects again | (T) |
 | A year has passed | The file | The hourly round. `until` says the day, so that the application can say it before | (T) with a clock |
 | The application is taken out, or its installation is cancelled | Its folder in `oiksys-keys`, and the credential that opened it | `remove-app`. **Before erasing,** it writes in the retired folder who had a key, and shows it. `start` shows it again while that file is there | (S) also cut after erasing |
+| Its record (`accounts.db`) cannot be read when that happens, or after a restore | The same. Taken out, the record is not erased: it stays unread in the retired folder | The way out writes that file, so it can hold anything: nothing in it stops the installer, and it never counts as «nobody». It says that it could not be read. (T) seven kinds of file, one without an end among them |
 | A copy is restored | **There are no keys in it, and every name falls,** because [a restore changes the generation of everybody](https://github.com/JorgeMP-3/oiksys/pull/130). So whoever was cut after the copy does not come back | `restore` and `install` empty `oiksys-keys` before anything starts. Each key that the copy knew of is a line in the list, and the installer writes about the rest ([section 7](#7-what-is-still-valid-outside-and-who-finds-out)) | (S) copy, connect somebody else, cut another, restore: nobody is connected, nobody can connect until they are named, and the warning is written |
 | The door for agents opens, **the first time too** | The file and the name of everybody | The door changes the generation of everybody. `open-agents` says so before it begins, if an application with a way out is installed | (S) opened for the first time, and closed and opened again: nobody is connected, and the text is shown |
 | The company moves to another server | The new one has no keys, as after any restore. **The old one keeps them, with the credential** | Whoever moves it deletes `/var/lib/oiksys-keys` there. `docs/install.md` says it in «When moving» | (S) the text is shown by `restore` |
@@ -371,9 +377,22 @@ including if the key has already been erased. It never uses the other person's k
 key it makes a fixed GET to `/api/v1/workspaces/{espacio}/members-lite/?per_page=1000` on the accepted origin.
 For a signed project, the way out also verifies the administrator's current `leer` project list before and after the
 key owner check and reads only `/api/v1/workspaces/{espacio}/projects/{project}/project-members-lite/?per_page=1000`
-instead. Plane enforces its workspace and project permissions. Only `{member: boolean}` returns. Only an inactive match or the absence of a verified account ID
-from a complete, valid list means out. An account ID, when known, and the named email must agree. With only a named
-email and no match, the answer is unknown. A mistyped email cannot close a reminder. A separate
+instead. Plane enforces its workspace and project permissions. Only `{member: boolean}` returns. Only a verified account ID
+that is absent or inactive in a complete, valid list means out. An account ID, when known, and the named email must agree.
+With only a named email, an active match means still in. An inactive match or no match is inconclusive because the address
+may have changed hands. A separate
 [human confirmation](oiksys-team-v1.md#confirming-an-inconclusive-plane-check) is a portal record only. The checking account must be present
 and active. Truncation (including more than 1000 entries), duplicate IDs, reassignment, missing mapping, wrong generation,
 a refused key, timeout or other failure means unknown. The portal keeps the line with the first failure time.
+
+A key that Plane refused is asked about again here too, once a minute at most, as when its person opens the application.
+If Plane takes it, it is connected again and the check goes on. If not, the answer is `409 no_key` and the portal says whose
+key it is.
+
+`membership_check.recent`, only ever `true`, says that the page looks by itself and nobody pressed a button. Then:
+
+- The members of a workspace or project, and the owner of the key, may be up to 20 seconds old, for the same administrator
+  with the same key. They stay in memory. The permissions, the pass and the other person's mapping are read each time.
+- When the administrator has spent 30 of their 60 requests of that minute, whatever they were for, the answer is
+  `429 try_later` without a request to Plane. The other half is for their own work in Tareas.
+- Without `recent` everything is read again, up to the limit of the minute.

@@ -7,6 +7,7 @@ import { request } from "node:http";
 import path from "node:path";
 import { chromium } from "playwright-core";
 import { ADDRESS, PAGES, SOCKET, WORK, dataOf } from "./paths.mjs";
+import { inside } from "./frame.mjs";
 
 const NAME = `ensayo-${process.pid}`, folder = path.join(WORK, NAME), here = import.meta.dirname;
 const began = performance.now(), step = (text) => console.log(`${((performance.now() - began) / 1000).toFixed(1).padStart(5)} s  ${text}`);
@@ -23,9 +24,9 @@ let refused;
 const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP ${new URL(ADDRESS).hostname} ${process.env.PLACE_WAY ?? "127.0.0.2"}`] });
 try {
   const context = await browser.newContext({ locale: "es-ES", viewport: { width: 1280, height: 800 } });
-  const open = async (who) => { const page = await context.newPage(); await page.goto(`${ADDRESS}/m/${NAME}/?persona=${who}`); return page; };
+  const open = async (who) => { const page = await context.newPage(); await page.goto(`${ADDRESS}/m/${NAME}/?persona=${who}`); return inside(page); };
   const waiting = await open("luis");
-  await waiting.getByText("Esta página todavía no está").waitFor();
+  await waiting.around.getByText("Esta página todavía no está").waitFor();
 
   execFileSync("sh", [path.join(here, "devkit.sh"), "crear", NAME, "--titulo", "Ensayo", "--completo", "--alcance", "herramienta"], { encoding: "utf8" });
   step("created");
@@ -38,13 +39,13 @@ try {
   step("a tab that was open before there was a page has it now");
 
   const luis = waiting, designer = await open("nora");
-  await luis.getByText("La ves como Luis Pardo, de Clientes").waitFor();
-  await designer.getByText("La ves como Nora Vidal, de Diseño").waitFor();
+  await luis.around.getByText("La ves como Luis Pardo, de Clientes").waitFor();
+  await designer.around.getByText("La ves como Nora Vidal, de Diseño").waitFor();
   const add = async (page, text) => { await page.getByLabel("Nueva nota").fill(text); await page.getByRole("button", { name: "Guardar" }).click(); };
   await add(luis, "De Luis");
-  await designer.getByText("De Luis").waitFor({ timeout: 6000 });
+  await designer.getByText("De Luis").waitFor({ timeout: 9000 });
   await designer.getByRole("checkbox", { name: /De Luis/ }).click();
-  await luis.getByRole("checkbox", { name: /De Luis/, checked: true }).waitFor({ timeout: 6000 });
+  await luis.getByRole("checkbox", { name: /De Luis/, checked: true }).waitFor({ timeout: 9000 });
   step("what one writes and changes, the other sees, each tab with its own person");
 
   await designer.getByLabel("Nueva nota").fill("A medias");
@@ -55,9 +56,9 @@ try {
   await luis.getByRole("heading", { name: "Ensayo dos" }).waitFor({ timeout: 8000 });
   step(`a new version is in the open tab ${Math.round(performance.now() - changed)} ms after ./show`);
   await luis.getByText("De Luis").waitFor();
-  await designer.getByRole("button", { name: /versión nueva/ }).waitFor({ timeout: 8000 });
+  await designer.around.getByRole("button", { name: /versión nueva/ }).waitFor({ timeout: 8000 });
   assert.equal(await designer.getByLabel("Nueva nota").inputValue(), "A medias");
-  await designer.getByRole("button", { name: /versión nueva/ }).click();
+  await designer.around.getByRole("button", { name: /versión nueva/ }).click();
   await designer.getByRole("heading", { name: "Ensayo dos" }).waitFor();
   step("over something half written it does not change by itself: the bar offers it");
 
@@ -97,17 +98,15 @@ try {
   assert.equal(readFileSync(path.join(refused, "extra.txt"), "utf8"), "not shown yet");
   step("back in the tab and the folder, with what was written and a copy of the changes");
 
-  await luis.getByRole("link", { name: "Bea" }).click();
-  await luis.getByText("La ves como Bea Soto, de Clientes").waitFor();
+  await luis.around.getByRole("link", { name: "Bea" }).click();
+  await luis.around.getByText("La ves como Bea Soto, de Clientes").waitFor();
   await luis.goto(ADDRESS);
-  await luis.getByRole("heading", { name: "Ensayo", exact: true }).waitFor();
+  await luis.around.getByRole("heading", { name: "Ensayo", exact: true }).waitFor();
   if (process.env.TRY_PICTURES) {
     await luis.goto(`${ADDRESS}/m/mis-clientes-de-diseno/?persona=marta`);
     await luis.getByRole("button", { name: "Imprimir" }).waitFor();
-    await luis.pdf({ path: path.join(process.env.TRY_PICTURES, "cover.pdf"), preferCSSPageSize: true });
     await luis.getByText("En el lomo").click();
-    await luis.pdf({ path: path.join(process.env.TRY_PICTURES, "spine.pdf"), preferCSSPageSize: true });
-    await luis.screenshot({ path: path.join(process.env.TRY_PICTURES, "spine.png"), fullPage: true });
+    await luis.screenshot({ path: path.join(process.env.TRY_PICTURES, "spine.png") });
   }
   step("another person with one press, and the list");
 } finally {

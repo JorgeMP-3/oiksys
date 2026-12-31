@@ -103,7 +103,7 @@ the same release. While one of them is still the previous one, nobody can connec
 
 `anuncios`, `crm`, `tableros`, `context` and `mcp`, each `none`, `read` or `write`, plus one box for deleting that only
 counts in areas with `write`. `context` is [what is known of a client](oiksys-context-v1.md#what-the-agent-gets). Its `write` changes no text: it
-lets the agent [prepare questions for another area and draft answers](oiksys-requests-v1.md#the-consent), which a person sends and approves, and nothing in it can be deleted.
+lets the agent [prepare questions for another area and draft answers](oiksys-requests-v1.md#the-consent), and [propose what is worth knowing of a client](oiksys-proposed-texts-v1.md#what-the-agent-gets). A person sends, approves or keeps each one, and nothing in it can be deleted.
 **Only what the company has is offered:** `areas` names them, and one that is not there, or
 deleting where nothing can be deleted, is refused. In a company without applications those are `context` and `mcp`, both with `write`. There is
 nothing to choose, and the page says what the agent can do and what it cannot.
@@ -117,7 +117,7 @@ the app and the client in `oiksys.permisos.v1`; the API that answers checks its 
 Agent sign-in is independent of the person's Plane link. A submitted `plane` choice other than `none` is rejected.
 The six-field connection format still carries `plane: none` for compatibility. `whoami` uses the OikSys profile.
 [Application reads](oiksys-app-reads-v1.md) require their own grant for each connection in «Mi perfil».
-[Task proposals](oiksys-task-proposals-v1.md) also need `mcp` write, edit permission and their own grant. Each change waits for the person in «Te toca».
+[Lists of changes](oiksys-proposals-v1.md) also need `mcp` write, edit permission and their own grant. Each change waits for the person in Inicio.
 
 ## 2. Connector and portal: what was accepted
 

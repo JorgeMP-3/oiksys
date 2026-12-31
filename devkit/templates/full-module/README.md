@@ -13,7 +13,7 @@ node --test server/index.test.mjs      # the tests of the server
 | File | What it is |
 |---|---|
 | `src/App.tsx`, `src/es.ts` | The screen, and its texts in Spanish |
-| `src/records.ts` | What it keeps: read, add, change and take away. The screen only uses `useRecords()` or, for the rows of several clients together, `useClientRecords()` |
+| `src/records.ts` | What it keeps: read, add, change and take away. The screen only uses `useRecords()` or, for the rows of all the clients together, `useClientRecords()` |
 | `server/index.ts` | The server: its API and who may read and write each row |
 | `server/index.test.mjs` | Its tests, with isolation and retention |
 | `migrations/` | The tables of its database: numbered files that only add |

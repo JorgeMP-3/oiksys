@@ -148,10 +148,10 @@ for (const { name, wide, launch, context } of browsers()) {
       await put([all("leer"), { ...all("leer"), role: "admin" }, all("leer", "clientes"), { ...all("leer", "clientes"), role: "admin" }]);
       await page.goto(origin + "/citas/");
       await waits.waitFor();
-      assert.match(await said(waits), /^Primero hace falta un cliente .* no hay ninguno en activo\. Regístralo en Clientes y vuelve a Citas\. Ir a Clientes$/);
+      assert.match(await said(waits), /^Primero hace falta un cliente .* no hay ninguno en activo\. Créalo en Clientes y vuelve a Citas\. Ir a Clientes$/);
       assert.equal(await waits.getByRole("link").getAttribute("href"), "/next/clientes/");
       await enter("empleado", "/citas/");
-      await waits.getByText("Pide a Lucía Roble que lo registre").waitFor();
+      await waits.getByText("Pide a Lucía Roble que lo cree").waitFor();
       assert.equal(await waits.getByRole("link").count(), 0);
       const { status, body } = await api("/api/citas/v1/inicio");
       assert.deepEqual([status, body], [200, { schema_version: "oiksys-work.v1", items: [] }]);
@@ -245,7 +245,9 @@ for (const { name, wide, launch, context } of browsers()) {
       await box(page).getByRole("button", { name: "Guardar cambio" }).click();
     }
     async function noteLast(page) { await write(page, "23:43"); await save(page); }
-    async function cancelLast(page) { await press(page, "Anular"); await box(page).getByRole("button", { name: "Anular", exact: true }).click(); }
+    /** What is cancelled waits six seconds, or until this person leaves the page: that is what sends it here. */
+    const goes = (page) => page.evaluate(() => { dispatchEvent(new Event("pagehide")); });
+    async function cancelLast(page) { await press(page, "Anular"); await page.getByRole("button", { name: "Deshacer: Coral del Puerto, 23:43" }).waitFor(); await goes(page); }
     const arrive = (page) => week(page).filter({ hasText: "23:43" }).getByRole("button", { name: "Ha llegado: Coral del Puerto" }).click();
     /** Whoever closes, or comes back to the page, without knowing what came of it. */
     const unsure = (page) => reads(box(page).getByRole("alert"), /^No ha llegado la respuesta y no se sabe si (la cita|el cambio) se ha guardado\. Reintenta/);
@@ -403,11 +405,78 @@ for (const { name, wide, launch, context } of browsers()) {
       const [before, next] = await arrows();
       assert.equal(before[1], next[1], "a long name does not part the arrows");
       await page.getByRole("button", { name: "Semana siguiente" }).click();
+      await title(page).getByText("4 – 10 de enero de 2027").waitFor();
       await page.getByRole("button", { name: "Anular: Coral del Puerto, 10:00" }).click();
-      await box(page).getByRole("button", { name: "Anular", exact: true }).click();
+      await goes(page);
       await week(page).getByText("10:00").waitFor({ state: "detached" });
       await week(page).getByText("11:00").waitFor();
       assert.deepEqual([await title(page).innerText(), await week(page).count(), await note(page).isVisible()], ["4 – 10 de enero de 2027", 1, false]);
+    });
+
+    open("one is cancelled after six seconds, once, and until then it is there and can be taken back", async (tools) => {
+      const { page, company, enter } = tools, sends = [], held = page.locator(".cit-do[data-going]"), press = (what, time) => page.getByRole("button", { name: `${what}: Coral del Puerto, ${time}` });
+      await booked(tools, [TODAY, "10:00"], [TODAY, "11:00"], [TODAY, "12:00"]);
+      page.on("request", (request) => { if (request.url().endsWith("/anular")) sends.push(request.postDataJSON().id); });
+      await page.clock.install();
+      await enter("empleado", "/citas/");
+      // Two quick presses: the second one is not for the «Deshacer» that has come under it.
+      await press("Anular", "10:00").dblclick();
+      await held.getByText("Se anula la cita del lunes 28.").waitFor();
+      assert.deepEqual([await week(page).count(), sends, kept(company)], [3, [], ["10:00", "11:00", "12:00"]]);
+      assert.equal(await page.evaluate(() => document.activeElement.hasAttribute("data-cancel")), true, "the focus is on «Deshacer»");
+      await page.clock.runFor(1_000);
+      await page.keyboard.press("Enter");
+      await held.waitFor({ state: "detached" });
+      await page.clock.runFor(7_000);
+      assert.deepEqual([sends, await press("Anular", "10:00").evaluate((node) => node === document.activeElement)], [[], true]);
+      // Another one sends the one before at once, and the last goes by itself.
+      await press("Anular", "10:00").click();
+      await press("Anular", "11:00").click();
+      await week(page).getByText("10:00").waitFor({ state: "detached" });
+      assert.deepEqual([sends, kept(company), await held.count()], [[id(1)], ["11:00", "12:00"], 1]);
+      // Whoever goes to another week in those six seconds stays to read it, when it could not be done. Somebody moves it in the middle: what this person saw is not what there is, and it is not cancelled.
+      company.visits.move({ id: id(2), revision: 0, date: TODAY, time: "11:30" });
+      await page.getByRole("button", { name: "Semana siguiente" }).click();
+      await note(page).getByText(`Otra persona ha cambiado esta cita: es ${on("11:30")}.`).waitFor();
+      assert.deepEqual([sends, kept(company)], [[id(1), id(2)], ["11:30", "12:00"]]);
+      assert.equal(await title(page).innerText(), "28 de diciembre de 2026 – 3 de enero de 2027");
+      // Asked for again, now of what there is, it goes by itself.
+      await press("Anular", "11:30").click();
+      await page.clock.runFor(6_100);
+      await week(page).getByText("11:30", { exact: true }).waitFor({ state: "detached" });
+      assert.deepEqual([sends.length, kept(company)], [3, ["12:00"]]);
+      // Two quick presses on «Ha llegado» are one arrival.
+      const arrived = week(page).filter({ hasText: "12:00" });
+      await page.clock.runFor(1_000);
+      await arrived.getByRole("button", { name: "Ha llegado: Coral del Puerto" }).dblclick();
+      await arrived.getByRole("button", { name: "Deshacer: Coral del Puerto" }).waitFor();
+      assert.ok(company.visits.find(id(3)).arrived_by);
+    });
+
+    open("a day is a ruler with now among its hours, and says who comes next and who noted each one", async (tools) => {
+      const { page, company, client, put, enter } = tools, lead = page.locator(".cit-lead"), row = (time) => week(page).filter({ hasText: time });
+      const { id: one } = await client("Coral del Puerto");
+      await put([all("leer"), all("editar"), all("llegada"), all("leer", "clientes")]);
+      await enter("empleado", "/citas/");
+      await write(page, "00:00");
+      await save(page);
+      await row("00:00").getByText(/^La apuntó /).waitFor();
+      company.visits.make({ id: id(9), client: one, date: TODAY, time: "23:59", reason: "Cierre" }, OTHER);
+      company.visits.make({ id: id(10), client: one, date: "2026-12-30", time: "08:30", reason: "Clase" }, OTHER);
+      // What follows does not end on Sunday, and after the next week it is another week.
+      company.visits.make({ id: id(11), client: one, date: NEXT, time: "09:30", reason: "Clase" }, OTHER);
+      company.visits.make({ id: id(12), client: one, date: "2027-01-11", time: "09:45", reason: "Clase" }, OTHER);
+      await comeBack(page);
+      await lead.getByRole("heading", { name: "Coral del Puerto, hoy a las 23:59" }).waitFor();
+      // Two of the same client are told apart by whoever only hears the buttons.
+      await page.getByRole("button", { name: "Anular: Coral del Puerto, 08:30, miércoles 30 de diciembre, Clase", exact: true }).waitFor();
+      // Nobody knows who that identifier is: it is not said.
+      assert.deepEqual([await row("23:59").getByText(/La apuntó/).count(), await lead.locator("li").count(), await page.locator(".cit-rest li time").allInnerTexts()], [0, 2, ["08:30", "09:30"]]);
+      const top = async (place) => (await place.boundingBox()).y, now = lead.locator(".cit-now");
+      assert.match(await now.innerText(), /^\d\d:\d\d$/);
+      assert.ok(await top(row("00:00")) < await top(now) && await top(now) < await top(row("23:59")), "now is between the two");
+      assert.deepEqual([await row("00:00").getAttribute("data-past"), await row("23:59").getAttribute("data-next")], ["", ""]);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "nothing is cut at the side");
     });
 
     open("from the page of a client, «Abrir» goes to the week of their next appointment", async (tools) => {
@@ -523,23 +592,41 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.deepEqual(await page.getByLabel("Quién viene").locator("option").allTextContents(), ["Elige a alguien", "Coral del Puerto"]);
     });
 
-    open("today is the day of the company in Inicio and in Clientes, wherever the phone is", async ({ page, client, put, enter, company }) => {
-      const { id } = await client("Coral del Puerto");
+    open("today is the day of the company in Inicio and in Clientes, wherever the phone is", async ({ page, client, put, enter, company, api }) => {
+      const { id } = await client("Coral del Puerto"), me = async () => (await api("/auth/session")).body.user.id, owner = await me();
       await put([all("leer"), all("leer", "clientes")]);
-      company.visits.make({ id: "00000000-0000-4000-8000-000000000001", client: id, date: TODAY, time: "09:15", reason: "Primera clase" }, "11111111-1111-4111-8111-111111111111");
       // In Madrid it is already the 28th; in Los Angeles, still the afternoon of the 27th.
       await page.clock.setFixedTime(new Date("2026-12-27T23:30:00Z"));
+      // The one that somebody else noted is in «Hoy», with whose it is, and it does not lead by itself.
+      company.visits.make({ id: "00000000-0000-4000-8000-000000000002", client: id, date: TODAY, time: "09:10", reason: "Ensayo" }, owner);
       await enter("empleado", "/next/");
-      const row = page.locator(".ok-row", { hasText: "Primera clase" });
-      await row.waitFor();
-      assert.equal(await page.locator("#ok-g-today + ul", { has: row }).count(), 1);
-      // On a phone the name of the group already says it, and the row, the day only when it is another one.
-      assert.deepEqual(await row.locator(".ok-row-when").allInnerTexts(), wide ? ["hoy"] : []);
-      assert.equal(await row.locator("[data-late]").count(), 0);
+      const other = page.locator(".ok-ruler li", { hasText: "Ensayo" }), front = page.locator("#ok-lead-title");
+      await other.getByText("La apuntó Lucía", { exact: true }).waitFor();
+      assert.equal(await front.innerText(), "No tienes nada pendiente");
+      await other.locator("a").click();
+      await page.locator(".ok-lead-talk", { hasText: "La apuntó Lucía Roble" }).waitFor();
+      assert.match(await front.innerText(), /^Ensayo, hoy, a las 0?9:10$/);
+      company.visits.make({ id: "00000000-0000-4000-8000-000000000001", client: id, date: TODAY, time: "09:15", reason: "Primera clase" }, await me());
+      await enter("empleado", "/next/");
+      // Its hour has not come: with nothing else waiting it leads by itself, although the other one is before, and it is not in the list.
+      const lead = page.locator(".ok-lead", { hasText: "Primera clase" });
+      await lead.waitFor();
+      assert.match(await lead.innerText(), /hoy, a las 0?9:15/);
+      assert.equal(await page.getByText("La apuntó").count(), 1, "and nothing says of theirs that they noted it");
+      assert.equal(await page.locator(".ok-row", { hasText: "Primera clase" }).count(), 0);
+      // Its hour is past in Madrid, and not where the phone is: it does not lead, it is not counted, and it is not what comes next with its client.
+      await page.clock.setFixedTime(new Date("2026-12-28T08:16:00Z"));
+      await enter("empleado", "/next/");
+      const over = page.locator(".ok-turns-later + .ok-rows > .ok-row", { hasText: "Primera clase" });
+      await over.waitFor();
+      assert.match(await over.innerText(), /Era hoy, a las 0?9:15(?! · La)/);
+      assert.match(await page.locator(".ok-turns-later + .ok-rows > .ok-row", { hasText: "Ensayo" }).innerText(), /Era hoy, a las 0?9:10 · La apuntó Lucía/);
+      assert.deepEqual([await page.locator("#ok-turns").innerText(), await lead.count(), await page.getByText("Cita hoy").count()], ["No te espera nada", 0, 0]);
+      await page.clock.setFixedTime(new Date("2026-12-27T23:30:00Z"));
       await enter("empleado", "/next/clientes/");
-      const beside = page.locator(".ok-client-next", { hasText: "Primera clase" });
+      const beside = page.locator(".ok-client-next", { hasText: "Ensayo" });
       await beside.waitFor();
-      assert.equal(await beside.locator("small").innerText(), "hoy");
+      assert.match((await beside.innerText()).replace(/\s+/g, " "), /^Cita: 0?9:10 · Ensayo hoy, la apuntó Lucía y /);
     }, { timezoneId: "America/Los_Angeles" });
   });
 }

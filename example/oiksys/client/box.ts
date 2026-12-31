@@ -3,7 +3,7 @@
 // In OikSys the tool runs in an isolated frame (oiksys-caja.v1): no cookies, no network and no access to the page that
 // frames it. It does not call OikSys: it asks the shell for each read through a MessagePort the shell hands over on
 // load, and the shell makes it with the session of whoever is looking, only if the capability is in the published
-// manifest. Locally, against the simulator, there is no frame and readCapability() still uses fetch.
+// manifest. `pnpm dev` and `devkit simular` open the tool in that same frame. Only its tests have none: they use fetch.
 
 export type BoxAnswer =
   | { v: 1; id: string; ok: true; status: number; datos: unknown }

@@ -161,8 +161,36 @@ export class HandedIn {
     return same && plain(maker.correo) === plain(address) ? null : { name: maker.nombre, same_name: same };
   }
 
+  // A file for the person's agent. No session, repository address, unpublished source or trial digest
+  // goes with it. Only a holder of the Git history can match the last reviewed commit.
+  async edit(name, person, restore, mayUse) {
+    if (person.is_guest !== false || (restore && !person.can_manage_roles)) return null;
+    const [mine] = await this.published.registry.standing(this.db, { name });
+    if (!mine?.repository || mine.name !== name) return null;
+    const away = mine.withdrawn_at !== null;
+    const live = away ? await this.#kept(mine, this.db) : (await this.published.active(name))?.manifest;
+    if (!live || (!away && live.id !== mine.id) || (!person.can_manage_roles && (away || !await mayUse(live)))) return null;
+    const repo = (await this.#index()).repositories.find(one => String(one.id) === mine.repository);
+    if (!repo || repo.gone || repo.archived || repo.public || repo.name !== name) return null;
+    const rows = await this.db.query("SELECT version, source_commit AS commit FROM tool_bundles WHERE tool_id=$1 AND name=$2 AND source_commit IS NOT NULL", [mine.id, name]);
+    const pinned = version => rows.find(one => one.version === version && repo.versions[version]?.commit === one.commit && !repo.versions[version].moved);
+    const published = pinned(live.version), old = restore && pinned(restore);
+    if (!published || (restore && (!old || later(restore, live.version)))) return null;
+    const last = repo.versions[currentVersion(repo)];
+    const returned = last?.digest && (await this.db.query("SELECT 1 FROM oiksys_tool_returns WHERE repository=$1 AND digest=$2", [repo.id, last.digest])).length;
+    return { schema_version: "oiksys-edit.v1", name, repository: repo.id, published, requested: named(person.display_name),
+      reviewed: sha256(returned ? last.commit : published.commit), restore: old || null };
+  }
+
+  async #publications() {
+    const rows = await this.db.query(`SELECT b.tool_id, b.version, b.source_commit, b.published_at, n.name
+      FROM tool_bundles b LEFT JOIN identities n ON n.user_id=b.published_by WHERE b.source_commit IS NOT NULL`);
+    return new Map(rows.map(row => [row.tool_id + "/" + row.source_commit, row]));
+  }
+
   async read() {
     const index = await this.#index(), tools = await this.#inUse(), returned = await this.returns.all(), list = [], called = new Map();
+    const publications = await this.#publications();
     const names = new Map((await this.db.query("SELECT user_id, name FROM identities WHERE user_id = ANY($1)", [tools.filter((one) => one.away).map((one) => one.withdrawn_by)])).map((row) => [row.user_id, named(row.name)]));
     for (const repository of index.repositories) {
       const version = currentVersion(repository), last = repository.versions[version] ?? {};
@@ -170,6 +198,17 @@ export class HandedIn {
       const mine = tools.find((tool) => tool.repository === String(repository.id)), live = mine?.live && !mine.away ? { version: mine.live.version } : null;
       // In use with its repository deleted, it is still here to be withdrawn.
       if (repository.gone && !live) continue;
+      if (!repository.public && !repository.gone && !repository.archived) {
+        row.history = Object.entries(repository.versions).filter(([, entry]) => !entry.refused || entry.refused === "copy_evicted")
+          .sort(([a], [b]) => later(a, b) ? -1 : 1).map(([number, entry]) => {
+            const published = mine?.live && !later(number, mine.live.version) && publications.get(mine.id + "/" + entry.commit);
+            const recorded = published && published.version === number;
+            return { version: number, requested: entry.requested ?? null, submitted: entry.submitted ?? null,
+              owner: named(entry.owner), restore: entry.restore ?? null,
+              published: recorded ? { by: named(published.name), at: Number(published.published_at) } : null,
+              recoverable: Boolean(recorded && !entry.moved && repository.name === mine.name) };
+          });
+      }
       if (mine?.away) row.withdrawn = { version: mine.live?.version ?? null, at: Number(mine.withdrawn_at), by: names.get(mine.withdrawn_by) ?? null };
       if (live) { const { has, who } = await this.#change({ ...mine, away: true }, mine.live); Object.assign(row, { has, holds: who }); }
       const reason = repository.gone ? "gone" : repository.public ? "public" : repository.archived ? "archived" : version ? last.refused ?? null : "no_version", bundle = reason ? null : await this.bundle(last.digest);
@@ -266,7 +305,7 @@ export class HandedIn {
     if (!found) return fail(404, "not_found");
     if (from.public) return fail(409, "public");
     if (from.archived) return fail(409, "archived");
-    const [version, { commit }] = found, bundle = await this.bundle(digest);
+    const [version, { commit, base }] = found, bundle = await this.bundle(digest);
     if (!bundle) return fail(409, "damaged");
     const { manifest } = bundle, name = manifest.nombre, roles = this.#roles(manifest).map(role => role.id);
     if (!roles.length) return fail(409, "nobody");
@@ -307,6 +346,9 @@ export class HandedIn {
             return { id: mine.id, again: true };
           }
           if (live.version !== version && !later(version, live.version)) throw new Stop(409, "older_version");
+          // A returned delivery can still be published while a new copy based on the earlier release
+          // waits for a decision. A new review must combine those changes too.
+          if (base && live.version !== version && from.versions[live.version]?.commit !== base) throw new Stop(409, "base_changed");
           const change = await this.#change({ id: mine.id, away, live }, manifest, tx);
           if (change.who !== who) throw new Stop(409, "who_changed");
           grant = change.grant;

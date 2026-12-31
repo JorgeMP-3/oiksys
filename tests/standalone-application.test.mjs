@@ -74,20 +74,20 @@ test("a standalone owner can grant an application without a menu its first clien
 
   // They put their menu in order here too, and the page's follows it; there are no keys nor Plane to speak of.
   await employee.goto("/next/perfil/?ver=menu");
-  const names = () => employee.locator("nav.ok-menu").first().locator("a span").allTextContents(), before = await names();
+  const names = () => employee.locator("nav.ok-bar a").allTextContents(), before = await names();
   assert.deepEqual(before.slice(0, 2), ["Inicio", "Clientes"]);
   await own.getByRole("button", { name: "Quitar Clientes del menú" }).click();
   await own.getByRole("button", { name: "Guardar", exact: true }).click();
   await employee.getByText("Tu menú, guardado").waitFor();
-  await employee.waitForFunction(() => ![...document.querySelectorAll("nav.ok-menu a span")].some((one) => one.textContent === "Clientes"));
+  await employee.waitForFunction(() => ![...document.querySelectorAll("nav.ok-bar a")].some((one) => one.textContent === "Clientes"));
   await own.getByRole("button", { name: "Volver al de tu puesto" }).click();
-  await employee.waitForFunction((was) => [...document.querySelector("nav.ok-menu").querySelectorAll("a span")].map((one) => one.textContent).join() === was, before.join());
+  await employee.waitForFunction((was) => [...document.querySelectorAll("nav.ok-bar a")].map((one) => one.textContent).join() === was, before.join());
   assert.equal(await employee.locator(".ok-row-main[href*='ver=claves'], .ok-row-main[href*='ver=plane'], .ok-row-main[href*='ver=asistente']").count(), 0);
 
   // A link kept from the previous interface goes to its page here too (local-home.js), and Inicio alone stays.
   for (const [kept, page] of [["/shell/#perfil", "/next/perfil/"], ["/movil/?pwa=1#cliente", "/next/clientes/"], ["/shell/", "/next/"]]) {
     await employee.goto(kept);
     await employee.waitForURL(workshop.address + page);
-    await employee.locator(".ok-menu a").first().waitFor();
+    await employee.locator(".ok-topnav a").first().waitFor();
   }
 });

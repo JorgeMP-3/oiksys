@@ -4,7 +4,7 @@
 import { band, data, drafts, LAST, read, returned, said, send, session, startFrame, PAGES, T as W } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createHelp } from "./help-state.js";
-import { addressOf, guidesFor, hasOf, MAP, meantBy, placeOfPage, VIEWS } from "./help-model.js";
+import { addressOf, guidesFor, hasOf, MAP, meantBy, placeOfPage, saidBy, VIEWS } from "./help-model.js";
 import { mountHelp } from "./help-view.js";
 import { createProblems } from "./problems-state.js";
 import { deviceOf, UUID } from "./problems-model.js";
@@ -27,7 +27,7 @@ const clients = items.find((item) => item.id === "clients")?.label ?? "";
 const own = data.can?.includes("own_permissions") === true, administers = items.some((item) => item.id === "administration");
 // What is on this screen: a phone has the initials of the person and «Menú», where a computer has their name and «Menú completo».
 const wide = matchMedia("(min-width: 60rem)");
-const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: about.wide ? W.frame.all : `«${W.frame.allShort}»`, me: about.wide ? T.me.name : T.me.initials, mine: W.home.views.mine, arrived: W.home.views.arrived });
+const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: about.wide ? W.frame.all : `«${W.frame.allShort}»`, me: T.me, mine: W.home.views.mine, arrived: W.home.views.arrived });
 about.wide = wide.matches;
 let who = own ? null : administers ? W.clients.another : T.problems.anyone, guides = named(who), reach = null;
 
@@ -63,9 +63,9 @@ const view = mountHelp(place, { help, problems, about, news, data, guides: () =>
 const learn = (what) => { Object.assign(about, what); guides = named(who); view.draw(); };
 wide.addEventListener("change", () => learn({ wide: wide.matches }));
 // Only the session says whether they may put their menu in order (oiksys-views.v1), create a token for their tools, where
-// Mi perfil has a place for it, and invite somebody. Until then, or if it cannot be read, nobody is sent to do it.
+// Mi perfil has a place for it, invite somebody, and connect an agent. Until then, or if it cannot be read, nobody is sent to do it.
 // `asked`: whether it has said; `null`, that it could not be read.
-const ask = () => session().then((own) => learn({ views: own.views === true, keys: about.tokens && own.capabilities?.personal_tokens === true, invitations: own.capabilities?.invitations === true, noInvitations: own.capabilities?.invitations !== true, asked: true })).catch(() => learn({ asked: null }));
+const ask = () => session().then((own) => learn({ ...saidBy(own, about), asked: true })).catch(() => learn({ asked: null }));
 ask();
 // Loaded again while a problem was being written: the form is there with it, before anything is read.
 const reloaded = performance.getEntriesByType("navigation")[0]?.type === "reload";

@@ -1,0 +1,149 @@
+// OikSys frame v1 · the lists of changes that an agent has prepared and its person decides once (oiksys.proposals.v1): their rows
+// in Inicio, what a button does and how it goes on. No DOM here (tests/proposals-model.test.mjs): proposals.js draws it.
+import { programName } from "./agents-model.js";
+import { row } from "./home-model.js";
+import W from "./es-work.js";
+import { clean as typed, visible } from "./typed.js";
+import T, { kindOf, messageKind } from "./es-proposals.js";
+
+export const PROPOSALS = "/api/bff/v1/proposals";
+const STATES = ["prepared", "approved", "ended"], PARTS = ["waiting", "stopping", "done", "stopped"], OUTCOMES = ["done", "differs", "unknown", "none"];
+const whole = (value) => Number.isSafeInteger(value) && value >= 0, moment = (value) => typeof value === "string" && !Number.isNaN(Date.parse(value));
+const words = (value) => typeof value === "string" && value.trim() !== "";
+// A character that is not seen, or that turns the line round, could make a text say something else.
+const clean = (value) => value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim(), lines = (value) => visible(value.replace(/[^\P{Cc}\n]/gu, " "));
+/** A name of the program, and who it is here, for their face: `{ name, id, photo }`. */
+const whoOf = (one) => ({ name: clean(one.name), id: words(one.id) ? one.id : null, photo: words(one.photo?.src) ? one.photo : null });
+const invalid = () => { throw Object.assign(new Error("proposals_invalid"), { status: 502 }); };
+
+const arrival = (iso, timeZone, dateStyle) => iso && new Intl.DateTimeFormat("es-ES", { timeZone, dateStyle, timeStyle: "short" }).format(new Date(iso));
+/** Where a message goes in a program of outside, and the words that call everybody there. What was written in that program is only a name. */
+function messageOf({ program, from, account, place, where, everybody } = {}) {
+  if (![program, place, where].every(words) || account !== null && !words(account) || from !== undefined && !words(from) || !Array.isArray(everybody) || !everybody.every(words)) invalid();
+  // `from`: it leaves by the bot of the company, with that name, for somebody who works here.
+  return { ...(from === undefined ? {} : { from: clean(from) }), program: clean(program), account: account && clean(account), place: clean(place), where: clean(where), everybody };
+}
+/** The beginning of the words, for a list where many go to the same place. */
+const brief = (text) => { const all = [...clean((text ?? "").replace(/\s+/g, " "))]; return all.length > 48 ? all.slice(0, 47).join("").replace(/[\s,;:]+\S*$/, "") + "…" : all.join(""); };
+const folded = (text) => text.normalize("NFKC").toLowerCase();
+/** The words of a message that call everybody in its place, compared as the server does. */
+export const callsIn = ({ everybody }, text) => everybody.filter((one) => folded(text).includes(folded(one)));
+function partOf(part, waits, mail, timeZone) {
+  const reply = mail ? part?.reply : null, message = part?.message ? messageOf(part.message) : null;
+  if (message && (mail || part.client !== null || part.things !== 1 || waits && !words(part.text))) invalid();
+  if (mail && (!words(reply?.from) || !words(reply.to) || !words(part.text) || part.client !== null
+    || reply.received_at != null && !moment(reply.received_at)
+    || ![undefined, null, "outside"].includes(reply.answered) && !(["sent", "maybe"].includes(reply.answered) && moment(reply.answered_at))
+    || !["passed", "failed", "unknown"].includes(reply.check) || typeof reply.ready !== "boolean")) invalid();
+  const received = arrival(reply?.received_at, timeZone, "long");
+  const { client, things, items, text, without, state, made, outcome, reason } = part ?? {};
+  if (client !== null && !(words(client?.id) && words(client.name)) || !whole(things) || !things
+    || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due)) && (one.notes === undefined || Array.isArray(one.notes) && one.notes.every(words))))
+    || without !== null && !Array.isArray(without) || text !== null && typeof text !== "string"
+    || (waits ? !client && !mail && !message || !items : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
+  return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
+    items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, notes: one.notes?.map(clean) ?? [] })) ?? null,
+    without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
+}
+
+// A number with its euros is one word: what changes is the price, and not only its figure.
+const WORD = /\d+(?:[.,]\d+)*(?:\s?€)?|[\p{L}\p{N}]+|\s+|[^\p{L}\p{N}\s]/gu, MOST = 1_000_000, blank = (word) => !word.trim();
+/** Which words of the first are not in the second, in their order: true or false for each one. */
+function missing(mine, other) {
+  const marks = mine.map(() => false);
+  let from = 0, to = mine.length, end = other.length;
+  while (from < to && from < end && mine[from] === other[from]) from++;
+  while (to > from && end > from && mine[to - 1] === other[end - 1]) { to--; end--; }
+  const rows = to - from, columns = end - from;
+  // Two long texts that share nearly nothing are not compared word by word: all of what is between is another text.
+  if (rows * columns > MOST) return marks.fill(true, from, to);
+  const best = Array.from({ length: rows + 1 }, () => new Uint32Array(columns + 1));
+  for (let i = rows - 1; i >= 0; i--) for (let j = columns - 1; j >= 0; j--) best[i][j] = mine[from + i] === other[from + j] ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
+  for (let i = 0, j = 0; i < rows;) {
+    if (j < columns && mine[from + i] === other[from + j]) { i++; j++; } else if (j < columns && best[i][j + 1] >= best[i + 1][j]) j++; else marks[from + i++] = true;
+  }
+  return marks;
+}
+/** A text in pieces, `{ text, apart }`: `apart`, the words that are not the same in one of the others. */
+export function apartIn(text, others) {
+  const words_ = text.match(WORD) ?? [], marks = words_.map(() => false);
+  for (const other of others) missing(words_, other.match(WORD) ?? []).forEach((is, n) => { if (is) marks[n] = true; });
+  const pieces = [];
+  words_.forEach((word, n) => {
+    // The space between two words that change goes with them, and the one at an edge does not.
+    const apart = blank(word) ? Boolean(marks[n - 1] && marks[n + 1]) : marks[n];
+    if (pieces.length && pieces.at(-1).apart === apart) pieces.at(-1).text += word; else pieces.push({ text: word, apart });
+  });
+  return pieces;
+}
+
+/** One row for each list. What has been done whole is a notice; what waits for a yes, what is being done and what was left half done are for this person. */
+export function changeRows(body, timeZone) {
+  if (!Array.isArray(body?.proposals)) invalid();
+  return body.proposals.map((one) => {
+    const waits = one?.state === "prepared";
+    if (!words(one?.id) || !words(one.operation) || !words(one.program) || !STATES.includes(one.state) || !moment(one.at) || waits && !words(one.seen) || !Array.isArray(one.parts) || !one.parts.length || !waits && !(moment(one.yes_at) && moment(one.begins_at))) invalid();
+    const parts = one.parts.map((part, n) => ({ n, ...partOf(part, waits, one.operation === "mail.reply@1", timeZone) })), kind = parts[0].message ? messageKind(parts[0].message) : kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
+    const over = one.state === "ended", good = over && parts.every((part) => part.state === "done" && part.outcome?.every((what) => what === "done")), running = one.state === "approved";
+    const names = [...new Set(parts.map(({ client }) => client?.name).filter(Boolean))], ids = new Set(parts.map(({ client }) => client?.id ?? null));
+    // One for each client, also when two have the same name, and an empty one for whoever is not in sight.
+    const clients = [...new Map(parts.map(({ client }) => [client?.id, client?.name ?? ""])).values()], people = [...new Set(parts.flatMap(({ items }) => (items ?? []).flatMap(({ who }) => who.map(({ name }) => name))))];
+    if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject)) || parts[0].message && all !== 1) invalid();
+    const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply;
+    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
+      ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
+      context: parts[0].message ? kind.line(brief(parts[0].text), over && !good ? parts[0].outcome?.[0] ?? "unknown" : null) : (reply ? [arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
+      proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
+      list: { state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, leaves, disabled, parts, all, made, good } });
+  });
+}
+
+const SOON = 1500, CALM = 10_000, FIRST = 60_000;
+/**
+ * What its person does with the one in front, and following what is being done until it ends.
+ * @param {object} o
+ * @param {(url: string, body: object) => Promise<{ status: number, body: any }>} o.send
+ * @param {{ find: (key: string) => object | null, load: (id: string) => Promise<unknown>, finished: (key: string, what: string) => unknown, fresh: () => unknown, state: () => object }} o.home
+ * @param {() => boolean} [o.away]  whether nobody is looking at the page
+ */
+export function createChanges({ send, home, away = () => false, wait = setTimeout, now = Date.now }) {
+  const listeners = new Set(), busy = new Set(), problems = new Map(), tell = () => { for (const one of listeners) one(); };
+  // In memory only, scoped to the exact preview. A refresh while typing must not restore the agent’s words.
+  const drafts = new Map(), draft = list => drafts.get(list.seen) ?? list.parts[0].text;
+  const edit = (list, text) => drafts.set(list.seen, text);
+  let timer = null, since = 0, pending = new Set();
+  const load = () => home.load("changes"), stateOf = (key) => home.find(key)?.list.state;
+  /** Until it begins, its person can take the yes back. The page only shows it: who decides is the server. */
+  const holds = ({ list }) => list.state === "approved" && Date.parse(list.begins) > now();
+  /** The yes is for what is on the screen (`seen`). Whatever is answered, or nothing, the list is read again, and that is what is shown. */
+  async function decide({ key, id, list }, decision) {
+    if (busy.has(key)) return;
+    busy.add(key); problems.delete(key); tell();
+    try {
+      const { reply, message } = decision === "approve" ? list.parts[0] : {}, own = message ? "message" : reply ? "reply" : null, text = own && typed(draft(list));
+      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" ? { seen: list.seen } : {}), ...(own ? { text } : {}), ...(message && callsIn(message, text).length ? { everybody: true } : {}) }).catch(() => null), good = answer?.status === 200;
+      if (good) drafts.delete(list.seen);
+      if (decision === "approve") {
+        since = now();
+        await load();
+        // If the company has turned the program off, the list that has just been read says it.
+        if (!good && stateOf(key) === "prepared" && !home.find(key).list.disabled) problems.set(key, own && answer?.status === 400 ? own : answer?.status === 409 ? (answer.body?.error?.code === "calls_everybody" ? "everybody" : "changed") : "unsent");
+      } else if (decision === "undo") {
+        await load();
+        if (!good && stateOf(key) === "approved") problems.set(key, answer?.status === 409 ? "begun" : "unsent");
+      } else if (good || answer?.status === 404) await home.finished(key, decision === "read" ? "seen" : good ? "proposalDiscarded" : "proposalGone");
+      else problems.set(key, "unsent");
+    } finally { busy.delete(key); tell(); }
+  }
+  /** A move can finish between reads, even while another change is running. Refresh the rest of Inicio when each one ends. */
+  function follow() {
+    const rows = home.state().sources.changes?.rows ?? [];
+    const ended = rows.some(row => row.list.state === "ended" && pending.has(row.key));
+    pending = new Set(rows.filter(row => row.list.state !== "ended").map(row => row.key));
+    if (ended) home.fresh();
+    if (timer || !rows.some(row => row.list.state === "approved")) return;
+    since ||= now();
+    timer = wait(async () => { if (!away()) await Promise.resolve(load()).catch(() => {}); timer = null; follow(); }, now() - since < FIRST ? SOON : CALM);
+  }
+  return { draft, edit, decide, follow, holds, busy: (key) => busy.has(key), problem: (key) => problems.get(key) ?? null, again: tell, subscribe(one) { listeners.add(one); return () => listeners.delete(one); } };
+}

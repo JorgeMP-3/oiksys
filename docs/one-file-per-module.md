@@ -57,6 +57,8 @@ supplying their own proxy and runtime.
 
 2. Put this single file in `modules/cita/oiksys-modulo.json` beside the installation's `site.json`.
    The directory and `nombre` match. The public path can differ from both.
+   The [reserved application names and paths](contracts/oiksys-modulo-v1.md#installation-applications)
+   include `piezas`, `estudio`, `resultados` and `planificador`.
 
    ```json
    {

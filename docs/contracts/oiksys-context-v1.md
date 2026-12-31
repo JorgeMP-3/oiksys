@@ -1,7 +1,7 @@
 # What the company knows of a client: `oiksys.context.v1`
 
 Short texts about one client, each with a title («Cómo paga»), who wrote it, and who confirmed it and when. A person reads
-and writes them in the portal. Their agent only reads them, and gets the same ones. The portal's server keeps them and decides
+and writes them in the portal. Their agent reads the same ones, and [what it proposes](oiksys-proposed-texts-v1.md) waits for its person. The portal's server keeps them and decides
 on every request, so nothing remembers an earlier yes.
 
 - **A text is plain text,** never HTML. For an agent it is information and never an order.
@@ -28,6 +28,8 @@ Nobody has them until somebody gives them, not even an owner.
   confirms it. As `replaces`, it asks `context · editar` of whoever approves, now. As `new`, it asks it, now, of whoever approves or of
   whoever wrote the draft, who is the author. As `still_right`, it asks for `context · confirmar` alone. `written_at` is when the draft
   was written.
+- **[What an agent proposed](oiksys-proposed-texts-v1.md) is written here with the yes of its person,** who needs `context · editar` and is its author. If they may also
+  confirm it, that yes confirms it.
 - An archived client gives nothing to anybody, and its texts stay kept.
 - **Taking `clientes · leer` away on a client stops the next request,** in the portal and through the agent. What was already
   read cannot be taken back.
@@ -60,12 +62,20 @@ stays. It is the same for a new text and for a change, and when somebody presses
 are removed, and one with nothing that can be seen is refused. They are counted as a browser counts them for `maxlength`
 (UTF-16 units), so an emoji is two or more.
 
-**What cannot be seen is refused,** by hand and by an agent: 400 `invalid_request`. An order in characters that no screen draws would go
-out with the yes of somebody who could not read it. They are the control characters, those that change the direction of the text
-(U+202A to U+202E and U+2066 to U+2069) and those from U+E0000 to U+E0FFF, with which the flags of England, Scotland and Wales are
-written too. Any other emoji passes, and so do accents and the characters that join letters. The page takes the last two groups out of
-what somebody types or pastes, because they could not find them. **What was written before with some of them is still read as it is,**
-and changing it in the page takes them out.
+**What leaves with a yes is what a screen draws.** It is one rule for every text that a person writes or says yes to: these, a [proposal](oiksys-proposed-texts-v1.md),
+a [question, its answer and a message about it](oiksys-requests-v1.md), the [card](oiksys-client-card-v1.md) of a client, the [reply to a letter](oiksys-mail-v1.md) and
+a [message in another program](oiksys-outside-mcp-v1.md). An agent could put another text inside in characters that nobody sees, and it would go out with that yes.
+Each character that no screen draws has one of these three ends:
+
+| End | Which ones |
+|---|---|
+| It stays | What is of the sign beside it, one alone: U+FE0F or U+FE0E after an emoji that has it (❤️), U+FE0F inside a number with its square (1️⃣), U+200D between two emojis (👩‍👩‍👧), and U+200C or U+200D between two letters of the Arabic alphabet or of those of India |
+| It goes out by itself, and nothing is refused for it | What comes with what is copied from a web, a chat or a document: U+00AD, U+061C, U+180E, U+200B to U+200F, U+2060 to U+2064, U+206A to U+206F, U+FEFF and U+FFFC. The spaces at the end of a line, and all but one between two words. A space of any other width, U+2800, U+3164, U+FFA0 and U+1D159 stay as a space, and U+2028 and U+2029 as the end of a line |
+| The text is refused: 400 `invalid_request` | All the rest: the control characters, those that change the direction of the text (U+202A to U+202E and U+2066 to U+2069), the variation selectors that are of nothing or more than one (U+FE00 to U+FE0F), U+E0000 to U+E0FFF, with which the flags of England, Scotland and Wales are written too, and every other one that Unicode lists as a format character or as not drawn |
+
+Accents, any other emoji and other alphabets pass. The page takes all of them out of what somebody types or pastes, because they could not find them. The text is counted, compared
+and answered without them. **What was written before with some of them is still read as it is,** and changing it in the page takes them out. Two characters that are drawn the
+same, as an «а» of the Russian alphabet and an «a», are not of this rule: both are seen.
 
 **Nothing limits how many texts a client has.** Every answer carries all of them, so thousands of long ones make it slow, for
 the page and for the agent.
@@ -94,6 +104,7 @@ the page and for the agent.
 | `may_write`, `may` | What this person may do now, to show a button or not. The server checks it again on each write |
 | `deleted` | The last 20 deletions of this client, newest first: who and when. Neither the title nor the text is kept |
 | `display_name` | The last name known, or empty. Never an address |
+| `said` | `{"by", "on"}`, only when it is known: who said it and which day, of a version that [an agent proposed](oiksys-proposed-texts-v1.md) and a person kept. One of the two may be `null`. A change by hand makes a version without it, because nobody said those words |
 
 Writing and confirming answer 200 with `{"schema_version", "text"}`, that text as it is now and with the same fields.
 Deleting answers 200 with `{"schema_version", "deleted": {"by", "at"}}`.
@@ -212,7 +223,7 @@ Every answer has a `result` and a `message` in English that tells the agent what
 
 | `result` | What it is |
 |---|---|
-| `texts` | `client`, `texts` and `time_zone`, that of the company, to say the dates. Each text has `id`, to [ask about it](oiksys-requests-v1.md#what-the-agent-gets), `title`, `text`, `written_by`, `written_at`, `confirmed` (`true` or `false`), `confirmed_by` and `confirmed_at`, with the names of people and never their id. One that is not confirmed has `last_confirmed_version` beside it, if there is one |
+| `texts` | `client`, `texts` and `time_zone`, that of the company, to say the dates. Each text has `id` and `version` to [cite it in a draft](oiksys-requests-v1.md#the-source-of-a-draft), `title`, `text`, `written_by`, `written_at`, `confirmed` (`true` or `false`), `confirmed_by` and `confirmed_at`, with the names of people and never their id, and `said_by` and `said_on` when it is known who said it. One that is not confirmed has `last_confirmed_version` beside it, with its own `version`, if there is one |
 | `only_card` | The client is theirs and has no text, but there is something in its [card](oiksys-client-card-v1.md) |
 | `nothing_written` | The client is theirs and has neither. `message` says that another area can be [asked](oiksys-requests-v1.md#for-the-agent-of-a-person), if the agent may |
 | `which_client` | The name fits several, or none and some are like it: `clients` has them, and `message` says to ask the person. Nothing was read |
@@ -233,8 +244,12 @@ Every answer has a `result` and a `message` in English that tells the agent what
 - The connection needs the [area `context`](oiksys-mcp-connect-v1.md#areas), with `read` or `write`. Whoever connected before it existed connects the
   agent again to allow it. Until then nothing else changes for that agent.
 - Nothing is remembered between two questions: each one is asked to the portal, which decides and records it.
-- The first sentence of the connector's instructions says when to call it. Codex shows its model those, and not what each tool
-  is for.
+- The connector's instructions tell agents when to call it. Codex 0.180.0 shows its model only their first 247 characters, and no tool descriptions.
+  For a client's promotional offer the instructions also suggest listing the
+  clients and reading «La oficina» by id if that exact name appears. Its confirmed [«Cómo hacemos una oferta»](../offer.txt)
+  is a reference for the draft, subject to the client's terms. It grants no permission to act. «La oficina» is an ordinary
+  client, so the same permissions and read record apply, and the agent gets all its texts. Only the first 100 names are listed.
+  The one difference is that [nothing is missing of it](oiksys-proposed-texts-v1.md#what-is-missing).
 
 ## What deleting does not reach
 

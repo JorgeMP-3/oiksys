@@ -216,8 +216,9 @@ are 404.
 | `scopes`: `identidad:resolve` | Ask [who a user of Plane is](oiksys-identity-v1.md#who-a-user-of-plane-is) |
 | `scopes`: `mcp-connect-consent` | Only `mcp`: the consent of [the connections](oiksys-mcp-connect-v1.md) |
 | `scopes`: `apps:read` | Only `mcp`: [read tasks through the installed application](oiksys-app-reads-v1.md) for a person's connection |
-| `scopes`: `apps:propose` | Only `mcp` can [prepare a change](oiksys-task-proposals-v1.md) for a person's decision |
+| `scopes`: `apps:propose` | Only `mcp` can prepare [a list of changes](oiksys-proposals-v1.md) for a person's decision |
 | `scopes`: `context:read` | Only `mcp`: read [what is known of a client](oiksys-context-v1.md#for-the-agent-of-a-person) for the agent of a person |
+| `scopes`: `context:propose` | Only `mcp`: [leave texts about a client waiting](oiksys-proposed-texts-v1.md#for-the-agent-of-a-person) for the person of an agent. It keeps none |
 | `scopes`: `requests:agent` | Only `mcp`: [ask, read and draft a request](oiksys-requests-v1.md#for-the-agent-of-a-person) for the agent of a person. It approves nothing |
 | `jev: "productor"` | Write [the state of the reading of ads](oiksys-jev-lectura-v1.md) |
 | `agent_subjects: "write"` | Only `agente`: register agents, below |
@@ -252,7 +253,7 @@ GET /internal/permisos/v1/personas/<user_id>
   it does not understand what it reads of one that it does know, it throws away the whole answer and denies. The connector
   does this for people and for agents.
 
-- **An application that [keeps personal keys](oiksys-way-out-v1.md) also gets `agents_generation`,** the UUID that changes when the access of this person ends,
+- **An application that [keeps personal keys](oiksys-way-out-v1.md), and [the bot of the company](oiksys-telegram-v1.md), also gets `agents_generation`,** the UUID that changes when the access of this person ends,
   or `null` if nobody has that `<user_id>`. The keys it keeps are good for one generation.
   And `name`, the one that person has in OikSys, or `null` for whoever is not of the team now. No other service gets either.
 
@@ -286,6 +287,11 @@ GET /internal/permisos/v1/clientes?persona=<user_id>&app=<app>&accion=<action>
 - **With `con=proyectos`** there is also `proyectos`, `{"cl_…": "<uuid>"}`: the project of Plane that each client of `clientes` has
   now. One without a project is not there. Neither are the projects that it had before. **Only an installed application that
   [keeps personal keys](oiksys-way-out-v1.md) may ask for it, and for itself:** any other gets 403 `app_forbidden`.
+
+- **With `con=otros`** there is also `otros`, a list of clients: of the active ones that this person reads (`leer`) in that application, those where
+  somebody else of the team reads and has the action too. So an application where one person decides on what another one did can say that there is
+  nobody else yet. It says neither who nor how many. **Only an installed application may ask for it, and for itself:** any other gets 403
+  `app_forbidden`. A portal of before answers 400, and then the application does not know.
 
 **Checking a company account before reading it**, without a person's pass:
 
@@ -335,7 +341,8 @@ the ones of the installation that admit agents.
 ## Taking one client away
 
 When a person’s own `clientes.leer` grant changes, the same local transaction compares their effective clients before
-and after, including the role and wildcard. For each active client lost with a current Plane link it records the person,
-generation, client, project, link version, workspace and time for [administrator follow-up](oiksys-team-v1.md#taking-one-client-away).
+and after, including the role and wildcard. During a suspension only this comparison uses the assigned list the
+person would have on return. All access checks still deny the suspended person. For each active client lost with
+a current or former Plane link it records the person, generation, client, last linked project, link version, workspace and time for [administrator follow-up](oiksys-team-v1.md#taking-one-client-away).
 Restoring a grant removes its pending check. Repeating a withdrawal after a return starts a new check. This does not
 change any grant, write to Plane, or call another service. It does not record bulk role edits or application-only changes.

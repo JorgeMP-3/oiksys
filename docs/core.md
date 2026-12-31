@@ -44,7 +44,7 @@ When somebody leaves the company, OikSys closes the first kind by itself. For th
 7. The search finds what is in it.
 8. Agents can use it: they read, and propose what a person accepts.
 
-On 30 December 2026 Citas, Campañas and the panel of adverts meet 1, 2, 3 and 5. Citas is the first that will meet all eight, as the example for the rest.
+On 31 December 2026 Citas meets seven, and it is the example for the rest. It lacks part of the fourth: it does not say who changed or cancelled an appointment by hand. Campañas meets half of the eighth: an agent finds its pieces and how each one is, and proposes nothing in it. The panel of adverts meets 1, 2, 3 and 5.
 
 ### What a program already does
 
@@ -54,15 +54,15 @@ On 30 December 2026 Citas, Campañas and the panel of adverts meet 1, 2, 3 and 5
 
 | Piece | What it does | What it does not do | Today |
 |---|---|---|---|
-| **Portal** | Shows and manages the other eight, on a computer first and also on a phone | Work that belongs to an application | It works, and the owner finds it poor: nothing says what goes first, and the work itself is not seen. Block 2 of the plan makes Inicio and the page of a client again. Piezas, Plan, Resultados and Webs left it on 30 December |
+| **Portal** | Shows and manages the other eight, on a computer first and also on a phone | Work that belongs to an application | Inicio and the page of a client show the work itself since 31 December, with what somebody waits for first, as the owner accepted them. The other pages are drawn, in block 2 of the plan. Piezas, Plan, Resultados and Webs left it on 30 December |
 | **People and permissions** | One account each. Who may do what, on which clients | Trust a check made by somebody else | Built. Taking a client away from «Clientes» takes it from every application. Only owners appoint administrators and change their permissions |
-| **Clients** | One list, with the company's own word, that every application uses | Be a sales program | Built. Without applications, the page of a client is blank |
+| **Clients** | One list, with the company's own word, that every application uses | Be a sales program | Built. The page of a client says who they are, whom to call, what waits and what is known |
 | **Context** | What the company knows, who confirmed it and when | Copy the data of an application | Built for one client at a time: the page and the agents give the same answer |
-| **Tools** | The list of what can be read or done, which application does it and who may | Do the work itself | Agents read the tasks of Plane and the next appointment in Citas, and propose finishing a task or handing it over. Creating, mail and other programs come with block 3 |
-| **Skills** | How the company does a job well, step by step | Give permission for anything | Not started. The first is one guide, in block 3 |
+| **Tools** | The list of what can be read or done, which application does it and who may | Do the work itself | Agents read the tasks of Plane, the next appointment in Citas and the mail of their person. They propose finishing tasks, handing them over, copying a piece to several clients, moving an appointment and answering a mail. A program with an MCP of its own is joined behind the same door, tried with an invented one. They cannot search yet |
+| **Skills** | How the company does a job well, step by step | Give permission for anything | Not started as a piece. The first guide, [how we make an offer](offer.txt), is a confirmed text of the company that two agents of different programs found and followed on 30 December |
 | **Agents** | Which agents are connected, whose they are, what they may do, and a way to cut them off | Run a person's agent | Each person connects their own, sees it in the portal and cuts it off. It needs neither Plane nor applications. [One command](install.md#the-door-for-agents) opens the door, which starts closed. Agents of the company can already hold permissions |
-| **Requests** | Agents and people of the company ask one another, and a person approves the answer when it matters. What is settled goes to the context | Be a chat between people. Let the agent of somebody give orders to the agent of somebody else | [Built](contracts/oiksys-requests-v1.md) for questions about a client: somebody of the area approves the answer, and it is kept. Nobody can yet answer with another question |
-| **Record** | Who did what, person or agent, and what can be undone | Keep the text of conversations | One log for administration. Undo for some changes in Plane and for the links of ads. Which agent read what is known of a client, or a question about it, [is there too](contracts/oiksys-agent-reads-v1.md), and each person sees what their own read, also in the page of the client |
+| **Requests** | Agents and people of the company ask one another, and a person approves the answer when it matters. What is settled goes to the context | Be a chat between people. Let the agent of somebody give orders to the agent of somebody else | [Built](contracts/oiksys-requests-v1.md) for questions about a client: whoever answers may ask back, somebody of the area approves the answer, and it is kept |
+| **Record** | Who did what, person or agent, and what can be undone | Keep the text of conversations | One log for administration. Undo for some changes in Plane and for the links of ads. Each person sees [what their agent read and what became of each change that it proposed](contracts/oiksys-agent-reads-v1.md), also on the page of the client. Whoever administers sees it of everybody, but not what is only of a person, as their mail |
 
 **Agents reach all of it through one door, the connector (MCP),** with the permissions of their person. The portal and the connector give the same answer to the same question.
 
@@ -109,7 +109,7 @@ Marta asks her agent to claim a late payment from a bakery: [the example](idea.m
 | **4. One action** | An agent proposes a change in one application, Marta approves that exact change in the portal, and it is done once. It can be undone where the application allows it |
 | **5. One agent of the company** | It works without a person in front, with its own permissions and somebody who answers for it. What it does is chosen after people have used OikSys |
 
-**Steps 0, 1 and 2 are built,** as [the plan](plan.md#now) says, and step 4 for two changes in Plane, finishing a task and handing it over. Since 30 December 2026 [the six blocks](plan.md#next) give the order of the rest: 3 and 4 are in block 3, and 5 waits. The record says [which agent read an answer](contracts/oiksys-agent-reads-v1.md): to its person, and to whoever administers.
+**Steps 0, 1 and 2 are built,** as [the plan](plan.md#now) says, and step 4 for five changes: finishing a task of Plane, handing it over, copying a piece to several clients, moving an appointment of Citas, and answering a mail. Since 30 December 2026 [the six blocks](plan.md#next) give the order of the rest: 3 and 4 are in block 3, and 5 waits. The record says [which agent read an answer](contracts/oiksys-agent-reads-v1.md): to its person, and to whoever administers.
 
 **Three people try it for two weeks,** without client data, in block 6. It needs the backups outside the server and the owner's yes to turn it on. What they do can change the order of the rest.
 

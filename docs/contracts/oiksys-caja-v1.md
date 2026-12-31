@@ -41,11 +41,12 @@ before anything is published.
 
 | Route | What | Who |
 |---|---|---|
-| `GET /api/herramientas/v1` | `{"schema_version": "oiksys-herramientas.menu.v1", "herramientas": [{nombre, titulo, descripcion, ruta}]}`: those this person may use | Session |
+| `GET /api/herramientas/v1` | `{"schema_version": "oiksys-herramientas.menu.v1", "herramientas": [{nombre, titulo, descripcion, ruta}]}`: those this person may use. Optional `edicion: true` for team members when a tool has a publication from Git. [Download the starting point](oiksys-handed-in-v1.md#changing-a-published-tool) | Session |
 | `GET /api/herramientas/v1/<nombre>` | `{"schema_version": "oiksys-herramientas.acceso.v1", id, nombre, version}`; 404 if this person may not use it now. Not stored | Session |
 | `GET /m/<nombre>/` | The portal's page with the frame | Session and permission. Without a session, to the sign-in; otherwise 404 |
 | `GET /m/<nombre>/<…>.html` | The document of the tool, only to be loaded in that frame. Opened by itself, 404 | Session and permission; otherwise 404 |
 | `GET /m/~<digest>/…` | A version that has been handed in, to try it, outside the address of any tool, also [as an invented person](oiksys-handed-in-v1.md#as-an-invented-person): [`oiksys-handed-in.v1`](oiksys-handed-in-v1.md#opening-it) | Whoever administers |
+| `GET /m/<nombre>/~paper.html` | The empty sheet on which the page [is printed](#printing). It has nothing of the tool | As the document |
 | `GET /m/<nombre>/<file>` | Code, styles and images. As the destination of a frame, 404 | Public, like the portal's own code |
 
 Who may use a tool is in [Permission to use each tool](oiksys-permisos-herramientas-v1.md). If the permission cannot be
@@ -53,17 +54,21 @@ read, 503.
 
 ## The box
 
-- The page puts the document in an `iframe` with `sandbox="allow-scripts"`: an opaque origin, without cookies, storage,
-  access to the page, windows, forms, dialogs or navigation outside.
+- The page puts the document in an `iframe` with `sandbox="allow-scripts allow-forms"`: an opaque origin, without cookies,
+  storage, access to the page, windows, dialogs or navigation outside. `allow-forms` is there because Chromium and Firefox
+  do not even give the `submit` event without it: a form still cannot be sent anywhere (`form-action 'none'`).
+- **The frame is the same where a page is tried.** The kit serves this page, this policy and these scripts, from the same
+  code (`devkit/modules/box.mjs`) or a copy that a test compares (`devkit/frame/`). While a page is being written, the
+  policy also lets in the connection and the styles of the development server, and nothing else.
 - The page's own policy (CSP) lets the frame load only `<origen>/m/<nombre>/`, so no other address is opened with data in it.
 - The document of the tool carries this policy, without `unsafe-eval`, `unsafe-inline` or any other site:
 
   ```text
-  default-src 'none'; script-src <origen>/herramientas/guarda.js <origen>/m/<nombre>/ <origen>/_shell/v1/;
+  default-src 'none'; script-src <origen>/herramientas/guarda.js <origen>/herramientas/inside.js <origen>/m/<nombre>/ <origen>/_shell/v1/;
   style-src <origen>/m/<nombre>/ <origen>/_shell/v1/ <origen>/styles.css <origen>/nexo-ui.css;
   img-src <origen>/m/<nombre>/ data:; font-src <origen>/m/<nombre>/ <origen>/brand/ <origen>/_frame/v1/fonts/ data:; media-src <origen>/m/<nombre>/;
   connect-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; object-src 'none';
-  form-action 'none'; base-uri 'none'; frame-ancestors <origen>; sandbox allow-scripts;
+  form-action 'none'; base-uri 'none'; frame-ancestors <origen>; sandbox allow-scripts allow-forms;
   report-uri /api/bff/v1/csp-informes
   ```
 
@@ -82,6 +87,48 @@ read, 503.
   It never lets a link say `dns-prefetch`, `preconnect` or `prerender`: the attribute is not written, and in a text of
   HTML that says one of those words the links come out as an element that means nothing. `XSLTProcessor` does not exist.
   Everything else stays as the tool wrote it.
+- **What works in another way.** After the guard goes `/herramientas/inside.js`: the next section. It is a comfort and not a
+  barrier: the sandbox and the policy close the same without it, and the tool can undo it.
+
+## What stops, and what it says
+
+A browser stops most of these things without a word. Here each one works, or the page around says it to the person, under
+the frame, with what to do instead.
+
+| What a page does | What happens |
+|---|---|
+| A form that the page handles itself (`submit` with `preventDefault()`) | Works |
+| `navigator.clipboard.writeText()`, and `write()` with text or HTML | Works while a press is being answered, as in any page. If nothing was copied, it is said |
+| `window.print()` | Works: [Printing](#printing) |
+| `localStorage`, `sessionStorage` | They keep things while the page is open. It is said the first time it keeps something |
+| A link to a part of the page (`#…`) | Works |
+| A form with an address, a link to another page, `window.open()`, a download, `alert`, `confirm`, `prompt`, a page inside another, reading the clipboard, cookies, `indexedDB`, something from another address | Refused, and said |
+| Going to another address with code | The box closes, and says so. In Firefox and Safari the page stays as it was, and it is said |
+| Styles and code written in the HTML, `eval`, workers | Refused. Only whoever writes the page hears it |
+
+**Why these stay refused.** A download is a file written by code that nobody has read, on the computer of the person: copying
+a table and printing to PDF do the same work. A window or a link carries data in its address. With dialogs (`allow-modals`)
+in its own frame, a tool could stop the whole portal.
+
+- `inside.js` tells the page with `postMessage({v: 1, tipo: "oiksys-caja.v1/notice", what, detail, pressed})`. **The words are
+  the portal's** (`public/herramientas/es.js`): `what` chooses one of them, and nothing that comes from the tool is shown to
+  the person. `detail` goes to the console, for whoever writes the page, with what to use instead.
+- Each one is said once. It comes back if the person presses something and it stops again.
+- `devkit comprobar` warns of them with the line, and the simulator writes them in its terminal.
+
+## Printing
+
+1. `window.print()` sends the page a copy of the document as it is at that moment:
+   `{v: 1, tipo: "oiksys-caja.v1/print", title, html}`, of 8 MB at most, with what is written in the fields (never a password)
+   and each `<canvas>` as a picture.
+2. The page around puts it in a second frame, not seen, at `/m/<nombre>/~paper.html`, with
+   `sandbox="allow-scripts allow-modals"`. Its policy is that of the document with two changes: the only scripts are the guard
+   and `/herramientas/paper.js`, and it admits the styles that the page had written on its elements. **No code of the tool runs
+   where a dialog can be opened.**
+3. `paper.js` takes out scripts, handlers and addresses, puts the light theme, waits for the pictures and the fonts and opens
+   the print dialog of the browser. The frame goes away afterwards.
+4. It prints only just after a press of the person. If the page asks by itself, the page around offers a button, «Imprimir»,
+   and once the person closes it, it is not offered again. Without a session or the permission nothing is printed, and that is said.
 
 ## The page
 
@@ -108,9 +155,11 @@ frame: `ok:frame=next;theme=<id>;mode=light|dark`, and nothing else: no person, 
 ## The protocol
 
 1. When the document finishes loading, the page sends it **one** `MessagePort`:
-   `postMessage({v: 1, tipo: "oiksys-caja.v1/puerto", herramienta: "<nombre>"}, "*", [puerto])`. The tool accepts it only
-   if `event.source === window.parent`.
-2. If the frame loads again, because it reloads or tries to navigate, the page closes the port and removes the frame.
+   `postMessage({v: 1, tipo: "oiksys-caja.v1/puerto", herramienta: "<nombre>", mark}, "*", [puerto])`. The tool accepts it
+   only if `event.source === window.parent`.
+2. If the frame loads again, because it reloads or tries to navigate, the page closes the port, removes the frame and says
+   why. Safari also says «load» when a page goes to a part of itself, so the page asks first (`…/there`) and stays if the
+   document that got the port answers with its `mark` (`…/here`) within half a second. A new document never gets a port.
 3. Through the port the tool asks and the page answers:
 
    ```js
@@ -141,7 +190,7 @@ frame: `ok:frame=next;theme=<id>;mode=light|dark`, and nothing else: no person, 
 | 400 `caja_parametros_invalidos` | Parameters that are not valid |
 | 403 `caja_fuera_del_manifiesto` | Something the manifest or the catalogue does not have |
 | 429 `caja_demasiadas` | Too many at once |
-| 403 `caja_revocada` | The person may no longer use the tool. The page closes the box, and nothing else is answered |
+| 403 `caja_revocada` | The person may no longer use the tool. The page closes the box, says why, and nothing else is answered |
 | 409 `caja_desactualizada` | Another version is in use now, or another tool: a name published again has another `id`, even with the same version. The same |
 | `acceso_no_disponible`, with its `status` | It could not be checked. Nothing was read |
 | 0 `network`, `cancelada`, `respuesta_invalida`, `respuesta_demasiado_grande` | No connection; cancelled; not JSON; over 4 MiB |
@@ -149,7 +198,7 @@ frame: `ok:frame=next;theme=<id>;mode=light|dark`, and nothing else: no person, 
 
 ## Known limit
 
-The box and the policy leave a tool without network, navigation, forms or windows. Two ways out are not closed by them:
+The box and the policy leave a tool without network, navigation, windows or a form that can be sent. Two ways out are not closed by them:
 
 - **WebRTC,** only by the guard.
 - **Name lookups.** The browser closes them where it applies `Connection-Allowlist`. Measured in Chrome 158: nothing the
@@ -159,7 +208,9 @@ The box and the policy leave a tool without network, navigation, forms or window
 **Where the header is ignored, a tool that means to can still take data out in a name.** The guard closes the links and
 nothing else. The browser still looks up the name of an address the tool tries to go to, one it gives to a child frame,
 and one behind a link to another site when the person points at it or presses it: the policy refuses the address, but the
-name has already been asked for. Nothing the portal sends to those browsers prevents it.
+name has already been asked for. Nothing the portal sends to those browsers prevents it. A form adds no other way: sent to
+another site, with any method and target, no browser of the three looked its name up (Chromium 151, Firefox 153 and
+WebKit 26.5, 31 December 2026).
 
 The guard is code that runs in the same document as the tool: a defence, not a border of the browser. What it does not
 close, only the review of the tool stops: reading its code. `devkit comprobar` looks at its pages, not at whether its code

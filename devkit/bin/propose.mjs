@@ -8,10 +8,11 @@ import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { loadCatalogue } from "../catalogue/catalogue.mjs";
 import { check, checkSecrets } from "../check/check.mjs";
+import { unresolved } from "./continue.mjs";
 import { DEVKIT } from "./prepare.mjs";
 import { run } from "./environment.mjs";
 import { ADMINISTRATOR, ORIGIN, PROPOSALS, REPOSITORIES } from "../installation.mjs";
-import { handIn, keep, kept, toolReference } from "./hand-in.mjs";
+import { approvedCopy, handIn, keep, kept, preview, startingPoint } from "./hand-in.mjs";
 import { packed, withHome, withPeople } from "./pack.mjs";
 import { zip } from "./zip.mjs";
 import es from "./es.mjs";
@@ -30,10 +31,10 @@ async function yes(question) {
   return /^s(?:i|í)?$/i.test(answer.trim());
 }
 
-export async function upload(dir, manifest, tree, forwarded) {
+export async function upload(dir, manifest, tree, point, forwarded) {
   console.log(es.uploading);
   try {
-    const { url, again } = await handIn(dir, manifest, tree, { address: REPOSITORIES, forwarded });
+    const { url, again } = await handIn(dir, manifest, tree, { address: REPOSITORIES, point, forwarded });
     console.log(again ? es.handedInAlready(manifest, url, PAGE, forwarded) : es.handedIn(manifest, url, ADMINISTRATOR, PAGE, forwarded));
     return 0;
   } catch (error) {
@@ -44,7 +45,8 @@ export async function upload(dir, manifest, tree, forwarded) {
   }
 }
 
-export async function propose(dir, { dry = false, approved, fileOnly = false } = {}) {
+export async function propose(dir, { dry = false, approved, fileOnly = false, requested, by } = {}) {
+  if (unresolved(dir)) { console.error(es.unresolved); return 1; }
   // The folder as it is: what is wrong in it is said before anything is copied, also in what would stay out.
   const first = [];
   if (!(await check(dir, { quick: true, report: (line) => first.push(line) })).ok) { console.error(first.join("\n")); return 1; }
@@ -62,18 +64,18 @@ export async function propose(dir, { dry = false, approved, fileOnly = false } =
   // Only what reads is handed in this way. The rest goes in its file, to be reviewed and published by hand.
   const caps = loadCatalogue().capabilities, actions = manifest.capacidades.some((cap) => caps.find((item) => item.id === cap.id)?.tipo === "accion");
   const toRepository = (Boolean(REPOSITORIES) || fileOnly) && manifest.tipo !== "modulo-completo" && !actions, byFile = REPOSITORIES ? es.onlyReads : es.noRepositories;
-  // What they said yes to goes up as it was shown, whatever the folder has now.
+  // A change after the preview needs a fresh yes.
   if (approved) {
-    const tree = toRepository && kept(manifest, approved);
-    if (!tree) { console.error(toRepository ? es.otherCode : byFile); return 1; }
-    return upload(dir, manifest, tree);
+    const shown = toRepository && approvedCopy(dir, manifest, REPOSITORIES, approved);
+    if (!shown) { console.error(toRepository ? es.otherCode : byFile); return 1; }
+    return upload(dir, manifest, shown.tree, shown.point);
   }
   const { files, left } = packed(dir), personal = withHome(dir, files);
   if (personal.length) { console.error(es.homeInside(personal)); return 1; }
   const people = toRepository ? withPeople(dir, files, [manifest.dueno.correo, ADMINISTRATOR?.mail]) : [];
   if (people.length) { console.error(es.peopleInside(people)); return 1; }
   const contents = files.map((file) => [file, readFileSync(path.join(dir, file))]);
-  let code, header = "";
+  let code, point, tree, header = "";
   const lines = [], work = realpathSync(mkdtempSync(path.join(os.tmpdir(), "oiksys-propose-"))), copy = path.join(work, "copy");
   try {
     for (const [file, content] of contents) { mkdirSync(path.dirname(path.join(copy, file)), { recursive: true }); writeFileSync(path.join(copy, file), content); }
@@ -89,9 +91,19 @@ export async function propose(dir, { dry = false, approved, fileOnly = false } =
         console.error(es.unsafeBuild); return 1;
       }
       const staging = fileOnly ? path.join(work, "staging.git") : undefined;
-      code = keep(manifest, copy, [...files, ...page], staging);
-      const tree = kept(manifest, code, staging);
-      header = `<!-- oiksys-transfer-v1 ${toolReference(dir, manifest.nombre, REPOSITORIES)} ${tree} -->\n`;
+      tree = kept(manifest, keep(manifest, copy, [...files, ...page], staging), staging);
+      point = startingPoint(dir, manifest.nombre, REPOSITORIES);
+      try {
+        Object.assign(point, { requested: requested ?? point.requested, by: by ?? null });
+        code = preview(dir, manifest, tree, REPOSITORIES, point, fileOnly, contents);
+      }
+      catch (error) {
+        if (!Object.hasOwn(es.handInFailed, error.code)) throw error;
+        console.error(es.handInFailed[error.code](error.detail));
+        return 1;
+      }
+      const details = Buffer.from(JSON.stringify([point.requested, point.restore])).toString("base64url");
+      header = `<!-- oiksys-transfer-v2 ${point.reference} ${tree} ${point.base ?? "-"} ${point.seen ?? "-"} ${point.previous ?? "-"} ${details} -->\n`;
       for (const file of page) contents.push([file, readFileSync(path.join(copy, file))]);
     }
   } finally { rmSync(work, { recursive: true, force: true }); }
@@ -118,10 +130,11 @@ export async function propose(dir, { dry = false, approved, fileOnly = false } =
   }
   if (toRepository) {
     goesUp();
+    console.log(es.people(point));
     console.log(es.fileInstead(file));
     if (!stdin.isTTY || !stdout.isTTY) { console.log(es.askFirst(path.relative(process.cwd(), path.join(DEVKIT, "devkit")), path.relative(process.cwd(), dir) || ".", code)); return 0; }
     if (!await yes(es.questionUpload)) { console.log(es.notUploaded); return 0; }
-    return upload(dir, manifest, kept(manifest, code));
+    return propose(dir, { approved: code });
   }
   console.log(es.fileReady(file, ADMINISTRATOR));
   console.log(byFile);

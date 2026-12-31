@@ -25,6 +25,8 @@ export function contextOf(body, client) {
 }
 export const readContext = async (read, client) => contextOf(await read(addressOf(client)), client);
 
+/** The day of a moment inside a sentence: «hoy», «ayer», «el 9 de diciembre», and with the year when it is another one. */
+export const dayIn = (iso, now, timeZone) => momentOf(iso, now, timeZone).split(" a las ")[0];
 /** «hoy a las 21:40», «ayer a las 9:05», «el 22 de diciembre a las 9:12», and with the year when it is another one. */
 export function momentOf(iso, now = Date.now(), timeZone) {
   const at = new Date(iso ?? NaN);
@@ -63,22 +65,41 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
   }
   const worth = (half) => half.sent.length > 0 || !same(half, half.was);
   function keep(client) {
-    const rows = [...halves(client).values()].filter(worth).map(({ id, version, title, text, was, sent, theirs }) => ({ id, version, title, text, was, sent, ...(theirs ? { theirs } : {}), ...(open?.client === client && open.id === id ? { open: true } : {}) }));
+    const rows = [...halves(client).values()].filter(worth).map(({ id, version, title, text, was, sent, theirs }) => ({ id, version, title, text, was, sent, ...(theirs ? { theirs } : {}), ...(open?.client === client && open.id === id && !open.here ? { open: true } : {}) }));
     drafts.set(key(client), rows.length ? JSON.stringify(rows) : null);
   }
   const amend = (client, id, change) => { const half = halves(client).get(id); if (!half) return; Object.assign(half, change); keep(client); set(); };
   const forget = (client, id) => { halves(client).delete(id); if (open?.client === client && open.id === id) open = null; keep(client); };
   const mine = (half, text) => text.written_by?.id === me && half.sent.some((one) => same(one, text));
 
-  /** `text`: the one that is changed; without it, a new one, with nothing in it: only who writes knows what people ask. What was left half written goes before them. */
-  function write(client, text = null) {
+  /** `text`: the one that is changed; without it, a new one, with nothing in it: only who writes knows what people ask. `title`: what they have just pressed that nobody has written. What was left half written goes before them. */
+  function write(client, text = null, title = "") {
     const own = halves(client), started = text ? own.get(text.id) : [...own.values()].find((half) => !half.version && !block.get(client)?.texts?.some(({ id }) => id === half.id));
-    const now = shown(text ?? { title: "", text: "" }), half = started ?? { id: text?.id ?? uuid(), version: text?.version ?? 0, ...now, was: now, sent: [], problem: null, theirs: null, saving: false };
+    const now = shown(text ?? { title, text: "" }), half = started ?? { id: text?.id ?? uuid(), version: text?.version ?? 0, ...now, was: now, sent: [], problem: null, theirs: null, saving: false };
     own.set(half.id, half);
     open = { client, id: half.id };
     keep(client);
     compare(client, half);
     set();
+  }
+  /** The new one that is written in the page itself, and not in a window: it is there from its first letter. `here`: no window opens for it. */
+  const newOf = (client) => [...halves(client).values()].find((half) => !half.version && !block.get(client)?.texts?.some(({ id }) => id === half.id)) ?? null;
+  function note(client, change) {
+    let half = newOf(client);
+    if (half?.saving) return;
+    if (!half) { const none = { title: "", text: "" }; half = { id: uuid(), version: 0, ...none, was: none, sent: [], problem: null, theirs: null, saving: false }; halves(client).set(half.id, half); }
+    Object.assign(half, change);
+    if (half.problem && !["changed", "unknown"].includes(half.problem.kind)) half.problem = null;
+    if (!worth(half)) halves(client).delete(half.id);
+    keep(client);
+    set();
+  }
+  /** Saves it as the one of a window is saved, with no window: what is wrong is said beside it. */
+  function noteSave(client) {
+    const half = newOf(client);
+    if (!half || half.saving) return;
+    open = { client, id: half.id, here: true };
+    return save();
   }
   /** It goes on where it was: what was half written whose text is gone has only this way. */
   function resume(client, id) { if (!halves(client).has(id)) return; open = { client, id }; keep(client); compare(client, halves(client).get(id)); set(); }
@@ -231,9 +252,12 @@ export function createContext({ read, send, drafts, me, block, tell, uuid = () =
   return {
     write, resume, back, type, close, save, anew, confirm, remove, seen,
     /** The form that is open: whose client, and what is in it. */
-    form: () => { const half = open && halves(open.client).get(open.id); return half ? { ...half, client: open.client } : null; },
+    form: () => { const half = open && !open.here && halves(open.client).get(open.id); return half ? { ...half, client: open.client } : null; },
+    note, noteSave,
+    /** What is half written in the page of a client as something new. */
+    noted: (client) => { const half = newOf(client); return half ? { ...half } : null; },
     /** What is half written of this client and not in front, by the id of its text. */
-    halves: (client) => new Map([...halves(client)].filter(([id, half]) => worth(half) && !(open?.client === client && open.id === id))),
+    halves: (client) => new Map([...halves(client)].filter(([id, half]) => worth(half) && !(open?.client === client && open.id === id && !open.here))),
     drop: (client, id) => { forget(client, id); set(); },
     busy: (id) => busy.get(id) ?? null,
     /** What was asked of a text and was not done, while that text is still the one it was said of. */

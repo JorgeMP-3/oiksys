@@ -1,4 +1,7 @@
 """The way out of an application (docs/contracts/oiksys-way-out-v1.md): its container, its folders and what whoever operates reads.
+The one of the mail is another program with another contract (docs/contracts/oiksys-mail-v1.md), in the same place and with the same folders.
+So is the one of a program with an MCP of its own (docs/contracts/oiksys-outside-mcp-v1.md), that is also the application: it has its container.
+And the one of a bot of the company (docs/contracts/oiksys-telegram-v1.md), in the same way.
 
 The keys of the people and the company are outside the folder of the installation, which is all that a copy takes.
 """
@@ -16,6 +19,7 @@ import ssl
 import stat
 import subprocess
 import textwrap
+import time
 from urllib.parse import urlsplit
 from durable import flush_directory, store
 
@@ -23,10 +27,15 @@ KEYS = Path("/var/lib/oiksys-keys")
 # Under the installation, and in its copies: who is who, what is left to delete outside and the record. Without a single key.
 KEEP = "way-out"
 PROGRAM = "deploy/server/way-out/index.mjs"
+MAIL = "deploy/server/mail-out/index.mjs"
+MCP = "deploy/server/mcp-out/index.mjs"
+BOT = "deploy/server/telegram-out/index.mjs"
 # The user of its container (application.yaml).
 USER = 1000
 CA_LABEL = "org.oiksys.private-ca"
 LEFT, LEFT_FOLDER = "keys-left.txt", "-keys"
+# What is read of the record of a way out: so many rows, in so many seconds.
+MOST, SECONDS = 50_000, 5
 TEXT = json.loads(Path(__file__).with_name("way-out.es.json").read_text())
 
 
@@ -39,8 +48,46 @@ def names(policies):
     return sorted(name for name, policy in policies.items() if "outside" in policy)
 
 
-def supported(release):
-    return (release / PROGRAM).is_file()
+def supported(release, program=PROGRAM):
+    return (release / program).is_file()
+
+
+def declared(manifest):
+    """What an application says of where it goes: `salida`, to a program, `correo`, to a mail server, `mcp` or `bot`. None if it stays here."""
+    server = manifest.get("servidor", {})
+    return server.get("salida") or server.get("correo") or server.get("mcp") or server.get("bot")
+
+
+def is_mail(manifest):
+    return "correo" in manifest.get("servidor", {})
+
+
+def is_mcp(manifest):
+    return "mcp" in manifest.get("servidor", {})
+
+
+def is_bot(manifest):
+    return "bot" in manifest.get("servidor", {})
+
+
+def is_card(manifest):
+    """Only its manifest: what runs is of the release, and its way out is also the application."""
+    return is_mcp(manifest) or is_bot(manifest)
+
+
+def program(manifest):
+    return MAIL if is_mail(manifest) else MCP if is_mcp(manifest) else BOT if is_bot(manifest) else PROGRAM
+
+
+def called(policy):
+    """The accepted addresses that the way out itself calls. The first one of `sign_in` is only opened by a browser, if there are two."""
+    return [policy.get("outside"), *policy.get("sign_in", [])[-1:]]
+
+
+def key(manifest):
+    """Where the application says how a person makes their key: `pasos`."""
+    out = declared(manifest) or {}
+    return out.get("clave", out)
 
 
 def package_line(line):
@@ -61,11 +108,41 @@ def describe_steps(steps):
         package_line(f"  {number}. {step}")
 
 
-def describe(manifest, address=None, routes=None, *, include_steps=True, private_ip=None):
+def mcp_lines(manifest, address=None, sign_in=None):
+    """A program with an MCP: where it goes and each action that it can ask for. They are accepted later, in the portal."""
+    out = declared(manifest)
+    yield TEXT["mcpGoes"].format(program=out["programa"], address=address or TEXT["noAddress"], sign_in=" y ".join(sign_in or [TEXT["noAddress"]]))
+    for name, action in out["actions"].items():
+        yield TEXT["mcpWrites" if action["writes"] else "mcpReads"].format(words=action["words"], name=name)
+    yield TEXT["mcpScope"].format(scope=out["sign_in"]["scope"], authorize=out["sign_in"]["authorize"], token=out["sign_in"]["token"])
+    yield TEXT["mcpKey"].format(program=out["programa"])
+
+
+def bot_lines(manifest, address=None, sign_in=None):
+    """A bot of the company: where it goes, what leaves by it and who has its key."""
+    out = declared(manifest)
+    yield TEXT["botGoes"].format(program=out["programa"], address=address or TEXT["noAddress"], sign_in=(sign_in or [TEXT["noAddress"]])[0])
+    yield TEXT["botDoes"].format(program=out["programa"])
+    yield TEXT["botReads"]
+    yield TEXT["botKey"].format(program=out["programa"])
+
+
+def describe(manifest, address=None, routes=None, *, include_steps=True, private_ip=None, sign_in=None):
     """What whoever installs reads before accepting it."""
-    out = manifest["servidor"]["salida"]
+    out = declared(manifest)
     if address:
         print(TEXT["privateRoute"].format(ip=private_ip) if private_ip else TEXT["publicRoute"], flush=True)
+    if is_card(manifest):
+        for line in (mcp_lines if is_mcp(manifest) else bot_lines)(manifest, address, sign_in):
+            package_line(line)
+        return
+    if is_mail(manifest):
+        package_line(TEXT["mailGoes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
+        package_line(TEXT["mailKey"])
+        if include_steps:
+            print(TEXT["steps"])
+            describe_steps(out["pasos"])
+        return
     package_line(TEXT["goes"].format(program=out["programa"], address=address or TEXT["noAddress"]))
     if out["clave"]["de"] == "empresa":
         for route in routes or out["rutas"]:
@@ -81,20 +158,34 @@ def describe(manifest, address=None, routes=None, *, include_steps=True, private
         describe_steps(out["clave"]["pasos"])
 
 
-def accept(manifest, address, lab, release, *, private_outside, current):
+def accept(manifest, address, lab, release, *, private_outside, current, sign_in=None):
     """Check the operator's choice against the saved policy and files. Only the policy goes into roles.json."""
     saved = current.get("outside")
+    names, bot = current.get("sign_in") or sign_in, is_bot(manifest)
+    if saved and sign_in is not None and sign_in != current.get("sign_in", [])[:1 if bot else None]:
+        raise ValueError(TEXT["sameAddress"])
+    if bool(names) != is_card(manifest):
+        raise ValueError(TEXT["needsSignIn" if is_mcp(manifest) else "botSignIn" if bot else "noSignIn"])
+    if bot and not saved:
+        if len(names) != 1:
+            raise ValueError(TEXT["botSignIn"])
+        # As in a program with an MCP: the first one is opened by a browser, and the last one is the one that is called.
+        names = [*names, *([address] if address else [])]
+    if any(not name.startswith("https://") and not (lab and name.startswith("http://")) for name in names or []):
+        raise ValueError(TEXT["onlyHttps"])
+    chosen = {"sign_in": names} if names else {}
     if saved and address is not None and address != saved:
         raise ValueError(TEXT["sameAddress"])
     address = saved or address
-    declares = "salida" in manifest.get("servidor", {})
+    declares, mail = declared(manifest) is not None, is_mail(manifest)
+    scheme = "imap" if mail else "http"
     if declares and not address:
         raise ValueError(TEXT["needsAddress"])
     if (address or private_outside) and not declares:
         raise ValueError(TEXT["noWayOut"])
-    if address and not address.startswith("https://") and not (lab and address.startswith("http://")):
-        raise ValueError(TEXT["onlyHttps"])
-    if address and not supported(release):
+    if address and not address.startswith(scheme + "s://") and not (lab and address.startswith(scheme + "://")):
+        raise ValueError(TEXT["onlyImaps" if mail else "onlyHttps"])
+    if address and not supported(release, program(manifest)):
         raise ValueError(TEXT["updateFirst"])
     name = manifest["nombre"]
     folder = release.parent / "private-outside" / name
@@ -104,23 +195,24 @@ def accept(manifest, address, lab, release, *, private_outside, current):
         try:
             folder.lstat()
         except FileNotFoundError:
-            return ({"outside": address} if address else {}), None
+            return ({"outside": address, **chosen} if address else {}), None
         except OSError as error:
             raise ValueError(TEXT["privateHost"].format(name=name)) from error
     if not declares:
         raise ValueError(TEXT["unusedPrivate"].format(name=name))
     try:
-        key = manifest["servidor"]["salida"]["clave"]["de"]
+        whose = "persona" if mail or is_card(manifest) else manifest["servidor"]["salida"]["clave"]["de"]
     except (KeyError, TypeError) as error:
         raise ValueError(TEXT["privateKeyType"]) from error
-    if key != "persona":
+    if whose != "persona":
         raise ValueError(TEXT["companyPublic"].format(name=name))
     if saved and not was_private:
         raise ValueError(TEXT["fixedPublic"].format(name=name))
     if not (private_outside or was_private):
         raise ValueError(TEXT["unexpectedPrivate"].format(name=name))
-    _, ip, _, _ = private_target(release.parent, name, address)
-    return {"outside": address, "private_outside": True}, ip
+    policy = {"outside": address, **chosen, "private_outside": True}
+    hosts, _, _ = private_target(release.parent, name, policy)
+    return policy, ", ".join(dict.fromkeys(hosts.values()))
 
 
 def certificate_digest(ca):
@@ -144,8 +236,9 @@ def certificate_digest(ca):
     return hashlib.sha256(content).hexdigest()
 
 
-def private_target(state, name, address):
-    """Only operator-supplied settings. Never fall back to public DNS on an unreadable private route."""
+def private_target(state, name, policy):
+    """Only operator-supplied settings. Never fall back to public DNS on an unreadable private route.
+    Gives the private address of each name that is called, with the certificate of its authority."""
     folder = state / "private-outside" / name
     try:
         # A backup would preserve a symlink without the settings it points to.
@@ -153,13 +246,14 @@ def private_target(state, name, address):
         if folder.parent.is_symlink() or folder.is_symlink() or any(
                 file.is_symlink() or not file.is_file() for file in (mapping, ca)):
             raise ValueError()
-        url = urlsplit(address)
-        host, ip = mapping.read_text().split()
-        target = ipaddress.IPv4Address(ip)
+        urls = [urlsplit(address) for address in called(policy)]
+        rows = [line.split() for line in mapping.read_text().splitlines() if line.strip()]
+        hosts = {host: str(ipaddress.IPv4Address(ip)) for host, ip in rows}
         networks = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
-        if url.scheme != "https" or host != url.hostname or not any(target in ipaddress.ip_network(net) for net in networks):
+        if any(url.scheme not in ("https", "imaps") for url in urls) or len(rows) != len(hosts) or hosts.keys() != {url.hostname for url in urls} or not all(
+                any(ipaddress.IPv4Address(ip) in ipaddress.ip_network(net) for net in networks) for ip in hosts.values()):
             raise ValueError()
-        return host, str(target), ca, certificate_digest(ca)
+        return hosts, ca, certificate_digest(ca)
     except (ValueError, OSError, TypeError) as error:
         raise ValueError(TEXT["privateHost"].format(name=name)) from error
 
@@ -181,9 +275,11 @@ def folders(state, name):
     return keys, keep
 
 
-def configure(state, name, address, network, keys, *, private_host=False):
-    """The service of one way out. It is on the network of its application and on one of its own, the only one with exit."""
+def configure(state, name, policy, network, keys, *, mail=False, card=None):
+    """The service of one way out. It is on the network of its application and on one of its own, the only one with exit.
+    `card`, the program that it runs when it is also the application."""
     own, keep = folders(state, name)
+    address = policy["outside"]
     config = {
         "extends": {"file": "application.yaml", "service": "way-out"},
         "environment": {"OIKSYS_APPLICATION": name, "OIKSYS_ORIGIN": "https://${PORTAL}", "OIKSYS_OUTSIDE": address},
@@ -192,11 +288,16 @@ def configure(state, name, address, network, keys, *, private_host=False):
                     f"{state}/applications/{name}/credential:/run/secrets/service:ro",
                     f"{keys}/public.jwk:/run/identity.jwk:ro", f"{own}:/keys", f"{keep}:/keep"],
     }
-    if private_host:
-        host, target, ca, digest = private_target(state, name, address)
+    if mail:
+        config["command"] = ["sh", "-c", f"exec node --import /app/deploy/server/diagnose.mjs /app/{MAIL} 3>&2 >/dev/null 2>&1"]
+    if card:
+        config["command"] = ["sh", "-c", f"exec node --import /app/deploy/server/diagnose.mjs /app/{card} 3>&2 >/dev/null 2>&1"]
+        config["environment"]["OIKSYS_SIGN_IN"] = " ".join(policy["sign_in"])
+    if "private_outside" in policy:
+        hosts, ca, digest = private_target(state, name, policy)
         # Docker still resolves the internal proxy. Never forward an external lookup.
         config["dns"] = ["127.0.0.1"]
-        config["extra_hosts"] = {host: target}
+        config["extra_hosts"] = hosts
         # A replaced file leaves a running bind mount on the old inode. Recreate only this way out on renewal.
         config["labels"] = {CA_LABEL: digest}
         config["volumes"].append({"type": "bind", "source": str(ca), "target": "/run/outside.crt",
@@ -205,24 +306,87 @@ def configure(state, name, address, network, keys, *, private_host=False):
     return config
 
 
+class Unread(Exception):
+    """What its container left there is not its record."""
+
+
 def read(state, name, query):
+    """The container writes this file, with what comes from outside. It is read with the portal closed, or just restored: whatever it
+    has, whoever reads it goes on (`Unread`). It never counts as «nobody»."""
     file = state / KEEP / name / "accounts.db"
-    if not file.is_file():
+    if not os.path.lexists(file):
         return []
-    with closing(sqlite3.connect(file)) as db:
-        return db.execute(query).fetchall()
+    there = file.lstat()
+    if not stat.S_ISREG(there.st_mode):
+        raise Unread
+    if not there.st_size:
+        # Its program was cut before it wrote its first table.
+        return []
+    try:
+        with closing(sqlite3.connect(file)) as db:
+            # A view can have no end.
+            until = time.monotonic() + SECONDS
+            db.set_progress_handler(lambda: time.monotonic() > until, 10_000)
+            db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 100_000)
+            rows = db.execute(query).fetchmany(MOST + 1)
+    except sqlite3.Error as error:
+        raise Unread from error
+    if len(rows) > MOST or any(isinstance(value, bytes) for row in rows for value in row):
+        raise Unread
+    return rows
 
 
 def day(at):
-    return datetime.datetime.fromtimestamp(at / 1000).strftime("%d/%m/%Y %H:%M")
+    try:
+        return datetime.datetime.fromtimestamp(at / 1000).strftime("%d/%m/%Y %H:%M")
+    except (TypeError, ValueError, OverflowError, OSError) as error:
+        raise Unread from error
+
+
+def shown(text):
+    """An address as it is, without what would move the cursor or turn the line around."""
+    return "".join(c if c.isprintable() else "?" for c in str(text))
 
 
 def company_reader(state, name):
     return bool(read(state, name, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ties'"))
 
 
+def mcp_reader(state, name):
+    return bool(read(state, name, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='registration'"))
+
+
+def bot_reader(state, name):
+    return bool(read(state, name, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='bot'"))
+
+
+def mail_reader(state, name):
+    return bool(read(state, name, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='mailboxes'"))
+
+
 def write_left(state, name, folder):
     """Who had a key, before it is erased: erasing it here does not end it outside. Gives the lines, which are also in `folder`."""
+    record, aside = state / KEEP / name, folder / "unread"
+    try:
+        lines = who_had(state, name, folder)
+    except Unread:
+        lines = [TEXT["unreadLeft"].format(name=name, folder=aside)]
+    else:
+        aside = None
+    if not lines:
+        return []
+    folder.mkdir(parents=True, exist_ok=True)
+    store(folder / LEFT, ("\n".join(lines) + "\n").encode())
+    flush_directory(folder)
+    if aside:
+        # Not erased: it is the only record. Without it in its place, whoever repeats this after a cut finds nothing more to say.
+        record.rename(aside)
+        flush_directory(record.parent)
+        flush_directory(folder)
+    return lines
+
+
+def who_had(state, name, folder):
     rows = read(state, name, "SELECT email, since FROM people WHERE state IN ('connected', 'refused') UNION SELECT email, at FROM outside ORDER BY 1, 2")
     if company_reader(state, name):
         columns = ["id", "network", "account", "client", "first", "last", "publication", "succeeded"]
@@ -235,12 +399,10 @@ def write_left(state, name, folder):
             print(TEXT["ties"].format(file=file))
         lines = [TEXT["companyLeft"].format(name=name), *(f"  {day(at)}" for _, at in rows)]
     else:
-        lines = [TEXT["left"].format(name=name), *(f"  {email} · {day(at)}" for email, at in rows)]
-    if not rows:
+        lines = [TEXT["mailLeft" if mail_reader(state, name) else "botLeft" if bot_reader(state, name) else "mcpLeft" if mcp_reader(state, name) else "left"].format(name=name), *(f"  {shown(email)} · {day(at)}" for email, at in rows)]
+    # The key of a bot is still good there, also when nobody had linked theirs.
+    if not rows and not (bot_reader(state, name) and read(state, name, "SELECT 1 FROM registration")):
         return []
-    folder.mkdir(parents=True, exist_ok=True)
-    store(folder / LEFT, ("\n".join(lines) + "\n").encode())
-    flush_directory(folder)
     return lines
 
 
@@ -262,17 +424,20 @@ def empty():
 def warn_restored(state):
     """A copy only knows of the keys that there were when it was made."""
     for folder in sorted((state / KEEP).glob("*")):
-        rounds = read(state, folder.name, "SELECT at FROM rounds")
-        message = "companyRestored" if company_reader(state, folder.name) else "restored"
-        print(TEXT[message].format(name=folder.name, at=day(rounds[0][0]) if rounds else TEXT["neverLooked"]))
+        try:
+            rounds = read(state, folder.name, "SELECT at FROM rounds")
+            message = "companyRestored" if company_reader(state, folder.name) else "mailRestored" if mail_reader(state, folder.name) else "botRestored" if bot_reader(state, folder.name) else "mcpRestored" if mcp_reader(state, folder.name) else "restored"
+            print(TEXT[message].format(name=folder.name, at=day(rounds[0][0]) if rounds else TEXT["neverLooked"]))
+        except Unread:
+            print(TEXT["unreadRestored"].format(name=folder.name))
 
 
 def warn_door(state, policies):
     """Opening the door for agents ends every connection of before, and these ones too: whoever opens it knows it first."""
     for name in names(policies):
         manifest = json.loads((state / "site/modules" / name / "oiksys-modulo.json").read_text())
-        out = manifest["servidor"]["salida"]
-        message = "companyDoor" if out["clave"]["de"] == "empresa" else "door"
+        out = declared(manifest)
+        message = "mailDoor" if is_mail(manifest) else "mcpDoor" if is_mcp(manifest) else "botDoor" if is_bot(manifest) else "companyDoor" if out["clave"]["de"] == "empresa" else "door"
         print(TEXT[message].format(name=manifest["titulo"], program=out["programa"]))
 
 
@@ -285,7 +450,7 @@ def show_left(state):
 
 
 def status(state, name, policy):
-    container = "oiksys-" + service(name) + "-1"
+    container = "oiksys-" + ("app-" + name if "sign_in" in policy else service(name)) + "-1"
     fields = '{{.State.Status}}\n{{json .HostConfig.ExtraHosts}}\n{{index .Config.Labels "' + CA_LABEL + '"}}'
     result = subprocess.run(["docker", "inspect", "-f", fields, container], capture_output=True, text=True)
     phase, _, details = result.stdout.partition("\n")
@@ -294,13 +459,13 @@ def status(state, name, policy):
         print(TEXT["publicRoute"])
         return
     try:
-        host, ip, _, digest = private_target(state, name, policy.get("outside"))
+        hosts, _, digest = private_target(state, name, policy)
     except ValueError as error:
         print(error)
         return
-    print(TEXT["privateRoute"].format(ip=ip))
+    print(TEXT["privateRoute"].format(ip=", ".join(dict.fromkeys(hosts.values()))))
     if not result.returncode:
-        hosts, _, mounted = details.partition("\n")
-        mappings = [item.replace("=", ":", 1) for item in (json.loads(hosts) or [])]
-        if f"{host}:{ip}" not in mappings or mounted.strip() != digest:
+        known, _, mounted = details.partition("\n")
+        mappings = [item.replace("=", ":", 1) for item in (json.loads(known) or [])]
+        if any(f"{host}:{ip}" not in mappings for host, ip in hosts.items()) or mounted.strip() != digest:
             print(TEXT["restartPrivate"].format(name=name))

@@ -1,0 +1,84 @@
+// A company just installed that also has Buzón (deploy/mail): the real portal, the real application and the real way out of the mail, with an
+// invented mail server, and between them what the gateway of the standalone server does. To look at it:
+// `PORT=4398 node test-support/company-with-mail.mjs`.
+import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
+import { mailbox } from "../deploy/mail/server/application.mjs";
+import { imap } from "../deploy/server/mail-out/imap.mjs";
+import { openKeep } from "../deploy/server/mail-out/keep.mjs";
+import { mailOut } from "../deploy/server/mail-out/mail-out.mjs";
+import { AGENTS } from "./connected-agents.mjs";
+import { submission } from "./invented-submission.mjs";
+import { inventedMail } from "./invented-mailbox.mjs";
+import { justInstalled } from "./just-installed.mjs";
+
+export const APP = "mail", READ = "mail.written-by@1";
+const MINE = /^\/(?:api\/)?buzon(?:\/|$)/, KEY = /^\/(?:api\/)?buzon\/_key\//;
+const { servidor: { correo } } = JSON.parse(readFileSync(new URL("../deploy/mail/oiksys-modulo.json", import.meta.url), "utf8"));
+
+/** Prepares the installation and gives what starts a company in it, as justInstalled(). */
+export async function companyWithMail(t, options = {}) {
+  const start = await justInstalled(t, { ...options, applications: [APP], outside: { [APP]: "imaps://mail.example.test" } });
+  const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
+  /** `wire`: the connector, as connector() of connected-agents.mjs. `domain`, the one of the mailboxes. */
+  return async ({ wire, domain, ...more } = {}) => {
+    const mail = await inventedMail({ domain }), smtp = await submission(mail), { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"] } });
+    const [token, secret] = [1, 2].map(() => randomBytes(40).toString("hex")), folder = mkdtempSync(join(tmpdir(), "company-mail-"));
+    const keep = openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token, address: mail.address });
+    let box = null, way = null, portal;
+    const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); return { server, own: "http://127.0.0.1:" + server.address().port }; };
+    const app = await listen((req, res) => box(req, res)), out = await listen((req, res) => way(req, res));
+    async function serve(req, res, { url, base, cookie }) {
+      portal = base;
+      // The portal answers both at its own address, which is not known before.
+      box ??= mailbox({ app: APP, issuer: IDENTITY_ISSUER, jwk: signer.jwk, authorization: "Bearer " + token, base: base + "/internal/", mail: out.own + "/letters" });
+      way ??= mailOut({ application: APP, send: smtp.send, path: "buzon", issuer: IDENTITY_ISSUER, jwk: signer.jwk, credential: token, program: correo.programa, steps: correo.pasos, provider: imap({ address: mail.address, tls: { ca: mail.ca } }), keep, base: base + "/internal/" });
+      if (!MINE.test(url.pathname)) return false;
+      const kept = (names) => Object.fromEntries(names.flatMap((name) => (req.headers[name] ? [[name, req.headers[name]]] : []))), key = KEY.test(url.pathname);
+      const writes = !["GET", "HEAD"].includes(req.method), pass = await fetch(base + "/internal/auth/v1/verify", { redirect: "manual", headers: { cookie, "x-oiksys-module": (key ? "clave:" : "") + APP, "x-forwarded-method": req.method, "x-forwarded-uri": req.url,
+        ...kept(["accept", "x-csrf-token", "sec-fetch-mode", "sec-fetch-site"]), ...(writes ? { origin: PUBLIC_ORIGIN } : {}) } });
+      const chunks = [];
+      if (writes) for await (const chunk of req) chunks.push(chunk);
+      const answer = pass.status !== 204 ? pass : await fetch((key ? out : app).own + req.url, { method: req.method, redirect: "manual", ...(writes ? { body: Buffer.concat(chunks) } : {}), headers: { "x-oiksys-identity": pass.headers.get("x-oiksys-identity"), ...kept(["accept", "content-type"]) } });
+      const headers = Object.fromEntries([...answer.headers].filter(([name]) => ["content-type", "content-security-policy", "location", "x-content-type-options"].includes(name)));
+      res.writeHead(answer.status, { ...headers, "cache-control": "private, no-store" }).end(Buffer.from(await answer.arrayBuffer()));
+      return true;
+    }
+    const services = parseServices(JSON.stringify({ ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read", "apps:propose"] } } : {}), [APP]: { token_sha256: tokenHash(token), apps: [APP] } }));
+    const fetchImpl = (url, options) => {
+      if (!url.startsWith("http://gateway-mail:8080/")) return wire.fetch(url, options);
+      wire.asked?.push("mail " + new URL(url).pathname);
+      return fetch(app.own + url.slice("http://gateway-mail:8080".length), options);
+    };
+    /** What the connector asks for an agent: `ask(connection)` lists, and `ask(connection, { operation, who })` reads. */
+    const ask = async (connection, input) => {
+      const response = await fetch(portal + (input?.operation === "mail.reply@1" ? "/internal/proposals/v1/prepare" : "/internal/app-reads/v1/" + (input ? "read" : "list")), { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
+        body: JSON.stringify({ person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id, program: connection.program, ...input }) });
+      return { status: response.status, body: await response.json() };
+    };
+    const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
+    return { ...company, mail, smtp, keep, ask, keys: () => readdirSync(folder), round: () => way?.round(),
+      close: async () => { await company.close(); for (const { server } of [app, out]) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } await smtp.stop(); await mail.stop(); rmSync(folder, { recursive: true, force: true }); } };
+  };
+}
+
+/** Whoever administers lets these people connect their mailbox. It is of no client. */
+export async function allowMail(api, ...people) {
+  const { version } = (await api("/api/admin/permisos")).body, { status, body } = await api("/api/admin/permisos", "PUT", { version, changes: people.map((user_id) => ({ kind: "persona", user_id, app: APP, action: "leer", clients: "*" })) });
+  if (status !== 200) throw Error("permisos " + status + " " + JSON.stringify(body));
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const closers = [], start = await companyWithMail({ after: (fn) => closers.push(fn) });
+  const company = await start({ port: Number(process.env.PORT ?? 4398), host: process.env.HOST });
+  console.log(`A company with Buzón: ${company.address}/buzon/  (its owner; the other person, /__entrar?quien=empleado. The mailboxes and their keys: ${Object.entries(company.mail.keys).map((one) => one.join(" ")).join(", ")}. Stop with Ctrl+C)`);
+  const stop = async () => { await company.close(); for (const close of closers) await close(); process.exit(0); };
+  process.once("SIGINT", stop); process.once("SIGTERM", stop);
+}

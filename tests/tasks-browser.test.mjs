@@ -4,11 +4,10 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { bookshop, cafe, companyWithTasks, firstTasks, memberThere, ownerThere, someTasks } from "../test-support/company-with-tasks.mjs";
 import { connector } from "../test-support/connected-agents.mjs";
-import { shortName, uuid } from "../test-support/invented-plane.mjs";
+import { shortName, task, uuid } from "../test-support/invented-plane.mjs";
 import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), KEY = "/tareas/_key/";
-const { momentOf } = await import("../public/_frame/v1/clients-context.js");
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_owner" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_member" }];
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -57,7 +56,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       } finally { account.email = email; }
     });
 
-    open("allow this agent to see my open tasks from Inicio, then stop it", async ({ page, wire, company, owner, name, connect, go }) => {
+    open("allow this agent to see my open tasks from Inicio, then stop it", async ({ page, wire, company, owner, name, connect, go, api }) => {
       const mine = await wire.connect(company.db, owner);
       await name(owner, people[0].email);
       await connect(people[0].key);
@@ -66,11 +65,22 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await allow.click();
       const stop = page.getByRole("button", { name: "Quitar permiso · Ver mis tareas abiertas con cliente, estado y fecha" });
       await stop.waitFor();
+      const notice = page.getByRole("group", { name: "La empresa ha desactivado Plane para agentes." });
+      const change = async enabled => {
+        const path = "/api/admin/config", { version } = (await api(path)).body;
+        assert.equal((await api(path, "PUT", { version, values: { "agent_program.plane-tasks": enabled } })).status, 200);
+        await go("/next/perfil/?ver=agente");
+        await stop.waitFor();
+      };
+      await change(false);
+      await notice.getByRole("button", { name: /Quitar permiso · Ver mis tareas abiertas/ }).waitFor();
       assert.equal(await wide(page), 0);
       if (process.env.AGENTS_SCREENSHOTS) for (const colorScheme of ["light", "dark"]) {
         await page.emulateMedia({ colorScheme });
         await page.screenshot({ path: `${process.env.AGENTS_SCREENSHOTS}/tasks-${computer ? "computer" : "phone"}-${colorScheme}.png` });
       }
+      await change(true);
+      assert.equal(await notice.count(), 0);
       const result = await company.readApp(mine);
       assert.equal(result.body.status, "complete");
       assert.equal(result.body.items.length, 5);
@@ -80,105 +90,6 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await stop.click();
       await allow.waitFor();
       assert.equal((await company.readApp(mine)).status, 404);
-    }, true);
-
-    open("review a prepared finish in Te toca, discard it, then approve a fresh one", async ({ page, wire, company, api, grant, owner, name, connect, go }) => {
-      const mine = await wire.connect(company.db, owner);
-      mine.areas.mcp = "write";
-      const { version } = (await api("/api/admin/permisos")).body;
-      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [
-        { ...grant(owner, "*"), action: "terminar" }, { ...grant(owner, "*"), app: "mcp", action: "editar" }] })).status, 200);
-      await name(owner, people[0].email);
-      await connect(people[0].key);
-      await go("/next/perfil/?ver=agente");
-      for (const purpose of ["Ver mis tareas abiertas con cliente, estado y fecha", "Preparar el cierre de una tarea para que yo lo apruebe"]) {
-        await press(page, "Permitir · " + purpose);
-        await page.getByRole("button", { name: "Quitar permiso · " + purpose }).waitFor();
-      }
-      assert.equal(await wide(page), 0);
-      const { id: item, revision, title: task } = (await company.readApp(mine)).body.items.find(one => one.title === "Factura de noviembre");
-      let height;
-      for (const [label, result] of [["Descartar", "Propuesta descartada"], ["Terminar la tarea", "Tarea terminada en Plane"]]) {
-        mine.program = height ? "W".repeat(300) : "Mateo Lino";
-        const agent = height ? "W".repeat(59) + "…" : mine.program;
-        const { body } = await company.propose(mine, { item, revision, task });
-        assert.equal(body.result, "prepared");
-        await go("/next/");
-        const row = page.locator('[data-key="proposals:' + body.id + '"]');
-        await row.waitFor();
-        const mark = "Agente · Nombre sin comprobar · «" + agent + "»";
-        assert.ok((await said(row)).includes(mark));
-        height ??= (await row.boundingBox()).height;
-        assert.equal((await row.boundingBox()).height, height);
-        const capture = async place => {
-          if (!process.env.AGENTS_SCREENSHOTS) return;
-          for (const colorScheme of ["light", "dark"]) {
-            await page.emulateMedia({ colorScheme });
-            await page.screenshot({ path: process.env.AGENTS_SCREENSHOTS + "/proposal-" + [computer ? "computer" : "phone", place, colorScheme, agent.length].join("-") + ".png" });
-          }
-        };
-        await capture("row");
-        await row.locator(".ok-row-main").click();
-        const panel = page.locator(".ok-panel");
-        await panel.getByText(task, { exact: true }).waitFor();
-        const text = await said(panel);
-        for (const what of [mark, body.client.name, "Última modificación", momentOf(revision, Date.now(), "Europe/Madrid"), body.state, "a terminada"]) assert.ok(text.includes(what), text);
-        await capture("panel");
-        assert.equal(await wide(page), 0);
-        assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 0);
-        await press(panel, label);
-        await page.getByText(result, { exact: false }).first().waitFor();
-      }
-      assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 1);
-      assert.ok(!(await company.readApp(mine)).body.items.some(one => one.id === item));
-    }, true);
-
-    open("review a prepared handover, then see the open task as the other person", async ({ page, wire, company, api, grant, owner, member, name, connect, enter, go }) => {
-      const mine = await wire.connect(company.db, owner);
-      mine.areas.mcp = "write";
-      const { version } = (await api("/api/admin/permisos")).body;
-      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [
-        { ...grant(owner, "*"), action: "pasar" }, { ...grant(owner, "*"), app: "mcp", action: "editar" }] })).status, 200);
-      await name(owner, people[0].email);
-      await name(member, people[1].email);
-      await connect(people[0].key);
-      await enter("empleado");
-      await connect(people[1].key);
-      await enter("dueno");
-      await go("/next/perfil/?ver=agente");
-      for (const purpose of ["Ver mis tareas abiertas con cliente, estado y fecha", "Preparar el traspaso de una tarea para que yo lo apruebe"]) {
-        await press(page, "Permitir · " + purpose);
-        await page.getByRole("button", { name: "Quitar permiso · " + purpose }).waitFor();
-      }
-      const { id: item, revision, title: task } = (await company.readApp(mine)).body.items.find(one => one.title === "Factura de noviembre");
-      const to = "Mateo Lino";
-      const hand = () => company.propose(mine, { item, revision, task, to }, "handover");
-      const first = await hand();
-      assert.equal(first.body.result, "prepared");
-      await go("/next/");
-      await page.locator('[data-key="proposals:' + first.body.id + '"] .ok-row-main').click();
-      company.plane.fault = ({ path }) => path.endsWith("/project-members-lite/") ? 503 : null;
-      await press(page.locator(".ok-panel"), "Pasar la tarea");
-      await page.getByText("No hemos cambiado la tarea. Puedes pedir al agente que vuelva a prepararla", { exact: false }).first().waitFor();
-      assert.equal(company.written.prepare("SELECT COUNT(*) AS n FROM changes").get().n, 0);
-      company.plane.fault = () => null;
-      const { body } = await hand();
-      assert.equal(body.result, "prepared");
-      await go("/next/");
-      await page.locator('[data-key="proposals:' + body.id + '"] .ok-row-main').click();
-      const panel = page.locator(".ok-panel");
-      await panel.getByText(task, { exact: true }).waitFor();
-      const text = await said(panel);
-      for (const what of [mine.program, body.client.name, "Última modificación", momentOf(revision, Date.now(), "Europe/Madrid"), to, "Seguirá abierta"]) assert.ok(text.includes(what), text);
-      assert.equal(await wide(page), 0);
-      assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 0);
-      await press(panel, "Pasar la tarea");
-      await page.getByText("Tarea traspasada en Plane", { exact: false }).first().waitFor();
-      assert.equal(company.plane.asked.filter(req => req.method === "PATCH").length, 1);
-      assert.ok(!(await company.readApp(mine)).body.items.some(one => one.id === item));
-      await enter("empleado");
-      await go("/next/");
-      await page.locator(".ok-row", { hasText: task }).first().waitFor();
     }, true);
 
     open("the owner says who is who, connects, and opens a task from Inicio", async ({ page, company, go }) => {
@@ -206,17 +117,34 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.ok(!company.received.some((line) => line.includes("_key")));
 
       await page.getByRole("link", { name: "Ir a la aplicación" }).click();
-      await page.locator(".tar-list li").first().waitFor();
-      assert.deepEqual(await page.locator(".tar-list b").allInnerTexts(), ["Factura de noviembre", "Revisar el presupuesto de la estantería", "Pedir las fotos nuevas", "Cartel de Reyes", "Ideas para la primavera"]);
-      await page.locator(".tar-list small", { hasText: "Librería Papel de Río" }).first().waitFor();
+      await page.locator(".tar-task").first().waitFor();
+      assert.deepEqual(await page.locator(".tar-name").allInnerTexts(), ["Factura de noviembre", "Revisar el presupuesto de la estantería", "Pedir las fotos nuevas", "Cartel de Reyes", "Ideas para la primavera"]);
+      await page.locator(".tar-client", { hasText: "Librería Papel de Río" }).first().waitFor();
       assert.equal(await wide(page), 0);
+      // The one that leads is opened in Plane from here, at the address that its own page has, asked for once and only when it is pressed. If it does not come, its page opens.
+      const place = `${company.plane.address}/demo/browse/${shortName(bookshop)}-${company.plane.projects[bookshop].tasks[3].created}/`, inPlane = page.getByRole("link", { name: "Abrir en Plane" }), asked = [], went = [];
+      page.on("request", (request) => { if (request.url().includes("/v1/tarea?")) asked.push(request.url()); if (request.url() === place) went.push(request.headers().referer); });
+      await page.route(place, (route) => route.fulfill({ contentType: "text/html", body: "<title>Plane</title>" }));
+      await inPlane.dblclick();
+      await page.waitForURL(place);
+      assert.deepEqual([asked.length, went], [1, [undefined]]);
+      await go("/tareas/");
+      assert.equal(asked.length, 1);
+      await page.route("**/api/tareas/v1/tarea?*", (route) => route.abort(), { times: 1 });
+      await inPlane.click();
+      await page.locator(".tar-one").getByRole("heading", { name: "Factura de noviembre" }).waitFor();
+      await go("/tareas/");
+      await page.locator(".tar-first").click();
+      await page.locator(".tar-one").waitFor();
 
       await go("/next/");
-      await page.locator(".ok-row", { hasText: "Factura de noviembre" }).locator(".ok-row-main").click();
-      await page.locator(".ok-panel").getByRole("link", { name: "Abrir", exact: true }).click();
+      // On a computer it leads already, and a press on its row would open it at once.
+      if (!computer) await page.locator(".ok-row", { hasText: "Factura de noviembre" }).locator(".ok-row-main").click();
+      await page.locator(".ok-lead").getByRole("heading", { name: "Factura de noviembre" }).waitFor();
+      await page.locator(".ok-lead").getByRole("link", { name: "Abrir", exact: true }).click();
       await page.locator(".tar-one").waitFor();
-      assert.match(await said(page.locator(".tar-one")), /Factura de noviembre Cliente Librería Papel de Río Fecha Venció el .* Estado Por hacer Prioridad Urgente/);
-      assert.equal(await page.getByRole("link", { name: "Abrir en Plane" }).getAttribute("href"), `${company.plane.address}/demo/browse/${shortName(bookshop)}-${company.plane.projects[bookshop].tasks[3].created}/`);
+      assert.match(await said(page.locator(".tar-one")), /Factura de noviembre Cliente Librería Papel de Río(?: L)? Fecha Venció el .* Estado Por hacer Prioridad Urgente/);
+      assert.equal(await inPlane.getAttribute("href"), place);
       await page.getByRole("link", { name: "Todas mis tareas" }).click();
       await page.locator(".tar-list").waitFor();
     });
@@ -224,14 +152,96 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     open("each person reads only what is theirs, and whoever has no permission, nothing", async ({ page, company, member, name, go, enter, connect }) => {
       await name(member, "mateo@example.test");
       await enter("empleado");
-      await page.locator("[data-ok-home]").getByText("Conecta tu cuenta de Plane").waitFor();
+      await page.locator(".ok-row").getByText("Conecta tu cuenta de Plane").waitFor();
       await go(KEY);
       assert.equal(await page.getByText("Quién es quién").count(), 0);
       await connect("plane_api_member");
       await go("/tareas/");
-      assert.deepEqual(await page.locator(".tar-list b").allInnerTexts(), ["Llamar al transportista"]);
+      assert.deepEqual(await page.locator(".tar-name").allInnerTexts(), ["Llamar al transportista"]);
       await enter("invitado");
       assert.doesNotMatch((await page.goto(company.address + "/tareas/")).url(), /\/tareas\//);
+    });
+
+    open("the page of a client says calmly that Plane is not connected, with the way to it, until it is", async ({ page, api, company, member, first, grant, name, go, enter, connect }) => {
+      // Whoever has Tareas and nothing else of a client does not read that they have to ask for more, whatever is missing.
+      const only = page.getByText("solo puedes ver quién es"), client = async (link) => {
+        await go(`/next/clientes/?cliente=${first}`);
+        const calm = page.locator(".ok-quiet.is-away");
+        if (link) await calm.getByRole("link", { name: link, exact: true }).waitFor();
+        else await page.locator(".ok-cl-lead, .ok-cl-tasks").getByText("Llamar al transportista").first().waitFor();
+        assert.deepEqual([await calm.count(), await page.locator(".is-lacking").count(), await only.count(), await wide(page)], [link ? 1 : 0, 0, 0, 0]);
+      };
+      await enter("empleado");
+      await client("Tus tareas de Plane aún no están conectadas");
+      await enter("dueno");
+      const { id: empty } = (await api("/api/admin/client-registry", "POST", { name: "Taller Sin Nada" })).body, { version } = (await api("/api/admin/permisos")).body, both = grant(member, [first, empty]);
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [both, { ...both, app: "clientes" }] })).status, 200);
+      await name(member, "mateo@example.test");
+      await enter("empleado");
+      await client("Conecta tu cuenta de Plane");
+      await page.locator(".ok-quiet.is-away a").click();
+      await page.locator(".tar").getByText("Conecta tu cuenta de Plane").first().waitFor();
+      await connect("plane_api_member");
+      await client(null);
+      await go(`/next/clientes/?cliente=${empty}`);
+      await page.locator(".ok-cl-do").getByRole("link", { name: "Abrir Tareas" }).waitFor();
+      assert.equal(await said(page.locator(".ok-cl-do")), "Abrir Tareas");
+      company.plane.fault = () => 500;
+      await go(`/next/clientes/?cliente=${first}`);
+      await page.getByText("Falta por leer: Tareas.", { exact: true }).waitFor();
+      assert.equal(await only.count(), 0);
+    });
+
+    open("whoever administers links from Tareas a client that has no project in Plane, and nobody else is told to do it", async ({ page, company, api, owner, member, grant, name, connect, go, enter }) => {
+      const bakery = "Obrador Lumbre", there = company.plane.address + "/demo/projects/", third = uuid(3, 3), foot = page.locator(".tar-lacks"), box = page.locator(".tar-dialog"), address = box.getByLabel("Dirección de su proyecto en Plane"), warns = box.locator(".ok-alert");
+      company.plane.projects[third] = { members: { [ownerThere]: 20 }, labels: [], tasks: [task(90, { name: "Carta de desayunos", assignees: [ownerThere] })] };
+      const { body: { id } } = await api("/api/admin/client-registry", "POST", { name: bakery }), { version } = (await api("/api/admin/permisos")).body;
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [grant(member, [id]), { ...grant(member, [id]), app: "clientes" }] })).status, 200);
+      const projectOf = async () => (await api("/api/admin/client-registry")).body.clients.find((one) => one.id === id).plane?.project_id ?? null;
+      // The first day, before connecting their own account.
+      await go("/tareas/");
+      assert.equal(await said(foot), "Uno de tus clientes no tiene proyecto en Plane, así que aquí no salen sus tareas. Enlazar con Plane");
+      await press(page, "Enlazar con Plane");
+      await address.waitFor();
+      assert.equal(await box.getByLabel("Cliente").locator("option:checked").innerText(), bakery, "there is only one, so nothing has to be chosen");
+      await press(page, "Enlazar");
+      await box.getByText("Pega la dirección del proyecto.").waitFor();
+      for (const wrong of ["Obrador", "https://otro.example.test/demo/projects/" + third + "/issues/", there, there + "x/issues/"]) {
+        await address.fill(wrong);
+        await press(page, "Enlazar");
+        await box.getByText("Esa no es la dirección de un proyecto de este Plane.").waitFor();
+      }
+      assert.equal(await wide(page), 0);
+      // One of another client is of that one for ever, and it is said whose.
+      await address.fill(`${there}${bookshop}/issues/`);
+      await press(page, "Enlazar");
+      await warns.waitFor();
+      assert.equal(await said(warns), "Ese proyecto es, o fue, de Librería Papel de Río. Un proyecto no cambia de cliente.");
+      assert.equal(await projectOf(), null);
+      // Somebody changes that client meanwhile: nothing is saved over it, and what was written stays for the next try.
+      const { version: before } = (await api("/api/admin/client-registry")).body.clients.find((one) => one.id === id);
+      assert.equal((await api("/api/admin/client-registry/" + id, "PATCH", { version: before, name: bakery + " y Café" })).status, 200);
+      await address.fill(`${there}${third}/issues/`);
+      await press(page, "Enlazar");
+      await warns.getByText("Alguien ha cambiado ese cliente antes.").waitFor();
+      assert.deepEqual([await projectOf(), await box.getByLabel("Cliente").locator("option:checked").innerText(), await address.inputValue()], [null, bakery + " y Café", `${there}${third}/issues/`]);
+      // Linked, the answer is lost, and it is known all the same.
+      await page.route("**/api/admin/client-registry/*", async (route) => { await route.fetch(); await route.abort(); });
+      await address.fill(`${there.replace("http://", "")}${third.toUpperCase()}/issues/?layout=list`);
+      await press(page, "Enlazar");
+      await page.getByText(bakery + " y Café ya tiene su proyecto de Plane.").waitFor();
+      assert.deepEqual([await projectOf(), await foot.count(), await box.count()], [third, 0, 0]);
+      await name(owner, people[0].email); await connect(people[0].key);
+      await go("/tareas/");
+      await page.getByRole("link", { name: /Carta de desayunos/ }).waitFor();
+      // Whoever does not administer reads what they cannot see, and who solves it.
+      const { body: other } = await api("/api/admin/client-registry", "POST", { name: "Coro de la Ribera" }), now = (await api("/api/admin/permisos")).body.version;
+      assert.equal((await api("/api/admin/permisos", "PUT", { version: now, changes: [grant(member, [id, other.id]), { ...grant(member, [id, other.id]), app: "clientes" }] })).status, 200);
+      await name(member, people[1].email);
+      await enter("empleado");
+      assert.equal((await api(`/api${KEY}me`, "PUT", { key: people[1].key })).status, 200);
+      await go("/tareas/");
+      assert.deepEqual([await said(foot), await foot.getByRole("button").count()], ["Uno de tus clientes no tiene proyecto en Plane, así que aquí no salen sus tareas. Lo enlaza quien administra.", 0]);
     });
 
     open("whoever disconnects reads what is left to do in Plane, and that nothing is seen meanwhile", async ({ page, company, owner, name, connect, go }) => {
@@ -270,7 +280,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await connect("plane_api_owner");
       company.plane.fault = ({ project }) => (project === cafe ? 500 : null);
       await go("/tareas/");
-      assert.match(await said(page.locator(".tar")), /Faltan tareas: no se han podido leer las de Café de la Plazuela\..*3 tareas abiertas/);
+      assert.match(await said(page.locator(".tar")), /3 tareas abiertas.*Faltan tareas: no se han podido leer las de Café de la Plazuela\./);
       assert.equal(await page.getByText("No tienes tareas abiertas").count(), 0);
     });
 
@@ -295,8 +305,11 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     // Where a window has just opened or closed, a second press in the same place does nothing for half a second (twice.js).
     const moment = (page) => page.waitForTimeout(600);
     // The list takes no touch for a quarter of a second after a row has left it (`settling`, work-controls.js).
-    const rowOf = (page, title) => page.locator(".ok-row", { hasText: title }), panel = (page) => page.locator(".ok-panel"), openRow = async (page, title) => { await page.waitForTimeout(300); await rowOf(page, title).locator(".ok-row-main").click(); await panel(page).getByText(title).first().waitFor(); };
-    const finish = async (page) => { await panel(page).getByRole("button", { name: "Terminar", exact: true }).click(); await page.getByRole("dialog").getByRole("button", { name: "Terminar", exact: true }).click(); };
+    const rowOf = (page, title) => page.locator(".ok-row", { hasText: title }), panel = (page) => page.locator(".ok-lead"), openRow = async (page, title) => { await page.waitForTimeout(300); await rowOf(page, title).locator(".ok-row-main").click(); await panel(page).getByRole("heading", { name: title }).first().waitFor(); };
+    /** What was refused comes back to the list with its reason. What leads by then does not change under anybody's hand, so on a computer it may be in either. */
+    const back = (page, title) => page.locator(".ok-lead, .ok-row", { hasText: title });
+    /** It waits six seconds, with «Deshacer». Closing that line sends it at once. */
+    const finish = async (page) => { await panel(page).getByRole("button", { name: "Terminar", exact: true }).click(); await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).waitFor(); await page.locator(".ok-done-close").click(); };
 
     open("a piece is created with its steps, is opened from Tareas, and is copied to another client", async ({ page, company, api, owner, name, connect, go }) => {
       const { version } = (await api("/api/admin/permisos")).body, inPlane = (project) => company.plane.projects[project].tasks.filter(({ created_by }) => created_by === ownerThere).map((one) => [one.name, one.assignees, one.target_date, one.labels]);
@@ -399,7 +412,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     });
 
     open("a step appears in Inicio when the one it waits for is finished inside Plane, with since when and where", async ({ page, company, api, owner, name, connect, go, first }) => {
-      const { version } = (await api("/api/admin/permisos")).body, tasks = company.plane.projects[bookshop].tasks, row = page.locator(".ok-row", { hasText: "Publicar · Cartel" }), item = page.locator(".tar-list li", { hasText: "Publicar · Cartel" });
+      const { version } = (await api("/api/admin/permisos")).body, tasks = company.plane.projects[bookshop].tasks, row = page.locator(".ok-row", { hasText: "Publicar · Cartel" }), item = page.locator(".tar-task", { hasText: "Publicar · Cartel" });
       assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: ["crear", "terminar"].map((action) => ({ kind: "persona", user_id: owner, app: "plane-tasks", action, clients: "*" })) })).status, 200);
       await name(owner, "lucia@example.test");
       await connect("plane_api_owner");
@@ -421,7 +434,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.equal(await wide(page), 0);
       await picture("home");
       await go("/tareas/");
-      assert.match(await said(page.locator(".tar-list li").first()), /^Publicar · Cartel .*Te espera desde el \d+ de \p{L}+(?: de \d{4})? · web/u);
+      assert.match(await said(page.locator(".tar-task").first()), /^Publicar · Cartel .*Te espera desde el \d+ de \p{L}+(?: de \d{4})? · web/u);
       assert.equal(await wide(page), 0);
       await picture("list");
     }, false, [{ steps: ["Diseño gráfico", "Publicar"], waits: { Publicar: ["Diseño gráfico"] } }]);
@@ -431,7 +444,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       task.target_date = "2021-01-07";
       await finishes(tools);
       await go("/tareas/");
-      const list = page.locator(".tar-list li", { hasText: task.name });
+      const list = page.locator(".tar-task", { hasText: task.name });
       await list.waitFor();
       assert.match(await said(list), /Venció el 7 de enero de 2021/);
       await page.getByText(/Ahora no se pueden guardar cambios/).waitFor();
@@ -440,32 +453,37 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         await page.emulateMedia({ colorScheme });
         await page.screenshot({ fullPage: true, path: `${process.env.TASKS_SCREENSHOTS}/read-only-${computer ? "desk" : "phone"}-${colorScheme}.png` });
       }
-      await list.getByRole("link").click();
+      await list.click();
       await page.getByText("Venció el 7 de enero de 2021").waitFor();
       await go("/next/");
       await openRow(page, task.name);
       await finish(page);
-      await panel(page).getByText("No se ha guardado.").waitFor();
+      await back(page, task.name).getByText("No se ha guardado.").first().waitFor();
       assert.ok(company.plane.asked.every(({ method }) => method === "GET"));
       assert.equal(task.state, "En curso");
     // A folder where its record should be: it cannot be opened.
     }, false, [], import.meta.dirname);
 
-    open("a task is finished from Inicio, asking first, and it does not come back", async (tools) => {
+    open("a task is finished from Inicio with time to take it back, and it does not come back", async (tools) => {
       const { page, company, api, go } = tools, title = "Revisar el presupuesto de la estantería", sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;
       await finishes(tools);
       await go("/next/");
       await rowOf(page, title).waitFor();
       assert.equal(await page.locator(".ok-rows").getByRole("button", { name: /Terminar/ }).count(), 0, "a finger that slips on the list finishes nothing");
       await openRow(page, title);
-      await panel(page).getByRole("button", { name: "Terminar", exact: true }).click();
-      const question = page.getByRole("dialog");
-      assert.match(await said(question), /¿Terminar «Revisar el presupuesto de la estantería»\? Queda terminada en Plane para todo el equipo, con tu nombre\. Desde Inicio no se puede deshacer\./);
+      const button = panel(page).getByRole("button", { name: "Terminar", exact: true });
+      assert.equal(await button.getAttribute("title"), "Queda terminada en Plane para todo el equipo, con tu nombre.");
+      await button.click();
+      await page.locator(".ok-done").getByText(title).waitFor();
+      assert.deepEqual([await rowOf(page, title).count(), sent()], [0, 0], "it leaves the list at once, and nothing has been sent");
+      assert.equal(await page.getByText("Terminada").count(), 0, "nobody is told that it is done");
+      await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
+      // On a phone the one that leads is not in the list as well.
+      if (computer) await rowOf(page, title).waitFor();
+      await panel(page).getByRole("heading", { name: title }).first().waitFor();
       assert.equal(await wide(page), 0);
       await moment(page);
-      await question.getByRole("button", { name: "Cancelar" }).click();
-      assert.deepEqual([await question.count(), sent()], [0, 0]);
-      await moment(page);
+      assert.equal(sent(), 0);
       await finish(page);
       await page.locator(".ok-done", { hasText: "Terminada" }).getByText(title).waitFor();
       assert.deepEqual([await rowOf(page, title).count(), sent(), company.plane.projects[bookshop].tasks[0].state], [0, 1, "Hecha"]);
@@ -481,7 +499,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
 
     /** Two quick presses in the middle of a button, as many people do, with so many milliseconds between them. */
     const twice = async (page, button, between) => { const { x, y, width, height } = await button.boundingBox(), at = [x + width / 2, y + height / 2], press = () => (computer ? page.mouse.click(...at) : page.touchscreen.tap(...at)); await press(); if (between) await page.waitForTimeout(between); await press(); };
-    open("two quick presses on «Terminar» open the question and leave it there; two in it finish the task once, and open nothing of what was under it", async (tools) => {
+    open("two quick presses on «Terminar» finish the task once, and do nothing with the one that takes its place", async (tools) => {
       const { page, company, go } = tools, sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length;
       await finishes(tools);
       await go("/next/");
@@ -489,22 +507,22 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         await openRow(page, title);
         await twice(page, panel(page).getByRole("button", { name: "Terminar", exact: true }), between);
         await moment(page);
-        assert.deepEqual([await page.getByRole("dialog").count(), sent()], [1, n - 1], `${between} ms`);
-        await twice(page, page.getByRole("dialog").getByRole("button", { name: "Terminar", exact: true }), between);
+        assert.deepEqual([await rowOf(page, title).count(), sent()], [0, n - 1], `${between} ms`);
+        await page.locator(".ok-done", { hasText: title }).waitFor();
+        await page.locator(".ok-done-close").click();
         await page.locator(".ok-done", { hasText: "Terminada" }).getByText(title).waitFor();
         assert.deepEqual([new URL(page.url()).pathname, sent()], ["/next/", n], `${between} ms`);
       }
-      // One that is not in the same moment is for what is there.
+      // Whoever leaves the page has decided: it is sent then.
       await openRow(page, "Revisar el presupuesto de la estantería");
       await panel(page).getByRole("button", { name: "Terminar", exact: true }).click();
-      await moment(page);
-      await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
-      await moment(page);
-      await panel(page).getByRole("link", { name: "Abrir", exact: true }).click();
-      await page.waitForURL(/\/tareas\//);
+      await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).waitFor();
+      await page.goto("about:blank");
+      for (let i = 0; i < 50 && sent() < 3; i++) await new Promise((done) => setTimeout(done, 100));
+      assert.equal(sent(), 3);
     });
 
-    open("a task that is handed over in Plane while it is open here is only no longer in the list, also after a yes to the question", async (tools) => {
+    open("a task that is handed over in Plane while it is open here is only no longer in the list, also once somebody has said that it is finished", async (tools) => {
       const { page, company, api, go } = tools, tasks = company.plane.projects[bookshop].tasks, sent = () => company.plane.asked.filter(({ method }) => method === "PATCH").length, line = page.locator(".ok-done");
       await finishes(tools);
       await go("/next/");
@@ -516,16 +534,13 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.match(await said(line), /Factura de noviembre/);
       await openRow(page, "Pedir las fotos nuevas");
       await panel(page).getByRole("button", { name: "Terminar", exact: true }).click();
-      const question = page.getByRole("dialog");
-      await question.waitFor();
+      await line.getByRole("button", { name: "Deshacer" }).waitFor();
       await away(tasks[1]);
-      await panel(page).waitFor({ state: "detached" });
       await moment(page);
-      await question.getByRole("button", { name: "Terminar", exact: true }).click();
-      await question.waitFor({ state: "detached" });
+      await page.locator(".ok-done-close").click();
       await line.getByText("Ya no está en tu lista").waitFor();
       assert.match(await said(line), /Pedir las fotos nuevas/);
-      assert.deepEqual([await page.getByText("Esto ya no está pendiente").count(), sent()], [0, 0]);
+      assert.deepEqual([await page.getByText("Esto ya no está pendiente").count(), tasks[1].state], [0, "Por hacer"]);
     });
 
     open("a task that could not be finished says why, and what nobody knows is looked at", async (tools) => {
@@ -542,9 +557,9 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await openRow(page, "Pedir las fotos nuevas");
       company.plane.fault = ({ method }) => (method === "PATCH" ? "lost" : sent() ? 500 : null);
       await finish(page);
-      await panel(page).getByText("No se sabe si se ha guardado.").waitFor({ timeout: 15_000 });
+      await back(page, "Pedir las fotos nuevas").getByText("No se sabe si se ha guardado.").first().waitFor({ timeout: 15_000 });
       company.plane.fault = () => null;
-      await panel(page).getByRole("button", { name: "Comprobar" }).click();
+      await back(page, "Pedir las fotos nuevas").getByRole("button", { name: "Comprobar" }).first().click();
       await page.locator(".ok-done", { hasText: "Ya no está en tu lista" }).waitFor();
       assert.deepEqual([sent(), tasks[1].state], [1, "Hecha"]);
       // The permission goes between seeing it and pressing.
@@ -552,7 +567,8 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       const { version } = (await api("/api/admin/permisos")).body;
       assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ ...grant(owner, null), action: "terminar" }] })).status, 200);
       await finish(page);
-      await panel(page).getByText("Ya no tienes permiso para esto.").waitFor();
+      await back(page, "Revisar el presupuesto de la estantería").getByText("Ya no tienes permiso para esto.").first().waitFor();
+      if (!(await panel(page).getByRole("heading", { name: "Revisar el presupuesto de la estantería" }).count())) await openRow(page, "Revisar el presupuesto de la estantería");
       assert.deepEqual([await panel(page).getByRole("button", { name: "Terminar" }).count(), sent(), tasks[0].state], [0, 1, "En curso"]);
     });
 
@@ -608,7 +624,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await question.getByLabel("Persona").selectOption({ label: "Mateo" });
       await twice(page, question.getByRole("button", { name: "Pasar", exact: true }), 100);
       await page.getByText(`«${title}» es ahora de Mateo.`).waitFor();
-      assert.deepEqual([new URL(page.url()).search, await page.locator(".tar-list", { hasText: title }).count(), sent(), tasks[0].assignees], ["", 0, 2, [memberThere]]);
+      assert.deepEqual([new URL(page.url()).search, await page.locator(".tar-task", { hasText: title }).count(), sent(), tasks[0].assignees], ["", 0, 2, [memberThere]]);
       await go(here);
       await page.getByText("Esa tarea ya no es tuya.").waitFor();
       // One of several people is not handed over from here.

@@ -7,7 +7,7 @@ description: Design or change a screen of OikSys (the portal, a page of an appli
 
 OikSys is where a company works: account managers, designers, shop assistants. They open it twenty times a day, between two other things. They are not programmers.
 
-**The computer comes first** (the owner, 30 December 2026). A screen is drawn at 1440 px, then for a laptop of 1280 and for a wide one, and last for the phone, as the version that fits.
+**The computer comes first** (the owner, 30 December 2026). His own window measures 3440 × 1409 px, in dark. A screen is drawn for it and for 1440 × 900, then for 1280 × 720, and last for a phone of 390.
 
 The screens before this guide passed every test and nobody liked them. **The judge is a person who looks for three seconds.**
 
@@ -41,7 +41,7 @@ Nothing is built here that another program already does (the owner, 30 December 
 
 **5. People have faces.** Who made it, who has it, who is waiting: a photo if there is one, initials for whoever prefers them, in a circle of 32 px or more, beside a sentence: «Nora espera tu respuesta desde ayer».
 
-**6. The answer, not the door.** «Campañas · Abrir» fails when the data says «El cartel es para mañana». Ask of every link: could what is behind it be here, in one line? Then that line is the link.
+**6. The answer, not the door.** «Campañas · Abrir» fails when the data says «Cartel de Reyes, para mañana». Ask of every link: could what is behind it be here, in one line? Then that line is the link.
 
 **7. Different things look different.** Pieces are rows of one height and mixed proportions. One figure is large, with its change in words. A day is a ruler of hours, with now marked. What somebody said is a face, a sentence and a time. A thing with neither picture nor face is its date, as the leaf of a calendar. Neighbouring blocks never share a form.
 
@@ -51,14 +51,15 @@ Nothing is built here that another program already does (the owner, 30 December 
 
 ## 4. How it looks
 
-Size, space and ground make the structure. Lines are the last resort.
+Lines are the last resort.
 
 - **Ground, not boxes.** A column or a band of colour that reaches the edges, not a card. No border round a group, and no box in a box.
-- **The whole width.** On a computer, two or three unequal columns, with the lead in the widest. A wide screen gets larger work, not larger margins. Never rows beside an empty half. On a phone, one column: the lead, what waits, the rest.
+- **The whole width.** On a computer, two or three unequal columns, with the lead in the widest. From 2200 px, what was below goes beside, and all is seen without scrolling: larger work, not larger margins. Never rows beside an empty half.
 - **Uneven space.** 8 or 12 px inside a group, 48 between groups.
 - **What is read is 16 px,** and its second line 14, in `--ok-fg-2`. Small grey text is explaining: delete it.
-- **One strong voice.** The heavy, wide Archivo is for the name of the page and the lead: 40 to 90 px on a computer, up to 44 on a phone. The titles of sections stay under 30. No labels in capitals. JetBrains Mono only in codes.
-- **The blue of the brand, large and once in each screen:** the ground of the lead. The page of a client has the colour of the client in its place. None of it in a list, a form or Administración.
+- **One strong voice.** The heavy, wide Archivo is for the name of the page and the lead: 40 to 110 px on a computer, up to 44 on a phone. The titles of sections stay under 30. No labels in capitals. JetBrains Mono for hours, dates in a column, keys and codes.
+- **It looks like OikSys** (the owner, 30 December 2026: «que se mantenga el estilo original»). The ground of the lead is `--ok-hero`: in light the brand blue, large and once; in dark the night, where every ground is neutral and cyan is only a thin line or a small mark. None in a form or Administración.
+- **The colour of a client stays in its logo and its pieces.** It is never a ground.
 - **Little colour besides.** The links of a row have the colour of the text. Green, amber and red only say how something is, with the word beside. Icons, only where there is no picture, face or figure.
 - **Square corners, and no colour, font or shadow by hand.** They come from the tokens, which a page reads and never defines. Changing them is for the owner.
 
@@ -76,11 +77,11 @@ In Spanish, short, as one colleague would say it to another.
 - Dates as people say them: «mañana», «el jueves». The exact one, in `<time datetime title>`.
 - A figure with what it is compared with. Unknown is «—», never zero.
 - No sentence that explains the title above it, and no word of the inside: module, installation, permission, synchronise.
-- Only what the data says. Never an invented figure, quote or urgency to fill the lead.
+- Only what the data says. Never an invented figure, quote or urgency to fill the lead. A title written by a rule is the name as given and the date: «Cartel de Reyes, para mañana».
 
 ## 7. Look before you deliver
 
-Open it with data that looks real, at 1440 × 900 first, then 1280 × 720, 1920 and 390 px. Look at *the picture*, not the code. Then use it with the keyboard alone.
+Open it with data that looks real in those four windows, the owner's first. Look at *the picture*, not the code. Then use it with the keyboard alone.
 
 1. **Three seconds.** Reduce it to a quarter. Is what you see first the lead of your five lines?
 2. **Without reading.** Blur it. Can you still tell what this company does? All grey bars: the pictures and the forms are missing.
@@ -100,4 +101,4 @@ Correct the worst and take the picture again, **at least once.**
 
 **Keeping it.** Whoever changes how OikSys looks changes this guide in the same pull request. When the owner does not like something, the rule that avoids it comes in here and a weaker one goes out, to stay under 1,650 words.
 
-**Where it comes from.** Ideas, not text, of [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design), Anthropic, Apache-2.0, and [`interface-design`](https://github.com/Dammyjay93/interface-design), Damola Akinleye, MIT. Moves 3, 4 and 8, from Basecamp, ClickUp, Frame.io, Attio and Orca.
+**Where it comes from.** Ideas, not text, of [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design), Anthropic, Apache-2.0, and [`interface-design`](https://github.com/Dammyjay93/interface-design), Damola Akinleye, MIT.

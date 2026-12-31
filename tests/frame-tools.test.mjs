@@ -16,6 +16,14 @@ test("the gallery lists the tools of the answer by title, with their own address
     { title: "Resumen de clientes", text: "Lo de cada cliente", href: "/m/resumen/" }] });
 });
 
+test("the edit link requires a positive flag and always uses the tool's menu path", () => {
+  const entry = tool("lista-diseno", "Lista");
+  assert.equal(galleryOf(answer([{ ...entry, edicion: true }])).tools[0].edit, "/api/herramientas/v1/lista-diseno/edicion");
+  for (const allowed of [false, null, "/api/admin/handed-in"]) {
+    assert.equal(galleryOf(answer([{ ...entry, edicion: allowed }])).tools[0].edit, undefined);
+  }
+});
+
 test("a tool without a title or with an address that is not a tool's is left out, as in the menu", () => {
   const odd = [{ ...tool("fuera", "Fuera"), ruta: "https://example.test/m/fuera/" }, { ...tool("otra", "Otra"), ruta: "/anuncios/" },
     { ...tool("sin", "  ") }, { ...tool("arriba", "Arriba"), ruta: "/m/../auth/" }, null, tool("vale", "Vale")];

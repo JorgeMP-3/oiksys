@@ -3,10 +3,10 @@
 import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { cleanJpeg } from "./jpeg.mjs";
-import { Refused } from "./pieces.mjs";
+import { Refused, plain } from "./pieces.mjs";
 
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
-const files = new Map([["/campanas/", "page.html"], ...["page.js", "page.css", "picture.js", "es.mjs", "frame-link.js"].map((name) => ["/campanas/" + name, name])]
+const files = new Map([["/campanas/", "page.html"], ...["page.js", "gallery.js", "large.js", "page.css", "picture.js", "es.mjs", "frame-link.js"].map((name) => ["/campanas/" + name, name])]
   .map(([path, name]) => [path, { type: TYPES[name.split(".").at(-1)], body: readFileSync(new URL(name, import.meta.url)) }]));
 // `blob:` is what this person has just chosen, and the pictures that this page has already asked for. Only its own script can make one.
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -27,6 +27,8 @@ const EACH = 3;
 const FREE = 3 * 1024 ** 3;
 
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
+// The only thing that the agent of a person asks here (docs/contracts/oiksys-agent-search-v1.md).
+const SEARCH = "campaigns.search@1", UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /**
  * What answers each request.
@@ -45,21 +47,28 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     if (!response.ok) throw Error();
     return response.json();
   }
-  async function whoAsks(token = "") {
+  function verified(token = "", type) {
     const [header, claims, signature, ...rest] = token.split(".");
     if (!signature || rest.length) throw new Refused(401, "authentication_required");
     let head, pass;
     try { head = part(header); pass = part(claims); } catch { throw new Refused(401, "authentication_required"); }
     const { alg, kid, typ } = head, now = Math.floor(Date.now() / 1000);
-    if (alg !== "RS256" || kid !== jwk.kid || typ !== "oiksys.identity.v1+jwt" || !verify("RSA-SHA256", Buffer.from(header + "." + claims), key, Buffer.from(signature, "base64url"))
+    if (alg !== "RS256" || kid !== jwk.kid || typ !== type || !verify("RSA-SHA256", Buffer.from(header + "." + claims), key, Buffer.from(signature, "base64url"))
       || pass.aud !== app || pass.iss !== issuer || pass.iat !== pass.nbf || pass.nbf > now || pass.exp - pass.iat > 15) throw new Refused(401, "authentication_required");
     // The portal gives the same one for some seconds, and it may arrive with three left (REUSE_MARGIN, src/identity/routes.mjs).
     if (now >= pass.exp) throw new Refused(401, "expired");
-    // With `canal` it is a tool or a program with a key of the person, and not the person looking at the picture.
-    if (pass.member_type !== "team" || ["canal", "herramienta", "intento"].some((name) => pass[name] !== undefined)) throw new Refused(403, "forbidden");
+    return pass;
+  }
+  async function whoAsks(token, req) {
+    const pass = verified(token, "oiksys.identity.v1+jwt");
+    // With `canal` it is a tool, a program with a key of the person or their agent, and not the person looking at the picture. Their agent only searches.
+    const agent = pass.canal === "agent" && pass.operation === SEARCH && UUID.test(pass.connection_id) && req.method === "GET" && req.url.split("?")[0] === "/api/campanas/v1/buscar";
+    if (pass.member_type !== "team" || ["herramienta", "intento", "approval", "approved_part", ...(agent ? [] : ["canal"])].some((name) => pass[name] !== undefined)) throw new Refused(403, "forbidden");
     // The clients are the ones of now: the pass may have been made some seconds before the last one was registered.
     const [me, { clientes }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }), clientsFor(pass.sub, "leer")]);
     if (me.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
+    // To an agent, only the clients for which the portal has let it ask.
+    if (agent) return { person: pass.sub, reads: new Set(me.clientes.map(({ id }) => id).filter((id) => clientes.includes(id))), waiting: null };
     const reads = new Set(clientes);
     return { person: pass.sub, reads, waiting: reads.size ? null : await waitsFor(pass.sub) };
   }
@@ -78,6 +87,16 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
   async function drawn(person) {
     const [edit, approve] = (await Promise.all(["editar", "aprobar"].map((action) => clientsFor(person, action)))).map(({ clientes }) => new Set(clientes));
     return { edit, approve };
+  }
+  /**
+   * Where nobody else can approve, and whoever uploads does not. `nobody`: in none of the clients where this person uploads. `alone`: which ones, only of
+   * those where a version of theirs waits (`mine`). In a company of two, the rest would say what the other one may do. If it is not known, nothing is said.
+   */
+  async function aloneIn(person, uploads, mine) {
+    if (!uploads.length) return { nobody: false, alone: [] };
+    const { otros } = await portal("permisos/v1/clientes?" + new URLSearchParams([["persona", person], ["app", app], ["accion", "aprobar"], ["con", "otros"]])).catch(() => ({}));
+    const without = Array.isArray(otros) ? uploads.filter((id) => !otros.includes(id)) : [];
+    return { nobody: without.length === uploads.length, alone: without.filter((id) => mine.has(id)) };
   }
   /** Asked just before writing, and seeing it too: what arrived may have taken a minute, and the permission may have gone meanwhile. */
   async function must(person, action, client) {
@@ -117,42 +136,64 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
       return [201, pieces.keep({ id: ask.get("id"), client, small: cleanJpeg(both.subarray(0, small), MOST.small), picture: cleanJpeg(both.subarray(small), MOST.picture) }, person)];
     } finally { arriving.splice(arriving.indexOf(person), 1); }
   }
+  /** What is looked for: each word with the clients that are called so, which only the portal knows (docs/contracts/oiksys-work-v1.md, «What an application finds»). */
+  function wordsOf(ask) {
+    const words = ask.getAll("word").map((one) => { const [word, ...clients] = one.split(" "); return { word: plain(word), clients: new Set(clients) }; });
+    if (!words.length || words.length > 50 || words.some(({ word, clients }) => !word || word.length > 100 || clients.size > 100)) throw new Refused(422, "invalid_request");
+    return words;
+  }
   async function read(path, ask, { person, reads, waiting }) {
     /** What is not of their clients does not exist, whether it does or not. */
     const theirs = (client) => { if (!client || !reads.has(client)) throw new Refused(404, "not_found"); return client; };
     if (path === "cliente") return pieces.record(theirs(ask.get("client")));
-    if (path === "imagen" || path === "miniatura") { theirs(pieces.clientOf(ask.get("v"))); return pieces[path === "imagen" ? "picture" : "small"](ask.get("v")); }
+    if (path === "imagen" || path === "miniatura") {
+      const picture = ask.get("v");
+      theirs(pieces.clientOf(picture));
+      // Neither of them says that the person has opened it: Inicio draws both by itself.
+      return path === "miniatura" ? pieces.small(picture) : pieces.picture(picture);
+    }
     if (path === "miniaturas") {
       const asked = [...new Set((ask.get("v") ?? "").split(","))];
       if (asked.length > 60) throw new Refused(422, "invalid_request");
       return Object.fromEntries(asked.filter((id) => reads.has(pieces.clientOf(id))).map((id) => [id, Buffer.from(pieces.small(id)).toString("base64")]));
     }
-    const piece = path === "pieza" ? pieces.find(ask.get("item")) : null;
+    const words = path === "buscar" ? wordsOf(ask) : null, piece = path === "pieza" ? pieces.find(ask.get("item")) : null;
     if (path === "pieza") theirs(piece?.client);
     // Whoever may upload or decide and not see is not offered that client: it would be refused.
     const can = await drawn(person);
-    if (path === "pieza") return pieces.detail(piece.id, person, can);
+    if (path === "pieza") {
+      const detail = pieces.detail(piece.id, person, can);
+      pieces.opened(detail.picture, person);
+      return detail;
+    }
     if (path === "inicio") return pieces.home({ reads, can, person });
-    return { ...pieces.list({ reads, can, person, client: ask.get("client"), approved: Number(ask.get("aprobadas") ?? 30) }), uploads: [...can.edit].filter((id) => reads.has(id)), waiting };
+    if (words) return pieces.found({ reads, can, person, words });
+    const uploads = [...can.edit].filter((id) => reads.has(id));
+    return { ...pieces.list({ reads, can, person, client: ask.get("client"), approved: Number(ask.get("aprobadas") ?? 30) }), uploads, ...await aloneIn(person, uploads, pieces.waitingFrom(person)), waiting };
   }
   async function write(path, req, { person, reads }) {
-    const body = await bodyOf(req), client = path === "pieza" ? body.client : pieces.find(body.id)?.client;
+    const body = await bodyOf(req), client = path === "pieza" ? body.client : pieces.clientOfPiece(body.id);
     if (!reads.has(client)) throw new Refused(404, "not_found");
     await must(person, ["decision", "inicio"].includes(path) ? "aprobar" : "editar", client);
     // The same decision, from Inicio (docs/contracts/oiksys-work-v1.md, «Answering a row of an application»): `revision` is the version that they saw.
     if (path === "inicio") { pieces.decide({ id: body.id, n: body.revision, key: body.key, decision: body.answer, text: body.words }, person); return [200, { done: true }]; }
+    if (path === "retirada") return [200, pieces.withdraw(body, person)];
     return path === "pieza" ? [201, pieces.make(body, person)] : path === "version" ? [201, pieces.add(body, person)] : [200, pieces.decide(body, person)];
   }
-  const READS = new Set(["lista", "pieza", "imagen", "miniatura", "miniaturas", "inicio", "cliente"]), WRITES = new Set(["subida", "pieza", "version", "decision", "inicio"]);
+  const READS = new Set(["lista", "pieza", "imagen", "miniatura", "miniaturas", "inicio", "cliente", "buscar"]), WRITES = new Set(["subida", "pieza", "version", "decision", "inicio", "retirada"]);
 
   return async (req, res) => {
     const json = (status, body, headers = {}) => res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
     const began = Date.now(), url = new URL(req.url, "http://application"), file = files.get(url.pathname);
     try {
       if (req.url === "/api/campanas/salud" && req.method === "GET") return json(200, { ok: true });
+      if (req.url === "/internal/work-notices" && req.method === "GET") {
+        const pass = verified(req.headers["x-oiksys-identity"], "oiksys.work-notices.v1+jwt");
+        return json(200, pieces.waiting(pass.history === true), { "cache-control": "no-store" });
+      }
       // Whoever opens the page without permission gets a page (docs/contracts/oiksys-work-v1.md).
       const opens = url.pathname === "/campanas/" && ["GET", "HEAD"].includes(req.method);
-      const who = await whoAsks(req.headers["x-oiksys-identity"]).catch((error) => { if (opens && error.status === 403) return null; throw error; });
+      const who = await whoAsks(req.headers["x-oiksys-identity"], req).catch((error) => { if (opens && error.status === 403) return null; throw error; });
       if (!who) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/` }).end();
       if (!url.pathname.startsWith("/api/")) {
         if (!file) return json(404, { error: { code: "not_found" } });

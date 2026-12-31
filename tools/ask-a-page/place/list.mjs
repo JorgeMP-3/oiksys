@@ -5,8 +5,8 @@ import path from "node:path";
 import { folderOf, pagesShown, stateOf } from "./paths.mjs";
 import es from "./es.mjs";
 
-export const FONTS = `@font-face { font-family: "OK Archivo"; src: url("/_place/archivo-latin-standard-5.3.0.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
-@font-face { font-family: "OK Mono"; src: url("/_place/jetbrains-mono-latin-wght-5.3.0.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+export const FONTS = `@font-face { font-family: "OK Archivo"; src: url("/_frame/v1/fonts/archivo-latin-standard-5.3.0.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+@font-face { font-family: "OK Mono"; src: url("/_frame/v1/fonts/jetbrains-mono-latin-wght-5.3.0.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 `;
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

@@ -16,17 +16,19 @@ export default catalogue({
   // The rows of Inicio. The title is the question.
   row: { prepared: "Pregunta sin enviar", toSend: "La preparó tu agente", question: "Pregunta", answered: "Respuesta", asks: (who) => `Pregunta ${who}`, waits: "Hay una respuesta sin aprobar", answers: (who) => `Contesta ${who}` },
   asked: (who, when, program) => `${who}${program ? `, con su agente (${program})` : ""}, ${when}`, by: "Pregunta",
-  down: "No se ha podido leer la pregunta.", gone: "Esto ya no está pendiente.",
+  down: "No se ha podido leer la pregunta.", gone: "Esto ya no está en tu lista.",
   // What is already written, before answering.
   known: { name: "Ya está escrito", none: phrase`De este cliente no hay nada escrito todavía.`, answers: "Esto ya lo contesta", only: "Si nada de esto lo contesta, lo escribirá otra persona." },
   write: "Escribir la respuesta", resume: "Seguir escribiendo",
   form: {
-    title: (who) => `Contestar a ${who}`, name: "Título", text: "Respuesta", example: "Por ejemplo: a 30 días, por transferencia.", look: "Ver cómo queda", looking: "Guardando…",
+    title: (who) => `Contestar a ${who}`, yours: "Lo que has escrito", name: "Título", text: "Respuesta", example: "Por ejemplo: a 30 días, por transferencia.", look: "Ver cómo queda", looking: "Guardando…",
     about: "Todavía no lo lee nadie: antes se aprueba.", keeps: "Si cierras, se queda a medias en esta pestaña. No escribas contraseñas.",
   },
   // What is approved, word by word.
   kept: {
     name: "Esto es lo que se guardará", wrote: (who, when, program) => `Lo escribió ${program ? `el agente de ${who} (${program})` : who}, ${when}.`, yours: (when, program) => (program ? `Lo escribió tu agente (${program}), ${when}.` : `Lo escribiste tú, ${when}.`),
+    // The note that the answer comes from, when whoever wrote it said which.
+    from: "Sale de", sure: (who, when) => `Lo confirmó ${who}, ${when}.`, yourself: (when) => `Lo confirmaste tú, ${when}.`, unsure: "Nadie ha confirmado este texto.", moved: "Ha cambiado desde que se escribió esta respuesta. Léelo antes de aprobar.",
     where: (client, n) => `Quedará en «Lo que sabemos» de ${client}, confirmado con tu nombre. Hoy lo pueden leer ${people(n)}.`,
     place: "¿Dónde va?", another: "Como un texto más", instead: (title) => `En lugar de «${title}»`, now: "Ahora dice:",
     stuck: phrase`Esta respuesta no se puede aprobar: quien la escribió ya no puede escribir de este cliente, y tú tampoco. Descártala.`,
@@ -39,6 +41,7 @@ export default catalogue({
     invalid: "Ese texto no se puede guardar: tiene algún carácter que no se ve. Escríbelo sin copiar y pegar.",
     unknown: "No ha llegado la respuesta y no se sabe si se ha guardado. Lo que has escrito sigue aquí. Pulsa otra vez: no saldrá repetido.", down: "No se ha guardado. Lo que has escrito sigue aquí.",
     denied: "Ya no tienes permiso para contestar esto. Lo que has escrito sigue aquí: cópialo antes de cerrar.", gone: "Esta pregunta ya no está pendiente. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
+    away: "Esta pregunta ya no está, o ya no la ves. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
     draft: (who) => `Mientras escribías, ${who} ha escrito otra respuesta. Lo tuyo sigue aquí. Si sigues, queda en su lugar.`, own: "Lo que enviaste antes sí se guardó. Si sigues, queda esto en su lugar.",
     dropped: "Mientras escribías se ha descartado la respuesta que cambiabas. Lo que has escrito sigue aquí.", unread: "No se ha podido comprobar si la pregunta sigue pendiente. Lo que has escrito sigue aquí.",
   },
@@ -73,12 +76,14 @@ export default catalogue({
     problems: {
       unknown: "No ha llegado la respuesta y no se sabe si se ha enviado. Lo que has escrito sigue aquí. Pulsa «Enviar» otra vez: no saldrá repetida.",
       gone: "Esta pregunta ya se envió o se descartó. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
+      away: "Esta pregunta ya no está, o ya no la ves. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
     },
   },
-  // Nobody else can answer: the owner reads how it is solved, and the others, whom to ask.
+  // Nobody else can answer. How it is solved is one press away: the owner reads what to do, and the others, whom to ask.
   alone: {
-    own: phrase`Ahora no puedes preguntar: nadie más puede contestar sobre este cliente. Da permiso a otra persona del equipo para ver este cliente y para leer, escribir y confirmar «Lo que sabemos». Si aún no está, invítala antes.`,
-    other: phrase`Ahora no puedes preguntar: nadie más puede contestar sobre este cliente. Pide a {who} que otra persona del equipo pueda contestar.`, open: "Abrir Administración",
+    name: "Ahora no puedes preguntar a nadie",
+    own: phrase`Nadie más puede contestar sobre este cliente. Da permiso a otra persona del equipo para ver este cliente y para leer, escribir y confirmar «Lo que sabemos». Si aún no está, invítala antes.`,
+    other: phrase`Nadie más puede contestar sobre este cliente. Pide a {who} que otra persona del equipo pueda contestar.`, open: "Abrir Administración",
   },
   // One's own questions, in the page of the client.
   own: {

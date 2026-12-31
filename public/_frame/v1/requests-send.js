@@ -3,7 +3,7 @@
 //
 // While it waits it never changes, so what they have in front is what there is. Sending it is asking it by hand with its
 // identifier: the words that go are the ones that this page sends, and the same thing sent twice is sent once.
-import { SCHEMA, addressOf, halfOf, heard, lacksOf, problemOf, readAreasOf, unread, yes } from "./requests.js";
+import { SCHEMA, addressOf, halfOf, heard, lacksOf, lineOf, problemOf, readAreasOf, unread, yes } from "./requests.js";
 import { clean, visible } from "./typed.js";
 
 /**
@@ -11,7 +11,7 @@ import { clean, visible } from "./typed.js";
  * @param {(url: string) => Promise<any>} o.read  rejects with `status`
  * @param {(url: string, body: object, method: string) => Promise<{ status: number, body: any }>} o.send  rejects when no answer came
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} o.drafts
- * @param {(id: string, what: "sent" | "thrown" | "already") => unknown} o.finished  it leaves the list, because of what they have just done. `already`: it had been sent, and was not thrown away
+ * @param {(id: string, what: "sent" | "thrown" | "already", title?: string) => unknown} o.finished  it leaves the list, because of what they have just done. `title`: what was sent, that may not be what the list said. `already`: it had been sent, and was not thrown away
  * @param {(id: string) => unknown} o.left  it does not wait for them any more: the list is read again
  */
 export function createSending({ read, send, drafts, finished, left }) {
@@ -19,6 +19,13 @@ export function createSending({ read, send, drafts, finished, left }) {
   let now = null, turn = 0;
   const amend = (change) => { now = { ...now, ...change }; tell(); }, inForm = (change) => amend({ form: { ...now.form, ...change } });
   const isOpen = (id) => now?.id === id;
+  /** It is out of their reach: of what was read nothing stays, and of the form, only their words if they had changed them. */
+  function away(id) {
+    const { form, request } = now, writes = form && form.question.trim() && (!request || form.question !== visible(request.question));
+    turn++;
+    amend({ kind: "gone", request: null, busy: null, problem: null, form: writes ? { ...form, area: null, areas: { kind: "away", list: [] }, busy: false, problem: { kind: "away" } } : null });
+    return left(id);
+  }
   /** It was sent or thrown away in another place. What is half written stays until they close it. */
   function gone(id) {
     if (now.form) return inForm({ busy: false, problem: { kind: "gone" } });
@@ -33,10 +40,12 @@ export function createSending({ read, send, drafts, finished, left }) {
       const body = await read(addressOf(id)), request = body?.schema_version === SCHEMA && body.request?.id ? body.request : unread();
       if (late()) return;
       if (request.state !== "prepared") return gone(id);
-      amend({ kind: "ready", request: request.to_send ? request : unread() });
+      const again = now.kind === "gone" && now.form;
+      amend({ kind: "ready", request: request.to_send ? request : unread(), ...(again && { form: { ...now.form, area: request.area.id, problem: null } }) });
+      if (again) return areas();
     } catch (error) {
       if (late()) return;
-      if ([403, 404].includes(error?.status)) return gone(id);
+      if ([403, 404].includes(error?.status)) return away(id);
       if (!now.form && (!now.request || sure)) amend({ kind: "down", request: null });
     }
   }
@@ -52,7 +61,7 @@ export function createSending({ read, send, drafts, finished, left }) {
     if (!yes(answer)) return problemOf(answer);
     drafts.set(key(id), null);
     if (isOpen(id)) amend({ busy: null, form: null });
-    finished(id, "sent");
+    finished(id, "sent", lineOf(question));
     return null;
   }
   /** As it is. What was half changed is not what they have in front, and does not go. */
@@ -79,7 +88,7 @@ export function createSending({ read, send, drafts, finished, left }) {
   }
 
   // ── Changing it before it goes ──
-  const keep = () => { const { question, area } = now.form, { request } = now; drafts.set(key(now.id), question === visible(request.question) && area === request.area.id ? null : JSON.stringify({ question, area: area ?? "" })); };
+  const keep = () => { const { question, area } = now.form, { request } = now; drafts.set(key(now.id), request && question === visible(request.question) && area === request.area.id ? null : JSON.stringify({ question, area: area ?? "" })); };
   function change() {
     if (!now?.request || now.busy) return;
     const { question, area } = half(now.id) ?? { question: visible(now.request.question), area: now.request.area.id };
@@ -96,7 +105,7 @@ export function createSending({ read, send, drafts, finished, left }) {
   }
   function type(changed) {
     if (!now?.form || now.form.busy) return;
-    const { problem } = now.form, said = problem && !["unknown", "denied", "gone"].includes(problem.kind);
+    const { problem } = now.form, said = problem && !["unknown", "denied", "gone", "away"].includes(problem.kind);
     now = { ...now, form: { ...now.form, ...changed, ...(said ? { problem: null } : {}) } };
     keep();
     if (said || "area" in changed) tell();
@@ -105,16 +114,19 @@ export function createSending({ read, send, drafts, finished, left }) {
     if (!now?.form || now.form.busy) return;
     const { id, form: { problem } } = now;
     amend({ form: null });
+    if (problem?.kind === "away") return left(id);
     if (["gone", "denied"].includes(problem?.kind)) { drafts.set(key(id), null); amend({ kind: "gone", request: null }); left(id); }
   }
   async function submit() {
-    if (!now?.form || now.form.busy) return;
+    if (!now?.form || !now.request || now.form.busy) return;
     const { id, request, form } = now, question = clean(form.question), lacks = lacksOf(question, form.area);
     if (lacks) return inForm({ problem: lacks });
     inForm({ busy: true, problem: null });
     const kind = await put(id, request, question, form.area);
     if (!kind || !isOpen(id) || !now.form) return;
     inForm({ busy: false, problem: { kind: kind === "different" ? "gone" : kind } });
+    // Whether it is that they do not see that client any more, only the question says.
+    if (["gone", "denied"].includes(kind)) return look();
     if (kind === "area") { inForm({ area: null }); return areas(); }
   }
 

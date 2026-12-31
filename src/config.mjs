@@ -90,6 +90,17 @@ export function loadToolsConfig(env = process.env) {
   return { dir, ...(env.OIKSYS_BFF_HERRAMIENTAS_B2 === "1" ? { b2: true } : {}),
     ...(env.OIKSYS_BFF_ACCIONES_EQUIPO === "1" ? { actions: true } : {}) };
 }
+// Whoever runs the server turned the tools of the team off (`oiksys tools-off`): with the published pages open or closed, and
+// the applications of GitHub that the installer knows of, `organisation/name`. Not turned off, null. One that could not be
+// read makes the whole list null, which is not «none».
+const LEFT = /^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([a-z0-9][a-z0-9-]{0,99})$/;
+export function loadToolsOff(env = process.env) {
+  const state = env.OIKSYS_TOOLS_OFF;
+  if (state === undefined || state === "") return null;
+  if (!["kept", "closed"].includes(state)) throw new Error("Invalid OIKSYS_TOOLS_OFF");
+  const found = (env.OIKSYS_TOOLS_LEFT ?? "?").split(" ").filter(Boolean).map((one) => LEFT.exec(one));
+  return { state, left: found.every(Boolean) ? found.map(([, organisation, application]) => ({ organisation, application })) : null };
+}
 // The password arrives in a private file; the rest, from the environment with the values of oiksys-db.
 export async function loadDatabaseConfig(env = process.env) {
   env = currentSettings(env);
@@ -205,6 +216,7 @@ export async function loadConfig(env = process.env) {
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_ALTAS_RESEND)) throw new Error("Invalid OIKSYS_BFF_ALTAS_RESEND");
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_IAM_INVITER)) throw new Error("Invalid OIKSYS_BFF_IAM_INVITER");
   if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_IAM_COMPANY)) throw new Error("Invalid OIKSYS_BFF_IAM_COMPANY");
+  if (![undefined, "0", "1"].includes(env.OIKSYS_BFF_IAM_NOTICES)) throw new Error("Invalid OIKSYS_BFF_IAM_NOTICES");
   const adoptedResend = env.OIKSYS_BFF_ALTAS_RESEND === "1";
   if (![undefined, '0', 'sombra', '1'].includes(env.OIKSYS_BFF_MIEMBRO_LOCAL)) throw new Error('Invalid OIKSYS_BFF_MIEMBRO_LOCAL');
   if (![undefined, "0", "sombra", "1"].includes(env.OIKSYS_BFF_CLIENTES_PANEL)) throw new Error("Invalid OIKSYS_BFF_CLIENTES_PANEL");
@@ -258,7 +270,8 @@ export async function loadConfig(env = process.env) {
     if ([...loaded, ...otherFiles].some(other => other.identity === file.identity))
       throw new Error("Each private file must be a different file");
     accountsGateway = new AccountsGateway({ token: file.data.toString("utf8").trim(), origin: env.OIKSYS_BFF_IAM_ORIGIN,
-      namesInviter: env.OIKSYS_BFF_IAM_INVITER === "1", namesCompany: env.OIKSYS_BFF_IAM_COMPANY === "1" });
+      namesInviter: env.OIKSYS_BFF_IAM_INVITER === "1", namesCompany: env.OIKSYS_BFF_IAM_COMPANY === "1",
+      notices: env.OIKSYS_BFF_IAM_NOTICES === "1" });
   }
   const { clientRegistry, permissions } = await serviceConfig(env, identity, loaded.map(file => file.identity));
   const planeLink = await loadPlaneLinkConfig(env, { oidc, workspace }, loaded.map(file => file.identity));
@@ -273,10 +286,10 @@ export async function loadConfig(env = process.env) {
   const events = await loadEventsConfig(env, identity, loaded.map(file => file.identity));
   if (![undefined, "", "0", "1"].includes(env.OIKSYS_BFF_EVENTOS_SALIDA)) throw new Error("Invalid OIKSYS_BFF_EVENTOS_SALIDA");
   const eventsOutbox = env.OIKSYS_BFF_EVENTOS_SALIDA === "1" ? { hash: /^[0-9a-f]{64}$/.test(env.OIKSYS_BFF_EVENTOS_SALIDA_SHA256 ?? "") ? env.OIKSYS_BFF_EVENTOS_SALIDA_SHA256 : null } : null;
-  const tools = loadToolsConfig(env);
+  const tools = loadToolsConfig(env), toolsOff = loadToolsOff(env);
   if (![undefined, '0', '1'].includes(env.OIKSYS_BFF_TOKEN_PERSONAL)) throw new Error('Invalid OIKSYS_BFF_TOKEN_PERSONAL');
   const personalTokens = env.OIKSYS_BFF_TOKEN_PERSONAL === '1';
-  return { agents, personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, adoptedResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, accountsGateway, permissions, clientRegistry, clientsPanel, planeLink, planeAutolink, events, eventsOutbox, capabilities, search, views, tools, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.OIKSYS_WEBS_DIR ?? "/srv/nexo/webs", key, secret, ownerIds, host, port, workspace,
+  return { agents, toolsOff, personalTokens, personCacheTtl, homeTiming, whatsappBinding, delegationProxyKey, adoptedResend, membershipMode: SERVICES.plane ? env.OIKSYS_BFF_MIEMBRO_LOCAL ?? '0' : '1', identity, oidc, accountsGateway, permissions, clientRegistry, clientsPanel, planeLink, planeAutolink, events, eventsOutbox, capabilities, search, views, tools, mcpConnect, mcpPerson, mcpConsentBinding, websDir: env.OIKSYS_WEBS_DIR ?? "/srv/nexo/webs", key, secret, ownerIds, host, port, workspace,
     database: await loadDatabaseConfig(env), slot: env.OIKSYS_SLOT ?? null, version: env.OIKSYS_VERSION ?? null,
     dist: builtPortal(env.OIKSYS_DIST_DIR),
     matrix: MATRIX };

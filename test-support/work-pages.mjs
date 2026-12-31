@@ -22,7 +22,7 @@ export async function account(address, role) {
   csrf = session.csrf_token;
   async function checkLinks({ html, data }) {
     const addresses = new Set(data.catalogue.flatMap(group => group.items.map(item => item.href)));
-    for (const [nav] of html.matchAll(/<nav class="ok-menu[^"]*"[^>]*>.*?<\/nav>/gs)) {
+    for (const [nav] of html.matchAll(/<nav class="ok-topnav"[^>]*>.*?<\/nav>/gs)) {
       for (const [, href] of nav.matchAll(/href="([^"]+)"/g)) addresses.add(href);
     }
     assert.ok(addresses.has("/next/todo/"));
@@ -35,7 +35,7 @@ export async function account(address, role) {
       if (!target.pathname.startsWith("/next/")) continue;
       assert.equal(response.headers.get("cache-control"), "private, no-store");
       assert.ok(body.includes('id="ok-data">') && body.includes(session.user.id), role + " " + href);
-      assert.doesNotMatch(body, /<!--ok:menu-->/);
+      assert.doesNotMatch(body, /<!--ok:pages-->/);
     }
   }
   return { request, json, session, checkLinks, page: async () => {
@@ -51,5 +51,5 @@ export async function checkGuest(person) {
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /data-ok-guest|data-local-greeting/);
-  assert.doesNotMatch(html, /id="ok-data"|class="ok-menu/);
+  assert.doesNotMatch(html, /id="ok-data"|class="ok-topnav/);
 }

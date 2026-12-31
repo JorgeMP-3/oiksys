@@ -1,6 +1,6 @@
 # Install one company's OikSys
 
-Use a dedicated **Linux x86-64** server with root access, Docker Engine, Compose v2 with `--wait`, BuildKit, Git, GNU tar, `sync -f` (coreutils) and Python 3.10 or later. Allow 4 GB of RAM and 10 GB of free space to start, plus room for data and backups. On Ubuntu with Docker already installed, the extra packages are `docker-compose-v2 docker-buildx git python3`. Run the commands below from the repository root.
+Use a dedicated **Linux x86-64** server with root access, Docker Engine, Compose v2 with `--wait`, BuildKit, Git, GNU tar, `sync -f` (coreutils) and Python 3.10 or later. Allow 4 GB of RAM and 10 GB of free space to start, plus room for data and backups. Reserve that RAM even while the server is idle. If the host moves the sign-in processes to swap, the first person back waits for disk reads. On Ubuntu with Docker already installed, the extra packages are `docker-compose-v2 docker-buildx git python3`. Run the commands below from the repository root.
 
 ## Install
 
@@ -185,7 +185,7 @@ Replace the placeholder with the administrator's ID. Keep the link private. The 
 **Use invented data only.** The server builds each new version from its source and compares the entire page.
 The code itself can still do harm. Only light tools that read can be published. Actions and tools with a server stay off.
 
-The setting is off on every installation. It adds no service, key or network until the operator enables it, once:
+The setting is off on every installation. It adds no service, key or network until the operator enables it. [It can be turned off again](#turn-them-off-and-on-again):
 
 ```sh
 sudo deploy/server/oiksys tools
@@ -246,6 +246,39 @@ Protect the archive as carefully as the live keys. Restoring an old copy can res
 Replace it with the command above, or connect GitHub again. A release from before that page does not know what an owner
 connected or disconnected: after going back to one, it reads with the token of the server if there is one, and with nothing if not. Updates and rollback retain the installation folder. With tools enabled, a
 release without support is refused before shutdown. See the [contract](contracts/oiksys-handed-in-v1.md).
+
+### Turn them off, and on again
+
+One order stops what comes in. It asks you to choose what happens with the pages that are already published:
+
+```sh
+sudo deploy/server/oiksys tools-off --keep-pages
+sudo deploy/server/oiksys tools-off --close-pages
+```
+
+| | What the team makes | The published pages |
+|---|---|---|
+| `--keep-pages` | Nothing new arrives, and nobody can try, publish, return or withdraw | The same people open them. Take one away in **Administración → Puestos** |
+| `--close-pages` | The same | Nobody opens them, by the menu or by their address |
+
+- **Nothing is deleted.** The pages, what was waiting, the permissions and the key stay on the server and in its copies. You can go from one choice to the other with the same order.
+- **It takes some seconds,** in which the portal does not answer. If it is cut, `sudo deploy/server/oiksys start` finishes what was ordered.
+- **It stays off** after a restart, an update, a rollback and a restored copy. A copy made *before* you turned them off, or closed the pages, brings them back as they were that day.
+  The restore says so before the portal opens. To have them closed from the first moment, ask for it in the same order: `restore COPY --close-pages`.
+- **After a rollback to a release from before this order,** they are off and the published pages are closed too, whatever you chose. They open again with the next update.
+- **`sudo deploy/server/oiksys status`** says whether they are on or off. Whoever administers reads it in **Administración → Ajustes**.
+- **There can be another folder of tools,** if a release from before this order turned them on again. `status` names each one, and the application or the
+  token that it left in GitHub. Nothing deletes it: keep it until you know that nothing in it is needed.
+
+`sudo deploy/server/oiksys tools` turns them on again, with the pages, the deliveries, the permissions and the connection
+that there were. With the name of the organisation it also asks for a new token. What the team handed in meanwhile arrives then.
+
+**GitHub does not know that they are off.** The application or the token that you gave goes on being able to read the
+organisation until somebody takes it away there. The order says which ones it knows of and where an owner of the
+organisation [deletes the application](https://docs.github.com/en/apps/maintaining-github-apps/deleting-a-github-app) or
+[revokes the token](https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/reviewing-and-revoking-personal-access-tokens-in-your-organization).
+Do it only if you are not going to turn them on again: afterwards GitHub has to be connected from the beginning. Whoever makes
+tools can still hand them in, and they stay in GitHub.
 
 ### Rehearse tools on a disposable host
 
@@ -322,7 +355,7 @@ applications. Portal updates and rollbacks change the portal release
 and Node runtime, retaining application code and data. Before closing the portal, both commands ask the destination
 release to read the installed applications. If it cannot read one, the installer names it and leaves the current
 release running. Use a compatible release. For example, a release without agent reads cannot load Citas 1.2.0
-or Tareas 1.4.2 with their read declarations. Keep backups private, including those from before a removal.
+or Tareas 1.4.2 with their read declarations, nor one without the search of the agents Citas 1.6.0 or Campañas 1.6.0. Keep backups private, including those from before a removal.
 
 **Disk space is shared with PostgreSQL.** There is no automatic quota on `/data`. An application can fill the
 filesystem and interrupt the whole installation. Monitor free space and retention before enabling writes.
@@ -367,7 +400,7 @@ Appointments of more than 730 days ago are deleted. To take the application away
 **What Citas does not do**, to know it before a company counts on it:
 
 - **It does not say that two appointments clash.** It knows the client, the day and the time, and not who attends, where or for
-  how long. Two at the same time are saved without a warning.
+  how long. Two at the same time are saved without a warning. Only [a move that an agent prepares](contracts/oiksys-proposals-v1.md#moving-an-appointment) warns its person.
 - **It does not repeat an appointment.** A weekly class is noted once for each week.
 - **It does not divide a client.** Whoever sees the appointments of a client sees all of them, with what each one is for, and
   «Ha llegado» is also for all. For a part that not everybody may see, register another client.
@@ -424,7 +457,7 @@ sudo deploy/server/oiksys status
    Paste only the fixture's invented word, 16–255 letters, digits, underscores or hyphens.
    Press **Leer ahora** or wait for the first hourly round from 02:00 in the company time zone.
    The page distinguishes the last successful read, last night and the manual attempt.
-3. In `/panel-de-anuncios/` find **El pan de la madrugada** or **Canta con nosotros los martes**
+3. In `/panel-de-anuncios/` find **«El pan de la madrugada»** or **«Canta con nosotros los martes»**
    and open its picture. Someone without access to the assigned client must see neither the card
    nor its figures. The panel and the 30-day block on the client's
    page check access again on every request. The panel refreshes on return and every five minutes.
@@ -478,12 +511,13 @@ closes. Repair the named route and repeat the missed backup.
 
 Then, in this order:
 
-1. In **Clientes**, each client needs its project of Plane.
-2. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
+1. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
    A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
    With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
    With **Crear y copiar tareas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
-3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane. They need the first permission too.
+2. In **Tareas**, whoever administers links each client to its project of Plane, with **Enlazar con Plane** in the notice that says how many have none. It asks for the address of the project, as the browser shows it in Plane.
+   They need the first permission too, for those clients. **A project is of one client for ever,** also after the link is taken away.
+3. In **Tareas → Tu conexión con Plane**, whoever administers writes the e-mail that each person has in Plane.
 4. Each person opens the same page on their phone, makes a key in Plane with the steps it shows, and pastes it.
 
 **Each person sees only what Plane also lets them see.** Someone who is not in a project there reads that they have to ask for it.
@@ -544,6 +578,95 @@ An installation that already has Tareas gets the one of a new release in this or
 `update-app plane-tasks deploy/plane-tasks`, as [below](#update-an-application). The other way round, a portal of before does not understand all that the new one answers: Inicio says
 «No se ha podido leer Tareas» to whoever something is missing for, until the portal is updated. The page of Tareas works meanwhile, and nothing is lost.
 
+### Buzón, what somebody has written to a person
+
+The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me ha escrito Luis?» and «Dile que sí».
+IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Buzón needs [the door for agents](#the-door-for-agents) open.
+**It has been tested with an invented mail server and never with a real account.**
+
+It reads through IMAP over TLS. Replies use the same host and login on SMTP port 465 with implicit TLS and AUTH PLAIN. This is separate from the invitation relay. Use a provider that allows both on that host for replies.
+
+```sh
+deploy/server/oiksys review-app deploy/mail
+sudo deploy/server/oiksys backup /root/before-buzon.tar.gz
+printf 'Reviewed digest of Buzón? '
+read -r REVIEWED_SHA256
+sudo deploy/server/oiksys add-app deploy/mail --digest "$REVIEWED_SHA256" --roles admin member \
+  --outside imaps://mail.example.test
+```
+
+`--outside` is the name of the server that receives the mail, without a port if it is 993 and with nothing behind. **It cannot be changed later.** With another name for the
+same server the mail is read, and every sender says «sin comprobar»: the check is the one that the server signs with its own name. A server on a private network
+goes [as in Tareas](#tareas-the-tasks-of-plane), with `private-outside/mail/` and `--private-outside`.
+
+Then, in this order:
+
+1. In **Administración**, whoever is going to use it needs **Buzón → Conectar mi correo y leerlo con mi agente**.
+2. Each person opens **Buzón**, makes a key in their mail with the steps it shows, and pastes it.
+3. In **Mi perfil → Tu agente** they allow their agent to read it. Without that yes, the agent reads nothing.
+4. For draft replies, also grant **Buzón → Responder desde mi buzón tras revisar cada respuesta** and writing through the connector. On a writing connection allow preparing replies in **Mi perfil → Tu agente**. To send, open **Buzón → Conectar el envío**. This checks the same key separately. Only replies prepared after that can be sent. Review both addresses and edit the full text in Inicio, then press **Enviar respuesta**. Acceptance by the mail server does not prove delivery. An uncertain submission is never repeated. A Sent copy depends on the provider.
+5. For a mailbox that several people read, such as `info`, whoever administers connects it at the end of the same page and says who reads it.
+
+**Nobody else reads the mailbox of a person,** and neither does whoever administers. It ends at once when the person presses **Desconectar**, when their agent is cut or when they lose the permission.
+What nobody can promise from here: a key of IMAP opens the whole mailbox. OikSys limits how it is used. Turning off submission leaves reading connected. Taken away here, the key still works in the mail until it is deleted there.
+
+The keys are in `/var/lib/oiksys-keys/mail`, outside the installation, and **no copy has them**: after restoring on another server everybody connects again.
+A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail` comes first.
+Google and Microsoft accounts that no longer take a key by IMAP cannot be connected yet. [The contract](contracts/oiksys-mail-v1.md) says the rest.
+
+### A program with an MCP of its own
+
+An agent can read and write in a program of outside that has an MCP, with the account of each person and after their yes. The package is **only a card**, one `oiksys-modulo.json` with no `server/`: what runs is of the release.
+[The contract](contracts/oiksys-outside-mcp-v1.md) says what a card has. It needs [the door for agents](#the-door-for-agents) open.
+**It has been tested with Canales, an invented program, and never with a real one.** The release brings no card.
+
+```sh
+deploy/server/oiksys review-app /root/canales
+sudo deploy/server/oiksys backup /root/before-canales.tar.gz
+printf 'Reviewed digest of the card? '
+read -r REVIEWED_SHA256
+sudo deploy/server/oiksys add-app /root/canales --digest "$REVIEWED_SHA256" --roles admin member \
+  --outside https://mcp.example.test/mcp --sign-in https://chat.example.test
+```
+
+- `--outside` is the whole address of the MCP. `--sign-in` is where people sign in, without anything behind. If the program gives the keys in another name, write both: first the one that the browser opens, and then the one of the keys. **They cannot be changed later.**
+- On a private network it goes [as in Tareas](#tareas-the-tasks-of-plane), with `--private-outside`, and `private-outside/<name>/host` has one line for each name that is called: the one of the MCP and the one of the keys.
+
+Then, in this order:
+
+1. In **Administración**, give whoever is going to use it the permission of reading. To write there too, the one of writing and the one of writing through the connector: without both, their agent is not offered it. Whoever administers needs the first one too.
+2. Whoever administers opens the page of the program in the portal, registers OikSys in the program with the steps and the return address that it shows, and pastes the identifier and the secret there.
+3. They connect their own account. Only then is it known what the program says of its actions.
+4. In **Administración → Programas para agentes** they turn on the actions, one by one. **Until then nothing can be read or written.** If the program changes one, it closes for everybody until somebody reads it again there.
+5. Each person connects their account in the same page, and allows their agent in **Mi perfil → Tu agente**.
+
+The keys and the registration are in `/var/lib/oiksys-keys/<name>`, outside the installation, and **no copy has them**: after restoring on another server, OikSys is registered again and everybody connects again.
+A release from before this does not open with one installed: `remove-app` comes first.
+
+### Telegram, notices and messages by a bot of the company
+
+Whoever wants gets in their Telegram the notice that somebody waits for them, and an agent leaves prepared a message for somebody of the company, that goes out after the yes of its person. It goes out
+**by a bot of the company, and never by the personal account of anybody.** Its identifier is `telegram`. The package is only a card and comes with the release, so there is no digest to ask for:
+
+```sh
+sudo deploy/server/oiksys backup /root/before-telegram.tar.gz
+sudo deploy/server/oiksys add-app deploy/telegram --roles admin member \
+  --outside https://api.telegram.org --sign-in https://t.me
+sudo deploy/server/oiksys status
+```
+
+`--outside` is the only name that is called. `--sign-in` is the one that the browser of a person opens to link theirs, and nobody calls it from here. **They cannot be changed later.** In a rehearsal with [an invented Telegram](../test-support/agency/telegram/README.md)
+both are others, with `--private-outside` and one line in `private-outside/telegram/host`.
+
+1. In **Administración**, give **Telegram → Enlazar mi Telegram y recibir ahí avisos y mensajes** to whoever is going to use it, also to whoever administers. To write too, **Telegram → Escribir por Telegram tras revisar cada mensaje** and writing through the connector.
+2. Whoever administers opens **Administración → Programas para agentes → Ver el bot**, makes the bot in Telegram with the steps that it shows, and pastes its key there.
+3. Each person opens **Mi perfil → Tus avisos → Telegram** and presses **Iniciar** in Telegram, or writes the code there from the phone. From then on their notices come there.
+4. To send messages, they allow their agent in **Mi perfil → Tu agente**. It needs [the door for agents](#the-door-for-agents) open. The notices do not.
+
+**Turning it off** in «Programas para agentes» stops the messages, and the notices go by mail meanwhile. The links stay.
+The key and the links are in `/var/lib/oiksys-keys/telegram`, outside the installation, and **no copy has them**: after restoring on another server the key is pasted again, everybody links theirs again, and until then their notices go by mail.
+A release from before this does not open with it installed: `remove-app telegram` comes first. The bot goes on in Telegram until it is deleted in @BotFather. **It has been tested with an invented Telegram, and never with the real one.** [The contract](contracts/oiksys-telegram-v1.md) says the rest.
+
 ### Campañas, what somebody has to approve
 
 The release also brings **Campañas**, in `deploy/campaigns`. Somebody uploads the picture of a piece, a poster for example, for a client. Who
@@ -565,8 +688,21 @@ Then, in **Administración**, give each one what they need, for the same clients
 | Approve a version, or ask for changes | Also **Campañas → Aprobar o pedir cambios** |
 
 **Whoever uploaded a version does not decide on it**, even with that permission: there have to be two people. A version that waits is in the Inicio of
-everybody who may approve it, and a change that was asked for, in the one of whoever uploaded it. They open Campañas and are not finished from
-Inicio: «Aprobar» waits until the picture of that version has loaded.
+everybody who may approve it, and a change that was asked for, in the one of whoever uploaded it. A version is approved, or sent back
+with what has to change, in Campañas or in Inicio: in both, «Aprobar» waits until the picture of that version has loaded.
+
+Starting with Campañas 1.3, the portal includes unopened versions awaiting approval in the same
+[work email](contracts/oiksys-work-notices-v1.md) as questions. Each person can turn it off in «Mi perfil».
+Opening it in Campañas stops the notice for that version. Its picture in a list or in Inicio leaves it waiting.
+
+**A piece uploaded by mistake can be withdrawn** by whoever uploaded it, in Campañas, while nobody has approved it and every version of it is theirs. Nobody else can, not even an
+administrator. It leaves Campañas, Inicio, the page of the client, the search and the work email for everybody at once, and **its pictures are deleted, with no way back** once the six seconds of
+«Deshacer» have gone by. What it was stays for 730 days, without its pictures: its client, its name, its day, the names of its files, what was said of it, who withdrew it and when. No page shows
+it, and root reads it on the server. The backups that were already made still have the pictures:
+
+```sh
+sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs --withdrawn
+```
 
 **What is kept is a picture to look at, and not the file to print.** The browser draws it again as a JPEG of up to 2 MB, which leaves out where and when a photograph was
 taken. The server takes it apart and writes it again with only what draws it. The browser also draws the small one of the list. Somebody who may upload and does it by hand
@@ -577,9 +713,9 @@ installation shares.** Campañas takes no more when what is free is less than tw
 with 40 GB for the installation, it keeps up to 12. A piece is deleted, with all its versions, 730 days after the last thing that happened to it, or after the day it was for if that is later.
 An upload that was left half way is deleted after a day.
 
-**To take a piece away before that,** when the disk has no more room or something was uploaded that should not be there, root does it on the server. The first line says what each piece takes, the
+**To take a piece away before that,** when the disk has no more room, or something that should not be there can no longer be withdrawn, root does it on the server. The first line says what each piece takes, the
 heaviest first, with its identifier, which is also in its address after `item=`. The second says which one it would be, and with `--yes` at the end takes it away **for good**, with every
-version, picture and decision. Everybody goes on working meanwhile. The backups that were already made still have it:
+version, picture and decision. With the identifier of one that was withdrawn, what goes is its record. Everybody goes on working meanwhile. The backups that were already made still have it:
 
 ```sh
 sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs
@@ -588,8 +724,7 @@ sudo docker exec oiksys-app-campaigns-1 node /server/remove.mjs IDENTIFIER
 
 **What Campañas does not do**, to know it before a company counts on it:
 
-- **It does not say who.** An application does not receive the names of people yet: it says «tú» or «otra persona», and keeps the identifier.
-- **An approval is not taken back**, and nobody deletes a piece from the page nor gives it another name. If something is wrong, another version is uploaded.
+- **An approval is not taken back**: what has been approved once is not withdrawn, and another version is uploaded. Nobody gives a piece another name.
 - **It takes pictures only.** Of a PDF or a video, a picture of it is uploaded.
 - **It is for the team.** A client who signs in as a guest does not open it.
 
@@ -621,7 +756,8 @@ appears, check that its new name is «Crear y copiar tareas». The same people k
 Versions before 1.3.0 still require reinstallation as described above.
 The portal offers no read until the declaration is installed.
 
-Use `update-app` for a correction or when a reviewed application asks for more. It keeps existing roles, grants,
+**When the portal is updated too, [`update --applications`](#update-and-return) does both in one closing.** Use
+`update-app` for a correction or when a reviewed application asks for more. It keeps existing roles, grants,
 records, service credentials and people's keys. [What it can add](contracts/oiksys-modulo-v1.md#package-for-the-standalone-server)
 includes actions, a way out with more routes or fields at the same address, and new or changed
 [agent reads](contracts/oiksys-app-reads-v1.md#declarations). Compare the previous and proposed limits before
@@ -730,8 +866,8 @@ warns that nobody has verified the name. Then ask the agent who it is in the com
 
 **What the company knows of a client** is the first thing worth asking: «¿cómo paga la panadería?». The agent answers with
 [the text of the portal](contracts/oiksys-context-v1.md), who confirmed it and when, or says that nobody has. The person needs that
-client in **Clientes → Ver** and in **Lo que sabemos → Leer**. Afterwards the person sees in **Mi perfil → Tu agente** of which client it
-read and when, and whoever administers, in **Administración → Registro**, [everybody's](contracts/oiksys-agent-reads-v1.md). Which text it was, only
+client in **Clientes → Ver** and in **Lo que sabemos → Leer**. Afterwards the person sees in **Mi perfil → Tu agente** what it
+read, what it asked the applications for and what became of each change that it proposed, of which client and when, and whoever administers, in **Administración → Registro**, [everybody's](contracts/oiksys-agent-reads-v1.md). What is of no client, as their mail, only the person sees. Which text it was, only
 the portal's database keeps:
 
 ```sh
@@ -756,6 +892,17 @@ The agent may remember earlier answers.
 **Reading the next appointment.** Update Citas to 1.2.0 or later. Give the same connection its separate permission
 for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
 contains the date and time in the company zone. The reason remains private.
+
+**Finding what the person finds.** In **Mi perfil → Tu agente** choose «Permitir» beside «Buscar en OikSys lo mismo que encuentro yo», on each
+connection. Ask «¿Está aprobado ya el cartel de Reyes?» or «¿Qué cliente pide el número de pedido en la factura?». It answers with where it opens, and
+[only finds what that person may see](contracts/oiksys-agent-search-v1.md) at that moment. It works without any application. What is in Citas and in Campañas is found
+from 1.6.0 of each on, and Citas needs one of its own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
+
+**Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.2 or later. Give the person **Agentes → Editar**
+and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora
+de una cita» in **Mi perfil**. Ask «Pasa la cita de la panadería al martes a las doce». Check the client, reason and both times
+in **Inicio**. Only «Mover la cita» there [changes the appointment](contracts/oiksys-proposals-v1.md#moving-an-appointment).
+If another appointment takes that time after preparation, the move stops. Ask for a fresh proposal to review the overlap.
 
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that
@@ -828,6 +975,8 @@ Leave a failed restore offline and restore the complete cold archive on an empty
 sudo deploy/server/oiksys restore /root/workshop-01.tar.gz
 ```
 
+With `--close-pages`, the [tools of the team](#turn-them-off-and-on-again) come back off and with their pages closed, whatever the copy says.
+
 The command refuses to overwrite an installation. If the terminal disconnects, reconnect and check `sudo deploy/server/oiksys status`. Wait for any maintenance in progress to finish.
 
 After a **power failure during restore**, keep traffic blocked. If `/var/lib/oiksys` exists on the previously empty host, run `sudo deploy/server/oiksys start` and check the restored accounts. Otherwise repeat `restore` with the original archive. An interrupted extraction can leave a private directory named `/var/lib/.oiksys-restore-…` containing credentials. Once the operation has stopped, remove only the temporary directory you have verified belongs to that attempt. Never delete the installed directory.
@@ -853,8 +1002,16 @@ printf 'Reviewed commit ID? '
 read -r revision
 git switch --detach "$revision"
 sudo deploy/server/oiksys backup /root/before-update.tar.gz
-sudo deploy/server/oiksys update
+sudo deploy/server/oiksys update --applications
 ```
+
+**`--applications` updates the installed applications of OikSys too, in the same closing:** the ones that this checkout brings with another package. Run it in a terminal and stay until it has asked.
+
+1. With the company open it builds the image and asks for each application what [`update-app`](#update-an-application) asks. **Whatever is not a «sí» stops there, with nothing closed or changed.** So does a cut connection, and an application that now goes out for the first time, which needs `update-app` with its address. Update then without `--applications` and each application by itself.
+2. From there on it goes on without you, as any update does. The portal and those applications start and are checked together.
+3. **All of it stays, or all of it goes back:** if the portal or one of those applications does not start, the release of before returns with every application, its data and its permissions. After an interruption run `oiksys start` from the same checkout. It finishes in one of the two, and `oiksys status` says the release and the version of each application.
+
+Applications of your own, from another directory, are not touched. A later `rollback` changes the portal alone, as always. Without `--applications` only the portal is updated.
 
 **First update from a release before [PR 68](https://github.com/JorgeMP-3/oiksys/pull/68).** The backup restarts the old release, which invalidates unopened links. After updating, resend unfinished invitations from **Administración**, one person at a time. For an owner who has never signed in, run `sudo deploy/server/oiksys resend`. Repeat any outstanding `recover` with the registered address. Tell recipients to open only the latest message. A rollback to that older version can invalidate unopened links again.
 
@@ -862,6 +1019,10 @@ sudo deploy/server/oiksys update
 
 - An unopened link with less than 15 minutes left can stop working in an update too. Resend it.
 - Whoever finishes during a rollback can read that the link no longer works when their account is already complete. They go in from the portal, with what they have just chosen.
+
+**How long it is closed.** Once, for about two minutes: with `--applications` the installed applications go in the same closing. Measured on 31 December 2026, in an invented company with three of them and on a busy machine: the four orders one after another closed the portal four times, 95, 40, 57 and 40 seconds, 232 in all, and `update --applications` once, 108. An application that does not end when it is told to is waited for ten seconds. Nothing that was saved is lost.
+
+**What people read meanwhile.** Whoever opens the portal or the sign-in reads «OikSys se está actualizando. Esta página vuelve sola en un minuto», and the page that they had asked for comes back by itself. A program or an agent gets `503` with `Retry-After`. What somebody was saving in the instant of the closing gets `502`, because nobody knows whether it was saved. The door is the last to stop and the first to start, and while it changes there is no answer for about ten seconds. The first update from a release without this page still shows «502» until the new door starts, and a return to one shows it all the time.
 
 The image builds before the outage. A startup failure after the switch triggers a return to the previous release. Check sign-in, the revision in the source link and the account list. To return manually, run `sudo deploy/server/oiksys rollback`. It swaps the two releases. **Running rollback twice puts the newer version back.** Updates keep the current and previous portal image tags. Docker's shared build cache is left alone.
 
@@ -872,6 +1033,8 @@ The image builds before the outage. A startup failure after the switch triggers 
 **The list «Clientes» is the limit of every application** from the release that brings database migration 40. The first start writes in each list the clients that each role and person already reached, so nobody loses or gains one in an application, nor what is known of one. The log of **Administración** shows those changes as «La actualización del portal». **A rollback to a release before it gives back what was only taken from the list,** because that release does not look at it. Before you roll back, take those clients from each application too, and shorten any list of more than 500 clients: that release cannot read it, and closes «Clientes» to whoever has it. **The lists are not written again when you update a second time.** What is given in an application meanwhile, also after an update that fails and returns by itself, needs its client in the list: the command says so when it goes back, and afterwards **Administración** says, under the people, which roles and people have a client in an application that is not in their list. Whoever was given **Todos los clientes** in an application has then those of their list, and **Administración** names them only if that list is empty.
 
 **The door for agents** stays as it was, and an update disconnects nobody. The images of the connector are kept like those of the portal. An update does not open the door, and a company installed before it existed goes on with it closed until you run [`open-agents`](#the-door-for-agents). A rollback to a release without the door closes it and says so. When you return to one that has it, the door opens again at its name and everybody connects their agents again. A rollback to one with the door and without what is known of a client, or without the questions between areas, keeps every agent connected: they stop finding those tools, and have them back with the next update.
+
+**[The tools of the team](#turn-them-off-and-on-again)** stay on or off, as they were. With them off, a rollback to a release without `tools-off` closes the published pages as well, and says so. They open again when you return to one that has it.
 
 If a migration differs from the recorded database history, setup names the changed SQL file and stops. Restore the original file in the release and put the intended change in a new migration. Leave the database fingerprints intact.
 
@@ -1048,6 +1211,17 @@ For unattended checks on a shared machine, `cancel.py --night` reports the numbe
 five seconds and the slowest answer. The check fails if anyone does not get the sign-in page or the login service
 logs a `WORKER TIMEOUT` or `SIGABRT` during the check.
 
+To check the first requests after an idle spell, run this on a **disposable lab** with disk swap and writable
+cgroup v2 memory and I/O controls.
+
+```sh
+sudo python3 deploy/server/test/cold-login.py
+```
+
+It restarts `login`, pages out its memory and slows reads from the swap disk for that container while it runs
+`cancel.py --night`. The first full Python garbage collection used to read the preloaded application back into
+memory and stop the process from reporting that it was alive. The same processes must now keep serving people.
+
 For a quick check without starting services, run `python3 deploy/server/test/site.py` after installing the repository's Node.js dependencies. It generates an isolated installation, checks file permissions and builds the standalone pages.
 
 For the rehearsal of [the door for agents](#the-door-for-agents), use a fresh disposable lab installed with `--agents`
@@ -1067,4 +1241,4 @@ invites a second person, removes them with a page of consent open and presses it
 `--context` both programs read what is known of an invented client, confirmed and not, until it is taken away from the person. With
 `--requests` both ask the area of a second person, the agent of that person drafts, they approve it by hand, and both programs read the answer.
 
-`sh deploy/server/test/door.sh` needs only Docker and checks, with the real Caddy, what the address of the agents lets through.
+`sh deploy/server/test/door.sh` needs only Docker and checks, with the real Caddy, what the address of the agents lets through. `sh deploy/server/test/waiting.sh` does the same with what each door says during an update.

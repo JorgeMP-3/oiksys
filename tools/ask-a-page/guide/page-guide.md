@@ -24,20 +24,25 @@ Every command by its whole path, wherever you are: `/home/dev/oiksys/notes/ask-a
 ## 2. The clients of whoever is looking
 
 ```tsx
-const clients = useCapability("bff.clientes", {});   // idle | loading | error (error.noAccess) | ready
+const clients = useCapability("bff.my-clients", {});   // idle | loading | error (error.noAccess) | ready
 clients.status === "ready" && clients.data.clients   // [{ id, name }]: only the ones that person sees
 ```
 
-It is all that a page can read of the company today. A page that offers clients to choose from takes them from here, never written by hand. The people of the team are not there: write them by hand from `lo-que-hay.md`, and ask in the page who it is («¿Quién eres?») only if it matters. To remember it, `localStorage` inside a `try`: OikSys does not have it.
+A page that offers clients to choose from takes them from here, never written by hand. A page made without `--completo` comes with `bff.clientes`, which gives the same: leave it.
+
+**Who is looking, and the team:** `useCapability("bff.my-name", {})` gives `{ id, name }`, and `useCapability("bff.my-team", {})`, `{ people: [{ id, name }] }`: whoever is looking and their colleagues. So never ask «¿Quién eres?», nor write the names of the team by hand.
+
+Each one that the page uses is in `capacidades` of `oiksys-modulo.json`, as `{ "id": "bff.my-name", "version": "1" }`, and needs nothing in `permisos`. These are all that a page can read of the company today.
 
 ## 3. What people write
 
 `useRecords<T>()` of `src/records.ts` gives `records` (`null` while they load), `error`, `retry`, `add(row)`, `change(id, { only what changes })` and `remove(id)`. Each row is a small object of up to 4,000 characters. What one person writes appears to the others within seconds. Do not touch `server/`, `records.ts` nor their tests.
 
-With `--alcance cliente`, `useClientRecords<T>(clients)` of the same file gives the rows of all the clients together: `clients`, the ones of part 2, or `null` until they are known. `records`, each with its `client`; `missing`, the clients that could not be read (say which: without them a total is not a total); `error`, only if none could; `retry`, `add(client, row)`, `change(id, values)` and `remove(id)`.
+With `--alcance cliente`, `useClientRecords<T>(clients)` of the same file gives the rows of all the clients together: `clients`, the ones of part 2, or `null` until they are known. `records`, each with its `client`; `missing`, the clients whose rows this person may not see here (say which: without them a total is not a total); `error`, if they could not be read now: what was there stays; `retry`, `add(client, row)`, `change(id, values)` and `remove(id)`.
 
 - What is written stays if saving fails, and the page says so: `add`, `change` and `remove` throw.
-- Never a `<form>`: OikSys does not let a page send one. A `Button` with `onClick`, and Enter in the last field.
+- `change` takes only the fields that change: if two people touch the same row at once, what each one wrote stays.
+- A `<form>` with `onSubmit` and `event.preventDefault()`, so that Enter saves too. Without an `action`.
 - Deleting asks first, in the same place.
 - Dates as `2026-12-31` in the row, and «mañana» or «31 de diciembre» on the screen.
 
@@ -66,7 +71,18 @@ Classes: grounds `bg-bg` `bg-surface` `bg-surface-2`; ink `text-fg` `text-fg-2` 
 
 The first lines of every page: `<div className="mx-auto grid max-w-[1240px] min-[1600px]:max-w-[1800px] gap-8 px-page pt-10 pb-16"><h1 className="text-hero leading-tight font-bold tracking-tight [font-stretch:115%]">{es.title}</h1>…`. What leads: `text-[clamp(32px,5vw,56px)] leading-[1.02] font-extrabold tracking-tight [font-stretch:115%]` inside a `<Lead>`. Fields and buttons, `h-11`.
 
-To copy a text: `navigator.clipboard.writeText(text)`, then say «Copiado» in the same button. To print: `window.print()`, with `print:hidden` on everything that does not go on the paper.
+**The page runs in a closed frame, the same as in OikSys.** What that means:
+
+| He wants | Do this |
+|---|---|
+| Copy a text | `navigator.clipboard.writeText(text)` in the `onClick`, then say «Copiado» in the same button |
+| Take a table to a spreadsheet | The same, with the columns separated by tabs. A file to download is refused |
+| Print, or a PDF | `window.print()` in the `onClick`, with `print:hidden` on everything that does not go on the paper |
+| Remember something | `useRecords()` (part 3). `localStorage` is lost when the page is closed |
+| Ask «¿Seguro?», or say something | `Dialog` or the page itself. `confirm()` and `alert()` do not open |
+| Go to another page | Refused: write the address as text, with a button that copies it |
+
+If the page does something of the ones that are refused, he reads why under it, and `./show` prints a line with «⚠» and what to use instead: correct it before you show it.
 
 ## 5. How it has to look
 

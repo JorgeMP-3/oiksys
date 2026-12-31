@@ -3,6 +3,7 @@
 // who administers and for who does not; on a computer and on a phone. An answer with nobody to follow it here fails.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { after, before, describe, test } from "node:test";
 import { chromium } from "playwright-core";
 import T from "../public/_frame/v1/es-help.js";
@@ -15,6 +16,9 @@ const COMPANIES = { agency: ["admin", "paid"], workshop: ["admin", "carpentry"],
 const OUTSIDE = ["Añadir a pantalla de inicio", "Añadir", "Instalar aplicación"];
 // Of the application itself, by its guide: its own screens, and the space of the company there.
 const THEIRS = { "app-plane": ["ejemplo", "Elementos de trabajo"], "app-vault": ["Accediendo a", "Autoalojado"] };
+// Of a page that only comes later: the one where the program of the agent asks for a yes, which the terminal opens; and
+// what the sheet of somebody says once they have been taken out, which tests/departures-page.test.mjs follows.
+const LATER = { agente: ["Conectar", "Desconectar", "Permitir"], baja: ["Falta quitar el acceso", "Marcar hecho", "Bajas pendientes"] };
 
 /** What a person has to find to follow each answer. `s`: { page, go, see, person, also, found, wide, said }: `see` notes
  * the name it finds, and `also` follows another answer that this one goes through, once for each person. `own` opens the
@@ -39,7 +43,15 @@ const FOLLOW = {
     // The box is in the bar of every page. In Inicio what comes late takes the focus from it here, because openOn() presses it.
     await s.go(HELP);
     const box = s.page.locator("[data-ok-search-input]");
-    if (s.wide) { await s.see("Buscar", s.page.getByPlaceholder("Buscar", { exact: true })); await s.page.keyboard.press("Control+k"); }
+    if (s.wide) {
+      await s.see("Buscar", s.page.locator(".ok-search-open"));
+      await s.page.keyboard.press("/");
+      await box.waitFor();
+      s.found.add("/");
+      await s.page.keyboard.press("Escape");
+      await box.waitFor({ state: "hidden" });
+      await s.page.keyboard.press("Control+k");
+    }
     else await s.page.locator(".ok-search-open:visible").click();
     await s.page.waitForFunction(() => document.activeElement?.getAttribute("role") === "combobox");
     await box.fill("perf");
@@ -50,6 +62,8 @@ const FOLLOW = {
     await s.go(HOME);
     // The name the answer gives is the one of the menu on this screen.
     if (s.wide) assert.match(s.said, /Menú completo/); else assert.match(s.said, /«Menú»/);
+    // In the bar of Inicio it is at the end of «Aplicaciones».
+    if (s.wide) await s.page.locator(".ok-topnav-more > summary").click();
     await s.see(s.wide ? "Menú completo" : "Menú", s.page.locator("nav:visible").getByRole("link", { name: s.wide ? "Menú completo" : "Menú", exact: true }), true);
     await s.page.getByRole("heading", { level: 1, name: "Menú completo" }).waitFor();
     if (/Dátelo en Administración/.test(s.said)) { await s.page.locator("main").getByRole("link", { name: /^Administración/ }).click(); await s.person(); }
@@ -63,13 +77,14 @@ const FOLLOW = {
     s.found.add("+");
     await s.see("Contar un problema", s.page.getByRole("button", { name: "Contar un problema" }).and(tell), true);
     await s.page.getByLabel("Qué ha pasado").waitFor();
+    if (/«Enviar»/.test(s.said)) await s.see("Enviar", s.page.getByRole("button", { name: "Enviar", exact: true }));
     await s.page.keyboard.press("Escape");
     await s.see("Problemas", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Problemas/ }));
     if (/en Inicio/.test(s.said)) await s.also("inicio");
   },
   pedir: async (s) => {
     await s.go(`${HELP}?abrir=pedir`);
-    await s.page.getByRole("button", { name: T.toolForm.open }).click();
+    await s.see(T.toolForm.open, s.page.getByRole("button", { name: T.toolForm.open }), true);
     for (const label of [T.toolForm.title, T.toolForm.body]) await s.page.getByLabel(label).first().waitFor();
     await s.go(HELP);
     await s.see("Problemas", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Problemas/ }));
@@ -81,20 +96,15 @@ const FOLLOW = {
     assert.deepEqual([found.display, found.apple, [...new Set(found.icons)]], ["standalone", 200, [200]]);
   },
   android: (s) => FOLLOW.iphone(s),
-  interfaz: async (s) => {
-    await s.also("inicio");
-    await s.go(HELP);
-    await s.page.locator(".ok-views:visible").getByRole("link", { name: "Guías" }).waitFor();
-    assert.equal(await s.page.locator(".ok-views:visible").getByRole("link", { name: /^Novedades/ }).count(), /noticias/.test(s.said) ? 1 : 0);
-    await s.also("falta");
-  },
   inicio: async (s) => {
     await s.go(HOME);
-    await s.see("Te toca", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Te toca/ }));
-    await s.see("Avisos", s.page.locator(".ok-views:visible").getByRole("link", { name: /^Avisos/ }), true);
+    // Whoever has nothing waiting has nothing to leave for later.
+    if (await s.page.locator(".ok-turn").count()) await s.see("Más tarde", s.page.locator(".ok-lead-do").getByRole("button", { name: /^Más tarde/ })); else s.found.add("Más tarde");
+    // On a computer, the bell of the bar.
+    await s.see("Avisos", s.page.locator('[data-ok-view="arrived"]:visible'), true);
+    if (/«Visto»/.test(s.said)) await s.page.locator('.ok-turn[data-key^="agents:"] .ok-row-main').first().click();
     if (/«Visto»/.test(s.said)) await s.see("Visto", s.page.getByRole("button", { name: /^Visto/ }).first());
   },
-  cliente: async (s) => { await s.go(CLIENTS); await s.page.locator(".ok-row-main").first().click(); await s.see("Abrir", s.page.locator("[data-block] header a").first()); },
   herramienta: async (s) => {
     await s.also("falta");
     await s.go(ALL);
@@ -112,16 +122,26 @@ const FOLLOW = {
     await s.also("falta");
   },
   aspecto: async (s) => {
-    await s.go(HOME);
+    await s.go(PROFILE);
     const who = s.page.locator("[data-ok-who]:visible summary");
-    // A phone shows the initials, and not the name.
-    assert.equal(await who.locator(".ok-who-name").isVisible(), s.wide);
-    assert.match(s.said, s.wide ? /tu nombre/ : /tus iniciales/);
+    assert.equal(await who.locator(".ok-who-name").isVisible(), false);
+    assert.match(s.said, /tus iniciales/);
     await who.click();
     for (const name of ["Claro", "Oscuro"]) await s.see(name, s.page.locator(".ok-who-menu:visible").getByRole("button", { name }));
   },
   menu: async (s) => { await s.own(); await s.also("falta"); await s.go(PROFILE); await s.see("Tu menú", s.page.locator(".ok-row-main", { hasText: "Tu menú" }), true); await s.page.getByRole("button", { name: /^Bajar / }).first().waitFor(); await s.see("Guardar", s.page.locator(".ok-panel").getByRole("button", { name: "Guardar", exact: true })); },
   "cuenta-plane": async (s) => { await s.go(HOME); await s.see("Conectar", s.page.getByRole("link", { name: "Conectar" })); },
+  agente: async (s) => {
+    const lead = (await s.own()).getByRole("link", { name: "Abrir Tu agente" });
+    await lead.click();
+    await s.page.waitForURL((url) => url.pathname === PROFILE);
+    // Its part of Mi perfil is open, with the programs to choose from and the line to copy.
+    const part = s.page.locator(".ok-panel");
+    await s.see("Tu agente", part.locator(".ok-panel-title", { hasText: "Tu agente" }));
+    await s.see("Copiar", part.getByRole("button", { name: "Copiar" }));
+    await s.see("Ver si ya está conectado", part.getByRole("button", { name: "Ver si ya está conectado" }));
+    if (/«Conectarlo»/.test(s.said)) await s.see("Conectarlo", part.getByText("Conectarlo", { exact: true }));
+  },
   clave: async (s) => {
     await s.own();
     await s.go(PROFILE);
@@ -131,23 +151,60 @@ const FOLLOW = {
     await s.see("Crear clave", s.page.locator(".ok-panel").getByRole("button", { name: "Crear clave" }), true);
     await s.see("Volver a entrar", s.page.getByRole("link", { name: "Volver a entrar" }));
   },
+  // The link is sent from the server, and nothing here does it: it is said as the installer does it (docs/install.md).
+  entrar: async (s) => {
+    assert.match(await readFile(new URL("../docs/install.md", import.meta.url), "utf8"), /recovery links expire in 24 hours and work once/);
+    assert.match(s.said, /Sirve una vez, durante 24 horas/);
+  },
   alta: async (s) => {
     await s.go(CLIENTS);
     const add = s.page.locator("[data-ok-action]:visible"), { x, y } = await add.evaluate((one) => { const { right, top } = one.getBoundingClientRect(); return { x: right / innerWidth, y: top / innerHeight }; });
-    assert.ok(x > 0.8 && y < 0.25, "at the top, on the right");
+    // On a computer, beside it there is what is of this person.
+    assert.ok(x > 0.7 && y < 0.25, "at the top, on the right");
     await add.click();
     await s.page.getByLabel("Nombre del cliente").waitFor();
+    assert.equal(await add.locator("svg").count(), 1, "with its +");
     await s.go(ADMIN);
     await s.person();
+  },
+  // Nobody is taken out here: the companies are the ones of every other answer. It gets as far as the question, and says no.
+  baja: async (s) => {
+    await (await s.own()).locator(`a[href$="${ADMIN}"]`).click();
+    await s.see("Aplicaciones y responsables de las bajas", s.page.getByText("Aplicaciones y responsables de las bajas").first());
+    // Somebody else of the team who can be taken out: nobody takes themselves out, nor an owner (mayDo, admin-model.js).
+    // Each one is opened at their own address, because on a phone the open one takes the whole page.
+    const others = await s.page.locator(".ok-group", { hasText: "Equipo" }).locator("+ ul > li").filter({ hasNotText: /\bTú\b/ }).locator(".ok-row-main").evaluateAll((all) => all.map((one) => new URL(one.href).search));
+    const sheet = s.page.locator(".ok-panel"), more = s.page.locator(".ok-panel-do").getByRole("button", { name: "Más acciones" }), off = s.page.getByText("Quitar el acceso", { exact: true }).last();
+    let offered = false;
+    for (const search of others) {
+      await s.go(ADMIN + search);
+      // What may be done with them is drawn at once: with the first of its buttons there, the rest are too.
+      if (!await sheet.getByRole("button", { name: "Dar un permiso" }).waitFor({ timeout: 5000 }).then(() => true, () => false) || !await more.count()) continue;
+      await more.click();
+      if (await off.waitFor({ timeout: 2500 }).then(() => true, () => false)) { offered = true; break; }
+    }
+    assert.ok(offered, "nobody of the team can be taken out here");
+    s.found.add("Más acciones");
+    await s.see("Quitar el acceso", off, true);
+    const ask = s.page.locator(".ok-ask");
+    await ask.getByText("Se cierran sus sesiones y no podrá volver a entrar. Sus permisos se guardan por si vuelve.", { exact: false }).waitFor();
+    await ask.getByRole("button", { name: "Cancelar" }).click();
   },
   rol: (s) => FOLLOW.persona(s),
   persona: async (s) => {
     await (await s.own()).locator(`a[href$="${ADMIN}"]`).click();
     await s.page.locator(".adm-row .ok-row-main").first().waitFor();
     const invite = s.page.getByRole("button", { name: "Invitar", exact: true });
-    if (/«Invitar»/.test(s.said)) await s.see("Invitar", invite); else { await s.page.waitForLoadState("networkidle"); assert.equal(await invite.count(), 0); }
+    if (/«Invitar»/.test(s.said)) {
+      // As far as the invitation, which nobody sends here.
+      await s.see("Invitar", invite, true);
+      const ask = s.page.locator(".ok-ask");
+      for (const label of ["Nombre", "Correo"]) await ask.getByLabel(label, { exact: true }).waitFor();
+      await s.see("Enviar invitación", ask.getByRole("button", { name: "Enviar invitación" }));
+      await ask.getByRole("button", { name: "Cancelar" }).click();
+    } else { await s.page.waitForLoadState("networkidle"); assert.equal(await invite.count(), 0); }
     await s.person();
-    await s.page.getByRole("button", { name: "Cambiar puesto" }).waitFor();
+    await s.see("Cambiar puesto", s.page.getByRole("button", { name: "Cambiar puesto" }));
   },
   // Of the applications, the one whose steps name a button of its own page here.
 };
@@ -197,7 +254,7 @@ for (const { name, wide, launch, context } of browsers().filter(({ name }) => na
         };
         assert.ok(FOLLOW[id] || !Object.hasOwn(T.answers, id), `nobody follows «${id}» here`);
         await (FOLLOW[id] ?? guide)(tools(found, id));
-        const named = [...said.matchAll(/«([^»]+)»/g)].map(([, one]) => one).filter((one) => ![...OUTSIDE, ...(THEIRS[id] ?? [])].includes(one));
+        const named = [...said.matchAll(/«([^»]+)»/g)].map(([, one]) => one).filter((one) => ![...OUTSIDE, ...(THEIRS[id] ?? []), ...(LATER[id] ?? [])].includes(one));
         assert.deepEqual([...new Set(named)].filter((one) => !found.has(one)), [], "it names what nobody has looked for");
         // All of them are followed, also after one that fails: who corrects them sees them together.
       } catch (error) { wrong.push(`«${id}»: ${error.message}`); t.diagnostic(wrong.at(-1)); }

@@ -1,5 +1,5 @@
-// Builds the page of a folder, as `pnpm build` does, with two differences: it may ask the simulator, which a build for
-// OikSys refuses out of its frame, and the packages are already put together (vendor.mjs).
+// Builds the page of a folder, as `pnpm build` does, with one difference: the packages are already put together (vendor.mjs).
+// They are the ones of development, that say more when something fails.
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";

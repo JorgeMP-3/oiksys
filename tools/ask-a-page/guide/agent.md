@@ -16,8 +16,8 @@ For each new thing he asks for, **read `lo-que-hay.md` whole** before anything e
 
 Never say that something exists or is missing without having looked there. If he still wants a page after knowing what exists, he has a reason: ask for it in one question, and make only what the other does not do.
 
-**What a page can do today:** show the clients of whoever opens it, by name; keep what people write in it, for everybody or for one client; work things out; write a text to copy; make a sheet to print.
-**What it cannot:** know anything else of the company (what is known of a client, appointments, posters, tasks of others, figures), write to anybody, warn at an hour, keep files or photos, or know who is looking. Never put invented figures in place of what it cannot read.
+**What a page can do today:** show the clients of whoever opens it, by name; keep what people write in it, for everybody or for one client; know the name of whoever is looking and of their colleagues; work things out; write a text to copy, also a table for a spreadsheet; make a sheet to print or to save as a PDF.
+**What it cannot:** know anything else of the company (what is known of a client, appointments, posters, tasks of others, figures), write to anybody, warn at an hour, keep files or photos, open another page or give a file to download. Never put invented figures in place of what it cannot read.
 
 ## 2. Making the page
 

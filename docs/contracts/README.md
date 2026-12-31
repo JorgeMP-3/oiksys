@@ -20,6 +20,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-invitaciones-v1`](oiksys-invitaciones-v1.md) | Invitations, the second factor, and the gateway to the accounts service | Needs that gateway: `OIKSYS_BFF_IAM_ORIGIN` |
 | [`oiksys-token-personal-v1`](oiksys-token-personal-v1.md) | A personal key, read-only, to try a tool with real data | Off: `OIKSYS_BFF_TOKEN_PERSONAL` |
 | [`oiksys-directorio-v1`](oiksys-directorio-v1.md) | Who receives the mail of a module | In force |
+| [`oiksys-work-notices-v1`](oiksys-work-notices-v1.md) | One link when somebody is waiting for a person | In force |
 
 ## What decides who may do what
 
@@ -40,15 +41,17 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-clientes-v1`](oiksys-bff-clientes-v1.md) | The clients whose ads a person can see | In force |
 | [`oiksys-bff-my-clients-v1`](oiksys-bff-my-clients-v1.md) | Every client a person can see | In force |
 | [`oiksys-context-v1`](oiksys-context-v1.md) | What the company knows of a client: reading, writing, confirming and deleting it, and what the agent of a person gets | In force |
-| [`oiksys-client-card-v1`](oiksys-client-card-v1.md) | What a client looks like, what it is and who to talk to there | In force: its routes, and the agent of a person. The page is being built |
-| [`oiksys-photos-v1`](oiksys-photos-v1.md) | The photo that each person puts, for the team | In force: its routes. The page is being built |
-| [`oiksys-agent-reads-v1`](oiksys-agent-reads-v1.md) | Of which client, which agent read what is known or a question, and when | In force |
-| [`oiksys-requests-v1`](oiksys-requests-v1.md) | Asking another area something about a client, and approving the answer, which becomes one more text of the context | In force: its routes, and the three tools of the agent of a person. The page is being built |
+| [`oiksys-proposed-texts-v1`](oiksys-proposed-texts-v1.md) | What an agent proposes to be known of a client, which its person keeps, corrects or throws away one by one | In force |
+| [`oiksys-client-card-v1`](oiksys-client-card-v1.md) | What a client looks like, what it is and who to talk to there | In force: its routes, the page of a client and the agent of a person |
+| [`oiksys-photos-v1`](oiksys-photos-v1.md) | The photo that each person puts, for the team | In force: its routes, and wherever the team is seen. Where each person puts theirs is still to be drawn |
+| [`oiksys-agent-reads-v1`](oiksys-agent-reads-v1.md) | What each agent read, what it asked the applications for and what became of each change that it proposed: of which client and when. What is only of a person, for that person | In force |
+| [`oiksys-requests-v1`](oiksys-requests-v1.md) | Asking another area something about a client, going back and forth about it, and approving the answer, which becomes one more text of the context | In force: its routes, its pages and the four tools of the agent of a person |
 | [`oiksys-problems-v1`](oiksys-problems-v1.md) | Telling a problem to whoever administers, with a picture, and reading the answer | In force without Incidencias |
 | [`oiksys-bff-my-permissions-v1`](oiksys-bff-my-permissions-v1.md) | What I may do | In force |
 | [`oiksys-bff-my-pieces-v1`](oiksys-bff-my-pieces-v1.md) | My pieces of design work | Needs Plane |
 | [`oiksys-bff-my-tools-v1`](oiksys-bff-my-tools-v1.md) | The tools I may open | In force |
 | [`oiksys-bff-administrators-v1`](oiksys-bff-administrators-v1.md) | Whom to ask for access | In force |
+| [`oiksys-bff-my-team-v1`](oiksys-bff-my-team-v1.md) | Who is looking, and whom of the team they may know of, for a tool | In force |
 | [`oiksys-bff-people-v1`](oiksys-bff-people-v1.md) | The name of a person that an application knows only by their identifier | In force |
 | [`oiksys-capacidades-v1`](oiksys-capacidades-v1.md) | The catalogue of what can be read or done | Off: `OIKSYS_BFF_CAPACIDADES` |
 | [`oiksys-busqueda-v1`](oiksys-busqueda-v1.md) | The search | On; `OIKSYS_BFF_BUSCADOR=0` turns it off |
@@ -65,8 +68,11 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-shell-v1`](oiksys-shell-v1.md) | The menu and the look that the pages of tools and modules load | In force |
 | [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool or application | In force |
 | [`oiksys-caja-v1`](oiksys-caja-v1.md) | The box where a tool runs | Off: `OIKSYS_BFF_HERRAMIENTAS` |
-| [`oiksys-handed-in-v1`](oiksys-handed-in-v1.md) | How a tool goes from its repository to the portal: looking, trying it, publishing it, returning it, withdrawing it, and connecting GitHub | Off by default. `oiksys tools` for invented data only |
+| [`oiksys-handed-in-v1`](oiksys-handed-in-v1.md) | How a tool goes from its repository to the portal: looking, trying it, publishing it, returning it, withdrawing it, and connecting GitHub | Off by default. `oiksys tools` for invented data only, and `oiksys tools-off` |
 | [`oiksys-way-out-v1`](oiksys-way-out-v1.md) | Accepted outside programs, personal keys and company reads | Built |
+| [`oiksys-mail-v1`](oiksys-mail-v1.md) | A person connects their mailbox and their agent reads what somebody wrote to them | Reading by IMAP, with an invented mail server. Not installed yet |
+| [`oiksys-outside-mcp-v1`](oiksys-outside-mcp-v1.md) | An agent reads and writes in a program that has an MCP of its own, with the account and the yes of its person | Being built |
+| [`oiksys-telegram-v1`](oiksys-telegram-v1.md) | A person links their Telegram, has their notices there, and sends a message to a colleague with their yes, from a bot of the company | Being built |
 | [`oiksys-adverts-v1`](oiksys-adverts-v1.md) | A company reader, the accounts tied to clients and the nightly figures and pictures | Invented Meta only |
 | [`oiksys-plane-tasks-v1`](oiksys-plane-tasks-v1.md) | The tasks of a person in Plane: seeing, finishing and handing over | Seeing: built and reviewed. Finishing and handing over: built, not reviewed |
 
@@ -76,8 +82,8 @@ A contract says what one piece promises to another: the address, the fields, the
 |---|---|---|
 | [`oiksys-mcp-connect-v1`](oiksys-mcp-connect-v1.md) | How a person connects their agent | Off: `OIKSYS_MCP_CONNECT` |
 | [`oiksys-app-reads-v1`](oiksys-app-reads-v1.md) | An agent reads installed applications for its person | Off until allowed per connection and declaration |
-| [`oiksys-task-proposals-v1`](oiksys-task-proposals-v1.md) | A personal agent prepares a task change | Separate grants and a single decision in Inicio |
-| [`oiksys-proposals-v1`](oiksys-proposals-v1.md) | An agent prepares a change in any program that declares it, and one yes of its person does all of it | Being built: only the declaration is checked |
+| [`oiksys-agent-search-v1`](oiksys-agent-search-v1.md) | An agent finds what its person finds with the search | Off until allowed per connection |
+| [`oiksys-proposals-v1`](oiksys-proposals-v1.md) | An agent prepares a change in any program that declares it, and one yes of its person does all of it | Off until allowed per connection and change. Copying a piece, finishing tasks and handing them over in Tareas, and moving an appointment in Citas |
 | [`oiksys-agent-connections-v1`](oiksys-agent-connections-v1.md) | Which agents are connected, and how they are cut off | Off: `OIKSYS_AGENTS_ORIGIN` |
 | [`oiksys-agents-v2`](oiksys-agents-v2.md) | An agent with an identity of its own | Off: `PLANE_MCP_AGENTS_V2_ENABLED` |
 | [`nexo-oauth-v2`](../../mcp/docs/contracts/nexo-oauth-v2.md) | The portal's sign-in through the connector | In force. [v1](../../mcp/docs/contracts/nexo-oauth-v1.md) retained for older installations |

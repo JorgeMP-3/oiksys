@@ -24,8 +24,11 @@ COPY devkit/modules devkit/modules
 COPY devkit/simulator/own.mjs devkit/simulator/ads.mjs devkit/simulator/data.mjs devkit/simulator/es.mjs devkit/simulator/
 COPY devkit/LICENSE devkit/
 COPY deploy/server/bootstrap.mjs .
-COPY deploy/server/build-site.mjs deploy/server/application.mjs deploy/server/company.mjs deploy/server/diagnose.mjs deploy/server/
+COPY deploy/server/build-site.mjs deploy/server/application.mjs deploy/server/company.mjs deploy/server/diagnose.mjs deploy/server/ending.mjs deploy/server/
 COPY deploy/server/way-out deploy/server/way-out
+COPY deploy/server/mail-out deploy/server/mail-out
+COPY deploy/server/mcp-out deploy/server/mcp-out
+COPY deploy/server/telegram-out deploy/server/telegram-out
 COPY deploy/server/iam/es.json .
 ENV OIKSYS_INSTALLATION_DIR=/site
 USER node

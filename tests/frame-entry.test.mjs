@@ -220,7 +220,7 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   assert.equal(frame.status, 200);
   const frameHtml = await frame.text();
   // The menu and the name are of who asks, so nobody else may keep the answer.
-  assert.match(frameHtml, /<nav class="ok-menu"[^>]*><ul><li><a href="\/next\/"[^>]* aria-current="page">/);
+  assert.match(frameHtml, /<nav class="ok-topnav"[^>]*><ul><li><a href="\/next\/"[^>]* aria-current="page">/);
   assert.match(frameHtml, /<script type="application\/json" id="ok-data">/);
   assert.equal(frame.headers.get("cache-control"), "private, no-store");
   assert.doesNotMatch(frameHtml, /data-ok-login-plane|\sstyle=|<style|<!--ok:/);
@@ -294,7 +294,7 @@ test("the BFF serves Ayuda, with the news in it, only with a team session", asyn
   const html = await page.text();
   assert.match(html, /data-ok-current="help"/);
   assert.match(html, /data-ok-news-list="/);
-  assert.match(html, /<nav class="ok-menu"[^>]*><ul>/);
+  assert.match(html, /<nav class="ok-topnav"[^>]*><ul>/);
   const script = await (await f.request(html.match(/src="(\/_frame\/v1\/help\.js\?v=[0-9a-f]{16})"/)[1])).text();
   assert.match(script, /from "\.\/work-frame\.js\?v=[0-9a-f]{16}"/);
   assert.doesNotMatch(await (await f.request("/next/guias/", await f.signIn(GUEST))).text(), /data-ok-menu|id="ok-data"/);

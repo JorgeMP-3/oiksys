@@ -1,11 +1,33 @@
 # Installed reads through a person's agent · oiksys.app-reads.v1
 
-Tareas offers `plane-tasks.mine@1` and Citas offers `appointments.next@1`. The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
+Tareas offers `plane-tasks.mine@1`, Citas `appointments.next@1` and Buzón [`mail.written-by@1`](oiksys-mail-v1.md). The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
 Call `list_app_reads()` each time. It returns `operations`, each with only `id`, `purpose` and the names of its required
-`inputs`. No grant gives an empty list. Then use `read_app(operation, client?)` with exactly those inputs.
+`inputs`, with their `help` if the card has it, and `changes`, what [can be prepared](oiksys-proposals-v1.md) for a yes of the person: `id`, `purpose`, `app` and its `input`. No grant gives two empty lists. Then use `read_app(operation, client?, who?, where?)` with exactly those inputs.
 The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
 and stop on refusal. A chat may remember earlier answers.
-A [task proposal](oiksys-task-proposals-v1.md) needs separate consent. No change travels on a read pass.
+[Preparing a change](oiksys-proposals-v1.md) needs separate consent. No change travels on a read pass.
+[The search of a person](oiksys-agent-search-v1.md) is one more read, with a tool and an address of its own.
+
+When a person lacks an application permission for a change, discovery may add `missing_permissions`.
+Each entry contains only the application's display name `app`, the change's `purpose` and the exact
+`permission` label from Administración. The program must be enabled and already listed by this connection.
+For a client-scoped program it must also be readable for an active client. No client, person, operation ID, input or tool is disclosed
+by the hint. Only `changes` lists callable changes. The connector asks the agent to explain that an
+administrator grants the named permission. Missing consent or a read-only connection alone never
+implies the person lacks an application permission.
+
+## Company switches
+
+[Administration](oiksys-config-v1.md#company-switches-for-agents) can disable a program for all agents.
+Discovery omits its operations and its changes. Only an otherwise authorized connection can receive its display name in the
+optional `disabled` string array. A direct read or preparation checks the person, connection, grant and requested
+client before returning 409 `program_off`. Existing refusals reveal no switch. The connector reports this
+as an answer that the company has disabled the program for agents. It gives no items and requests no retry.
+
+The portal captures the program's settings audit ID at the start of the call and requires the same enabled
+version at each identity callback and before releasing the result. Even a quick off and on invalidates that
+call. The settings lock orders the final decision against a concurrent cut. A failed check releases no data.
+A subsequent question starts from the live permissions again.
 
 ## Declarations
 
@@ -13,14 +35,15 @@ An installation application's optional `agent_operations` contains at most 16 cl
 [The Tareas manifest](../../deploy/plane-tasks/oiksys-modulo.json) shows every field. The kit checks the following.
 
 - `id` starts with the application's name and a dot. Together with a positive string `version` it is unique.
-  `dueno` is the same application. `tipo` is `lectura` (with `accion` it is [a change that an agent prepares](oiksys-proposals-v1.md#1-the-card)), `purpose` is a short plain description for the person.
-  `por_cliente` is true and `datos_personales` is boolean. `permisos` names exactly the owner's declared `leer` action.
+  `dueno` is the same application. `tipo` is `lectura` (with `accion` it is [a change that an agent prepares](oiksys-proposals-v1.md#1-the-card), and with `busqueda`, [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares)), `purpose` is a short plain description for the person.
+  `por_cliente` is the one of the application's permissions and `datos_personales` is boolean. With `false` it is a read [of a person and of no client](#of-a-person-and-of-no-client). `permisos` names exactly the owner's declared `leer` action.
 - `method` is GET. The fixed `path` belongs to the application's API. The portal selects its installed gateway.
-  `input` is empty or requires one `client` string of at most 200 characters. No other input is accepted.
+  `input` is empty or requires one string of at most 200 characters: `client`, or `who` in a read of no client. In a [program with an MCP](oiksys-outside-mcp-v1.md#1-the-card) it is always `where`, with its `help`. No other input is accepted.
 - `output` bounds `maxItems` to 1–200 and lists admitted `statuses` including `complete`.
   Each item must have `client: {id}` within the allowed set and exactly the listed `fields`.
   Field types are `date` (YYYY-MM-DD), `time` (HH:mm), `project-item` (linked project UUID and item UUID joined
-  with a dot) and nonempty `string` with `maxLength` of 1–2048. Only `nullable: true` permits null.
+  with a dot) and nonempty `string` with `maxLength` of 1–4096. Only `nullable: true` permits null.
+  A `string` with `outside: true` was written by somebody who is not of the company. The portal gives those fields apart, in `written_outside`.
   An unexpected field or invalid item stops the entire response.
 - Only Tareas declares `salida`, the exact subset below. The way out enforces both its own limits and the installed declaration.
 
@@ -41,6 +64,9 @@ A missing identifier leaves the read off.
 In Mi perfil → Tu agente the person can allow each read separately on each connection. The own connection list
 includes `reads` with `id`, `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
 declaration. It is public and grants no access. A stale page cannot allow a different declaration.
+While a company switch is off, the displayed choices for a program the person can read include its name in
+`disabled`. Client-scoped programs also require a readable active client. This is independent of `allowed`. Turning the program on again
+preserves the person's last choice, including a withdrawal made while it was off.
 `PUT /api/bff/v1/agents/<id>/reads/<stamp>` and `DELETE` there take the person's session, Origin and CSRF.
 They return `{allowed}`. Old and new connections start off. No ten-minute grant carries over.
 Signing out of the portal does not disconnect the agent. Withdraw the read or disconnect the agent to stop it.
@@ -75,13 +101,22 @@ An absent, ambiguous or hidden client gives the same 404. Only that client is na
 When the company uses its own word for a client, a successful read also includes `client_noun`
 with `singular`, `plural` and `gender` from the live portal settings. Use it for labels. Do not rewrite names or task titles.
 
+### Of a person and of no client
+
+A mailbox is of its person. Its read needs the application's `leer` and not `clientes · leer`, its items have no `client`, `/me` gives an empty
+`clientes` and also `input: {who}`, what the person asked, and `oiksys_app_reads` records an empty list of clients: [only its person](oiksys-agent-reads-v1.md#what-is-only-of-its-person) finds that line. Everything else is the same: the
+grant, the pass of the live call, the checks before delivery and the company switch. Only an application with [`servidor.correo`](oiksys-mail-v1.md#1-what-is-declared-and-accepted)
+may also answer `not_connected`, `reconnect`, `not_allowed`, `registration_expired`, `try_later`, `needs_confirmation` or `unreachable`, always without items.
+A program with an MCP has [a list of its own](oiksys-outside-mcp-v1.md#5-what-an-agent-gets), and `/me` gives it `input: {where}`.
+
 ### Next appointment
 
-`appointments.next@1` requires `client`. Citas accepts the agent pass only on `GET /api/citas/v1/proxima`
+`appointments.next@1` requires `client`. Citas accepts this read's pass only on `GET /api/citas/v1/proxima`
 without a query. It checks the single client supplied by the live `/me` against its own current read permission.
 The read skips marked arrivals and slots at or before the current minute in the company's time zone.
 The client page still allows recording late arrivals. The response gives `status: "complete"` and either one item
 with `client`, `date` and `time`, or an empty array for no upcoming appointment. The private reason never leaves Citas through this read.
+[Preparing a move](oiksys-proposals-v1.md#moving-an-appointment) has a separate consent and pass.
 
 ### Open tasks
 
@@ -104,8 +139,9 @@ the client's name. The response has `operation`, `status` and `items`. Each item
 unreadable response gives 503. Hidden and absent operations give the same 404. Extra inputs give 400.
 
 Before delivery the portal checks access again. A changed client set or link discards the entire response.
-It records time, person, connection, operation and the selected client IDs in the append-only `oiksys_app_reads`,
-without any task words. Failure to record stops delivery.
+It records time, person, connection, the name of the program, operation and the selected client IDs in the append-only `oiksys_app_reads`,
+without any task words. Failure to record stops delivery. Until 30 December 2026 the portal also read the tasks to prepare a change of one of them, and that
+read has the operation of the change, because the agent did not get it. Its person and whoever administers [see the rest](oiksys-agent-reads-v1.md#what-it-asked-an-application-for).
 
 ## The way out
 

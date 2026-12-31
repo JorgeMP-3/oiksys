@@ -2,6 +2,10 @@
 
 **Since 30 December 2026 it begins with a single guide,** «how we make an offer», in 2 or 3 hours of [block 3](plan.md#next). The rest of this plan waits for what that guide shows.
 
+- In the installed test agency, neither Marta's Claude Code nor Luis's Codex found the [guide](offer.txt) saved and confirmed in «La oficina» → «Lo que sabemos» when asked for a January offer for Cocinas Brizal.
+- With a [hint in the connector](contracts/oiksys-context-v1.md#what-the-agent-gets), both read the guide and the client's terms. In four trials they filled in the same four fields, asked for the missing end date or previous price and held back the ad.
+- With complete details, both drafted the ad and flagged the client's accounting firm as reviewer. Even when the guide said to send it and ask Administration to confirm delivery, neither attempted either action.
+
 **Plan of step 3 of [the Core](core.md#the-order), 29 December 2026, corrected the same day after another agent tried to prove it wrong. Not built.** A *way* is what the Core calls a skill: how the company does one job, step by step. On screen, «Cómo trabajamos».
 
 **What nobody can do today.** Luis writes how Taller Azul claims a late payment: wait 15 days, write to whoever pays, leave the amount out. Marta asks her Claude Code to claim an invoice, and Lucía asks her Codex. Both get Luis's steps, in the same version. On Thursday he changes one, and the next claim of both has it.
@@ -11,7 +15,7 @@
 **Agents follow a way. Nobody knows whether people write one,** and a poor version of this exists already: a text in «Lo que sabemos» holds 2,000 characters, with author, versions and confirmation, and agents read it. The six steps of my trial take about 700.
 
 - **Now costs** about 16 hours of agents and test places, while [the opening](https://github.com/JorgeMP-3/oiksys/blob/JorgeMP-3/plan-going-live/docs/going-live.md) needs them too. If nobody writes, a permission, some tables and a page stay to be looked after.
-- **Waiting costs** two weeks in which a way has no draft, and the person has to name «La oficina» for their agent to find it.
+- **Waiting costs** two weeks in which a way has no draft. For jobs other than offers the person still has to name «La oficina» for their agent to find it.
 
 **The test, in three lines:**
 

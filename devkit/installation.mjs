@@ -4,7 +4,7 @@
 // Without it the kit uploads nothing. http is only for a stand-in on this same computer, which never gets a login.
 // `administrator`, with `name` and `mail`, is who receives the file of a proposal; without it, the kit says what they do.
 // The file in the repository is an invented company. An installation gives its team a kit with its own file.
-import { RESERVED, CLIENT_MODULES } from "./modules/catalogue.mjs";
+import { RESERVED, CLIENT_LIST, CLIENT_MODULES } from "./modules/catalogue.mjs";
 import { discover } from "./modules/application.mjs";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -30,7 +30,7 @@ export function installedModules() {
   const apps = discover(directory, matrix);
   return {
     reserved: new Set([...RESERVED, ...apps.flatMap(m => [m.id, m.path])]),
-    clients: [...CLIENT_MODULES, ...apps.filter(m => m.perClient && m.actions.includes("leer")).map(m => m.id)],
+    clients: [CLIENT_LIST, ...CLIENT_MODULES, ...apps.filter(m => m.perClient && m.actions.includes("leer")).map(m => m.id)],
     apps,
   };
 }

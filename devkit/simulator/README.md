@@ -2,7 +2,7 @@
 
 What a tool touches of OikSys, on your computer and with **invented data**:
 
-1. **The page around it:** the styles and the scripts OikSys serves (`/_shell/v1/…`, `/styles.css`), and a small bar with the test person.
+1. **The page around it:** the frame that OikSys puts a tool in ([`oiksys-caja.v1`](../../docs/contracts/oiksys-caja-v1.md)), with the same policy and scripts (`../frame/`), and a small bar with the test person. What stops in it is said on the page and in the terminal.
 2. **The identity.** On each request to `/api/<application>/…` it signs a test pass in the shape of [`oiksys.identity.v1`](../../docs/contracts/oiksys-identity-v1.md): RS256, 15 seconds, for that application only. It is checked as in OikSys. The key is made on start and is good for nothing else.
 3. **The applications.** They answer the capabilities of the catalogue with the shape of their contracts and the same errors (400, 401, 403, 404, 409, 503). What is not in the catalogue is 404, except a few reads it keeps for trying what is not published yet (`unpublished-capabilities.openapi.json`).
 4. **The server of a full module,** with a database that lives in memory: each start is a new one.
@@ -12,8 +12,6 @@ What a tool touches of OikSys, on your computer and with **invented data**:
 ```sh
 ./devkit simular [folder …] [--puerto 4810]
 ```
-
-The page of a build served like this shows no data: outside OikSys its reads are refused. To see data, `pnpm dev`. A block does show them, because the simulator puts it in a frame as OikSys would.
 
 | Address | What it is |
 |---|---|
@@ -28,7 +26,8 @@ The page of a build served like this shows no data: outside OikSys its reads are
 | `data.mjs` | The clients, ads and figures. They come from a seed: the same for the same date on any computer |
 | `es.mjs` | Everything it writes on the screen, and the names of the invented people and clients |
 | `ads.mjs`, `comment-action.mjs` | The answers |
-| `bar.mjs`, `shell/bar.js`, `shell/bar.css` | The bar over a page that somebody is trying (below) |
+| `bar.mjs`, `shell/bar.js`, `shell/bar.css`, `shell/writing.js` | The bar over a page that somebody is trying (below), and what tells it from the frame that something is half written |
+| `page.mjs`, `page.js` | The page around a tool, and what it asks before each request |
 | `block-relay.mjs`, `blocks.js` | The page that shows a block, and which reads it lets through |
 | `real.mjs` | Reads with real data. **Not usable yet:** it needs a portal in service that gives personal keys ([AGENTS.md](../AGENTS.md), «Real data») |
 
@@ -52,7 +51,7 @@ Only invented names. Each alias is 2 to 20 lower case letters, and there are bet
 
 ## To show a page to somebody who does not program
 
-From code, `start({ bar: true, isolateServers: true })` serves the pages with one thin bar on top: whom the page is seen as, the other people one press away, and that the data is invented. Each tab keeps its own person, in `?persona=`.
+From code, `start({ bar: true, isolateServers: true })` serves the pages in their frame, with one thin bar on top: whom the page is seen as, the other people one press away, and that the data is invented. Each tab keeps its own person, in `?persona=`.
 
 `mount(folder, { version, dataDir, keepData, restoreData })` puts a page, or another version of it, without stopping:
 
