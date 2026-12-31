@@ -25,7 +25,7 @@ G = [
         ("administracion.html#luis", ["administracion.html#bruno", "administracion.html#quitar-cliente"], None),
         ("administracion.html#aplicaciones", [], None),
         ("administracion.html#plane-parado", [], None),
-        ("administracion.html#puestos", [], None),
+        ("administracion.html#puestos", ["administracion.html#puesto"], None),
         ("administracion.html#registro", [], None)]),
     ("Tu perfil y el primer día", "3", [
         ("perfil.html", ["perfil.html#recien", "perfil.html#plane-parado", "agentes.html#mio"], None),

@@ -15,7 +15,7 @@ const una = async (name, steps, w = 1440, ht = 900, mode = 'light') => {
     ve: s => p.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.checkVisibility() && e.getClientRects().length).map(e => e.innerText.replace(/\s+/g, ' ').trim()), s),
     abierta: () => p.evaluate(() => document.querySelector('#equipo').matches(':popover-open')), foco: () => p.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.innerText.replace(/\s+/g, ' ').trim()),
     // where each thing of the accepted page is
-    sitio: () => p.evaluate(() => [...document.querySelectorAll('.cli *')].filter(e => !e.closest('.eq, svg, .carp, .ask1, .busca > .btn') && !e.matches('.alto, .busca') && e.checkVisibility()).map(e => { const r = e.getBoundingClientRect(); return [e.tagName + (e.closest('.id') ? ' id' : '') + ' ' + (e.innerText ?? '').trim().slice(0, 24), Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })),
+    sitio: () => p.evaluate(() => [...document.querySelectorAll('.cli *')].filter(e => !e.closest('.eq, svg, .carp, .ask1, .busca > .btn') && !e.matches('.alto, .busca, .id > span') && e.checkVisibility()).map(e => { const r = e.getBoundingClientRect(); return [e.tagName + (e.closest('.id') ? ' id' : '') + ' ' + (e.innerText ?? '').trim().slice(0, 24), Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })),
   };
   try { await steps(p, G, (q, a, c) => es(name + ', ' + q, a, c)); } catch (e) { mal.push(name + ': ' + e.message.split('\n')[0]); }
   await c.close();

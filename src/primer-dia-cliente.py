@@ -50,7 +50,7 @@ NJS = r'''
 {const U=$('.nue'),CAFE='Café de la Plazuela',H=$('.nada h2'),set=(...c)=>{U.classList.remove('mano','sin','prop1');U.classList.add(...c.filter(Boolean))};
 const COSA=['','una cosa','dos cosas','tres cosas','cuatro cosas','cinco cosas'];
 const cuenta=()=>{const n=$$('.facts li').length;H.textContent=n?`Ya sabemos ${COSA[n]||n+' cosas'} de ellos`:'Todavía no sabemos nada de ellos'};
-function apunta(t){const li=document.createElement('li');li.className='fact';li.innerHTML=`<p></p><div class="src">${fc('marta',26)}<span>Lo has escrito ahora mismo</span><button class="con2">Confirmarlo</button></div>`;$('p',li).textContent=t;$('.facts').prepend(li);cuenta();say('Guardado. Lo lee quien ve este cliente.',()=>{li.remove();cuenta();hush()});clearTimeout(tt);tt=setTimeout(hush,6000)}
+function apunta(t){const li=document.createElement('li');li.className='fact';li.innerHTML=`<p></p><div class="src">${fc('marta',26)}<span>Lo has escrito ahora mismo</span><button class="con2">Confirmarlo</button></div>`;$('p',li).textContent=t;$('.facts').prepend(li);cuenta();say('Guardado. Lo lee quien ve lo que sabemos de ellos.',()=>{li.remove();cuenta();hush()});clearTimeout(tt);tt=setTimeout(hush,6000)}
 document.addEventListener('submit',e=>{const f=e.target;e.preventDefault();e.stopPropagation();
 if(f.matches('.put,.escribe')){const i=$('input,textarea',f),t=i.value.trim();if(!t)return i.focus();apunta(t);i.value='';i.focus()}
 if(f.matches('.llama')){const n=f.n.value.trim(),q=f.q.value.trim(),t=f.t.value.trim();if(!n)return f.n.focus();if(t&&!/^[\d\s+().\/-]{3,40}$/.test(t)){say('Ese teléfono tiene algo que no es un número.');return f.t.focus()}

@@ -11,6 +11,8 @@ arte.face("hugo", "#d8e6c3", "#eab98f", "#cb946a",
           '<path d="M27 47C23 24 36 12 51 12c16 0 27 11 23 35l-4 9H31z" fill="#6b4423"/>',
           '<path d="M31 43c-3-15 5-25 19-25 15 0 23 9 19 25-2-5-4-8-6-13-4 3-8 1-11-2-4 4-10 5-14 3-3 3-5 7-7 12z" fill="#6b4423"/><path d="M42 60q8 5 16 0c0 6-4 9-8 9s-8-3-8-9z" fill="#6b4423" opacity=".28"/>', "#b4552a")
 arte.app("claves", "#2b6e4f", '<circle cx="18" cy="24" r="7.500" fill="none" stroke="#fff" stroke-width="4"/><path d="M25.500 24H39M34 24v7M39 24v5" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/>')
+arte.app("clientes", "var(--ng)", '<path d="M9 14a2 2 0 0 1 2-2h9l4 4h13a2 2 0 0 1 2 2v2H9z" fill="var(--nt)"/><path d="M9 20h30v14a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2z" fill="var(--nf)"/>')
+arte.app("sabemos", "var(--ng)", '<rect x="11" y="9" width="26" height="30" rx="2" fill="var(--nf)"/><path d="M16.500 17h15M16.500 24h15M16.500 31h9" stroke="var(--ng)" stroke-width="3.500" stroke-linecap="round"/>')
 arte.ic("sol", '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M18.700 5.300l-1.800 1.800M7.100 16.900l-1.800 1.800"/>')
 arte.ic("salir", '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>')
 M.PERSONAS["hugo"] = {"nombre": "Hugo Olmo", "corto": "Hugo", "puesto": "Equipo", "cara": "f-hugo"}
@@ -32,6 +34,7 @@ DATA = {
         "tiradas": {"n": "Tiradas", "l": "a-tiradas"}, "plane": {"n": "Plane", "l": "a-tareas"}, "slack": {"n": "Slack", "l": "a-slack"},
         "claves": {"n": "Contraseñas", "l": "a-claves"},
         "buscar": {"n": "Búsqueda", "l": "a-buscar"}, "inicio": {"n": "Inicio", "l": "a-inicio"},
+        "clientes": {"n": "Clientes", "l": "a-clientes"}, "sabemos": {"n": "Lo que sabemos", "l": "a-sabemos"},
     },
 }
 
