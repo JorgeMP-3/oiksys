@@ -55,6 +55,8 @@
 .is-agents > li > :is(p, div, details) { grid-column: 1 / -1; min-width: 0; }
 .is-agents > li > p { max-width: 44rem; font-size: var(--ok-t-body); line-height: 1.5; text-wrap: pretty; }
 .is-agents .ok-lets { display: grid; gap: 1.5rem; }
+/* The notice of before goes with the next press, and with it the room it had at the end: held, so that whoever is at the end stays there until the new one. */
+.is-profile[data-held] > :is(.ok-list-area, .ok-panel) { padding-bottom: 11rem; }
 /* As tall without its button as with it: when the last one is given, nothing moves under whoever has just pressed. */
 .ok-let-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.375rem 1rem; min-height: var(--ok-h); }
 .ok-let h4 { margin: 0; color: var(--ok-fg-2); font: var(--ok-strong) var(--ok-t-body) / 1.4 var(--ok-font); }

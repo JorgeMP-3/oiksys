@@ -67,6 +67,8 @@ test("each one has what their agent did with what is only theirs, and nobody els
   assert.equal((await member.api("/api/bff/v1/agents/" + mine.id, "DELETE")).status, 200);
   const { version } = (await owner.api("/api/admin/permisos")).body;
   assert.equal((await owner.api("/api/admin/permisos", "PUT", { version, changes: ["leer", "escribir"].map((action) => ({ kind: "persona", user_id: member.id, app: "canales", action, clients: null })) })).status, 200);
+  // What was waiting for their yes is not in Inicio any more, and that is said.
+  personal.changes.lines[0].closed = true;
   assert.deepEqual((await f.own()).personal, personal);
 });
 

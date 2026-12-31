@@ -56,6 +56,8 @@ One line for each change, that is [a list with one yes](oiksys-proposals-v1.md).
 | `refused` | There was a yes, and nothing was done |
 | `unknown` | There was a yes, and **nobody knows whether it was done.** Also a task whose result is not written down one minute after the yes, and an event that this version does not know |
 
+- **`closed: true`,** only in what each person has of their own: it waits, and they cannot answer it now, because it is not in Inicio any more. They have lost a client of it, or the permission to do it there.
+  It does not say which of the two, nor the name of the client. With the permission back within the day, it waits for them again. When nobody can know it, it is not said.
 - **Each client has its figures:** `things`, how many it was going to change; `made`, how many are done; `unknown`, of how many nobody knows. What is left was not done.
 - `change` is the identifier with its version, and `purpose`, what the card of the program calls it, for a page without words of its own. `null` when it has no card any more.
 - **`href` leads to where it can be looked for in its program,** because no name is kept: the task, or, of a list of which nobody knows something, the tasks of

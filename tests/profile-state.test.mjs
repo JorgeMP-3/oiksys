@@ -236,7 +236,9 @@ async function asking(answer = () => ({ status: 200, body: { allowed: true } }))
 test("one press asks for each thing that was missing on that screen, one by one, and for nothing that came later", async () => {
   const { profile, more, agent, rows, asked, allowed } = await asking((stamp) => { if (stamp === "a") more.push("f"); return { status: 200, body: { allowed: true } }; });
   assert.equal(await profile.allowAll(agent(), rows()), true);
-  assert.deepEqual([asked(), allowed(), profile.state().done, profile.state().problem], [["PUT reads/a", "PUT reads/b", "PUT reads/c"], "abc", { action: "allowAll", title: "Codex" }, null]);
+  // What it was about goes with it: the page says it by its names.
+  const { action, reads } = profile.state().done;
+  assert.deepEqual([asked(), allowed(), action, reads.map((read) => read.purpose), profile.state().problem], [["PUT reads/a", "PUT reads/b", "PUT reads/c"], "abc", "allowAll", ["Purpose a", "Purpose b", "Purpose c"], null]);
   assert.deepEqual(rows().filter((read) => !read.allowed).map((read) => read.purpose), ["Purpose f"], "the new one waits for its own yes");
   // What prepares a change has an address of its own. And one alone is one permission.
   await profile.allowAll(agent(), rows(true));

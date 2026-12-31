@@ -29,6 +29,7 @@ NOTHING = 'Nothing waits for this person in «Inicio» now. '
 LATER = 'What they left for later in their browser is here too: if they say that they put it off, it is so. '
 PREPARED = ('`prepared` is what became of what their agents left prepared these days; `by_you`, what you did. Only what says `waiting` still waits for their yes. The rest is over: '
             'never tell it as pending, and do not advise with it. `result` says how it ended and, if something was not done, `why`. '
+            'One whose `answer` says that they cannot answer it now is not done and is not in «Inicio»: they have lost a client of it, or the permission, and whoever administers can give it back. '
             'If nobody knows whether it left or was done, it may be: say it so, with what `result` says to do, and do not offer to prepare it again before the person has looked. '
             'Two messages or two answers are told apart by who each one is for, `about`, by how it begins, `says`, and by the subject of the letter that it answers, in `wrote`: name them by that. '
             'If how it begins is not here, only their page has its words: say so, and do not give the ones that you prepared as what was sent. ')

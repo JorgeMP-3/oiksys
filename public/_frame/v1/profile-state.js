@@ -80,7 +80,7 @@ export function createProfile({ read, send, session, address, about, ownName = "
     const answer = await send(consentOf(agent, read), undefined, read.allowed ? "DELETE" : "PUT").catch(() => null);
     await readAgents();
     return good(answer) ? null : "unknown";
-  }, { title: agent.program });
+  }, { title: agent.program, reads: [read] });
   /**
    * One press for `reads`, what a group had not allowed on the screen where it was pressed. Each one is a yes of its own, that the server looks at
    * alone, and one that has come since is not among them. What was refused is said by its name, and the others stay given.
@@ -101,7 +101,7 @@ export function createProfile({ read, send, session, address, about, ownName = "
     // An answer that was lost on the way may be of something that was given: the list says it.
     const left = reads.filter(({ stamp }) => !given.has(stamp) && !now.reads?.some((one) => one.stamp === stamp && one.allowed));
     return left.length ? { kind: "left", agent: agent.id, proposal: Boolean(reads[0].proposal), left: left.map(({ purpose }) => purpose), some: left.length < reads.length } : null;
-  }, { title: agent.program });
+  }, { title: agent.program, reads });
   const endAgent = (agent) => act("end", async () => {
     const answer = await send(`${AGENTS}/${agent.id}`, undefined, "DELETE").catch(() => null);
     // The server has said it: whatever the next read says, or if it does not arrive, this one has ended.
@@ -132,13 +132,13 @@ export function createProfile({ read, send, session, address, about, ownName = "
   }
 
   // ── What is written ──
-  /** One at a time. An answer that never came may be of something that was saved: `again` reads what there is now. `work` gives what went wrong: its kind, or an object with it. */
-  async function act(action, work, { title = "", again = null } = {}) {
+  /** One at a time. An answer that never came may be of something that was saved: `again` reads what there is now. `work` gives what went wrong: its kind, or an object with it. `reads`: the permissions it is about, that are what is said once it is done. */
+  async function act(action, work, { title = "", again = null, reads = null } = {}) {
     if (state.busy) return false;
     set({ busy: action, problem: null, done: null });
     let wrong = await work().catch(() => "unknown");
     if (wrong === "unknown" && again) wrong = (await again()) === "saved" ? null : wrong;
-    set({ busy: null, ...(wrong ? { problem: { action, ...(wrong.kind ? wrong : { kind: wrong }), ...(title && { title }) } } : { done: { action, title } }) });
+    set({ busy: null, ...(wrong ? { problem: { action, ...(wrong.kind ? wrong : { kind: wrong }), ...(title && { title }) } } : { done: { action, ...(reads ? { reads } : { title }) } }) });
     return !wrong;
   }
 

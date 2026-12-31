@@ -231,9 +231,11 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       if (document.activeElement === document.body) (currentTarget.isConnected ? currentTarget : group.querySelector("h4"))?.focus({ preventScroll: true });
     };
     /** One permission: what it is for, in the words of its application, whether it is given, and its button. */
-    const permit = (one, others) => (read) => {
-      const label = read.allowed ? d.stopRead : d.allowRead, note = lacksMail(read, one.reads) ? d.lacksMail : others && apart(read) && !read.allowed && !read.disabled ? d.apart : null;
-      return html`<li><span><b>${read.purpose}</b>${read.allowed ? html`<small class=${read.disabled ? nothing : "ok-let-on"}><span>${icon("check")}${d.allowed}</span></small>` : nothing}${note ? html`<small>${note}</small>` : nothing}</span>
+    const permit = (one, rows) => (read) => {
+      const label = read.allowed ? d.stopRead : d.allowRead, note = lacksMail(read, one.reads) ? d.lacksMail : rows.length > 1 && apart(read) && !read.allowed && !read.disabled ? d.apart : null;
+      // Among others that are given, one that is not says so. With none given there is nothing to tell apart.
+      const says = [!read.allowed && rows.some((other) => other.allowed) && d.notGiven, note].filter(Boolean);
+      return html`<li><span><b>${read.purpose}</b>${read.allowed ? html`<small class=${read.disabled ? nothing : "ok-let-on"}><span>${icon("check")}${d.allowed}</span></small>` : nothing}${says.length ? html`<small>${says.map((text) => html`<span>${text}</span>`)}</small>` : nothing}</span>
         <button type="button" class="ok-btn ${read.allowed ? "is-quiet" : ""}" aria-label=${label + " · " + read.purpose} ?disabled=${!!busy} @click=${press(one, read)}>${label}</button></li>`;
     };
     /** `give`: what one press gives of these, each one as with its own button. Whoever only hears the button hears what they are too. */
@@ -242,7 +244,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       const name = d.allowAll(give.length);
       return html`<div class="ok-let" role="group" aria-label=${title}>
         <div class="ok-let-head"><h4 tabindex="-1">${title}</h4>${give.length ? html`<button type="button" class="ok-btn is-primary" aria-label=${name + " · " + title} aria-description=${give.map((read) => read.purpose).join(". ")} ?disabled=${!!busy} @click=${pressAll(one, give)}>${name}</button>` : nothing}</div>
-        ${note ? html`<p class="ok-quiet">${note}</p>` : nothing}${inGroup(one, rows[0]) ? leftOf(problem) : nothing}<ul class="ok-todos">${rows.map(permit(one, rows.length > 1))}</ul></div>`;
+        ${note ? html`<p class="ok-quiet">${note}</p>` : nothing}${inGroup(one, rows[0]) ? leftOf(problem) : nothing}<ul class="ok-todos">${rows.map(permit(one, rows))}</ul></div>`;
     };
     /** What reads apart from what prepares a change, and first what the company has turned off. Of several agents, only the first one has it unfolded. */
     const lets = (one, i) => {
@@ -308,16 +310,18 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   const parts = { menu: menuPart, puesto: postPart, permisos: canPart, plane: planePart, claves: keysPart, agente: agentPart, registro: recordPart, puestos: postsPart, guardado: storedPart };
   // An address of something this company does not have: it says so, with the way back.
   const has = (open, state) => (open === "plane" ? !about.local : open === "claves" ? state.keys.kind !== "off" : open === "agente" ? canConnect(state) : open === "registro" ? hasRecord(state) || ["loading", "down"].includes(state.agentReads.kind) : open === "puestos" ? about.roles.length > 0 : true);
+  /** The permissions of a press, by their names. Of more than three, how many and of which group: the rows are there to read them. */
+  const whichOf = (reads) => (reads.length > 3 ? d.those(reads.length, reads[0].proposal ? d.toPrepare : d.toRead) : T.list(reads.map((read) => `«${read.purpose}»`)));
   const did = { menu: m.saved, ...m.did, post: r.did, forget: T.stored.did, create: k.did.create, withdraw: k.did.withdraw, ...g.did, ...d.did };
 
   // ── The page ──────────────────────────────────────────────────────────────
   function draw() {
     const state = profile.state(), { open, done, focus } = state, opens = open !== seen.open;
     if (opens) Object.assign(ui, { post: null, role: null, copied: false });
-    render(html`<div class="ok-split is-profile" ?data-side=${Boolean(open)} ?data-record=${open === "registro"}>
+    render(html`<div class="ok-split is-profile" ?data-side=${Boolean(open)} ?data-record=${open === "registro"} ?data-held=${Boolean(state.busy || state.problem)}>
       <section class="ok-list-area" aria-label=${T.title} aria-busy=${state.ready ? nothing : "true"} @keydown=${walk}>${area(state)}</section>
       ${keyed(open, !open ? nothing : has(open, state) ? parts[open](state) : html`<article class="ok-panel">${empty(T.unknown, button({ label: W.close, click: () => go(null) }))}</article>`)}
-      ${doneLine({ done, name: done && (done.action === "post" && postOf(user(), state.profile).kind !== "waiting" ? r.kept : did[done.action]), undo: null, dismiss: profile.dismiss })}
+      ${doneLine({ done, name: done && (done.action === "post" && postOf(user(), state.profile).kind !== "waiting" ? r.kept : did[done.action]), undo: null, dismiss: profile.dismiss, more: done?.reads ? whichOf(done.reads) : "" })}
     </div>`, place);
     if (opens && open) place.querySelector(".ok-panel-title")?.focus({ preventScroll: true });
     if (focus && focus !== seen.focus && !open) focusRow(focus.key);

@@ -235,7 +235,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const context = new ContextStore(db, permissions, now), cards = new ClientCards(context);
   const requests = new RequestStore(db, permissions, context, permissions.editable, now);
   const proposedTexts = new ProposedTexts(context, cards, requests);
-  const agentReads = new AgentReads(context, TIME_ZONE);
+  const agentReads = new AgentReads(context, TIME_ZONE, async person => (changes ? changes.list(person) : { proposals: [] }));
   const problems = problemStore(db, now);
   const contextService = createContextService({ store: context, cards, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
