@@ -266,13 +266,14 @@ for (const { name, launch, context } of browsers()) {
       await look("three-given");
     });
 
-    open("the three that any company has are kept by the server with one press, and each one is taken away alone", async ({ go, part, done, button }) => {
+    open("the three that any company has are kept by the server with one press, and each one is taken away alone", async ({ go, look, part, done, button }) => {
       const mine = await wire.connect(db, OWNER, { created_at: now - 60 }), kept = async () => (await db.query("SELECT operation FROM oiksys_app_read_grants WHERE connection_id=$1", [mine.id])).map((one) => one.operation.split("@")[0]).sort();
       await go();
-      await button("Permitir los 3 que faltan · Leer").click();
+      await button("Permitir los tres que faltan · Leer").click();
       await part.getByText("Le has dado los 3 permisos.").waitFor();
       await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: /«Leer lo que me espera en Inicio[^»]*», «Dejar en mi Inicio[^»]*» y «Buscar en OikSys[^»]*»/ }).waitFor();
       assert.deepEqual(await kept(), ["oiksys-home.leave", "oiksys-home.read", "oiksys.search"]);
+      await look("three-reads");
       await button(/^Quitar permiso · Buscar en OikSys/).click();
       await part.getByText("Le has dado 2 de 3 permisos.").waitFor();
       assert.deepEqual([await kept(), await button("Permitir el que falta · Leer").count()], [["oiksys-home.leave", "oiksys-home.read"], 1]);
