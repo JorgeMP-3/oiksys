@@ -81,7 +81,7 @@ test("a new letter goes by Microsoft too, and answers none", async (t) => {
 });
 
 test("what Microsoft did not do ends as not sent, and what nobody knows is never sent again", async (t) => {
-  const { there, db, result, approve, sign, waiting, keep, member } = await withMicrosoft(t), partOf = async ({ id }) => (await db.query("SELECT id FROM oiksys_proposal_parts WHERE proposal_id=$1", [id]))[0].id, submitted = () => there.calls.filter(({ action }) => action === "sendMail").length;
+  const { there, db, result, approve, sign, poster, waiting, keep, member } = await withMicrosoft(t), partOf = async ({ id }) => (await db.query("SELECT id FROM oiksys_proposal_parts WHERE proposal_id=$1", [id]))[0].id, submitted = () => there.calls.filter(({ action }) => action === "sendMail").length;
   await sign("send");
   const { apps: { send: app } } = there;
   let one = await waiting("Zero");
@@ -103,6 +103,14 @@ test("what Microsoft did not do ends as not sent, and what nobody knows is never
   const calls = submitted();
   assert.equal((await approve(one, "Second")).status, 404);
   assert.equal(submitted(), calls);
+  // It took the letter, and says that it got tired of waiting for it.
+  keep.db.exec("DELETE FROM submissions");
+  assert.equal((await poster()).note, null);
+  there.faults.sendMail = () => [408, { error: { code: "invented" } }];
+  one = await waiting("Third");
+  assert.equal((await approve(one, "Third")).status, 200);
+  assert.deepEqual([(await result(one.id)).outcome, submitted(), keep.outcome(await partOf(one), member.id), keep.sending(member.id).state], [["unknown"], calls + 1, "unknown", "connected"]);
+  assert.match((await poster()).note, /^Puede que ya se respondiera desde OikSys/, "and her agent does not take it for a letter without an answer");
 });
 
 test("Inicio tells whoever administers that a registration ends, and is as it was for everybody else", async (t) => {

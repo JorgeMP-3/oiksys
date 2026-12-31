@@ -19,8 +19,7 @@ function keptOf(first) {
   let last = Promise.resolve();
   one.renewing = (work) => {
     const mine = last.then(async () => {
-      const { key, ...said } = await work(one.key);
-      if (key) { if (one.broken) throw Error("disk"); one.key = key; one.all.push(key); }
+      const { key, ...said } = await work(one.key, (next) => { if (one.broken) throw Error("disk"); one.key = next; one.all.push(next); });
       return said;
     });
     last = mine.catch(() => {});
@@ -157,9 +156,9 @@ test("a yes to reading does not send, one to sending does not read, and each key
   // As they are: each one with the registration of the other.
   await failsWith(one.send(read, MESSAGE), "reconnect", { ended: true });
   await failsWith(one.letters(send, { who: "Luis" }), "reconnect", { ended: true });
-  // And if somebody mixed the registrations up: the key says what it opens.
-  await failsWith(one.send(read, MESSAGE, async () => {}, { registration: one.registrations.read }), "reconnect", { ended: true });
-  await failsWith(one.letters(send, { who: "Luis" }, { registration: one.registrations.send }), "reconnect", { ended: true });
+  // And if somebody mixed the registrations up: the key says what it opens, and it is not the fault of who has it.
+  await failsWith(one.send(read, MESSAGE, async () => {}, { registration: one.registrations.read }), "registration_expired", { ended: false });
+  await failsWith(one.letters(send, { who: "Luis" }, { registration: one.registrations.send }), "registration_expired", { ended: false });
   assert.deepEqual([there.sent, calls.length], [[], before], "not even the door hears of it");
   const loose = microsoft({ sends: true, places: there.places, fetchImpl: async (to, how) => { const said = await fetch(to, how); return String(to).endsWith("/token") ? new Response(JSON.stringify({ ...await said.json(), scope: undefined })) : said; } });
   await failsWith(loose.send({ account: mail.marta, key: (await one.connected("read")).key, time: TIME, registration: one.registrations.read, message: MESSAGE, beforeData: async () => {} }), "not_allowed", { undone: true });
@@ -169,15 +168,22 @@ test("a yes to reading does not send, one to sending does not read, and each key
   assert.deepEqual([await one.office.page.end({ key: read.key }), there.asked], [true, asked], "Microsoft has no way to end one key: the only copy is the one that is deleted here");
 });
 
-test("a registration that was allowed more than its thing is not good, neither at the beginning nor later", async (t) => {
+test("a registration that was allowed something else is not good, and nobody loses their key for it", async (t) => {
   const one = await world(t), { there, mail } = one, read = await one.connected("read");
   there.apps.read.allowed = ["Mail.Read", "Mail.Send", "User.Read"];
   const said = await one.arrive("read", mail.marta);
   assert.deepEqual([said.missing, said.extra], [[], true], "nobody is connected with it");
   there.tired();
   await failsWith(one.letters(read, { who: "Luis" }), "registration_expired", { ended: false });
-  there.apps.read.allowed = ["User.Read"];
-  await failsWith(one.letters(read, { who: "Luis" }), "reconnect", { ended: true });
+  // One thing in the place of the other, or nothing. Microsoft kills the key of before each time, and the one that came with the refusal is the one that is kept.
+  for (const allowed of [["Mail.ReadWrite"], ["Mail.Send"], ["User.Read"]]) {
+    there.apps.read.allowed = allowed;
+    const { key } = read;
+    await failsWith(one.letters(read, { who: "Luis" }), "registration_expired", { ended: false });
+    assert.notEqual(read.key, key);
+  }
+  there.apps.read.allowed = ["Mail.Read", "User.Read"];
+  assert.equal((await one.letters(read, { who: "Luis" })).all.length, 2, "put back as it was, it opens without signing in again");
 });
 
 test("the key is another one after each renewal: the new one is kept before it is used, one at a time, and none is lost", async (t) => {
@@ -300,7 +306,7 @@ test("a letter that did not go out is told from one that nobody knows about", as
   for (const [status, code] of [[400, "unreachable"], [401, "not_allowed"], [403, "not_allowed"], [404, "gone"], [413, "unreachable"], [429, "try_later"]]) { there.faults.sendMail = [status, "invented"]; await failsWith(send(), code, { undone: true }); }
   assert.deepEqual([there.sent, claimed.length], [[], 6]);
   // Microsoft keeps quiet about these: it may have gone out, and nobody says that it did not.
-  for (const status of [500, 503, 504, 302, 200, 204]) { there.faults.sendMail = [status, "invented"]; await failsWith(send(), "unreachable", { undone: false }); }
+  for (const status of [408, 409, 421, 499, 500, 503, 504, 302, 200, 204]) { there.faults.sendMail = [status, "invented"]; await failsWith(send(), "unreachable", { undone: false }); }
   there.faults = { cut: "after" };
   await failsWith(send(), "unreachable", { undone: false });
   assert.equal(there.sent.length, 1, "this one did go out");

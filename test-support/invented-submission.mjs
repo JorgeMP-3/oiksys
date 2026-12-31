@@ -1,4 +1,4 @@
-// A TLS submission server inside the test. It accepts one address and delivers only into memory.
+// A TLS submission server inside the test. It accepts one address and delivers only into memory. `after`, what it says once it has the letter, in the place of the 250.
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -9,7 +9,7 @@ import { smtp } from "../deploy/server/mail-out/smtp.mjs";
 
 export async function submission(mail) {
   const key = readFileSync(join(createRequire(import.meta.url).resolve("imapkit/package.json"), "../cert/server.key"));
-  const state = { logins: 0, received: [], cut: false, beforeData: null, refuse: false, nobody: null };
+  const state = { logins: 0, received: [], cut: false, after: null, beforeData: null, refuse: false, nobody: null };
   const server = createServer({ cert: mail.ca, key }, socket => {
     const say = line => socket.write(line + "\r\n");
     socket.on("error", () => {});
@@ -25,7 +25,7 @@ export async function submission(mail) {
             mail.box(to).addMessage("INBOX", { internaldate: new Date(), raw: lines.join("\r\n") + "\r\n" });
           }
           if (state.cut) return;
-          say("250 accepted");
+          say(state.after ?? "250 accepted");
           return;
         }
         if (line.startsWith("EHLO ")) say("250-invented\r\n250-AUTH PLAIN\r\n250 OK");

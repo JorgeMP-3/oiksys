@@ -1,6 +1,6 @@
 // The door of Microsoft 365 for the mail, Microsoft Graph (docs/contracts/oiksys-mail-v1.md, «Microsoft»): one request and what its answer means. What is asked is in microsoft.mjs.
 import { textOf } from "../mcp-out/client.mjs";
-import { Failure } from "./failure.mjs";
+import { Failure, NOT_TAKEN } from "./failure.mjs";
 
 /** How much of an answer is taken, how many requests at a time Microsoft lets each program have in one mailbox, and how many wait here for their turn. */
 const MOST = 2 * 1024 * 1024, AT_ONCE = 4, WAITING = 64;
@@ -34,7 +34,7 @@ export function doorOf({ address, fetchImpl = fetch }) {
       response = await fetchImpl(to.href, { method: mime ? "POST" : "GET", redirect: "manual", signal, ...(mime ? { body: mime.toString("base64") } : {}),
         // An identifier is still good when the letter goes to another folder.
         headers: { authorization: "Bearer " + access, accept: "application/json", prefer: 'IdType="ImmutableId"', ...(mime ? { "content-type": "text/plain" } : {}) } });
-      const { status } = response, undone = status >= 400 && status < 500;
+      const { status } = response, undone = NOT_TAKEN.includes(status);
       if (status === 429) no("try_later", { undone });
       if (status === 401 || status === 403) no("not_allowed", { undone, refused: status === 401 });
       if (status === 404) no("gone", { undone });
