@@ -88,6 +88,7 @@ describe("webkit, phone", { skip: launch ? false : "the engine is not installed"
       assert.equal(await rows.count(), 4);
       const [first] = (await ok(api("/api/bff/v1/context-unconfirmed"))).unconfirmed;
       await ok(asOwner(`/api/bff/v1/clients/${first.client.id}/context/${first.id}/confirm`, "POST", { version: first.version }));
+      await calm();
       await rows.first().locator(".ok-row-main").click();
       await page.getByText("Esto ya no está pendiente").waitFor();
       assert.equal(await rows.count(), 3);
