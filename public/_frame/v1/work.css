@@ -118,7 +118,7 @@
 .ok-agent-menu { position: relative; }
 .ok-agent-menu summary { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; cursor: pointer; list-style: none; }
 .ok-agent-menu summary::-webkit-details-marker { display: none; }
-.ok-agent-menu .ok-who-menu { right: -2.75rem; padding: 0; }
+.ok-agent-menu .ok-who-menu { right: -2.75rem; padding: 0; font-size: 1.0625rem; }
 .ok-agent-menu .ok-who-menu > div { padding: 1.5rem; }
 .ok-agent-menu .ok-who-menu b { margin-bottom: 0.375rem; font: var(--ok-head-weight) 1.5rem / 1.1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); }
 .ok-agent-menu .ok-who-menu a { font-weight: 620; }
@@ -234,7 +234,7 @@
 
   /* Never narrower than its search and its button, so that neither goes over the date: the name of the page gives way before. */
   .ok-topbar .ok-band { position: static; container: none; flex: 1; justify-content: flex-end; row-gap: 0; min-width: 6.5rem; min-height: 0; padding: 0 0 0 1rem; border: 0; background: none; }
-  .ok-topbar .ok-band:has(.ok-band-action:not([hidden])) { min-width: 14rem; }
+  .ok-topbar .ok-band:has(.ok-band-action:not([hidden])) { min-width: 12.5rem; }
   .ok-topbar .ok-band-title { position: absolute; width: 1px; height: 1px; flex: none; clip-path: inset(50%); }
   .ok-topbar .ok-band-back { display: none; }
   /* The search gives way before the button of the page, whose name stays in one line. */

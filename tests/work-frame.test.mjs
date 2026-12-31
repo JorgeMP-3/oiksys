@@ -46,7 +46,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
         asked++;
         return route.fulfill({ json: { schema_version: "oiksys.agent-reads.v1", lines, total: lines.length } });
       });
-      for (const width of [1440, 3440]) {
+      for (const width of [1280, 1440, 3440]) {
         await page.setViewportSize({ width, height: 1000 });
         await page.goto(origin + "/equipo/?rol=admin");
         const start = node => Math.round(node.getBoundingClientRect().x + parseFloat(getComputedStyle(node).paddingLeft));
