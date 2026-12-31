@@ -142,6 +142,7 @@ export class RoleStore {
         DO UPDATE SET role=excluded.role, confirmed_by=excluded.confirmed_by, updated_at=excluded.updated_at`, [userId, role, actor.id, this.now()]);
       await tx.run("INSERT INTO role_audit (actor_id, target_id, previous_role, new_role, confirmed_at) VALUES ($1, $2, $3, $4, $5)",
         [actor.id, userId, previous?.role ?? null, role, this.now()]);
+      await this.permissions?.changed?.(tx);
       return { status: 200, body: { user_id: userId, role } };
     });
   }

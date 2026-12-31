@@ -53,7 +53,9 @@ OUTSIDE = ('This is not all if they asked how everything is, what they have toda
            'So look there too before you answer, without asking first: list_app_reads, and then read_app, the mail with `since` «week» and then the letters that ask for something, one by one, with `who`; and each channel they are in. '
            'Leave in «Inicio», with leave_in_home, what waits for their answer, and tell it with the rest. If they only asked about one thing of «Inicio», this is enough. ')
 
-ROW = ('title', 'says', 'asks', 'from', 'for_day', 'text', 'since', 'by_agent', 'result', 'why')
+CHECKED = ('`checked` is how the signature of that letter was, and anybody can write as somebody else: where it is not a valid one, say so beside the name of who wrote, and that they check it by another way before they pay, sign in or send anything. ')
+
+ROW = ('title', 'says', 'asks', 'from', 'for_day', 'text', 'since', 'by_agent', 'checked', 'result', 'why')
 MARKS = ('late', 'urgent', 'withdrawn')
 DATE, WROTE = ('time', 'title', 'for_day', 'noted_by', 'text'), ('by', 'text', 'when')
 CHANGE, OVER = ('what', 'about', 'says', 'prepared', 'by', 'answer', 'result', 'why'), ('by_you', 'waiting')
@@ -105,6 +107,8 @@ def told(body):
         message += DATA
     if body.get('answers'):
         message += ANSWERS
+    if any(one.get('checked') for one in body['waits'] + body['notices']):
+        message += CHECKED
     if body['waits']:
         message += LATER
     if body['prepared']:

@@ -7,6 +7,7 @@ import { HOME, programs, programState, requireProgram } from "./agent-programs.m
 import { realDay } from "./app-read-schema.mjs";
 import { permitted } from "./app-reads.mjs";
 import { bare, claimed } from "./characters.mjs";
+import { sameLook } from "./same-look.mjs";
 import { exactly, fail, invalid, iso, written } from "./context.mjs";
 import T from "./es.mjs";
 import { INSTALLED } from "./modules.mjs";
@@ -35,8 +36,11 @@ function wordsIn(text) {
   const all = bare((text ?? "").replace(/^\s*[^\n]{1,40}[:,]\s*\n\s*(?=\S)/u, "")).replace(/\s+/g, " ").trim();
   return !all ? null : all.length <= MAX_WORDS ? all : all.slice(0, MAX_WORDS - 1).replace(/[\uD800-\uDBFF]$/, "").replace(/[\s,;:]+\S*$/, "") + "…";
 }
-/** A name that somebody gave of themselves: one that could pass for something of ours, or that holds an address, is no name. */
-const nameIn = name => { const text = cut(name, 80); return text && claimed(text); };
+// OikSys with any signs between its letters, or with others that look like them, and the agent of a person, as the pages call it.
+const OURS = /oiksys|^(?:tu|mi)agente$|^elagentede/;
+const passesForOurs = text => OURS.test(sameLook(text).replace(/0/g, "o").replace(/[1l|!]/g, "i").replace(/[5$]/g, "s").replace(/[^\p{L}\p{N}]/gu, ""));
+/** A name that somebody gave of themselves: one that could pass for something of ours, or that holds an address of mail, is no name. */
+const nameIn = name => { const text = cut(name, 80); return text && !passesForOurs(text) ? claimed(text) : null; };
 
 export class LeftWaiting extends AgentLook {
   #given = new Map(); // What each connection has read and may leave, by its mark.
@@ -161,16 +165,34 @@ export class LeftWaiting extends AgentLook {
     await tx.run(`UPDATE oiksys_left_waiting w SET ${WIPED}, done_at=$2 WHERE ${mine} AND done_at IS NULL AND at<=$3`, [person, now, now - WAITS_FOR]);
   }
   prune() { return this.db.tx(tx => this.forget(tx)); }
+  /** Somebody may have lost a program: in the transaction of a permission or a role. What was left from it goes in that step, so that giving it back brings no words back. */
+  async lost(tx) {
+    const people = new Map(), left = await tx.query("SELECT DISTINCT person, operation FROM oiksys_left_waiting WHERE done_at IS NULL ORDER BY person, operation");
+    // Also what their agents have read and could still leave. Each person and read, once.
+    for (const { person, operation } of new Map([...left, ...this.#given.values()].map(one => [one.person + " " + one.operation, one])).values()) {
+      const op = this.reads.reads.get(operation);
+      if (!people.has(person)) people.set(person, await this.reads.context.permissions.person(person, tx));
+      if (!op || permitted(people.get(person), op)) continue;
+      this.#drop(one => one.person === person && one.operation === operation);
+      await tx.run("DELETE FROM oiksys_left_waiting WHERE person=$1 AND operation=$2 AND done_at IS NULL", [person, operation]);
+    }
+  }
+  #drop(which) { for (const [id, one] of this.#given) if (which(one)) this.#given.delete(id); }
+  /** In the transaction that takes a line away from a connection: what it left with it goes, and also what it has read and could still leave. */
+  async taken(tx, person, connection) {
+    this.#drop(one => one.connection === connection);
+    await this.forget(tx, person);
+  }
   /** That connection is over: what waits of it goes at once. */
   async over(connection) {
-    for (const [id, one] of this.#given) if (one.connection === connection) this.#given.delete(id);
+    this.#drop(one => one.connection === connection);
     await this.db.run("DELETE FROM oiksys_left_waiting WHERE connection=$1 AND done_at IS NULL", [connection]);
   }
   /** The mailbox `address` is not connected any more for this person: nothing of it stays, not even that something of it was done. `by`: the application that keeps it. */
   async mailGone({ person_id: person, address, at }, by) {
     const account = this.#accountOf(person, by, address);
     this.#ended.set(account, this.now());
-    for (const [id, one] of this.#given) if (one.account === account) this.#given.delete(id);
+    this.#drop(one => one.account === account);
     await this.db.run("DELETE FROM oiksys_left_waiting WHERE person=$1 AND account=$2 AND at<=$3", [person, account, at]);
   }
 }
@@ -179,8 +201,8 @@ const WIPED = "who=NULL, address=NULL, checked=NULL, subject=NULL, place=NULL, w
 const LIVES = `(EXISTS (SELECT 1 FROM oiksys_users u WHERE u.id=w.person AND u.status='active' AND u.agents_generation=w.generation)
   AND (SELECT count(*) FROM oiksys_app_read_grants g WHERE g.person_id=w.person AND g.connection_id=w.connection AND g.generation=w.generation AND g.operation IN ('${LEAVE}', w.operation))=2)`;
 
-// An address in the line of an agent may come from whoever wrote the letter.
-const ADDRESS = /https?:|www\.|:\/\/|@/i;
+// An address in the line of an agent may come from whoever wrote the letter, also without its beginning: any word with a dot and letters after it, as the name of a file.
+const ADDRESS = /https?:|www\.|:\/\/|@|[\p{L}\p{N}_-][.\u3002]\p{L}{2}/iu;
 const itemOf = item => typeof item === "string" && /^[0-9a-f]{12}$/.test(item) ? item : invalid();
 /** What the agent sends. The refusal says which one is wrong, so that it corrects that one. */
 function leftIn({ waiting, answered }) {
