@@ -146,6 +146,7 @@
 
 /* The step number, bullet or mark of the button goes in its own column. */
 .ok-split.is-help[data-side] > .ok-panel { --ok-around: var(--help-panel); position: relative; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; min-height: 0; overflow: auto; scrollbar-width: thin; padding: 2rem 2.25rem 2.5rem; background: var(--help-panel); box-shadow: none; container: answer / inline-size; }
+.is-help .ok-panel .ok-wait i { background: var(--ok-line); }
 .is-help[data-view="guides"] .ok-panel-top, .is-help .ok-panel:has(.ok-said-list) .ok-panel-top { position: absolute; top: 0.25rem; right: 0.875rem; }
 .is-help[data-view="guides"] .ok-panel-kind, .is-help .ok-panel:has(.ok-said-list) .ok-panel-kind { display: none; }
 .is-help .ok-panel-title { --size: clamp(2rem, 8.4cqi, 5.75rem); }
