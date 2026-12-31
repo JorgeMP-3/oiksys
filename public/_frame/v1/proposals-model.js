@@ -22,6 +22,8 @@ export const rewordedIn = ({ state, parts }) => (state === "ended" ? parts.find(
 const UNSEEN = new RegExp(`(?!${JOINED.source})[\\p{Cc}\\p{Cf}]`, "gu"), clean = (value) => value.replace(UNSEEN, " ").trim(), lines = (value) => visible(value.replace(/[^\P{Cc}\n]/gu, " "));
 /** What will be written as it is, in one line: as the program that gets it draws it. A name keeps the gap, that says that it is not the one that it looks like. */
 const drawn = (value) => typed(value.replace(/\p{Cc}/gu, " "));
+/** The record must show the exact same visible characters as the card in Inicio. */
+export const proposalWords = { title: drawn, text: lines, name: clean };
 /** A name of the program, and who it is here, for their face: `{ name, id, photo }`. */
 const whoOf = (one) => ({ name: clean(one.name), id: words(one.id) ? one.id : null, photo: words(one.photo?.src) ? one.photo : null });
 const invalid = () => { throw Object.assign(new Error("proposals_invalid"), { status: 502 }); };

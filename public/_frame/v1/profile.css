@@ -294,6 +294,8 @@
 }
 
 /* Only the person whose agent proposed a change can unfold the card. The record itself also occurs in Administración. */
+.ok-profile .ok-rec-in:not([data-lead])[data-both] { column-gap: 3rem; }
+.ok-profile .ok-rec-of b { color: var(--ok-fg); }
 .ok-profile .ok-rec-asked li { grid-template-columns: 3.25rem minmax(0, 1fr) 2.75rem; }
 .ok-profile .ok-rec-asked li[data-can-open] { cursor: pointer; scroll-margin-top: calc(var(--top) + 1rem); }
 .ok-profile .ok-rec-asked li[data-can-open]:is(:hover, [data-open]) { background: var(--my-lead); }

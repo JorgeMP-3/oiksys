@@ -185,8 +185,10 @@ export class Proposals {
     return rows.map(row => ({ ...row, project: reads.proyectos?.[row.id] ?? null, does: does.has(row.id) }));
   }
   /** The clients of a list as they are now, by identifier, only if each one is still as it was when it was prepared. With `reading`, also where they may only read. */
-  async still(tx, person, op, named, reading = false) {
-    const now = new Map((await this.clients(tx, person, op)).map(one => [one.id, one]));
+  async still(tx, person, op, named, reading = false, cache = null) {
+    // The card index checks several proposals of one operation in the same permissions snapshot.
+    const key = person + ":" + op.id, now = cache?.get(key) ?? new Map((await this.clients(tx, person, op)).map(one => [one.id, one]));
+    cache?.set(key, now);
     return new Map(named.flatMap(({ id, project, does }) => (now.has(id) && now.get(id).project === project && (reading || now.get(id).does || !does) ? [[id, now.get(id)]] : [])));
   }
 

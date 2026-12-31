@@ -46,7 +46,7 @@ test("the agent writes to a contact by name, its person reads the address and wh
   assert.deepEqual([sent.state, sent.subject, sent.parts[0].text, sent.parts[0].letter.to], ["ended", words.subject, words.text, "ines@obrador-lumbre.example"]);
   const card = (await member.api("/api/bff/v1/proposal-card?id=" + one.id)).body;
   assert.deepEqual(card, { schema_version: "oiksys.proposal-card.v1", id: one.id, operation: WRITE, subject: words.subject, decision: "yes",
-    parts: [{ to: sent.parts[0].letter.to, text: words.text, result: "done" }] });
+    parts: [{ to: sent.parts[0].letter.to, name: part.letter.contact.name, text: words.text, result: "done" }] });
   const [{ id }] = await db.query("SELECT id FROM oiksys_proposal_parts WHERE proposal_id=$1", [one.id]);
   assert.deepEqual([keep.outcome(id, member.id), keep.claim(id, member.id, "again", null)], ["accepted", false]);
 });

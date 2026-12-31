@@ -15,7 +15,7 @@ The [OpenAPI operation](../../openapi/bff.v1.json) is `agent.proposalCard`.
 - With `?id=<uuid>`, `{ schema_version, id, operation, subject, decision, parts }` gives one whole card.
   `decision` is `yes`, `no` or `unanswered` from the last answer still in effect. An undone yes or a new question clears the answer.
   A date of completion by itself is not a yes. A discarded proposal already has no words and cannot be opened.
-- For mail the part has `to`, `text` and `result`, with the subject on the card. A message has `message` instead of `to`,
+- For mail the part has `to`, the contact's `name` if addressed through a client, `text` and `result`, with the subject on the card. A message has `message` instead of `to`,
   with `place`, `where`, `account` and the optional `from` and `adds`. These are the words after any corrections to which the person agreed.
 - A client part has the current client (`id`, `name`), its `text`, `without` and ordered `items`. Each item has the retained `title`,
   names (`who`), `labels`, `due`, optional `notes` and its own `result` in the same position, even when another item came out differently.

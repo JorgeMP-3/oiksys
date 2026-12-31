@@ -2,17 +2,17 @@
 import { html, nothing } from "./lib/lit-html.js";
 import { logo } from "./faces.js";
 import { icon } from "./work-controls.js";
-import { dayOf } from "./proposals-model.js";
+import { dayOf, proposalWords as shown } from "./proposals-model.js";
 import P, { kindOf } from "./es-proposals.js";
 import T from "./es-profile.js";
 
 const d = T.card;
-const words = text => text ? html`<div class="ok-rec-words" dir="auto">${text}</div>` : nothing;
-function letter({ subject, parts: [{ to, message, text }] }) {
+const words = text => text ? html`<div class="ok-rec-words" dir="auto">${shown.text(text)}</div>` : nothing;
+function letter({ subject, parts: [{ to, name, message, text }] }) {
   const line = (label, value) => value ? html`<p><small>${label}</small><b><bdi>${value}</bdi></b></p>` : nothing;
   return html`<div class="ok-rec-letter">
-    ${message ? html`${line(d.account, message.account)}${line(message.place, message.where)}${line(d.from, message.from)}`
-      : html`${line(d.to, to)}${line(d.subject, subject)}`}
+    ${message ? html`${line(d.account, message.account && shown.name(message.account))}${line(shown.name(message.place), shown.name(message.where))}${line(d.from, message.from && shown.name(message.from))}`
+      : html`${line(d.to, name ? html`${shown.name(name)} <small><bdi dir="ltr">${to}</bdi></small>` : to)}${line(d.subject, shown.title(subject))}`}
     ${words(text)}${message?.adds ? html`<small>${message.adds}</small>` : nothing}</div>`;
 }
 
@@ -21,11 +21,11 @@ function sheets({ operation, parts }, client) {
   const mark = value => value === "unknown" ? "doubt" : ["done", "differs"].includes(value) ? "done" : "none";
   function item({ title, due, who, labels, notes, result }) {
     const [state, hint] = kind.outcomes[result] ?? [d.waiting];
-    const names = who.length ? kind.to ? kind.to(P.list(who)) : P.list(who) : kind.each || kind.app ? "" : P.nobody;
-    const line = [names, labels.length && P.labelled(labels), result === "differs" && hint].filter(Boolean).join(" · ");
+    const people = P.list(who.map(shown.name)), names = people ? kind.to ? kind.to(people) : people : kind.each || kind.app ? "" : P.nobody;
+    const line = [names, labels.length && P.labelled(labels.map(shown.name)), result === "differs" && hint].filter(Boolean).join(" · ");
     return html`<div class="ok-rec-item">
       <i role="img" aria-label=${state} title=${state} data-mark=${mark(result)}>${result === "unknown" ? "?" : nothing}</i>
-      <div><bdi>${title}</bdi>${line ? html`<small>${line}</small>` : nothing}${notes?.map(note => html`<small><em>${note}</em></small>`)}</div>
+      <div><bdi>${shown.title(title)}</bdi>${line ? html`<small>${line}</small>` : nothing}${notes?.map(note => html`<small><em>${shown.name(note)}</em></small>`)}</div>
       ${due ? html`<time datetime=${due}>${dayOf(due)}</time>` : nothing}</div>`;
   }
   return html`<div class="ok-rec-sheets">${[...groups.values()].map(group => html`<section>

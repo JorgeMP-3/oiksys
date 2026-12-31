@@ -38,6 +38,8 @@ test("what waited says that the permission has new words, which one it is and wh
     [WRITE, "ended", "stopped", ["none"], "words_changed", [READING], true, "Hola, Luis: otra cosa."],
   ], "the new letter that answers nobody does not hang from reading, and goes on waiting");
   assert.deepEqual([now[2].subject, now[1].id], ["Otra cosa", first.id]);
+  const card = (await member.api("/api/bff/v1/proposal-card?id=" + reply.id)).body;
+  assert.deepEqual([card.decision, card.subject, card.parts[0].text, card.parts[0].result], ["unanswered", reply.subject, ANSWER, "none"]);
   // What is read in Inicio.
   const rows = changeRows({ proposals: now }, "Europe/Madrid"), said = `Un permiso de tu agente tiene palabras nuevas y hay que darlo otra vez: «${READING}». Está en Mi perfil, en «Tu agente». Después, pídeselo de nuevo.`;
   assert.deepEqual(rows.map(({ label, over = false }) => [label, over]), [["No enviada", true], ["Correo preparado", false], ["No enviado", true]]);

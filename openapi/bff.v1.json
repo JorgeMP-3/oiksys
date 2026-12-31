@@ -13367,7 +13367,8 @@
                 "type": "object", "additionalProperties": false, "required": ["text"],
                 "oneOf": [{ "required": ["to", "result"] }, { "required": ["message", "result"] }, { "required": ["client", "items", "without"] }],
                 "properties": {
-                  "text": { "type": ["string", "null"] }, "to": { "type": "string" }, "result": { "enum": ["done", "differs", "none", "unknown", null] },
+                  "text": { "type": ["string", "null"] }, "to": { "type": "string" }, "name": { "type": "string", "description": "The contact name as shown for a new letter" },
+                  "result": { "enum": ["done", "differs", "none", "unknown", null] },
                   "message": { "type": "object", "additionalProperties": false, "required": ["place", "where", "account"], "properties": {
                     "place": { "type": "string" }, "where": { "type": "string" }, "account": { "type": ["string", "null"] },
                     "from": { "type": "string" }, "adds": { "type": "string" }

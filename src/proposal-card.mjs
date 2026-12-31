@@ -11,7 +11,7 @@ function partOf(part, client) {
   const { reply, letter, message, items, text, without } = JSON.parse(part.shown);
   const outcome = part.outcome ? JSON.parse(part.outcome) : [];
   const result = n => outcome[n] === "none" && !["done", "stopped"].includes(part.state) ? null : outcome[n] ?? null;
-  if (letter || reply) return { to: (letter ?? reply).to, text, result: result(0) };
+  if (letter || reply) return { to: (letter ?? reply).to, name: letter?.contact?.name, text, result: result(0) };
   if (message) {
     const { place, where, account, from, adds } = message;
     return { message: { place, where, account, from, adds }, text, result: result(0) };
@@ -27,7 +27,7 @@ export async function proposalCards(store, tx, { person, looking, id, waiting, d
   const rows = await tx.query(`SELECT * FROM oiksys_proposals WHERE person_id=$1 AND ($2::uuid IS NULL OR id=$2) AND subject IS NOT NULL
     AND (result='approved' OR result='prepared' AND made>$3 OR result='ended' AND ended>$4)`, [person, id, day, week]);
   const parts = Map.groupBy(await tx.query(`SELECT proposal_id, client_id, things, state, outcome, reason, shown IS NOT NULL AS kept,
-      CASE WHEN $2 THEN shown END AS shown, shown::jsonb->'letter' AS letter
+      CASE WHEN $2 THEN shown END AS shown, CASE WHEN client_id IS NULL THEN shown::jsonb->'letter' END AS letter
     FROM oiksys_proposal_parts WHERE proposal_id=ANY($1) ORDER BY proposal_id, n`, [rows.map(row => row.id), id !== null]), part => part.proposal_id);
   const available = [], clients = new Map(), people = [...new Set([person, looking])];
   for (const row of rows) {
@@ -35,13 +35,10 @@ export async function proposalCards(store, tx, { person, looking, id, waiting, d
     if (!op || !all?.length || all.some(part => !part.kept || ["has_key", "mailbox_gone"].includes(part.reason))) continue;
     if (row.result === "prepared" && !await waiting(row)) continue;
     const named = JSON.parse(row.named);
-    let visible;
+    let visible = null;
     for (const who of people) {
-      const key = who + ":" + op.id;
-      if (!clients.has(key)) clients.set(key, new Map((await store.clients(tx, who, op)).map(one => [one.id, one])));
-      const sees = clients.get(key);
-      if (named.some(({ id, project }) => !sees.has(id) || sees.get(id).project !== project)
-        || all.some(part => part.client_id !== null && !sees.has(part.client_id))) { visible = null; break; }
+      const sees = await store.still(tx, who, op, named, true, clients);
+      if (sees.size !== named.length || all.some(part => part.client_id !== null && !sees.has(part.client_id))) { visible = null; break; }
       const letter = all[0].letter;
       if (letter?.contact && (await letterNow(tx, store.permissions, who, letter)).why === "client") { visible = null; break; }
       visible = sees;

@@ -352,6 +352,10 @@ export function mountProfile(place, { profile, about, data, who, contact, role, 
     </div>`, place);
     if (restore) restore();
     if (opens && side) place.querySelector(".ok-panel-title")?.focus();
+    // When the previous row collapses above this one, keep the new decision and its words together in view.
+    const expanded = state.card?.kind === "ready" ? state.card.id : null;
+    if (expanded && expanded !== seen.card) place.querySelector(".ok-rec-asked li[data-open]")?.scrollIntoView({ block: "nearest" });
+    seen.card = expanded;
     if (open === "agente" && state.ready && !seen.agent) {
       place.querySelector(".ok-profile-agent")?.scrollIntoView({ block: "start" });
       seen.agent = true;
