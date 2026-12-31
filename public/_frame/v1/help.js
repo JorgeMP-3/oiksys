@@ -9,10 +9,13 @@ import { mountHelp } from "./help-view.js";
 import { createProblems } from "./problems-state.js";
 import { deviceOf, UUID } from "./problems-model.js";
 import { readPicture } from "./problems-picture.js";
+import { createPeople } from "./people.js";
 import T from "./es-help.js";
 
 startFrame();
 const place = document.querySelector("[data-ok-help]"), about = { ...JSON.parse(place.dataset.okHelp), kit: place.dataset.okKit ?? null }, news = JSON.parse(place.dataset.okNewsList);
+// The frame's tabs follow the introduction on a phone, and sit above the list on a computer.
+place.before(document.querySelector(".ok-views"));
 const offered = Object.keys(VIEWS).filter((id) => id !== "news" || news.length), items = (data.catalogue ?? []).flatMap((group) => group.items);
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 // What follows the «#» in the addresses of before (a guide, a problem, the form) becomes part of this address.
@@ -25,7 +28,7 @@ const WORDS = { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona q
 const clients = items.find((item) => item.id === "clients")?.label ?? "";
 // An owner gives themselves a permission. Whoever administers asks somebody else who does; if nobody else does, nobody.
 const own = data.can?.includes("own_permissions") === true, administers = items.some((item) => item.id === "administration");
-// What is on this screen: a phone has the initials of the person and «Menú», where a computer has their name and «Menú completo».
+// The way to search depends on the width of the frame.
 const wide = matchMedia("(min-width: 60rem)");
 const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: W.frame.applications, me: T.me, mine: W.home.views.mine, arrived: W.home.views.arrived });
 about.wide = wide.matches;
@@ -39,7 +42,7 @@ const tell = (title, kind) => (problems ? problems.tell({ title, kind: kind ?? "
 
 // «#admin»: to what waits to be shared, and without any, to who may tell and read them.
 const toAdmin = (meant) => meant?.at === "admin" && (document.getElementById("ok-g-share") ?? document.getElementById("ok-g-people"))?.scrollIntoView();
-const top = band({ onAction: () => tell(), onView: (view) => help.go({ ver: VIEWS[view], abrir: null, tipo: null, buscar: null }), onBack: () => help.go({ abrir: null }) });
+const top = band({ onAction: () => tell(view.unanswered()), onView: (view) => help.go({ ver: VIEWS[view], abrir: null, tipo: null, buscar: null }), onBack: () => help.go({ abrir: null }) });
 const show = () => {
   const { view, open } = help.state();
   const fresh = problems?.state().list.items.filter(one => one.unread && one.kind !== "tool").length;
@@ -60,7 +63,9 @@ const follow = () => {
 if (problems) { help.subscribe(follow); follow(); }
 addEventListener("popstate", help.moved);
 addEventListener("hashchange", () => { const again = meantBy(location.hash, location.search); if (!again) return; help.go({ ver: again.ver, abrir: again.abrir }, { replace: true }); if (again.form) tell("", again.kind); toAdmin(again); });
-const view = mountHelp(place, { help, problems, about, news, data, guides: () => guides, who: () => who, reach: () => reach, tell, check: () => { learn({ asked: false }); ask(); }, pages: PAGES });
+const portraits = createPeople({ read });
+const view = mountHelp(place, { help, problems, portraits, about, news, data, guides: () => guides, who: () => who, reach: () => reach, tell, check: () => { learn({ asked: false }); ask(); }, pages: PAGES });
+portraits.subscribe(view.draw);
 const learn = (what) => { Object.assign(about, what); guides = named(who); view.draw(); };
 wide.addEventListener("change", () => learn({ wide: wide.matches }));
 // Only the session says whether they may put their menu in order (oiksys-views.v1), create a token for their tools, where
