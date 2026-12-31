@@ -47,7 +47,7 @@ test('client isolation follows the selected application on reads and writes', as
   try {
     await cp(root, dir, { recursive: true, filter: (source) => !['node_modules', 'dist', '.git'].includes(path.basename(source)) });
     await symlink(path.join(root, 'node_modules'), path.join(dir, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
-    for (const app of ['anuncios', 'crm']) {
+    for (const app of ['clientes', 'anuncios', 'crm']) {
       const scoped = { ...manifest, datos_propios: { ...manifest.datos_propios, alcance: 'cliente', clientes_de: app } };
       await writeFile(path.join(dir, 'oiksys-modulo.json'), JSON.stringify(scoped));
       const sim = await startSimulator({ folder: dir });
@@ -72,7 +72,7 @@ test('client parameters cannot expose or write rows for unreachable clients in a
     for (const scope of ['persona', 'herramienta', 'cliente']) {
       const own = { ...manifest.datos_propios, alcance: scope };
       delete own.clientes_de;
-      if (scope === 'cliente') own.clientes_de = 'anuncios';
+      if (scope === 'cliente') own.clientes_de = 'clientes';
       await writeFile(path.join(dir, 'oiksys-modulo.json'), JSON.stringify({ ...manifest, datos_propios: own }));
       const sim = await startSimulator({ folder: dir });
       try {

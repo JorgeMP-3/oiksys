@@ -18,6 +18,8 @@ export const BUILT_INS = [
 
 export const ACTIONS = ["leer", "editar", "borrar"];
 export const CLIENT_MODULES = BUILT_INS.filter(m => m.page && m.perClient).map(m => m.id);
+/** What `clientes_de` of a full module can be besides an application by client: the list of clients itself, which every company has. */
+export const CLIENT_LIST = "clientes";
 export const ACTION_OWNERS = BUILT_INS.filter(m => m.page || m.actionOwner).map(m => m.path ?? m.id);
 export const RESERVED = new Set([
   ...BUILT_INS.filter(m => m.page).map(m => m.id),

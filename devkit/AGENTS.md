@@ -63,9 +63,9 @@ Fill in `oiksys-modulo.json` with the person: `descripcion`, `dueno` (who answer
 |---|---|
 | `persona` (by default) | Of whoever writes it. Nobody else reads or changes it |
 | `herramienta` | Of everyone who may use the tool |
-| `cliente` | Of a client. Only who sees that client in the application of `clientes_de` reads it |
+| `cliente` | Of a client. Whoever of the team sees that client reads it |
 
-If each row is about a client, use `cliente`. The rest is in «Full modules», below.
+If each row is about a client, use `cliente`. The manifest then says `"clientes_de": "clientes"`, the list that every company has. Change it for an application (`anuncios`, `crm`) only if the rows come from what that application says, and before the tool is published: afterwards it stays. The rest is in «Full modules», below.
 
 ## Read from OikSys
 

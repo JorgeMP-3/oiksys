@@ -81,16 +81,25 @@ The page works as in a B1. A B2 adds a server at `/api/m/<nombre>/` and its own 
 
 ```json
 "datos_propios": {"base": "postgres", "que": "…", "datos_personales": false, "retencion_dias": 90,
-                  "alcance": "cliente", "clientes_de": "anuncios"}
+                  "alcance": "cliente", "clientes_de": "clientes"}
 ```
 
 `que` has 1 to 280 characters and `retencion_dias` goes from 1 to 3650. `alcance` says whose each row is:
 
 - `persona`: of whoever is asking. Nobody else reads or changes it.
 - `herramienta`: of everyone who may use the tool.
-- `cliente`: each row has a `cl_…`, and only who may `leer` that client in `clientes_de` reads it: `anuncios`, `crm`,
-  `tableros`, or an application of the installation that is by client and has `leer`. The server asks
+- `cliente`: each row has a `cl_…`, and only who may `leer` that client in `clientes_de` reads it. The server asks
   [`/me`](oiksys-identity-v1.md#me) on each request. A client the person does not see is 404.
+
+`clientes_de` is always written:
+
+- **`clientes`, unless there is a reason:** everybody of the team who sees that client. Every company has that list, and
+  `devkit crear` writes it.
+- `anuncios`, `crm`, `tableros`, or an application of the installation that is by client and has `leer`: only who may read that
+  client there. It is for what comes from that application, and a company without it cannot use the tool.
+
+**It does not change in a tool already published,** because its rows would be seen by people who did not see them:
+`client_list_changed`. For another list, publish another tool.
 
 **Storing never widens what someone sees.** `herramienta` rows hold only what people write in the tool, never the
 result of a read nor something worked out from it. A result is stored under `cliente` only if the capability's one
