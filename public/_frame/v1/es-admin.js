@@ -167,11 +167,20 @@ export default catalogue({
   record: {
     // What the agents of the people have done is apart from what people change, and its words are in es-agent-record.js.
     which: "Qué se ve del registro", modes: { changes: "Cambios" },
+    filters: { all: "Todo", people: "Personas", clients: "Clientes", agents: "Agentes" },
+    search: "Busca en el registro", hint: "Hugo, archivado, Citas…", narrow: "Una persona, un cliente", noMatch: "Nada de eso.",
+    intro: "Aquí queda quién cambió qué, y no se puede borrar.", byAgent: "Qué ha hecho cada agente",
+    latest: (day, hour) => `Lo último, ${day} a las ${hour}`,
+    own: { created: "Invitaste a", sent: "Enviaste la invitación a", resent: "Reenviaste la invitación a", cancelled: "Anulaste la invitación de", user_disabled: "Quitaste el acceso a", user_active: "Devolviste el acceso a", user_created: "Creaste la cuenta de", client_created: "Creaste el cliente", client_archived: "Archivaste el cliente", client_restored: "Recuperaste el cliente" },
+    gave: (who, name, client) => `${who ? `${who} dio` : "Diste"} ${client} a ${name}`,
+    took: (who, name, client) => `${who ? `${who} quitó` : "Quitaste"} ${client} a ${name}`,
+    changed: (who, what) => `${who ? `${who} cambió` : "Cambiaste"} ${what}`,
+    what: (app, action, whose) => `${app} (${action}) ${whose}`, section: (section, role) => `la página ${section} para ${role}`,
+    values: (what, before, after) => `${what}: antes, ${before}; ahora, ${after}`,
     install: "La instalación del portal",
     none: ["Todavía no hay nada", "Aquí queda quién cambia qué, y no se puede borrar."], down: "No se ha podido leer el registro.", more: "Ver más antiguas", someone: "Alguien", system: "El servidor", host: "Quien lleva el servidor", update: "La actualización del portal", agents: { agent_ended: (who, program, name) => `${who} desconectó ${program}, el agente de ${name}`, agent_end_requested: (who, program, name) => `${who} pidió desconectar ${program}, el agente de ${name}, y no hubo respuesta` }, github: { connect_requested: (who, name) => `${who} pidió conectar GitHub con ${name}, y no consta que terminara`, disconnect_requested: (who, name) => `${who} pidió desconectar ${name} de GitHub, y no consta que terminara` }, nothing: "nada", noRole: "sin puesto", noRoles: "ningún puesto", asRole: "lo de su puesto",
     role: (who, whom, before, after) => `${who} cambió el puesto de ${whom}: de ${before} a ${after}`, firstRole: (who, whom, after) => `${who} dio a ${whom} el puesto ${after}`,
-    setting: (who, what, before, after) => `${who} cambió «${what}»: antes, ${before}; ahora, ${after}`, level: (who, role, section, before, after) => `${who} cambió la página ${section} para ${role}: antes, ${before}; ahora, ${after}`,
-    permit: (who, whom, thing, action, before, after) => `${who} cambió ${thing} (${action}) ${whom}: antes, ${before}; ahora, ${after}`, personOf: (name) => `de ${name}`, roleOf: (role) => `del puesto ${role}`, agentOf: (name) => `del agente ${name}`,
+    personOf: (name) => `de ${name}`, roleOf: (role) => `del puesto ${role}`, agentOf: (name) => `del agente ${name}`,
     type: (who, whom, before, after) => `${who} dijo que ${whom} es ${after}${before ? `; antes, ${before}` : ""}`, types: { team: "del equipo", client: "de fuera del equipo" }, client: (who, verb, name) => `${who} ${verb} ${name}`, list: (who, clients, people) => `${who} cargó una lista: ${plural(clients, "cliente nuevo", "clientes nuevos")} y ${plural(people, "persona nueva", "personas nuevas")}`, renamed: (who, verb, before, after) => `${who} ${verb} ${before}: ahora es ${after}`,
     clientVerbs: { client_created: "creó el cliente", client_renamed: "cambió el nombre del cliente", client_archived: "archivó el cliente", client_restored: "recuperó el cliente", plane_linked: "unió a Plane el cliente", plane_unlinked: "separó de Plane el cliente" },
     verbs: {
