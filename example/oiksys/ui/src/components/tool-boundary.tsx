@@ -17,7 +17,7 @@ export class ToolBoundary extends React.Component<{ children: React.ReactNode },
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div className="px-page py-8">
+      <div data-tool-error="" className="px-page py-8">
         <EmptyState
           tone="error"
           title={es.failed.title}

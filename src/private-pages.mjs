@@ -75,7 +75,10 @@ export class PrivatePages extends AgentLook {
 
   describe(row, source = false) {
     const { id, revision, state, displayed, diagnostic } = row, { files, ...about } = JSON.parse(row.source);
-    return { id, revision, state, ...about, ...(diagnostic && { diagnostic }),
+    if (state === "building" && !this.jobs.has(revision)) return this.describe({ ...row, ...busy }, source);
+    // A ready draft has browser feedback, a failed one has the compiler's diagnostic.
+    const feedback = state === "ready" ? { browser: diagnostic ? JSON.parse(diagnostic) : { status: "unopened" } } : diagnostic && { diagnostic };
+    return { id, revision, state, ...about, ...feedback,
       ...(displayed && { url: this.origin + draftPath(id), displayed }),
       ...(state === "building" ? { message: "Compiling. Call read_page with this id for progress. Do not resend." } : source && { files }) };
   }
@@ -164,7 +167,6 @@ export class PrivatePages extends AgentLook {
     return this.held(given, async (tx, { person }) => {
       const current = await this.copy(tx, person, id);
       if (current.revision !== revision) refuse("A newer change arrived. Read this draft again.");
-      if (current.state === "building" && !this.jobs.has(revision)) Object.assign(current, busy);
       this.reads.check({ given });
       return this.describe(current, action === "read");
     });

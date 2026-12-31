@@ -13,7 +13,7 @@ PATH = '/internal/app-reads/v1/pages'
 REFUSED = (f'Access ended or not allowed. The person allows «Ver qué páginas tengo y crear, leer y cambiar mis borradores con datos inventados» '
            f'for this connection in «Mi perfil», «Tu agente» at {PROFILE}.')
 UNAVAILABLE = 'OikSys could not be reached. Check list_pages before sending a page again.'
-GUIDE = """First list_pages. Private preview for the signed-in author. Return url when state=ready. Say it uses invented data (Vera and Leo), expires after seven days unopened and saves nothing entered. Never put actual details or secrets in source. No internet, files, storage, other systems or actions. Do not invent missing information.
+GUIDE = """First list_pages. Private preview for the signed-in author. Return url when state=ready. Ready only means compiled. Never claim testing. After the author opens it, read_page shows browser feedback (unopened, opened without a result, or checked with possible issues). Say it uses invented data (Vera and Leo), expires after seven days unopened and saves nothing entered. Never put actual details or secrets in source. No internet, files, storage, other systems or actions. Do not invent missing information.
 write_page(title, purpose, files) creates. files is an object keyed by literal file names. Required App.tsx (named App), es.ts for Spanish words, optional logic.ts or data.ts. React 19 strict TypeScript. Use array methods, no loops. Only the imports below, react, lucide-react and the optional local modules. No CSS files or inline style. Example:
 
 // es.ts
@@ -35,7 +35,7 @@ export function App(){
 
 Only reads: bff.my-clients {clients:[{id,name}]}, bff.my-name {id,name:string|null}, bff.my-team {people:[{id,name}]}. window.print() on click and print:hidden, A4 portrait with 10mm margins.
 Tailwind 4. Show the result first at 1440 × 900. On phones stack controls, min-h-11 and text-base, fewer columns than on paper. Square, no shadows. text-fg, text-fg-2, bg-surface. @oiksys/ui has Lead (once for the main work), Card, Button variant="primary" or "secondary", Label, Input.
-For changes read_page(id), then write_page(id, base=revision, edits=[{file,find,replace}]) or replace only changed files. find must match once. 32 KiB per file, 64 KiB total. While building call read_page again, never resend."""
+For changes read_page(id), then write_page(id, base=revision, edits=[{file,find,replace}]) or replace only changed files. find must match once. 32 KiB per file, 64 KiB total. While building call read_page again, never resend. For busy retry with only id and base."""
 
 
 def register(server, bridge):

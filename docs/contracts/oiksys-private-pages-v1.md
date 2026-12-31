@@ -82,3 +82,20 @@ every four seconds while visible and reloads the same address.
 The relay uses that same path followed by `/<version>/<alias>/<capability>` and gets only
 [the invented answers](oiksys-handed-in-v1.md#as-an-invented-person) for `bff.my-clients`,
 `bff.my-name` and `bff.my-team`. No fallback to a real person, company, tool storage or action.
+
+## What the author saw
+
+A ready revision starts with `browser.status=unopened`. Opening its page marks it `opened`.
+The author's browser tries one check after the first paint settles, before any typing.
+Only the parent frame can submit it through the normal session and CSRF check.
+`POST /api/bff/v1/private-pages/<id>/<version>/inspection` takes up to 512 bytes.
+It accepts only the owner's current, successfully compiled revision. An edit clears the check.
+
+`checked` on a subsequent read gives the time, phone or computer (below or above 768 CSS pixels),
+number of text runs below 3:1 contrast on a solid background, horizontal overflow, error count and
+whether there was no visible text. The frame checks up to 2,000 text nodes, skips editable fields,
+and sends at most five indexes into the invented names and short literals in this revision's `es.ts`.
+The portal supplies any examples from that fixed list. No browser-supplied text, field values,
+error details or screen capture go to the agent. Only the latest result is kept.
+These are hints from an untrusted frame. They cannot establish that the page works, that it meets
+accessibility standards, or that later interactions look right. A missing result says nothing about quality.

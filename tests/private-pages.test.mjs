@@ -35,6 +35,7 @@ test("only the connected author can build and see a read-only private draft", as
   const first = await write(source), { id, revision } = first;
   assert.equal(first.state, "ready");
   assert.equal(first.displayed, revision);
+  assert.deepEqual(first.browser, { status: "unopened" });
   assert.equal(builds.length, 1);
   assert.deepEqual((await read(id)).files, source.files);
   assert.equal((await ask(admin, "read", { id })).status, 400);
@@ -49,9 +50,25 @@ test("only the connected author can build and see a read-only private draft", as
   assert.ok(!vera.some(one => one.id === leo[0].id));
   for (const last of ["me/bff.my-clients", "vera/bff.my-tools", "vera/bff.my-apps"])
     assert.equal((await f.api.nora(path + "/" + revision + "/" + last)).status, 404);
+  const inspection = path + "/" + revision + "/inspection";
+  const report = { device: "computer", low: 2, examples: [0], overflow: true, errors: 1, empty: false };
+  assert.equal((await f.api.marta(inspection, "POST", report)).status, 404);
+  for (const bad of [{ low: -1 }, { device: "a name" }, { errors: 900 }, { examples: ["entered value"] },
+    { low: 9, examples: [1, 2, 3, 4, 5, 6] }, { other: "entered value" }])
+    assert.equal((await f.api.nora(inspection, "POST", { ...report, ...bad })).status, 400);
+  assert.deepEqual((await read(id)).browser, { status: "unopened" });
+  assert.equal((await f.api.nora(inspection, "POST", report)).status, 200);
+  const { browser } = await read(id);
+  assert.equal(browser.status, "checked");
+  assert.ok(vera.some(client => client.name === browser.examples[0]));
+  assert.equal(browser.low_contrast, 2);
+  assert.equal(browser.horizontal_overflow, true);
+  assert.equal(browser.errors, 1);
   const edit = { id, base: revision, edits: [{ file: "App.tsx", find: "null", replace: "<main/>" }] };
   const second = await write(edit);
   assert.notEqual(second.displayed, revision);
+  assert.equal((await f.api.nora(inspection, "POST", report)).status, 404);
+  assert.deepEqual((await read(id)).browser, { status: "unopened" });
   assert.equal(second.url, first.url);
   assert.equal(builds[1]["App.tsx"], "export function App(){return <main/>}");
   assert.equal((await ask(agent, "write", edit)).status, 400);
