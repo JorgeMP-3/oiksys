@@ -122,7 +122,7 @@ def test_which_colleagues_see_it_and_never_that_one_is_in_charge(ask, store):
                   CAR: {'names': [], 'administer': [], 'more': 0}}
     bakery, shop, car = ask(BAKERY), ask(SHOP), ask(CAR)
     assert bakery['seen_by'] == {'names': ['Bea Soto'], 'administrators': ['Jorge Lino', 'Marta Roble']}
-    assert 'say «lo ven», and never «lo lleva»' in bakery['message'] and '«porque administran»' in bakery['message'] and 'more whose names' not in bakery['message']
+    assert 'Say «lo ven», never «lo lleva»' in bakery['message'] and '«porque administran»' in bakery['message'] and 'more whose names' not in bakery['message']
     assert (shop['result'], shop['seen_by']['more']) == ('nothing_written', 2) and 'There are 2 more' in shop['message']
     assert 'no other colleague sees this client' in car['message'] and 'lo ven' not in car['message']
     # A portal from before does not say it: that is not nobody, and what is not understood is not read.

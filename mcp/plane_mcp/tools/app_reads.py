@@ -156,15 +156,20 @@ MORE = ' There may be more than these: say so, and that the rest is in their mai
 
 def instead(body):
     """Who can be given it, in words, or nothing when the portal does not say it: it is not that nobody can. The names are data, so what is not a name is not said."""
-    def name(value, most=200):
-        if not isinstance(value, str) or not 0 < len(value) <= most or not value.isprintable():
+    def name(value):
+        if not isinstance(value, str) or not 0 < len(value) <= 200 or not value.isprintable():
             raise ValueError
         return f'«{value}»'
+
+    def named(some):
+        if not isinstance(some, list):
+            raise ValueError
+        return [name(one) for one in some]
     try:
         able, unable = [], []
         for one in body['instead']:
             client, more = name(one['client']), one['more']
-            names, administrators = ([name(who) for who in one[key]] for key in ('names', 'administer'))
+            names, administrators = named(one['names']), named(one['administer'])
             if type(more) is not int or not 0 <= more < 10_000 or len(names) + len(administrators) > 20:
                 raise ValueError
             who = ', '.join(names)
