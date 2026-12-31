@@ -1,19 +1,25 @@
-// The characters that a text may not have when somebody is going to say yes to it, because what is read would not be what is
-// there. Two more places have their own copy, and a test compares each with this one: the pages, which take them out of what is
-// pasted (public/_frame/v1/typed.js, tests/characters.test.mjs), and the installer, which refuses them in the manifest of an
-// application, with the ones that a question may keep and a label does not need (deploy/server/applications.py, test/site.py).
+// What a screen draws and what it does not, in one place, because what somebody reads before their yes has to be what leaves with it. Every character
+// that no screen draws is here: it is of the sign beside it (OWN and JOINED), it goes out by itself (`bare`), or the text is refused (UNSEEN).
+// The others that need it have a copy of their own, and a test compares each with this one, character by character: the pages
+// (public/_frame/v1/typed.js), what is copied from one task to another (deploy/plane-tasks/server/text.mjs) and what comes from a letter or a program of
+// outside (deploy/server/mail-out/letter.mjs) in tests/characters.test.mjs, and the installer (deploy/server/applications.py) in deploy/server/test/site.py.
 
-// They draw nothing, or show the rest in another order: the orders of direction, and the «tag» characters and the others of
-// their plane. The ones that emojis and some languages need, as U+200D, are not here.
-export const UNSEEN = /[\u202a-\u202e\u2066-\u2069\u{e0000}-\u{e0fff}]/gu;
-// They draw nothing either, and hide nothing: they come with what is copied from a web or a chat, whoever pastes them cannot find them, and they
-// cut in two a word that somebody looks for later. No language or emoji of ours needs them, so they go out of what is written (`bare`), and
-// nothing is refused for them. U+3164 draws a gap: it stays as a space. The pages have a copy of both (typed.js).
-const EMPTY = /[\u00ad\u180e\u200b\u2060-\u2064\u206a-\u206f\ufeff]/g, GAP = /[\u3164\uffa0]/g;
-/** The same words, as they are read, without what is not there for anybody. */
-export const bare = (text) => text.replace(EMPTY, "").replace(GAP, " ");
-// What joins several emojis in one, 👩‍👩‍👧. It draws nothing, and it hides nothing between two of them.
-export const JOINED = /(?<=\p{Extended_Pictographic}[\ufe0f\u{1f3fb}-\u{1f3ff}]?)\u200d(?=\p{Extended_Pictographic})/gu;
+// The alphabets that are written joined, as the one of Persian and those of India. There, what joins or parts two letters changes how both are drawn.
+const LETTER = `[${["Arab", "Deva", "Beng", "Guru", "Gujr", "Orya", "Taml", "Telu", "Knda", "Mlym", "Sinh"].map((name) => `\\p{scx=${name}}`).join("")}]`;
+/** What joins two emojis in one, 👩‍👩‍👧, or is between two of those letters: one alone. */
+export const JOINED = new RegExp(`(?<=\\p{Extended_Pictographic}[\\ufe0f\\u{1f3fb}-\\u{1f3ff}]?)\\u200d(?=\\p{Extended_Pictographic})|(?<=${LETTER})[\\u200c\\u200d](?=${LETTER})`, "gu");
+// What gives an emoji its colours or takes them away, one after a sign that has them: ❤️, and 1️⃣ with its square.
+const OWN = /(?<=(?![\d#*])\p{Emoji})[\ufe0e\ufe0f]|(?<=[\d#*])\ufe0f(?=\u20e3)/u;
+// They hide nothing where they are alone: they come with what is copied from a web, a chat or a document with a picture, whoever pastes them cannot
+// find them, and they cut in two a word that somebody looks for later. So they go out of what is written, and nothing is refused for them.
+const EMPTY = new RegExp(`[\\u00ad\\u061c\\u180e\\u200b\\u200e\\u200f\\u2060-\\u2064\\u206a-\\u206f\\ufeff\\ufffc]|(?!${JOINED.source})[\\u200c\\u200d]`, "gu");
+// Each of these draws a gap, and nobody tells one from another: it stays as a space.
+const GAP = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u2800\u3000\u3164\uffa0\u{1d159}]/gu;
+/** All the rest that draws nothing, or that shows the text in another order. Many of them in a row are a second text that nobody sees. */
+export const UNSEEN = new RegExp(`(?!${EMPTY.source}|${JOINED.source}|${GAP.source}|${OWN.source})[\\p{Cf}\\p{Default_Ignorable_Code_Point}]`, "gu");
+/** The same words, as they are read, without what is not there for anybody. Nor more than one space between two words or any at the end of a line: a page
+ * draws them as one or as none, so their number would be something that leaves and nobody saw. Those that begin a line stay, and are drawn. */
+export const bare = (text) => text.replace(EMPTY, "").replace(/[\u2028\u2029]/g, "\n").replace(GAP, " ").split("\n").map((line) => line.trimEnd()).join("\n").replace(/(?<=[^ \n]) {2,}/g, " ");
 // With something that can be seen.
 const SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u;
 
