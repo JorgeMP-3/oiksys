@@ -66,7 +66,9 @@ a rollback.
 The two image lists pin the upstream Community releases and their dependencies by registry digest.
 [Compose settings](../deploy/plane/stack.py) follow upstream `deployments/cli/community`, omitting the
 public Space and instance administration sites. No images are rebuilt. Bootstrap uses the stock Django
-models and web views. A single worker with two processes limits concurrency. The signed upload limit is
+models and web views. A single worker with two processes limits concurrency. The API has two processes, because upstream ends
+each one after 1,200 to 2,200 requests and starts it again. With one, its default, nobody is answered
+meanwhile (19 seconds, measured on 31 December). The second one takes some 200 MB. The signed upload limit is
 set by `file_limit_mib` (an integer from 1 through 4096, initially 256 MiB). Caddy allows another 64 KiB for the multipart envelope. This does not change avatar limits.
 
 A first visit can request several hundred files. Allow 3,000 web requests per minute per IP.

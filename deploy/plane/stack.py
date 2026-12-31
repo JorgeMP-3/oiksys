@@ -30,6 +30,8 @@ def compose(data, version):
     redis = dict(REDIS_URL="redis://plane-redis:6379/", REDIS_HOST="plane-redis", REDIS_PORT="6379")
     live = dict(LIVE_SERVER_SECRET_KEY="${LIVE:?}")
     host = data["host"]
+    # Upstream ends each process of the API after 1,200 to 2,200 requests and starts it again. With one, its default, nobody is
+    # answered meanwhile: 19 seconds, measured on 31 December 2026. With two, the other one answers.
     api = dict(**db, **redis, **live, PGHOST="plane-db", POSTGRES_HOST="plane-db", POSTGRES_PORT="5432",
                DATABASE_URL="postgresql://plane:${DB:?}@plane-db:5432/plane",
                AMQP_URL="amqp://plane:${MQ:?}@plane-mq:5672/plane", SECRET_KEY="${APP:?}",
@@ -37,7 +39,7 @@ def compose(data, version):
                AWS_S3_BUCKET_NAME="uploads", AWS_S3_ENDPOINT_URL="http://plane-minio:9000", USE_MINIO="1",
                WEB_URL="https://" + host, CORS_ALLOWED_ORIGINS="https://" + host, APP_DOMAIN=host,
                API_KEY_RATE_LIMIT="300/minute", AUTHENTICATION_RATE_LIMIT="10/minute", NUM_PROXIES="1",
-               FILE_SIZE_LIMIT=str(limit), GUNICORN_WORKERS="1", ENABLE_SIGNUP="0", DISABLE_WORKSPACE_CREATION="1",
+               FILE_SIZE_LIMIT=str(limit), GUNICORN_WORKERS="2", ENABLE_SIGNUP="0", DISABLE_WORKSPACE_CREATION="1",
                ENABLE_MAGIC_LINK_LOGIN="1", ENABLE_EMAIL_PASSWORD="0")
     add("plane-db", "postgres", db, mounts=["pgdata:/var/lib/postgresql/data"])
     add("plane-redis", "valkey", mounts=["redisdata:/data"])
