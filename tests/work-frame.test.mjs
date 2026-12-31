@@ -259,6 +259,18 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.deepEqual([writes.filter((path) => path === "/auth/logout").length, await out.isEnabled()], [1, true]);
     });
 
+    open("an older page can be retried if the frame fails to load", "/next/", async ({ page, origin }) => {
+      await page.locator(".ok-row").first().waitFor();
+      await page.route("**/_frame/v1/work-frame.js", (route) => route.abort(), { times: 1 });
+      await page.goto(origin + "/next/conexiones/");
+      const retry = page.getByRole("alert").getByRole("link", { name: "Reintentar" });
+      await retry.waitFor();
+      const session = page.waitForResponse("**/auth/session");
+      await retry.click();
+      assert.equal((await session).status(), 200);
+      await page.locator("#ok-main h1").waitFor();
+    });
+
     open("an older page of the frame keeps nothing when the session has ended", "/next/conexiones/", async ({ page }) => {
       await page.route("**/auth/session", (route) => route.fulfill({ status: 401, json: { error: "authentication_required" } }));
       // The page as it was once more, and then what the server answers to who has no session.

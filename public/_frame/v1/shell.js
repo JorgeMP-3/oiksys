@@ -207,7 +207,9 @@ async function loadMenu(session) {
  */
 export async function startFrame({ session: known, signal } = {}) {
   if (written) {
-    const frame = await import("./work-frame.js");
+    // A reload can interrupt the import. If the page stays, offer the same retry as for a failed session read.
+    const frame = await import("./work-frame.js").catch(() => null);
+    if (!frame) { unavailable(); return null; }
     // It knows who the person is and how this page is emptied when their session ends: session.js tells it.
     frame.startFrame();
   } else wire(signal);
