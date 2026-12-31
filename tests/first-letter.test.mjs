@@ -6,7 +6,7 @@ import { HIDDEN, LIST, BAKERY, OTHER, PHOTOS, REPLY, WRITE, writingAgency } from
 
 const start = await companyWithMail({ after }), NAME = "Mateo Lino";
 // The words of the page, that read the installation as the portal does.
-const { changeRows } = await import("../public/_frame/v1/proposals-model.js"), { homeWords } = await import("../public/_frame/v1/home-words.js");
+const { changeRows } = await import("../public/_frame/v1/proposals-model.js"), { letterKind } = await import("../public/_frame/v1/es-proposals.js"), { homeWords } = await import("../public/_frame/v1/home-words.js");
 const refused = ({ status, body }) => [status, body.error?.code, body.reason ?? body.field];
 const plain = header => header.replace(/\r\n /g, "").replace(/=\?UTF-8\?B\?(.*?)\?=/g, (_, word) => Buffer.from(word, "base64").toString());
 /** One header of a letter, with what is folded and encoded in it as a mail program shows it. */
@@ -23,7 +23,7 @@ test("the agent writes to a contact by name, its person reads the address and wh
   assert.doesNotMatch(JSON.stringify(body), /\.example|Lumbre|Encargada|Fotos/);
   const one = await waiting(), [part] = one.parts;
   assert.deepEqual([one.operation, one.subject, part.client, part.text], [WRITE, PHOTOS.subject, null, PHOTOS.text]);
-  assert.deepEqual(part.letter, { from: mail.mail.marta, name: NAME, to: "ines@obrador-lumbre.example", contact: { name: "Inés Lumbre", role: "Encargada", client: { id: BAKERY, name: "Obrador Lumbre" } }, wrote: null, ready: true, why: null });
+  assert.deepEqual(part.letter, { from: mail.mail.marta, name: NAME, to: "ines@obrador-lumbre.example", contact: { name: "Inés Lumbre", role: "Encargada", client: { id: BAKERY, name: "Obrador Lumbre" } }, wrote: null, ready: true, why: null, repeats: null });
   assert.deepEqual(mail.look(), before, "no mailbox is opened to write to a contact");
   // The same one is not prepared twice, and another one for the same person is.
   assert.deepEqual(refused(await write()), [409, "already_proposed", undefined]);
@@ -132,6 +132,57 @@ test("half of the name of two clients is not nobody: it is asked which, or it is
   for (const nobody of [{ to: "Ramón", client: "Hotel" }, { to: "Ana", client: "Hotel Oculto" }]) assert.deepEqual(refused(await write({ ...nobody, subject: "Tres" })), [409, "refused", "no_contact"]);
 });
 
+test("the same letter again says that one already went, by name or by a letter of theirs, and the ways to call one person are counted", async t => {
+  const { write, contact, waiting, yes, read, send, smtp, result, mine, member, agentOf, ask, db } = await writingAgency(t, options => start({ ...options, hold: 100 })), LUIS = "luis@panaderia-sol.example";
+  await send();
+  await contact(BAKERY, "Luis Ferrer", LUIS);
+  const [{ id: ref }] = await read(), words = { to: "Luis", subject: "Una visita", text: "Hola, Luis:\n\n¿Pasamos el jueves?" }, byLetter = { ...words, to: undefined, ref }, at = async () => { const { letter } = (await waiting()).parts[0]; return letter.repeats && [letter.repeats.state, Math.abs(Date.now() - Date.parse(letter.repeats.at)) < 60_000]; };
+  const first = await write(words);
+  assert.deepEqual([first.status, first.body.repeated, await at()], [200, undefined, null]);
+  assert.deepEqual(refused(await write(byLetter)), [409, "already_proposed", undefined], "it waits for the same address");
+  const one = await waiting();
+  assert.equal((await yes(one)).status, 200);
+  assert.deepEqual((await result(one.id)).outcome, ["done"]);
+  // Also once it is read, when nothing else is left of it.
+  assert.equal((await member.api(LIST, "POST", { id: one.id, decision: "read" })).status, 200);
+  for (const again of [words, byLetter]) {
+    const { status, body } = await write(again), waits = await waiting();
+    assert.deepEqual([status, body.repeated, await at()], [200, true, ["sent", true]]);
+    const [{ list }] = changeRows({ proposals: [waits] }, "Europe/Madrid");
+    assert.match(letterKind(list.parts[0].letter).repeats.sent(list.parts[0].letter.repeats.on), /^Un correo igual ya salió hacia esta dirección el .+ a las .+\. Si envías este, recibirá dos\.$/);
+    assert.equal((await member.api(LIST, "POST", { id: waits.id, decision: "discard" })).status, 200);
+  }
+  // Another one, and one that did not leave, say nothing. Of one that may have left, that nobody knows.
+  assert.equal((await write({ ...words, subject: "Otra visita" })).body.repeated, undefined);
+  smtp.cut = true;
+  const cut = await waiting();
+  assert.equal((await yes(cut)).status, 200);
+  assert.deepEqual((await result(cut.id)).outcome, ["unknown"]);
+  smtp.cut = false;
+  assert.equal((await write({ ...words, subject: "Otra visita" })).body.repeated, true);
+  assert.deepEqual(await at(), ["maybe", true]);
+
+  // That two names are of one person is said by «already_proposed», so it counts as a name that does not match.
+  await db.run("DELETE FROM oiksys_handover_attempts");
+  for (const other of [{ to: "Ferrer" }, { to: "Luis Ferrer" }, { client: "Obrador" }, { client: "Lumbre" }, { client: BAKERY }]) assert.deepEqual(refused(await write({ ...words, subject: "Otra visita", ...other })), [409, "already_proposed", undefined]);
+  assert.deepEqual(refused(await write({ ...words, subject: "Otra visita" })), [429, "too_many_names", undefined]);
+});
+
+test("a letter with the key of the mailbox inside does not leave, and its words are kept nowhere", async t => {
+  const { write, waiting, yes, list, send, smtp, result, mail, db } = await writingAgency(t, options => start({ ...options, hold: 100 })), key = mail.keys[mail.mail.marta];
+  await send();
+  for (const inside of [{ subject: "Mi clave " + key }, { text: "Hola:\n\nEs " + key }]) {
+    await write(inside);
+    const one = await waiting();
+    assert.equal((await yes(one)).status, 200);
+    const { outcome, reason } = await result(one.id), row = (await list()).find(({ id }) => id === one.id);
+    assert.deepEqual([outcome, reason, row.subject, row.parts[0].text, row.parts[0].letter.to], [["none"], "has_key", "Asunto borrado", "Texto borrado.", "ines@obrador-lumbre.example"]);
+    assert.ok(!JSON.stringify(await db.query("SELECT * FROM oiksys_proposals l JOIN oiksys_proposal_parts p ON p.proposal_id=l.id")).includes(key));
+    assert.equal(changeRows({ proposals: [row] }, "Europe/Madrid")[0].context, "Sin enviar · Asunto borrado · «Texto borrado.»");
+  }
+  assert.deepEqual(smtp.received, []);
+});
+
 test("a contact that changes and a client that is lost stop the letter, before the yes, after it and while it leaves", async t => {
   const { write, contact, ines, waiting, yes, list, sees, smtp, send, result, member, owner } = await writingAgency(t, start), EMAIL = "ines@obrador-lumbre.example";
   await send();
@@ -180,7 +231,7 @@ test("a contact that changes and a client that is lost stop the letter, before t
 });
 
 test("whoever wrote once can be written to, with what is known of them, and only with the consent to read the letters", async t => {
-  const { write, read, waiting, list, contact, allow, member, mine, send, yes, result, smtp } = await writingAgency(t, start), [{ id: ref }] = await read(), stranger = { to: undefined, ref };
+  const { write, read, waiting, list, contact, allow, member, owner, mine, send, yes, result, smtp } = await writingAgency(t, start), [{ id: ref }] = await read(), stranger = { to: undefined, ref };
   await send();
   assert.equal((await write(stranger)).status, 200);
   let one = await waiting();
@@ -189,7 +240,13 @@ test("whoever wrote once can be written to, with what is known of them, and only
   assert.deepEqual([one.parts[0].letter.to, one.parts[0].letter.contact, wrote], ["luis@panaderia-sol.example", null, { name: "Luis Ferrer", check: "unknown", known: null }]);
   await contact(BAKERY, "Luis Ferrer Sol", "Luis@panaderia-sol.example");
   one = await waiting();
-  assert.deepEqual(one.parts[0].letter.wrote.known, { name: "Luis Ferrer Sol", client: { id: BAKERY, name: "Obrador Lumbre" } });
+  assert.deepEqual(one.parts[0].letter.wrote.known, { name: "Luis Ferrer Sol", client: { id: BAKERY, name: "Obrador Lumbre" }, also: [] });
+  // With two of the same address, both are said. One of a client that they do not see is not.
+  const said = async () => { const [{ list }] = changeRows({ proposals: [await waiting()] }, "Europe/Madrid"), { letter } = list.parts[0]; return letterKind(letter).known(letter.wrote.known); };
+  assert.equal(await said(), "Es la dirección de Luis Ferrer Sol en la ficha de Obrador Lumbre.");
+  const shared = await contact(OTHER, "Compras", "luis@panaderia-sol.example"); await contact(HIDDEN, "Luis Oculto", "luis@panaderia-sol.example");
+  assert.equal(await said(), "Es la dirección de varios contactos: Compras, de Hotel Ribera; Luis Ferrer Sol, de Obrador Lumbre.");
+  assert.equal((await owner.api(`/api/bff/v1/clients/${OTHER}/contacts/${shared}`, "DELETE", { version: 1 })).status, 200);
   assert.equal((await yes(one)).status, 200);
   assert.deepEqual((await result(one.id)).outcome, ["done"]);
   assert.deepEqual([smtp.received.length, smtp.received[0].to, /In-Reply-To/.test(smtp.received[0].headers)], [1, "luis@panaderia-sol.example", false]);
