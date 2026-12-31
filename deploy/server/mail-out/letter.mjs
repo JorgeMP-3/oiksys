@@ -6,7 +6,7 @@ import { lookFor } from "../way-out/way-out.mjs";
 /** What is given of the text of a letter, in characters as the portal counts them (UTF-16, where an emoji is two). */
 export const TEXT = 4000;
 /** The start of a text, without half an emoji at the end. */
-const start = (text, most) => (text.length <= most ? text : text.slice(0, most).replace(/[\uD800-\uDBFF]$/, ""));
+export const start = (text, most) => (text.length <= most ? text : text.slice(0, most).replace(/[\uD800-\uDBFF]$/, ""));
 // What a person says of somebody and is not their name: «Luis, el de la imprenta».
 const SMALL = new Set(["de", "del", "la", "el", "los", "las", "y", "e", "of", "the", "and"]);
 

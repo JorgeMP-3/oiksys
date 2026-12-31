@@ -134,7 +134,7 @@ export function google({ id = "google", name = "Google", sends, accepted = false
      */
     async question({ account, key, time, days, registration, may, answer = null }) {
       const signal = until(time), { access } = await page.renew({ registration, key, what: "read", signal, may }), say = (action, values, more = null) => { count(account, action); return call(action, values, { access, signal, may, language: "es", answer: more }); };
-      const shown = ({ text, title, choices, state }, action, values) => ({ text, title, choices: choices.filter(({ id: one }) => one.endsWith("_ALWAYS")), again: { action, values, state } });
+      const shown = ({ text, title, choices, state }, action, values) => ({ text, title, choices: choices.filter(({ lasts }) => lasts), again: { action, values, state } });
       if (answer) {
         const { action, values, state } = answer.again, { asks } = await say(action, values, { state, choice: answer.choice });
         if (asks) return shown(asks, action, values);

@@ -634,6 +634,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-mail-asks { display: grid; gap: 0.5rem; padding: 1rem 1.25rem; background: var(--ok-surface-2); overflow-wrap: anywhere; font-size: 1rem; }
 .ok-mail-asks > h3 { margin: 0; font-size: 1.125rem; }
 .ok-mail-asks > p { margin: 0; }
+.ok-panel-text + .ok-alert { margin-top: 0.75rem; }
 .ok-change-foot { display: contents; }
 .ok-apart { background: none; color: inherit; font-weight: 650; text-decoration: underline 2px var(--ok-accent); text-underline-offset: 0.2em; }
 .ok-panel:has(> .ok-change-foot) { padding-bottom: 0; }

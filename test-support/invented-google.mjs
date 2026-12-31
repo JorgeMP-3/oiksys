@@ -48,13 +48,13 @@ function finderOf(query, now, folds) {
 /**
  * @param {{ now?: () => number, domain?: string, host?: string, port?: number, origin?: string }} o `origin`, how it is reached, if it is not as it listens
  * @returns `places`, for the provider (google.mjs); `agree(go, …)`, what a person does in the page; `accounts`, what each one has; `policy`, what the company lets agents do, and `each`, whether it is also for what says nothing of a letter; `calls`, `sent`
- *   and `spent`, what was asked of it, and `knocks`, how many times somebody came to the door with any key; `faults`, by the name of an action, what goes wrong; `events`, whether it answers with events; `onward`, where a browser is really sent back, if the company is not reached by its name
+ *   and `spent`, what was asked of it, and `knocks`, how many times somebody came to the door with any key; `faults`, by the name of an action, what goes wrong; `events`, whether it answers with events; `adds`, what else a question says; `onward`, where a browser is really sent back, if the company is not reached by its name
  */
 export async function inventedGoogle({ now = Date.now, domain = "tejado.test", host = "127.0.0.1", port = 0, origin } = {}) {
   const mail = Object.fromEntries(["marta", "luis", "info"].map((who) => [who, `${who}@${domain}`])), grants = new Map(), codes = new Map(), access = new Map(), saved = new Set(), asks = new Map();
   const google = { mail, registration: { ...REGISTRATION, back: null, agent: true, wrong: null }, grants, calls: [], knocks: 0, sent: [], spent: 0, faults: {}, events: false, folds: true, tells: true,
     // `allow`, `ask`, `each` (with no answer that lasts) or `block`.
-    policy: { read: "allow", send: "ask" }, each: false, pages: [], extra: [], omits: false, onward: (address) => address,
+    policy: { read: "allow", send: "ask" }, each: false, adds: "", pages: [], extra: [], omits: false, onward: (address) => address,
     accounts: { [mail.marta]: lettersOf(now(), mail.marta), [mail.luis]: [{ id: "m-l1", thread: "t-l1", at: now() - 5 * HOUR, from: { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, to: [mail.luis], subject: t.letters.other, plain: t.letters.otherText, labels: ["INBOX"], files: [] }],
       [mail.info]: [{ id: "m-i1", thread: "t-i1", at: now() - 7 * HOUR, from: { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, to: [mail.info], subject: t.letters.web, plain: t.letters.webText, labels: ["INBOX"], files: [] }] } };
   /** Everything that this account allowed to the registration ends: a change of password, or taking it away there. */
@@ -133,7 +133,7 @@ export async function inventedGoogle({ now = Date.now, domain = "tejado.test", h
     }
     const id = token(), words = language.startsWith("es") ? t.question : t.questionInEnglish, choices = ["ALLOW_ONCE", ...rule === "each" ? [] : ["ALLOW_TOOL_ALWAYS"], "DENY_ONCE"];
     asks.set(id, binding);
-    return { resultType: "input_required", requestState: JSON.stringify({ elicitationId: id, requestBinding: binding }), inputRequests: { [FIELD]: { method: "elicitation/create", params: { mode: "form", message: sends ? `**${values.subject}**  \n${values.to.join(", ")}` : words.reads,
+    return { resultType: "input_required", requestState: JSON.stringify({ elicitationId: id, requestBinding: binding }), inputRequests: { [FIELD]: { method: "elicitation/create", params: { mode: "form", message: (sends ? `**${values.subject}**  \n${values.to.join(", ")}` : words.reads) + google.adds,
       requestedSchema: { type: "object", required: [FIELD], properties: { [FIELD]: { type: "string", title: words.title(name), enum: choices, enumNames: choices.map((one) => words.choices[one]) } } } } } } };
   }
   function use(account, name, values) {

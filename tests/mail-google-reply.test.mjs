@@ -131,13 +131,25 @@ test("Google asks before it leaves and she says yes in its words: it goes out on
   const next = await waiting("Y otra cosa.");
   assert.equal((await approve(next, "Y otra cosa.")).status, 200);
   assert.deepEqual([(await result(next.id)).outcome, there.sent.length], [["done"], 2]);
-  // An answer to a question that is not there any more, as after a restart, sends nothing, and says so.
+  // A long question arrives whole. One that does not fit says so, and nobody can answer it for ever, also by direct request: once is still possible.
   there.saved.clear();
+  there.adds = "\n" + Array.from({ length: 40 }, (_, n) => `Condición ${n + 1}.`).join("\n");
+  const long = await asked(await waiting("Larga."), "Larga."), [{ question: whole }] = long.parts;
+  assert.deepEqual([whole.text.endsWith(there.adds), "cut" in whole, whole.choices.length], [true, false, 3]);
+  assert.equal((await member.api(LIST, "POST", { id: long.id, decision: "discard" })).status, 200);
+  there.adds = "\n" + "Más de lo que cabe. ".repeat(400);
+  const over = await asked(await waiting("Cortada."), "Cortada."), [{ question: cut }] = over.parts;
+  assert.deepEqual([cut.text.length, cut.cut, cut.choices.map(({ label }) => label)], [6000, true, ["Permitir una vez", "No permitir"]]);
+  assert.equal((await answer(over, "ALLOW_TOOL_ALWAYS")).status, 400);
+  assert.equal((await answer(over, "Permitir una vez")).status, 200);
+  assert.deepEqual([(await result(over.id)).outcome, there.sent.length, there.saved.size], [["done"], 3, 0]);
+  there.adds = "";
+  // An answer to a question that is not there any more, as after a restart, sends nothing, and says so.
   const late = await asked(await waiting("Tarde."), "Tarde."), [{ shown }] = await db.query("SELECT shown FROM oiksys_proposal_parts WHERE proposal_id=$1", [late.id]), was = JSON.parse(shown);
   await db.run("UPDATE oiksys_proposal_parts SET shown=$2 WHERE proposal_id=$1", [late.id, JSON.stringify({ ...was, question: { ...was.question, id: randomUUID() } })]);
   assert.equal((await answer((await list()).find(({ id }) => id === late.id), "Permitir una vez")).status, 200);
   const { outcome, reason } = await result(late.id);
-  assert.deepEqual([outcome, reason, there.sent.length, there.wrong], [["none"], "question_over", 2, undefined]);
+  assert.deepEqual([outcome, reason, there.sent.length, there.wrong], [["none"], "question_over", 3, undefined]);
 });
 
 test("Google asks before it leaves and she says no: nothing goes out, and it says so", async (t) => {

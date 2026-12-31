@@ -5,7 +5,7 @@ import { createCipheriv, createDecipheriv, createHmac, createPublicKey, hkdfSync
 import { readFileSync } from "node:fs";
 import { Failure } from "./failure.mjs";
 import { holds } from "./letter.mjs";
-import { isSame, ownPages, turnOf, wordsOf } from "./own-page.mjs";
+import { isSame, legible, ownPages, turnOf } from "./own-page.mjs";
 import { OWN, stampOf } from "./providers.mjs";
 
 class Refused extends Error { constructor(status, code, more) { super(code); Object.assign(this, { status, code, more }); } }
@@ -358,12 +358,12 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       if (asked?.question) {
         // Its person reads it in Inicio, beside the letter.
         pages.heard(outgoing, null);
-        const id = randomUUID(), { title, text, choices } = asked.question;
+        const id = randomUUID(), { title, text, choices } = asked.question, read = legible(asked.question);
         // As in a letter: what opens something is not given to anybody.
-        if ([title, text, ...choices.map(({ label }) => label)].some((one) => typeof one === "string" && has(one))) no(409, "unavailable");
+        if (!read.choices.length || [title, text, ...choices.map(({ label }) => label)].some((one) => typeof one === "string" && has(one))) no(409, "unavailable");
         if (questions.size >= MANY) questions.delete(questions.keys().next().value);
-        questions.set(part, { id, outgoing: outgoing.id, again: asked.again, choices: choices.map((each) => each.id) });
-        return { done: false, items: ["none"], status: null, question: { id, from: provider.name, title: wordsOf(title), text: wordsOf(text), choices: choices.map(({ id: which, label, denies = false }) => ({ id: which, label: wordsOf(label), denies })) } };
+        questions.set(part, { id, outgoing: outgoing.id, again: asked.again, choices: read.choices.map((each) => each.id) });
+        return { done: false, items: ["none"], status: null, question: { id, from: provider.name, ...read } };
       }
       keep.accepted(part);
       pages.heard(outgoing, null);

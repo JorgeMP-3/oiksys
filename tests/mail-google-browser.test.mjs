@@ -8,8 +8,23 @@ import { ANSWER, opened, REPLY } from "../test-support/mail-agency.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS, SIZES = [[3440, 1409], [1440, 900], [1280, 720], [390, 844]];
+/** What Google asks can be long: more lines than any of these windows. */
+const LONG = "\n" + Array.from({ length: 45 }, (_, n) => `Condición ${n + 1}: lo que permites aquí vale también para lo que diga esta línea.`).join("\n");
+/** Whatever line of a question is being read, it is seen, and so are its answers, whole and to be pressed, in each window. */
+const answersSeen = async (page, lines, answers) => {
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    assert.deepEqual(await page.evaluate(([one, other]) => {
+      const seen = (what) => { const { left, top, width: w, height: h } = what.getBoundingClientRect(); return top >= 0 && top + h <= innerHeight && [0.1, 0.9].every((at) => what.contains(document.elementFromPoint(left + Math.min(w / 2, 40), top + h * at))); };
+      const all = [...document.querySelectorAll(one)];
+      return [0, Math.floor(all.length / 2), all.length - 1].flatMap((n) => { all[n].scrollIntoView({ block: "center" }); const answers = [...document.querySelectorAll(other)], { left, bottom } = answers.at(-1).getBoundingClientRect(), under = Array.from({ length: Math.max(0, Math.floor((innerHeight - bottom) / 4)) }, (_, step) => document.elementFromPoint(left + 4, bottom + step * 4));
+        return [...[all[n], ...answers].filter((what) => !seen(what)), ...under.filter((what) => all.includes(what))].map((what) => `${n}: ${what.textContent}`); });
+    }, [lines, answers]), [], `${width} × ${height}`);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+};
 const chromium = browsers().find(({ name, wide }) => name.startsWith("chromium") && wide) ?? browsers()[0];
-test("a person goes to the page of Google and comes back connected, and what they gave there is all that there is", { skip: !chromium.launch, timeout: 100_000 }, async (t) => {
+test("a person goes to the page of Google and comes back connected, and what they gave there is all that there is", { skip: !chromium.launch, timeout: 180_000 }, async (t) => {
   const { address, owner, member, keep, mail, google: there, ask, agentOf } = await opened(t, (options) => start({ ...options, google: true })), HIS = mail.mail.marta, SECRET = "secret of the company";
   await allowMail(owner.api, owner.id, member.id);
   const { version } = (await owner.api("/api/admin/permisos")).body;
@@ -80,13 +95,18 @@ test("a person goes to the page of Google and comes back connected, and what the
     assert.deepEqual([keep.connections(), there.grants.size], [[], 0]);
     // The company wants its people to be asked, and he is: here, when he comes back.
     there.policy.read = "ask";
+    there.adds = LONG;
     await go();
     await yes.click();
     await page.getByRole("heading", { name: "¿Permitir que OikSys use search_threads?" }).waitFor();
     await alert("Permiso guardado.");
     await page.getByText(`${HIS} está conectado.`, { exact: true }).waitFor();
     assert.deepEqual([page.url().includes("code"), await page.evaluate(() => [Object.keys(sessionStorage).filter((one) => one.startsWith("oiksys.sign-in")).length, history.length > 0])], [false, [0, true]]);
+    await answersSeen(page, ".is-question > p", ".is-question button");
     await picture("question");
+    if (shots) for (const [width, height] of [[1440, 900], [390, 844]]) { await page.setViewportSize({ width, height }); await page.screenshot({ path: `${shots}/question-seen-${width}.png` }); }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    there.adds = "";
     await page.getByRole("button", { name: "Permitir siempre esta herramienta" }).click();
     for (const action of ["get_thread", "get_message"]) {
       await page.getByRole("heading", { name: `¿Permitir que OikSys use ${action}?` }).waitFor();
@@ -122,6 +142,21 @@ test("a person goes to the page of Google and comes back connected, and what the
     assert.deepEqual([there.sent, await panel.locator("textarea").count(), await panel.locator(".ok-known-do button").allTextContents(), await page.evaluate(() => document.activeElement.id)],
       [[], 0, ["Permitir una vez", "Permitir siempre esta herramienta", "No permitir"], "ok-panel-title"], "every choice of Google, and nothing to correct");
     await picture("asks");
+    // A long one: whatever is being read of it, what answers is in sight. And one that is not whole says so, and is not answered for ever.
+    const list = "**/api/bff/v1/proposals", asks = async (change) => { await page.route(list, async (route) => { const answer = await route.fetch(), body = await answer.json(); change(body.proposals[0].parts[0].question); await route.fulfill({ response: answer, json: body }); }); await page.reload(); await panel.locator(".ok-mail-asks").waitFor(); };
+    await asks((question) => { question.text += LONG; });
+    await answersSeen(page, ".ok-mail-asks > p", ".ok-known-do button");
+    if (shots) for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); await page.screenshot({ path: `${shots}/long-${width}.png` }); }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.unroute(list);
+    await asks((question) => { question.text += LONG + "…"; question.cut = true; question.choices.splice(1, 1); });
+    await panel.getByText("La pregunta de Google es muy larga y aquí no está entera. Por eso no puedes permitirlo para siempre.").waitFor();
+    assert.deepEqual(await panel.locator(".ok-known-do button").allTextContents(), ["Permitir una vez", "No permitir"]);
+    if (shots) for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); await page.screenshot({ path: `${shots}/cut-${width}.png` }); }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.unroute(list);
+    await page.reload();
+    await press("Permitir siempre esta herramienta").waitFor();
     // On a phone too, nothing is over what answers.
     await page.setViewportSize({ width: 390, height: 844 });
     for (const name of ["Permitir una vez", "No permitir"]) {

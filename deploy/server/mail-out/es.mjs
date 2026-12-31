@@ -51,6 +51,7 @@ export default {
     gone: (name) => `Desconectado. OikSys ya no puede abrir tu correo de ${name}.`, still: (name) => `Desconectado aquí, pero ${name} no ha contestado. Quita también OikSys en tu cuenta de ${name}, en «Conexiones».`,
     stopped: (name) => `El correo de ${name} está parado para todos. Quien administra tiene que revisar su registro.`,
     asks: (name) => `${name} quiere preguntarte algo`, waits: "Hasta que respondas, tu agente no puede leer este correo.", see: "Ver la pregunta", later: "Ahora no", answered: "Respondido. Tu agente ya puede leer este correo.",
+    cut: (name) => `La pregunta de ${name} es muy larga y aquí no está entera. Tu respuesta valdría para siempre, así que no puedes darla sin leerla toda. Lo puede permitir quien administra ${name}, en su consola de administración, en los permisos de los agentes de IA.`,
     each: (name) => `Tu empresa ha pedido en ${name} un permiso para cada correo, y así tu agente no puede leer. Lo cambia quien administra ${name}, en su consola de administración, en los permisos de los agentes de IA.`,
     company: {
       missing: (name) => `Falta registrar tu empresa en ${name}. Hasta entonces nadie puede elegirlo.`, registered: (at) => `Tu empresa está registrada desde el ${day(at)}.`, stopped: (name) => `${name} no acepta este registro, y nadie puede leer su correo. Pega un secreto nuevo.`,
