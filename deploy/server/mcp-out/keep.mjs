@@ -63,6 +63,8 @@ export function openKeep({ folder, db, credential, addresses, now = Date.now }) 
       run("INSERT INTO registration VALUES (1, ?, ?, ?) ON CONFLICT (one) DO UPDATE SET id = excluded.id, client = excluded.client, since = excluded.since", id, client, now());
       if (before) erase(before.id);
     },
+    /** Erases the secret. Whose it was stays, so that the same one is known when it comes back. */
+    forget() { const one = this.registration(); if (one) erase(one.id); },
 
     // ---- The account of each person
     connections: () => all("SELECT * FROM connections ORDER BY since"),

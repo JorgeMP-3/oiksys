@@ -61,7 +61,7 @@ async function publishCuts(root) {
 }
 
 /** `config`: more settings of the portal. `fetchImpl`: what the portal asks to others. `serve`: what answers before it, for what lives beside it, as the gateway does with an application. */
-export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null, justInstalled = false, config = {}, serve = null, team = {},
+export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: built = null, justInstalled = false, config = {}, serve = null, team = {}, now = Date.now,
   fetchImpl = async () => { throw new Error("Unexpected external request"); } } = {}) {
   if (SERVICES.plane) throw new Error("Run pnpm start:workshop with the workshop installation");
   const closers = [], t = { after: fn => closers.push(fn) };
@@ -77,7 +77,7 @@ export async function startWorkshop({ port = 4394, host = "127.0.0.1", dist: bui
     // The local directory accepts an invitation, without delivering mail to the example address.
     accountsGateway: { send: async order => order === "invitar" ? { subject: randomUUID() } : { ok: true } },
     search: true, views: true, ...(justInstalled ? {} : { tools: { dir } }), oidc: { signIn: true, client: { issuer } }, ...config,
-  }, { db, fetchImpl });
+  }, { db, fetchImpl, now });
   if (!await server.membershipReady) throw new Error("Could not start the membership directory");
   server.listen(0, "127.0.0.1");
   await once(server, "listening");

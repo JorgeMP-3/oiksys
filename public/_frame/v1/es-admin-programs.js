@@ -8,6 +8,8 @@ export default {
   unseen: (program) => `Todavía no se sabe cómo son. Conecta tu cuenta de ${program} y vuelve aquí para activarlas.`, connect: (program) => `Conectar mi cuenta de ${program}`,
   denied: (program) => `Para verlas necesitas permiso para usar ${program}. Te lo puede dar otra persona que administre.`,
   down: (program) => `No se ha podido leer qué acciones tiene ${program}.`,
+  bot: (program) => `El bot de ${program}`, botPage: "Ver el bot", botAbout: "Por él salen los avisos y los mensajes. Si lo desactivas, los avisos van por correo y no sale ningún mensaje.",
+  botOff: "Está desactivado: los avisos van por correo y no sale ningún mensaje. Los enlaces de cada persona se conservan.",
   turnedOff: (program) => `${program} está desactivado para los agentes: ahora no pasa ninguna.`,
   alert: (names, program) => (names.length === 1 ? `${program} ha cambiado la acción ${names[0]}. Está cerrada para todo el mundo hasta que decidas.` : `${program} ha cambiado ${names.length} acciones: ${list(names)}. Están cerradas para todo el mundo hasta que decidas.`),
   writes: { true: "Escribe. Cada persona lo lee y dice que sí antes", false: "Solo lee" },
