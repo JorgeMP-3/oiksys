@@ -1,7 +1,7 @@
 // What each thing of Mi perfil means, without a screen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { freeName, grantText, keysOf, meantBy, orderOf, placesOf, postOf } from "../public/_frame/v1/profile-rows.js";
+import { grantText, keysOf, meantBy, placesOf, postOf } from "../public/_frame/v1/profile-rows.js";
 import { roleMenu } from "../public/_frame/v1/profile-rows.js";
 import { rolesOf } from "../src/render-profile.mjs";
 
@@ -40,12 +40,6 @@ test("what a page shows with another permission is not lacking, and a permission
 test("a key works until it is withdrawn or its time comes", () => {
   const { active, old } = keysOf([{ id: 1, expires_at: 20 }, { id: 2, expires_at: 5 }, { id: 3, expires_at: 20, revoked_at: 1 }], 10);
   assert.deepEqual([active.map((one) => one.id), old.map((one) => one.id)], [[1], [2, 3]]);
-});
-
-test("the menu while it is ordered, and a name nobody has", () => {
-  const entries = ["home", "a", "b"].map((id) => ({ id, title: id }));
-  assert.deepEqual([orderOf(entries, ["home", "b"], ["home"]).off.map((one) => one.id), orderOf(entries, ["home"], ["home"]).changed], [["a"], false]);
-  assert.equal(freeName("Mi menú", [{ name: "Mi menú" }, { name: "Mi menú 2" }]), "Mi menú 3");
 });
 
 test("the addresses of before open what they opened", () => {

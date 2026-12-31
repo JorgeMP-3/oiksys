@@ -1,7 +1,7 @@
 // OikSys frame v1 · Mi perfil (/next/perfil/): how the person sees the application, what they can do in it and what is
 // connected with their account. What it remembers is in profile-state.js, what each thing means in profile-rows.js, and
 // profile-view.js draws it.
-import { ask } from "./session.js";
+import pages from "./pages.js";
 import { band, data, read, send, session, startFrame } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
 import { createLooks } from "./agent-record-looks.js";
@@ -17,30 +17,20 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 const meant = meantBy(location.hash);
 if (meant) address.replace(addressOf(location.search, meant));
 
-const MENUS = ".ok-topnav, .ok-bar";
-/** Their names, as the bar has them: the pages, and what «Aplicaciones» opens but its last one, «Menú completo». */
-const inMenu = () => [...document.querySelectorAll(".ok-topnav > ul > li:not(.ok-topnav-here) > a, .ok-topnav-list li:not(:last-child) > a > span")].map((one) => one.textContent);
-/** The server writes the menu: when the person changes theirs, the one of this page is asked again and put in its place. If it does not come whole, the one there was stays. */
-async function menuChanged() {
-  const text = await ask(location.pathname).then((response) => (response.ok ? response.text() : null)).catch(() => null);
-  if (!text) return;
-  const fresh = new DOMParser().parseFromString(text, "text/html").querySelectorAll(MENUS), now = document.querySelectorAll(MENUS);
-  if (fresh.length !== now.length) return;
-  now.forEach((one, i) => one.replaceChildren(...[...fresh[i].childNodes].map((node) => document.importNode(node, true))));
-  view.draw();
-}
+// The foot of a phone is shared. Its former bookmarks take people to all the applications they can open.
+if (new URLSearchParams(location.search).get("ver") === "menu") location.replace(pages.all);
 
 const WORDS = { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" };
 let who = T.anyone;
-const profile = createProfile({ read, send, session, address, about, ownName: T.menu.own, menuChanged });
-const top = band({ onBack: () => profile.go(null) }), show = () => top.open(Boolean(profile.state().open));
+const profile = createProfile({ read, send, session, address, about, data });
+const top = band({ onBack: () => profile.go(null) }), show = () => top.open(Boolean(profile.state().open && profile.state().open !== "agente"));
 profile.subscribe(show);
 show();
 addEventListener("popstate", profile.moved);
 // Whoever comes back from saying yes in another tab finds their agent here, without asking for it.
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && profile.state().agents.kind === "ready") profile.readAgents(); });
-addEventListener("hashchange", () => { const again = meantBy(location.hash); if (again) profile.go(again, { replace: true }); });
-const view = mountProfile(place, { profile, about, data, who: () => who, inMenu, role: document.querySelector(".ok-who-name small")?.textContent ?? "", source, looksOf: (redraw) => createLooks({ read, redraw }) });
+addEventListener("hashchange", () => { const again = meantBy(location.hash); if (again === "menu") location.replace(pages.all); else if (again) profile.go(again, { replace: true }); });
+const view = mountProfile(place, { profile, about, data, who: () => who, role: data.role ?? "", source, looksOf: (redraw) => createLooks({ read, redraw }) });
 // Who else administers, by name: until it is known, the sentence without names.
 readAdministrators().then((names) => { const named = namedSentence("{who}", names.filter((name) => name !== data.person?.name), WORDS); if (named) { who = named; view.draw(); } });
 await profile.start();

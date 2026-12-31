@@ -71,7 +71,7 @@ A missing identifier leaves the read off.
 ## Consent
 
 In Mi perfil → Tu agente the person can allow each read separately on each connection. The own connection list
-includes `reads` with `id`, `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
+includes `reads` with `id`, `app` (program name as in `not_allowed`), `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
 declaration. It is public and grants no access. A stale page cannot allow a different declaration.
 While a company switch is off, the displayed choices for a program the person can read include its name in
 `disabled`. Client-scoped programs also require a readable active client. This is independent of `allowed`. Turning the program on again

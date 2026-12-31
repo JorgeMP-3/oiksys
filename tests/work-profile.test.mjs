@@ -6,10 +6,10 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 import { startExample } from "../deploy/example/server.mjs";
 import { PARTS } from "../public/_frame/v1/profile-rows.js";
 
-const LIST = ".ok-list-area:not([aria-busy]) .ok-row-main";
+const LIST = ".ok-profile:not([aria-busy]) .ok-profile-access";
 
 for (const { name, launch, context, wide } of browsers()) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
-  // One company for each browser: a menu or a key left behind would change what the next one finds.
+  // One company for each browser: a key left behind would change what the next one finds.
   let browser, demo;
   before(async () => { demo = await startExample({ port: 0, signIn: true }); browser = await launch(); });
   after(async () => { await browser?.close(); await demo?.close(); });
@@ -17,12 +17,12 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
   const panel = (page) => page.locator(".ok-panel"), title = (page) => page.locator(".ok-panel-title"), press = (place, label) => place.getByRole("button", { name: label, exact: true }).click();
   const confirm = (page, label) => press(page.locator("dialog[open]"), label);
 
-  open("each part opens, touched in the list and loaded with its own address", "/next/perfil/?rol=paid", LIST, async ({ page, origin }) => {
-    const rows = await page.locator(".ok-list-area .ok-row-main[href*='ver=']").evaluateAll((all) => all.map((row) => row.getAttribute("href")));
-    assert.deepEqual(rows.map((href) => new URLSearchParams(href.split("?")[1]).get("ver")).sort(), PARTS.filter((id) => id !== "registro").sort(), "the record of the agents is there for whoever has something in it (tests/agent-record-page.test.mjs)");
+  open("each part opens, touched in the profile and loaded with its own address", "/next/perfil/?rol=paid", LIST, async ({ page, origin }) => {
+    const rows = await page.locator(".ok-profile [data-part]").evaluateAll(all => [...new Set(all.map(row => row.dataset.part))]);
+    assert.deepEqual(rows.sort(), PARTS.filter(id => !["registro", "agente"].includes(id)).sort());
     for (const href of rows) {
       await page.goto(origin + "/next/perfil/");
-      await page.locator(`.ok-row-main[href="${href}"]`).click();
+      await page.locator(`[data-part="${href}"]`).first().click();
       await title(page).waitFor();
       const said = await title(page).innerText();
       await page.reload();
@@ -30,83 +30,14 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${href}: no sideways scroll`);
     }
     await page.goto(origin + "/next/perfil/#mi-vista");
-    await title(page).filter({ hasText: "Tu menú" }).waitFor();
-  });
-
-  open("the menu is put in order, the one of the page follows it at once, and the one of the post comes back", "/next/perfil/?rol=studio&ver=menu", ".ok-order li", async ({ page }) => {
-    const order = () => page.locator(".ok-order").first().locator("li[data-menu] b").allInnerTexts(), // The one at the foot of a phone: the first of their menu, in their order.
-      menu = () => page.locator("nav.ok-bar a").allTextContents();
-    const first = await order(), before = await menu(), save = panel(page).getByRole("button", { name: "Guardar", exact: true });
-    assert.equal(first[0], "Inicio");
-    assert.equal(await save.isDisabled(), true, "there is nothing to save yet");
-    await press(panel(page), `Bajar ${first[1]}`);
-    assert.deepEqual((await order()).slice(0, 3), [first[0], first[2], first[1]]);
-    assert.deepEqual(await menu(), before, "nothing changes until it is saved");
-    await press(panel(page), `Quitar ${first[2]} del menú`);
-    await save.click();
-    await page.getByText("Tu menú, guardado").waitFor();
-    await page.waitForFunction((was) => [...document.querySelectorAll("nav.ok-bar a")].map((one) => one.textContent).join() !== was, before.join());
-    assert.equal((await menu())[1], first[1]);
-    assert.ok(!(await menu()).includes(first[2]), "what is left out is only in the whole menu");
-    await page.reload();
-    await page.locator(".ok-order li").first().waitFor();
-    assert.deepEqual([(await order())[1], (await menu())[1]], [first[1], first[1]]);
-    await press(panel(page), "Volver al de tu puesto");
-    await page.getByText("Vuelves al menú de tu puesto").waitFor();
-    await page.waitForFunction((was) => [...document.querySelectorAll("nav.ok-bar a")].map((one) => one.textContent).join() === was, before.join());
-    assert.deepEqual(await order(), first);
-  });
-
-  open("the menu of the page that is cut half way leaves the one there was, without an error", "/next/perfil/?rol=paid&ver=menu", ".ok-order li", async ({ page }) => {
-    const menu = () => page.locator("nav.ok-bar a").allTextContents(), before = await menu(), second = await page.locator(".ok-order").first().locator("li[data-menu] b").nth(1).innerText();
-    // The page answers and its text does not finish coming, as when it is left or the network goes. `route` can only cut it before it answers.
-    await page.evaluate(() => { const { text } = Response.prototype; Response.prototype.text = function () { if (new URL(this.url).pathname !== location.pathname) return text.call(this); document.documentElement.dataset.cut = ""; return Promise.reject(new TypeError("Load failed")); }; });
-    await press(panel(page), `Quitar ${second} del menú`);
-    await press(panel(page), "Guardar");
-    await page.getByText("Tu menú, guardado").waitFor();
-    await page.locator("html[data-cut]").waitFor({ state: "attached" });
-    assert.deepEqual(await menu(), before);
-    await page.reload();
-    await page.locator(".ok-order li").first().waitFor();
-    assert.ok(!(await menu()).includes(second), "it was saved");
-  });
-
-  open("a saved menu is shared, another person follows it or takes a copy, and only its owner deletes it", "/next/perfil/?rol=accounts&ver=menu", ".ok-order li", async ({ page, origin }) => {
-    const others = page.locator("details", { hasText: "Menús guardados" }), of = (text) => others.locator("li", { hasText: text }), what = wide ? "menuitem" : "button";
-    // The row first comes into sight: a list of things to do closes if the page moves under it.
-    const things = async (row) => { const opener = row.getByRole("button", { name: /^Más de/ }); await opener.scrollIntoViewIfNeeded(); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); await opener.click(); };
-    const more = async (row, label) => { await things(row); await page.getByRole(what, { name: label, exact: true }).click(); };
-    const second = await page.locator(".ok-order").first().locator("li[data-menu] b").nth(1).innerText();
-    await press(panel(page), `Quitar ${second} del menú`);
-    await press(panel(page), "Guardar");
-    await page.getByText("Tu menú, guardado").waitFor();
-    await others.locator("summary").click();
-    await more(of("Mi menú"), "Cambiar el nombre");
-    await page.locator("dialog[open]").getByLabel("Nombre", { exact: true }).fill("El de Cuentas");
-    await confirm(page, "Guardar");
-    await of("El de Cuentas").waitFor();
-    await more(of("El de Cuentas"), "Compartir con el equipo");
-    await panel(page).getByText("Este menú lo ve también tu equipo").waitFor();
-
-    await page.goto(origin + "/next/perfil/?rol=studio&ver=menu");
-    await others.locator("summary").click();
-    await things(of("El de Cuentas"));
-    assert.deepEqual(await page.locator('.ok-menu-list:visible [role="menuitem"], .ok-choices-list button').allInnerTexts(), ["Copiar a los míos"], "it is of somebody else");
-    await page.keyboard.press("Escape");
-    await press(of("El de Cuentas"), "Usar");
-    await panel(page).getByText("Usas «El de Cuentas».").waitFor();
-
-    await page.goto(origin + "/next/perfil/?rol=accounts&ver=menu");
-    await others.locator("summary").click();
-    await more(of("El de Cuentas"), "Borrar");
-    await confirm(page, "Borrar");
-    await page.getByText("Menú borrado").waitFor();
-    await page.goto(origin + "/next/perfil/?rol=studio&ver=menu");
-    await panel(page).getByText("Es el de tu puesto.").waitFor();
+    await page.waitForURL(url => url.pathname === "/next/todo/");
+    await page.goto(origin + "/next/perfil/#agente");
+    await page.locator(".ok-profile-agent").waitFor();
+    assert.equal(await page.locator(".ok-order, .ok-profile [data-ok-theme-set]").count(), 0);
   });
 
   open("a key is made with one press, shown once, and withdrawn", "/next/perfil/?rol=studio", LIST, async ({ page }) => {
-    const row = page.locator(".ok-row-main[href*='ver=claves']");
+    const row = page.locator("[data-part=claves]");
     await row.click();
     await press(panel(page), "Crear clave");
     const secret = page.locator(".ok-secret code");

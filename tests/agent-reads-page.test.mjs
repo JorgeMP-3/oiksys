@@ -29,9 +29,9 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     if (captures) for (const colorScheme of ["light", "dark"]) { await page.emulateMedia({ colorScheme }); await page.screenshot({ path: join(captures, `${name.replace(", ", "-")}-reads-${what}-${colorScheme}.png`), fullPage: true }); }
   };
 
-  open("Bea finds what her agent read, of which client and when, and that whoever administers sees it too", "/next/perfil/?rol=accounts", ".ok-list-area:not([aria-busy]) .ok-row-main", async ({ page, origin }) => {
-    await page.locator(".ok-row-main", { hasText: "Tu agente" }).filter({ hasText: "1 conectado" }).waitFor();
-    await page.locator(".ok-row-main", { hasText: "Lo que ha hecho tu agente" }).filter({ hasText: /La última vez, hoy/ }).click();
+  open("Bea finds what her agent read, of which client and when, and that whoever administers sees it too", "/next/perfil/?rol=accounts", ".ok-profile:not([aria-busy]) .ok-profile-agent", async ({ page, origin }) => {
+    await page.locator(".ok-lets").waitFor();
+    await page.getByText("Todo lo que ha hecho", { exact: true }).click();
     const part = page.locator(".ok-panel .ok-rec"), logos = part.locator(".ok-rec-read td button"), said = part.getByRole("status");
     await part.waitFor();
     const lines = await logos.evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")).reverse());
@@ -57,8 +57,8 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     await logos.nth(2).waitFor();
     // Somebody of Estudio, who has no agent and reads nothing of a client, is told nothing.
     await page.goto(origin + "/next/perfil/?ver=agente&rol=studio");
-    await page.locator(".ok-panel .ok-note").first().waitFor();
-    assert.equal(await page.locator(".ok-row-main", { hasText: "Lo que ha hecho tu agente" }).count(), 0);
+    await page.locator(".ok-profile-agent .ok-note").first().waitFor();
+    assert.equal(await page.locator("[data-part=registro]").count(), 0);
   });
 
   open("in the page of the bakery, under what is known of it, Bea sees that her agent read it today and at what time", "/next/clientes/?rol=accounts", ".ok-client", async ({ page, origin }) => {

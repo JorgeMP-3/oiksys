@@ -86,6 +86,11 @@ const okRead = (read) => read?.status >= 200 && read.status < 300;
  * "none". Without client scope: "yes" or "no". A grant that is not as the contract says is null.
  */
 export function permissionScope(perClient, grant, clients) {
+  const scope = scopeOf(perClient, grant, clients);
+  return scope && grant.origin && !["none", "no"].includes(scope.scope) ? { ...scope, origin: grant.origin } : scope;
+}
+
+function scopeOf(perClient, grant, clients) {
   if (typeof grant?.all !== "boolean" || !Array.isArray(grant.clients)) return null;
   if (!perClient) return { scope: grant.all ? "yes" : "no" };
   if (grant.all) return { scope: "all" };

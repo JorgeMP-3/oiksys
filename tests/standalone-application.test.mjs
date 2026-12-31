@@ -72,17 +72,10 @@ test("a standalone owner can grant an application without a menu its first clien
   assert.ok((await place.locator("details").textContent()).includes(initial[0].name));
   assert.doesNotMatch(await own.textContent(), /Plane|Anuncios|CRM|Tableros|MCP/);
 
-  // They put their menu in order here too, and the page's follows it; there are no keys nor Plane to speak of.
-  await employee.goto("/next/perfil/?ver=menu");
-  const names = () => employee.locator("nav.ok-bar a").allTextContents(), before = await names();
-  assert.deepEqual(before.slice(0, 2), ["Inicio", "Clientes"]);
-  await own.getByRole("button", { name: "Quitar Clientes del menú" }).click();
-  await own.getByRole("button", { name: "Guardar", exact: true }).click();
-  await employee.getByText("Tu menú, guardado").waitFor();
-  await employee.waitForFunction(() => ![...document.querySelectorAll("nav.ok-bar a")].some((one) => one.textContent === "Clientes"));
-  await own.getByRole("button", { name: "Volver al de tu puesto" }).click();
-  await employee.waitForFunction((was) => [...document.querySelectorAll("nav.ok-bar a")].map((one) => one.textContent).join() === was, before.join());
-  assert.equal(await employee.locator(".ok-row-main[href*='ver=claves'], .ok-row-main[href*='ver=plane'], .ok-row-main[href*='ver=asistente']").count(), 0);
+  // There are no keys nor Plane to speak of.
+  await employee.goto("/next/perfil/");
+  await employee.locator(".ok-profile:not([aria-busy]) .ok-profile-access").waitFor();
+  assert.equal(await employee.locator("[data-part=claves], [data-part=plane], [data-part=menu]").count(), 0);
 
   // A link kept from the previous interface goes to its page here too (local-home.js), and Inicio alone stays.
   for (const [kept, page] of [["/shell/#perfil", "/next/perfil/"], ["/movil/?pwa=1#cliente", "/next/clientes/"], ["/shell/", "/next/"]]) {

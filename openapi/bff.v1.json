@@ -10011,6 +10011,49 @@
         ]
       }
     },
+    "/api/bff/v1/profile-permissions": {
+      "get": {
+        "operationId": "profile.permissions",
+        "summary": "The signed-in team member's current grants and where each comes from",
+        "x-oiksys-sin-capacidad": "The profile alone reads who assigned personal exceptions. Tools use bff.my-permissions without those names.",
+        "security": [{ "sesion": [] }],
+        "responses": {
+          "200": {
+            "description": "As my-permissions, with origin on granted actions. No names of roles, email addresses, other people's permissions or past scopes.",
+            "content": { "application/json": { "schema": {
+              "type": "object", "required": ["schema_version", "apps"],
+              "properties": {
+                "schema_version": { "const": "oiksys.bff-my-permissions.v1" },
+                "apps": { "type": "array", "items": {
+                  "type": "object", "required": ["id", "per_client", "actions"],
+                  "properties": {
+                    "id": { "type": "string" }, "per_client": { "type": "boolean" },
+                    "label": { "type": "string" }, "action_labels": { "type": "object", "additionalProperties": { "type": "string" } },
+                    "actions": { "type": "object", "additionalProperties": {
+                      "type": "object", "additionalProperties": false, "required": ["all", "clients"],
+                      "properties": {
+                        "all": { "type": "boolean" }, "clients": { "type": "array", "items": { "type": "string" } },
+                        "origin": { "oneOf": [
+                          { "type": "object", "additionalProperties": false, "required": ["kind"], "properties": { "kind": { "enum": ["role", "team"] } } },
+                          { "type": "object", "additionalProperties": false, "required": ["kind", "at", "by"], "properties": {
+                            "kind": { "const": "personal" }, "at": { "type": "integer", "description": "Last change in Unix milliseconds" }, "by": { "type": ["string", "null"] }
+                          } }
+                        ] }
+                      }
+                    } }
+                  }
+                } }
+              }
+            } } }
+          },
+          "400": { "description": "No parameters allowed" },
+          "401": { "description": "No session" },
+          "403": { "description": "Guest or probe" },
+          "405": { "description": "Not a GET" },
+          "503": { "description": "Unavailable permissions, person or client list" }
+        }
+      }
+    },
     "/api/bff/v1/my-name": {
       "get": {
         "operationId": "bff.my-name",
@@ -13082,16 +13125,18 @@
                         ],
                         "properties": {
                           "reads": { "type": "array", "items": {
-                            "type": "object", "required": ["id", "purpose", "stamp", "allowed"], "additionalProperties": false,
+                            "type": "object", "required": ["id", "app", "purpose", "stamp", "allowed"], "additionalProperties": false,
                             "properties": {
+                              "app": { "type": "string", "minLength": 1, "description": "Name of the program" },
                               "disabled": { "type": "string", "minLength": 1, "description": "Program disabled for agents by the company" },
                               "id": { "type": "string" }, "purpose": { "type": "string" },
                               "stamp": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "allowed": { "type": "boolean" }
                             }
                           } },
                           "proposals": { "type": "array", "items": {
-                            "type": "object", "required": ["id", "purpose", "stamp", "allowed", "proposal"], "additionalProperties": false,
+                            "type": "object", "required": ["id", "app", "purpose", "stamp", "allowed", "proposal"], "additionalProperties": false,
                             "properties": {
+                              "app": { "type": "string", "minLength": 1, "description": "Name of the program" },
                               "disabled": { "type": "string", "minLength": 1, "description": "Program disabled for agents by the company" },
                               "id": { "type": "string" }, "purpose": { "type": "string" },
                               "stamp": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "allowed": { "type": "boolean" }, "proposal": { "const": true }

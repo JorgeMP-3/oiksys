@@ -126,7 +126,7 @@ export class AppReads {
       return (one, may) => choices.flatMap(op => {
         const allowed = grants.some(g => g.connection_id === one.id && g.generation === one.agents_generation && g.stamp === op.stamp);
         const readsProgram = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op);
-        return allowed || readsProgram && mayPropose(who, op, one) ? [{ id: op.id, purpose: op.purpose, stamp: op.stamp, allowed,
+        return allowed || readsProgram && mayPropose(who, op, one) ? [{ id: op.id, app: programs.get(op.dueno).label, purpose: op.purpose, stamp: op.stamp, allowed,
           ...(readsProgram && disabled.has(op.dueno) ? { disabled: programs.get(op.dueno).label } : {}),
           ...(op.tipo === "accion" ? { proposal: true } : {}) }] : [];
       });
