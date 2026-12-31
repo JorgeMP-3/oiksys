@@ -2894,6 +2894,10 @@
                             "type": "array",
                             "items": { "$ref": "#/components/schemas/ToolDelivery" }
                           },
+                          "unfinished": {
+                            "description": "The version whose first publication was cut before it was in use. Nobody has it: `begins` is everybody who will have the one of this row.",
+                            "type": "string"
+                          },
                           "owner_before": {
                             "description": "Only in an update: who made the version in use, by its own file, when it is not who this one says. `same_name`: only the address is another.",
                             "type": [
@@ -3451,6 +3455,10 @@
                           "history": {
                             "type": "array",
                             "items": { "$ref": "#/components/schemas/ToolDelivery" }
+                          },
+                          "unfinished": {
+                            "description": "The version whose first publication was cut before it was in use. Nobody has it: `begins` is everybody who will have the one of this row.",
+                            "type": "string"
                           },
                           "owner_before": {
                             "description": "Only in an update: who made the version in use, by its own file, when it is not who this one says. `same_name`: only the address is another.",
