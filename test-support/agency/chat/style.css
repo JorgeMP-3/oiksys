@@ -6,7 +6,7 @@
   --soft: light-dark(#575f64, #b6bdc9);
   --active: light-dark(#184a47, #b8ebe3);
   --on: light-dark(white, #162e2b);
-  font: 16px/1.45 system-ui, sans-serif;
+  font: 16px/1.45 Arial, sans-serif;
   color: var(--ink);
   background: var(--paper);
   overflow-wrap: anywhere;
@@ -31,16 +31,16 @@ small, time, h2 { color: var(--soft); font-weight: 500; font-size: 14px }
 small { display: block }
 main { padding: 36px clamp(24px, 5vw, 110px) }
 h1 { font-size: clamp(32px, 3.5vw, 58px); letter-spacing: -.045em; line-height: 1.12; margin-top: 6px }
-h2 { margin: 32px 0 16px; display: flex; align-items: center; gap: 16px }
+h2 { margin: 16px 0 10px; display: flex; align-items: center; gap: 16px }
 h2::after { content: ""; height: 2px; background: var(--side); flex: 1 }
-article { align-items: flex-start; margin: 20px 0 }
+article { align-items: flex-start; margin: 16px 0 }
 article div { min-width: 0; max-width: 70ch }
 article p { margin-top: 3px; white-space: pre-wrap }
 .reply { margin-left: 60px }
 time { font-family: monospace; margin-left: 8px }
 details { display: none }
 @media (max-width: 760px) {
-  .layout { display: block }
+  .layout { display: grid; grid-template-columns: 100%; grid-template-rows: auto minmax(360px, 1fr) }
   .desktop { display: none }
   aside { padding: 4px 8px }
   details { display: block }
@@ -51,4 +51,15 @@ details { display: none }
   article { gap: 10px }
   article img, article b { width: 40px; height: 40px }
   .chooser { margin: 2vh auto }
+}
+/* Open on the last line even in a long conversation. Keep DOM and reading order chronological. */
+.layout { height: 100dvh; grid-auto-rows: minmax(0, 1fr) }
+aside { overflow: auto }
+.layout main { display: flex; flex-direction: column; min-height: 0; padding-bottom: 8px }
+section { overflow-y: auto; display: flex; flex-direction: column-reverse }
+section > div { flex: none }
+section:focus-visible { outline-offset: 3px }
+@media (max-width: 760px) {
+  aside { overflow: visible }
+  article { margin: 14px 0 }
 }

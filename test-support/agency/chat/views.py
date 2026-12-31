@@ -68,4 +68,4 @@ def conversation(db, person, key):
 <details><summary>{S['title']}</summary><nav>{links}</nav></details>
 <nav class="desktop">{links}</nav></aside>
 <main><header><small>{S['agency']}</small><h1>{escape(channel['name'])}</h1></header>
-<section>{content or S['empty']}</section></main></div>""")
+<section tabindex="0"><div>{content or S['empty']}</div></section></main></div>""")
