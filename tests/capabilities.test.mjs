@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
-import { availableCapabilities, readCatalogue, packagedCatalogue } from '../src/capabilities.mjs';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { availableCapabilities, readCatalogue, packagedCatalogue, packagedFrom } from '../src/capabilities.mjs';
 import { readBoxCatalogue, boxConfig } from '../src/tools.mjs';
 import { readRequest } from '../public/herramientas/rele.js';
 import { createBffServer } from '../src/server.mjs';
@@ -153,22 +154,26 @@ test('empty catalogue: the permissions and the registry are read all the same, a
   assert.equal((await badRegistry.as(USER)).status,503);
 });
 
-test('an unreadable scope answers 503 without changing the denial of permisos.v1', async t => {
+test('an unreadable scope is a no, as in permisos.v1; an unreadable list of clients answers 503', async t => {
   const f=await bff(t,true);
   await f.db.run("UPDATE permisos_persona SET clients=$1 WHERE user_id=$2 AND app='plane' AND action='leer'", ['["no-es-un-id"]',USER]);
   assert.equal((await f.server.permisosStore.check(USER,'plane','leer')).permitido,false);
+  assert.deepEqual((await (await f.as(USER)).json()).capacidades,[]);
+  const spoil=g=>g.db.run("INSERT INTO permisos_persona VALUES ($2,'clientes','leer',$1,$3,0) ON CONFLICT (user_id,app,action) DO UPDATE SET clients=excluded.clients", ['["no-es-un-id"]',USER,OWNER]);
+  await spoil(f);
   assert.equal((await f.as(USER)).status,503);
   const empty=()=>{const doc=snapshot();doc.catalogo.paths={};return doc;};
   const g=await bff(t,true,async()=>empty());
-  await g.db.run("UPDATE permisos_persona SET clients=$1 WHERE user_id=$2 AND app='plane' AND action='leer'", ['["no-es-un-id"]',USER]);
+  await spoil(g);
   assert.equal((await g.as(USER)).status,503);
 });
 
-test('an unreadable role template fails closed too', async t => {
-  const f=await bff(t,true);
+test('an unreadable role template is a no, and the rest of what the role gives goes on', async t => {
+  const f=await bff(t,true), before=await (await f.as(USER)).json();
   await f.put([{kind:'rol',role:'paid',app:'crm',action:'leer',clients:'*'}]);
   await f.db.run("UPDATE permisos_rol SET clients=$1 WHERE role='paid' AND app='crm' AND action='leer'", ['["no-es-un-id"]']);
-  assert.equal((await f.as(USER)).status,503);
+  assert.ok(before.capacidades.length);
+  assert.deepEqual(await (await f.as(USER)).json(),before);
 });
 
 
@@ -263,11 +268,11 @@ test('my permissions over HTTP: own data only, guests 403, fails closed with 503
   // No names, emails, person ids (their own included), role or grant source.
   for (const body of [mine, other])
     assert.doesNotMatch(JSON.stringify(body), new RegExp(`${USER}|${OTHER}|${OWNER}|Persona|@|paid|admin|role|user_id|fuente|source`, 'i'));
-  // Revocation shows at once; an unreadable exception or table is 503, never an assumed grant.
+  // Revocation shows at once; an unreadable exception is a no and an unreadable table is 503, never an assumed grant.
   await f.put([{ kind: 'persona', user_id: USER, app: 'anuncios', action: 'leer', clients: [] }]);
   assert.deepEqual(scope(await (await f.as(USER, path)).json(), 'anuncios', 'leer'), { all: false, clients: [] });
   await f.db.run("UPDATE permisos_persona SET clients=$1 WHERE user_id=$2 AND app='plane' AND action='leer'", ['["ilegible"]', USER]);
-  assert.equal((await f.as(USER, path)).status, 503);
+  assert.deepEqual(scope(await (await f.as(USER, path)).json(), 'plane', 'leer'), { all: false, clients: [] });
   assert.equal((await f.as(OTHER, path)).status, 200, 'another person is not affected');
   await f.db.run('ALTER TABLE permisos_persona RENAME TO permisos_persona_inaccesible');
   assert.equal((await f.as(OTHER, path)).status, 503);
@@ -299,6 +304,23 @@ test('the self-reads are team reads in the catalogue and the box builds their re
   assert.equal(readCatalogue(doc).capacidades.length, 2);
 });
 
+test('a company with only the portal offers the clients of whoever looks, and a file that cannot be understood, nothing', async t => {
+  const folder = await tempDir(t, 'capabilities-'), file = join(folder, 'capabilities.json'), clients = '/api/bff/v1/my-clients', packagedCatalogue = () => packagedFrom(file);
+  const offered = async () => [...readBoxCatalogue(await packagedCatalogue()).keys()].sort(), alone = ['bff.my-clients@1', 'bff.my-name@1', 'bff.my-team@1'];
+  assert.deepEqual(await offered(), alone, 'as the installer leaves it, without the file');
+  assert.equal(readCatalogue(await packagedCatalogue()).capacidades.length, 3);
+  await writeFile(file, await readFile(new URL('../deploy/workshop/capabilities.json', import.meta.url)));
+  assert.deepEqual(await offered(), alone, 'and with one that has nothing');
+  // What it says is what the portal answers.
+  const declared = JSON.parse(await readFile(new URL('../openapi/bff.v1.json', import.meta.url), 'utf8')).paths[clients].get, { get } = (await packagedCatalogue()).catalogo.paths[clients];
+  assert.deepEqual([get.summary, get['x-oiksys-capacidad']], [declared.summary, declared['x-oiksys-capacidad']]);
+  // The one of the installation counts.
+  const own = JSON.parse(await readFile(file, 'utf8')); own.catalogo.paths = { [clients]: { get: { ...get, summary: 'Of the installation' } } };
+  await writeFile(file, JSON.stringify(own));
+  assert.equal((await packagedCatalogue()).catalogo.paths[clients].get.summary, 'Of the installation');
+  await writeFile(file, '{ half');
+  await assert.rejects(packagedCatalogue());
+});
 
 test('the snapshot offers the self-reads to any team person with no permission, and the box calls them', async () => {
   const snapshot = await packagedCatalogue();

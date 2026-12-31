@@ -114,7 +114,8 @@ export async function postgresDatabase(url) {
   return { ...adapt(sql), transaction: (fn) => sql.begin((tx) => fn(adapt(tx))), close: () => sql.end() };
 }
 
-export async function clientScope({ meUrl, token, claims, clientId }) {
+/** The identifiers of the clients whose rows this person may see now, sorted. The portal says it in each request. */
+export async function visibleClients({ meUrl, token, claims }) {
   let response, body;
   try {
     const endpoint = new URL(meUrl);
@@ -124,7 +125,18 @@ export async function clientScope({ meUrl, token, claims, clientId }) {
     body = await response.json();
     if (body.schema_version !== 'oiksys.identity.v1' || body.user?.id !== claims.sub || body.authorization_version !== claims.authorization_version || !Number.isFinite(Date.parse(body.valid_until)) || Date.parse(body.valid_until) <= Date.now() || Date.parse(body.valid_until) > claims.exp * 1000 || !Array.isArray(body.clientes) || !Array.isArray(body.clients) || body.clients.length !== 0 || body.clientes.some((c, i, list) => !CLIENT.test(c?.id ?? '') || c.nivel !== 'read' || (i > 0 && list[i - 1].id >= c.id))) throw new Error();
   } catch { throw new ApiError(503, 'identity_unavailable'); }
-  return scopeKey('cliente', claims, clientId, body.clientes.map((c) => c.id));
+  return body.clientes.map((c) => c.id);
+}
+
+export async function clientScope({ clientId, ...asked }) {
+  return scopeKey('cliente', asked.claims, clientId, await visibleClients(asked));
+}
+
+/** The first of those rows, as many as `limit` and as fit in half an answer: if there are more, whoever asks says from which one. */
+export function firstRows(rows, limit) {
+  let n = 0, size = 0;
+  while (n < Math.min(rows.length, limit) && (n === 0 || size < MAX_RESPONSE / 2)) size += Buffer.byteLength(JSON.stringify(rows[n++]));
+  return rows.slice(0, n);
 }
 
 // In-memory Postgres for tests and the simulator; never used by the deployed server.

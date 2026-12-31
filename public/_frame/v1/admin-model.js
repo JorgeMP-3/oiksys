@@ -46,7 +46,7 @@ export function permitsOf(body, { local = false, installed = [], clientsTitle, o
     .map((app) => ({ id: app.id, label: app.id === "clientes" && clientsTitle ? clientsTitle : app.label, byClient: app.por_cliente === true, roles: app.roles === undefined ? null : list(app.roles), names: labels[app.id] ?? {}, actions: list(body.app_actions?.[app.id] ?? body.actions).filter((action) => typeof action === "string"), agents: list(body.agent_apps).includes(app.id) }));
   const tools = list(body.herramientas).filter((tool) => typeof tool?.id === "string" && typeof tool.titulo === "string").map((tool) => ({ id: tool.id, label: tool.titulo, state: tool.state, tool: true, byClient: false, names: {}, actions: ["usar"] }));
   return { version: body.version, apps, tools, owners, start: body.team_default ?? {}, templates: body.templates ?? {}, exceptions: body.exceptions ?? {}, agents: body.agent_grants ?? {}, toolRoles: body.herramientas_roles ?? {}, toolPeople: body.herramientas_personas ?? {},
-    invalid: new Set(list(body.invalid).map((one) => [one?.user_id, one?.app, one?.action].join("|"))),
+    invalid: new Set(list(body.invalid).map((one) => [one?.user_id ?? one?.role, one?.app, one?.action].join("|"))),
     agentList: list(body.agents).filter((agent) => typeof agent?.agent_id === "string" && typeof agent.name === "string").map((agent) => ({ id: agent.agent_id, name: agent.name, paused: agent.state === "paused" })) };
 }
 /** An installed application admits some roles. For any other, and for whoever has none, a permission of it gives nothing. */
