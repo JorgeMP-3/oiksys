@@ -88,9 +88,11 @@ test("shared documents carry a note, discarded ones stay out and identifiers mus
   const get = async () => (await read(mine, title)).body;
   const file = { id: "brief", title }, shared = { ...file, ownedByMe: false }, discarded = { ...file, trashed: true };
   const files = (...files) => { chat.faults.search_files = { result: { structuredContent: { files } } }; };
+  const attempts = [];
+  chat.before = name => attempts.push(name);
   files(discarded, file);
   assert.equal((await get()).status, "no_match");
-  assert.deepEqual(chat.calls.map(one => one[1]), ["search_files"]);
+  assert.deepEqual(attempts, ["search_files"]);
   files(shared, file);
   assert.match((await get()).items[0].note, /otra persona/);
   files({ ...file, trashed: "false" });
