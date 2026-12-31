@@ -99,7 +99,7 @@ export default catalogue({
     // The first line of the page of a client. `lacks`: what could not be read, whole or in part, by its name.
     reading: "Leyendo el resto…", lacks: (names) => `Falta por leer: ${names}.`, workMoreOf: "Puede haber más de este cliente.", workReading: "Leyendo el resto… Puede faltar algo junto a cada nombre.",
     workUnclear: agree("Hay algo de uno de los que se llaman igual, y no se sabe de cuál.", "Hay algo de una de las que se llaman igual, y no se sabe de cuál."),
-    archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
+    archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", synthetic: "Datos de ejemplo",
     figuresDown: "Anuncios no responde: la lista va sin cifras.", total: (currency) => (currency ? `Total en ${currency}` : "Total"), totalOf: (n, failed) => (n === 1 ? phrase`Anuncios de un cliente` : phrase`Anuncios de ${n} clientes`) + (failed ? `, ${failed === 1 ? "falta" : "faltan"} ${failed}` : ""),
