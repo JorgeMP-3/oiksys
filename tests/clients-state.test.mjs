@@ -489,6 +489,20 @@ test("a client brought back is not said to be missing when the list cannot be re
   }
 });
 
+test("what ends once its client is not theirs is said without a name, and only when an application says it", async () => {
+  const { clients, list } = setup({ search: "?cliente=" + ID(1) });
+  await clients.start();
+  clients.tell("removed", "Mara Valle", ID(1));
+  assert.equal(clients.state().done.title, "Mara Valle");
+  list([{ id: ID(2), name: "Dos", plane: null }]);
+  await clients.fresh();
+  assert.equal(clients.state().done, null);
+  clients.tell("removed", "Mara Valle", ID(1));
+  assert.equal(clients.state().done, null, "nor that it was taken away: nobody knows");
+  clients.tell("answered", "Cartel de Reyes", ID(1), "Ya no se puede");
+  assert.deepEqual(clients.state().done, { of: ID(1), action: "answered", title: "", past: "Ya no se puede" });
+});
+
 test("a client taken from somebody who does nothing leaves when they come back to the tab", async () => {
   const { clients, list, asked } = setup({ search: "?cliente=" + ID(1) });
   await clients.start();

@@ -288,10 +288,8 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     if (focus !== seen.focus && focus && !chosen.id) focusRow(focus.key, opened);
     Object.assign(seen, { open, focus, waits });
     askWhatIsAsked(one);
-    // Whoever goes back, or to another client, leaves the form: what is written in it waits in its block.
-    if (context.form() && context.form().client !== chosen.id) context.close();
-    if (asks.form() && asks.form().client !== chosen.id) asks.close();
-    if (card.form() && card.form().client !== chosen.id) card.close();
+    // Whoever goes back, or to another client, leaves the form: what is written in it waits in its block. So does whoever no longer has that client.
+    for (const own of [context, asks, card]) if (own.form() && own.form().client !== one?.id) own.close();
     known.follow();
     offered.follow();
     asked.follow();

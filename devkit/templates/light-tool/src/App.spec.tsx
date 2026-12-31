@@ -16,7 +16,7 @@ afterAll(() => sim.close());
 describe("mi-herramienta against the simulator", () => {
   it("shows the clients to whoever has them", async () => {
     configureTransport(sim.as("ana"));
-    const data = await readCapability("bff.clientes");
+    const data = await readCapability("bff.my-clients");
     expect(data.clients.length).toBeGreaterThan(0);
     const html = renderToString(<View state={{ status: "ready", data }} />);
     expect(html).toContain(data.clients[0].name);
@@ -26,7 +26,7 @@ describe("mi-herramienta against the simulator", () => {
   // what comes between brackets and "without permission" stay as they are.
   it("[block:resumen] without permission", async () => {
     configureTransport(sim.as("carla"));
-    const data = await readCapability("bff.clientes");
+    const data = await readCapability("bff.my-clients");
     expect(data.clients).toEqual([]);
     expect(renderToString(<View state={{ status: "ready", data }} />)).toContain(es.none.title);
   });
@@ -39,21 +39,21 @@ describe("mi-herramienta against the simulator", () => {
 
   it("shows nothing without permission", async () => {
     configureTransport(sim.as("carla"));
-    const data = await readCapability("bff.clientes");
+    const data = await readCapability("bff.my-clients");
     expect(data.clients).toEqual([]);
     expect(renderToString(<View state={{ status: "ready", data }} />)).toContain(es.none.title);
   });
 
   it("does not let a guest company in", async () => {
     configureTransport(sim.as("invitado"));
-    const error = (await readCapability("bff.clientes").catch((e) => e)) as OikSysError;
+    const error = (await readCapability("bff.my-clients").catch((e) => e)) as OikSysError;
     expect(error.status).toBe(403);
     expect(renderToString(<View state={{ status: "error", error }} />)).toContain(es.noAccess.title);
   });
 
   it("says that OikSys does not answer, and shows no zeros", async () => {
     configureTransport(sim.as("ana", { fault: "identidad" }));
-    const error = (await readCapability("bff.clientes").catch((e) => e)) as OikSysError;
+    const error = (await readCapability("bff.my-clients").catch((e) => e)) as OikSysError;
     expect(error.unavailable).toBe(true);
     const html = renderToString(<View state={{ status: "error", error }} />);
     expect(html).toContain(`data-oiksys-marca="${es.down.marca}"`);

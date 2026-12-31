@@ -347,8 +347,8 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   return {
     start: track(start), fresh, open, choosePeriod, filter, ask, again: seeNow, save: track(save), client, recover: track(recover),
     archived: track(async (on) => (on ? readArchived() : set({ archived: null }))),
-    type: (name) => say({ name, problem: null }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), /** `past`: how it is said, when it is an application that says it. */
-    tell: (action, title, of = client()?.id, past = null) => set({ done: { of, action, title, ...(past ? { past } : {}) } }),
+    type: (name) => say({ name, problem: null }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), /** `past`: how it is said, when it is an application that says it. Of a client that is not theirs any more, only that is, and with no name. */
+    tell(action, title, of = client()?.id, past = null) { const gone = Boolean(of) && !has(of); set({ done: gone && !past ? null : { of, action, title: gone ? "" : title, ...(past ? { past } : {}) } }); },
     undo: track(undo),
     state: () => state, shown: () => matching(state.list.clients, state.filter),
     answer: (id) => { const one = client(); return one ? answers.get(keyOf(one, id)) ?? null : null; },
