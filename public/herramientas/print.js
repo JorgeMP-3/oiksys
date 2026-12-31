@@ -1,16 +1,21 @@
 // Prints a page of a tool (oiksys-caja.v1, «Printing»). The tool's own frame may not open the print dialog: whoever may open
 // it may also stop the whole portal with `alert`. So the page around puts a copy of the page in a frame of its own, where
-// only paper.js runs, and it is that one that prints. Only just after a press: without one, the person is asked with a button.
+// only paper.js runs, and it is that one that prints. Only just after a press in the page, and once for each: otherwise the
+// person is asked with a button.
 import { VERSION } from "./rele.js";
 
 const MAX_PAGE = 8 * 1024 * 1024, LONGEST_MS = 60_000, NO_SHEET_MS = 2000;
+const PRESS_MS = 5500; // a press counts for 5 s in the three browsers
 
 export function createPrinter(page, frame, notices) {
   const view = page.defaultView;
-  let busy = false;
+  let busy = false, spent = -Infinity;
+  // The browser counts a press for everything there is in the tab, so one on the menu or on the × that refuses this would print.
+  const spend = () => { spent = view.performance.now(); };
+  for (const kind of ["pointerdown", "pointerup", "keydown"]) view.addEventListener(kind, (event) => { if (event.isTrusted) spend(); }, true);
   function print({ title, html }) {
     if (busy) return;
-    busy = true;
+    busy = true; spend();
     const paper = page.createElement("iframe");
     let loads = 0, timer;
     paper.setAttribute("sandbox", "allow-scripts allow-modals");
@@ -36,10 +41,10 @@ export function createPrinter(page, frame, notices) {
     frame.after(paper);
   }
   return ({ title, html }) => {
-    if (typeof title !== "string" || typeof html !== "string") return;
-    if (html.length > MAX_PAGE) return notices.say("paper", "", true);
+    if (busy || typeof title !== "string" || typeof html !== "string") return;
+    if (html.length > MAX_PAGE) return notices.say("paper");
     const sheet = { title: title.slice(0, 120), html };
-    if (view.navigator.userActivation?.isActive) return print(sheet);
+    if (view.navigator.userActivation?.isActive && view.performance.now() - spent > PRESS_MS && !notices.refused("print")) return print(sheet);
     notices.offer("print", () => print(sheet));
   };
 }

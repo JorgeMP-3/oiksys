@@ -8,8 +8,7 @@
   if (globalThis.parent === globalThis) return;
   const { origin } = new URL(document.currentScript.src), home = parent;
   const tell = (kind, more) => home.postMessage({ v: 1, tipo: `oiksys-caja.v1/${kind}`, ...more }, origin);
-  // `pressed`: it answers a press of the person, so it is said again even if it was said before.
-  const say = (what, detail = "") => tell("notice", { what, detail: `${detail}`.slice(0, 200), pressed: navigator.userActivation?.isActive === true });
+  const say = (what, detail = "") => tell("notice", { what, detail: `${detail}`.slice(0, 200) });
   // The page around asks whether this is still the document that got the port (caja.js).
   let mark = null;
   addEventListener("message", ({ source, data }) => {
