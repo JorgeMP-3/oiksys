@@ -95,7 +95,7 @@
       "Gestionar personas y permisos según el acceso concedido."
     ],
     "steps": [
-      "Si administras, pulsa tu foto o tus iniciales y elige Administración."
+      "Si administras, ve a Inicio, pulsa tu foto o tus iniciales y elige Administración."
     ],
     "connects": [
       "Se conecta con {marca}, Plane y el MCP."

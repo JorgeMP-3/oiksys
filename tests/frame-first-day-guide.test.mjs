@@ -63,7 +63,7 @@ test("the parts of the first day, in their order, with the names of the menu and
   assert.ok(text.includes("Arriba, en el ordenador: Inicio, Clientes y «Aplicaciones», que abre las tuyas y las herramientas del equipo."));
   assert.ok(text.includes(W.frame.all + "Qué pasa hoy en cada aplicación y para qué sirve cada herramienta del equipo."));
   assert.ok(text.includes("Respuestas cortas y guías. Ahí están también Aplicaciones, Novedades, Problemas y Cómo se conecta."));
-  assert.ok(text.includes("arriba a la derecha: Administración, si administras, el modo claro u oscuro, Mi perfil y «Salir»."));
+  assert.ok(text.includes("En Inicio, pulsa tu foto o tus iniciales, arriba a la derecha. Ahí tienes Administración, si administras, el modo claro u oscuro, Mi perfil y «Salir»."));
   assert.deepEqual(HELP.map(([id]) => T.frame.help[id]), ["Aplicaciones", "Guías", "Noticias", "Incidencias", "Cómo se conecta"]);
   // Even with saved views the profile no longer has a menu editor.
   assert.doesNotMatch(html, /tu menú|menú completo|data-ok-if="views"/i);

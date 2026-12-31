@@ -162,7 +162,7 @@ export default catalogue({
       ["Lo de cada día", "Arriba, en el ordenador: {home}, {clients} y «{all}», que abre las tuyas y las herramientas del equipo."],
       ["{all}", "Qué pasa hoy en cada aplicación y para qué sirve cada herramienta del equipo."],
       ["{help}", "Respuestas cortas y guías. Ahí están también {helpList}."],
-      ["Tu cuenta", "Es tu foto o tus iniciales, arriba a la derecha: {foot}el modo claro u oscuro, {profile} y «{logout}»."],
+      ["Tu cuenta", "En {home}, pulsa tu foto o tus iniciales, arriba a la derecha. Ahí tienes {foot}el modo claro u oscuro, {profile} y «{logout}»."],
     ],
     menuNote: "Las aplicaciones que ves dependen de tu puesto y de tus permisos.",
     homeTitle: "{home} y {clients}",
