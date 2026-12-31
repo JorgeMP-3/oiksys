@@ -35,7 +35,7 @@ shown.
 | `GET /api/bff/v1/proposed-texts` | | Of which clients something waits: `clients`, each one with `client`, `waiting` (how many), `program` and `at`, of the first one. The oldest first |
 | `GET /api/bff/v1/clients/<client>/proposed-texts` | | What waits about one client, and what is missing of it |
 | `POST /api/bff/v1/clients/<client>/proposed-texts/<id>/keep` | `{"title", "text", "said_by", "said_on", "over"}` | The yes to that one, with the words that were on the screen |
-| `DELETE /api/bff/v1/clients/<client>/proposed-texts/<id>` | None, or `{}` | Throws it away |
+| `DELETE /api/bff/v1/clients/<client>/proposed-texts/<id>` | None, `{}` or `{"over"}` | Throws it away. `over` is the version of the text that it would replace, as they saw it: leaving what there is is also a decision about it. A page sends it whenever there is one |
 
 ```json
 {"schema_version": "oiksys.proposed-texts.v1", "client": {"id": "cl_…", "name": "Obrador Lumbre"},

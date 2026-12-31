@@ -18350,7 +18350,17 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "properties": {
+                    "over": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1,
+                      "description": "The version of the text that it would replace, as they saw it. Without it, nothing is compared"
+                    }
+                  }
                 }
               }
             }
@@ -18401,7 +18411,7 @@
               "description": "Method not allowed"
             },
             "409": {
-              "description": "It was kept meanwhile"
+              "description": "It was kept meanwhile, or what it would replace is not what they saw"
             },
             "413": {
               "description": "The body is too large"
