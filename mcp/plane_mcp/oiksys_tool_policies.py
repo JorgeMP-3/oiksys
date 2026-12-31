@@ -13,8 +13,11 @@ POLICIES.update({'list_my_changes': ('mcp', 'leer'), 'whoami': ('mcp', 'leer'),
                  'get_client_context': ('mcp', 'leer'), 'prepare_change': ('mcp', 'editar'), 'read_app': ('mcp', 'leer'), 'list_app_reads': ('mcp', 'leer'), 'search_oiksys': ('mcp', 'leer'), 'my_home': ('mcp', 'leer'),
                  # The same with the requests: whoever may not ask or draft is told why, and where it is given.
                  'ask_area': ('mcp', 'leer'), 'my_requests': ('mcp', 'leer'), 'prepare_message': ('mcp', 'leer'), 'draft_answer': ('mcp', 'leer'), 'propose_client_facts': ('mcp', 'leer')})
+PAGE_TOOLS = frozenset({'list_pages', 'page_guide', 'read_page', 'write_page'})
+# No change to a company or client. The private working copy needs its own explicit connection grant.
+POLICIES.update({name: ('mcp', 'leer') for name in PAGE_TOOLS})
 # The portal decides on each call of these, and the tool tells an outage from a refusal. Every company has them.
-PORTAL_DECIDES = frozenset({'prepare_change', 'list_app_reads', 'read_app', 'search_oiksys', 'my_home', 'get_client_context', 'ask_area', 'my_requests', 'prepare_message', 'draft_answer', 'propose_client_facts'})
+PORTAL_DECIDES = PAGE_TOOLS | frozenset({'prepare_change', 'list_app_reads', 'read_app', 'search_oiksys', 'my_home', 'get_client_context', 'ask_area', 'my_requests', 'prepare_message', 'draft_answer', 'propose_client_facts'})
 
 MODULE_POLICIES = {}
 
@@ -116,7 +119,7 @@ get_work_item_order_type get_work_item_subscription get_work_item_video_source i
 import_offer_from_description list_archived_cycles list_archived_modules list_archived_work_items
 list_clickup_hierarchy list_clickup_task_comments list_clickup_tasks list_comments list_cycle_work_items
 list_cycles list_estimate_points list_intake_items list_labels list_links list_members list_module_work_items
-list_modules list_notifications list_pages list_project_favorites list_project_memberships list_projects
+list_modules list_notifications list_project_favorites list_project_memberships list_projects
 list_relations list_states list_views list_work_item_activity list_work_item_attachments list_work_item_steps
 list_work_items mi_dia prepare_attachment_upload prepare_briefing_draft prepare_work_item_video_source_upload
 prepare_work_item_video_upload preview_clickup_import remove_cycle_items remove_module_items

@@ -168,6 +168,8 @@
 .ok-work .ok-my-access h4 { margin: 2.75rem 0 0; font: var(--ok-head-weight) 1.5em / 1.1 var(--ok-font-head); letter-spacing: var(--ok-head-tracking); }
 .ok-my-reason { margin-top: 0.875rem; }
 .ok-my-reason small { font-size: inherit; }
+.ok-my-reason .ok-profile-links { display: inline-flex; gap: 1em; margin: 0 0 0 0.75em; }
+.ok-my-reason .ok-profile-links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .ok-my-clients { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr)); gap: 1.125rem 0.75rem; margin-top: 1.375rem; }
 .ok-my-clients a { display: grid; align-content: start; }
 .ok-work .ok-my-clients .ok-logo { --s: 4rem; }

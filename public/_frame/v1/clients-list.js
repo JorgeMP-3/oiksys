@@ -20,6 +20,7 @@ import { together } from "./together.js";
 import PAGES from "./pages.js";
 import T from "./es-work.js";
 import L from "./es-clients-list.js";
+import I from "./es-home.js";
 
 const t = T.clients;
 const phone = "(max-width: 51.25rem)";
@@ -142,6 +143,16 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
   }
   const clock = new Intl.DateTimeFormat("sv-SE", { timeZone: data.time_zone, hour: "2-digit", minute: "2-digit" });
   const minutes = (hour) => Number(hour.slice(0, 2)) * 60 + Number(hour.slice(3));
+  // The card is the only preview on a phone. Say who noted the visit there as well as in the lead.
+  function visitLine(one, when) {
+    const by = notedBy(one.row, me);
+    return by?.name ? html`${when} · ${I.noted(I.given(by.name))}` : when;
+  }
+  function previewOf(one) {
+    const { hour, name } = one.row.shows ?? {};
+    if (!hour) return titleOf(one);
+    return visitLine(one, html`${titleOf(one)}${name && name !== hour ? html` · ${together(name)}` : nothing}`);
+  }
   function appointment(one) {
     const now = new Date();
     if (one.due !== todayParts(now, data.time_zone).date) return titleOf(one);
@@ -153,7 +164,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     const href = one.href ?? row.href ?? PAGES.home + addressOf("", { view: one.place, open: one.key });
     return html`<a href=${href} @click=${lead.picture ? (e) => large(e, entry, one.key) : nothing}>
       <span class="ok-directory-visual">${visual(one)}</span><span><b>${together(visit ? lead.name : lead.title)}</b>
-      <small>${visit ? appointment(one) : lead.asks}</small></span></a>`;
+      <small>${visit ? visitLine(one, appointment(one)) : lead.asks}</small></span></a>`;
   }
   const contactOf = (one, words) => html`<p>${face(one, "l")}<span><b>${mark(one.name, words)}</b>${one.role ? html`<small>${mark(one.role, words)}</small>` : nothing}</span>
     ${one.phone ? html`<a href=${"tel:" + one.phone.replace(/[^+0-9]/g, "")}>${one.phone}</a>` : one.email ? html`<a class="is-email" href=${"mailto:" + one.email}>${one.email}</a>` : nothing}</p>`;
@@ -190,7 +201,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     const { client: one, contact, people, latest, waits } = entry, first = main(entry), person = contact || people[0];
     const search = style === "match", big = search || style === "waiting", compact = style === "others";
     const pieces = big ? pictures(entry).slice(0, search ? 3 : 1) : [];
-    const detail = contact && !big ? html`${mark(contact.name, words)} ${contact.phone}` : first ? html`<span>${titleOf(first)}</span>${more(waits.length)}` : latest[0]?.name || one.line;
+    const detail = contact && !big ? html`${mark(contact.name, words)} ${contact.phone}` : first ? html`<span>${previewOf(first)}</span>${more(waits.length)}` : latest[0]?.name || one.line;
     return html`<li class="ok-client" data-client-row=${one.id} data-key=${one.id}>
       <a class="ok-row-main" href=${clients.href(one.id)} aria-current=${ui.current === one.id ? "true" : nothing} @click=${(e) => respond(e, one.id)}>
         ${big ? html`<span class="ok-directory-picture">${pieces.length ? pieces.map((piece) => shot(image(piece))) : one.logo ? logo(one, "l") : html`<span class="ok-directory-initial">${[...one.name][0]}</span>`}</span>`

@@ -5,6 +5,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import W from "./es-work.js";
 import T from "./es-profile.js";
+import L from "./es-clients-list.js";
 import { noticePreference } from "./profile-notices.js";
 import { connections } from "./profile-connect.js";
 import { when } from "./agents-model.js";
@@ -24,7 +25,7 @@ import { recordView } from "./agent-record-view.js";
 import D from "./es-agent-record.js";
 import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile-model.js";
 import { connectHref, planeProjectCount } from "./plane-link.js";
-import { addressOf, canDo, keysOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
+import { addressOf, canDo, directoryOf, keysOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
 import { longMoment, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, doneLine, empty, icon, inHand, linkButton, plain, problemLine } from "./work-controls.js";
 
@@ -121,9 +122,10 @@ export function mountProfile(place, { profile, about, data, people, who, contact
   function help(missing = []) {
     return html`<p class="ok-profile-ask">${!owner && contact() ? face(contact(), "l") : nothing}<span>${missing.length ? html`<b>${c.missing(missing)}</b><br>${c.ask} ` : html`<b>${c.ask}</b><br>`}${owner && desk ? html`${c.askYou} <a href=${desk.href}>${desk.label}</a>.` : asked(c.askWho)}</span></p>`;
   }
+  const officeLinks = (offices) => offices.length ? html`<div class="ok-profile-links">${offices.map(one => html`<a href=${clientPageOf(one.id, pages.clients)}>${one.name}</a>`)}</div>` : nothing;
   function access(state) {
     const { clients, can, keys, session } = state, { open, tools } = places(state);
-    const refs = refsOf(clients.items ?? []), list = clients.items ?? [], apps = data.catalogue?.find(group => group.id === "applications")?.items ?? [];
+    const { list, offices } = directoryOf(clients), refs = refsOf(list), apps = data.catalogue?.find(group => group.id === "applications")?.items ?? [];
     const line = item => {
       const plane = ["plane", "plane-tasks"].includes(item.id) && data.notes?.includes("connect_plane") && session?.plane_connected === false;
       const line = html`${programSign(item.id, item.label, item.icon)}<span><b>${item.label}</b>
@@ -132,11 +134,11 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     };
     const available = [...open.filter(one => apps.some(app => app.id === one.id)), ...tools];
     return html`<aside class="ok-profile-access" aria-label=${c.open}>
-      ${clients.kind === "ready" ? html`<h2>${c.count(list.length)}</h2>
+      ${clients.kind === "ready" ? html`<h2>${list.length ? c.count(list.length) : L.empty}</h2>
         <div class="ok-profile-clients">${list.map(one => {
           const label = refs.has(one.id) ? one.name + " · " + refs.get(one.id) : one.name;
           return html`<a href=${clientPageOf(one.id, pages.clients)} aria-label=${label} title=${label}>${logo(one)}</a>`;
-        })}</div>${why(can.rows?.find(one => one.id === "clientes") ?? {}, list.length)}` : clients.kind === "loading" ? waits : problemLine(T.unreadLong, retry(profile.readCan))}
+        })}</div>${list.length ? why(can.rows?.find(one => one.id === "clientes") ?? {}, list.length) : nothing}${officeLinks(offices)}` : clients.kind === "loading" ? waits : problemLine(T.unreadLong, retry(profile.readCan))}
       ${available.length ? html`<h2>${c.and}</h2><ul class="ok-profile-apps">${available.map(line)}</ul>` : nothing}
       ${can.kind === "down" || can.tools?.kind === "down" ? problemLine(can.kind === "down" ? c.down : c.toolsDown, retry(profile.readCan)) : nothing}
       ${help()}
@@ -199,7 +201,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
   // A program is counted only if it has a door in the catalogue. A grant without a door still has its own explanation.
   function canPart(state) {
     const { can, clients } = state, { open, tools, missing } = places(state);
-    const list = clients.items ?? [], refs = refsOf(list);
+    const { list, offices } = directoryOf(clients), refs = refsOf(list);
     const apps = data.catalogue?.find(group => group.id === "applications")?.items ?? [];
     const programs = open.filter(one => apps.some(app => app.id === one.id));
     const rest = open.filter(one => one.id !== "clientes" && !programs.includes(one));
@@ -221,7 +223,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
         <section>
           ${clients.kind === "loading" ? waits : clients.kind !== "ready" ? nothing : html`
             <h3>${list.length ? c.count(list.length) : clientsName}</h3>
-            <div class="ok-my-reason">${list.length ? why(scope ?? {}, list.length) : c.noClients}</div>
+            <div class="ok-my-reason">${list.length ? why(scope ?? {}, list.length) : c.noClients}${officeLinks(offices)}</div>
             <div class="ok-my-clients">${list.map(one => html`<a href=${clientPageOf(one.id, pages.clients)}>${logo(one)}<b>${refs.has(one.id) ? one.name + " · " + refs.get(one.id) : one.name}</b></a>`)}</div>`}
           ${rest.length ? html`<h4>${c.open}</h4>${rows(rest)}` : nothing}
         </section>
@@ -298,7 +300,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
         ${off.length ? html`<p>${d.byCompany}</p>` : nothing}
         ${since || !one && agents.kind === "ready" ? html`<p>${since || (newAgent ? d.intro : d.text)}</p>` : nothing}
         ${fresh ? html`<p>${d.first}</p>` : nothing}
-        ${agents.kind === "off" ? html`<p>${about.guides ? g.about + ". " + g.text : D.own.closed}</p>` : nothing}</div>
+        ${agents.kind === "off" ? html`<p>${about.guides ? g.about + ". " + g.text : hasRecord(state) ? D.own.closed : g.unavailable}</p>` : nothing}</div>
       ${newAgent ? connect.view(agents.address, state.problem, false) : nothing}
       ${rows.length ? html`<ul class="ok-agent-now">${rows.map(activity)}</ul>` : nothing}
       ${hasRecord(state) ? link("registro", html`<span><b>${d.seeAll}</b><small>${d.record}</small></span>`) : nothing}
@@ -366,7 +368,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
   function draw() {
     const now = profile.state(), state = pending ? { ...now, busy: now.busy ?? "pending" } : now;
     const { open, done, focus } = state, opens = open !== seen.open;
-    const side = open === "agente" ? null : open, agent = canConnect(state) || hasRecord(state);
+    const side = open === "agente" ? null : open, agent = open === "agente" || canConnect(state) || hasRecord(state);
     const held = !!(state.busy || state.problem || done || pending || localDone);
     const restore = !opens && (held || seen.held) && (grants.hold() ?? inHand(place, ".ok-let[open] .ok-grant, .ok-let summary, .ok-profile-lead"));
     const arrived = done?.action === "arrived" && done !== seen.done && connect.finish();
