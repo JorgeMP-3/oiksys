@@ -159,7 +159,7 @@ Whoever installs can load the clients and the people at once, from two lists, in
    Taller Río;;;
    ```
 
-   **If the company uses Plane, the program writes this list from its projects,** and each client comes already linked to its own. In Plane, make a personal key, in **Configuración → Tokens de acceso personal**, that ends today. Give it when the program asks for it, and delete it in Plane afterwards. Then take away the rows that are not clients: Plane also has projects that are of nobody.
+   **If the company uses Plane, the program writes this list from its projects,** and each client comes already linked to its own. In Plane, in the settings of your profile, under **Tokens de acceso personal**, make a key that ends tomorrow. Paste it when the program asks for it, and delete it there afterwards. Then take away the rows that are not clients: Plane also has projects that are of nobody.
 
    ```sh
    sudo deploy/server/oiksys list-from-plane https://plane.example.test/demo /root/listas/clientes.csv
