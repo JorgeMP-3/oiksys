@@ -29,14 +29,15 @@ for (const { name, launch, context } of browsers(["computer"])) {
             const bar = Boolean(document.querySelector(".ok-topbar")) && innerWidth >= 960;
             // On a phone the name of Aplicaciones is in its tab, without an extra title below the brand.
             const tab = !bar && document.querySelector("[data-ok-applications]");
+            const profile = !bar && document.querySelector("[data-ok-profile]");
             const title = document.querySelector(bar ? ".ok-topnav a" : tab ? ".ok-bar [aria-current]" : ".ok-band-title");
-            return { bar, title: tab ? title.innerText : box(title), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
+            return { bar, title: profile ? getComputedStyle(title.closest(".ok-band")).clipPath : tab ? title.innerText : box(title), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
           }));
         }
         // The pages with the bar at the top are the same among them, and so are the ones with the menu at the side.
         for (const [i, one] of seen.entries()) {
           const first = seen.find(({ bar }) => bar === one.bar);
-          assert.deepEqual(one, { ...first, ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), wide: 0 }, `${PAGES[i]} at ${width}`);
+          assert.deepEqual(one, { ...first, ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), ...(!one.bar && PAGES[i] === "/next/perfil/" && { title: "inset(50%)" }), wide: 0 }, `${PAGES[i]} at ${width}`);
         }
       }
     });
@@ -110,7 +111,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       for (const path of PAGES) {
         await page.goto(origin + path);
         const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(".ok-topnav > ul > li > [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
-        assert.deepEqual(marked, [title], `${path} has its own name lit in the bar`);
+        assert.deepEqual(marked, path === "/next/perfil/" ? [] : [title], `${path} has its own name lit in the bar`);
         assert.equal(h1, 1, `${path} has one title`);
       }
     });
@@ -150,11 +151,12 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.equal(await page.evaluate(() => document.documentElement.dataset.okMode), "dark");
     });
 
-    open("the look of the company is chosen in Mi perfil, and it is marked", "/next/perfil/", async ({ page }) => {
-      const company = page.locator('main [data-ok-theme-set="company"]');
-      if (!await company.count()) return; // An installation without a look of its own.
-      await company.click();
-      assert.deepEqual([await page.evaluate(() => document.documentElement.dataset.okTheme), await company.getAttribute("aria-pressed")], ["company", "true"]);
+    open("the profile keeps the two modes of OikSys", "/next/perfil/", async ({ page }) => {
+      const me = page.locator(".ok-profile-me");
+      await me.getByRole("button", { name: "Oscuro" }).click();
+      await me.getByRole("button", { name: "Oscuro", pressed: true }).waitFor();
+      assert.equal(await me.locator("[data-ok-theme-set]").count(), 0);
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.okMode), "dark");
     });
 
     open("signing out in Mi perfil is asked once, and when it fails it says so and can be tried again", "/next/perfil/", async ({ page, writes }) => {
