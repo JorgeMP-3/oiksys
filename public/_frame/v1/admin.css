@@ -22,15 +22,6 @@
 .ok-work .adm-row .ok-row-main > [data-late] { color: var(--ok-bad); }
 .adm-row .ok-row-main > .ok-client-next { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
 @media (pointer: coarse) { .adm-row .ok-row-main { min-height: 2.75rem; align-content: center; } }
-.adm-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; align-items: baseline; padding: 0.75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); }
-.adm-entry > span { max-width: 44rem; overflow-wrap: anywhere; }
-.adm-entry small { display: block; margin-top: 0.125rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
-/* The two lists of the record, and what is chosen of the one of the agents. */
-.adm-lists { max-width: 26rem; margin: 0.75rem var(--ok-gutter) 0; }
-.adm-lists button { min-height: 2.75rem; padding: 0.25rem 0.5rem; line-height: 1.2; }
-.adm-only { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 0.75rem; max-width: 44rem; padding: 0 var(--ok-gutter) 0.75rem; }
-@media (min-width: 60rem) { .adm-lists button { min-height: var(--ok-h-sm); } }
-.adm-entry time { color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
 
 /* ── The open one ───────────────────────────────────────────────────────── */
 .ok-panel.is-admin { container: ok-client / inline-size; }
@@ -43,11 +34,6 @@
 .ok-panel.is-admin .ok-todos .ok-btn:not(.is-icon) { min-width: 4.75rem; }
 .ok-panel.is-admin .ok-todos small { flex-wrap: wrap; line-height: 1.35; }
 .adm-do { display: flex; gap: 0.25rem; }
-.adm-note { display: grid; gap: 0.5rem; }
-.adm-note > p:last-child { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.adm-people { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
-.adm-people a { color: var(--ok-link); font-weight: 500; text-decoration: none; }
-.adm-people a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .adm-save { display: flex; }
 .adm-older { margin-inline: 0; }
 /* What there is to press in the pages of GitHub, in its order. */
@@ -68,8 +54,6 @@
 
 @media (max-width: 59.99rem) {
   .ok-work .ok-panel.is-admin .adm-do .ok-btn, .ok-work .adm-note .ok-btn, .ok-work .adm-save .ok-btn { min-height: 2.75rem; }
-  .adm-people a { display: inline-flex; align-items: center; min-height: 2.75rem; }
-  .adm-people { margin-block: -0.75rem; }
 }
 @media (max-width: 44.99rem) {
   .ok-ask:has(.adm-clients) .ok-ask-end { bottom: calc(-1rem - env(safe-area-inset-bottom)); }
@@ -96,43 +80,25 @@
   .adm-row .ok-row-main > :is(.adm-apart, .adm-apart.is-ask) { display: block; grid-area: 1 / 4; white-space: normal; overflow-wrap: anywhere; }
   .adm-row .ok-row-main > .adm-status { grid-area: 1 / 5; }
   .adm-row .ok-row-main > [data-status="in"], .adm-row .ok-row-main:has(> .is-ask) > :is(.adm-role, .adm-sees) { display: block; }
-  [data-view="settings"] .adm-row .ok-row-main { grid-template-columns: minmax(12rem, 1fr) minmax(0, 2.5fr); }
-  [data-view="settings"] .adm-row .ok-row-main > .ok-client-next { grid-column: 2; text-align: left; }
+  :is([data-view="settings"], [data-view="programs"], [data-view="agents"]) .adm-row .ok-row-main { grid-template-columns: minmax(12rem, 1fr) minmax(0, 2.5fr); }
+  :is([data-view="settings"], [data-view="programs"], [data-view="agents"]) .adm-row .ok-row-main > .ok-client-next { grid-column: 2; text-align: left; }
 }
 
-.adm-exits { padding: 0 var(--ok-gutter); }
-.adm-exits > .ok-group { padding-inline: 0; }
-.adm-exits .ok-more-of { margin-inline: 0; }
-.adm-exits .ok-todos, .adm-exit { overflow-wrap: anywhere; }
-.adm-exits .ok-todos b a, .adm-exit .ok-todos b a { color: var(--ok-link); }
-.adm-confirm summary { cursor: pointer; color: var(--ok-link); padding-block: 0.5rem; }
-.adm-confirm .ok-btn { margin-top: 0.5rem; white-space: normal; }
-.adm-exit p { margin: 0 0 0.75rem; }
-.adm-program { display: grid; gap: 0.75rem; max-width: 32rem; margin-block: 0.75rem; }
-.adm-program label { display: grid; gap: 0.25rem; font-size: var(--ok-t-small); }
-.adm-program input { min-width: 0; width: 100%; padding: 0.625rem; color: var(--ok-fg); background: transparent; border: 1px solid var(--ok-hair); border-radius: 0.5rem; }
-.adm-program div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-@media (max-width: 44.99rem) {
-  :is(.adm-exits, .adm-exit) summary { min-height: 2.75rem; padding-block: 0.75rem; cursor: pointer; }
-  :is(.adm-exits, .adm-exit) .ok-todos b > a { min-height: 2.75rem; margin-block: -0.5rem; }
+/* The first tab starts over the open detail, leaving the full left column for the list. */
+.ok-work[data-ok-current="administration"] { --adm-ground: var(--ok-surface); --adm-left: 20rem; --ok-views-h: 3.75rem; }
+[data-ok-mode="dark"] .ok-work[data-ok-current="administration"] { --adm-ground: var(--ok-bg); }
+[data-ok-current="administration"] .ok-frame .ok-topbar { background: var(--adm-ground); --ok-topbar-field: var(--ok-surface-2); }
+[data-ok-current="administration"] .ok-frame .ok-views { align-items: center; gap: 0.125rem; padding-inline: 1.25rem; border: 0; background: var(--adm-ground); }
+[data-ok-current="administration"] .ok-views a { margin: 0; min-height: 2.75rem; padding: 0.625rem 0.875rem; color: var(--ok-fg-2); font-size: 1.0625rem; font-weight: 620; }
+[data-ok-current="administration"] .ok-views a:hover { background: var(--ok-surface-2); }
+[data-ok-current="administration"] .ok-views a[aria-current] { background: var(--ok-fg); color: var(--adm-ground); }
+[data-ok-current="administration"] .ok-views a[aria-current]::after { display: none; }
+@media (min-width: 60rem) {
+  [data-ok-current="administration"] .ok-frame .ok-views { padding-inline: max(var(--ok-topbar-pad), min(calc(100vw - 52rem), calc(var(--adm-left) + var(--ok-topbar-pad) - 0.875rem))) var(--ok-topbar-pad); }
 }
-
-/* ── The actions of a program of outside ────────────────────────────────── */
-/* What the program writes is on its own ground, and never in the voice of the page. */
-.adm-actions .ok-todos li > :is(details, .adm-change, .ok-problem) { grid-column: 1 / -1; min-width: 0; }
-.adm-actions .ok-todos b { outline-offset: 0.25rem; }
-.adm-actions .ok-todos small > [data-late] { color: var(--ok-warn); font-weight: 600; }
-.adm-actions .ok-more-of > summary { width: fit-content; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
-.adm-change { display: grid; gap: 0.75rem; padding-bottom: 0.75rem; }
-.adm-sides { display: grid; gap: 1rem; }
-.adm-sides > section { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
-.ok-panel.is-admin .adm-sides h4 { color: var(--ok-fg); font-weight: 600; }
-.adm-said { display: grid; align-content: start; gap: 0.5rem; min-width: 0; margin: 0; padding: 0.625rem 0.75rem; border-left: 3px solid var(--ok-line-strong); background: var(--ok-surface-2); overflow-wrap: anywhere; }
-.adm-said p { white-space: pre-line; }
-.adm-said h5 { margin: 0; color: var(--ok-fg-3); font: 400 var(--ok-t-small) / 1.4 var(--ok-font); }
-.adm-said ul { display: grid; gap: 0.375rem; margin: 0; padding: 0; list-style: none; }
-.adm-said li:last-child { border-bottom: 0; }
-@media (min-width: 45rem) { .adm-said { background: var(--ok-surface); } }
-.adm-said li span { color: var(--ok-fg-2); font-size: var(--ok-t-small); }
-.adm-said code { font: 500 0.9375rem / 1.4 var(--ok-font-num); }
-@container ok-client (min-width: 34rem) { .adm-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 85rem) { .ok-work[data-ok-current="administration"] { --adm-left: 17.75rem; } }
+@media (min-width: 105rem) { .ok-work[data-ok-current="administration"] { --adm-left: 24.5rem; } }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-work[data-ok-current="administration"] { --adm-left: clamp(25rem, 13vw, 28.75rem); --ok-views-h: 4.5rem; }
+  [data-ok-current="administration"] .ok-views a { font-size: 1.25rem; padding: 0.75rem 1.125rem; }
+}

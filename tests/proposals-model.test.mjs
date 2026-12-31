@@ -58,7 +58,7 @@ test("a message for a program of outside says where it goes, and what others wro
   assert.deepEqual([strange.title, strange.context, strange.list.parts[0].message.account], ["Mensaje para «Lum bre' · Enviado '»", "«Hola» · Otro", null]);
   // Many for the same place are told apart by their words, and one that did not leave says it before them.
   const ends = (state, outcome) => rowsOf({ ...talk("El cartel de Reyes está mañana a las diez,\nen la puerta de la tienda", {}, { state, made: 0, outcome, reason: null }), ...begun, state: "ended", seen: undefined })[0].context, words = "«El cartel de Reyes está mañana a las diez, en…» · Canales";
-  assert.deepEqual([ends("done", ["done"]), ends("stopped", ["none"]), ends("stopped", ["unknown"]), ends("stopped", null)], [words, "Sin enviar · " + words, "No se sabe si salió · " + words, "No se sabe si salió · " + words]);
+  assert.deepEqual([ends("done", ["done"]), ends("stopped", ["none"]), ends("stopped", ["unknown"]), ends("stopped", null)], ["Enviado · " + words, "No enviado · " + words, "No se sabe si salió · " + words, "No se sabe si salió · " + words]);
   for (const wrong of [talk("Hola", { where: "" }), talk("Hola", { account: undefined }), talk("Hola", { everybody: undefined }), talk("Hola", { everybody: [""] }), talk("Hola", { somebody: "<@" }), talk("Hola", { somebody: [""] }), talk("Hola", { adds: "" }), talk(null), talk("Hola", {}, { client: { id: "a", name: "Benimar" } }),
     talk("Hola", {}, { things: 2, items: [item("a"), item("b")] })]) assert.throws(() => changeRows({ proposals: [wrong] }), { message: "proposals_invalid" });
   // What that program adds by itself is said only if its card says it.
@@ -97,7 +97,7 @@ test("a question of the provider of a mailbox is whole unless the server says th
 
 test("the agent of whoever has a message is told the title and the line of its row, and of one that its person corrected only how it ended", () => {
   const cut = { ...begun, seen: undefined, state: "ended" }, ended = (outcome) => { const { parts: [part], ...one } = talk("El cartel está listo"); return { ...one, ...cut, parts: [{ ...part, state: "stopped", made: 0, outcome, reason: null }] }; };
-  for (const [list, line, left] of [[talk("El cartel está listo"), "«El cartel está listo» · Canales", "Canales"], [ended(["unknown"]), "No se sabe si salió · «El cartel está listo» · Canales", "No se sabe si salió · Canales"], [ended(["none"]), "Sin enviar · «El cartel está listo» · Canales", "Sin enviar · Canales"]]) {
+  for (const [list, line, left] of [[talk("El cartel está listo"), "«El cartel está listo» · Canales", "Canales"], [ended(["unknown"]), "No se sabe si salió · «El cartel está listo» · Canales", "No se sabe si salió · Canales"], [ended(["none"]), "No enviado · «El cartel está listo» · Canales", "No enviado · Canales"]]) {
     const [row] = rowsOf(list), title = "Mensaje para «Obrador Lumbre»";
     assert.deepEqual([row.title, row.context, toldOf(row, true), toldOf(row, false)], [title, line, { title, says: line }, { title, says: left }]);
   }
@@ -117,7 +117,7 @@ test("a new letter says who it is for by the card, a stranger is only their addr
   const lost = { to: null, contact: null, wrote: null, ready: false, why: "client" }, gone = rowsOf(first(lost, { text: null, items: null }, { subject: null }))[0];
   assert.deepEqual([gone.title, gone.context, gone.list.parts[0].letter.why, gone.actions], ["Correo para alguien que ya no ves", "", "client", ["review"]]);
   const ends = (outcome, reason = null) => rowsOf({ ...first({}, { state: outcome === "done" ? "done" : "stopped", made: 0, outcome: [outcome], reason }), ...begun, state: "ended", seen: undefined })[0].context;
-  assert.deepEqual(["done", "none", "unknown"].map((what) => ends(what).split(" · ")[0]), ["Fotos del obrador", "Sin enviar", "No se sabe si salió"]);
+  assert.deepEqual(["done", "none", "unknown"].map((what) => ends(what).split(" · ")[0]), ["Enviado", "No enviado", "No se sabe si salió"]);
   for (const wrong of [first({ to: null }), first({ contact: null }), first({ contact: { name: "Inés" } }), first({ ready: "yes" }), first({ why: "other" }), first({ wrote: stranger.wrote }), first({ ...stranger, wrote: { ...stranger.wrote, check: "fine" } }), first({ ...lost, to: "ines@lumbre.test" }),
     first({}, { text: null }), first({}, {}, { subject: null }), first({}, { things: 2, items: [item("a"), item("b")] }), first({}, { letter: undefined })]) assert.throws(() => rowsOf(wrong), { message: "proposals_invalid" });
 });

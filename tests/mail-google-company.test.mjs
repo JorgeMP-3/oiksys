@@ -157,7 +157,7 @@ test("what changes while somebody is in the page of Google counts when they come
   assert.equal((await put(back)).status, 409);
   await world.key("providers/google", ada, "PUT");
   back = await leave();
-  const other = REGISTRATION.client.replace("oiksys", "another");
+  const other = there.registration.client = REGISTRATION.client.replace("oiksys", "another");
   assert.equal((await world.register({ client: other })).status, 200);
   assert.deepEqual(code(await put(back)), [409, "sign_in_over"], "it was for the registration of before");
   assert.deepEqual([world.keep.connections(), there.grants.size], [[], 0]);
@@ -263,6 +263,26 @@ test("disconnecting ends it in Google too, and without its answer nobody says th
   said = await world.key("me", owner, "DELETE");
   assert.deepEqual([said.body.still_works, there.grants.size, world.keep.left().map(({ email, reason }) => [email, reason])], [true, 1, [[HERS, "disconnected"]]]);
   there.faults = {};
+  // It says of which mail it is, and only whoever administers takes it off.
+  const [line] = (await world.key("shared", ada)).body.left, at = "shared/left/" + line.id;
+  assert.deepEqual([line.address, line.provider, line.reason], [HERS, "Google", "disconnected"]);
+  assert.deepEqual([(await world.key(at, owner, "DELETE")).status, (await world.key("shared/left/999", ada, "DELETE")).status, (await world.key(at, ada, "PUT", {})).status, world.keep.left().length], [403, 404, 405, 1]);
+  assert.deepEqual([(await world.key(at, ada, "DELETE")).body.left, world.keep.record().at(-1).what], [[], "settled"]);
+  // When Google ends an account, it ends too what was left of it before, and nothing of the others or of another registration.
+  for (const [address, signed, client] of [[HERS, "a", "one"], [HERS, "a", "one"], [HERS, "a", "two"], [HERS, null, "one"], [HIS, "b", "one"]]) world.keep.leave({ person: owner, address, provider: "google", signed }, "disconnected", client);
+  const ids = world.keep.left().map(({ n }) => n);
+  world.keep.unleave(ids[1]);
+  assert.deepEqual(world.keep.left().map(({ n }) => ids.indexOf(n)), [2, 3, 4]);
+  // Taken off by hand, the one that came after it was read stays.
+  world.keep.settled(ids[2]);
+  assert.deepEqual(world.keep.left().map(({ n }) => ids.indexOf(n)), [3, 4]);
+  // One that the version before wrote does not say of which mail, and it is another line.
+  world.keep.leave({ person: owner, address: HERS }, "disconnected");
+  const [, , old] = (await world.key("shared", ada)).body.left;
+  assert.equal(old.provider, null);
+  assert.deepEqual((await world.key("shared/left/" + old.id, ada, "DELETE")).body.left.map(({ id }) => ids.indexOf(id)), [3, 4]);
+  world.keep.settled(ids[4]);
+  world.keep.settled(ids[3]);
   // From one to the other with the same address: what she had ends, and only that.
   await world.sign(owner);
   said = await world.key("me", owner, "PUT", { provider: "own", stamp: world.stamp("own"), address: HERS, key: mail.keys[mail.mail.marta] });
@@ -353,16 +373,23 @@ test("the registration of the company: another secret changes nothing, another i
   for (const bad of [{ client: REGISTRATION.secret }, { client: "" }, { secret: "" }, { secret: "a b" }, { client: ["x"] }, { secret: undefined }]) assert.deepEqual(code(await world.register(bad)), [422, "invalid_registration"], JSON.stringify(bad));
   assert.equal((await world.key("providers/own/registration", ada, "PUT", REGISTRATION)).status, 404, "one of a password has none");
   // One that Google does not take: everybody waits, and nobody's key is given up.
-  await world.register({ secret: "GOCSPX-another-one-of-the-test" });
+  assert.deepEqual([code(await world.register({ secret: "GOCSPX-another-one-of-the-test" })), await world.read(owner)], [[409, "registration_refused"], ["complete", LETTERS]], "a secret that Google refuses is not kept, and the one of before goes on");
+  const { secret } = there.registration;
+  there.registration.secret = "GOCSPX-changed-there-afterwards";
   assert.deepEqual([await world.read(owner), (await world.me(owner)).state, (await world.me(owner)).provider.stopped], [["registration_expired", []], "connected", true]);
   assert.equal((await world.key("providers", ada)).body.providers.find(({ id }) => id === "google").registration.stopped, true);
   assert.deepEqual(code(await world.sign(luis, { address: HIS })), [409, "registration_expired"]);
+  there.registration.secret = secret;
   await world.register();
   assert.deepEqual([await world.read(owner), (await world.me(owner)).provider.stopped], [["complete", LETTERS], false]);
-  const other = REGISTRATION.client.replace("oiksys", "another");
+  const other = there.registration.client = REGISTRATION.client.replace("oiksys", "another");
   assert.equal((await world.register({ client: other })).body.providers.find(({ id }) => id === "google").connected, 0);
-  assert.deepEqual([world.keep.connections(), (await world.me(owner)).state, await world.read(owner)], [[], "not_connected", ["not_connected", []]]);
-  assert.deepEqual(world.keep.record().filter(({ what }) => what === "registered").map(({ actor, detail }) => [actor, detail]), Array(4).fill([ada, null]).slice(0, 4), "who did it, and nothing of what it was");
+  const { state, lost } = await world.me(owner);
+  assert.deepEqual([world.keep.connections(), state, await world.read(owner), lost.address, lost.provider, lost.why, lost.offered], [[], "not_connected", ["reconnect", []], HERS, "Google", "registration", true]);
+  assert.deepEqual(world.keep.record().filter(({ what }) => what === "registered").map(({ actor, detail }) => [actor, detail]), Array(3).fill([ada, null]), "who did it, and nothing of what it was, nor of the one that was not kept");
+  // With nobody connected, the one who tells that Google refuses it is whoever comes in first: whoever administers sees it too.
+  there.registration.secret = "GOCSPX-changed-there-again";
+  assert.deepEqual([code(await world.sign(luis, { address: HIS })), (await world.key("providers", ada)).body.providers.find(({ id }) => id === "google").registration.stopped], [[409, "registration_expired"], true]);
   // It is a file with the keys, and a round leaves it there.
   await world.way.round();
   await world.start();
@@ -376,7 +403,7 @@ test("what Google wants to ask is asked to its person in the page, and the agent
   there.policy.read = "ask";
   assert.deepEqual([await world.read(owner), (await world.me(owner)).provider.asks], [["needs_confirmation", []], true]);
   const { body: { question } } = await world.key(q, owner), answer = (body, person = owner) => world.key(q, person, "PUT", body);
-  assert.deepEqual([question.title, question.choices], ["¿Permitir que OikSys use search_threads?", [{ id: "ALLOW_TOOL_ALWAYS", label: "Permitir siempre esta herramienta" }]]);
+  assert.deepEqual([question.title, question.more, question.choices], ["¿Permitir que OikSys use search_threads?", 2, [{ id: "ALLOW_TOOL_ALWAYS", label: "Permitir siempre esta herramienta" }]]);
   assert.equal(code(await answer({ question: question.id, choice: "ALLOW_TOOL_ALWAYS" }, luis))[0], 409);
   assert.deepEqual(code(await answer({ question: question.id, choice: "ALLOW_ONCE" })), [409, "question_over"], "one that was not in the page");
   const again = (await world.key(q, owner)).body.question, newer = (await world.key(q, owner)).body.question;
@@ -387,10 +414,16 @@ test("what Google wants to ask is asked to its person in the page, and the agent
   assert.match(second.title, /get_thread/);
   const third = (await answer({ question: second.id, choice: "ALLOW_TOOL_ALWAYS" })).body.question;
   assert.match(third.title, /get_message/);
+  assert.deepEqual([second.more, third.more], [1, 0]);
   assert.deepEqual([(await answer({ question: third.id, choice: "ALLOW_TOOL_ALWAYS" })).body, await world.read(owner), (await world.me(owner)).provider.asks], [{ question: null }, ["complete", LETTERS], false]);
+  // It says that it was given, once, and until Google does not keep it any more.
+  assert.deepEqual((await world.me(owner)).provider.saved.answers.map(({ label }) => label), ["Permitir siempre esta herramienta"]);
+  assert.deepEqual([world.keep.lasting(world.keep.own(owner), 90).length, world.keep.lasting(world.keep.own(owner), 0)], [1, []]);
   there.saved.clear();
   there.policy.read = "each";
   assert.deepEqual((await world.key(q, owner)).body.question.choices, [], "the company wants one for each letter");
+  // Her agent hears that it is of the company, and not that she answers it: she would go round in circles. Buzón still tells her why.
+  assert.deepEqual([await world.read(owner), (await world.me(owner)).provider.asks], [["not_allowed", []], true]);
   // A long one is read whole. One that does not fit says so, and here every answer would be for ever: there is none, also by direct request.
   there.saved.clear();
   there.policy.read = "ask";

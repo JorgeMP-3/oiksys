@@ -48,14 +48,9 @@
 .ok-app-root { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 .ok-crown { position: relative; z-index: 13; display: flex; align-items: center; justify-content: space-between; min-height: calc(3.25rem + env(safe-area-inset-top)); padding: calc(0.25rem + env(safe-area-inset-top)) 0.75rem 0.25rem 1rem; background: var(--ok-bg); }
-/* On an iPhone the page goes up under the clock, and Safari only covers it there with the colour of something as wide as the
-   page that stays at the top. So the first line stays as well, until the band, which is higher, has gone over it. */
-@media (max-width: 59.99rem) and (pointer: coarse) {
-  .ok-crown { position: sticky; z-index: 11; top: calc(var(--ok-away) + var(--ok-seen-top, 0px)); }
-  .ok-crown:has([open]) { z-index: 13; }
-  /* The ground of the clock is then the one of this line. The one of the band would go over the name before the page moves. */
-  .ok-band::before { display: none; }
-}
+/* Only the ground under the clock stays as the account scrolls away. */
+.ok-crown::before { content: ""; position: fixed; z-index: 1; inset: 0 0 auto; height: env(safe-area-inset-top); background: var(--ok-bg); }
+.ok-crown > .ok-agent-menu { margin-left: auto; }
 .ok-work .ok-brand { min-width: 0; padding: 0; }
 .ok-work .ok-brandset { font-size: 0.9375rem; gap: 0 0.5625rem; }
 .ok-work .is-beside > .ok-brand-mark { width: 1.875rem; height: 1.875rem; }
@@ -102,36 +97,61 @@
 .ok-who > summary::-webkit-details-marker { display: none; }
 .ok-work .ok-avatar:where(:not(.is-module .ok-stage *)) { width: 1.875rem; height: 1.875rem; border-radius: 50%; background: var(--ok-surface); color: var(--ok-fg); box-shadow: inset 0 0 0 1px var(--ok-line); font-weight: var(--ok-strong); font-size: var(--ok-t-caption); }
 .ok-work .ok-avatar > img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.ok-who-name { min-width: 0; }
-.ok-who-name :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ok-who-name b { font-size: var(--ok-t-small); font-weight: 500; line-height: 1.3; }
-.ok-who-name small { color: var(--ok-fg-3); font-size: var(--ok-t-caption); line-height: 1.3; }
-.ok-who.is-top > summary { width: 2.75rem; justify-content: center; }
-.ok-who.is-top .ok-who-name { display: none; }
-.ok-who-menu { position: absolute; z-index: 40; right: 0; top: calc(100% + 0.25rem); display: grid; width: 15rem; padding: 0.375rem; border: 1px solid var(--ok-line); border-radius: var(--ok-r-sheet); background: var(--ok-raised); box-shadow: var(--ok-shadow); }
-.ok-who-menu > :is(a, button) { display: flex; align-items: center; min-height: var(--ok-h); padding: 0 0.625rem; border: 0; border-radius: var(--ok-r-ctl); background: none; color: var(--ok-fg); font: 400 var(--ok-t-body) / 1.2 var(--ok-font); text-align: left; text-decoration: none; cursor: pointer; }
-.ok-who-menu > :is(a, button):hover { background: var(--ok-surface-2); }
+.ok-who > summary { position: relative; justify-content: center; width: 2.75rem; }
+.ok-who-menu { position: absolute; z-index: 40; right: 0; top: calc(100% + 1rem); width: min(23.75rem, 100vw - 2rem); max-height: calc(100dvh - 6rem - var(--ok-bar-h) - env(safe-area-inset-top)); overflow: auto; overscroll-behavior: contain; padding-bottom: 1.25rem; background: var(--ok-raised); color: var(--ok-fg); box-shadow: 0 0 0 1px var(--ok-line), var(--ok-shadow); }
+.ok-who-menu a { display: block; padding: 0.875rem 1.5rem; border-top: 1px solid var(--ok-line); color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.ok-who-menu a:hover, .ok-who-menu a:focus-visible { background: var(--ok-surface-2); outline-offset: -2px; }
+.ok-who-menu b { display: block; font-size: 1.125rem; font-weight: 680; letter-spacing: -0.01em; }
+.ok-who-menu small:not(:empty) { display: block; margin-top: 1px; color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok-who-menu .ok-who-name { display: flex; align-items: center; gap: 1rem; padding-block: 1.25rem; border: 0; }
+.ok-who-name b { font: 780 1.5rem / 1.1 var(--ok-font-head); font-stretch: 108%; letter-spacing: -0.025em; }
+.ok-work .ok-who-name .ok-avatar { width: 4rem; height: 4rem; font-size: 1.375rem; }
 .ok-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-bottom: 0.375rem; padding: 2px; border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); }
 .ok-modes button { display: flex; align-items: center; justify-content: center; gap: 0.375rem; min-height: var(--ok-h-sm); border: 0; border-radius: var(--ok-r-ctl); background: none; color: var(--ok-fg-2); font: 500 var(--ok-t-small) / 1 var(--ok-font); cursor: pointer; }
 .ok-modes button[aria-pressed="true"] { background: var(--ok-raised); color: var(--ok-fg); box-shadow: 0 0 0 1px var(--ok-line); }
 
-/* The bar of the phone. Its names grow with the letters as far as their column lets them, take a second line, and are cut only after it. */
-.ok-bar { position: fixed; z-index: 20; inset: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
-.ok-bar ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: var(--ok-bar-row); }
-.ok-bar a { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: center; gap: 0.25rem; height: 100%; color: var(--ok-fg-3); font-size: min(var(--ok-t-caption), max(12px, 4.2vw)); font-weight: 500; line-height: 1.1; text-align: center; text-decoration: none; }
-.ok-bar ul:has(li:nth-child(5)) a { font-size: min(var(--ok-t-caption), max(12px, 3.6vw)); }
-/* Two lines at most, each in a box of its own (`halves`): no word is broken, and each line ends in «…» by itself. Safari puts no dots, or puts them where nothing is missing, when the lines of one text are counted. */
-.ok-bar a > span { max-width: 100%; }
-.ok-bar a > span > span { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
-.ok-bar .ok-ic { width: min(1.375rem, 28px); height: min(1.375rem, 28px); }
-.ok-bar a[aria-current] { color: var(--ok-accent); }
-.ok-bar a[aria-current]::before { content: ""; position: absolute; top: -1px; width: 2.25rem; height: 2px; background: var(--ok-accent); }
-.ok-bar a:focus-visible { outline-offset: -4px; }
+.ok-who-menu .ok-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; margin: 0.25rem 1.5rem 0; padding: 0.25rem; background: var(--ok-surface-2); }
+.ok-who-menu .ok-modes button { min-height: 2.75rem; border: 0; border-radius: var(--ok-r-ctl); background: none; color: var(--ok-fg-2); font: 620 1rem / 1 var(--ok-font); cursor: pointer; }
+.ok-who-menu .ok-modes button[aria-pressed="true"] { background: var(--ok-fg); color: var(--ok-bg); }
+[data-ok-mode="light"] .ok-work .ok-who-menu > .ok-btn { color: var(--ok-link); border-color: currentColor; }
+.ok-work .ok-who-menu > .ok-btn { background: transparent; width: calc(100% - 3rem); min-height: 2.875rem; margin: 0.75rem 1.5rem 0; font-size: 1rem; font-weight: 620; }
+.ok-agent-menu { position: relative; }
+.ok-agent-menu summary { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; cursor: pointer; list-style: none; }
+.ok-agent-menu summary::-webkit-details-marker { display: none; }
+.ok-agent-menu .ok-who-menu { right: -2.75rem; padding: 0; }
+.ok-agent-menu .ok-who-menu a { padding-block: 1.5rem; border: 0; }
+.ok-agent-menu .is-agent { position: relative; display: grid; place-items: center; width: 1.625rem; height: 1.625rem; background: var(--ok-accent); color: var(--ok-on-accent); }
+.ok-topbar-own.is-agent > svg { height: 72%; fill: currentColor; }
+.ok-topbar-face { position: absolute; right: -0.3125rem; bottom: -0.3125rem; display: grid; place-items: center; width: 0.875rem; height: 0.875rem; border-radius: 50%; overflow: hidden; background: var(--ok-surface-2); color: var(--ok-fg); box-shadow: 0 0 0 2px var(--ok-topbar-me-ground, var(--ok-bg)); font: 700 0.5rem / 1 var(--ok-font); }
+.ok-topbar-face > img { width: 100%; height: 100%; object-fit: cover; }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-who-menu { width: 27.5rem; }
+  .ok-who-menu a > b { font-size: 1.25rem; }
+}
+@media (max-width: 59.99rem) {
+  .ok-crown { min-height: calc(4rem + env(safe-area-inset-top)); padding-inline: 1.25rem 1rem; }
+  .ok-work .ok-crown summary .ok-avatar { width: 2.375rem; height: 2.375rem; }
+  .ok-crown .ok-agent-menu .is-agent { width: 2rem; height: 2rem; }
+  .ok-who-menu { top: calc(100% + 0.625rem); }
+  [data-ok-arrived]:not(:empty) { position: absolute; top: 0; right: 0; padding: 0.125rem 0.25rem; background: var(--ok-accent); color: var(--ok-on-accent); font: 700 0.6875rem / 1 var(--ok-font-num); }
+}
+
+/* Each word takes its own width and an equal share of the space left. */
+.ok-bar { position: fixed; z-index: 20; inset: auto 0 0; padding: 0 0.25rem calc(0.375rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
+.ok-bar > ul { display: flex; height: var(--ok-bar-row); }
+.ok-bar li { flex: 1 1 auto; min-width: 0; }
+.ok-bar .ok-search-box { height: 100%; }
+.ok-bar a, .ok .ok-bar .ok-search-open { display: grid; align-content: center; justify-items: center; gap: 0.25rem; width: 100%; height: 100%; padding: 0; border-radius: 0; background: none; color: var(--ok-fg-2); font: 620 min(0.8125rem, 3.8vw) / 1.1 var(--ok-font); text-align: center; text-decoration: none; }
+.ok-bar a > span, .ok .ok-bar .ok-search-open > span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ok-bar .ok-search-open > kbd { display: none; }
+.ok-work .ok-bar :is(a, button) .ok-ic { width: 1.625rem; height: 1.625rem; }
+.ok-bar a[aria-current] { color: var(--ok-fg); box-shadow: inset 0 3px var(--ok-accent); }
+.ok-work .ok-bar :is(a, button):focus-visible { outline-offset: -4px; }
 /* What the foot of the window is taken by, for the answers that stay in sight there: the bar, while there is one (`--ok-on-bar`), or the edge of the telephone (`--ok-on-edge`). */
 .ok-work { --ok-on-bar: 0px; --ok-on-edge: env(safe-area-inset-bottom); }
 
 @media (max-width: 59.99rem) {
-  .ok-work { --ok-bar-row: min(3.5rem, 80px); --ok-bar-h: calc(var(--ok-bar-row) + 1px + env(safe-area-inset-bottom)); }
+  .ok-work { --ok-bar-row: min(3.875rem, 80px); --ok-bar-h: calc(var(--ok-bar-row) + 0.375rem + 1px + env(safe-area-inset-bottom)); }
   .ok-work { --ok-on-bar: var(--ok-bar-h); --ok-on-edge: 0px; }
   .ok-page { padding-bottom: var(--ok-bar-h); }
   .ok-work { --ok-gutter: 1rem; --ok-title-size: 1.375rem; }
@@ -143,12 +163,10 @@
   .ok-work .ok-band-action { width: 2.75rem; padding: 0; }
   .ok-work .ok-band-action > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .ok-work .ok-band-action .ok-ic { width: 1.375rem; height: 1.375rem; }
-  /* The open item takes the page: its way back takes the place of the title, and its buttons the place of the bar. */
-  .ok-work[data-ok-open] :is(.ok-band-count, .ok-band-end, .ok-views, .ok-bar, .ok-crown) { display: none; }
+  /* The open item takes the page: its way back takes the place of the title, and the foot stays in reach. */
+  .ok-work[data-ok-open] :is(.ok-band-count, .ok-band-end, .ok-views) { display: none; }
   .ok-work[data-ok-open] .ok-band-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .ok-work[data-ok-open] .ok-band-back { display: inline-flex; }
-  .ok-work[data-ok-open] { --ok-band-top: 0px; --ok-on-bar: 0px; --ok-on-edge: env(safe-area-inset-bottom); }
-  .ok-work[data-ok-open] .ok-band { padding-top: env(safe-area-inset-top); min-height: calc(var(--ok-band) + env(safe-area-inset-top)); }
 }
 
 /* A phone on its side has width to spare and no height: the bar stands at the left, the band goes up with the page and
@@ -158,14 +176,11 @@
   .ok-frame { padding: 0 env(safe-area-inset-right) 0 calc(5rem + 1px + env(safe-area-inset-left)); }
   .ok-crown { min-height: 2.75rem; padding-block: env(safe-area-inset-top) 0; }
   .ok-bar { inset: 0 auto 0 0; width: calc(5rem + 1px + env(safe-area-inset-left)); padding: 0 0 0 env(safe-area-inset-left); border-width: 0 1px 0 0; border-right: 1px solid var(--ok-line); }
-  .ok-bar ul { grid-auto-flow: row; grid-auto-columns: auto; grid-auto-rows: minmax(0, 4.25rem); align-content: center; height: 100%; }
-  .ok-bar a, .ok-bar ul:has(li:nth-child(5)) a { padding-inline: 0.5rem; font-size: min(var(--ok-t-caption), 14px); }
-  .ok-bar a[aria-current]::before { inset: 0.75rem auto 0.75rem 0; width: 3px; height: auto; }
-}
-@media (max-width: 44.99rem) and (max-height: 30rem) and (orientation: landscape) {
-  .ok-work[data-ok-open] { --ok-away: 0px; }
-  /* The bar goes and leaves its place, except in an open client, where it stays (and in Administración, admin.css). */
-  .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-frame { padding-left: env(safe-area-inset-left); }
+  .ok-bar > ul { display: grid; grid-auto-rows: minmax(0, 4.25rem); align-content: center; height: 100%; }
+  .ok-bar a, .ok .ok-bar .ok-search-open { font-size: min(0.75rem, 12px); }
+  .ok-bar a[aria-current] { box-shadow: inset 3px 0 var(--ok-accent); }
+  .ok-work .ok-panel-do { left: calc(5rem + 1px + env(safe-area-inset-left)); padding-left: 1rem; }
+  .ok-who-menu { width: min(23.75rem, 100vw - 7rem - env(safe-area-inset-left) - env(safe-area-inset-right)); }
 }
 
 @media (min-width: 60rem) {
@@ -197,23 +212,16 @@
   .ok-work .ok-topbar-main .ok-brand-company { display: -webkit-box; overflow: hidden; font-size: 0.9375rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .ok-topbar-main > .ok-topnav { display: block; margin-left: clamp(0.75rem, 12vw - 5.4rem, 8rem); }
   .ok-topnav > ul { display: flex; }
-  .ok-topnav > ul > li > a, .ok-topnav-more > summary { position: relative; display: block; padding: 0.75rem 0.875rem; color: inherit; font-size: 1.0625rem; font-weight: 620; line-height: 1.4; text-decoration: none; white-space: nowrap; list-style: none; cursor: pointer; }
-  .ok-topnav-more > summary::-webkit-details-marker { display: none; }
-  :is(.ok-topnav > ul > li > a, .ok-topnav-more > summary)::after { content: ""; position: absolute; inset: auto 0.875rem 0.375rem; height: 3px; background: var(--ok-topbar-line, var(--ok-accent)); opacity: 0; }
-  :is(.ok-topnav > ul > li > a, .ok-topnav-more > summary):hover::after { opacity: 0.4; }
-  :is(.ok-topnav > ul > li > a[aria-current], .ok-topnav-more[open] > summary, .ok-topnav-more > summary[aria-current])::after { opacity: 1; }
+  .ok-topnav > ul > li > a { position: relative; display: block; padding: 0.75rem 0.875rem; color: inherit; font-size: 1.0625rem; font-weight: 620; line-height: 1.4; text-decoration: none; white-space: nowrap; list-style: none; cursor: pointer; }
+  .ok-topnav > ul > li > a::after { content: ""; position: absolute; inset: auto 0.875rem 0.375rem; height: 3px; background: var(--ok-topbar-line, var(--ok-accent)); opacity: 0; }
+  .ok-topnav > ul > li > a:hover::after { opacity: 0.4; }
+  .ok-topnav > ul > li > a[aria-current]::after { opacity: 1; }
   /* The name of a page that is not in the bar: it is the title of the page too, and a long one ends in «…». */
   .ok-topnav > ul, .ok-topnav { min-width: 0; }
   .ok-topbar-main > .ok-topnav:has(.ok-topnav-here) { flex: 0 1 auto; }
   .ok-topnav > ul > li { flex: none; }
   .ok-topnav > ul > .ok-topnav-here { flex: 0 1 auto; min-width: 4rem; }
   .ok-topnav > ul > .ok-topnav-here > a { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
-  .ok-topnav-more { position: relative; }
-  .ok-topnav-list { position: absolute; z-index: 40; top: calc(100% + 0.25rem); left: 0; width: 18rem; max-height: calc(100dvh - 6rem); padding: 0.375rem; overflow: auto; border: 1px solid var(--ok-line); border-radius: var(--ok-r-sheet); background: var(--ok-raised); box-shadow: var(--ok-shadow); }
-  .ok-topnav-list a { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; padding: 0 0.75rem; border-radius: var(--ok-r-ctl); color: var(--ok-fg); font-size: 1rem; text-decoration: none; }
-  .ok-topnav-list a:hover, .ok-topnav-list a[aria-current] { background: var(--ok-surface-2); }
-  .ok-topnav-list a > small { margin-left: auto; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
-  .ok-topnav-list li:last-child:not(:only-child) { margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid var(--ok-line); }
 
   /* Never narrower than its search and its button, so that neither goes over the date: the name of the page gives way before. */
   .ok-topbar .ok-band { position: static; container: none; flex: 1; justify-content: flex-end; row-gap: 0; min-width: 6.5rem; min-height: 0; padding: 0 0 0 1rem; border: 0; background: none; }
@@ -246,16 +254,12 @@
   .ok-topbar-own .ok-ic { width: 1.5rem; height: 1.5rem; }
   .ok-topbar-own[aria-current]::after { content: ""; position: absolute; inset: auto 0.5rem 0; height: 3px; background: var(--ok-accent); }
   .ok-topbar-own .ok-views-n:not(:empty) { position: absolute; top: 0.125rem; right: 0; min-width: 1.125rem; padding: 0.1875rem 0.25rem; background: var(--ok-accent); color: var(--ok-on-accent); font: 700 0.6875rem / 1 var(--ok-font-num); text-align: center; }
-  .ok-topbar-own.is-agent { width: 2.5rem; height: 2.5rem; margin-right: 0.375rem; border-radius: 0; background: var(--ok-accent); color: var(--ok-on-accent); }
-  .ok-topbar-own.is-agent > svg { height: 72%; fill: currentColor; }
-  .ok-topbar-face { position: absolute; right: -0.4375rem; bottom: -0.4375rem; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; overflow: hidden; background: var(--ok-surface-2); color: var(--ok-fg); box-shadow: 0 0 0 2px var(--ok-topbar-me-ground, var(--ok-bg)); font: 700 0.5rem / 1 var(--ok-font); }
-  .ok-topbar-face > img { width: 100%; height: 100%; object-fit: cover; }
-  .ok-who.is-bar .ok-who-name { display: none; }
-  .ok-work .ok-who.is-bar .ok-avatar { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
-  .ok-who.is-bar .ok-who-menu { width: 16rem; }
-  .ok-who.is-bar .ok-who-menu a { display: flex; align-items: center; gap: 0.625rem; min-height: var(--ok-h-lg); padding: 0 0.625rem; border-radius: var(--ok-r-ctl); color: var(--ok-fg); font-size: var(--ok-t-body); text-decoration: none; }
-  .ok-who.is-bar .ok-who-menu a:is(:hover, [aria-current]) { background: var(--ok-surface-2); }
-  .ok-who.is-bar .ok-who-menu a .ok-ic { display: none; }
+  .ok-agent-menu .is-agent { width: 2.5rem; height: 2.5rem; }
+  .ok-who-menu { right: calc(1.75rem - var(--ok-topbar-pad)); }
+  .ok-agent-menu .ok-who-menu { right: calc(-1.75rem - var(--ok-topbar-pad)); }
+  .ok-topbar-face { right: -0.4375rem; bottom: -0.4375rem; width: 1.25rem; height: 1.25rem; font-size: 0.625rem; }
+  .ok-work .ok-who.is-bar summary .ok-avatar { width: 2.75rem; height: 2.75rem; font-size: 1rem; }
+  [data-ok-arrived] { display: none; }
 
   /* On the blue ground, which the page gives in --ok-topbar-ground. What opens over it has its own. "hero-whole": in a page whose first
      ground goes from side to side, also what is of this person; in the window of three columns, where the page has one more, only the first half. */
@@ -293,14 +297,17 @@
   .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-open { justify-content: center; padding: 0; }
   .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-open > :is(span, kbd) { display: none; }
 }
-@media (min-width: 60rem) and (max-width: 63.99rem) {
+@media (min-width: 60rem) and (max-width: 71.99rem) {
   .ok-topbar .ok-search-box { flex-basis: 8rem; }
-  .ok-topbar:has(.ok-topnav-here) :is(.ok-topnav > ul > li > a, .ok-topnav-more > summary) { padding-inline: 0.5rem; }
-  .ok-topbar:has(.ok-topnav-here) :is(.ok-topnav > ul > li > a, .ok-topnav-more > summary)::after { inset-inline: 0.5rem; }
+  .ok-topbar .ok-topnav > ul > li > a { padding-inline: 0.5rem; }
+  .ok-topbar .ok-topnav > ul > li > a::after { inset-inline: 0.5rem; }
   .ok-topbar-main > .ok-topnav { margin-left: 0.5rem; }
+  .ok-work:not(:has(.ok-cl)) .ok-topbar-main > .ok-brand { flex: 0 0 9.5rem; }
+  .ok-work .ok-topbar .ok-band { min-width: 4rem; }
+  .ok-topbar .ok-search-box { min-width: 3rem; }
 }
 @media (min-width: 105rem) { .ok-work:has(.ok-topbar) { --ok-topbar-pad: 3rem; } }
-@media (min-width: 137.5rem) { .ok-work:has(.ok-topbar) { --ok-topbar-pad: clamp(2.75rem, 1.65vw, 3.75rem); } .ok-topnav > ul > li > a, .ok-topnav-more > summary { font-size: 1.1875rem; } }
+@media (min-width: 137.5rem) { .ok-work:has(.ok-topbar) { --ok-topbar-pad: clamp(2.75rem, 1.65vw, 3.75rem); } .ok-topnav > ul > li > a { font-size: 1.1875rem; } }
 
 /* ── A list ─────────────────────────────────────────────────────────────── */
 .ok-split { position: relative; flex: 1; display: grid; min-width: 0; min-height: 0; }
@@ -442,7 +449,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 
 @media (max-width: 44.99rem) {
   .ok-split[data-side] > .ok-list-area { display: none; }
-  .ok-panel-do { position: fixed; z-index: 21; inset: auto 0 0; flex-wrap: nowrap; padding: 0.625rem 1rem calc(0.625rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
+  .ok-panel-do { position: fixed; z-index: 21; inset: auto 0 var(--ok-bar-h); flex-wrap: nowrap; padding: 0.625rem max(1rem, env(safe-area-inset-right)) 0.625rem max(1rem, env(safe-area-inset-left)); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
   .ok-panel-do > * { flex: 1 1 auto; }
   .ok-panel-do > [aria-haspopup]:last-child:not(:only-child) { flex: 0 0 auto; }
 }
@@ -704,7 +711,6 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-block-of li small a { display: inline-flex; align-items: center; min-height: 2.75rem; margin-block: calc((1lh - 2.75rem) / 2); vertical-align: top; }
   .ok-todos li { padding-block: 0.5rem; }
   .ok-todos b > a { display: block; margin-block: -0.75rem; padding-block: 0.75rem; }
-  .ok-work[data-ok-open][data-ok-current="clients"] .ok-bar { display: block; }
 }
 @media (min-width: 45rem) {
   .ok-split.is-clients[data-side] { grid-template-columns: minmax(min(13rem, 40%), min(17rem, 40%)) minmax(0, 1fr); }
@@ -978,9 +984,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 /* With something open the menu leaves the foot of a phone: it goes there, or over the buttons of what is open. */
 @media (max-width: 44.99rem) {
-  .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done-place { bottom: 0; }
   .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
-  .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-panel:has(.ok-panel-do) ~ .ok-done-place { bottom: calc(4rem + env(safe-area-inset-bottom)); }
+  .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-panel:has(.ok-panel-do) ~ .ok-done-place { bottom: calc(4rem + var(--ok-bar-h)); }
   .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-panel:has(.ok-panel-do) ~ .ok-done-place > .ok-done { padding-bottom: 0.5rem; }
   .ok-split:has(.ok-done) > .ok-panel:has(.ok-panel-do) { padding-bottom: 15rem; }
 }

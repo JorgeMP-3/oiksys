@@ -40,7 +40,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       for (const path of PAGES) {
         await page.goto(origin + path);
         const [marked, title, h1] = await page.evaluate(() => [[...document.querySelectorAll(".ok-topnav > ul > li > [aria-current]")].map((one) => one.textContent), document.querySelector(".ok-band-title").textContent, document.querySelectorAll("h1").length]);
-        assert.deepEqual(marked, [title], `${path} has its own name lit in the bar`);
+        assert.deepEqual(marked, [path === "/next/todo/" ? "Aplicaciones" : title], `${path} has its own name lit in the bar`);
         assert.equal(h1, 1, `${path} has one title`);
       }
     });

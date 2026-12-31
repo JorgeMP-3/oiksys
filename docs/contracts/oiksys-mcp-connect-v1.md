@@ -141,6 +141,37 @@ Calling a retired tool on a current connection returns an error explaining its r
 to refresh its tools and use `list_app_reads` for tasks. The error grants no access and makes no lookup.
 The portal's separate first-party browser sign-in and Issues identity service keep their own exchanges.
 
+## Claude Desktop
+
+The [download](oiksys-agent-connections-v1.md#between-the-browser-and-the-portal) is a private, unsigned
+[MCP bundle](https://claude.com/docs/connectors/building/mcpb). The portal image builds the Node bridge once.
+The portal adds the current company name and the installation's HTTPS `mcpUrl`, never the request host or a person's
+identity. The file grants nothing. Its name as an extension and its local storage are scoped to that address.
+
+The bridge uses the [SDK](https://github.com/modelcontextprotocol/typescript-sdk) for stdio. It exposes the connector's
+tools only, via stateless [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+with JSON responses. While connecting, or on failure, `connection_status` only explains what to do. Once the person
+answers, `notifications/tools/list_changed` asks Desktop to read the tools again. No call is queued across consent.
+Each connection still needs its own [permission for Inicio](oiksys-agent-home-v1.md) and each application.
+
+The bridge registers a public client at `/oauth/register`, opens `/oauth/authorize` in the default browser and exchanges
+the code at `/oauth/token`, all at the configured origin. No redirects on service calls. It uses S256 PKCE, a random
+state, the exact issuer and a temporary `http://127.0.0.1:<port>/callback` (three minutes). It closes the listener
+when answered, timed out or stopped. HTTP requests time out after 20 seconds. Only an explicit MCP 401 can trigger
+one renewal and retry. A lost answer to a tool call is never retried automatically.
+
+Only the client ID and rotating refresh token persist, at `~/.oiksys-<sha256 of mcpUrl>/connection`, replaced by
+rename. One running bridge per OS account and address. On Mac the directory is 0700 and file 0600. On Windows,
+[DPAPI CurrentUser](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.dataprotectionscope)
+protects the bytes through fixed Windows PowerShell code and private pipes. Only use a personal OS account.
+The portal cut is immediate. An offline computer cannot erase a file remotely. On the next call or launch,
+`invalid_grant` or `invalid_client` clears the local copy. Reopening after that starts a fresh consent.
+Temporary failures keep it. A refresh interrupted after rotation may require reconnecting.
+
+Rehearse on an isolated Linux test machine with Docker and the root frozen dependencies. Run `mcp/build.sh`, then
+`node --test test-support/claude-desktop.mjs`. The test uses loopback, a temporary certificate, the real connector
+image and portal, a stand-in for the OS browser opener and a stdio client. It cannot verify Desktop's installation UI.
+
 ## Never in a log or an answer
 
 Assertions, proofs, receipts, cookies, OAuth codes, tokens, or whether someone else's connection exists.
