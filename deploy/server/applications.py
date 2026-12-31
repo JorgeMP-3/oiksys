@@ -1,4 +1,5 @@
 """Generate the private application services and proxy routes from the installed catalogue."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from copy import deepcopy
 import hashlib
@@ -908,18 +909,21 @@ def start_together(state, compose):
 
 
 def check_together(state, revision, compose):
-    """Before the portal reads the new catalogue. After this, only the gateways are missing."""
+    """Before the portal reads the new catalogue. After this, only the gateways are missing. All at once: the company is closed meanwhile."""
+    tried, probes = list(trials(state)), []
     for _, route in together(state):
         name = route["id"]
         check_unused(compose, name, route.get("additions", {}).get("actions"))
-        probe_service(state, revision, "app-" + name, f"http://app-{name}:8080{route['health']}", route["timeout"], 200)
-    tried = list(trials(state))
-    for mark, _ in tried:
-        # The way out must answer on the private network and refuse an unsigned request.
-        probe_service(state, revision, "app-" + mark.parent.name, "http://way-out:8082/_account", 5, 401)
+        probes.append(("app-" + name, f"http://app-{name}:8080{route['health']}", route["timeout"], 200))
+    # The way out must answer on the private network and refuse an unsigned request.
+    probes += [("app-" + mark.parent.name, "http://way-out:8082/_account", 5, 401) for mark, _ in tried]
+    with ThreadPoolExecutor(len(probes)) as pool:
+        list(pool.map(lambda probe: probe_service(state, revision, *probe), probes))
     if tried:
-        # Its trial ends here. It starts again in earnest when its application opens, once the release is confirmed.
-        compose("rm", "-sf", *[service for _, service in tried])
+        # Its trial ends here, with nothing to finish. It starts again in earnest when its application opens, once the release is confirmed.
+        services = [service for _, service in tried]
+        compose("kill", *services)
+        compose("rm", "-f", *services)
 
 
 def end_together(state):

@@ -2008,8 +2008,8 @@ class Installation(unittest.TestCase):
         module.start_together(state, compose)
         with patch.object(module, "probe_service") as probe:
             module.check_together(state, "test", compose)
-        self.assertEqual([call.args[3].split("/", 3)[3] for call in probe.call_args_list], [manifest["servidor"]["salud"].strip("/"), "_account"])
-        self.assertEqual([call for call in did if call[0] in ("up", "rm")], [("up", "-d", "--no-deps", "app-canales", True), ("rm", "-sf", "app-canales", True)])
+        self.assertEqual({call.args[3].split("/", 3)[3] for call in probe.call_args_list}, {manifest["servidor"]["salud"].strip("/"), "_account"})
+        self.assertEqual([call for call in did if call[0] != "exec"], [("up", "-d", "--no-deps", "app-canales", True), ("kill", "app-canales", True), ("rm", "-f", "app-canales", True)])
         self.assertEqual(module.end_together(state), ["canales"])
         self.assertFalse(mark.exists())
         self.assertEqual(self.version("canales"), "9.0.0")
