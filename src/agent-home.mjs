@@ -4,17 +4,18 @@ import { AgentLook, hidden } from "./agent-look.mjs";
 import { HOME, programs, programState, requireProgram } from "./agent-programs.mjs";
 import { answerOf } from "./app-read-schema.mjs";
 import { permitted, version } from "./app-reads.mjs";
+import { endingFor } from "./change-ending.mjs";
 import { fail } from "./context.mjs";
 import T from "./es.mjs";
 import { searchRateLimit } from "./search-rate-limit.mjs";
-import { counted, saidOf } from "../public/_frame/v1/agent-record.js";
+import { saidOf } from "../public/_frame/v1/agent-record.js";
 import { readsOf } from "../public/_frame/v1/agent-reads.js";
 import { addressOf, countOf, listed, localDay, notedBy, ofDay } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { createHome } from "../public/_frame/v1/home-state.js";
 import { homeWords, isGone, labelOf, nameOf } from "../public/_frame/v1/home-words.js";
 import PAGES from "../public/_frame/v1/pages.js";
-import { PROPOSALS, whyOf } from "../public/_frame/v1/proposals-model.js";
+import { PROPOSALS } from "../public/_frame/v1/proposals-model.js";
 import { longMoment } from "../public/_frame/v1/work-dates.js";
 
 export const AGENT_HOME_SCHEMA = "oiksys.agent-home.v1", HOME_READ = HOME + ".read@1";
@@ -89,19 +90,24 @@ export class AgentHome extends AgentLook {
     if (all.kind !== "ready") throw new Error("agent_reads_invalid");
     const when = at => longMoment(at, new Date(this.now()), this.timeZone), recent = all.changes.lines.filter(({ at }) => Date.parse(at) >= this.now() - NEWS), mine = recent.filter(({ app }) => prepared[app.id] === "open");
     for (const { app } of recent) if (prepared[app.id] !== "open") closed[prepared[app.id] ?? "not_allowed"].push(app.name);
-    const shown = mine.slice(0, MOST.prepared), stopped = await this.#stopped(person, shown.map(({ id }) => id));
+    const shown = mine.slice(0, MOST.prepared), parts = await this.#parts(person, shown.map(({ id }) => id));
     return { more: mine.length - shown.length, rows: shown.map(one => {
-      const said = saidOf(one, when), clients = one.personal ? [] : one.clients, { things, made } = counted(one);
-      const part = made < things ? (stopped.get(one.id) ?? []).find(({ client_id: client }) => client === null || clients.some(({ id }) => id === client)) : null;
+      const said = saidOf(one, when), clients = one.personal ? [] : one.clients, own = (parts.get(one.id) ?? []).filter(({ client }) => client === null || clients.some(({ id }) => id === client));
+      const { result = said.result, why } = this.#ending({ operation: one.change, personal: one.personal, program: one.app.name, parts: own });
       return { id: one.id, ...only({ what: said.what, clients: clients.map(({ id, name }) => ({ id, name })), prepared: when(one.prepared), by: one.agent.program, by_you: one.agent.id === given.connection_id, waiting: one.state === "waiting",
-        answer: `${said.yes}. ${said.when}.`, result: said.result, why: part ? whyOf(one.change, part.reason, { leaves: programs.get(one.app.id)?.label }) : "" }) };
+        answer: `${said.yes}. ${said.when}.`, result, why }) };
     }) };
   }
-  /** Why each part of those changes stopped. */
-  async #stopped(person, ids) {
-    const rows = ids.length ? await this.reads.context.db.query(`SELECT a.proposal_id, a.client_id, a.reason FROM oiksys_proposal_parts a JOIN oiksys_proposals p ON p.id=a.proposal_id
-      WHERE p.person_id=$1 AND p.id=ANY($2) AND a.state='stopped' AND a.reason IS NOT NULL ORDER BY a.proposal_id, a.n`, [person, ids]) : [];
-    return Map.groupBy(rows, row => row.proposal_id);
+  /** What the portal wrote down of each part of those changes. */
+  async #parts(person, ids) {
+    const rows = ids.length ? await this.reads.context.db.query(`SELECT a.proposal_id, a.client_id AS client, a.things, a.state, a.outcome, a.reason FROM oiksys_proposal_parts a JOIN oiksys_proposals p ON p.id=a.proposal_id
+      WHERE p.person_id=$1 AND p.id=ANY($2) ORDER BY a.proposal_id, a.n`, [person, ids]) : [];
+    return Map.groupBy(rows.map(row => ({ ...row, outcome: row.outcome ? JSON.parse(row.outcome) : null })), row => row.proposal_id);
+  }
+  /** How a change ended and what stopped it, as its page says it. `program`: how it is called when its application is not installed any more. */
+  #ending({ operation, personal, program, parts }) {
+    const op = this.reads.actions.get(operation);
+    return endingFor({ operation, parts, personal: op ? op.por_cliente === false : personal, program: op?.app ?? program, bot: Boolean(op?.bot) });
   }
 
   /** Inicio as its page puts it together, with what this agent may read, and what is missing. */
@@ -136,11 +142,10 @@ export class AgentHome extends AgentLook {
     const { lists, words, became, names } = seen, today = localDay(new Date(this.now()), this.timeZone), all = listed(lists, "mine"), count = countOf(lists) + seen.beyond, waits = all.slice(0, MOST.waits);
     const at = (one, view = "mine") => PAGES.home + addressOf("", { view, open: one.key }), clientOf = ({ client }) => (client?.name ? only({ id: client.id, name: client.name }) : null);
     const line = (one, view) => {
-      const stopped = one.list?.parts.find(({ state, reason }) => state === "stopped" && reason);
-      const alone = Boolean(one.list) && ofNobody(one.list), says = words.lineOf(one).map(({ text }) => text).join(""), said = words.talkOf(one);
+      const alone = Boolean(one.list) && ofNobody(one.list), says = words.lineOf(one).filter(({ quote }) => !quote).map(({ text }) => text).join(""), said = words.talkOf(one);
       return only({ title: alone ? names.get(one.id)?.purpose || labelOf(one) : nameOf(one), says: alone ? "" : says, asks: isGone(one) ? "" : said.filter(({ text, quote }) => text && !quote && text !== says).map(({ text }) => text).join(" · "), from: labelOf(one), client: clientOf(one), for_day: one.due, late: one.urgency === "late", urgent: one.urgent, withdrawn: isGone(one),
         wrote: said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), text: one.shows?.picture ? "" : cut(one.body, MOST.text), since: words.since(one.shows?.since ?? one.at), by_agent: names.get(one.id)?.program ?? one.proposal?.program,
-        why: stopped ? whyOf(one.list.operation, stopped.reason, { leaves: one.list.leaves }) : "", url: at(one, view) });
+        ...(one.list ? this.#ending({ operation: one.list.operation, personal: alone, program: one.list.leaves, parts: one.list.parts }) : {}), url: at(one, view) });
     };
     const date = one => only({ time: one.shows.hour, title: nameOf(one), ...(one.due === today ? {} : { for_day: one.due }), client: clientOf(one), noted_by: notedBy(one, data.person)?.name, past: one.urgency === "past", text: cut(one.body, MOST.text), url: at(one) });
     const day = ofDay(lists, today).sort((a, b) => (a.shows.hour < b.shows.hour ? -1 : 1)).slice(0, MOST.day), next = lists.coming.filter(({ due }) => due > today).slice(0, MOST.next), notices = lists.arrived.filter(({ source }) => source !== "changes").slice(0, MOST.notices);
