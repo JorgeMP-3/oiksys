@@ -171,6 +171,7 @@ a revision as opened. No mode, eligibility, read, result, client count, interact
 diagnostic is returned only for an unsuccessful attempt.
 
 The author alone can see a warning about hard-to-read words, horizontal overflow or a page error in
-the private bar. The outer page chooses fixed sentences. The box is untrusted and may give a wrong
+the private bar. The outer page chooses fixed sentences. Warnings grow below the controls so the
+button never moves over the page. A pointer press immediately after the button moves is ignored. The box is untrusted and may give a wrong
 warning or none at all. The check is local to the tab. There is no reporting endpoint. No result,
 count, label, device or time of the check goes to the agent. The author can choose what to tell it.

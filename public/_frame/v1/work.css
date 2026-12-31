@@ -901,6 +901,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-stage > .caja-prueba { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: 0; padding: .625rem var(--ok-gutter); border-bottom: 1px solid var(--ok-line); font-size: .875rem; }
 .ok-stage > .caja-prueba > p { flex: 1 1 18rem; margin: 0; }
 .ok-stage > [data-private-draft] > p { flex-basis: 11rem; }
+/* A warning can grow below the controls. It must never move them over the page. */
+.ok-stage > [data-private-draft] > [data-draft-warning] { flex: 0 0 100%; }
 @media (min-width: 90rem) {
   .ok-stage > [data-private-draft] > p, .ok-stage > [data-private-draft] > .ok-seg > * { font-size: 1rem; }
 }

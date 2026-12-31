@@ -27,9 +27,9 @@ function notice(id, person, offer, active, until) {
   const button = active ? `<button type="button" aria-pressed="true" disabled>${esc(words.mine)}</button>`
     : offer ? `<button type="button" data-with-clients="${offer}">${esc(words.mine)}</button>` : "";
   return `<div class="caja-prueba" data-private-draft><p><b>${esc(words.private)}</b> ${esc(active ? words.personal : words.invented)}
-${offer ? `<span data-before-clients>${esc(words.explain)}</span>` : ""} <span data-draft-until>${until ? esc(words.until(date.format(until))) : ""}</span>
-<span role="status" data-warn data-draft-warning><span hidden data-unreadable>${esc(words.unreadable)}</span> <span hidden data-overflow>${esc(words.overflow)}</span> <span hidden data-error>${esc(words.error)}</span> <span hidden data-tell>${esc(words.tell)}</span></span></p>
-<form action="${draftPath(id)}" method="post" class="ok-seg" aria-label="${esc(words.as)}">${PEOPLE.map(one => `<a href="${draftPath(id)}?como=${one.alias}"${!active && one === person ? ' aria-current="page"' : ""}>${esc(one.name)}</a>`).join("")}${button}</form></div>`;
+${offer ? `<span data-before-clients>${esc(words.explain)}</span>` : ""} <span data-draft-until>${until ? esc(words.until(date.format(until))) : ""}</span></p>
+<form action="${draftPath(id)}" method="post" class="ok-seg" aria-label="${esc(words.as)}">${PEOPLE.map(one => `<a href="${draftPath(id)}?como=${one.alias}"${!active && one === person ? ' aria-current="page"' : ""}>${esc(one.name)}</a>`).join("")}${button}</form>
+<span role="status" hidden data-warn data-draft-warning><span hidden data-unreadable>${esc(words.unreadable)}</span> <span hidden data-overflow>${esc(words.overflow)}</span> <span hidden data-error>${esc(words.error)}</span> <span hidden data-tell>${esc(words.tell)}</span></span></div>`;
 }
 
 function documentOf({ script, style }) {
