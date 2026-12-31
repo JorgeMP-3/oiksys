@@ -101,6 +101,11 @@
   .ok-work .ok-office .ok-cl-top .ok-logo { --s: 3.75rem; }
   .ok-work .ok-office .ok-cl-name { margin-top: 0.875rem; }
 }
+@media (max-width: 59.99rem) {
+  .ok-work:has(.ok-office) .ok-crown, .ok-work:has(.ok-office) .ok-crown::before { background: var(--ok-hero); }
+  .ok-work:has(.ok-office) .ok-crown > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: var(--ok-on-hero); }
+  .ok-work:has(.ok-office) .ok-brand-company { color: inherit; }
+}
 @media (max-width: 51.24rem) {
   .ok-work .ok-office .ok-cl-name { font-size: 2.75rem; }
   .ok-cl.ok-office { display: flex; flex-direction: column; align-items: stretch; }
