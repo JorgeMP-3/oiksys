@@ -280,6 +280,12 @@ test("a client comes with its project of Plane, and by it is known again whateve
   // One that is there without that project is not linked from a list: it is said.
   assert.match(await one.told(listed(`Taller Río;;${address(3)}\n`)), /Taller Río · no está enlazado con ese proyecto de Plane/);
   assert.deepEqual(await codes(listed(`Uno;;https://plane.example.test/demo/\nDos;;${address(4)}\nTres;;${project(4)}\n`)), [[2, "project"], [4, "project_twice"]]);
+  // Somebody links it by hand while whoever installs reads.
+  const read = listed(`Siete;;${address(7)}\n`), { mark } = await one.filling.check(read);
+  await one.registry.create(OWNER, { name: "Otro", plane_project_id: project(7) }, yes);
+  const kept = await one.all();
+  assert.equal((await one.filling.load(read, mark)).saved, false);
+  assert.deepEqual(await one.all(), kept);
   // Whoever gave a project to an agent did not give it a client.
   await one.db.run("INSERT INTO agent_subjects VALUES ('ag_aaaaaaaaaaaaaaaaaaaa', 'Informes', 'active')");
   await one.db.run("INSERT INTO agent_grants VALUES ('ag_aaaaaaaaaaaaaaaaaaaa', 'plane', 'leer', $1, $2, 1)", [JSON.stringify([project(5)]), OWNER]);

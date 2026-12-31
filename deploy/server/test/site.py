@@ -501,6 +501,14 @@ class Installation(unittest.TestCase):
         self.assertEqual(path.read_bytes().decode("utf-8-sig"), "Cliente;Contacto;Teléfono;Correo;Proyecto de Plane\r\n"
                          f" =HYPERLINK(1);;;;{place}{second}/issues/\r\n\"Óptica Sol; y más\";;;;{place}{first}/issues/\r\n")
         self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        answers[:], kept = [{"results": [{"id": first, "name": "Uno"}], "next_page_results": False}], path
+        path = self.state.parent / "no-hay/lista.csv"
+        with self.assertRaisesRegex(self.ops["OperatorError"], "Mira que la carpeta exista"):
+            written()
+        path = kept
+        del asked[:]
+        answers[:] = [{"results": [], "next_page_results": True}, {"results": [{"id": first, "name": "Uno"}], "next_page_results": False}]
+        self.assertEqual(plane_list.projects("https://plane.example.test/demo", key, SimpleNamespace(open=opening))[0][0], "Uno")
         self.assertEqual([order.full_url.split("cursor=")[1].split("&")[0] for order in asked], ["100:0:0", "100:1:0"])
         self.assertTrue(all(order.get_header("X-api-key") == key and key not in order.full_url for order in asked))
         # What is there may have been corrected by hand.

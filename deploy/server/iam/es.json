@@ -86,6 +86,7 @@
   "planeStrange": "Plane ha contestado algo que no se entiende, y no se ha escrito nada.",
   "planeNone": "Con esa clave no se ve ningún proyecto, y no se ha escrito nada.",
   "planeThere": "Ya hay un archivo en {name}, y no se escribe encima. Elige otro nombre.",
+  "planeFolder": "No se ha podido escribir {name}. Mira que la carpeta exista.",
   "planeWritten": "{count} en {name}, con los proyectos que ve quien hizo la clave.\nBorra las filas que no sean clientes, escribe a quién se llama en cada uno, si lo sabes, y cárgala: oiksys fill --clients {name}\nLa clave ya no hace falta: bórrala en Plane.",
   "planeColumns": ["Cliente", "Contacto", "Teléfono", "Correo", "Proyecto de Plane"],
   "fillNo": "No se ha hecho nada.",

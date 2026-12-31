@@ -871,6 +871,8 @@ def list_from_plane(address, path, lock):
         raise OperatorError(TEXT[str(error)]) from None
     except FileExistsError:
         raise OperatorError(TEXT["planeThere"].format(name=path)) from None
+    except OSError:
+        raise OperatorError(TEXT["planeFolder"].format(name=path)) from None
     print(TEXT["planeWritten"].format(count=f"{len(rows)} proyecto" + "s" * (len(rows) != 1), name=path))
 
 

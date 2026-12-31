@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import unicodedata
 from urllib import error as errors
 from urllib import request
 from urllib.parse import urlsplit
@@ -23,6 +24,11 @@ class Stay(request.HTTPRedirectHandler):
 
     def redirect_request(self, *_):
         return None
+
+
+def plain(name):
+    """For the order: «Óptica» goes among the names with O."""
+    return "".join(sign for sign in unicodedata.normalize("NFD", name.strip()) if not unicodedata.combining(sign)).casefold()
 
 
 def workspace(address):
@@ -60,7 +66,7 @@ def projects(address, key, opener=None):
         except (ValueError, KeyError, TypeError, AttributeError):
             raise Failed("planeStrange") from None
         if not more:
-            return sorted(((name, f"{origin}/{space}/projects/{one}/issues/") for one, name in rows.items()), key=lambda row: row[0].casefold())
+            return sorted(((name, f"{origin}/{space}/projects/{one}/issues/") for one, name in rows.items()), key=lambda row: plain(row[0]))
     raise Failed("planeStrange")
 
 
