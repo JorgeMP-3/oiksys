@@ -1,7 +1,7 @@
 // Which words a text is looked for by (search-words.js): the same for the box, the portal and the agent of a person.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fold, formsOf, has, mostOf, orderOf, wordsOf } from "../public/_frame/v1/search-words.js";
+import { fold, formsOf, has, mostOf, orderOf, shareOf, wordsOf } from "../public/_frame/v1/search-words.js";
 
 const finds = (query, text) => wordsOf(query).every((word) => has(fold(text), word));
 
@@ -28,6 +28,12 @@ test("first what is called as it was written, and last what only has the words i
   const order = orderOf("Los paquetes"), rank = (name, all) => order(fold(name), fold(`${name} ${all ?? ""}`));
   assert.deepEqual([rank("Los paquetes grandes"), rank("Paquetes"), rank("Envíos", "Tres paquetes"), rank("Un paquete"), rank("Envíos", "Un paquete")], [4, 3, 2, 1, 0]);
   assert.equal(orderOf(" ")("paquetes"), 0);
+});
+
+test("the second look: first what has more of the question, and with as much, what has it in its name", () => {
+  const share = shareOf("cuándo hay que entregar el cartel de reyes"), of = (name, rest = "") => share(fold(name), fold(`${name} ${rest}`));
+  const all = [["Entregar el cartel de Reyes"], ["Cartel de Reyes", "Aprobada"], ["Para Nora", "El cartel de Reyes, listo"], ["Carteles", "En rojo"], ["Colores", "En los carteles, fondo crema"], ["Nada", "de eso"]].map((one) => of(...one));
+  assert.deepEqual([all, new Set(all).size, all.at(-1)], [all.toSorted((a, b) => b - a), all.length, 0]);
 });
 
 test("the word that says most: the client that is named, never a day if there is something else, then the thing and not what is done with it, then the longest", () => {

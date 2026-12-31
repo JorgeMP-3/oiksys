@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { askedOf } from "../public/_frame/v1/search-asked.js";
 import { createWaiting, FRESH, KEPT } from "../public/_frame/v1/search-waiting.js";
-import { MOST, inPlace, noteOf, resultsOf, together, withoutPages } from "../public/_frame/v1/search-model.js";
+import { shareOf } from "../public/_frame/v1/search-words.js";
+import { MOST, byTurns, inPlace, noteOf, resultsOf, together, withoutPages } from "../public/_frame/v1/search-model.js";
 import ES from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
 
@@ -269,6 +270,27 @@ test("a slow application does not hold the others back, what it says of another 
   await settled();
   const { groups, partial, failed } = half.find("cartel", "m1");
   assert.deepEqual([titles({ groups }), partial, failed], [[["tasks", ["Cartel de otoño"]]], ["Campañas", "Citas"], []]);
+});
+
+test("the second look has one order for everything, and what comes later is ordered after it", () => {
+  const group = (id, ...titles) => ({ id, items: titles.map((title) => ({ title, context: "", url: "/" + title })) }), order = shareOf("cartel de reyes"), said = (turns) => turns.map(({ ids, items }) => [ids.join(), items.map(({ title }) => title).join()]);
+  const known = group("respuestas", "Colores del cartel", "Reyes: cartel"), pieces = group("app:pieces", "Cartel de Reyes", "Cartel");
+  const now = byTurns([known, pieces], [], order);
+  assert.deepEqual(said(now), [["respuestas,app:pieces", "Reyes: cartel,Cartel de Reyes,Colores del cartel,Cartel"]]);
+  // Citas answers later, with one that has every word: nothing moves, and of its own it goes first. Asked again, it is the same.
+  const all = [group("app:visits", "Cartel", "Ver el cartel de Reyes"), known, pieces], later = byTurns(all, now.map(({ ids }) => ids), order);
+  assert.deepEqual(said(later), [...said(now), ["app:visits", "Ver el cartel de Reyes,Cartel"]]);
+  assert.deepEqual(byTurns(all, later.map(({ ids }) => ids), order), later);
+  assert.deepEqual(byTurns([], [], order), []);
+});
+
+test("an application gives the second look its best, also when there are more than are shown", async () => {
+  const many = Array.from({ length: 8 }, (_, i) => ({ id: "n" + i, title: "Cartel " + i }));
+  const own = page({ "/api/tasks/v1/buscar?word=cartel": foundBy([...many, { id: "r", title: "Cartel de Reyes" }]), "/api/visits/v1/buscar?word=cartel": foundBy([]) }, looking);
+  own.find("cartel", "m1");
+  await settled();
+  const said = (...by) => titles(own.find("cartel", "m1", ...by))[0][1];
+  assert.deepEqual([said().includes("Cartel de Reyes"), said(shareOf("cuándo sale el cartel de reyes"))[0], said().length], [false, "Cartel de Reyes", MOST]);
 });
 
 test("the clients of a word go beside it, and when they do not fit it says that it was read by halves", () => {

@@ -38,6 +38,14 @@ export function orderOf(text) {
   return (name, all = name) => (!own ? 0 : name.includes(own) ? 4 : as(name) ? 3 : as(all) ? 2 : words.every((word) => has(name, word)) ? 1 : 0);
 }
 /**
+ * How much of a question something has, for the order of the second look: how many of its words that count and, with as many, how many in its name.
+ * @returns {(name: string, all: string) => number}  as in `orderOf`. `all` has the name too
+ */
+export function shareOf(text) {
+  const words = wordsOf(text), many = (said) => words.filter((word) => has(said, word)).length;
+  return (name, all) => many(all) * 100 + many(name);
+}
+/**
  * Of several words that count, the one that says most, as it was written: one of a name of `names`, then any that does not say when,
  * then what comes after an article, that is a thing and not what is done with it, and then the longest. Empty when there is only one, that has been looked for already.
  */

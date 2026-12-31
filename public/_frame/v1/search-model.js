@@ -2,7 +2,7 @@
 // (docs/contracts/oiksys-busqueda-v1.md is what the BFF answers; search.js is the box).
 import { clientPageOf } from "./client-id.js";
 import { clean } from "./typed.js";
-import { fold, formsOf, wordsOf, writtenOf } from "./search-words.js";
+import { fold, formsOf, seen, wordsOf, writtenOf } from "./search-words.js";
 
 export { fold };
 
@@ -44,7 +44,8 @@ const SAID = {
   clientes: (one, t) => ({ title: written(one.titulo), context: sentences(t.said.client, written(one.contexto)), look: { client: one.cliente ?? { nombre: written(one.titulo) } } }),
   contactos: (one, t) => { const client = written(one.cliente?.nombre), role = written(one.contexto);
     return { title: written(one.titulo), context: sentences(written(one.telefono), fill(role ? t.said.role : t.said.contact, { role, client })), look: { client: one.cliente } }; },
-  respuestas: (one, t) => ({ title: one.cliente ? sentences(written(one.asunto).replace(/\.$/, ""), written(one.contexto)) : written(one.titulo),
+  // Its name is only a part of what is read large.
+  respuestas: (one, t) => ({ ...(one.cliente ? { name: written(one.asunto) } : {}), title: one.cliente ? sentences(written(one.asunto).replace(/\.$/, ""), written(one.contexto)) : written(one.titulo),
     context: one.cliente ? fill(one.anterior === true ? t.said.confirmed : t.said.known, { client: written(one.cliente.nombre) }) : written(one.contexto), look: one.cliente ? { client: one.cliente } : { icon: "source" } }),
   herramientas: (one, t) => ({ title: written(one.titulo), context: t.said.tool, look: { icon: "tool" } }),
   personas: (one, t) => ({ title: written(one.titulo), context: one.fuera === true ? t.said.out : one.administra === true ? t.said.admin : written(one.contexto), look: { person: { name: written(one.titulo), photo: inside(one.foto) ? one.foto : null } } }),
@@ -56,11 +57,11 @@ const SAID = {
  * A client goes to its own page (`clients`: the address of Clients in pages.js) when its ID is an
  * OikSys client ID; any other result keeps the address the BFF gives.
  * @param {{ clients?: string }} o
- * @param {object} t  the `search` words of es.js
+ * @param {object} t  the `search` words of es.js; @param {(name: string, all: string) => number} [order]  of the second look: what goes first in each group
  * @returns {{ groups: { id: string, items: { title: string, url: string, context: string, look: object }[] }[], failed: string[],
  *   more: string[], total: number, down: boolean, mark?: string }}  down: no source answered; mark: what this person may do now, as the BFF writes it.
  */
-export function resultsOf(body, { clients } = {}, t) {
+export function resultsOf(body, { clients } = {}, t, order = null) {
   if (!Array.isArray(body?.fuentes)) throw new Error("search_answer");
   const groups = [], failed = [], more = [], sources = SOURCES.filter((id) => ALWAYS.includes(id) || body.fuentes.some((entry) => entry?.fuente === id));
   for (const id of sources) {
@@ -68,7 +69,7 @@ export function resultsOf(body, { clients } = {}, t) {
     if (section?.estado === "sin_permiso") continue;
     if (!section || !["ok", "parcial"].includes(section.estado) || !Array.isArray(section.resultados)) { failed.push(id); continue; }
     const items = section.resultados.filter((result) => written(result?.titulo)).map((result) => ({ ...SAID[id](result, t), url: (id === "clientes" && clientPageOf(result.id, clients)) || result.url })).filter(({ url }) => inside(url));
-    if (items.length) groups.push({ id, items: items.slice(0, MOST) });
+    if (items.length) groups.push({ id, items: (order ? inOrder(items, order) : items).slice(0, MOST) });
     if (section.estado === "parcial" || items.length > MOST) more.push(id);
   }
   return { groups, failed, more, total: count(groups), down: failed.length === sources.length, ...(typeof body.permisos === "string" ? { mark: body.permisos } : {}) };
@@ -95,6 +96,17 @@ export const isNothing = (found) => !found.total && ![found.pending, found.faile
 export const inHelp = (found, text, page, t) => (found.total || found.pending?.length ? null : { title: fill(t.inHelp, { text }), context: t.said.help, url: `${page}?buscar=${encodeURIComponent(text.slice(0, 80))}`, look: { icon: "help" } });
 /** The groups in the order they already have on screen (`placed`, their ids), and after them the ones that come later: nothing moves under whoever is about to press. */
 export const inPlace = (groups, placed) => [...placed.flatMap((id) => groups.filter((group) => group.id === id)), ...groups.filter((group) => !placed.includes(group.id))];
+
+/** Things of the list, the ones that `order` gives more first. It looks at what is read of each one. */
+const inOrder = (items, order) => items.map((item) => ({ item, by: order(seen(item.name ?? item.title), seen(item.title + " " + item.context)) })).sort((a, b) => b.by - a.by).map(({ item }) => item);
+/**
+ * The second look has one order for everything, whatever it is. What comes later is ordered after it, so that nothing moves under whoever is about to press.
+ * @param {string[][]} placed  the groups that are on screen, in the turns they came in: `ids` of the ones that this gave
+ */
+export function byTurns(groups, placed, order) {
+  const late = groups.map(({ id }) => id).filter((id) => !placed.flat().includes(id));
+  return [...placed, late].map((ids) => ({ id: ids.join(" "), ids, items: inOrder(groups.filter(({ id }) => ids.includes(id)).flatMap(({ items }) => items), order) })).filter(({ items }) => items.length);
+}
 
 /**
  * The line under the results, in the words of es.js (`search`). `quiet`: it only counts the results, which the

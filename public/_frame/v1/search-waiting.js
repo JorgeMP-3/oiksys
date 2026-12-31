@@ -106,10 +106,10 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
     look: row.shows?.picture ? { picture: row.shows.picture.small } : { icon: row.icon ?? "home" } });
 
   /** Looks through what waits for this person, and puts what it finds, and what it could not read, in `into`. */
-  function waiting(text, mark, { found, failed, partial, pending }) {
+  function waiting(text, mark, by, { found, failed, partial, pending }) {
     if (round?.mark !== mark || (!round.asked.size && now() - round.at >= KEPT)) begin(mark);
     const { asked } = round, answers = new Map([...round.answers].filter(([, { at }]) => now() - at < KEPT).map(([id, { rows }]) => [id, rows])), said = [...answers.values()].filter(Boolean), told = (field) => said.flatMap((rows) => rows[field] ?? []);
-    const lists = listsOf(said.flat(), { now: new Date(now()), timeZone: data.time_zone }), words = wordsOf(seen(text)), by = orderOf(seen(text));
+    const lists = listsOf(said.flat(), { now: new Date(now()), timeZone: data.time_zone }), words = wordsOf(seen(text));
     // A group is shown whole: the one of the portal waits for its last source, which are all quick.
     const waits = new Set([...asked].filter((id) => !answers.has(id)).map(groupOf));
     for (const view of ["mine", "coming", "past", "arrived"]) for (const row of flat(lists, view)) {
@@ -132,13 +132,14 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
      * The work of this person that has all the words of `text` that count.
      * @param {string} text
      * @param {string | null} mark  `permisos` of the answer to this same text
+     * @param {(name: string, all: string) => number} [by]  what goes first: `orderOf` or, for the second look, `shareOf` of the whole question
      * @returns {{ groups: { id: string, items: { title: string, url: string, context: string, look: object }[] }[], failed: string[], partial: string[], more: string[], pending: string[] }}
      *   By name: `failed`, where it could not look; `partial`, what was read by halves; `more`, what had more than MOST; `pending`, what has not answered yet.
      */
-    find(text, mark) {
+    find(text, mark, by = orderOf(seen(text))) {
       ask(text);
-      const found = new Map(), more = [], failed = [], partial = [], pending = [], by = orderOf(seen(text));
-      if (mark) waiting(text, mark, { found, failed, partial, pending });
+      const found = new Map(), more = [], failed = [], partial = [], pending = [];
+      if (mark) waiting(text, mark, by, { found, failed, partial, pending });
       else { round = null; failed.push(...groupNames(rest.sources)); }
       const today = localDay(new Date(now()), data.time_zone);
       for (const app of lookers) {

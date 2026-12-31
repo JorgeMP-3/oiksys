@@ -88,7 +88,9 @@ face or an icon), its name, and a line with what it is and of whom. A telephone 
 - **When nothing has all the words that count, the page looks once more, with the one that says most alone,** and says it before the results: «Nada con todas esas palabras. Con
   «vacaciones»:». It is the word that names a client of the person or, without one, what comes after an article, and then the longest; and a day or a month, only if there is nothing else. It is one search more for each text, and
   none while somebody has not answered, has failed or was read by halves, because then nobody knows that there is nothing. A 429 is not asked again, and Enter pressed before does not open
-  what comes. If there is nothing either, that word is what is offered to Ayuda. An agent does not have this second look: it tries again by itself.
+  what comes. If there is nothing either, that word is what is offered to Ayuda.
+  There, what has more of the words of the question goes first, whatever it is and whoever finds it, and with as many, what has more of them in its name: «cuándo sale el cartel de Reyes»
+  has «Cartel de Reyes» at the top. It looks at what is read of each one, its name and its line. For that it waits 0.6 seconds at most for the applications; what answers later goes after, in the same order. An agent does not have this second look: it tries again by itself.
 - A piece of an application, one with its picture, opens in large over the same page, and is answered there if it waits for this person.
   The document says where that comes from (`data-ok-piece`). Without it, or in another tab, its link opens it in its application.
 - Closing it empties it. Opening it again asks again.

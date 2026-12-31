@@ -416,6 +416,19 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     assert.deepEqual([page.said(), lead.textContent, page.note.textContent, page.went, page.list.hasAttribute("aria-busy")], [["Zapatos Sur | Cliente"], SAID, T.one, [], false]);
     page.input.fire("keydown", { key: "Enter" });
     assert.deepEqual(page.went, ["/anuncios/?cliente=a"]);
+    // What has more of the question goes first, whatever it is and also when there are more than are shown, and with as much, the one that has it in its name.
+    await ask(QUESTION);
+    await says([], []);
+    const plain = Array.from({ length: 7 }, (_, i) => client("c" + i, "Zapatos " + i)), body = answer(plain.concat(client("z", "Zapatos Zutano")), [tool("t", "Zapatos que gustan")]);
+    body.fuentes.push({ fuente: "respuestas", estado: "ok", resultados: [{ tipo: "respuesta", id: "r", titulo: "Sur · Colores", asunto: "Colores", contexto: "Los zapatos de Zutano, en rojo.", cliente: { id: "cl_sur", nombre: "Sur" }, url: "/next/clientes/?cliente=cl_sur" }] });
+    page.asked.at(-1).answer(200, body);
+    // Enter while it looks again does not open what comes either.
+    page.input.fire("keydown", { key: "Enter" });
+    await settled();
+    assert.deepEqual([page.said().slice(0, 4), page.said().length, lead.textContent, page.went.length], [["Zapatos Zutano | Cliente", "Zapatos que gustan | Herramienta del equipo", "Colores. Los zapatos de Zutano, en rojo. | Lo que sabemos de Sur", "Zapatos 0 | Cliente"], 8, SAID, 1]);
+    await ask(QUESTION);
+    await says([], []);
+    await says([client("a", "Zapatos Sur")], []);
     // Another key takes the line away, and what is there stays meanwhile.
     page.type(QUESTION + "s");
     assert.deepEqual([lead.textContent, page.options().length], ["", 1]);
