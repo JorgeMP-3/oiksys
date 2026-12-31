@@ -136,11 +136,13 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
   /** Whoever is opened from another page may be far down in the list: it goes to them once, and then it stays where whoever reads puts it. */
   let placed = null;
   function inSight(id) {
-    if (!id || id === placed) return;
+    // Among whom they are is part of it: what they wait for arrives after the list, and takes them to its beginning.
+    const one = id && admin.one(id), now = one && `${id} ${groupIn(one)}`;
+    if (!one || now === placed) return;
     requestAnimationFrame(() => {
       const row = document.querySelector(`.adp-all [data-key="${CSS.escape(id)}"]`), box = row?.closest(".adp-all");
       if (!row) return;
-      placed = id;
+      placed = now;
       const at = row.getBoundingClientRect(), within = box.getBoundingClientRect();
       if (box.scrollHeight > box.clientHeight) box.scrollTop += Math.min(0, at.top - within.top) || Math.max(0, at.bottom - within.bottom);
     });

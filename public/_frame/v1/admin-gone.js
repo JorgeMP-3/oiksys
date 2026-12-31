@@ -17,7 +17,7 @@ export function goneView({ admin, exits, name, firstOf, portrait, mark, oiksys, 
   /** Whose it is to take them out: with a face only when the program says which person it is, never by their name. */
   function whose(app, at) {
     const who = app.responsible_id && personOf(app.responsible_id), mine = who?.id === admin.me.id;
-    return html`<p class="adp-whose">${who ? portrait(who, "l") : nothing}<span>${mine ? G.yours : G.by(app.responsible || D.admin)}<small>${G.pending(day(at))}</small></span></p>`;
+    return html`<p class="adp-whose">${who ? portrait(who, "l") : nothing}<span>${mine ? G.yours : G.by(who ? firstOf(who) : app.responsible || D.admin)}<small>${G.pending(day(at))}</small></span></p>`;
   }
   function closedBy({ finished, checked, kind }) {
     // Plane says it by itself; what a person has seen or marked has their name.
@@ -63,7 +63,7 @@ export function goneView({ admin, exits, name, firstOf, portrait, mark, oiksys, 
 
   // ── Before pressing ──
   const line = (sign, label, more, who = nothing) => html`<li>${sign}<span><b>${label}</b>${more ? html`<small>${more}</small>` : nothing}</span>${who}</li>`;
-  const by = (app) => { const who = app.responsible_id && personOf(app.responsible_id); return html`<span class="adp-by">${who ? portrait(who, "l") : nothing}<small>${who?.id === admin.me.id ? G.yours : G.by(app.responsible || D.admin)}</small></span>`; };
+  const by = (app) => { const who = app.responsible_id && personOf(app.responsible_id); return html`<span class="adp-by">${who ? portrait(who, "l") : nothing}<small>${who?.id === admin.me.id ? G.yours : G.by(who ? firstOf(who) : app.responsible || D.admin)}</small></span>`; };
   function leaves(one) {
     const { form } = state(), first = firstOf(one), programs = d.data()?.programs, own = d.leavingOf(one), closed = (programs ?? []).filter((app) => !outside(app)), open = [...(programs ?? []).filter(outside), ...(own ?? [])];
     return html`<div class="adp-leaves" @keydown=${(event) => { if (event.key === "Escape" && !form.saving) { event.preventDefault(); settle(admin.closeForm()); } }}>

@@ -2,7 +2,7 @@
    What only the programs of «Aplicaciones» use is at the end. Only tokens; the measures are those of the drawing. */
 .is-admin[data-view="people"] { --adp-side: var(--ok-surface-2); --adp-card: var(--ok-surface-2); --adp-field: var(--ok-surface); --adp-right: 23.25rem; --adp-pad: 2.25rem; --ok-gutter: var(--adp-pad); --adp-now: var(--ok-accent); --adp-on-now: var(--ok-on-accent); --adp-edge: var(--ok-fg); font-size: 1.0625rem; line-height: 1.42; }
 [data-ok-mode="dark"] .is-admin[data-view="people"] { --adp-side: var(--ok-surface); --adp-field: var(--ok-bg); --adp-now: var(--ok-bg); --adp-on-now: var(--ok-fg); --adp-edge: var(--ok-accent); }
-@media (max-width: 85rem) { .is-admin[data-view="people"] { --adp-right: 21rem; } }
+@media (max-width: 85rem) { .is-admin[data-view="people"] { --adp-right: 21rem; --adp-pad: 1.75rem; } }
 @media (min-width: 105rem) { .is-admin[data-view="people"] { --adp-right: 28.75rem; } }
 @media (max-width: 59.99rem) { .is-admin[data-view="people"] { --adp-pad: 1.25rem; } }
 
@@ -124,6 +124,7 @@
 .adp-door.is-out > .adp-whose { margin-bottom: 0; }
 .adp-do.is-next { margin-top: 1.75rem; }
 @container adp-open (max-width: 47.5rem) { .ok-work .adp-door .ok-btn .ok-ic { display: none; } }
+@container adp-open (min-width: 36.01rem) and (max-width: 42.5rem) { .ok-work .adp-open .adp-door > h3 { font-size: 1.375rem; } }
 @container adp-open (max-width: 36rem) { .adp-doors { grid-template-columns: minmax(0, 1fr); } }
 .adp-shut { display: grid; gap: 0.625rem; }
 .adp-shut li { --adp-s: 2.75rem; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.875rem; }
@@ -151,6 +152,7 @@
 .adp-leaves li small { display: block; margin-top: 0.125rem; }
 .adp-by { --adp-s: 2.75rem; display: grid; justify-items: center; gap: 0.1875rem; max-width: 7.5rem; }
 .adp-by small { text-align: center; }
+@container adp-open (min-width: 52.01rem) and (max-width: 65rem) { .adp-by { max-width: 6rem; } }
 .adp-leaves .ok-note { margin-top: 1.25rem; background: none; font-size: 1rem; }
 @container adp-open (max-width: 52rem) {
   .adp-leaves { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -175,6 +177,7 @@
 @media (min-width: 105rem) { .adp-lack > .adp-do { display: flex; flex-wrap: nowrap; } .adp-lack > .adp-do > .ok-btn { width: auto; } }
 @container adp-open (max-width: 40rem) { .adp-lack { grid-template-columns: auto minmax(0, 1fr); } .adp-lack > .adp-do { grid-column: 1 / -1; } }
 .adp-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; }
+.adp-bar > h3 { flex: none; }
 .adp-bar > span { color: var(--ok-fg-2); font-size: 1rem; line-height: 1.3; text-align: right; }
 @container adp-open (max-width: 36rem) { .adp-bar { display: grid; } .adp-bar > span { text-align: left; } }
 .adp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.5rem; margin-top: 1.125rem; }
@@ -350,6 +353,7 @@
   .adp-names > summary { padding-block: 0.6875rem; }
 }
 @media (pointer: coarse) { .ok-work .adp-only button, .ok-work .adp-text { min-height: 2.75rem; } }
+.adp-all .adm-outside { padding: 1.25rem 1.25rem 1.25rem var(--adp-pad); }
 /* Among words, what is pressed is as tall as a finger without parting the lines. */
 @media (max-width: 44.99rem), (pointer: coarse) { .ok-work .adp-switches small > .adp-text { margin-block: -0.625rem; } .ok-work .adp-all .adm-outside > summary { min-height: 2.75rem; } }
 @media print {
