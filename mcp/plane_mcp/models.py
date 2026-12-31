@@ -101,6 +101,7 @@ class RenewalWindow(SQLModel, table=True):
     previous_hash: str
     access_hash: str
     rotated_at: int
+    recoverable: bool
     repeats: int = 0
 
 

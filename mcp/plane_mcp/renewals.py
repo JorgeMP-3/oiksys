@@ -43,14 +43,18 @@ def rotate(session, token, previous, peer):
     if not local(session, token, connection) or not peer or peer == 'unknown':
         return None
     window = session.get(RenewalWindow, connection.id)
-    if window and window.repeats:
+    shared = window is not None and window.repeats > 0
+    if shared:
         # The two holders of the same reply shared this access until one renewed it.
         old = session.get(OAuthToken, window.access_hash)
         if old and old.kind == 'access' and old.connection_id == connection.id:
             old.revoked = True
     access, refresh = values(previous, connection.id, peer)
+    # Two holders must never both follow successive rotations. A recovered pair
+    # has exactly one use, even months later or after the audit was swept.
     session.merge(RenewalWindow(connection_id=connection.id, previous_hash=token.token_hash,
-                                access_hash=tokens.digest(access), rotated_at=int(time.time()), repeats=0))
+                                access_hash=tokens.digest(access), rotated_at=int(time.time()),
+                                recoverable=not shared, repeats=0))
     return access, refresh
 
 
@@ -65,7 +69,7 @@ def repeat(session, token, previous, peer):
     age = now - window.rotated_at if latest else None
     attempt = window.repeats + 1 if latest else None
     pair = None
-    if (latest and 0 <= age < SECONDS and 1 <= attempt <= MAX_REPEATS and token.expires_at > now
+    if (latest and window.recoverable and 0 <= age < SECONDS and 1 <= attempt <= MAX_REPEATS and token.expires_at > now
             and connection.expires_at and connection.expires_at > now and peer and peer != 'unknown'):
         access, refresh = values(previous, connection.id, peer)
         # A short-lived access can already have expired. Return zero time left and

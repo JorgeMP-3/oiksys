@@ -151,8 +151,12 @@ resource and grant. First-party and remote clients keep strict reuse detection. 
 The original response and a late copy contain the **same pair**. Both work until the next rotation. The expiry
 times stay fixed and `expires_in` gives the remaining seconds. If the access alone has already expired, this
 is zero and the recovered renewal still works. No chain forks. If a pair was shared this way,
-renewing it also retires its access token. A previous generation can never recover a later one. Repeating outside
-the bound, from another address or after another rotation ends the connection as before. No recovery after a cut,
+renewing it also retires its access token. **Two consecutive rotations can never both be recovered.** After a
+recovery the shared renewal can be used once. Any repeat of that next rotation ends the connection immediately,
+even five seconds later, and even if the previous recovery was months ago. One clean rotation restores eligibility
+for a later lost answer. Two consecutive lost answers therefore require a new consent. A previous generation
+can never recover a later one. Repeating outside the bound, from another address or after another rotation
+ends the connection as before. No recovery after a cut,
 loss of access, expiry or change of generation. An unavailable portal still means 503.
 
 This is a deliberate exception to strict reuse detection in [RFC 9700 §4.14](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14).

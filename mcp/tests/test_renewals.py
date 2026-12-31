@@ -2,6 +2,7 @@
 import time
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
+from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
@@ -55,6 +56,44 @@ def test_two_processes_one_pair_in_either_order_until_one_renews(client, portal)
     assert sorted(event.result for event in audit(connection)) == ['ended', 'repeated']
 
 
+@pytest.mark.parametrize('interval,holders,late_first', [
+    (3600, 2, False), (3600, 2, True), (3600, 3, False), (31 * 86400, 2, True),
+])
+def test_a_recovered_pair_is_strictly_single_use_in_either_order(client, portal, monkeypatch, interval, holders, late_first):
+    connection, original = connected(verified=False)
+    now = int(time.time())
+    for module in (renewals, tokens, oauth_storage):
+        monkeypatch.setattr(module, 'time', SimpleNamespace(time=lambda: now))
+    first = pair(renew(client, original))
+    now += 5
+    for _ in range(holders - 1):
+        late = pair(renew(client, original))
+        assert late.refresh_token == first.refresh_token
+    now += interval
+    oauth_storage.sweep()  # the rule survives the 30-day audit retention period
+    winner, other = (late, first) if late_first else (first, late)
+    current = pair(renew(client, winner))
+    assert whoami(client, current).status_code == 200
+    assert whoami(client, other).status_code == 401
+    now += 5
+    assert renew(client, other).status_code == 400
+    assert whoami(client, current).status_code == 401
+    assert row(connection).ended_by == 'program'
+    assert [(e.seconds_after, e.attempt) for e in audit(connection) if e.result == 'ended'] == [(5, 1)]
+
+
+def test_isolated_lost_answers_still_recover_after_a_clean_rotation(client, portal):
+    connection, original = connected(verified=False)
+    for _ in range(3):
+        first = pair(renew(client, original))
+        recovered = pair(renew(client, original))
+        assert first.refresh_token == recovered.refresh_token
+        original = pair(renew(client, recovered))
+    assert whoami(client, original).status_code == 200
+    assert [event.result for event in audit(connection)] == ['repeated'] * 3
+    assert row(connection).revoked_at is None
+
+
 def test_only_two_repeats_and_the_first_expiry_never_moves(client, portal):
     connection, original = connected(verified=False)
     first = pair(renew(client, original))
@@ -94,7 +133,6 @@ def test_exact_minute_no_sliding_renewal_and_no_extra_access_time(client, portal
     with Session(_engine) as db:
         at = db.get(RenewalWindow, UUID(connection).hex).rotated_at
         expires = db.get(OAuthToken, tokens.digest(first.access_token)).expires_at
-    from types import SimpleNamespace
     monkeypatch.setattr(renewals, 'time', SimpleNamespace(time=lambda: at + 59))
     recovered = pair(renew(client, original))
     assert recovered.expires_in == expires - at - 59
