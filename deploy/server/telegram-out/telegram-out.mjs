@@ -187,7 +187,7 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
     if (chat?.type !== "private" || !Number.isSafeInteger(chat.id) || from?.id !== chat.id || from.is_bot !== false || !(now() - date * SECOND < CODE)) return;
     const code = codeIn(text), found = code && take(chat.id, code);
     if (found) {
-      const answer = await join(found, chat.id, named([from.first_name, from.last_name].filter((name) => typeof name === "string").join(" "), 100));
+      const answer = await join(found, one, chat.id, named([from.first_name, from.last_name].filter((name) => typeof name === "string").join(" "), 100));
       await say(one, chat.id, answer);
       return;
     }
@@ -208,7 +208,7 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
     return { who, ...one };
   }
   /** Links a Telegram with the person who asked for the code, and gives what the bot says. */
-  const join = ({ who, generation, until }, chat, name) => inTurn("join", async () => {
+  const join = ({ who, generation, until }, { id: bot_ }, chat, name) => inTurn("join", async () => {
     const said = await person(who).catch(() => null), mark = account(chat);
     if (!said?.may || said.generation !== generation) return t.bot.ask;
     const holder = keep.holder(mark);
@@ -219,9 +219,11 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
       return t.bot.taken;
     }
     return inTurn(who, async () => {
+      // Another bot was put meanwhile: they have not spoken to that one, and it cannot write to them.
+      const one = own(), key = one?.key;
+      if (one?.id !== bot_) return t.bot.ask;
       // Its name there is of whoever wrote it, and nobody sees our key in it.
-      const key = own()?.key;
-      keep.connect({ person: who, generation, account: mark, name: name && key && !says(key, bare(name)) && !says(key, name) ? name : null, keys: { chat } });
+      keep.connect({ person: who, generation, account: mark, name: name && !says(key, bare(name)) && !says(key, name) ? name : null, keys: { chat } });
       keep.note(who, "linked");
       return t.bot.linked(named(said.name, 100) ?? "una persona");
     });
@@ -331,6 +333,8 @@ export function telegramOut({ manifest, issuer, jwk, credential, outside, page, 
       const alone = await ask("getUpdates", { limit: 1, timeout: wait.in_use, allowed_updates: ["message"] }, within(wait.in_use * SECOND + wait.sign));
       if (alone?.refused === 409) no(409, "bot_in_use");
       if (!Array.isArray(alone?.result)) no(503, "outside_unavailable");
+      // It has taken a while outside: whoever left meanwhile puts nothing.
+      if (!(await person(by)).may) no(403, "forbidden");
       const before = keep.registration();
       // Nobody has spoken to another bot yet, so it cannot write to them.
       if (before && JSON.parse(before.client).id !== id) { codes.clear(); for (const one of keep.connections()) end(one, "another_bot", by); }

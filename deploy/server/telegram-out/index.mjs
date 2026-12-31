@@ -14,7 +14,9 @@ const keep = openKeep({ folder: "/keys", db: new DatabaseSync("/keep/accounts.db
 const answer = telegramOut({ manifest, issuer, jwk: JSON.parse(readFileSync("/run/identity.jwk", "utf8")), credential, outside, page, keep, idle: () => existsSync("/keep/.trial") });
 
 const round = () => { if (!existsSync("/keep/.trial")) answer.round().catch(() => {}); };
-setInterval(round, HOUR);
+setInterval(round, HOUR).unref();
+// Told to end, it leaves the question that it has open there. What is being sent goes on.
+process.on("SIGTERM", () => answer.stop());
 // Only in the network of the application, and not in the one to go out.
 const { address } = await lookup("way-out");
 createServer(answer).listen(8080, address);

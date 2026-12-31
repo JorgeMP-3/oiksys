@@ -59,7 +59,7 @@ After five wrong codes from one conversation, its codes are not looked at for 10
 
 **A link ends** when its person undoes it, loses `telegram · leer`, leaves the company, or has [all their agents ended](oiksys-way-out-v1.md#6-how-a-key-ends). That is asked each hour, and also before anything is sent to them. If the portal does not answer whole, nothing ends and nothing is sent. A link has the chat encrypted beside the key, so a copy brings none back.
 
-**Telegram says that it cannot write to them** (they blocked the bot, or closed that account): the link stays as `blocked`, nothing more is sent there, and «Mi perfil» says it. They unblock it and link again.
+**Telegram says that it cannot write to them,** with a 403 (they blocked the bot, or closed that account): the link stays as `blocked`, nothing more is sent there, and «Mi perfil» says it. They unblock it and link again. A 400 is of that one message, and the link goes on.
 
 ## 4. Where a person wants their notices
 
