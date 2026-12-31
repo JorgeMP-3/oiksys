@@ -1,13 +1,26 @@
 // The way out with the providers that have a page of their own (docs/contracts/oiksys-mail-v1.md, «With the page of the provider»): who leaves for it and for what, what is looked at when they
 // come back, how the company is registered there, and what the provider wants to ask its person before an agent reads. It is the same for any of them: what each one does is in its file (google.mjs).
 import { randomUUID } from "node:crypto";
-import { holds, lineOf } from "./letter.mjs";
+import { holds, lineOf, start } from "./letter.mjs";
 import { stampOf } from "./providers.mjs";
 import { signIns } from "./sign-in.mjs";
 
-const PRINTED = /^[\x21-\x7e]{1,512}$/, LINES = 12, MONTH = 30 * 86400_000;
-/** What a provider wrote, to be read by its person: lines of text and nothing else. */
-export const wordsOf = (text) => String(text).split(/\r?\n/).map((one) => lineOf(one, 300)).filter(Boolean).slice(0, LINES).join("\n");
+const PRINTED = /^[\x21-\x7e]{1,512}$/, MONTH = 30 * 86400_000;
+/**
+ * What a provider asks, as its person reads it: its words, in lines of text and nothing else. They read all of it. If something does not fit, `cut` says so, and the answers that last (`lasts`) are not
+ * there: nobody says yes for ever to what they have not read whole. The most of each part is what the portal takes (`questionOf`, src/mail-reply.mjs).
+ */
+export function readable({ title, text, choices }) {
+  let cut = false;
+  const whole = (value, most, between) => {
+    const all = String(value ?? "").split(/\r?\n/).map((one) => lineOf(one, Infinity)).filter(Boolean).join(between);
+    if (all.length <= most) return all;
+    cut = true;
+    return start(all, most - 1) + "…";
+  };
+  const said = { title: whole(title, 300, " "), text: whole(text, 6000, "\n") }, answers = choices.map(({ id, label, denies = false, lasts = false }) => ({ id, label: whole(label, 200, " "), denies, lasts }));
+  return { ...said, choices: answers.filter(({ lasts }) => !cut || !lasts).map(({ lasts, ...one }) => one), ...(cut ? { cut } : {}) };
+}
 /** Whether a connection is of this account, `{ provider, address, signed }`. A provider knows an account by something that stays (`signed`), and its address can change. Without it, it is known by the address. */
 export const isSame = (one, { provider, address, signed }) => one.provider === provider && (one.signed && signed ? one.signed === signed : one.address === address);
 /** What is done with an account there goes one after another: nobody ends what somebody is keeping at that moment. Whoever has this turn does not wait for the one of a mailbox. */
@@ -146,10 +159,10 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
       if (!said) { asking.delete(one.id); return { question: null }; }
       // As in a letter: what opens something is not given to anybody.
       if ([said.title, said.text, ...said.choices.map(({ label }) => label)].some((text) => typeof text === "string" && has(text))) no(503, "outside_unavailable");
-      const id = randomUUID();
+      const id = randomUUID(), { choices, ...read } = readable(said);
       asking.add(one.id);
-      asked.set(one.id, { id, again: said.again, choices: said.choices.map((each) => each.id) });
-      return { question: { id, title: wordsOf(said.title), text: wordsOf(said.text), choices: said.choices.map((each) => ({ id: each.id, label: wordsOf(each.label) })) } };
+      asked.set(one.id, { id, again: said.again, choices: choices.map((each) => each.id) });
+      return { question: { id, ...read, choices: choices.map(({ id: which, label }) => ({ id: which, label })) } };
     },
   };
 }

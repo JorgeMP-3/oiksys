@@ -22,12 +22,12 @@ function refused({ content, _meta }) {
   if (/\bnot found\b/i.test(text)) no("gone");
   no("unreachable");
 }
-/** What Google asks: its words, the answers that it takes, and what has to go back with one. */
+/** What Google asks: its words, whole, the answers that it takes, which of them `lasts` for the next times, and what has to go back with one. */
 function questionOf({ inputRequests, requestState }) {
   const { message, requestedSchema } = inputRequests?.[FIELD]?.params ?? {}, { title, enum: ids, enumNames: names } = requestedSchema?.properties?.[FIELD] ?? {};
-  const choices = (Array.isArray(ids) ? ids : []).map((id, n) => ({ id, label: lineOf(names?.[n], 200) ?? id })).filter(({ id }) => CHOICES.includes(id));
+  const choices = (Array.isArray(ids) ? ids : []).map((id, n) => ({ id, label: lineOf(names?.[n], Infinity) ?? id, lasts: id.endsWith("_ALWAYS") })).filter(({ id }) => CHOICES.includes(id));
   if (typeof requestState !== "string" || !choices.length) no("unreachable");
-  return { text: typeof message === "string" ? message : "", title: lineOf(title, 300) ?? "", choices, state: requestState };
+  return { text: typeof message === "string" ? message : "", title: lineOf(title, Infinity) ?? "", choices, state: requestState };
 }
 
 /**

@@ -27,6 +27,8 @@ function passFor(person, at, more) {
   const text = [{ alg: "RS256", kid: "test", typ: "oiksys.identity.v1+jwt" }, claims].map((value) => Buffer.from(JSON.stringify(value)).toString("base64url")).join(".");
   return text + "." + sign("RSA-SHA256", Buffer.from(text), privateKey).toString("base64url");
 }
+/** Many lines, and one longer than any window. */
+const LONG = "\n" + Array.from({ length: 40 }, (_, n) => `Condición ${n + 1} de lo que se permite.`).join("\n") + "\n" + "Y todo esto en una sola línea. ".repeat(30);
 /** The company, with the provider of Google on and registered, unless `bare`. `go`: leaves for the page and gives what the browser brings back. */
 async function installed(t, { bare = false } = {}) {
   const there = await inventedGoogle(), mail = await inventedMail(), out = await submission(mail);
@@ -389,6 +391,17 @@ test("what Google wants to ask is asked to its person in the page, and the agent
   there.saved.clear();
   there.policy.read = "each";
   assert.deepEqual((await world.key(q, owner)).body.question.choices, [], "the company wants one for each letter");
+  // A long one is read whole. One that does not fit says so, and here every answer would be for ever: there is none, also by direct request.
+  there.saved.clear();
+  there.policy.read = "ask";
+  there.adds = LONG;
+  const long = (await world.key(q, owner)).body.question;
+  assert.deepEqual([long.text.endsWith(LONG.trim()), "cut" in long, long.choices.length], [true, false, 1]);
+  there.adds = "\n" + "Más de lo que cabe. ".repeat(400);
+  const cut = (await world.key(q, owner)).body.question;
+  assert.deepEqual([cut.text.length, cut.text.at(-1), cut.cut, cut.choices], [6000, "…", true, []]);
+  assert.deepEqual([code(await answer({ question: cut.id, choice: "ALLOW_TOOL_ALWAYS" })), there.saved.size], [[409, "question_over"], 0]);
+  there.adds = "";
   assert.deepEqual(code(await world.key(q, luis)), [409, "not_connected"]);
 });
 

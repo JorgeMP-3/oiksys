@@ -5,6 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { PLACES, google, queryOf } from "../deploy/server/mail-out/google.mjs";
+import { readable } from "../deploy/server/mail-out/own-page.mjs";
 import { signIns } from "../deploy/server/mail-out/sign-in.mjs";
 import { inventedGoogle, REGISTRATION } from "../test-support/invented-google.mjs";
 import { ORDERS } from "../test-support/invented-mailbox.mjs";
@@ -237,6 +238,18 @@ test("a Google that asks its person before an agent reads: the agent does not wa
   there.policy.read = "block";
   await failsWith(ask(), "not_allowed");
   await failsWith(one.letters(key, { who: "Luis" }), "not_allowed");
+});
+
+test("a question is given whole, and one that has to be cut says so and gives no answer that lasts", () => {
+  const choices = [{ id: "ALLOW_ONCE", label: "Once" }, { id: "ALLOW_TOOL_ALWAYS", label: "Always", lasts: true }, { id: "DENY_ONCE", label: "No", denies: true }], ids = (one) => one.choices.map(({ id }) => id);
+  const lines = Array.from({ length: 300 }, (_, n) => "Line " + n).join("\n"), all = readable({ title: "T".repeat(300), text: lines + "\n" + "x".repeat(6000 - lines.length - 1), choices });
+  assert.deepEqual([all.text.split("\n").length, all.text.length, all.title.length, "cut" in all, ids(all)], [301, 6000, 300, false, ["ALLOW_ONCE", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"]]);
+  assert.deepEqual(all.choices[1], { id: "ALLOW_TOOL_ALWAYS", label: "Always", denies: false });
+  // Whatever part does not fit: its text, its title, or what one of the answers says.
+  for (const more of [{ text: "x".repeat(6001) }, { title: "T".repeat(301) }, { choices: [choices[0], { ...choices[1], label: "A".repeat(201) }, choices[2]] }]) {
+    const one = readable({ title: "", text: "", choices, ...more });
+    assert.deepEqual([one.cut, ids(one)], [true, ["ALLOW_ONCE", "DENY_ONCE"]], Object.keys(more)[0]);
+  }
 });
 
 test("an approved reply goes out once, and with a question of Google nothing goes out until it is answered", async (t) => {

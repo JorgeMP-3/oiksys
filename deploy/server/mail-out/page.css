@@ -32,6 +32,8 @@
 .mail-registration summary { min-height: 2.75rem; align-content: center; cursor: pointer; }
 .mail-back { display: block; width: fit-content; max-width: 100%; margin-top: var(--ok-sp-2); padding: var(--ok-sp-2) var(--ok-sp-3); background: var(--ok-surface-2); font-family: var(--ok-font-num); overflow-wrap: anywhere; user-select: all; }
 .mail :is(.mail-two, .mail-box) .mail-asks { margin: var(--ok-sp-5) 0; padding: var(--ok-sp-5); }
+/* The answers are always in sight, however long the question is. On a phone, over the bar of the frame. */
+.mail .is-question > .mail-do { position: sticky; z-index: 3; bottom: var(--ok-bar-h, 0px); margin: 0 calc(-1 * var(--ok-sp-5)) calc(-1 * var(--ok-sp-5)); padding: var(--ok-sp-3) var(--ok-sp-5) var(--ok-sp-5); background: var(--ok-surface-2); }
 .mail-state { margin: 0 0 var(--ok-sp-2); font-size: var(--ok-t-lead); }
 .mail-ask { margin: var(--ok-sp-5) 0; padding: var(--ok-sp-5); background: var(--ok-surface-2); font-size: var(--ok-t-lead); }
 .mail-ask b { display: block; }
