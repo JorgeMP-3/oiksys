@@ -97,8 +97,15 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await own.getByRole("button", { name: "Enviar" }).click();
       await own.locator(".ok-said").getByText("En el móvil").waitFor();
       await own.getByRole("button", { name: "Añadir algo" }).waitFor();
-      const under = await own.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); const done = document.querySelector(".ok-done").getBoundingClientRect(), send = document.querySelector(".ok-answer-actions button").getBoundingClientRect(); return { covered: send.bottom > done.top && send.top < done.bottom && send.right > done.left, below: innerHeight - done.bottom }; });
-      if (!wide) assert.deepEqual(under, { covered: false, below: 0 }, "what has just been done covers nothing that cannot be brought out");
+      if (!wide) {
+        const { send, top, bottom, bar } = await own.evaluate(() => {
+          scrollTo(0, document.documentElement.scrollHeight);
+          const box = (selector) => document.querySelector(selector).getBoundingClientRect(), { top, bottom } = box(".ok-done");
+          return { send: box(".ok-answer-actions button").bottom, top, bottom, bar: box(".ok-bar").top };
+        });
+        assert.ok(send <= top, "the last action can be brought above the confirmation");
+        assert.equal(bottom, bar, "the confirmation is just above the phone bar");
+      }
       if (wide) assert.equal(await own.getByRole("button", { name: "Más acciones" }).count(), 0, "somebody has answered: they cannot delete it any more");
     }));
   });
