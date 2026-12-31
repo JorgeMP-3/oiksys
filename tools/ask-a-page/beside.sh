@@ -2,7 +2,7 @@
 # A change of the place itself, tried beside the one in use, which stays open as it is until the new one has passed.
 #
 #     tools/ask-a-page/beside.sh make    a new container with the kit of this worktree and a copy of the folder, of the pages and of what
-#                                        people wrote in them, at port 8476. After it, make.sh and try.sh are for this one
+#                                        people wrote in them, at port 8476. After it, try.sh is for this one
 #     tools/ask-a-page/beside.sh move    brings again what the one in use has, and puts the new one at its address
 #     tools/ask-a-page/beside.sh back    the one before, as it was. What was made or written after the move stays in the new one
 set -euo pipefail
@@ -22,18 +22,20 @@ bring() {
     import { request } from "node:http"; import { SOCKET, pagesShown } from "/srv/app/paths.mjs";
     for (const name of pagesShown()) await new Promise((ok, no) => request({ socketPath: SOCKET, path: "/copy", method: "POST" }, (r) => { let t = ""; r.on("data", (d) => { t += d; }).on("end", () => (JSON.parse(t).error ? no(new Error(t)) : ok())); }).end(JSON.stringify({ name, to: "/srv/place/moving/" + name })));'
   [ ! -e "$to/pages" ] || { local copy; copy="$to/before/$(date +%Y-%m-%d-%H%M%S)"; mkdir "$copy"; mv "$to/pages" "$to/data" "$copy/"; }
-  cp -a "$from/pages" "$to/pages"; mv "$from/moving" "$to/data"; cp -an "$from/vendor/." "$to/vendor/"
+  cp -a "$from/pages" "$to/pages"; mv "$from/moving" "$to/data"; cp -a --update=none "$from/vendor/." "$to/vendor/"
   # The versions that were made before the pages had a frame asked for their packages out of their folder.
   for page in "$to"/pages/*/; do find "$page" -path '*/dist/assets/*.js' -exec sed -i "s#/_place/vendor/#/m/$(basename "$page")/_vendor/#g" {} +; done
 }
 
 case "${1:-}" in
   make)
-    old=$(boxes | tail -1); next=$folder-next
-    [ ! -e "$next" ] || { echo "$next is already there: make.sh brings it up to date"; exit 1; }
-    cp -a "$folder" "$next"; mkdir "$next-place"; bring "$old" "$next-place"
-    cp "$here/guide/agent.md" "$next/CLAUDE.md"; cp "$here/guide/page-guide.md" "$next/"
-    ASK_NEW=1 ASK_FOLDER=$next ASK_PORT=$beside ASK_INNER=1$beside "$here/make.sh" ;;
+    # Again, it brings the kit of the one beside up to date, also if it was cut half way.
+    next=$folder-next; [ "$(boxes | wc -l)" -gt 1 ] || export ASK_NEW=1
+    if [ ! -e "$next-place/pages" ]; then
+      rm -rf "$next" "$next-place"; cp -a "$folder" "$next"; mkdir "$next-place"; bring "$(boxes | head -1)" "$next-place"
+      cp "$here/guide/agent.md" "$next/CLAUDE.md"; cp "$here/guide/page-guide.md" "$next/"
+    fi
+    ASK_FOLDER=$next ASK_PORT=$beside ASK_INNER=1$beside "$here/make.sh" ;;
   move)
     old=$(boxes | tail -2 | head -1); new=$(boxes | tail -1)
     [ "$old" != "$new" ] || { echo "there is only one: beside.sh make"; exit 1; }

@@ -13,13 +13,14 @@ const NAME = `ensayo-marco-${process.pid}`, folder = path.join(WORK, NAME), here
 const APP = `import { useState } from "react";
 import { useCapability } from "@oiksys/client";
 import { Button, Input, Label } from "@oiksys/ui";
+import es from "./es";
 import { useRecords } from "./records";
 
 export function App() {
   const me = useCapability("bff.my-name", {}), team = useCapability("bff.my-team", {});
   const { records, add } = useRecords<{ text: string }>();
   const [text, setText] = useState(""), [copied, setCopied] = useState(false);
-  if (me.status !== "ready" || team.status !== "ready" || !records) return <p>…</p>;
+  if (me.status !== "ready" || team.status !== "ready" || !records) return <p>{es.title}</p>;
   return (
     <main>
       <h1>Hola, {me.data.name}</h1>
@@ -59,17 +60,17 @@ try {
   browser = await chromium.launch({ args: [`--host-resolver-rules=MAP ${new URL(ADDRESS).hostname} ${process.env.PLACE_WAY ?? "127.0.0.2"}`] });
   const context = await browser.newContext({ locale: "es-ES", viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read"] });
   const open = async (who) => { const page = await context.newPage(); page.setDefaultTimeout(9000); await page.goto(`${ADDRESS}/m/${NAME}/?persona=${who}`); return inside(page); };
-  const luis = await open("luis"), nora = await open("nora");
+  const luis = await open("luis"), other = await open("nora");
   await luis.getByRole("heading", { name: "Hola, Luis Pardo" }).waitFor();
-  await nora.getByRole("heading", { name: "Hola, Nora Vidal" }).waitFor();
+  await other.getByRole("heading", { name: "Hola, Nora Vidal" }).waitFor();
   assert.doesNotMatch(await luis.getByText("Equipo: ").innerText(), /invent|Ana|Bruno/);
   await luis.around.bringToFront();
   await luis.getByLabel("Apunte").fill("De Luis");
   await luis.getByLabel("Apunte").press("Enter");
   await luis.getByText("De Luis").waitFor();
   assert.equal(await luis.getByText("De prueba").count(), 0, "what the steps wrote was in a copy");
-  await nora.around.bringToFront();
-  await nora.getByText("De Luis").waitFor();
+  await other.around.bringToFront();
+  await other.getByText("De Luis").waitFor();
   console.log("✔ each tab knows who is looking, and a form saves with Enter for everybody");
 
   await luis.around.bringToFront();

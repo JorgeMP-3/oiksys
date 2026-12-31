@@ -21,7 +21,7 @@ export default {
   },
   trouble: { title: "Un momento", text: "La página vuelve sola en unos segundos." },
 
-  // ./devkit crear
+  // `./devkit crear`
   createUsage: 'Uso: ./devkit crear <nombre> [--titulo "…"] [--completo --alcance persona|herramienta|cliente]',
   created: (name, full) => `Hecha y lista para trabajar: herramientas/${name} (con sus paquetes).
 Rellena en oiksys-modulo.json para qué sirve (descripcion) y quién la pide (dueno). Para enseñarla: ./show ${name}${full ? "\nsteps.mjs dice cómo se usa, paso a paso: cámbialo con la página. ./show lo hace en una copia antes de enseñarla." : ""}`,
