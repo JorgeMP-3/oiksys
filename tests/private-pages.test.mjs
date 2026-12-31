@@ -15,7 +15,7 @@ test("only the connected author can build and see a read-only private draft", as
   const { default: T } = await import("../src/es.mjs");
   const f = await agencyWithAgents(together, start, { pageDrafts: true });
   const line = T.privatePages.purpose;
-  const agent = await f.connect("nora", []), admin = await f.connect("marta", [line]);
+  const agent = await f.connect("nora", [], { draft_clients: true }), admin = await f.connect("marta", [line]);
   const ask = (agent, action, input = {}) => f.wire.ask(agent, "app-reads/v1/pages", { action, input });
   const write = async input => f.ok(await ask(agent, "write", input));
   const read = async id => f.ok(await ask(agent, "read", { id }));
@@ -83,8 +83,8 @@ test("only the connected author can build and see a read-only private draft", as
   assert.deepEqual(await snapshot(), untouched, "an older frame report must not reach the agent");
   const visit = async (dest, method = "GET", url = first.url) => {
     const response = await fetch(f.address + new URL(url).pathname, { method, headers: { cookie, "sec-fetch-dest": dest } });
-    await response.arrayBuffer();
     assert.equal(response.status, 200);
+    assert.ok(!(await response.text()).includes("data-with-clients"), "the personal switch is off by default");
   };
   await visit("document", "HEAD");
   await visit("iframe");
@@ -159,6 +159,10 @@ test("only the connected author can build and see a read-only private draft", as
   build = async () => ({ state: "busy" });
   for (let i = 0; i < 6; i++) assert.equal((await write(source)).state, "busy");
   assert.equal((await ask(agent, "write", source)).status, 400);
+  const own = "/api/bff/v1/private-pages", [one] = f.ok(await f.api.nora(own)).pages;
+  assert.equal((await f.api.nora(own + "/" + one.id + "/" + one.revision, "DELETE")).status, 200);
+  assert.equal((await write(source)).state, "busy");
+  assert.equal(f.ok(await f.api.nora(own)).pages.length, 6);
   await f.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [agent.person_id]);
   assert.deepEqual(await f.db.query("SELECT id FROM oiksys_private_pages"), []);
   assert.equal((await ask(agent, "list")).status, 404);
@@ -189,4 +193,11 @@ test("the upgrade forgets old box reports and preserves compiler errors, also af
   assert.deepEqual(await migrate(db, dir), []);
   assert.deepEqual(await rows(), [{ state: "invalid", diagnostic: "Line 3" }, { state: "ready", diagnostic: null }]);
   assert.deepEqual(await db.query("SELECT first_opened FROM oiksys_private_pages WHERE state='ready'"), [{ first_opened: null }]);
+  await copy(history.find(one => one.version === 73));
+  await assert.rejects(db.tx(async tx => { await migrate(tx, dir); throw new Error("interrupted"); }), /interrupted/);
+  assert.deepEqual(await migrate(db, dir), [73]);
+  assert.deepEqual(await migrate(db, dir), []);
+  assert.deepEqual(await db.query("SELECT writer_grant, source_grant FROM oiksys_private_pages WHERE state='ready'"),
+    [{ writer_grant: null, source_grant: null }]);
+  assert.deepEqual(await rows(), [{ state: "invalid", diagnostic: "Line 3" }, { state: "ready", diagnostic: null }]);
 });
