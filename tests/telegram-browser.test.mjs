@@ -14,7 +14,7 @@ const seen = (use) => async (tools) => { try { await use(tools); } catch (error)
 
 for (const { name, launch, context, wide } of browsers().filter((one) => one.name.startsWith("chromium"))) {
   test("the bot is put, a Telegram is linked and a message is sent on " + name, { skip: !launch, timeout: 160_000 }, async (t) => {
-    const company = await start({ hold: 1500 }), { address, phone, owner, member, permit, link, prepare, agentOf } = company, browser = await launch();
+    const company = await start({ hold: 1500 }), { address, db, phone, owner, member, permit, link, prepare, agentOf } = company, browser = await launch();
     t.after(company.close);
     t.after(() => browser.close());
     await permit(...[owner, member].flatMap(({ id }) => [["telegram", "leer"], ["telegram", "escribir"], ["mcp", "editar"]].map(([app, action]) => [id, app, action])));
@@ -79,13 +79,17 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       phone.write(2, "/start " + first.replace("-", ""), "Mateo");
       await row.getByText("Mateo", { exact: true }).waitFor();
       await chosen("Telegram");
-      assert.deepEqual((await api(NOTICES)).body, { enabled: true, way: "telegram", telegram: "on" });
+      assert.deepEqual((await api(NOTICES)).body, { enabled: true, way: "telegram", telegram: "on", mail: false });
       await shoot(page, "profile-linked");
       await page.reload();
       await row.getByText("Mateo", { exact: true }).waitFor();
       await chosen("Telegram");
-      // Undone, the choice stays and it says where they arrive meanwhile.
+      // Undone, the choice stays and it says where they arrive meanwhile: nowhere without an address of theirs, and by mail with one.
       await press("Desenlazar");
+      await row.getByText("Ahora no te llega ningún aviso.").waitFor();
+      await shoot(page, "profile-nowhere");
+      await db.run("UPDATE oiksys_identities SET email='mateo@alameda.example',email_verified_at=1 WHERE user_id=$1", [member.id]);
+      await page.reload();
       await row.getByText("Mientras, tus avisos llegan por correo.").waitFor();
       // A Telegram that is of somebody else.
       await link(owner, 1, "Lucía");
@@ -116,7 +120,10 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       assert.equal(await field.inputValue(), "El cartel está listo");
       await shoot(page, "message");
       await field.fill("El cartel está listo. Pasa a verlo");
-      await button("Enviar mensaje").press("Enter");
+      // Straight from the text no key sends it: whoever goes on typing says yes to nothing. With Tab the button is the next thing.
+      await field.press("Tab");
+      assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), "Enviar mensaje");
+      await page.keyboard.press("Enter");
       await button("Deshacer").press("Enter");
       assert.equal(await field.inputValue(), "El cartel está listo. Pasa a verlo");
       assert.equal(phone.to(2).length, before, "taken back, nothing has left");
