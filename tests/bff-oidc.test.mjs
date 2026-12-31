@@ -2463,7 +2463,7 @@ test("the company changes for everybody on the next page, also before signing in
   const saved = await put();
   assert.equal(saved.status, 200);
   assert.equal((await saved.json()).company.name, "Estudio Añil");
-  assert.match(await entry(), /instalación de Estudio Añil/);
+  assert.match(await entry(), /Entra en Estudio Añil/);
   assert.match(await (await f.request("/next/clientes/", { headers })).text(), /<title>Obras · OikSys<\/title>[^]*Estudio Añil/);
   assert.equal((await f.request("/auth/session", { headers })).status, 200);
   assert.equal((await (await f.request("/healthz")).json()).company, 2);

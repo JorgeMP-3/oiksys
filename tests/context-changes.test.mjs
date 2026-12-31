@@ -113,7 +113,7 @@ test("the agent of a person is told nothing: what it reads is the same, and the 
   const f = await office(t), id = randomUUID();
   await f.write(AUTHOR, id, 0, OLD); await f.write(EDITOR, id, 1, NEW);
   const { body } = await f.agent(AUTHOR, f.place);
-  assert.deepEqual([Object.keys(body), Object.keys(body.texts[0])], [["schema_version", "client", "card", "texts"], ["id", "version", "title", "text", "written_by", "written_at", "confirmed", "holds_today", "last_confirmed"]]);
+  assert.deepEqual([Object.keys(body), Object.keys(body.texts[0])], [["schema_version", "client", "card", "texts", "seen_by"], ["id", "version", "title", "text", "written_by", "written_at", "confirmed", "holds_today", "last_confirmed"]]);
   assert.deepEqual((await f.agent(AUTHOR, null)).body, { schema_version: SCHEMA, clients: [{ id: f.place, name: "La oficina", texts: 1 }] });
   for (const method of ["GET", "POST"]) assert.equal((await f.agent(AUTHOR, null, { path: CHANGES, method })).status, 401);
 });

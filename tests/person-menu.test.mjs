@@ -57,13 +57,14 @@ test("on a phone applications light Aplicaciones and the pages under the face ma
 
 test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {
   const sources = (more, sees = () => true) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), workspace: "demo", events: true, tools: [], ...more }).data;
-  assert.deepEqual(sources({ connected: true }).sources, ["tasks", "reception", "requests", "proposed", "left", "context", "unconfirmed", "signals", "notifications", "agents", "clients"]);
+  assert.deepEqual(sources({ connected: true, leftWaiting: true }).sources, ["tasks", "reception", "requests", "proposed", "left", "context", "unconfirmed", "signals", "notifications", "agents", "clients"]);
+  assert.ok(!sources({ connected: true }).sources.includes("left"), "without the agent service there is no left-waiting read");
   const ADMIN = { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, lists = (more) => sources(more).catalogue[0].items.some((item) => item.href === "/next/herramientas/");
   assert.deepEqual([lists({ handedIn: true, user: ADMIN }), lists({ handedIn: true }), lists({ user: ADMIN })], [true, false, false], "only whoever administers, and only in a company with a collector");
   assert.equal(sources({ connected: true, handedIn: true }).sources[1], "handed", "only in a company with a collector, and before what is long");
-  const without = sources({ connected: false });
+  const without = sources({ connected: false, leftWaiting: true });
   assert.deepEqual([without.sources, without.notes], [["reception", "requests", "proposed", "left", "context", "unconfirmed", "agents", "clients"], ["connect_plane"]]);
-  assert.deepEqual(sources({ connected: true }, id => id !== "home").sources, ["signals"], "whoever does not have Inicio has none of its lists");
+  assert.deepEqual(sources({ connected: true, leftWaiting: true }, id => id !== "home").sources, ["signals"], "whoever does not have Inicio has none of its lists");
 });
 
 test("Plane, the mail and the passwords are in Menú completo for everybody of the team, also before connecting an account", () => {

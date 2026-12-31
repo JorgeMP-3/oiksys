@@ -68,6 +68,11 @@
   .adm-roles .adm-settings .adm-row .ok-row-main { grid-template-columns: minmax(12rem, 1fr) minmax(0, 2.5fr); }
   .adm-roles .adm-settings .adm-row .ok-row-main > .ok-client-next { grid-column: 2; text-align: left; }
 }
+.adm-roles .adm-settings .adm-row .ok-row-main { padding-block: 1rem; }
+.adm-roles .adm-settings .ok-row-main > :is(b, .ok-client-next) { font-size: 1rem; white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 137.5rem) {
+  .adm-roles .adm-settings .ok-row-main > :is(b, .ok-client-next) { font-size: 1.25rem; }
+}
 
 /* One role. Its navigation is the same width as the left column on the other tabs. */
 .adm-role-card .adm-history .ok-row-main { position: relative; display: block; }

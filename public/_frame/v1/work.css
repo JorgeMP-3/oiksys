@@ -502,6 +502,36 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-panel-text, .ok-said-text { font-size: var(--ok-t-body); line-height: 1.55; }
   .ok-wait > span { height: 3.5rem; }
 }
+
+/* The same two tabs on every second page. The work bar keeps its own title for screen readers. */
+.ok-panel[data-tabs] { gap: 1.25rem; grid-template-columns: minmax(0, 1fr); --ok-t-small: 0.9375rem; }
+.ok-panel-tabs { --tab: 0.875rem; display: flex; align-items: center; gap: 0.125rem; min-height: 3.75rem; margin-inline: calc(-1 * var(--tab)); }
+.ok-work .ok-panel-tabs .ok-panel-title { font: inherit; letter-spacing: normal; text-wrap: wrap; }
+.ok-work .ok-panel-tabs a { display: flex; align-items: center; min-height: 2.75rem; padding: 0.625rem var(--tab); color: var(--ok-fg-2); font-weight: 620; text-decoration: none; line-height: 1.35; }
+.ok-panel-tabs > a { flex: none; }
+.ok-panel-tabs a:hover { background: var(--ok-surface-2); }
+.ok-work .ok-panel-tabs [aria-current] { border-radius: 0.125rem; color: var(--ok-on-action); background: var(--ok-fg); }
+.ok-panel[data-tabs] > :is(.ok-fill, .ok-about, .ok-panel-text, .ok-quiet, .ok-more-of, .ok-block-of, .ok-secret) { width: 100%; max-width: 46em; }
+.ok-panel[data-tabs] .ok-fill { max-width: 26em; }
+.ok-panel[data-tabs] :is(.ok-panel-text, .ok-fill select, .ok-more-of > summary, .ok-btn, .ok-todos) { font-size: inherit; }
+.ok-panel[data-tabs] .ok-more-of > summary { color: inherit; text-decoration: underline; text-decoration-color: var(--ok-accent); text-underline-offset: 0.25rem; }
+.ok-panel[data-tabs] :is(.ok-about dt, .ok-quiet, .ok-todos small, .ok-panel-list small) { color: var(--ok-fg-2); }
+.ok-panel[data-tabs] .ok-about > div { grid-template-columns: minmax(6rem, 11em) minmax(0, 2fr); gap: 1em; padding-block: 0.875em; }
+.ok-panel[data-tabs] .ok-block-of h3 { font-size: 1.25em; }
+.ok-work .ok-panel[data-tabs] .ok-btn { min-height: 2.875rem; padding: 0.5rem 1.125rem; white-space: normal; }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-panel[data-tabs] { --ok-t-small: 1.1875rem; font-size: 1.375rem; gap: 2.25rem; }
+  .ok-panel-tabs { --tab: 1.125rem; min-height: 4.5rem; font-size: 1.25rem; }
+  .ok-work .ok-panel-tabs a { padding-block: 0.75rem; }
+  .ok-work .ok-panel[data-tabs] .ok-btn, .ok-panel[data-tabs] .ok-fill select { min-height: 3.75rem; font-size: 1.25rem; }
+  .ok-panel[data-tabs] .ok-fill { gap: 1.5rem; }
+}
+@media (max-width: 51.25rem) {
+  .ok-panel-tabs { min-height: 0; padding-top: 0.625rem; }
+  .ok-panel[data-tabs] { gap: 0.875rem; }
+  .ok-panel[data-tabs] .ok-about > div { grid-template-columns: minmax(0, 1fr); gap: 0.25em; }
+}
+
 /* What has the focus is never under a bar that stays: whoever scrolls keeps room for its bars, above and below. */
 :root:has(> .ok-work) { scroll-padding-block: 6.75rem 1rem; }
 :root:has(.ok-own-note.is-late:not([data-foot])) { scroll-padding-top: 9.5rem; }

@@ -351,7 +351,7 @@ test("the program and agent tabs have their own addresses and keep old settings 
 });
 
 test("the clients that only somebody who leaves can see, and to whom of the team they can be given", () => {
-  const list = (leer) => ({ clientes: { leer } }), person = (n, more = {}) => ({ kind: "person", id: id(n), name: "P" + n, role: "studio", status: "in", departures: [], ...more });
+  const list = (which) => ({ clientes: { leer: which } }), person = (n, more = {}) => ({ kind: "person", id: id(n), name: "P" + n, role: "studio", status: "in", departures: [], ...more });
   const from = (exceptions, invalid = []) => permitsOf({ schema_version: "oiksys.permisos.v1", version: 4, actions: ["leer"], apps: [{ id: "clientes", label: "Clientes", por_cliente: true }], templates: { studio: list([]), admin: list("*") }, exceptions, invalid });
   const people = [person(1, { role: "admin" }), person(2), person(4), person(5, { status: "out" }), person(6, { guest: true })], clients = [{ id: NORTH }, { id: SOUTH }], all = { people, clients, admins: ["admin"], ready: true };
   const found = (exceptions, more = {}, who = people[1], invalid) => { const one = onlyTheirs(from(exceptions, invalid), who, { ...all, ...more }); return one && { clients: one.clients.map((each) => each.id), people: one.people.map((each) => each.id), admins: one.admins.length }; };

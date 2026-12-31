@@ -8,7 +8,7 @@ import T from "./es-work.js";
 import A from "./es-admin.js";
 import { departurePanel } from "./admin-departures.js";
 import { drafts, leaving, read, send } from "./work-frame.js";
-import { LEVELS, LIST, admits, agentIn, clientNamed, levelOf, limitOf, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
+import { LEVELS, LIST, admits, agentIn, clientNamed, homeOf, levelOf, limitOf, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { wayOut } from "./work-actions.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, focusRow, programIcon, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { moreOf, problemWords } from "./admin-more.js";
@@ -68,7 +68,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     const { kind, view } = state();
     if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
     if (kind !== "ready") return html`<section class="ok-list-area">${empty(kind === "denied" ? A.denied : A.down, kind === "denied" ? nothing : button({ label: T.retry, click: admin.start }))}</section>`;
-    if (view === "roles" && state().open && admin.one()) return nothing;
+    if (!["people", "record"].includes(view) && state().open && admin.one()) return nothing;
     if (!state().open && boards[view]) {
       return html`<section class=${view === "roles" ? "adm-board adm-roles" : "adm-board"} aria-label=${A.views[view]}>${boards[view]()}</section>`;
     }
@@ -130,7 +130,12 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
 
   // ── The open one ──────────────────────────────────────────────────────────
   const close = () => admin.go({ view: state().view, open: null });
-  const panel = (details) => detailPanel({ ...details, section: "admin", close });
+  function panel({ title, body }) {
+    const { view, open } = state(), parent = view === "settings" ? homeOf(open) : view;
+    return detailPanel({ section: "admin", title, body: html`${lacks()}${body}`, close, tabs: {
+      label: A.views[parent], text: A.back, back: admin.href(null, parent), current: admin.href(open, view),
+    } });
+  }
   const shared = { admin, leads, onlyOwner, row, head, seesOf, lacks, admins, panel, permits };
   const settings = () => state().config?.settings.filter(one => one.group === "agent_programs") ?? [];
   const mark = (id, name = "") => {
@@ -258,7 +263,11 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     if (opened && open && now && one) place.querySelector("#ok-admin-title")?.focus({ preventScroll: true });
     if (opened && now) scrollTo(0, 0);
     // The two lists of the record are changed with a button, which keeps the focus.
-    if (focus !== seenBefore.focus && focus && !open && view !== "record") focusRow(focus.key);
+    if (focus !== seenBefore.focus && focus && !open && view !== "record") {
+      const connected = focus.key === "connected" && place.querySelector(".adm-connections a");
+      if (connected) connected.focus();
+      else focusRow(focus.key);
+    }
     // An agent alone and all of them are the same list: whoever goes from one to the other finds the focus where they come from.
     const alone = view === "record" ? agentIn(open) : null, from = seenBefore.alone;
     if (kind === "ready" && alone !== from && (alone === null || admin.readsKind() !== "loading")) {
