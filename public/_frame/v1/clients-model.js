@@ -2,6 +2,9 @@
 // alone. No DOM here, so tests/ can run it. The figures of Anuncios are summed by those of Inicio
 // (/inicio-anuncios.js).
 import { summarizePaidMedia } from "../../inicio-anuncios.js";
+import { digitsOf, numberIn, sameNumber } from "./client-card-model.js";
+import { seen } from "./search-words.js";
+import { isCompany } from "./known-topics.js";
 import { CLIENT_ID, clientPageOf } from "./client-id.js";
 export { CLIENT_ID, clientPageOf };
 
@@ -28,7 +31,7 @@ export function chosenOf(search) {
 export function myClientsOf(body) {
   if (body?.schema_version !== "oiksys.bff-my-clients.v1" || !Array.isArray(body.clients)) throw Object.assign(new Error("my_clients_invalid"), { status: 502 });
   return body.clients.filter((client) => typeof client?.id === "string" && CLIENT_ID.test(client.id) && typeof client.name === "string" && client.name.trim())
-    .map((client) => ({ id: client.id, name: client.name.trim(), ...(client.directory_only === true ? { directoryOnly: true } : {}), ...(client.logo?.src ? { logo: client.logo } : {}), ...(client.colour?.value ? { colour: client.colour } : {}),
+    .map((client) => ({ id: client.id, name: client.name.trim(), ...(client.line ? { line: client.line } : {}), ...(client.directory_only === true ? { directoryOnly: true } : {}), ...(client.logo?.src ? { logo: client.logo } : {}), ...(client.colour?.value ? { colour: client.colour } : {}),
       plane: typeof client.plane_project_id === "string" && UUID.test(client.plane_project_id) ? client.plane_project_id : null }))
     .sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }) || (a.id < b.id ? -1 : 1));
 }
@@ -296,3 +299,39 @@ export function crmCostsOf(body, totals) {
 
 /** Whether a block says something also of a client that this person only has in the list: what is written of it, and the applications. */
 export const ofAnyClient = (id) => ["context", "reads", "card"].includes(id) || id.startsWith("app:");
+
+// What looks like a telephone is one number, as in the portal search. Words must match the same contact.
+export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()) {
+  const text = seen(query.trim()), words = text.split(/\s+/).filter(Boolean), number = numberIn(text);
+  const matches = (line) => words.every((word) => line.includes(word));
+  const groups = { waiting: [], active: [], others: [] }, results = [];
+  for (const client of clients) {
+    if (isCompany(client.name)) continue;
+    const people = contacts.get(client.id) ?? [], name = seen(client.name), description = name + " " + seen(client.line ?? "");
+    const named = matches(description);
+    const contact = text && people.find((one) => (number && one.phone && sameNumber(number, digitsOf(one.phone))) ||
+      matches([description, one.name, one.role, one.email, ...(number ? [] : [one.phone, one.phone?.replace(/\D/g, "")])].map((s) => seen(s ?? "")).join(" ")));
+    if (text && !contact && !named) continue;
+    const rows = rowsOf(client.id), latest = recent.get(client.id) ?? [];
+    const waits = rows.filter(({ place, row, due, today }) => place === "mine" && (!row.shows?.hour || due === today));
+    const group = waits.length ? "waiting" : rows.length || latest.length ? "active" : "others";
+    const entry = { client, rows, latest, waits, group, people, contact: named ? null : contact, rank: name.startsWith(words[0]) ? 0 : named ? 1 : 2 };
+    groups[group].push(entry);
+    results.push(entry);
+  }
+  if (text) results.sort((a, b) => a.rank - b.rank || b.waits.length - a.waits.length);
+  else groups.waiting.sort((a, b) => Number(b.waits.some((w) => w.row.shows?.hour)) - Number(a.waits.some((w) => w.row.shows?.hour)) || b.waits.length - a.waits.length);
+  return { ...groups, results };
+}
+
+const comparable = (name) => seen(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** Closest first, including archived or hidden clients that an administrator sees in the registry. */
+export function similarClients(name, rows) {
+  const parts = comparable(name), whole = parts.join("");
+  if (!whole) return [];
+  return rows.map((one) => {
+    const words = comparable(one.name), exact = whole === words.join("");
+    const score = exact ? Infinity : parts.filter((part) => part.length >= 4 && words.some((word) => word.startsWith(part))).length;
+    return { one, score };
+  }).filter(({ score }) => score).sort((a, b) => b.score - a.score).slice(0, 3).map(({ one }) => one);
+}

@@ -6242,6 +6242,7 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "line": { "type": "string", "maxLength": 100 },
                   "plane_project_id": {
                     "type": [
                       "string",
@@ -15122,6 +15123,216 @@
             },
             "503": {
               "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/my-contacts": {
+        "get": {
+          "operationId": "clientCard.directory",
+          "summary": "All contacts of the active clients this person can see",
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Private portal read containing personal data, unavailable to agents or tools.",
+          "responses": {
+            "200": {
+              "description": "All contacts of the active clients this person can see",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "contacts",
+                      "may_write"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.my-contacts.v1"
+                      },
+                      "contacts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "client_id",
+                            "name",
+                            "role",
+                            "phone",
+                            "email"
+                          ],
+                          "properties": {
+                            "client_id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "role": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "may_write": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Parameters are not accepted"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "Not permitted"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "The list could not be read"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/archived-clients": {
+        "get": {
+          "operationId": "clientRegistry.archived",
+          "summary": "Archived clients with their last archive entry, for administrators",
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Private portal read containing personal data, unavailable to agents or tools.",
+          "responses": {
+            "200": {
+              "description": "Archived clients with their last archive entry, for administrators",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "clients"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.archived-clients.v1"
+                      },
+                      "clients": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "name",
+                            "state",
+                            "version",
+                            "archived"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "const": "archived"
+                            },
+                            "version": {
+                              "type": "integer"
+                            },
+                            "archived": {
+                              "oneOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "by",
+                                    "at"
+                                  ],
+                                  "properties": {
+                                    "by": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "id",
+                                        "display_name"
+                                      ],
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "display_name": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Parameters are not accepted"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "Not permitted"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "The list could not be read"
             }
           }
         }

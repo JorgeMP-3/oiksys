@@ -71,6 +71,24 @@ export function clientReads({ read, blocks = [], work = { sources: {} }, session
   }
   return {
     clients: async () => { inAds = null; const body = await read("/api/bff/v1/my-clients"); return { clients: myClientsOf(body), missing: membershipNotice(body, session) }; },
+    async contacts() {
+      const body = await read("/api/bff/v1/my-contacts"), rows = body?.contacts;
+      if (body?.schema_version !== "oiksys.my-contacts.v1" || !Array.isArray(rows)) throw failed(502, "contacts_invalid");
+      const byClient = new Map();
+      for (const { client_id, name, role, phone, email } of rows) {
+        if (typeof client_id !== "string" || !name || typeof name !== "string" || ![role, phone, email].every((v) => v === null || typeof v === "string")) throw failed(502, "contacts_invalid");
+        if (!byClient.has(client_id)) byClient.set(client_id, []);
+        byClient.get(client_id).push({ name, role, phone, email });
+      }
+      const may = body.may_write;
+      if (!Array.isArray(may) || !may.every((id) => typeof id === "string")) throw failed(502, "contacts_invalid");
+      return { of: byClient, writes: new Set(may) };
+    },
+    async archived() {
+      const body = await read("/api/bff/v1/archived-clients");
+      if (body?.schema_version !== "oiksys.archived-clients.v1" || !Array.isArray(body.clients)) throw failed(502, "archive_invalid");
+      return body.clients;
+    },
     figures,
     // What waits for this person, read as Inicio reads it (home-reads.js).
     work: work.sources,

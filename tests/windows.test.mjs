@@ -12,7 +12,6 @@ after(() => demo?.close());
 const WRITTEN = "Panadería inventada";
 // Each with the button that opens it, and whether it keeps what is written in it.
 const WINDOWS = {
-  "Nuevo cliente": ["/next/clientes/?rol=admin", ".ok-client", false],
   Invitar: ["/equipo/?rol=admin", ".adm-row", false],
   "Contar un problema": ["/next/guias/?rol=admin&ver=problemas", ".ok-row", true],
 };
@@ -22,6 +21,17 @@ for (const { name, wide, launch, context } of browsers()) describe(name, { skip:
   before(async () => { browser = await launch(); });
   after(() => browser?.close());
   const open = (title, path, ready, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path, ready }, use));
+  open("a new client keeps both fields through a reload and leaving the form", "/next/clientes/?rol=admin", ".ok-client", async ({ page }) => {
+    const start = () => page.getByRole("button", { name: "Nuevo cliente" }).click(), field = page.getByLabel("Nombre del cliente"), line = page.getByLabel("Qué es");
+    await start();
+    await field.fill(WRITTEN);
+    await line.fill("Panadería");
+    await page.reload();
+    assert.deepEqual([await field.inputValue(), await line.inputValue()], [WRITTEN, "Panadería"]);
+    await page.getByRole("button", { name: "Dejarlo" }).click();
+    await start();
+    assert.deepEqual([await field.inputValue(), await line.inputValue()], [WRITTEN, "Panadería"]);
+  });
   /** A point of the window with nothing of it there. */
   const gap = (page) => page.evaluate(() => {
     const box = document.querySelector(".ok-ask[open]"), { left, right, top, bottom } = box.getBoundingClientRect();

@@ -52,3 +52,16 @@ test("the block of an application is asked for by client, and is shown only when
   assert.equal(asked[0], "/api/visits/v1/client?client=a%26b");
   assert.equal(reads.block("app:none"), null);
 });
+
+test("One call for all the contacts, independent of how many clients there are, or a failure, never an empty answer by default", async () => {
+  for (const n of [4, 31, 200]) {
+    const contacts = Array.from({ length: n }, (_, i) => ({ client_id: "cl_" + i, name: "Rosa", role: null, phone: "600 000 000", email: null }));
+    const asked = [], own = clientReads({ read: async url => { asked.push(url); return { schema_version: "oiksys.my-contacts.v1", contacts, may_write: ["cl_0"] }; } });
+    const { of, writes } = await own.contacts();
+    assert.equal(of.size, n);
+    assert.deepEqual([...writes], ["cl_0"]);
+    assert.deepEqual(asked, ["/api/bff/v1/my-contacts"]);
+  }
+  for (const body of [null, {}, { contacts: [] }, { schema_version: "oiksys.my-contacts.v1", contacts: [{}], may_write: [] }])
+    await assert.rejects(clientReads({ read: async () => body }).contacts(), { status: 502 });
+});
