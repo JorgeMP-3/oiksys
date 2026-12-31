@@ -611,18 +611,17 @@ export class PermissionsStore {
       return granted !== undefined && (appId !== "clientes" || listed) && clientAllowed(granted, client, index);
     } }));
   }
-  /** Of these people, those who write or confirm what is known of a client that this person reads. Each one's permissions are read once. */
-  async colleagues(userId, people, tx) {
-    const registry = await tx.query(REGISTRY);
-    const of = async id => {
-      const person = await this.person(id, tx);
-      const clients = (app, action) => person?.member_type === "team" ? allowedClients(person.permisos[app]?.[action], registry).clientes : [];
-      const listed = new Set(clients("clientes", "leer")), reads = new Set(clients("context", "leer").filter(client => listed.has(client)));
-      return { reads, answers: [...clients("context", "editar"), ...clients("context", "confirmar")].filter(client => reads.has(client)) };
-    };
-    const { reads } = await of(userId), found = new Set();
-    if (reads.size) for (const id of people) if (id !== userId && (await of(id)).answers.some(client => reads.has(client))) found.add(id);
-    return found;
+  /** The same about every active client: `may(app, action, client)`. Each one's permissions are read once. */
+  async amongAll(people, tx) {
+    const registry = await tx.query(REGISTRY), found = await Promise.all([...new Set(people)].map(async id => [id, await this.person(id, tx)]));
+    return found.filter(([, person]) => person?.member_type === "team").map(([id, person]) => {
+      const open = new Map(), clients = (appId, action) => new Set(allowedClients(person.permisos[appId]?.[action], registry).clientes);
+      return { id, role: person.role, may: (appId, action, client) => {
+        const key = `${appId}.${action}`;
+        if (!open.has(key)) open.set(key, clients(appId, action));
+        return open.get(key).has(client);
+      } };
+    });
   }
   // «Which clients may X see (or edit…) in the app P?»: the `cl_` of the active clients that their
   // scope opens, reduced with the bridge and the registry read in the same snapshot as the permissions, before anything

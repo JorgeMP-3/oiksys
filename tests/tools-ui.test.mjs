@@ -115,6 +115,11 @@ press("download", () => { const a = document.createElement("a"); a.href = URL.cr
 press("storage", () => { localStorage.setItem("k", "v"); return localStorage.getItem("k"); });
 on("link", '<a href="https://fuera.invalid/">link</a>'); on("hash", '<a href="#link">hash</a>');
 on("script", '<img src="x" onerror="document.body.dataset.ran = 1">');
+// Links that write their address again by themselves, and two that are not an «a».
+const away = k => "https://" + k + ".fuera.invalid/secret";
+on("drawn", '<svg width="200" height="90">' + ['<set attributeName="href" to="' + away("set") + '"/>', '<animate attributeName="href" values="' + away("animate") + '" dur="1s" fill="freeze"/>', '<set attributeName="xlink:href" to="' + away("xlink") + '"/>'].map((x, i) =>
+  '<a href="#x">' + x + '<text y="' + (20 + 20 * i) + '">drawn</text></a>').join("") + '<a href="#x" xlink:href="' + away("both") + '"><text y="80">drawn</text></a></svg>');
+on("formula", '<math href="' + away("math") + '"><mtext href="' + away("mtext") + '">formula</mtext></math>');
 const by = data => parent.postMessage({ v: 1, ...data }, "*");
 press("forged", () => { by({ tipo: "oiksys-caja.v1/notice", what: "constructor" }); by({ tipo: "oiksys-caja.v1/notice", what: "<b>x</b>", detail: "<b>x</b>" }); by({ tipo: "oiksys-caja.v1/print", title: 1, html: {} }); });
 print();
@@ -319,13 +324,13 @@ test("box: a tool cannot make the browser look up a name, which would take out w
 });
 
 test("box: what the frame does not let through is said, and a page copies and prints without more permissions", { skip: !browserModule && "PROFILE_BROWSER_MODULE is missing", timeout: 120_000 }, async t => {
-  const allowed = new Set([`${ANA}:paradas`]), { como: as } = await open(t, allowed);
+  const allowed = new Set([`${ANA}:paradas`]), { como: as, browser } = await open(t, allowed);
   const { page, registro: seen, errores: errors } = await as(ANA);
   const surprises = [], sheets = [];
   for (const kind of ["dialog", "popup", "download"]) page.on(kind, () => surprises.push(kind));
   page.on("console", m => { if (m.text().startsWith("SHEET ")) sheets.push(JSON.parse(m.text().slice(6))); });
   await page.context().addInitScript(() => { if (location.pathname.endsWith("/~paper.html")) globalThis.print = () => console.log("SHEET " + JSON.stringify({ title: document.title, theme: document.documentElement.dataset.theme,
-    typed: document.getElementById("typed").value, link: document.querySelector("#link").hasAttribute("href"), scripts: document.body.querySelectorAll("script, [onerror]").length, ran: document.body.dataset.ran ?? null })); });
+    typed: document.getElementById("typed").value, link: document.querySelector("#link").hasAttribute("href"), inside: document.querySelector("#hash").getAttribute("href"), html: document.documentElement.outerHTML, scripts: document.body.querySelectorAll("script, [onerror]").length, ran: document.body.dataset.ran ?? null })); });
   await page.goto(PUBLIC_ORIGIN + "/m/paradas/");
   const frame = page.frameLocator("iframe[data-caja]"), notice = what => page.locator(`.caja-aviso[data-what="${what}"]`);
   const press = async (id, answer) => { await frame.locator(["form", "handled"].includes(id) ? `#${id} button` : `#${id}`).click(); if (answer !== undefined) await frame.locator(`#${id}[data-answer="${answer}"]`).waitFor(); };
@@ -337,7 +342,13 @@ test("box: what the frame does not let through is said, and a page copies and pr
   await page.waitForFunction(() => !document.querySelector("iframe.caja-papel"));
   await press("print");
   await page.locator("iframe.caja-papel").waitFor({ state: "attached" }); await page.locator("iframe.caja-papel").waitFor({ state: "detached" });
-  assert.deepEqual(sheets, Array(2).fill({ title: "Prueba", theme: "light", typed: "written", link: false, scripts: 0, ran: null }));
+  assert.deepEqual(sheets.map(({ html, ...sheet }) => sheet), Array(2).fill({ title: "Prueba", theme: "light", typed: "written", link: false, inside: "#link", scripts: 0, ran: null }));
+  // The PDF of that sheet has no address of another site, which would go with it with what the page wrote there.
+  const pdf = await browser.newPage();
+  await pdf.route("**/*", route => route.abort()); await pdf.setContent(sheets[0].html.replace(/<script[^>]*><\/script>/g, ""), { waitUntil: "domcontentloaded" }); await pdf.waitForTimeout(300);
+  assert.equal(await pdf.getByText("drawn").count(), 4, "what they said is there");
+  assert.deepEqual([(await pdf.pdf()).toString("latin1").match(/fuera\.invalid/g), sheets[0].html.match(/[a-z]+\.fuera\.invalid/g)], [null, null]);
+  await pdf.close();
 
   await press("handled", "event"); await press("copy", "undefined");
   assert.equal(await page.locator(".caja-aviso").count(), 0, "what works is not said");

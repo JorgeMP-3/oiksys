@@ -66,7 +66,7 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | Operation | Check | Proved in |
 |---|---|---|
 | `GET /api/bff/v1/my-permissions`, `GET /api/bff/v1/my-tools`, `GET /api/bff/v1/my-pieces` | **Own data** | scope |
-| `GET /api/bff/v1/my-name`, `GET /api/bff/v1/my-team` | **Own data**: their own name, and the names of whoever writes or confirms what is known of a client that they read. Whoever administers gets the whole team, as in Administración | scope, `my-team` |
+| `GET /api/bff/v1/my-name`, `GET /api/bff/v1/my-team` | **Own data**: their own name, and the names of whom they can ask in the portal about a client that they read, by the rule of `request-areas`. Whoever administers gets the whole team, as in Administración | scope, `my-team` |
 | `GET /api/bff/v1/my-clients` | **Own data**: the active clients the person reaches through `clientes · leer`, `anuncios · leer`, `crm · leer` or the project of the client in Plane. It grants nothing: each module checks again | scope, `my-clients`, `without-plane` |
 | `GET /api/bff/v1/clientes` | **Team**, and only the clients of `anuncios · leer` | scope |
 | `GET /api/bff/v1/administrators` | **Team**. Ten names at most, nothing else | `administrators` |
