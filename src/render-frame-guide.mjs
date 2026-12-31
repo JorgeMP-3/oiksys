@@ -8,6 +8,7 @@
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 import P from "../public/_frame/v1/es-profile.js";
+import D from "../public/_frame/v1/es-agent-record.js";
 import PAGES, { currentSection } from "../public/_frame/v1/pages.js";
 import { guideMenu, inHelp, PROBLEMS } from "./render-frame-menu.mjs";
 import { sectionName, FOOT, HELP } from "../public/_frame/v1/menu-model.js";
@@ -62,7 +63,7 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
   // The names the texts mention are the menu's own, and those of the blocks, the ones they had.
   const names = { ...guideMenu(matrix), look: P.look.title,
     notices: i.notices.title, quick: i.quick.title, work: i.work.title, notifications: i.notifications.title, ownClients: i.clients, inbox: i.inbox.title,
-    role: P.post.title, permissions: P.can.title, agent: P.agent.title, session: P.out, skip: f.skip, issues: PROBLEMS,
+    role: P.post.title, permissions: P.can.title, agent: P.agent.title, record: D.own.title, session: P.out, skip: f.skip, issues: PROBLEMS,
     views: P.menu.title, posts: P.posts.title, plane: P.plane.title, keys: P.keys.title, stored: P.stored.title, secondFactor: P.second.title,
     // What the search finds is what its own box says («Buscar clientes y herramientas»): if that grows, so does this.
     found: T.search.hint.replace(/^Buscar /, "") };

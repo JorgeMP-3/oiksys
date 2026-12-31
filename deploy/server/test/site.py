@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import pty
 import re
 import runpy
 import secrets
@@ -946,6 +947,28 @@ class Installation(unittest.TestCase):
         self.assertGreater(at["last"] - at["first"], 0.5)
         self.assertTrue(any("Sigue en marcha." in text for text in at), "it says so when what it runs writes nothing")
 
+    def test_a_terminal_that_goes_away_takes_nothing_from_what_goes_on(self):
+        """The one that waits shares the folders of the one that works: on its way out it must not tidy them."""
+        result = self.state.parent / "result"
+        pid, terminal = pty.fork()
+        if pid == 0:
+            try:
+                with tempfile.TemporaryDirectory(dir=self.state.parent) as folder:
+                    self.ops["detach"]()
+                    time.sleep(1)
+                    os.write(1, b"a step\n")
+                    time.sleep(1)
+                    result.write_text(str(Path(folder).is_dir()))
+            finally:
+                os._exit(0)
+        self.assertIn(self.ops["TEXT"]["detached"][:20].encode(), os.read(terminal, 4096))
+        os.close(terminal)
+        os.waitpid(pid, 0)
+        deadline = time.monotonic() + 10
+        while not result.exists() and time.monotonic() < deadline:
+            time.sleep(0.1)
+        self.assertEqual(result.read_text(), "True")
+
     @patch("os.getuid", return_value=0)
     def test_somebody_who_asks_meanwhile_reads_the_step(self, _getuid):
         self.addCleanup(os.umask, os.umask(0o077))
@@ -1518,6 +1541,11 @@ class Installation(unittest.TestCase):
         file = self.state / "release" / self.way_out.MCP
         file.parent.mkdir(parents=True)
         file.touch()
+        # Every way out that the installer can start is in the image of the release.
+        image = (REPO / "deploy/server/Dockerfile").read_text()
+        for program in (self.way_out.PROGRAM, self.way_out.MAIL, self.way_out.MCP):
+            folder = str(Path(program).parent)
+            self.assertIn(f"\nCOPY {folder} {folder}\n", image)
         for args.outside, args.sign_in, reason in ((outside, None, "needsSignIn"), (None, [page], "needsAddress"), (outside, ["ftp://chat.example.test"], "onlyHttps")):
             with self.subTest(reason), self.assertRaisesRegex(ValueError, re.escape(text[reason])):
                 module.prepare(self.state, "test", args)
@@ -1620,7 +1648,7 @@ class Installation(unittest.TestCase):
         outside = candidate["servidor"]["salida"]
         for n, step in enumerate(outside["clave"]["pasos"], 1):
             self.assertEqual(said.count(f"{n}. {step}"), 1)
-        self.assertIn(f"Pasos: 6  Lecturas: 1  Cambios de agentes: 1  Rutas: {len(outside['rutas'])}", said)
+        self.assertIn(f"Pasos: 6  Lecturas: 1  Cambios de agentes: 3  Rutas: {len(outside['rutas'])}", said)
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1824,6 +1852,266 @@ class Installation(unittest.TestCase):
         self.ops["switch"](True)
         compose.assert_called_once_with("down")
         self.assertEqual(self.ops["revision"](), "other")
+
+    def coming_together(self):
+        """A company with two applications, and a release that brings both changed: one asks for something more, the other does not."""
+        module, args = self.going_out()
+        state, release = self.state, self.state / "release"
+        (release / "revision").write_text("before")
+        (release / "deploy/server/compose.yaml").touch()
+        (release / "deploy/server/waiting").mkdir()
+        for name in ("plane-tasks", "appointments"):
+            package = state.parent / ("installed-" + name)
+            shutil.copytree(REPO / "deploy" / name, package)
+            manifest = module.read(package / module.MANIFEST)
+            manifest["version"] = "0.0.1"
+            if name == "plane-tasks":
+                # What agents can do in it arrives with the release, so somebody has to accept it.
+                del manifest["agent_operations"]
+            (package / module.MANIFEST).write_text(json.dumps(manifest))
+            args.directory, args.action = package, "add-app"
+            args.outside = "https://plane.example.test/demo" if name == "plane-tasks" else None
+            args.digest = module.digest(module.manifest_bytes(package), package / "server")
+            with redirect_stdout(StringIO()):
+                module.prepare(state, "before", args)
+            module.apply(state, MagicMock())
+            (state / "applications" / name / "data/record").write_text("before")
+        shutil.rmtree(state / module.CHANGE)
+
+        def stage(folder):
+            shutil.copytree(release, folder)
+            (folder / "revision").write_text("after")
+            for name in ("plane-tasks", "appointments"):
+                shutil.copytree(REPO / "deploy" / name, folder / "deploy" / name)
+
+        # Reading the catalogue starts Node, and here it is read hundreds of times.
+        known, catalogue = {}, module.catalogue
+
+        def remembered(site, revision, names, *, switching=False):
+            key = b"".join(file.read_bytes() for file in sorted(site.rglob("*.json"))) + repr(sorted(names)).encode()
+            if key not in known:
+                known[key] = json.dumps(catalogue(site, revision, names, switching=switching))
+            return json.loads(known[key])
+
+        self.did, self.fault = [], None
+
+        def compose(*args, **options):
+            # A real one moves nothing on the disk, except what a server writes in its own data.
+            self.did.append(args)
+            if self.fault and len(self.did) == self.fault[0]:
+                raise self.fault[1]
+            for name in ("plane-tasks", "appointments"):
+                if args[0] == "up" and "app-" + name in args:
+                    record = state / "applications" / name / "data/record"
+                    record.write_text(record.read_text() + ", " + self.version(name))
+            return SimpleNamespace(stdout="login portal postgres proxy" if args[0] == "ps" else "t", returncode=0)
+
+        nothing = MagicMock()
+        self.setup.__globals__.update(stage=stage, compose=compose, detach=lambda: self.did.append(("detach",)), build=nothing, clean_relay=nothing, clean_images=nothing,
+                                      check_site=lambda *_: self.did.append(("check_site",)), pinned=lambda _: [], went_back=nothing, end_connections=nothing,
+                                      write_pages=lambda _, folder: (Path(folder) / "dist").mkdir())
+        for owner, name, new in ((module, "catalogue", remembered), (module, "probe_service", lambda *args: self.did.append(("probe", args[2]))),
+                                 (self.way_out, "show_left", nothing), *((self.ops[one], "after_start", nothing) for one in ("nightly", "watch", "weekly"))):
+            changed = patch.object(owner, name, new)
+            changed.start()
+            self.addCleanup(changed.stop)
+        self.confirm.return_value = "sí"
+        return module
+
+    def update_all(self):
+        with redirect_stdout(StringIO()) as output, redirect_stderr(output), patch("sys.stdin.isatty", return_value=True), patch("sys.stdout.isatty", return_value=True):
+            try:
+                self.ops["switch"](False, True)
+            finally:
+                self.said = output.getvalue()
+
+    def version(self, name):
+        return self.ops["applications"].read(self.site / "modules" / name / "oiksys-modulo.json")["version"]
+
+    def whole(self, module):
+        """Which of the two is there: all of it from before, or all of it from the release. Anything else is a fault."""
+        state, names = self.state, ("plane-tasks", "appointments")
+        new = self.ops["revision"]() == "after"
+        for name in names:
+            source = REPO / "deploy" / name if new else state.parent / ("installed-" + name)
+            self.assertEqual(module.digest(module.manifest_bytes(self.site / "modules" / name), state / "applications" / name / "server"),
+                             module.digest(module.manifest_bytes(source), source / "server"), (name, new))
+            # What the server that did not stay wrote in the data is not in the one that came back.
+            record = (state / "applications" / name / "data/record").read_text()
+            self.assertTrue(record.startswith("before"), record)
+            self.assertEqual(module.read(REPO / "deploy" / name / module.MANIFEST)["version"] in record, new, record)
+        self.assertEqual("read_instances" in module.policy(self.site)["plane-tasks"], new)
+        for left in ("maintenance", "recovery", "caddy/updating", module.TOGETHER):
+            self.assertFalse((state / left).exists(), left)
+        self.assertEqual(list((state / self.way_out.KEEP).rglob(".trial")), [])
+        return new
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_update_closes_once_for_the_portal_and_its_applications(self, *_):
+        module = self.coming_together()
+        self.update_all()
+        self.assertTrue(self.whole(module))
+        did = [" ".join(call) for call in self.did]
+        self.assertEqual([call for call in did if call.startswith("down") or "proxy" in call and call.startswith(("rm", "stop"))], ["down --timeout 3"])
+        # The door is the last to go and the first to come, and says meanwhile that it is being updated.
+        order = [next(i for i, call in enumerate(did) if text in call) for text in ("detach", "rm -sf login portal postgres", "down", "up -d --no-deps proxy", "app-appointments", "invitations", "probe app-plane-tasks", "--wait-timeout 120 proxy", "check_site", "gateway-")]
+        self.assertEqual(order, sorted(order), did)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_what_the_applications_ask_for_is_answered_before_anything_closes(self, *_):
+        module = self.coming_together()
+        def files():
+            return {file: file.read_bytes() for file in self.state.rglob("*") if file.is_file()}
+
+        before = files()
+        self.confirm.side_effect = lambda _: self.did.append(("asked",)) or "no"
+        with self.assertRaisesRegex(ValueError, "No se ha cerrado"):
+            self.update_all()
+        self.assertEqual([call for call in self.did if call[0] in ("asked", "detach", "down", "up")], [("asked",)])
+        self.ops["applications"].end_together(self.state)
+        self.assertEqual(files(), before)
+        self.confirm.side_effect = lambda _: self.did.append(("asked",)) or "sí"
+        self.update_all()
+        did = [call[0] for call in self.did]
+        self.assertLess(max(i for i, call in enumerate(did) if call == "asked"), did.index("detach"))
+        self.assertTrue(self.whole(module))
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_program_that_is_only_its_card_is_tried_whole_with_the_others(self, *_):
+        """It is the application and its way out in one container, so that one has the mark, also when nothing is asked for it."""
+        module, args = self.application_host()
+        state, release = self.state, self.state / "release"
+        file = release / self.way_out.MCP
+        file.parent.mkdir(parents=True)
+        file.touch()
+        args.directory = REPO / "test-support/agency/chat-card"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        args.outside, args.sign_in = "https://mcp.chat.example.test/mcp", ["https://chat.example.test"]
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, MagicMock())
+        module.configure(state, "test")
+        shutil.rmtree(state / module.CHANGE)
+        self.assertEqual(module.changed(state, release), [])
+        shutil.copytree(args.directory, release / "deploy/canales")
+        manifest = module.read(args.directory / module.MANIFEST)
+        manifest["version"] = "9.0.0"
+        (release / "deploy/canales" / module.MANIFEST).write_text(json.dumps(manifest))
+        self.assertEqual(module.changed(state, release), ["canales"])
+        did, mark = [], state / self.way_out.KEEP / "canales/.trial"
+
+        def compose(*args, **options):
+            did.append((*args, mark.exists()))
+            return SimpleNamespace(stdout="t")
+
+        module.prepare_together(state, release, "test", ["canales"], compose)
+        module.take_together(state)
+        did.clear()
+        module.start_together(state, compose)
+        with patch.object(module, "probe_service") as probe:
+            module.check_together(state, "test", compose)
+        self.assertEqual({call.args[3].split("/", 3)[3] for call in probe.call_args_list}, {manifest["servidor"]["salud"].strip("/"), "_account"})
+        self.assertEqual([call for call in did if call[0] != "exec"], [("up", "-d", "--no-deps", "app-canales", True), ("kill", "app-canales", True), ("rm", "-f", "app-canales", True)])
+        self.assertEqual(module.end_together(state), ["canales"])
+        self.assertFalse(mark.exists())
+        self.assertEqual(self.version("canales"), "9.0.0")
+
+    def again_from_the_start(self):
+        """The company of before, once for each step that is tried."""
+        work = self.state.parent
+        kept = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, kept)
+        shutil.copytree(work, kept / "work", symlinks=True)
+
+        def again():
+            for file in work.iterdir():
+                shutil.rmtree(file) if file.is_dir() else file.unlink()
+            shutil.copytree(kept / "work", work, symlinks=True, dirs_exist_ok=True)
+            self.did.clear()
+            self.fault = None
+
+        return again
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_failure_at_any_step_leaves_all_of_before_or_all_of_the_new(self, *_):
+        module = self.coming_together()
+        again = self.again_from_the_start()
+        self.update_all()
+        ends = []
+        for step in range(1, len(self.did) + 1):
+            again()
+            self.fault = step, subprocess.CalledProcessError(1, "compose")
+            with self.subTest(step=step):
+                failed = False
+                try:
+                    self.update_all()
+                except (subprocess.CalledProcessError, ValueError):
+                    failed = True
+                self.ops["applications"].end_together(self.state)
+                ends.append(self.whole(module))
+                # An application that does not open is told, and it is not a reason to go back.
+                self.assertEqual(ends[-1], not failed)
+        self.assertEqual(set(ends), {True, False})
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_cut_at_any_step_is_finished_by_the_next_start(self, *_):
+        """A cut is no failure: nothing runs after it, not even what tidies up."""
+        class Cut(BaseException):
+            pass
+
+        module = self.coming_together()
+        again = self.again_from_the_start()
+        self.left = None
+
+        def cutting(call):
+            def one(*args, **options):
+                if self.left is not None:
+                    self.left -= 1
+                    if self.left < 0:
+                        raise Cut()
+                return call(*args, **options)
+            return one
+
+        def cut(at, action):
+            """How many steps it took, or None if it was cut."""
+            self.left = at
+            try:
+                action()
+                return at - self.left
+            except Cut:
+                return None
+            finally:
+                self.left = None
+
+        def start():
+            with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                self.ops["repair"]() if (self.state / "maintenance").exists() or (self.state / "recovery").exists() else self.ops["applications"].end_together(self.state)
+
+        for owner, name in ((Path, "rename"), (Path, "replace"), (Path, "unlink"), (Path, "write_text"), (shutil, "rmtree")):
+            each = patch.object(owner, name, cutting(getattr(owner, name)))
+            each.start()
+            self.addCleanup(each.stop)
+        self.setup.__globals__["compose"] = cutting(self.setup.__globals__["compose"])
+        self.setup.__globals__["clean_images"] = lambda: None
+        steps = cut(10_000, self.update_all)
+        self.assertTrue(self.whole(module))
+        ends = []
+        for step in range(steps):
+            again()
+            with self.subTest(step=step):
+                self.assertIsNone(cut(step, self.update_all))
+                # The one that finishes it can be cut too.
+                for second in (step % 23,):
+                    cut(second, start)
+                start()
+                ends.append(self.whole(module))
+        self.assertEqual(ends, sorted(ends), "once it is confirmed it does not go back")
+        self.assertEqual(set(ends), {True, False})
 
     @patch("os.fchown")
     @patch("os.chown")

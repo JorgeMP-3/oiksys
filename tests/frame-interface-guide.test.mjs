@@ -17,6 +17,7 @@ import H from "../public/_frame/v1/es-help.js";
 import { NOW } from "../public/_frame/v1/help-model.js";
 import { PARTS } from "../public/_frame/v1/profile-rows.js";
 import P from "../public/_frame/v1/es-profile.js";
+import D from "../public/_frame/v1/es-agent-record.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 
@@ -24,7 +25,7 @@ const root = new URL("..", import.meta.url).pathname;
 const matrix = JSON.parse(await readFile(join(root, "content/roles.json"), "utf8"));
 const site = { ...JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8")), issuesEnabled: true };
 // The name of each part of Mi perfil that opens.
-const PART_OF = { menu: P.menu.title, puesto: P.post.title, permisos: P.can.title, plane: P.plane.title, claves: P.keys.title, agente: P.agent.title, puestos: P.posts.title, guardado: P.stored.title };
+const PART_OF = { menu: P.menu.title, puesto: P.post.title, permisos: P.can.title, plane: P.plane.title, claves: P.keys.title, agente: P.agent.title, registro: D.own.title, puestos: P.posts.title, guardado: P.stored.title };
 const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
 // Everything the server can write in «Menú completo» and at the foot of the menu, for somebody who sees it all. What leads to
 // Ayuda is apart: the guide says in which part of it each of the pages of before is.
@@ -123,11 +124,11 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
 
   // Mi perfil: the guide names its parts as the page does, and in the page's order.
   const view = await readFile(join(root, "public/_frame/v1/profile-view.js"), "utf8"), page = view.slice(view.indexOf("function area(state)"), view.indexOf("// ── What is open"));
-  const at = ['key: "puesto"', "data-ok-logout", "T.look.title", "title: m.title", "title: c.title", "title: T.posts.title", "title: T.plane.title", "title: g.title", "title: k.title", "title: T.second.title", "title: T.stored.title"].map((mark) => page.indexOf(mark));
+  const at = ['key: "puesto"', "data-ok-logout", "T.look.title", "title: m.title", "title: c.title", "title: T.posts.title", "title: T.plane.title", "title: g.title", "title: D.own.title", "title: k.title", "title: T.second.title", "title: T.stored.title"].map((mark) => page.indexOf(mark));
   assert.ok(at.every((where, i) => where > 0 && (i === 0 || where > at[i - 1])), "the order of the parts of Mi perfil");
   const section = html.slice(html.indexOf('id="ok-s-profile"'), html.indexOf('id="ok-s-where"')), titles = [...section.matchAll(/<b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]);
-  assert.deepEqual(titles, [P.post.title, P.out, P.look.title, P.menu.title, P.can.title, P.posts.title, P.plane.title, P.agent.title, P.keys.title, P.second.title, P.stored.title]);
-  assert.deepEqual(titles, ["Tu puesto", "Salir", "Aspecto", "Tu menú", "Qué puedes ver", "Qué ve cada puesto", "Plane", "Tu agente", "Claves de acceso", "Segundo factor", "Lo que se guarda de ti"]);
+  assert.deepEqual(titles, [P.post.title, P.out, P.look.title, P.menu.title, P.can.title, P.posts.title, P.plane.title, P.agent.title, D.own.title, P.keys.title, P.second.title, P.stored.title]);
+  assert.deepEqual(titles, ["Tu puesto", "Salir", "Aspecto", "Tu menú", "Qué puedes ver", "Qué ve cada puesto", "Plane", "Tu agente", "Lo que ha hecho tu agente", "Claves de acceso", "Segundo factor", "Lo que se guarda de ti"]);
   // Every part of the page is in the guide: a new one there fails here.
   assert.deepEqual(PARTS.filter((part) => !titles.includes(PART_OF[part])), []);
   // Tu menú is said only where Views are on (OIKSYS_BFF_VIEWS), by the signal of the session.

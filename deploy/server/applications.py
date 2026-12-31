@@ -1,4 +1,6 @@
 """Generate the private application services and proxy routes from the installed catalogue."""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from copy import deepcopy
 import hashlib
 import json
@@ -11,6 +13,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 from typing import NamedTuple
 import unicodedata
 import zoneinfo
@@ -22,6 +25,9 @@ MANIFEST = "oiksys-modulo.json"
 OPERATOR = "deploy/server/application.mjs"
 OVERLAY = "applications.json"
 GATEWAY_MODE = "com.docker.network.bridge.gateway_mode_ipv4"
+CHANGE = ".application-change"
+# The applications that change with the portal, in one closing: a folder for each one, like the one of a change alone.
+TOGETHER = ".application-updates"
 
 
 def read(path):
@@ -535,16 +541,20 @@ def confirm_update(manifest, address, actions, routes, reads, changes, previous,
     raise ValueError(text["cancelled"])
 
 
-def prepare(state, revision, args):
-    """Check a complete candidate before interrupting any running service."""
-    require_support(state / "release", state / "site", removing=args.id if args.action == "remove-app" else None)
+def prepare(state, revision, args, *, release=None, pending=None, before=None):
+    """Check a complete candidate before interrupting any running service.
+
+    With an update of the portal: the release that comes, a folder for this application, and the one prepared just before,
+    whose site already has its changes.
+    """
+    release, pending = release or state / "release", pending or state / CHANGE
+    require_support(release, state / "site", removing=args.id if args.action == "remove-app" else None)
     time_zone(state / "site")
-    pending = state / ".application-change"
     if pending.exists():
         shutil.rmtree(pending)
     pending.mkdir()
     site = pending / "site"
-    shutil.copytree(state / "site", site)
+    shutil.copytree((before or state) / "site", site)
     roles = read(site / "roles.json")
     policies = roles.setdefault("applications", {})
     names = installed(state)
@@ -576,7 +586,7 @@ def prepare(state, revision, args):
         if adding and (name in policies or module.exists()):
             raise ValueError("This name already belongs to an application.")
         accepted, private_ip = way_out.accept(manifest, args.outside, read(state / "settings.json")["LAB"] == "1",
-                                              state / "release", private_outside=args.private_outside, current=policies.get(name, {}),
+                                              release, private_outside=args.private_outside, current=policies.get(name, {}),
                                               sign_in=getattr(args, "sign_in", None))
         if updating:
             previous = read(module / MANIFEST)
@@ -655,7 +665,7 @@ def intact_package(module, source, expected):
 
 def apply(state, compose, recovering=False):
     """Resume the same change after interruption. Never restart a withdrawn server."""
-    pending = state / ".application-change"
+    pending = state / CHANGE
     plan = read(pending / "plan")
     name = plan["id"]
     root = state / "applications"
@@ -787,16 +797,9 @@ def probe_service(state, revision, app, url, timeout, expected):
         raise ValueError(f"{url} failed its health check.")
 
 
-def try_update(state, revision, compose, door):
-    """Keep the original offline and the candidate out of public routing until it answers."""
-    pending = state / ".application-change"
-    route = read(pending / "plan")
-    name = route["id"]
-    app = "app-" + name
+def take_package(state, pending, name):
+    """Put the new package in the place of the installed one, which stays whole in `pending`. Nothing of it may be running."""
     current, candidate = state / "applications" / name, pending / "package"
-    stop_update(state, compose, route, door)
-    if "additions" in route:
-        check_unused(compose, name, route["additions"]["actions"])
     # Copy only after the last write. A failed startup may already have migrated /data.
     for item in ("credential", "data"):
         if (current / item).exists():
@@ -805,6 +808,147 @@ def try_update(state, revision, compose, door):
     flush_directory(pending)
     flush_directory(current.parent)
     candidate.rename(current)
+
+
+def give_package_back(state, pending, name):
+    """The untouched package returns with its data, however far it had gone. It can be repeated."""
+    if (pending / "package").exists():
+        # A failed data copy can leave no room to restart the original.
+        shutil.rmtree(pending / "package")
+    current, previous = state / "applications" / name, pending / "original"
+    if previous.exists():
+        if current.exists():
+            current.rename(pending / "failed")
+        previous.rename(current)
+    if (pending / "failed").exists():
+        shutil.rmtree(pending / "failed")
+    if (pending / "original.json").exists():
+        (pending / "original.json").replace(state / "site/modules" / name / MANIFEST)
+
+
+def changed(state, release):
+    """The installed applications that come with that release with another package."""
+    names = []
+    for name in sorted(installed(state)):
+        source = release / "deploy" / name
+        if (source / MANIFEST).is_file() and digest(manifest_bytes(source), source / "server") != digest(
+                manifest_bytes(state / "site/modules" / name), state / "applications" / name / "server"):
+            names.append(name)
+    return names
+
+
+def prepare_together(state, release, revision, names, compose):
+    """Check and ask everything while the company is open. The list is written at the end: without it there is nothing to do."""
+    root, before = state / TOGETHER, None
+    if root.exists():
+        shutil.rmtree(root)
+    root.mkdir()
+    for name in names:
+        source, pending = release / "deploy" / name, root / name
+        # It was reviewed with the commit of the release that comes.
+        args = SimpleNamespace(action="update-app", id=name, directory=source, outside=None, private_outside=False,
+                               digest=digest(manifest_bytes(source), source / "server"))
+        try:
+            prepare(state, revision, args, release=release, pending=pending, before=before)
+            # It is looked at again once nobody can write. A company that is stopped waits for that one.
+            with suppress(subprocess.CalledProcessError):
+                check_unused(compose, name, read(pending / "plan").get("additions", {}).get("actions"))
+        except ValueError as error:
+            raise ValueError(way_out.TEXT["togetherStops"].format(name=application_label(state / "site", name), problem=error)) from error
+        before = pending
+    store(root / "order", json.dumps(names).encode())
+    flush_filesystem(root)
+
+
+def together(state):
+    """What was prepared to change with the portal, in its order: the folder of each application and its route."""
+    root = state / TOGETHER
+    if not (root / "order").exists():
+        return []
+    return [(root / name, read(root / name / "plan")) for name in read(root / "order")]
+
+
+def take_together(state):
+    """With the company closed. The files of the site are the ones of a change alone, one after another."""
+    for pending, route in together(state):
+        take_package(state, pending, route["id"])
+        module = Path("site/modules") / route["id"] / MANIFEST
+        store(state / module, (pending / module).read_bytes())
+        if "additions" in route:
+            store(state / "site/roles.json", (pending / "site/roles.json").read_bytes())
+    flush_filesystem(state)
+
+
+def give_together_back(state):
+    """Before the previous release returns, so that a cut in between finds the mark of that release and repeats this."""
+    for pending, route in reversed(together(state)):
+        give_package_back(state, pending, route["id"])
+        if (pending / "original-roles.json").exists():
+            (pending / "original-roles.json").replace(state / "site/roles.json")
+    flush_filesystem(state)
+
+
+def trials(state):
+    """What goes out and has to answer without looking at anybody's account: its mark, and the service that is told. A program that is only
+    its card is tried whole, as in `try_update`."""
+    for pending, route in together(state):
+        name = route["id"]
+        card = only_card((pending / "site/modules" / name / MANIFEST).read_bytes())
+        if "outside" in route and ("additions" in route or card):
+            yield state / way_out.KEEP / name / ".trial", "app-" + name if card else way_out.service(name)
+
+
+def start_together(state, compose):
+    """The new servers start beside the accounts, which take longer. Their gateways stay closed, so nobody reaches them."""
+    services = ["app-" + route["id"] for _, route in together(state)]
+    for mark, service in trials(state):
+        store(mark, b"")
+        flush_directory(mark.parent)
+        services.append(service)
+    compose("up", "-d", "--no-deps", *dict.fromkeys(services))
+
+
+def check_together(state, revision, compose):
+    """Before the portal reads the new catalogue. After this, only the gateways are missing. All at once: the company is closed meanwhile."""
+    tried, probes = list(trials(state)), []
+    for _, route in together(state):
+        name = route["id"]
+        check_unused(compose, name, route.get("additions", {}).get("actions"))
+        probes.append(("app-" + name, f"http://app-{name}:8080{route['health']}", route["timeout"], 200))
+    # The way out must answer on the private network and refuse an unsigned request.
+    probes += [("app-" + mark.parent.name, "http://way-out:8082/_account", 5, 401) for mark, _ in tried]
+    with ThreadPoolExecutor(len(probes)) as pool:
+        list(pool.map(lambda probe: probe_service(state, revision, *probe), probes))
+    if tried:
+        # Its trial ends here, with nothing to finish. It starts again in earnest when its application opens, once the release is confirmed.
+        services = [service for _, service in tried]
+        compose("kill", *services)
+        compose("rm", "-f", *services)
+
+
+def end_together(state):
+    """Confirmed or given back: nothing is on trial any more. The names of the applications that it had."""
+    for mark, _ in trials(state):
+        if mark.exists():
+            mark.unlink()
+            flush_directory(mark.parent)
+    names = [route["id"] for _, route in together(state)]
+    # The list goes first: a folder half removed has nothing to say.
+    (state / TOGETHER / "order").unlink(missing_ok=True)
+    shutil.rmtree(state / TOGETHER, ignore_errors=True)
+    return names
+
+
+def try_update(state, revision, compose, door):
+    """Keep the original offline and the candidate out of public routing until it answers."""
+    pending = state / CHANGE
+    route = read(pending / "plan")
+    name = route["id"]
+    app = "app-" + name
+    stop_update(state, compose, route, door)
+    if "additions" in route:
+        check_unused(compose, name, route["additions"]["actions"])
+    take_package(state, pending, name)
     module = Path("site/modules") / name / MANIFEST
     if "additions" in route:
         store(state / module, (pending / module).read_bytes())
@@ -845,23 +989,12 @@ def try_update(state, revision, compose, door):
 
 def finish_update(state, compose, confirmed, revision, door):
     """An interruption before the private check commits always restores the untouched package."""
-    pending = state / ".application-change"
+    pending = state / CHANGE
     route = read(pending / "plan")
     name = route["id"]
     if not confirmed:
         stop_update(state, compose, route, door)
-        if (pending / "package").exists():
-            # A failed data copy can leave no room to restart the original.
-            shutil.rmtree(pending / "package")
-        current, previous = state / "applications" / name, pending / "original"
-        if previous.exists():
-            if current.exists():
-                current.rename(pending / "failed")
-            previous.rename(current)
-        if (pending / "failed").exists():
-            shutil.rmtree(pending / "failed")
-        if (pending / "original.json").exists():
-            (pending / "original.json").replace(state / "site/modules" / name / MANIFEST)
+        give_package_back(state, pending, name)
         if "additions" in route:
             if (pending / "original-roles.json").exists():
                 (pending / "original-roles.json").replace(state / "site/roles.json")

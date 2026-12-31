@@ -3,7 +3,7 @@
 import { ask } from "/_frame/v1/session.js";
 import t from "./es.mjs";
 
-const host = document.querySelector(".account"), [, path] = location.pathname.split("/"), PAGE = `/${path}/_key/`, API = `/api${PAGE}`, AGENT = "/next/perfil/?ver=agente", PROGRAMS = "/next/administracion/?ver=ajustes";
+const host = document.querySelector(".account"), [, path] = location.pathname.split("/"), PAGE = `/${path}/_key/`, API = `/api${PAGE}`, AGENT = "/next/perfil/?ver=agente", PROGRAMS = "/equipo/?ver=ajustes&abre=programs";
 const KEPT = `oiksys.sign-in.${path}`, B64 = (bytes) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 
 function el(tag, attributes = {}, ...children) {

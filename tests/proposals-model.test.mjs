@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { listsOf } from "../public/_frame/v1/home-model.js";
-import { apartIn, changeRows, createChanges, PROPOSALS } from "../public/_frame/v1/proposals-model.js";
+import { apartIn, callsIn, changeRows, createChanges, PROPOSALS } from "../public/_frame/v1/proposals-model.js";
 
 const person = (name, id = null, photo = null) => ({ name, id, photo });
 const item = (title, who = [person("Mateo")]) => ({ title, who, due: null, labels: [] });
@@ -49,9 +49,22 @@ test("nothing is believed of an answer that is not one, and a character that is 
   assert.deepEqual([row.list.parts[0].text, row.list.parts[0].items[0].title, row.list.parts[0].items[0].who], ["uno\ndos  ", "a b", [{ name: "Ma teo", id: "p1", photo: { src: "/photo", version: 2 } }]]);
 });
 
+const talk = (text, own = {}, more = {}) => waiting({ operation: "canales.say@1", leaves: "Canales", subject: "Obrador Lumbre", parts: [{ client: null, things: 1, text, message: { program: "Canales", account: "marta", place: "Canal", where: "Obrador Lumbre", everybody: ["@canal", "@todos"], ...own }, items: [item("Obrador Lumbre", [])], without: [], ...more }] });
+
+test("a message for a program of outside says where it goes, and what others wrote there is only a name", () => {
+  const [row] = rowsOf(talk("Hola"));
+  assert.deepEqual([row.title, row.context, row.label, row.client], ["Mensaje para «Obrador Lumbre»", "Canales", "Mensaje preparado", null]);
+  const [strange] = rowsOf(talk("Hola", { account: null, where: "Lum\u202ebre» · Enviado «", program: "Otro" }, {}));
+  assert.deepEqual([strange.title, strange.context, strange.list.parts[0].message.account], ["Mensaje para «Lum bre' · Enviado '»", "Otro", null]);
+  for (const wrong of [talk("Hola", { where: "" }), talk("Hola", { account: undefined }), talk("Hola", { everybody: undefined }), talk("Hola", { everybody: [""] }), talk(null), talk("Hola", {}, { client: { id: "a", name: "Benimar" } }),
+    talk("Hola", {}, { things: 2, items: [item("a"), item("b")] })]) assert.throws(() => changeRows({ proposals: [wrong] }), { message: "proposals_invalid" });
+  const { message } = row.list.parts[0];
+  assert.deepEqual(["Hola", "Hola @Canal", "＠TODOS y @canal", "@cana"].map((text) => callsIn(message, text)), [[], ["@canal"], ["@canal", "@todos"], []]);
+});
+
 /** Inicio with one list, whose state is what the server says each time it is read. */
-function page(answer, after) {
-  let rows = rowsOf(waiting()), fresh = 0;
+function page(answer, after, first = waiting()) {
+  let rows = rowsOf(first), fresh = 0;
   const sent = [], left = [], waits = [];
   const home = { find: (key) => rows.find((row) => row.key === key) ?? null, load: async () => { rows = after ? rowsOf(after) : rows; }, finished: (key, what) => { left.push([key, what]); rows = []; }, fresh: () => { fresh++; }, state: () => ({ sources: { changes: { rows } } }) };
   const changes = createChanges({ home, send: async (url, body) => { sent.push([url, body]); if (!answer) throw new Error("down"); return answer; }, wait: (run, ms) => { waits.push([run, ms]); return waits.length; }, now: () => 5 });
@@ -129,4 +142,18 @@ test("what is not the same for the other clients is marked, a price whole and no
   const long = (word) => `${word} `.repeat(20_000), began = performance.now();
   assert.equal(apartIn(long("uno"), [long("dos")]).filter(({ apart }) => apart).length, 1, "two long texts that share nothing");
   assert.ok(performance.now() - began < 1000);
+});
+
+test("the yes to a message carries its words, and that they call everybody only when they do", async () => {
+  const good = { status: 200, body: {} }, first = page(good, talk("Hola"), talk("Hola")), sent = async (own, write) => { const row = own.row(); if (write !== undefined) own.changes.edit(row.list, write); await own.changes.decide(row, "approve"); return own.sent.at(-1)[1]; };
+  assert.deepEqual(await sent(first), { id: "l1", decision: "approve", seen: "s1", text: "Hola" });
+  assert.deepEqual(await sent(page(good, talk("Hola"), talk("Hola")), "Hola, @Todos"), { id: "l1", decision: "approve", seen: "s1", text: "Hola, @Todos", everybody: true });
+  await first.changes.decide(first.row(), "undo");
+  assert.deepEqual(first.sent.at(-1)[1], { id: "l1", decision: "undo" });
+  // Why nothing was sent, and the words that were written stay.
+  for (const [status, code, problem] of [[409, "calls_everybody", "everybody"], [409, "changed", "changed"], [400, "invalid", "message"], [503, "unavailable", "unsent"]]) {
+    const own = page({ status, body: { error: { code } } }, talk("Hola"), talk("Hola"));
+    await sent(own, "Hola a las 10");
+    assert.deepEqual([own.changes.problem(own.row().key), own.changes.draft(own.row().list)], [problem, "Hola a las 10"], code);
+  }
 });

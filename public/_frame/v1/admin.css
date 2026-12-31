@@ -116,3 +116,23 @@
   :is(.adm-exits, .adm-exit) summary { min-height: 2.75rem; padding-block: 0.75rem; cursor: pointer; }
   :is(.adm-exits, .adm-exit) .ok-todos b > a { min-height: 2.75rem; margin-block: -0.5rem; }
 }
+
+/* ── The actions of a program of outside ────────────────────────────────── */
+/* What the program writes is on its own ground, and never in the voice of the page. */
+.adm-actions .ok-todos li > :is(details, .adm-change, .ok-problem) { grid-column: 1 / -1; min-width: 0; }
+.adm-actions .ok-todos b { outline-offset: 0.25rem; }
+.adm-actions .ok-todos small > [data-late] { color: var(--ok-warn); font-weight: 600; }
+.adm-actions .ok-more-of > summary { width: fit-content; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.adm-change { display: grid; gap: 0.75rem; padding-bottom: 0.75rem; }
+.adm-sides { display: grid; gap: 1rem; }
+.adm-sides > section { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.ok-panel.is-admin .adm-sides h4 { color: var(--ok-fg); font-weight: 600; }
+.adm-said { display: grid; align-content: start; gap: 0.5rem; min-width: 0; margin: 0; padding: 0.625rem 0.75rem; border-left: 3px solid var(--ok-line-strong); background: var(--ok-surface-2); overflow-wrap: anywhere; }
+.adm-said p { white-space: pre-line; }
+.adm-said h5 { margin: 0; color: var(--ok-fg-3); font: 400 var(--ok-t-small) / 1.4 var(--ok-font); }
+.adm-said ul { display: grid; gap: 0.375rem; margin: 0; padding: 0; list-style: none; }
+.adm-said li:last-child { border-bottom: 0; }
+@media (min-width: 45rem) { .adm-said { background: var(--ok-surface); } }
+.adm-said li span { color: var(--ok-fg-2); font-size: var(--ok-t-small); }
+.adm-said code { font: 500 0.9375rem / 1.4 var(--ok-font-num); }
+@container ok-client (min-width: 34rem) { .adm-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
