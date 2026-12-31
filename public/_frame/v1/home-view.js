@@ -62,7 +62,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
    */
   async function readClients(sure = false) {
     const mine = ++reading, late = () => mine !== reading;
-    const found = await read("/api/bff/v1/my-clients").then(({ clients, plane_membership_known: known }) => ({ clients: clients.map(({ id, name, logo, colour }) => ({ id, name, logo, colour })), known }))
+    const found = await read("/api/bff/v1/my-clients").then(({ clients, plane_membership_known: known }) => ({ clients: clients.map(({ id, name, logo, colour, plane_project_id }) => ({ id, name, logo, colour, plane: plane_project_id })), known }))
       .catch((error) => ({ clients: [403, 404].includes(error?.status) ? [] : null, failed: true }));
     if (late()) return;
     const asks = !found.failed && !found.clients.length && data.can?.includes("clients");

@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { firstClients, lineOfClient, rulerOf } from "../public/_frame/v1/home-around.js";
 
 const TODAY = "2026-12-30", visit = (hour, more = {}) => ({ key: hour, today: TODAY, due: TODAY, urgency: "today", kind: "decision", shows: { hour, picture: null }, ...more });
-const piece = (more = {}) => ({ key: "p", today: TODAY, due: "2026-12-31", urgency: "tomorrow", kind: "decision", shows: { hour: "", picture: { src: "/p" } }, ...more });
-const task = (more = {}) => ({ key: "t", today: TODAY, due: null, urgency: "undated", kind: "work", ...more });
+const piece = (more = {}) => ({ key: "p", pending: true, today: TODAY, due: "2026-12-31", urgency: "tomorrow", kind: "decision", shows: { hour: "", picture: { src: "/p" } }, ...more });
+const task = (more = {}) => ({ key: "t", pending: true, today: TODAY, due: null, urgency: "undated", kind: "work", ...more });
 
 test("each hour of today is in its place, and two that are close go in two lines", () => {
   const { hours, events, lanes, now } = rulerOf([visit("17:15"), visit("12:00"), visit("12:30")], 10 + 20 / 60);
@@ -26,9 +26,11 @@ test("first whoever has something now, in the order of Inicio, and five in all",
 
 test("under a client, the first that is true, and nothing when nothing is known", () => {
   const say = (rows, works = null) => lineOfClient({ rows, today: TODAY, works }), late = task({ due: "2026-12-29", urgency: "late" });
-  assert.equal(say([late, piece(), visit("12:30")]), "Cita hoy, a las 12:30");
-  assert.equal(say([piece(), late]), "Una tarea venció ayer");
-  assert.equal(say([piece(), task()]), "Una pieza te espera");
+  assert.equal(say([visit("12:30")]), "Cita hoy, a las 12:30");
+  assert.equal(say([late, piece(), visit("12:30")]), "Dos cosas te esperan");
+  assert.equal(say([late]), "Una tarea venció ayer");
+  assert.equal(say([piece(), task()]), "Dos cosas te esperan");
+  assert.equal(say([piece(), visit("12:30")]), "Una pieza te espera");
   assert.equal(say([piece(), piece({ key: "q" })]), "Dos piezas te esperan");
   assert.equal(say([task()]), "Una cosa te espera");
   assert.equal(say([visit("10:00", { due: "2026-12-31" })]), "Cita mañana, a las 10:00");
