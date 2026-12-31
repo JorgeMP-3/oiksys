@@ -121,6 +121,17 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.deepEqual(await page.locator(".tar-name").allInnerTexts(), ["Factura de noviembre", "Revisar el presupuesto de la estantería", "Pedir las fotos nuevas", "Cartel de Reyes", "Ideas para la primavera"]);
       await page.locator(".tar-client", { hasText: "Librería Papel de Río" }).first().waitFor();
       assert.equal(await wide(page), 0);
+      // The one that leads is opened in Plane from here, at the address that its own page has. If that address cannot be read, there is no button, and the list is as it was.
+      const there = `${company.plane.address}/demo/browse/${shortName(bookshop)}-${company.plane.projects[bookshop].tasks[3].created}/`, inPlane = page.getByRole("link", { name: "Abrir en Plane" });
+      assert.deepEqual([await page.locator(".tar-first").getByRole("link", { name: "Abrir en Plane" }).getAttribute("href"), await inPlane.count()], [there, 1]);
+      const one = "**/api/tareas/v1/tarea?*", asked = page.waitForEvent("requestfailed", (request) => request.url().includes("/v1/tarea?"));
+      await page.route(one, (route) => route.abort());
+      await go("/tareas/");
+      await asked;
+      assert.deepEqual([await inPlane.count(), await page.locator(".tar-task").count()], [0, 5]);
+      await page.unroute(one);
+      await page.locator(".tar-first").click();
+      await page.locator(".tar-one").getByRole("heading", { name: "Factura de noviembre" }).waitFor();
 
       await go("/next/");
       // On a computer it leads already, and a press on its row would open it at once.
@@ -129,7 +140,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await page.locator(".ok-lead").getByRole("link", { name: "Abrir", exact: true }).click();
       await page.locator(".tar-one").waitFor();
       assert.match(await said(page.locator(".tar-one")), /Factura de noviembre Cliente Librería Papel de Río(?: L)? Fecha Venció el .* Estado Por hacer Prioridad Urgente/);
-      assert.equal(await page.getByRole("link", { name: "Abrir en Plane" }).getAttribute("href"), `${company.plane.address}/demo/browse/${shortName(bookshop)}-${company.plane.projects[bookshop].tasks[3].created}/`);
+      assert.equal(await inPlane.getAttribute("href"), there);
       await page.getByRole("link", { name: "Todas mis tareas" }).click();
       await page.locator(".tar-list").waitFor();
     });

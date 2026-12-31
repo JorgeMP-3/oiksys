@@ -67,11 +67,20 @@ const clientOf = (id, names) => (names.has(id) ? el("span", { class: "tar-client
 const dueLine = (one, today) => el(one.due ? "time" : "span", { datetime: one.due, class: "tar-due" + (one.due && one.due < today ? " is-late" : "") }, dueOf(one, today));
 const alert = (text, look = "is-warn", ...more) => el("p", { class: `ok-alert ${look}`.trim(), role: "status" }, text, ...more);
 const state = ({ title, text, go }) => el("div", { class: "tar-first" }, el("h2", { class: "tar-say" }, title), el("p", { class: "tar-more" }, text), go ? el("div", { class: "tar-do" }, el("a", { class: "ok-btn is-primary", href: KEY }, go)) : null);
+/** Where a task is in Plane, once it is known. The list does not say it. */
+const places = new Map();
+/** «Abrir en Plane» of the one that leads. Its address is asked for when the page is already there: until it comes, the button has its place and is not seen. */
+function opens(id) {
+  const link = el("a", { class: "ok-btn is-primary", href: places.get(id), rel: "noopener noreferrer" }, t.open);
+  if (!places.has(id)) read(API + "tarea?item=" + encodeURIComponent(id), false).then(({ url }) => { places.set(id, url); link.href = url; }, () => {});
+  return el("div", { class: "tar-do" }, link);
+}
 /** One task, large or in the list: the same things, and the whole of it is the link. Its day and its logo go after the words, for whoever has them read aloud. */
-function task(one, { names, today, tag = "b" }) {
-  return el("a", { class: "tar-task", href: "?item=" + encodeURIComponent(one.id) }, el(tag, { class: tag === "b" ? "tar-name" : "tar-name tar-say" }, one.title),
+function task(one, { names, today, large = false }) {
+  const href = "?item=" + encodeURIComponent(one.id);
+  return el(large ? "article" : "a", large ? { class: "tar-first tar-task" } : { class: "tar-task", href }, large ? el("h2", { class: "tar-name tar-say" }, el("a", { href }, one.title)) : el("b", { class: "tar-name" }, one.title),
     one.ready ? el("small", { class: "is-ready" }, t.readyShort(one.ready, today)) : one.waits ? el("small", {}, t.waits(one.waits)) : one.left ? el("small", {}, t.left(one.left)) : null,
-    dueLine(one, today), el("small", { class: "tar-how" }, clientOf(one.client, names), el("span", {}, [one.state, one.priority === "none" ? "" : t.priority[one.priority]].filter(Boolean).join(" · "))), leaf(one.due, today));
+    dueLine(one, today), el("small", { class: "tar-how" }, clientOf(one.client, names), el("span", {}, [one.state, one.priority === "none" ? "" : t.priority[one.priority]].filter(Boolean).join(" · "))), large ? opens(one.id) : null, leaf(one.due, today));
 }
 
 function drawList({ list, names }, ...notes) {
@@ -87,7 +96,7 @@ function drawList({ list, names }, ...notes) {
     ...notes, list.readOnly ? alert(t.readOnly) : null, list.unread.length ? alert(t.missing(joined(list.unread, names))) : null, list.outside.length ? alert(t.outside(joined(list.outside, names))) : null,
     list.renew ? alert(t.renew(list.renew, today) + " ", "", el("a", { class: "ok-link", href: KEY }, t.renewDo)) : null,
     half ? el("div", { class: "tar-first" }, el("h2", { class: "tar-say" }, t.piece.half(half.title, half.made, half.of)), el("p", { class: "tar-more" }, t.piece.halfAbout), decide(half))
-      : first ? el("div", { class: "tar-first" }, task(first, { ...show, tag: "h2" })) : whole ? el("div", { class: "tar-first" }, el("h2", { class: "tar-say" }, t.none)) : null];
+      : first ? task(first, { ...show, large: true }) : whole ? el("div", { class: "tar-first" }, el("h2", { class: "tar-say" }, t.none)) : null];
   const others = [...halves.map((one) => el("div", { class: "tar-half" }, el("p", {}, t.piece.half(one.title, one.made, one.of), " ", t.piece.halfAbout), decide(one))),
     rest.length ? el("h2", {}, half ? t.count(items.length) : t.after) : null, rest.length ? el("ul", { class: "tar-list" }, ...rest.map((one) => el("li", {}, task(one, show)))) : null].filter(Boolean);
   return others.length ? page(lead, [...others, foot]) : page([...lead, foot]);

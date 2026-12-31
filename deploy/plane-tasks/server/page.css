@@ -33,11 +33,18 @@
 
 /* One task, large: the words at the left and its leaf at the right, or over them where there is no room. */
 .tar-first { width: 100%; max-width: 160rem; }
-.tar-first > .tar-task, .tar-one { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 2.5rem; text-decoration: none; }
-.tar-first > .tar-task > *, .tar-one > * { grid-column: 1; }
-.tar-first > .tar-task:hover .tar-name { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.12em; }
-.tar-first > .tar-task > .tar-due { margin-top: 1.25rem; font-size: 1.5rem; font-weight: 700; }
-.tar-first > .tar-task > small { margin-top: 0.75rem; font-size: 1.1875rem; }
+.tar-first.tar-task, .tar-one { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 2.5rem; text-decoration: none; }
+.tar-first.tar-task > *, .tar-one > * { grid-column: 1; }
+/* The whole of it opens the task, and its button is over that. */
+.tar-first.tar-task { position: relative; }
+.tar-first .tar-name a { text-decoration: none; outline: none; }
+.tar-first .tar-name a::after { content: ""; position: absolute; inset: -0.5rem; }
+.tar-first .tar-name a:focus-visible::after { outline: var(--ok-focus-w) solid var(--ok-on-hero); }
+.tar-first .tar-name a:hover { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.12em; }
+.tar-task > .tar-do { position: relative; justify-self: start; }
+.tar-task > .tar-do > :not([href]) { visibility: hidden; }
+.tar-first.tar-task > .tar-due { margin-top: 1.25rem; font-size: 1.5rem; font-weight: 700; }
+.tar-first.tar-task > small { margin-top: 0.75rem; font-size: 1.1875rem; }
 .tar-first .tar-client { gap: 0.625rem; }
 .tar-first .tar-client .ok-logo { --s: 2.25rem; }
 .tar .tar-first .tar-leaf { grid-column: 2; grid-row: 1 / span 12; width: clamp(8rem, 24cqi, 25rem); box-shadow: 0 22px 60px rgb(0 0 0 / 0.35); }
@@ -134,8 +141,8 @@
   .tar :is(.tar-lead, .tar-rest) .ok-btn { min-height: 3.375rem; padding-inline: 1.5rem; font-size: 1.1875rem; }
   .tar-more { font-size: 1.5rem; }
   .tar-do + .tar-more { font-size: 1.1875rem; }
-  .tar-first > .tar-task > .tar-due { font-size: 2.25rem; }
-  .tar-first > .tar-task > small { font-size: 1.625rem; }
+  .tar-first.tar-task > .tar-due { font-size: 2.25rem; }
+  .tar-first.tar-task > small { font-size: 1.625rem; }
   .tar-first .tar-client .ok-logo { --s: 3.25rem; }
   .tar-one dt { font-size: 1.1875rem; }
   .tar-one dd { font-size: 1.75rem; }
@@ -155,8 +162,9 @@
   .tar-top { margin-bottom: 1.25rem; }
 }
 @media (max-width: 37.5rem) {
-  .tar-first > .tar-task, .tar-one { grid-template-columns: minmax(0, 1fr); }
+  .tar-first.tar-task, .tar-one { grid-template-columns: minmax(0, 1fr); }
   .tar .tar-first .tar-leaf { grid-column: 1; grid-row: 1; width: 6.5rem; margin-bottom: 1.25rem; box-shadow: none; }
   .tar-one dl { gap: 1rem 2rem; }
-  .tar-one > .tar-do > .ok-btn, .tar-piece > .tar-do > .ok-btn, .tar-piece form > .tar-do > .ok-btn { width: 100%; }
+  .tar-task > .tar-do { justify-self: stretch; }
+  :is(.tar-one, .tar-task) > .tar-do > .ok-btn, .tar-piece > .tar-do > .ok-btn, .tar-piece form > .tar-do > .ok-btn { width: 100%; }
 }
