@@ -157,8 +157,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await told.locator(".ok-row-main").click();
     await panel(page).getByText(/^Contestó Olga Ejemplo, hoy a las /).waitFor();
     assert.equal(await panel(page).locator(".ok-known-text").innerText(), ANSWER);
-    // On a computer the list has not gone anywhere: its own way closes what is open.
-    await (wide ? page.getByRole("link", { name: /^Avisos/ }).click() : page.goBack());
+    assert.equal(await told.count(), 1, "opening a reply leaves it unread");
+    await page.locator(".ok-lead-do").getByRole("button", { name: /^Visto/ }).click();
     await panel(page).waitFor({ state: "detached" });
     await page.locator(".ok-list-area[aria-busy=false]").waitFor();
     // Read, it goes with the ones that were seen, once the list has been read again.
