@@ -287,11 +287,11 @@ export function pieces({ reader, record, outside, kinds, now, times }) {
   }
   /**
    * Whether something of a part is in Plane that is not written down here, because this application was put back from an older copy. It is written down again, so
-   * that what is said of it is true, and nothing else is created of it: what its person saw is no longer what there would be.
+   * that what is said of it is true, and nothing else is created of it: what its person saw is no longer what there would be. Whoever is out of that project cannot look.
    */
   async function recovered(id, item, client, { person, ask, may, seal, list, since }) {
     const project = await may(client), [from, source] = item.split("."), wait = () => Math.max(1, Math.round(times.last + times.change - since()));
-    const find = (n) => reader.find({ project, external_id: `${externalOf(person, id)}:${n}`, ask, wait: wait() }), first = project && await find(0);
+    const find = (n) => reader.find({ project, external_id: `${externalOf(person, id)}:${n}`, ask, wait: wait() }), first = project && await find(0).catch((error) => { if (error.outside) return null; throw error; });
     if (!first) return false;
     const tasks = [first, ...await Promise.all(seal.slice(1).map((_, n) => find(n + 1)))];
     const people = await Promise.all(tasks.map(async (task, n) => {

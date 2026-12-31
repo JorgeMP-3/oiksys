@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { listsOf } from "../public/_frame/v1/home-model.js";
-import { apartIn, callsIn, changeRows, createChanges, PROPOSALS, toldOf } from "../public/_frame/v1/proposals-model.js";
+import { apartIn, callsIn, changeRows, createChanges, PROPOSALS, toldOf, whyOf } from "../public/_frame/v1/proposals-model.js";
 
 const person = (name, id = null, photo = null) => ({ name, id, photo });
 const item = (title, who = [person("Mateo")]) => ({ title, who, due: null, labels: [] });
@@ -134,6 +134,20 @@ test("a task for somebody says for whom, what and by when, and how it ended with
   assert.deepEqual([ends("done").kind, ends("done").context.split(" · ")[0], ends("none", "same_title").kind, ends("unknown").context.split(" · ")[0]], ["notice", "Tarea puesta", "decision", "Tarea nueva"]);
   // Its words are only of one thing that has them, and only while it waits.
   for (const wrong of [given({}, { words: null }), given({}, { words: { title: 255 } }), given({}, { words: { title: 255, text: 0 } }), given({}, { subject: null }), given({ things: 2, items: [item("a"), item("b")] }), { ...ends("done").list, words }]) assert.throws(() => rowsOf(wrong), { message: "proposals_invalid" });
+});
+
+test("emojis joined in one stay one in a title, nobody has corrected it for that, and what turns the line round goes out", async () => {
+  const FAMILY = "👨\u200d👩\u200d👧 y el perro", of = (title) => given({ items: [item(title, [person("Luis")])] }, { subject: title }), one = page({ status: 400, body: {} }, null, of(FAMILY)), { changes, row, sent } = one, { list, title } = row();
+  assert.deepEqual([changes.subject(list), list.parts[0].items[0].title, title], [FAMILY, FAMILY, `Una tarea para Luis: «${FAMILY}»`]);
+  await changes.decide(row(), "approve");
+  assert.equal(sent[0][1].subject, FAMILY);
+  // What joins nothing, and what could make it say something else, as always.
+  assert.deepEqual(["a\u200db", "👨\u200d y", "a\u202eb", "a\u200bb\n"].map((title) => rowsOf(of(title))[0].list.subject), ["a b", "👨  y", "a b", "a b"]);
+});
+
+test("whoever is out of the project is told so, by the name of its program or without it", () => {
+  assert.equal(whyOf("plane-tasks.give@1", "outside", { leaves: "Plane" }), "Ya no estás en ese proyecto de Plane, o ahí solo puedes mirar, así que no se ha seguido. Pide a quien lo administra que te añada.");
+  assert.match(whyOf("plane-tasks.copy@1", "outside", {}), /^Ya no estás en ese proyecto, o ahí solo puedes mirar/);
 });
 
 test("the title and the text of a task go with the yes as its person left them, without a text too, and stay if they are refused", async () => {

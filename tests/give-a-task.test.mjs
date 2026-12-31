@@ -65,7 +65,9 @@ test("what cannot be is said before anything waits, the person last, and of what
   plane.projects[cafe].tasks.at(-1).archived = true;
   assert.equal((await give()).result, "prepared", "one that Plane does not show him is as if there was none");
   plane.projects[cafe].tasks.at(-1).archived = false;
-  assert.deepEqual([await give({ client: "Obrador Inventado", title: "Otra" }), await give({ to: "Nadie Conocido", title: "Otra" }), await give({ to: "Mateo Lino", title: "Otra" })], Array(3).fill("404 not_found"));
+  assert.deepEqual([await give({ client: "Obrador Inventado", title: "Otra" }), await give({ to: "Nadie Conocido", title: "Otra" }), await give({ to: "Mateo Lino", title: "Otra" })], ["404 not_found", ...Array(2).fill("404 not_found no_person")]);
+  // The person is looked at last: with a client that he does not see, the answer is the one of the client.
+  assert.equal(await give({ client: "Obrador Inventado", to: "Nadie Conocido", title: "Otra" }), "404 not_found");
   // Only he can want both, and he reads that there is another one.
   assert.equal((await give({ same_title: "Enviar el presupuesto", title: "Enviar el presupuesto", due: null })).result, "prepared");
   const two = await waits();
@@ -83,7 +85,7 @@ test("what cannot be is said before anything waits, the person last, and of what
   await set([grant(member.id, [a], "crear")]);
   assert.equal(await give({ title: "Otra" }), "409 refused no_permission");
   await set([grant(member.id, "*", "crear"), grant(owner.id, [a])]);
-  assert.equal(await give({ title: "Otra" }), "404 not_found");
+  assert.equal(await give({ title: "Otra" }), "404 not_found no_person");
   assert.deepEqual([sent().length, Boolean(hers), Boolean(b), Boolean(company)], [0, true, true, true]);
 });
 
@@ -108,6 +110,9 @@ test("two that wait for the same make one, and another one with that name that n
   assert.equal(await yes({ title: "Llamar al perito", text: "" }), 200);
   assert.deepEqual([outcomes(await over(it)), made(cafe).length], [[["stopped", "same_title", ["none"]]], 1]);
   await read();
+  // The signs at the end do not make another name: the agent asks once more.
+  plane.projects[cafe].tasks.push(task(94, { name: "Migrar a C" }), task(95, { name: "Subir el 5" }));
+  assert.deepEqual([await give({ title: "Migrar a C#" }), await give({ title: "Subir el 5%…" })], Array(2).fill("409 refused same_title"));
   // One that was there when he read it does not stop it, and there are two.
   assert.equal((await give({ title: "Llamar al perito", same_title: "llamar al perito" })).result, "prepared");
   const both = await waits();
@@ -164,6 +169,9 @@ test("what changes between the reading and the yes stops it, and nothing is made
   // She loses the client, or leaves the project in Plane only.
   assert.deepEqual(await meanwhile(() => set([grant(owner.id, [a])]), () => set([grant(owner.id, "*")])), ["stopped", "cannot_receive", ["none"]]);
   assert.deepEqual(await meanwhile(() => { plane.projects[cafe].left = [ownerThere]; }, () => { plane.projects[cafe].left = []; }), ["stopped", "cannot_receive", ["none"]]);
+  // He is out of that project in Plane himself, or may only look there. To wait would not mend it.
+  assert.deepEqual(await meanwhile(() => { plane.projects[cafe].left = [memberThere]; }, () => { plane.projects[cafe].left = []; }), ["stopped", "outside", ["none"]]);
+  assert.deepEqual(await meanwhile(() => { plane.projects[cafe].members[memberThere] = 5; }, () => { plane.projects[cafe].members[memberThere] = 15; }), ["stopped", "outside", ["none"]]);
   // He may not create there any more.
   assert.deepEqual(await meanwhile(() => set([grant(member.id, [a], "crear")]), () => set([grant(member.id, "*", "crear")])), ["stopped", "client", ["none"]]);
   // Somebody makes one by hand with the same name.

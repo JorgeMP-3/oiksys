@@ -10,9 +10,11 @@ const DAY = /^\d{4}-\d\d-\d\d$/, TITLE = 255, TEXT = 500;
 const KNOWN = 50;
 const no = (status, code) => { throw new Refused(status, code); };
 const words = (value, most) => typeof value === "string" && value.trim() !== "" && value.length <= most;
-/** Two names that a person would read as the same one: accents, capitals, spaces, what is not seen and the sign at the end do not count. */
+/** Two names that a person would read as the same one: accents, capitals, spaces, what is not seen and the signs at the end do not count. */
 const plain = (name) => name.normalize("NFKD").replace(/[\p{M}\p{Cf}]/gu, "").replace(/\s+/gu, " ").replace(/[\s\p{P}]+$/u, "").trim().toLowerCase();
 const short = (id) => id.slice(0, 8);
+/** Whoever asks is not in that project of Plane: to ask again is of no use. */
+const left = (error) => { throw error.outside ? new Refused(409, "outside") : error; };
 /** A text without any format as Plane keeps it: one paragraph for each line. The way out works it out again from the seal (deploy/server/way-out/way-out.mjs). */
 export const paragraphs = (text) => text.split("\n").map((line) => `<p>${line.replace(/[&<>]/g, (sign) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[sign])}</p>`).join("");
 
@@ -23,7 +25,7 @@ export const paragraphs = (text) => text.split("\n").map((line) => `<p>${line.re
 export function giving({ reader, record, making, may, late, times, now = Date.now }) {
   /** Who may have a task there, and which ones are open with this name, as the key of whoever asks sees them. */
   async function around({ project, ask, end }, account, title) {
-    const [members, open] = await Promise.all([reader.members({ project, ask, end }), reader.open({ project, ask, end })]).catch((error) => { throw error.outside ? new Refused(409, "outside") : error; });
+    const [members, open] = await Promise.all([reader.members({ project, ask, end }), reader.open({ project, ask, end })]).catch(left);
     if (!members.has(account)) no(409, "outside");
     return { members, same: open.filter(({ name }) => plain(name) === plain(title)).map(({ id }) => short(id)) };
   }
@@ -54,7 +56,7 @@ export function giving({ reader, record, making, may, late, times, now = Date.no
     const { title, text, due, to } = seen, place = { client, project }, what = { client, to, title, text, due, steps: [] };
     if (!begun) {
       // Put back from an older copy, nothing is written down here of what was made.
-      const there = await reader.find({ project, external_id: making.externalOf(person, id) + ":0", ask, wait: times.after });
+      const there = await reader.find({ project, external_id: making.externalOf(person, id) + ":0", ask, wait: times.after }).catch(left);
       if (there) { record.recovered({ person, id, client, project, source: null, kind: null, origin: null, list, tasks: [there], people: [null] }); return { done: true, items: ["done"] }; }
     }
     const body = async ({ external_source, external_id, end }) => {
