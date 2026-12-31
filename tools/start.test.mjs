@@ -318,6 +318,10 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         await panel.getByRole("button", { name: "Cambiar tu puesto" }).waitFor();
         // No departure, change of membership or menu with either action for the owner.
         assert.deepEqual(await panel.locator(".adp-one").getByRole("button").allInnerTexts(), ["Cambiar tu puesto"]);
+        const { csrf_token } = await (await admin.request.get("/auth/session")).json();
+        const headers = { "x-csrf-token": csrf_token };
+        assert.equal((await admin.request.post("/api/admin/identities", { headers, data: { orden: "desactivar", user_id: owner.id } })).status(), 403);
+        assert.equal((await admin.request.put("/api/admin/membership", { headers, data: { user_id: owner.id, member_type: "client" } })).status(), 400);
         await person(admin, "Bruno Olmo").click();
         await panel.getByRole("heading", { name: "¿Bruno Olmo es del equipo?" }).waitFor();
         // The workshop offers just one role. Interrupt that second write after the real membership change.
