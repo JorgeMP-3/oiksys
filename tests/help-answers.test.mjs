@@ -18,7 +18,7 @@ const OUTSIDE = ["Añadir a pantalla de inicio", "Añadir", "Instalar aplicació
 const THEIRS = { "app-plane": ["ejemplo", "Elementos de trabajo"], "app-vault": ["Accediendo a", "Autoalojado"] };
 // Of a page that only comes later: the one where the program of the agent asks for a yes, which the terminal opens; and
 // what the sheet of somebody says once they have been taken out, which tests/departures-page.test.mjs follows.
-const LATER = { agente: ["Conectar", "Desconectar"], baja: ["Falta quitar el acceso", "Marcar hecho", "Bajas pendientes"] };
+const LATER = { agente: ["Conectar", "Desconectar", "Permitir"], baja: ["Falta quitar el acceso", "Marcar hecho", "Bajas pendientes"] };
 
 /** What a person has to find to follow each answer. `s`: { page, go, see, person, also, found, wide, said }: `see` notes
  * the name it finds, and `also` follows another answer that this one goes through, once for each person. `own` opens the
@@ -160,9 +160,11 @@ const FOLLOW = {
   alta: async (s) => {
     await s.go(CLIENTS);
     const add = s.page.locator("[data-ok-action]:visible"), { x, y } = await add.evaluate((one) => { const { right, top } = one.getBoundingClientRect(); return { x: right / innerWidth, y: top / innerHeight }; });
-    assert.ok(x > 0.8 && y < 0.25, "at the top, on the right");
+    // On a computer, beside it there is what is of this person.
+    assert.ok(x > 0.7 && y < 0.25, "at the top, on the right");
     await add.click();
     await s.page.getByLabel("Nombre del cliente").waitFor();
+    assert.equal(await add.locator("svg").count(), 1, "with its +");
     await s.go(ADMIN);
     await s.person();
   },
