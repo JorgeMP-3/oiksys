@@ -11,6 +11,13 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN corepack pnpm install --frozen-lockfile --prod --ignore-scripts
 
+# Compile once, before the image reaches any company. Keep the build tools out of the portal.
+FROM deps AS checks
+RUN corepack pnpm install --frozen-lockfile --ignore-scripts && cp -RL node_modules/typescript /typescript
+COPY LICENSE ./
+COPY src/claude src/claude
+RUN node src/claude/build.mjs
+
 FROM base AS portal
 COPY --from=deps /app/node_modules node_modules
 COPY package.json LICENSE THIRD_PARTY_NOTICES.md ./
@@ -18,6 +25,7 @@ COPY deploy/server/postgres-LICENSE.txt ./licenses/
 RUN cp /usr/local/LICENSE licenses/node-LICENSE.txt && \
     test -s node_modules/postgres/package.json && grep -q '"license": "Unlicense"' node_modules/postgres/package.json
 COPY src src
+COPY --from=checks /app/src/claude/dist src/claude/dist
 COPY public public
 COPY content content
 COPY devkit/modules devkit/modules
@@ -34,10 +42,7 @@ ENV OIKSYS_INSTALLATION_DIR=/site
 USER node
 CMD ["node", "src/server.mjs"]
 
-# Only the collector needs the kit's parser. Keep it out of the default portal image.
-FROM deps AS checks
-RUN corepack pnpm install --frozen-lockfile --ignore-scripts && cp -RL node_modules/typescript /typescript
-
+# Only the collector needs the kit's parser.
 FROM portal AS tools
 COPY --from=checks /typescript node_modules/typescript
 COPY deploy/herramientas deploy/herramientas
