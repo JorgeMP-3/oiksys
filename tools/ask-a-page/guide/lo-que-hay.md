@@ -1,6 +1,6 @@
 # Lo que Agencia Tejado ya tiene
 
-Qué resuelve cada programa y cada página de la agencia, con las palabras de quien lo busca. La lista está escrita a mano, y comprobada con la agencia el 31 de diciembre de 2026 a las 14:50.
+Qué resuelve cada programa y cada página de la agencia, con las palabras de quien lo busca. La lista está escrita a mano, y comprobada con la agencia el 31 de diciembre de 2026 a las 18:50.
 
 **Quién trabaja aquí:** Marta Roble y Jorge, que son los dueños. Luis Pardo y Bea Soto llevan clientes. Nora Vidal diseña. Hugo Ferrer lleva los anuncios y se va estos días.
 **Sus clientes:** Obrador Lumbre, Cocinas Brizal, Autoescuela Timón, Librería Papel de Río y Café de la Plazuela.
@@ -33,6 +33,7 @@ Qué resuelve cada programa y cada página de la agencia, con las palabras de qu
 ### Citas
 - **Resuelve:** quién viene cada día, a qué hora y para qué. Las reuniones y visitas con clientes, por semanas.
 - **Lo piden así:** agenda, calendario de reuniones, quién viene mañana, apuntar una visita, cambiar o anular una cita, quién la ha cambiado, saber si ya ha llegado.
+- **Con tu agente:** «apunta una cita con Cocinas Brizal el lunes a las once, para cerrar el presupuesto», o «pásala a las cinco». Te la deja en Inicio y queda apuntada cuando dices que sí. Si a esa hora ya hay otra cita, lo sabes antes. Anularla lo haces tú, en la página.
 - **No hace:** el cliente no puede pedir la cita él mismo. No avisa por correo ni al móvil. No lleva los turnos ni las vacaciones del equipo.
 - **Quién lo ve:** todos, las de los clientes que llevan.
 - **Se abre en:** https://development.tail225518.ts.net:8491/citas/
@@ -47,7 +48,8 @@ Qué resuelve cada programa y cada página de la agencia, con las palabras de qu
 
 ### Tareas
 - **Resuelve:** tus tareas de Plane, sin salir de OikSys. Se ven, se terminan, se pasan a otra persona y se copian a otro cliente. También se crea una con sus pasos ya puestos: publicación, vídeo o cartel.
-- **Lo piden así:** mis tareas, qué me queda por hacer, qué tengo con retraso, marcar una tarea como hecha, pasarle una tarea a un compañero, el mismo cartel para otro cliente, crear una publicación con sus pasos.
+- **Lo piden así:** mis tareas, qué me queda por hacer, qué tengo con retraso, marcar una tarea como hecha, pasarle una tarea a un compañero, ponerle una nueva, el mismo cartel para otro cliente, crear una publicación con sus pasos.
+- **Con tu agente:** «ponle a Luis una tarea en Cocinas Brizal: enviar el presupuesto, para el viernes». También prepara terminar, pasar o copiar las tuyas. Lo lees en Inicio y está en Plane cuando dices que sí. Solo puede dársela a quien lleva ese cliente. Sin agente, una tarea para un compañero se crea en Plane.
 - **Se hace allí:** conectar tu cuenta de Plane, una vez.
 - **No hace:** no enseña las tareas de los demás. Eso está en Plane.
 - **Quién lo ve:** cada uno, las suyas.
@@ -61,11 +63,11 @@ Qué resuelve cada programa y cada página de la agencia, con las palabras de qu
 - **Se abre en:** https://development.tail225518.ts.net:8483/agencia-tejado/
 
 ### Buzón
-- **Resuelve:** que tu agente te diga qué te ha escrito alguien por correo y te prepare la respuesta. La lees en Inicio y solo sale si dices que sí.
-- **Lo piden así:** qué me ha escrito Luis, resúmeme los correos de alguien, contéstale que sí, que mi agente conteste por mí.
-- **Se hace allí:** conectar tu correo, una vez. Lo demás se le pide a tu agente.
-- **No hace:** no escribe a quien no te ha escrito antes. No enseña la bandeja de entrada: eso es Correo.
-- **Quién lo ve:** Marta, Jorge, Luis, Nora y Bea, cada uno con su correo.
+- **Resuelve:** que tu agente te diga qué te ha escrito alguien por correo, te prepare la respuesta o te prepare un correo nuevo. Lo lees en Inicio, lo corriges si quieres, y solo sale si dices que sí.
+- **Lo piden así:** qué me ha escrito Luis, resúmeme los correos de alguien, contéstale que sí, escríbele a Inés que las fotos son el viernes, que mi agente conteste por mí, conectar mi correo de IONOS o de Gmail.
+- **Se hace allí:** conectar tu correo, una vez: el de la agencia, uno de IONOS o uno de Gmail. Los de IONOS y Gmail aún no se han probado con un buzón de verdad. Empieza con uno vacío, solo para pruebas, porque lo que envíes desde él sale de verdad. Lo demás se le pide a tu agente.
+- **No hace:** no escribe a cualquiera: solo a un contacto de un cliente que tenga su correo en la ficha, o a quien ya te haya escrito. A otra dirección escribes tú, por Correo. No manda copias ni adjuntos. No conecta Outlook. Se le pregunta por una persona: no sabe decirte todo lo que ha llegado hoy. No enseña la bandeja de entrada: eso es Correo.
+- **Quién lo ve:** Marta, Jorge, Luis, Nora y Bea, cada uno con su correo. Marta y Jorge eligen además qué correos se pueden conectar, y pueden añadir uno que lean varias personas, como info.
 - **Se abre en:** https://development.tail225518.ts.net:8491/buzon/
 
 ### Correo
@@ -100,7 +102,9 @@ Qué resuelve cada programa y cada página de la agencia, con las palabras de qu
 
 ### Mi perfil
 - **Resuelve:** lo tuyo: claro u oscuro, el orden de tu menú, qué puedes ver, dónde te llegan los avisos (correo, Telegram o ninguno) y tu agente. Al agente lo conectas, le dices qué le dejas hacer y ves qué ha hecho.
-- **Lo piden así:** que mi agente vea mis cosas, qué ha hecho mi agente, modo oscuro, ordenar el menú, no quiero más avisos.
+- **Tu agente puede:** decirte qué tienes hoy, qué se sabe de un cliente, qué te ha escrito alguien, qué se ha dicho en un canal y qué ha pasado con lo que te preparó. También te prepara citas, tareas, correos, mensajes y preguntas para un compañero. Nada cambia ni sale hasta que dices que sí en Inicio.
+- **Se hace allí:** permitirle cada cosa, una vez. Lo nuevo (escribir un correo, apuntar una cita, poner una tarea) empieza sin permiso, y un botón da de golpe lo que falta. Leer tu correo se permite aparte.
+- **Lo piden así:** que mi agente vea mis cosas, qué puede hacer mi agente, qué ha hecho mi agente, mi agente dice que no tiene permiso, modo oscuro, ordenar el menú, no quiero más avisos.
 - **No hace:** no cambia la contraseña. Quien cuida del servidor te manda un enlace para poner otra. La cuenta de Plane se conecta en Tareas.
 - **Quién lo ve:** cada uno, el suyo.
 - **Se abre en:** https://development.tail225518.ts.net:8491/next/perfil/
