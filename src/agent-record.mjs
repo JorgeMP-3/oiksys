@@ -90,6 +90,9 @@ export function changeLines(changes, sees, client = null) {
     return [{ ...one, app, clients: [...clients.values()], projects, receiver_id: to.size === 1 ? [...to][0] : null, ...over(one, parts) }];
   }).sort((a, b) => b.at - a.at);
 }
+/** What waits of a client that its person does not see any more: that there is one, how many things it was, and nothing of whom. They cannot answer it. */
+export const lostChanges = (changes, sees) => last(changes.filter(one => one.state === "waiting" && !personal(one.action) && NAMES.has(appOf(one.action)) && !(one.parts ?? [one]).some(part => sees(appOf(one.action)).has(part.client_id)))
+  .map(one => ({ ...one, app: appOf(one.action), things: one.parts?.reduce((all, part) => all + part.things, 0) || 1 })));
 /** What became of a list that is being done, from the parts that whoever looks may know. */
 const over = (one, parts) => one.parts && one.state === "doing" ? { state: endOf(parts), at: Math.max(one.at, ...parts.map(part => part.at ?? 0)) } : {};
 export function endOf(parts) {
@@ -122,4 +125,5 @@ export const personalAsked = rows => last(rows.filter(row => personal(row.operat
 export const personalChanges = changes => last(changes.filter(one => personal(one.action) && one.parts?.length && one.parts.every(part => part.client_id === null))
   .map(one => ({ ...one, app: appOf(one.action), ...over(one, one.parts) })));
 export const personalAskedLine = row => ({ day: row.day, ...head(row), read: row.operation, purpose: purposeOf(row.operation), times: row.times, last_at: iso(row.at) });
+export const lostChangeLine = (row, day) => ({ id: row.id, day: day(row.at), ...head(row), change: row.action, purpose: purposeOf(row.action), things: row.things, closed: true, ...moments(row) });
 export const personalChangeLine = (row, day) => ({ id: row.id, day: day(row.at), ...head(row), change: row.action, purpose: purposeOf(row.action), ...moments(row) });
