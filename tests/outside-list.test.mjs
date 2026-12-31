@@ -2,6 +2,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { application } from "../devkit/modules/application.mjs";
+import { structured } from "../deploy/server/mcp-out/structured.mjs";
 import { companyWithChat, reading } from "../test-support/company-with-chat.mjs";
 import { INVOICES } from "../test-support/invented-office.mjs";
 
@@ -64,6 +65,9 @@ test("only the list on the card, in one call, with all columns outside", async t
 test("no place, free arguments, writes or unmarked fields in a list", () => {
   const original = JSON.parse(readFileSync(INVOICES.PACKAGE + "/oiksys-modulo.json"));
   application(original);
+  const missing = structuredClone(original.agent_operations[0]);
+  delete missing.mcp.read.more;
+  assert.throws(() => structured({ invoices: [], nextPageToken: "more" }, missing), { code: "unreachable" });
   for (const change of [
     op => op.mcp.read.unique = "due", op => op.mcp.read.unique = "absent", op => op.output.fields.number.nullable = true,
     op => delete op.mcp.read.more, op => op.mcp.read.incomplete = ["hasMore", "hasMore"],

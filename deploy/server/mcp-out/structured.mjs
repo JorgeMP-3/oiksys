@@ -42,6 +42,7 @@ function checkAnswer(said) {
 /** Only the primary search cursor can be followed. Other signs of a partial result rule out an exact choice. */
 export function structuredList(said, how) {
   checkAnswer(said);
+  requireShape(typeof how.more === "string");
   const rows = pick(said, how.list), cursor = pick(said, how.more);
   requireShape(Array.isArray(rows));
   if (how.next) requireShape(cursor === undefined || typeof cursor === "string" && cursor.length <= 4096);
