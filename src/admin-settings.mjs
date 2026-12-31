@@ -2,7 +2,7 @@
 // module, but each owner keeps its own: only the BFF's live here. The fixed owners are not a setting: they stay in
 // their file and are not changed from the panel, so that there is always somebody to administer.
 import A from "../public/_frame/v1/es-admin.js";
-import { programs, programState } from "./agent-programs.mjs";
+import { PORTAL, programs, programState } from "./agent-programs.mjs";
 import T from "../public/_frame/v1/es.js";
 import { invited } from "../public/_frame/v1/client-words.js";
 import { CLIENT_NOUN, SERVICES } from "./installation.mjs";
@@ -10,7 +10,8 @@ import { MATRIX } from "./installation-roles.mjs";
 export const SCHEMA = "oiksys.config.v1";
 export const DEFAULT_ADMIN_ROLES = MATRIX.administrators ?? [];
 
-export function descriptor(matrix, noun = CLIENT_NOUN) {
+/** `search`: whether the agents of the people can search here. Without it, that switch is not there. */
+export function descriptor(matrix, noun = CLIENT_NOUN, search = false) {
   const person = (client, other) => invited(client, other, noun);
   const roles = matrix.roles.filter(role => role.id !== "client").map(role => ({ value: role.id, label: role.label }));
   return [
@@ -23,7 +24,7 @@ export function descriptor(matrix, noun = CLIENT_NOUN) {
     // Clients apart. With false, a guest does not see their data in OikSys; Plane does not change.
     { key: "clientes.pueden_entrar", type: "boolean", label: person("Los clientes pueden entrar", "Las personas invitadas pueden entrar"), default: true, group: "clientes",
       help: SERVICES.plane ? person("Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.", "Si las personas invitadas ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.") : T.local.guestSetting },
-    ...[...programs.values()].map(({ key, label, actions }) => ({ key, label, type: "boolean", default: false,
+    ...[...programs].filter(([id]) => id !== PORTAL || search).map(([, { key, label, actions }]) => ({ key, label, type: "boolean", default: false,
       group: "agent_programs", help: A.settings.programs[1], ...(actions ? { actions } : {}) })),
     ...(!SERVICES.plane ? [] : [
     // A single button: it is switched on in the release that opens the own sign-in and switched off from
@@ -48,11 +49,11 @@ function valid(setting, value) {
 }
 
 export class SettingsStore {
-  constructor(db, matrix, now = Date.now, noun = CLIENT_NOUN) {
-    this.db = db; this.matrix = matrix; this.now = now; this.call(noun);
+  constructor(db, matrix, now = Date.now, noun = CLIENT_NOUN, search = false) {
+    this.db = db; this.matrix = matrix; this.now = now; this.search = search; this.call(noun);
   }
   /** Its texts with the company's word for a client, that can change while the portal runs. */
-  call(noun) { this.settings = descriptor(this.matrix, noun); }
+  call(noun) { this.settings = descriptor(this.matrix, noun, this.search); }
   async values(handle = this.db) {
     const rows = await handle.query("SELECT key, value FROM settings WHERE key NOT LIKE 'company.%'");
     const stored = new Map(rows.map(row => [row.key, row.key.startsWith("agent_program.") ? row.value === "true" : JSON.parse(row.value)]));

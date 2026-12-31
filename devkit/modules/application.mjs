@@ -163,7 +163,15 @@ function agentOperations(m, endpoint) {
   const at = "agent_operations", operations = m.agent_operations;
   check(Array.isArray(operations) && operations.length <= 16, at);
   const keys = new Set();
-  for (const op of operations) (op?.tipo === "accion" ? agentAction : agentRead)(m, op, keys, endpoint);
+  for (const op of operations) ({ accion: agentAction, busqueda: agentSearch }[op?.tipo] ?? agentRead)(m, op, keys, endpoint);
+}
+// oiksys.agent-search.v1: the search of the portal for an agent looks here too, at the address where the search of a person already does.
+function agentSearch(m, op, keys) {
+  const at = "agent_operations";
+  fields(op, at, ["id", "version", "dueno", "tipo", "purpose", "permisos", "por_cliente", "datos_personales", "method", "path"]);
+  check(operation(m, op, keys) === m.nombre + ".search@1" && op.por_cliente, at + ".id");
+  check(op.permisos[0] === m.nombre + ":leer" && m.interfaz.busqueda?.includes("leer"), at + ".permisos");
+  check(op.method === "GET" && op.path === "/api" + m.ruta + "v1/buscar", at + ".path");
 }
 // The identity of an operation, and the permission of the application that it uses.
 function operation(m, op, keys) {

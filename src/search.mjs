@@ -101,22 +101,27 @@ export async function visibleClients(permissions, personId) {
   });
 }
 
+/**
+ * What each source asks for: `{ identity, session, query }`. For the agent of a person, also `only`, the clients that it may find among theirs, and
+ * `named`: with it, of a client only its name is looked at and said.
+ */
 export function searchAdapters({permissions, context, tools, toolPermission: toolPermissionOverride}) {
+  const theirs = async ({identity, session, only}, tx) => (await seenClients(permissions, identity, session?.planeIdentity === true, tx)).filter(({id}) => !only || only.has(id));
   // A tool's trial session has nobody behind it: no contact of a client, and nobody of the team.
   const ofSomebody = ({identity, session}) => identity.is_guest === false && session?.tokens?.provider !== 'sonda';
   return [
-    { fuente: 'clientes', capability: 'bff.my-clients@1', search: ({identity, session, query}) => permissions.snapshot(async tx => {
-      const words = wordsOf(query), clients = await seenClients(permissions, identity, session?.planeIdentity === true, tx), cards = await cardsOf(tx, clients);
+    { fuente: 'clientes', capability: 'bff.my-clients@1', search: asking => permissions.snapshot(async tx => {
+      const {identity, query, named} = asking, words = wordsOf(query), clients = await theirs(asking, tx), cards = await cardsOf(tx, clients);
       const ads = SERVICES.plane ? await withAds(permissions, identity.id, tx) : new Set();
-      const said = client => cards.get(client.id)?.line ?? '';
+      const said = client => (named ? '' : cards.get(client.id)?.line ?? '');
       return byName(words, clients.filter(c => matches(words, fold(c.name + ' ' + said(c)))), c => c.name).map(c =>
         ({tipo:'cliente', id:c.id, titulo:c.name, ...(said(c) ? {contexto:said(c)} : {}), cliente:ofClient(c.id, c.name, cards.get(c.id)),
           url:`${ads.has(c.id) ? '/anuncios/' : '/next/clientes/'}?cliente=${encodeURIComponent(c.id)}`}));
     })},
     // Who to call at a client. Whoever sees the client sees its card, by the same rule (docs/contracts/oiksys-client-card-v1.md).
     { fuente: 'contactos', capability: null, search: async asking => ofSomebody(asking) ? permissions.snapshot(async tx => {
-      const {identity, session, query} = asking, words = wordsOf(query), number = numberIn(query);
-      const clients = new Map((await seenClients(permissions, identity, session?.planeIdentity === true, tx)).map(client => [client.id, client]));
+      const {query} = asking, words = wordsOf(query), number = numberIn(query);
+      const clients = new Map((await theirs(asking, tx)).map(client => [client.id, client]));
       const rows = await tx.query('SELECT id, client_id, name, role, phone, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY lower(name), id', [[...clients.keys()]]);
       const found = byName(words, rows.filter(({client_id, name, role, phone, email}) =>
         (number && phone && sameNumber(number, digitsOf(phone))) || matches(words, fold([name, role, clients.get(client_id).name, ...(number ? [] : [phone, phone?.replace(/[^0-9]/g, '')]), email].filter(Boolean).join(' ')))), row => row.name).slice(0, SEARCH_LIMIT + 1);

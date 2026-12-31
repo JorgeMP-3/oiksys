@@ -325,6 +325,14 @@ def describe_read(key, op):
     way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
 
 
+def describe_search(key, op):
+    """The search of the portal for an agent looks here too (docs/contracts/oiksys-agent-search-v1.md)."""
+    text = way_out.TEXT
+    way_out.package_line(text["search"].format(purpose=visible(op["purpose"]), key=key))
+    way_out.package_line(text["searchHow"])
+    way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
+
+
 def input_names(fields):
     """What the agent says, with what each list has inside."""
     return ", ".join(name + (f" ({input_names(spec['fields'])})" if spec["type"] == "list" else "") for name, spec in fields.items())
@@ -372,7 +380,10 @@ def describe_operations(operations, manifest, previous=None, before=None):
     text = way_out.TEXT
 
     def describe(key, op, whole):
-        describe_change(key, op, whole) if op["tipo"] == "accion" else describe_read(key, op)
+        if op["tipo"] == "accion":
+            describe_change(key, op, whole)
+        else:
+            (describe_search if op["tipo"] == "busqueda" else describe_read)(key, op)
 
     for key, op in operations.items():
         if previous and key in previous:
@@ -381,7 +392,7 @@ def describe_operations(operations, manifest, previous=None, before=None):
             print(text["afterRead"])
         describe(key, op, manifest)
     kinds = {op["tipo"] for op in operations.values()}
-    for kind, line in (("lectura", "optIn"), ("accion", "changeOptIn")):
+    for kind, line in (("lectura", "optIn"), ("busqueda", "searchOptIn"), ("accion", "changeOptIn")):
         if kind in kinds:
             print(text[line], flush=True)
 
@@ -531,7 +542,7 @@ def confirm_update(manifest, address, actions, routes, reads, changes, previous,
     print(text["pause"])
     print(text["summary"].format(actions=len(actions), places=len(changes.places), texts=len(changes.texts),
                                  steps=len(steps) if first_outside or changes.steps_changed else 0,
-                                 reads=sum(op["tipo"] == "lectura" for op in reads.values()),
+                                 reads=sum(op["tipo"] != "accion" for op in reads.values()),
                                  changes=sum(op["tipo"] == "accion" for op in reads.values()), routes=len(routes)))
     try:
         if sys.stdin.isatty() and sys.stdout.isatty() and input(text["confirm"]).strip().casefold() in ("sí", "si"):

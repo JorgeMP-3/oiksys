@@ -2,19 +2,21 @@
 // when, who said yes and what became of it. It is folded from logs that can only be added to, and nothing is written here.
 // No word of an appointment, a task or a change is in them. `AgentReads` (agent-reads.mjs) opens the transaction and says who looks.
 import { iso } from "./context.mjs";
+import { PORTAL, programs } from "./agent-programs.mjs";
 import { APPS, INSTALLED } from "./modules.mjs";
 
 const DAY = 86_400_000, MINUTE = 60_000;
 // Until 30 December 2026 what the portal read to prepare a change of one task went to the log of the reads, with the name of that change.
 const PREPARED = ["plane-tasks.finish@1", "plane-tasks.handover@1"];
-const NAMES = new Map(APPS.map(app => [app.id, app.label]));
+// The search of the portal (oiksys.agent-search.v1) is there with a name of its own, and it asks for no permission but the one of the client.
+const NAMES = new Map([...APPS.map(app => [app.id, app.label]), [PORTAL, programs.get(PORTAL).label]]);
 // The manifest makes the identifier of an operation begin with its application: also of a version that is no longer installed.
 const appOf = operation => operation.split(".")[0];
 
 /** The active clients that `looking` may read now in each of these applications, by identifier: `sees(app)`. One that is not installed has none. */
 export async function sight(tx, permissions, looking, apps) {
   const names = new Map((await tx.query("SELECT id, name FROM oiksys_clients WHERE state = 'active'")).map(row => [row.id, row.name]));
-  const [listed, ...each] = await permissions.reaches(looking, [["clientes", "leer"], ...apps.map(app => [app, "leer"])], tx);
+  const [listed, ...each] = await permissions.reaches(looking, [["clientes", "leer"], ...apps.map(app => [app === PORTAL ? "clientes" : app, "leer"])], tx);
   const open = new Map(apps.map((app, i) => [app, new Map([...names].filter(([id]) => NAMES.has(app) && listed.has(id) && each[i].has(id)))]));
   return app => open.get(app) ?? new Map();
 }

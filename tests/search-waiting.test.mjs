@@ -2,7 +2,8 @@
 // and what it says of a source that is slow, that fails or that has too much.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { askedOf, createWaiting, FRESH, KEPT } from "../public/_frame/v1/search-waiting.js";
+import { askedOf } from "../public/_frame/v1/search-asked.js";
+import { createWaiting, FRESH, KEPT } from "../public/_frame/v1/search-waiting.js";
 import { MOST, inPlace, noteOf, resultsOf, together, withoutPages } from "../public/_frame/v1/search-model.js";
 import ES from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";

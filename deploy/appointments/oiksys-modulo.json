@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "appointments",
   "tipo": "aplicacion",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "titulo": "Citas",
   "descripcion": "Quién viene cada día, a qué hora y para qué.",
   "ruta": "/citas/",
@@ -10,6 +10,11 @@
   "capacidades": [],
   "permisos": [],
   "agent_operations": [{
+    "id": "appointments.search", "version": "1", "dueno": "appointments", "tipo": "busqueda",
+    "purpose": "Encontrar citas de cualquier día por su motivo, su hora o su cliente",
+    "permisos": ["appointments:leer"], "por_cliente": true, "datos_personales": true,
+    "method": "GET", "path": "/api/citas/v1/buscar"
+  }, {
     "id": "appointments.next", "version": "1", "dueno": "appointments", "tipo": "lectura",
     "purpose": "Ver la fecha y hora de la próxima cita de un cliente",
     "permisos": ["appointments:leer"], "por_cliente": true, "datos_personales": true,
