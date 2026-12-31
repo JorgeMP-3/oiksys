@@ -859,8 +859,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       events: config.events, gallery: Boolean(publishedTools), changes: Boolean(changes), leftWaiting: Boolean(appReads?.left),
       handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
   }
-  const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
-    views: config.views, search: config.search });
+  const pageOf = async session => {
+    const page = await pageFor({ user: session.user, plane_connected: planeConnected(session), views: config.views, search: config.search });
+    if (page && config.pageDrafts && session.user.is_guest === false && session.user.role !== "client" && (session.tokens.provider === OIDC || session.tokens.oidc)) page.data.private_pages = true;
+    return page;
+  };
   async function staticFile(req, res, path, team = false, session = null) {
     // The recordings are not written again with the company: they are the ones of the installation.
     const { dist, assets } = path.endsWith(".mp4") ? company.base : company.live(), root = await realpath(dist);
@@ -914,6 +917,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     res.end(req.method === "HEAD" ? undefined : page);
   }
   const drafts = config.pageDrafts && preview({ db, now, origin: PUBLIC_ORIGIN, catalogue: currentBoxCatalogue,
+    pages: config.draftClients && ["context:read", "identidad:person"].every(scope => config.permissions?.services?.get("mcp")?.scopes.includes(scope)) ? appReads?.pages : null,
     sessionOf: pageSession, sheet: sheetOfPaper, render: async (session, fill) => {
       const page = await pageOf(session), built = page && await readFile(join(company.live().dist, "_frame/v1/tool.html"), "utf8").catch(() => null);
       return built && renderFrame(fill(built), page);
@@ -2105,9 +2109,22 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, await handedIn.turn(identity));
         }
-        if (drafts && path.startsWith("/api/bff/v1/private-pages/")) {
+        if (drafts && path === "/api/bff/v1/private-pages") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
-          const answer = await drafts.answer(session, path, url.search);
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          const list = await drafts.list(session);
+          if (!list) throw new OAuthError(404, "not_found");
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, list);
+        }
+        if (drafts && path.startsWith("/api/bff/v1/private-pages/")) {
+          if (req.method === "DELETE") {
+            const [, id, revision] = /^([a-f0-9-]+)\/([a-f0-9-]+)$/.exec(path.slice("/api/bff/v1/private-pages/".length)) ?? [];
+            if (url.search || !id || !await drafts.erase(session, id, revision)) throw new OAuthError(404, "not_found");
+            return json(res, 200, { deleted: true });
+          }
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          const answer = await drafts.answer(session, path, url.search, req.headers["x-oiksys-draft-view"], req.headers["x-oiksys-draft-offer"]);
           if (!answer) throw new OAuthError(404, "not_found");
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, answer.status, answer.body);
@@ -2260,8 +2277,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         }
         throw new OAuthError(404, "not_found");
       }
-      if (!["GET", "HEAD"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
       const enM = path.match(/^\/m\/([^/]*)(\/.*)?$/);
+      const openOwn = drafts && config.draftClients && req.method === "POST" && enM?.[1].startsWith("~draft-") && enM[2] === "/";
+      if (!openOwn && !["GET", "HEAD"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
       if ((publishedTools || drafts) && (enM || path === "/m")) return await serveTool(req, res, url, enM?.[1] ?? "", enM?.[2] ?? "");
       // It is decided on the path already normalized: «/x/..%2Froles.json» is «/roles.json».
       const clean = posix.normalize(path), local = await store.get(cookies(req).get(COOKIE)), live = Boolean(local && local.expires > now());

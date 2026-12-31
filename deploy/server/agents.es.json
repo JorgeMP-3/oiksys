@@ -5,6 +5,8 @@
   "open": "La puerta de los agentes está abierta en https://{name}/mcp",
   "closed": "La puerta de los agentes está cerrada. Se abre con oiksys open-agents y un nombre propio para ella.",
   "draftsOn": "Borradores privados activados.",
+  "draftClientsOn": "Puedes probar tus borradores con tus clientes.",
+  "draftClientsOff": "Los borradores solo usan datos inventados.",
   "draftsOff": "Borradores privados desactivados.",
   "ended": "Las conexiones de agentes anteriores han terminado. Cada persona vuelve a conectar el suyo.",
   "waits": "Esta versión no tiene puerta para los agentes. Queda cerrada hasta que se instale una que la tenga, y entonces cada persona vuelve a conectar el suyo.",

@@ -15,10 +15,12 @@ const ROUTER_LINES = {
   },
   "preview": {
     "const API = \"/api/bff/v1/private-pages\", NAME = \"mi-herramienta\";": "Private pages, extracted by bffRoutes.",
-    "const [, id, version, alias, capability] = /^\\/api\\/bff\\/v1\\/private-pages\\/([a-f0-9-]+)(?:\\/([a-f0-9-]+)\\/(vera|leo)\\/(bff\\.my-[a-z]+))?$/.exec(path) ?? [];": "Private pages, extracted by bffRoutes.",
+    "const [, id, version, alias, capability] = /^\\/api\\/bff\\/v1\\/private-pages\\/([a-f0-9-]+)(?:\\/([a-f0-9-]+)\\/(vera|leo|mine)\\/(bff\\.my-[a-z]+))?$/.exec(path) ?? [];": "Private pages, extracted by bffRoutes.",
   },
   "server": {
-    'if (drafts && path.startsWith("/api/bff/v1/private-pages/")) {': "The author's draft and its invented reads: checked by bffRoutes.",
+    'if (drafts && path === "/api/bff/v1/private-pages") {': "The author's list, checked by bffRoutes.",
+    'const [, id, revision] = /^([a-f0-9-]+)\\/([a-f0-9-]+)$/.exec(path.slice("/api/bff/v1/private-pages/".length)) ?? [];': "The exact draft and revision for erasure, checked by bffRoutes.",
+    'if (drafts && path.startsWith("/api/bff/v1/private-pages/")) {': "The author's draft and its three reads: checked by bffRoutes.",
     'if (/^\\/api\\/herramientas\\/v1\\/[^/]+\\/acciones\\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: \'not_found\' } });': "Disabled actions flag guard; not a route.",
     'const actionRoute = /^\\/api\\/herramientas\\/v1\\/([^/]+)\\/acciones\\/(vista-previa|confirmar)$/.exec(path);': "Team action broker: session and tool authorization; pending OpenAPI representation.",
     'if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");': "Views flag guard; shell presentation, not a capability.",
@@ -221,7 +223,10 @@ function bffRoutes(routers) {
   assert.match(server, /const invented = inventedRoute\(path\);[\s\S]{0,360}req\.method !== "GET"/);
   const draft = capture(routers.preview, /const API = "([^"]+)"/, 'private draft');
   const draftRoute = server.split('if (drafts && path.startsWith("' + draft + '/")) {')[1];
-  assert.match(draftRoute, /^\s*if \(req\.method !== "GET"\)/);
+  assert.match(server.split('if (drafts && path === "' + draft + '") {')[1], /^\s*if \(req\.method !== "GET"\)/);
+  assert.match(draftRoute, /^\s*if \(req\.method === "DELETE"\)[\s\S]{1,460}drafts\.erase\(session, id, revision\)[\s\S]{1,200}req\.method !== "GET"/);
+  add('GET', draft);
+  add('DELETE', draft + '/{id}/{revision}');
   add('POST', capture(routers.drafts, /path === "([^"]+)"/, 'private pages for an agent'));
   add('GET', draft + '/{id}');
   add('GET', draft + '/{id}/{version}/{person}/{capability}');
@@ -404,7 +409,7 @@ test('mutations of routes, methods and unknown routing are detected', async () =
   const original = await readRouters();
   const expected = [...bffRoutes(original)].sort().join('\n');
   const mutations = [
-    ['a different invented viewer', r => r.preview = r.preview.replace('(vera|leo)', '(vera|other)')],
+    ['a different invented viewer', r => r.preview = r.preview.replace('(vera|leo|mine)', '(vera|other)')],
     ['a card without its write', r => r.clientCard = r.clientCard.replace('["GET", "PUT"]', '["GET"]')],
     ['another address of the photos', r => r.photos = r.photos.replace('\\/people\\/', '\\/persons\\/')],
     ['consent route', r => r.agents = r.agents.replace('\\/reads\\/', '\\/other\\/')],
@@ -564,7 +569,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
     'clientes.crear': ['name'], 'clientes.editar': ['version'],
     'jev.estado': ['schema_version', 'generado_en', 'pasada', 'ajustes', 'presupuestos', 'experimentos', 'resultado'],
   };
-  for (const id of ['agent.privatePages', 'privatePage.version', 'privatePage.invented', 'privatePage.inspect']) excluded.add(id);
+  for (const id of ['agent.privatePages', 'privatePage.version', 'privatePage.invented', 'privatePage.list', 'privatePage.erase']) excluded.add(id);
   excluded.add('context.colleagues');
   excluded.add('handed-in.edit');
   excluded.add('unsent.list'); excluded.add('unsent.keep');

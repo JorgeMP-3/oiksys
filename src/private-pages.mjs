@@ -55,6 +55,7 @@ export async function pruneDrafts(db, now) {
 }
 
 export const liveAfter = now => now - IDLE;
+export const expiresAt = opened => opened + IDLE;
 export const createDraftService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 160000,
   routes: path => path === "/internal/app-reads/v1/pages" && (body => store ? store.ask(connected(body, "action", "input")) : hidden()) });
 
@@ -105,7 +106,7 @@ export class PrivatePages extends AgentLook {
 
   async copy(tx, person, id) {
     if (!valid(id)) refuse("Use a draft id from list_pages.");
-    const [row] = await tx.query(`SELECT id, revision, state, displayed, source, diagnostic, first_opened FROM oiksys_private_pages
+    const [row] = await tx.query(`SELECT id, revision, state, displayed, source, diagnostic, first_opened, source_revision, source_grant FROM oiksys_private_pages
       WHERE person_id=$1 AND id=$2 AND opened>$3`, [person, id, liveAfter(this.now())]);
     return row ?? refuse("Unknown or expired private draft. Call list_pages.");
   }
@@ -125,10 +126,13 @@ export class PrivatePages extends AgentLook {
     if (n >= ATTEMPTS) refuse("Fifteen builds in the last hour. Wait before trying again.");
     await tx.run("INSERT INTO oiksys_private_builds (person_id, at) VALUES ($1, $2)", [person, now]);
     const id = old?.id ?? randomUUID(), revision = randomUUID(), text = JSON.stringify(source);
-    if (old) await tx.run(`UPDATE oiksys_private_pages SET revision=$3, source=$4, state='building', diagnostic=NULL
-      WHERE id=$1 AND person_id=$2`, [id, person, revision, text]);
-    else await tx.run(`INSERT INTO oiksys_private_pages (id, person_id, revision, source, opened, state)
-      VALUES ($1, $2, $3, $4, $5, 'building')`, [id, person, revision, text, now]);
+    // A retry or partial edit from another connection cannot give its client access to inherited code.
+    const whole = Object.keys(source.files).every(name => Object.hasOwn(input.files ?? {}, name));
+    const same = old && old.source_revision === old.revision && old.source_grant === grant;
+    if (old) await tx.run(`UPDATE oiksys_private_pages SET revision=$3, source=$4, state='building', diagnostic=NULL,
+      source_revision=$3, source_grant=$5 WHERE id=$1 AND person_id=$2`, [id, person, revision, text, whole || same ? grant : null]);
+    else await tx.run(`INSERT INTO oiksys_private_pages (id, person_id, revision, source, opened, state, source_revision, source_grant)
+      VALUES ($1, $2, $3, $4, $5, 'building', $3, $6)`, [id, person, revision, text, now, grant]);
     return { id, revision, grant, source: text, start: true };
   }
 
@@ -148,7 +152,7 @@ export class PrivatePages extends AgentLook {
         const key = [id, current.person, revision, liveAfter(this.now())];
         const where = " WHERE id=$1 AND person_id=$2 AND revision=$3 AND opened>$4 AND state='building'";
         if (result.state === "ready") await tx.run(`UPDATE oiksys_private_pages SET state='ready', displayed=revision, first_opened=NULL,
-          title=$5, script=$6, style=$7` + where, [...key, title, result.script, result.style]);
+          title=$5, script=$6, style=$7, writer_revision=revision, writer_grant=source_grant` + where, [...key, title, result.script, result.style]);
         else await tx.run("UPDATE oiksys_private_pages SET state=$5, diagnostic=$6" + where, [...key, result.state, result.diagnostic]);
       });
     } catch {

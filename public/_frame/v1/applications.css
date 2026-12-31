@@ -186,3 +186,21 @@
   .ok-app-more-work { grid-template-columns: minmax(0, 1fr); }
   .ok-plan { grid-row: auto; }
 }
+
+/* A private page has no public preview. Its cover and the author's choice sit together. */
+.ok-my-pages { grid-column: 1/-1; display: grid; gap: 2rem; container-type: inline-size; }
+.ok-my-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1.5rem; }
+.ok-my-cover { display: grid; align-content: space-between; gap: 2rem; padding: 1.5rem; min-height: 13rem; background: var(--ok-surface-2); --ok-around: var(--ok-surface-2); }
+.ok-my-cover h3 { font: var(--ok-head-weight) 1.75rem / 1.04 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); }
+.ok-my-person { display: grid; gap: .75rem; }
+.ok-my-person b { font-size: 1.25rem; }
+.ok-my-person > div, .ok-my-cover > div { display: flex; gap: .5rem .875rem; align-items: center; }
+.ok-my-person > div { flex-wrap: wrap; }
+.ok-my-cover p, .ok-my-person > p { font-size: 1rem; line-height: 1.35; }
+.ok-my-cover small { margin-top: .25rem; }
+.ok-my-cover .ok-agent { flex: none; margin-right: .5rem; }
+.ok-my-person time { font-weight: 650; }
+@container (max-width: 35rem) {
+  .ok-my-page { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .ok-my-cover { min-height: 0; gap: 1rem; padding: 1rem; }
+}

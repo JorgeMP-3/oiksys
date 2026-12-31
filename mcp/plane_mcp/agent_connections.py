@@ -17,7 +17,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select
 from starlette.concurrency import run_in_threadpool
 
-from plane_mcp import installation, tokens
+from plane_mcp import installation, permissions, tokens
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
 from plane_mcp.models import AgentConnection, OAuthCode, OAuthToken
@@ -157,7 +157,20 @@ def listed(person_id=None):
         query = query.where(AgentConnection.person_id == person_id)
     with Session(_engine) as session:
         rows = session.exec(query.order_by(AgentConnection.created_at.desc(), AgentConnection.id)).all()
-        return {'schema_version': SCHEMA, 'connections': [shown(row, int(now.timestamp())) for row in rows]}
+        connections = [shown(row, int(now.timestamp())) for row in rows]
+        if person_id and get_settings().page_drafts:
+            # Consent alone is insufficient. A stricter policy may have come into force since.
+            for row, item in zip(rows, connections):
+                if item['ended_at'] is not None:
+                    continue
+                levels = permissions.effective_permissions(session, person_id, row.id)
+                try:
+                    for area in ('context', 'mcp'):
+                        permissions.check(levels, area, 'read')
+                except permissions.PermissionDenied:
+                    continue
+                item['draft_clients'] = True
+        return {'schema_version': SCHEMA, 'connections': connections}
 
 
 async def read(person_id=None):

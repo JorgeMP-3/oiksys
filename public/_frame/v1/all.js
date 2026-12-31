@@ -9,6 +9,7 @@ import { perform } from "./work-actions.js";
 import { asking, namedSentence, readAdministrators } from "./admins-model.js";
 import { readDepartureSummary } from "./departure-programs.js";
 import { applicationsView } from "./all-view.js";
+import { myPages } from "./my-pages.js";
 import { teamTools } from "./tools-team.js";
 import T from "./es-work.js";
 
@@ -53,6 +54,7 @@ const decisions = createDecisions({ ready: session, run: ({ key, press, id }) =>
 sentOnLeaving(decisions, { out: leaving });
 const whom = asking({ names: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person.name), T.clients.admins),
   anyone: T.clients.anyone, tell: draw });
+const mine = myPages(draw);
 const team = teamTools({ tools, gallery, draw });
 const visible = (row) => !["held", "sending", "done"].includes(decisions.of(row.key)?.kind);
 async function open(key, back) {
@@ -81,7 +83,7 @@ decisions.subscribe(() => {
 });
 
 function draw() {
-  render(applicationsView({ data, campaign, answered, calendar, tasks: tasks ?? plan, plane, other, outside, state, load, open, visible, decisions, undo, admin, departure: state.get(admin), whom, team }), root);
+  render(applicationsView({ data, campaign, answered, calendar, tasks: tasks ?? plan, plane, other, outside, state, load, open, visible, decisions, undo, admin, departure: state.get(admin), whom, team, mine }), root);
 }
 async function work(app) {
   const result = await reads.get(app)();
@@ -124,7 +126,7 @@ function refresh() {
       draw();
     });
   }
-  return Promise.all([...reads.keys()].map(load).concat(team.refresh()));
+  return Promise.all([...reads.keys()].map(load).concat(team.refresh(), mine.refresh()));
 }
 
 root.replaceChildren();

@@ -19476,6 +19476,66 @@
         }
       }
     },
+    "/api/bff/v1/private-pages": {
+      "get": {
+        "operationId": "privatePage.list",
+        "summary": "Find my private pages in Applications",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "The signed-in author alone may find their private previews.",
+        "responses": {
+          "200": {
+            "description": "Unexpired pages, most recently opened first",
+            "content": { "application/json": { "schema": {
+              "type": "object", "required": ["pages"],
+              "properties": { "pages": { "type": "array", "items": {
+                "type": "object", "required": ["id", "revision", "title", "purpose", "expires", "state"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "revision": { "type": "string", "format": "uuid" },
+                  "title": { "type": "string" },
+                  "purpose": { "type": "string" },
+                  "href": { "type": "string" },
+                  "expires": { "type": "integer", "description": "Unix milliseconds" },
+                  "state": { "enum": ["building", "busy", "invalid", "ready"] }
+                }
+              } } }
+            } } }
+          },
+          "400": { "description": "No query parameters" },
+          "401": { "description": "Sign in first" },
+          "403": { "description": "Access refused" },
+          "404": { "description": "Unavailable to this person" },
+          "405": { "description": "GET only" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
+    "/api/bff/v1/private-pages/{id}/{revision}": {
+      "delete": {
+        "operationId": "privatePage.erase",
+        "summary": "Remove my own draft and its preview at the confirmed revision",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "The author alone, with origin and CSRF checks. No agent or page may delete.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "revision", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "X-CSRF-Token", "in": "header", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The draft no longer occupies a place",
+            "content": { "application/json": { "schema": {
+              "type": "object", "required": ["deleted"], "properties": { "deleted": { "const": true } }
+            } } }
+          },
+          "401": { "description": "Sign in first" },
+          "403": { "description": "Access refused" },
+          "404": { "description": "Absent or changed" },
+          "405": { "description": "DELETE only" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
     "/api/bff/v1/private-pages/{id}": {
       "get": {
         "operationId": "privatePage.version",
@@ -19483,6 +19543,8 @@
         "security": [{ "sesion": [] }],
         "x-oiksys-sin-capacidad": "The signed-in author alone may open the private preview.",
         "parameters": [
+          { "name": "X-Oiksys-Draft-View", "in": "header", "description": "Required for personal reads", "schema": { "type": "string" } },
+          { "name": "X-Oiksys-Draft-Offer", "in": "header", "description": "Recheck the personal choice", "schema": { "type": "string" } },
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
         ],
         "responses": {
@@ -19490,7 +19552,7 @@
             "description": "The displayed version, including during an edit",
             "content": { "application/json": { "schema": {
               "type": "object", "required": ["id", "nombre", "version"],
-              "properties": { "id": { "type": "string", "format": "uuid" }, "nombre": { "type": "string" }, "version": { "type": "string", "format": "uuid" } }
+              "properties": { "offered": { "type": "boolean" }, "id": { "type": "string", "format": "uuid" }, "nombre": { "type": "string" }, "version": { "type": "string", "format": "uuid" } }
             } } }
           },
           "401": { "description": "Sign in first" },
@@ -19504,18 +19566,19 @@
     "/api/bff/v1/private-pages/{id}/{version}/{person}/{capability}": {
       "get": {
         "operationId": "privatePage.invented",
-        "summary": "Read one invented answer for a private draft",
+        "summary": "Read an invented answer or a restricted answer after an author press",
         "security": [{ "sesion": [] }],
-        "x-oiksys-sin-capacidad": "Only the author may try a page as an invented person.",
+        "x-oiksys-sin-capacidad": "The author alone may read. Personal answers also require the original live connection and a document-bound view.",
         "parameters": [
+          { "name": "X-Oiksys-Draft-View", "in": "header", "description": "Required for personal reads", "schema": { "type": "string" } },
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
           { "name": "version", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
-          { "name": "person", "in": "path", "required": true, "schema": { "enum": ["vera", "leo"] } },
+          { "name": "person", "in": "path", "required": true, "schema": { "enum": ["vera", "leo", "mine"] } },
           { "name": "capability", "in": "path", "required": true, "schema": { "enum": ["bff.my-name", "bff.my-clients", "bff.my-team"] } }
         ],
         "responses": {
           "200": {
-            "description": "The selected capability's response using only simulator fixtures",
+            "description": "The selected response according to oiksys.private-pages.v1",
             "content": { "application/json": { "schema": { "type": "object", "properties": { "schema_version": { "type": "string" } } } } }
           },
           "400": { "description": "Unrecognised input" },
