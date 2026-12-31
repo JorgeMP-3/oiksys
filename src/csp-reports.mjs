@@ -14,12 +14,18 @@ const KNOWN_PAGES = new Set(["aplicaciones", "guias", "noticias", "incidencias",
 // page, so the reports say which screen of the frame broke the policy; before, every one of them fell under «/[otra]/».
 const FRAME_PAGES = Object.values(PAGES).filter(path => path !== PAGES.home).sort((a, b) => b.length - a.length);
 
+// The pages of the tools, all of them as one. What one asks for can have in its address what whoever opened it reads, and a tool must
+// not leave that to whoever administers. So of a tool only the rule that was broken is kept: no address, no page, no hour and no
+// count, because the order and the number of the refusals can also be used to write.
+const TOOLS = "/m/";
+
 /**
  * The page a report is counted under, from the path of its document. Only known names: any other segment can be an
  * identifier or personal data (the page of one client, /next/clientes/<id>/, is counted under the list).
  */
 export function reportPage(pathname) {
   const first = pathname.split("/")[1];
+  if (first === "m") return TOOLS;
   if (first === "next") {
     const path = pathname.endsWith("/") ? pathname : pathname + "/";
     return path === PAGES.home ? PAGES.home : FRAME_PAGES.find(page => path.startsWith(page)) ?? "/next/[otra]/";
@@ -27,7 +33,7 @@ export function reportPage(pathname) {
   return KNOWN_PAGES.has(first) ? `/${first}/` : first ? "/[otra]/" : "/";
 }
 
-function normalise(body, modern) {
+function normalise(body, modern, tool) {
   const directive = modern ? body?.effectiveDirective : body?.["effective-directive"] ?? body?.["violated-directive"];
   if (!DIRECTIVES.has(directive)) return null;
   const blocked = modern ? body?.blockedURL : body?.["blocked-uri"];
@@ -38,7 +44,8 @@ function normalise(body, modern) {
   if (!((page.protocol === "https:" && [SHELL_HOST, IAM_HOST].includes(page.hostname)) || (page.protocol === "http:" && local))) return null;
   const doc = page.hostname === IAM_HOST ? "iam" : "shell";
   // Only names of known paths: an arbitrary segment may be an identifier or personal data.
-  const path = doc === "iam" ? "/" : reportPage(page.pathname);
+  const path = doc === "iam" ? "/" : tool ? TOOLS : reportPage(page.pathname);
+  if (path === TOOLS) return { directiva: directive, origen_bloqueado: null, pagina: page.origin + path, documento: doc };
   let origin = null;
   if (["inline", "eval", "wasm-eval", "data", "blob", "self"].includes(blocked)) origin = blocked;
   else try {
@@ -65,7 +72,9 @@ export function cspCollector(now = Date.now) {
   let start = now(), count = 0;
   const aggregated = new Map(), recent = [];
   return {
-    async receive(req, res) {
+    /** `tool`: it came to the address that only the policy of a tool says. The page that the report names is not enough, because in
+     * Chromium a page in the frame can change its own address to that of any other (measured in 151, `history.replaceState`). */
+    async receive(req, res, { tool = false } = {}) {
       const time = now();
       if (time < start || time - start >= 60_000) { start = time; count = 0; }
       if (++count > 120) throw cutOff(req, res, new OAuthError(429, "rate_limited"));
@@ -88,11 +97,12 @@ export function cspCollector(now = Date.now) {
       // Safari sends one report in the modern form under the older type, so there the form is told by its content.
       const list = type === "application/reports+json", modern = list || value?.type === "csp-violation";
       const reports = list ? (Array.isArray(value) ? value.filter(v => v?.type === "csp-violation").map(v => v.body) : []) : [modern ? value.body : value?.["csp-report"]];
-      const items = reports.map(v => normalise(v, modern));
+      const items = reports.map(v => normalise(v, modern, tool));
       if (!items.length || items.some(v => !v)) throw new OAuthError(400, "invalid_report");
       for (const item of items) {
         const key = JSON.stringify(item);
         if (!aggregated.has(key) && aggregated.size >= 100) aggregated.delete(aggregated.keys().next().value);
+        if (item.pagina.endsWith(TOOLS)) { if (!aggregated.has(key)) aggregated.set(key, null); continue; }
         const previous = aggregated.get(key) ?? 0;
         aggregated.delete(key); aggregated.set(key, previous + 1);
         recent.push({ ...item, recibido: new Date(time).toISOString() });

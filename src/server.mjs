@@ -1060,8 +1060,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       if (path === "/api/bff/v1/csp-informes") {
         if (req.method !== "POST") throw new OAuthError(405, "method_not_allowed");
-        if (url.search) throw new OAuthError(400, "invalid_request");
-        await cspReports.receive(req, res);
+        if (url.search && url.search !== "?m") throw new OAuthError(400, "invalid_request");
+        await cspReports.receive(req, res, { tool: url.search === "?m" });
         return json(res, 200, { recibido: true });
       }
       if (path === "/api/webs" || path.startsWith("/api/webs/")) {
