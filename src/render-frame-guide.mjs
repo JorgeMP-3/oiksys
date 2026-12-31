@@ -1,6 +1,6 @@
 // The written guide «La interfaz nueva» (/next/guias/interfaz/): for the team.
 // What changes, where each thing is now, and what to do if something is missing. The table «Antes → Ahora» is
-// not written by hand: its rows are what «Menú completo» can have (the sections of the role matrix, the frame's own pages and those of Ayuda)
+// not written by hand: its rows are what «Aplicaciones» can have (the sections of the role matrix, the frame's own pages and those of Ayuda)
 // with the names the menu shows, beside where the menu of the previous interface had them (BEFORE and the role matrix).
 // A new section is a new row. After them, the blocks of the Inicio of before (es.js: interfaceGuide.blocks) and the addresses of
 // before that lead to a page of the frame without being one of the menu (src/frame-pages.mjs: ALIASES).
@@ -25,7 +25,7 @@ const BEFORE = { general: "General", departments: "Departamentos", applications:
 /**
  * The rows of «Antes → Ahora»: Inicio, the frame's own pages, the sections in the order of the matrix, Plane, the pages of
  * Ayuda and what is at the foot of the menu. Which ones each person has in their menu depends on their role, so they are said to
- * be in «Menú completo», where everybody finds what they may open.
+ * be in «Aplicaciones», where everybody finds what they may open.
  * @returns {{ id: string, before: string[], place: string, label: string, href: string, out?: boolean }[]}
  *   `before` is the steps of a path («General», «CRM»); `label` is the linked name.
  */
@@ -34,7 +34,7 @@ export function interfaceRows({ matrix, site }) {
   const tools = [["correo", INSTALLATION.correo], ["vault", INSTALLATION.vault]].filter(([, address]) => address);
   const sections = (matrix?.sections ?? []).filter(currentSection);
   const entry = (place) => (s) => ({ id: s.id, before: [BEFORE[s.group], s.label].filter(Boolean), place, label: sectionName(matrix, s), href: s.status === "module" ? s.href : PAGES[s.id] });
-  const own = (id) => ({ id, before: [t.fresh], place: all, label: f.entries[id], href: PAGES[id] }), of = (id) => sections.filter((s) => s.id === id);
+  const own = (id) => ({ id, before: [t.fresh], place: t.own, label: f.entries[id], href: PAGES[id] }), of = (id) => sections.filter((s) => s.id === id);
   return [...of("home").map(entry(t.own)), own("clients"),
     ...sections.filter(({ id }) => id !== "home" && !FOOT.includes(id)).map(entry(all)),
     ...(plane ? [{ id: "plane", before: [t.plane], place: all, label: f.entries.plane, href: plane, out: true }] : []),
