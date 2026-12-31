@@ -1570,6 +1570,15 @@ class Installation(unittest.TestCase):
         self.assertEqual((service["environment"]["OIKSYS_OUTSIDE"], service["environment"]["OIKSYS_SIGN_IN"]), (outside, f"{page} {keys}"))
         self.assertEqual(service["networks"], {"app-canales": {"aliases": ["way-out"]}, "out-canales": {}})
         self.assertEqual(module.services(self.state, "canales"), ["gateway-canales", "app-canales"])
+        # A copy is only made, and only restored, if this says that the installation is whole. A server that nobody reviewed is not of a card.
+        module.catalogue(self.site, "test", module.installed(self.state))
+        self.ops["cold"].check_applications(self.state)
+        added = self.state / "applications/canales/server/index.mjs"
+        added.parent.mkdir()
+        added.touch()
+        with self.assertRaises(ValueError):
+            self.ops["cold"].check_applications(self.state)
+        shutil.rmtree(added.parent)
         # The addresses are of the keys that are kept: they do not change.
         manifest = module.read(args.directory / module.MANIFEST)
         with self.assertRaisesRegex(ValueError, re.escape(text["sameAddress"])):
