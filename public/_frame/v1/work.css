@@ -930,6 +930,10 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-ask .ok-fill [aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--ok-bad); }
 .ok-ask .ok-pick input { width: var(--ask-check); height: var(--ask-check); }
 .ok-ask .ok-fill .ok-pick > span { font-weight: 600; }
+[data-ok-mode="dark"] .ok-work :is(.ok-ask, .ok-search-layer) :is(.ok-face, .ok-search-face) { background: #2b2e37; }
+.ok-work .ok-whom-faces { flex: none; display: flex; margin-left: auto; }
+.ok-work .ok-whom-faces > * + * { margin-left: -0.5rem; }
+.ok-work .ok-search-question .ok-whom-faces :is(.ok-search-look, .ok-search-face) { width: 2.25rem; height: 2.25rem; font-size: 0.9375rem; }
 .ok-work .ok-fill .ok-pick strong, .ok-search-question small strong { font-weight: 720; }
 .ok-work .ok-ask .ok-fill .ok-also { gap: 0.875rem; padding-block: 0.25rem; border-top: 0; }
 .ok-ask:has(.ok-ask-report) .ok-ask-close { display: none; }
