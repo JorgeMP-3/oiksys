@@ -72,6 +72,28 @@ export function unmoved(place, draw) {
   addEventListener("click", () => { if (pressed) { pressed = false; within(0); } }, { capture: true });
   return () => { if (pressed) owed = true; else { owed = false; draw(); } };
 }
+const HELD = ":is(a, button, input, select, textarea, summary, .ok-known):hover";
+/**
+ * What a person has in hand stays where it is on the screen when something arrives over it: the field they write in, what is under the
+ * mouse, what has the focus or, without them, the first of `parts` in sight. The page goes down as much as it was pushed. Safari does
+ * nothing like it, and the others only from the first line that is seen, which may not be what is about to be pressed (`overflow-anchor`).
+ * @param {Element} place
+ * @param {string} parts
+ * @returns {() => void}  to be called once it is drawn
+ */
+export function inHand(place, parts) {
+  const { activeElement: focus } = document, topOf = (one) => one.getBoundingClientRect().top, sees = (one) => { const { top, bottom } = one.getBoundingClientRect(); return bottom > 0 && top < innerHeight; };
+  const one = [inField(focus) && focus, [...place.querySelectorAll(HELD)].at(-1), focus].find((each) => each && place.contains(each) && sees(each)) ?? [...place.querySelectorAll(parts)].find((each) => { const top = topOf(each); return top >= 0 && top < innerHeight; });
+  const was = one && topOf(one);
+  return () => {
+    const pushed = one?.isConnected ? topOf(one) - was : 0;
+    if (Math.abs(pushed) < 1) return;
+    let box = one.parentElement;
+    // What is fixed in its place moves only by itself: there is nothing to scroll.
+    while (box && !(/auto|scroll/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) { if (/sticky|fixed/.test(getComputedStyle(box).position)) return; box = box.parentElement; }
+    (box ?? document.scrollingElement).scrollTop += pushed;
+  };
+}
 /** To a row by its key, or to the title of the page when it is no longer there. `still`: a row in sight stays where it is. */
 export function focusRow(key, still = false) {
   const row = key && document.querySelector(`[data-key="${CSS.escape(key)}"] .ok-row-main`);

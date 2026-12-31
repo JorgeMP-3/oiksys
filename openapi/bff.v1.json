@@ -14584,6 +14584,7 @@
                       "schema_version",
                       "client",
                       "may_write",
+                      "may_confirm",
                       "texts",
                       "deleted"
                     ],
@@ -14609,6 +14610,9 @@
                         }
                       },
                       "may_write": {
+                        "type": "boolean"
+                      },
+                      "may_confirm": {
                         "type": "boolean"
                       },
                       "texts": {

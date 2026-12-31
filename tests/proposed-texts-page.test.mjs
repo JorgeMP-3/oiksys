@@ -115,6 +115,8 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await stage(page).getByText("Falta saber cómo hablarle").waitFor();
     await page.getByLabel("Nadie lo ha escrito aún.").fill("De tú."); await page.keyboard.press("Enter");
     await stage(page).getByText("Ya sabemos lo que hacía falta").waitFor();
+    // She may confirm: what she writes there is confirmed with the same press, as what she says yes to.
+    assert.deepEqual((await api(`/api/bff/v1/clients/${HOTEL}/context`)).body.texts.filter(({ confirmed }) => !confirmed).map(({ title }) => title), []);
     await button(page, "Ver el cliente").click();
     await stage(page).waitFor({ state: "detached" });
     assert.deepEqual([new URL(page.url()).search.includes("propuestas"), await page.locator('.ok-cl-main a[href*="propuestas=1"]').count()], [false, 0], "nothing waits any more");

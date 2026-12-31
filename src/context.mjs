@@ -144,7 +144,7 @@ export class ContextStore {
       const { access, client, texts } = await this.read(tx, person, clientId);
       const deleted = await tx.query("SELECT person, at FROM oiksys_context_deletions WHERE client_id=$1 ORDER BY at DESC, id LIMIT $2", [clientId, SHOWN_DELETIONS]);
       const who = await this.people(tx, deleted.map(row => row.person));
-      return { schema_version: CONTEXT_SCHEMA, client, may_write: access.edit,
+      return { schema_version: CONTEXT_SCHEMA, client, may_write: access.edit, may_confirm: mayConfirm(access, person, person),
         texts: texts.map(one => ({ ...one.view, may: this.may(access, person, owner, one) })),
         deleted: deleted.map(row => ({ by: who(row.person), at: iso(row.at) })) };
     });
