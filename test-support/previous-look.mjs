@@ -92,7 +92,8 @@ const reviewed = new Map([
   ["9d62822d62fa36746e901d60f3426fa822327049ff7ca171f13de6a25aaec09b", "outside-program/message-everybody-1440-light.png"],
   ["06ac0659429dabf70899b7bdc80cfbff9bdb1b98a691e47b09034477c65deec2", "outside-program/message-everybody-3440-dark.png"],
   ["7aa9379c3ff9c873f6ef08c1b16dfd0f0832163a7b533cf660d0f5ab33a1c8f0", "outside-program/message-everybody-390-dark.png"],
-  ["7617bc88ea44406a100e2cab21a3ae70d63e70f623c42cf2a210d444d9ed71fa", "outside-program/message-unknown-1440-dark.png"],
+  ["07869675e1995e010bb492dd121bb4fcb95c6cc5519c3d9d05e4eea0a56add69", "outside-program/message-unknown-1440-dark.png"],
+  ["ea7c1945648f8f2be76a7515ebb59588c1e619a8ec00a80c440d7a75eb014310", "outside-program/programs-back-1440-dark.png"],
   ["338d309b5eda594698641771a5260dd4735db310330d561efcd0b04b09e05889", "outside-program/programs-changed-1440-light.png"],
   ["d4684026c73047e8e581e033d4cb3636353cbf47ceb74fc3df35e2ab117446fb", "outside-program/programs-changed-3440-dark.png"],
   ["b0f4f0a504b12c0e4749fe80db75071f7f200307519bb85a891ba251f2ea76b6", "outside-program/programs-changed-390-light.png"],
@@ -106,6 +107,7 @@ const reviewed = new Map([
   ["55b1609e05b78e81c28ccfbe502187c6d54b9fc728a528cf4efb84b73166f586", "proposed-texts/phone-dark.png"],
   ["34890487f984724c439971f0e4f3235e7457256e2774d80ae51345b457d7301d", "proposed-texts/phone-light.png"],
   ["661aeb479948ad8cf22af4d114d06975b90ba701ca9f40f567a1f4edf802b49f", "proposed-texts/small-correct-dark.png"],
+  ["75e4e504bef6b50de3ea4b51d3c7997054a5f8ab0e1b333863220933240c49cd", "proposed-texts/typed-on-light.png"],
   ["84ab3d3121142e8b622e25b0fe12281d79fac8310d3c8e38b2d1c89f8675e6f3", "proposed-texts/wide-dark.png"],
 ]);
 

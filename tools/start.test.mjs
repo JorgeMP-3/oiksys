@@ -64,12 +64,11 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
 
   await t.test("the first visit is the home page of Olga Ejemplo, the owner", async () => {
     const { page, complaints, close } = await open("/", { width: 1280, height: 850 });
-    await page.getByText("Olga Ejemplo").first().waitFor();
     await page.getByRole("heading", { name: "Inicio", level: 1 }).waitFor();
     await page.locator(".ok-row").first().waitFor();
     assert.equal(new URL(page.url()).pathname, "/next/");
     const session = await page.evaluate(async () => (await fetch("/auth/session")).json());
-    assert.deepEqual([session.authenticated, session.user.is_owner], [true, true]);
+    assert.deepEqual([session.authenticated, session.user.display_name, session.user.is_owner], [true, "Olga Ejemplo", true]);
     assert.deepEqual(complaints, []);
     await close();
   });
@@ -78,7 +77,7 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
   for (const [name, viewport] of SIZES)
     await t.test(`it opens with the look of OikSys and its brand at the top left, with the company under it, on ${name}`, async () => {
       const { page, close } = await open("/", viewport);
-      const brand = page.locator(viewport.width < 960 ? ".ok-crown .ok-brand" : ".ok-side .ok-brand");
+      const brand = page.locator(viewport.width < 960 ? ".ok-crown .ok-brand" : ".ok-topbar .ok-brand");
       await brand.waitFor();
       const seen = await brand.evaluate((link) => {
         const box = (node) => { const { left, top, right, bottom } = node.getBoundingClientRect(); return { left, top, right, bottom }; };
@@ -94,7 +93,7 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
 
   await t.test("nothing of the menu nor of Todo leads to an error", async () => {
     const { page, close } = await open("/next/todo/", { width: 1280, height: 850 });
-    const entries = await page.locator(".ok-side nav a[href], .ok-all a[href]").evaluateAll((links) => links.map((link) => [link.textContent.trim(), link.href]));
+    const entries = await page.locator(".ok-topbar a[href], .ok-all a[href]").evaluateAll((links) => links.map((link) => [link.textContent.trim(), link.href]));
     assert.ok(["Plane", "Anuncios", "CRM", "Tableros"].every((name) => entries.some(([label]) => label.startsWith(name))), JSON.stringify(entries));
     const wrong = [];
     for (const [label, href] of entries) {
@@ -102,10 +101,10 @@ test("pnpm start: the owner's home page and the example tool with its clients", 
       if (answer.status() !== 200) wrong.push(`${label}: ${answer.status()}`);
     }
     assert.deepEqual(wrong, []);
-    // An application that is not here says so inside the frame, with the menu still at hand.
+    // An application that is not here says so inside the frame, with the bar still at hand.
     await page.goto(address + "/crm/");
     await page.getByText("Aquí se abre CRM").waitFor();
-    await page.locator(".ok-side nav a", { hasText: "Menú completo" }).waitFor();
+    await page.locator(".ok-topnav").getByRole("link", { name: "Inicio", exact: true }).waitFor();
     await close();
   });
 
@@ -158,7 +157,7 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
     page.on("response", r => {
       const { pathname } = new URL(r.url());
       // Nobody may read what is known of a client until somebody gives it, not even the owner: the page asks, and is told so.
-      if (r.status() >= 400 && !(r.status() === 403 && /^\/api\/bff\/v1\/clients\/cl_[0-9a-z]{26}\/context$/.test(pathname))) failures.push([r.status(), pathname]);
+      if (r.status() >= 400 && !(r.status() === 403 && /^\/api\/bff\/v1\/clients\/cl_[0-9a-z]{26}\/(context|proposed-texts)$/.test(pathname))) failures.push([r.status(), pathname]);
     });
     page.on("request", r => {
       const url = new URL(r.url());
@@ -207,16 +206,16 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
         assert.equal(clients.length, owner ? 3 : 1);
         assert.equal(clients.some(c => c.name === other), owner);
         const client = clients.find(c => c.name === first);
-        // Inicio has their clients, because nothing sends rows in this company, and Clientes too: each one once.
-        for (const path of ["/next/", "/next/clientes/"]) {
+        // Inicio has their clients and Clientes too: each one once.
+        for (const [path, clientOf] of [["/next/", ".ok-theirs li"], ["/next/clientes/", ".ok-client"]]) {
           if (path !== "/next/") await open(path);
-          await page.locator(".ok-client").first().waitFor();
+          await page.locator(clientOf).first().waitFor();
           assert.equal(await page.getByText(first, { exact: true }).count(), 1);
           assert.equal(await page.getByText(other, { exact: true }).count(), Number(owner));
         }
         await open("/next/clientes/?cliente=" + client.id);
         // Who has no application of the client can still take its reference.
-        await page.getByRole("button", { name: "Más acciones", exact: true }).click();
+        await page.getByRole("button", { name: "Más de este cliente", exact: true }).click();
         await page.locator('.ok-menu-list [role="menuitem"], .ok-choices-list button').filter({ hasText: "Copiar enlace", visible: true }).waitFor();
         await page.keyboard.press("Escape");
         await open("/next/noticias/");

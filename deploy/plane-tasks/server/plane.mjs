@@ -90,7 +90,12 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
         stopped = true;
         if (fresh) throw new Refused(429, "try_later");
       }
-      const body = bodyOf(answer);
+      let body;
+      try { body = bodyOf(answer); } catch (error) {
+        // They are no longer in the project, or their key no longer works: what was read before is of no use, to them or to their agent.
+        for (const each of error.why === "no_key" ? projects.values() : error.why === "outside" ? [project] : []) forget({ person, account }, each);
+        throw error;
+      }
       return Array.isArray(body?.results) && Number.isSafeInteger(body.total_count) ? body : missing("unread");
     });
     /** The open tasks of a project. They come first, so nothing is asked for after a closed one: Plane goes to its database once for each

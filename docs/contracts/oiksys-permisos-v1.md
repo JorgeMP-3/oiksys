@@ -123,8 +123,10 @@ Only whoever administers (`can_manage_roles`).
 **Only an owner changes access for administrators.** This includes the template of every role in the current
 [`administran.roles` setting](oiksys-config-v1.md), personal exceptions for anyone assigned one of those roles, and
 the exceptions of every configured owner. It applies to clients, applications and tools, including removal of an
-exception to restore an inherited grant. A person keeps their stored assignment while disabled or classified as a guest.
-The server checks the caller and the targets under the same lock as role and settings changes, before writing any part of
+exception to restore an inherited grant. The phone from which somebody speaks to their agent
+(`POST /api/admin/whatsapp-binding`) follows the same rule: to put, confirm or take away the one of an owner or of whoever
+administers is for an owner, and 403 `forbidden` for anybody else. A person keeps their stored assignment while disabled
+or classified as a guest. The server checks the caller and the targets under the same lock as role and settings changes, before writing any part of
 the batch. Existing assignments, invitations and grants stay in place.
 
 Administrators can still invite other people into ordinary roles and grant them clients. The portal records who invited

@@ -986,7 +986,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 }
 
 /* After a while out of sight, what was read is not seen until it has been read again. The frame stays. */
-[data-ok-covered] :is(.ok-stage, .ok-ask, .ok-search-panel, .ok-done-place, .ok-band-count, .ok-views-n) { visibility: hidden; }
+[data-ok-covered] :is(.ok-stage, .ok-ask, .ok-layer, .ok-search-panel, .ok-done-place, .ok-band-count, .ok-views-n) { visibility: hidden; }
 .ok-work .ok-covered { position: fixed; z-index: 10; inset: 40% 0 auto; display: grid; justify-items: center; gap: 0.75rem; padding: 0 var(--ok-gutter); visibility: visible; color: var(--ok-fg-2); text-align: center; animation: ok-late 0s 0.6s both; }
 .ok-covered > button { min-height: 2.75rem; padding: 0 0.75rem; border: 0; background: none; color: var(--ok-link); font: 500 var(--ok-t-body) / 1 var(--ok-font); cursor: pointer; }
 @keyframes ok-late { from { opacity: 0; } to { opacity: 1; } }

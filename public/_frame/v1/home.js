@@ -66,8 +66,9 @@ sentOnLeaving(decisions, { out: leaving });
 /** A piece in large. Its layer comes the first time that somebody opens one. */
 const open = async (series, key, back) => {
   const { openLayer } = await import("./layer.js");
-  return openLayer({ series, at: key, decisions, back, find: (one) => home.row(one) });
+  return openLayer({ series, at: key, decisions, back, find: (one) => home.row(one), reread: async () => { await fresh; return (one) => Boolean(home.row(one)); } });
 };
+let fresh = null;
 
 const top = band({ onView: (view) => home.go({ view }), onBack: () => home.go({ open: null }) });
 const show = () => {
@@ -122,7 +123,7 @@ for (const one of [answers, sending, changed, pending, handed, changes, people])
 const pointed = () => { if (location.hash === "#por-clasificar") started.then(() => home.point(toClassify)); };
 addEventListener("hashchange", pointed);
 pointed();
-returned((sure) => Promise.all([home.fresh(sure), shown.again(sure), ...[answers, sending, changed, pending].map((one) => one.state() && one.look(sure))]));
+returned((sure) => Promise.all([fresh = home.fresh(sure), shown.again(sure), ...[answers, sending, changed, pending].map((one) => one.state() && one.look(sure))]));
 // A page left open goes on saying what is true: somebody else may have done, or undone, what is on it. It is read again a
 // while after the last time, or after the last thing done here, and not in front of a question that is being answered.
 const EVERY = 120_000;
