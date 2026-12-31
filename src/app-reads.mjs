@@ -37,13 +37,13 @@ function catalogue(signer) {
       if (!instance) continue;
       const stamp = version([instance, ordered(op), app.outside]), gateway = "http://gateway-" + app.id + ":8080";
       if (op.tipo === "accion") {
-        actions.set(id, { ...op, id, stamp, gateway, program: app.program, permission: op.permisos[0].split(":")[1],
+        actions.set(id, { ...op, id, stamp, gateway, program: app.program, app: app.program ?? app.label, outsideMcp: app.mcp, permission: op.permisos[0].split(":")[1],
           listed: { id, purpose: op.purpose, app: app.label, input: op.input } });
         continue;
       }
       const previousStamp = version([instance, op, app.outside]);
       reads.set(id, { ...op, id, stamp, previousStamp, url: gateway + op.path,
-        listed: { id, purpose: op.purpose, inputs: Object.keys(op.input) } });
+        listed: { id, purpose: op.purpose, inputs: Object.keys(op.input), ...(op.input.where ? { help: { where: op.input.where.help } } : {}) } });
     }
   }
   return { reads, actions };
@@ -213,9 +213,8 @@ export class AppReads {
     if (this.#calls.get(claims.jti) !== call) hidden();
     return { schema_version: "oiksys.identity.v1", user: { id: claims.sub, member_type: "team" },
       authorization_version: claims.authorization_version, valid_until: new Date(claims.exp * 1000).toISOString(),
-      ...(call.replyRef ? { input: { ref: call.replyRef } } : {}),
-      // Of whom the person asks. The program hears it from here, and neither from the agent nor in an address.
-      ...(call.given.who === undefined ? {} : { input: { who: call.given.who } }),
+      // Of whom or of which place the person asks. The program hears it from here, and neither from the agent nor in an address.
+      ...(call.asks ? { input: call.asks } : call.given.who !== undefined ? { input: { who: call.given.who } } : call.given.where !== undefined ? { input: { where: call.given.where } } : {}),
       agents_generation: call.given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
   }
@@ -307,4 +306,4 @@ export class AppReads {
 
 export const createAppReadService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 4096,
   routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [], changes: [] }
-    : path === READ && (body => store ? store.read(connected(body, "operation", ...["client", "who"].filter(name => Object.hasOwn(body ?? {}, name)))) : hidden()) });
+    : path === READ && (body => store ? store.read(connected(body, "operation", ...["client", "who", "where"].filter(name => Object.hasOwn(body ?? {}, name)))) : hidden()) });

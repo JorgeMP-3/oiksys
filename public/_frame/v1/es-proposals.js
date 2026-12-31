@@ -1,4 +1,5 @@
 // OikSys frame v1 · the Spanish text of a list of changes that an agent has prepared, in Inicio (proposals.js).
+import { quoted } from "./agent-reads.js";
 import { agree, catalogue, phrase } from "./client-words.js";
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -87,6 +88,24 @@ const OTHER = {
   outcomes: { done: ["Hecho"], differs: ["Hecho", "No como estaba previsto. Revísalo"], unknown: ["No se sabe", "Míralo antes de repetirlo"], none: ["No hecho"] },
 };
 
+/** A message for a program of outside. Its names come from the card of that program and, `account` and `where`, from what others wrote there: always between «». */
+export const messageKind = ({ program, account, where }) => ({
+  app: program, icon: "chat", label: "Mensaje preparado", title: () => `Mensaje para ${quoted(where)}`,
+  program: account ? `En ${program}, con tu cuenta` : `En ${program}, con tu cuenta de allí`, words: "Tu mensaje",
+  yes: (_, everybody) => (everybody ? "Enviar y avisar a todo el mundo" : "Enviar mensaje"), will: () => "Saldrá una sola vez, con tu nombre. OikSys no puede borrarlo después.",
+  calls: (words) => `${list(words.map(quoted))} ${words.length === 1 ? "avisa" : "avisan"} a todas las personas de ${quoted(where)}.`,
+  doing: () => "Enviando el mensaje…", done: () => `Enviado. Ya está en ${program}.`, part: () => "No se ha enviado el mensaje.",
+  unknown: `No sabemos si salió. No se volverá a enviar. Compruébalo en ${program}.`,
+  changed: "Algo ha cambiado después de prepararlo: el nombre de ese sitio, si es tuyo o la cuenta. Pídelo de nuevo.",
+  access: "Ya no tienes acceso o tu agente se ha desconectado.", stopped: `${program} no lo ha aceptado.`,
+  why: {
+    reconnect: `${program} ya no acepta la conexión de tu cuenta. Conéctala otra vez en «${program}», en el menú, y pídelo de nuevo.`,
+    not_connected: `Tu cuenta de ${program} no está conectada. Conéctala en «${program}», en el menú, y pídelo de nuevo.`,
+    action_closed: `La empresa no tiene activada esta acción de ${program}. La activa quien administra, en «Programas para agentes».`,
+    program_off: `La empresa ha desactivado ${program} para los agentes.`,
+    try_later: `${program} ha recibido demasiadas peticiones. Pídelo de nuevo dentro de un rato.`, unavailable: `${program} no responde. Pídelo de nuevo más tarde.`,
+  },
+});
 export const kindOf = (operation) => KINDS[operation.split("@")[0]] ?? OTHER;
 export default catalogue({
   list,
@@ -106,7 +125,7 @@ export default catalogue({
     links: (n) => (n === 1 ? "Un enlace que solo sirve en el proyecto de origen." : `${n} enlaces que solo sirven en el proyecto de origen.`),
   },
   // The company can turn a program off for every agent. What was prepared is seen, and nobody can say yes to it.
-  off: { label: (program) => `${program ?? "Programa"} desactivado para agentes`, note: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes. La lista queda pendiente hasta que caduque.` },
+  off: { label: (program) => `${program ?? "Programa"} desactivado para agentes`, note: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes. Queda pendiente hasta que caduque.` },
   // The yes is already kept. For a few seconds nothing begins, and it can be taken back.
   held: "Has dicho que sí", soon: "Empieza dentro de un momento.", heldNote: "Aún no se ha tocado nada.", undo: "Deshacer",
   alone: "Puedes cerrar OikSys: sigue sin ti, y aquí verás cómo ha acabado.",
@@ -133,6 +152,8 @@ export default catalogue({
   discard: "Descartar", understood: "Entendido", busy: "Un momento…",
   problems: {
     reply: "Escribe la respuesta en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
+    message: "Escribe el mensaje en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
+    everybody: "Esas palabras avisan a todas las personas de ese sitio, y no se ha enviado nada. Léelo antes de decidir.",
     changed: "Algo ha cambiado desde que lo abriste, y no se ha hecho nada. Esto es lo que hay ahora: míralo antes de decidir.",
     begun: "Ya había empezado, así que no se ha podido deshacer. Esto es lo que hay.",
     unsent: "No se sabe si ha llegado tu respuesta. Puedes repetirla: nada se hace dos veces.",

@@ -89,15 +89,17 @@ export const drafts = {
 const WHO = "ok:person", ENDED = "ended";
 const whose = () => { try { return localStorage.getItem(WHO) ?? ""; } catch { return null; } };
 const sign = (id) => { try { localStorage.setItem(WHO, id); } catch { /* private mode: it is asked on coming back */ } };
-/** What has to end before somebody signs out: a decision that could still be undone is sent with their session, or never. */
+/** What could still be undone (`flush`, `drop`): it is sent with their session, before they sign out, or never. */
 export const leaving = new Set();
+const dropped = () => { for (const one of leaving) one.drop(); };
 async function leave(button) {
   button.disabled = true;
-  await Promise.allSettled([...leaving].map((end) => end()));
+  await Promise.allSettled([...leaving].map((one) => one.flush()));
   const token = await csrf().catch(() => null);
   const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": token ?? "" } }).catch(() => null);
   // The session may still be open: it says so, and the button is there to try again.
   if (!signedOut(response)) { button.disabled = false; button.textContent = T.frame.logoutFailed; return; }
+  dropped();
   forget();
   sign("");
   location.assign(PAGES.home);
@@ -170,7 +172,7 @@ let named = "";
 const hold = () => { if (document.title !== "OikSys") { named = document.title; document.title = "OikSys"; } }, titles = new MutationObserver(hold);
 const untitle = () => { named = document.title; hold(); titles.observe($("title"), { childList: true }); };
 /** Nothing of this page is seen again, its title included: the server is asked for the page that goes here now. */
-function blank() { turn++; document.body.hidden = true; untitle(); location.reload(); }
+function blank() { dropped(); turn++; document.body.hidden = true; untitle(); location.reload(); }
 
 let covered = null, turn = 0;
 /** What the page had read is not seen; its frame is. What was being written stays where it was, and so does the focus. */

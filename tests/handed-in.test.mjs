@@ -444,6 +444,11 @@ test("only whoever administers sees, opens and publishes, and an administrator d
   // The page asks only if the session says so: to whoever administers, and in a company with a collector.
   const without = await bff(t, { dist: join(built, "dist") }), said = async (one, id) => (await (await one.request("/auth/session", await one.signIn(id))).json()).handed_in;
   assert.deepEqual([await said(env, OWNER), await said(env, ADMIN), await said(env, ANA), await said(without, OWNER)], [true, true, undefined, undefined]);
+  // What Administración reads of them: on, or how whoever runs the server turned them off. Nobody else reads it.
+  const off = { state: "closed", left: [{ organisation: "workshop", application: "oiksys-workshop" }] }, turned = await bff(t, { dist: join(built, "dist"), tools: false, services: { toolsOff: off } });
+  const settings = async (one, id) => { const answer = await one.request("/api/admin/config", await one.signIn(id)); return [answer.status, (await answer.json()).team_tools]; };
+  assert.deepEqual([await settings(env, OWNER), await settings(env, ADMIN), await settings(env, ANA)], [[200, { state: "on" }], [200, { state: "on" }], [403, undefined]]);
+  assert.deepEqual([await settings(turned, OWNER), await settings(turned, ANA), await settings(without, OWNER)], [[200, off], [403, undefined], [200, undefined]]);
   for (const [path, method] of [[API, "GET"], [`${API}/${spending.digest}`, "GET"]]) assert.equal((await ana.get(path)).status, 403, method + path);
   assert.deepEqual([(await ana.post(API + "/look", {})).status, (await ana.publish(spending)).status, (await ana.get(spending.open)).status, (await ana.document(spending.open)).status], [403, 403, 404, 404]);
   assert.deepEqual([(await env.request(API)).status, (await env.request(spending.open)).status], [401, 302], "without a session");

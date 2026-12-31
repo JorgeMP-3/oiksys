@@ -34,7 +34,7 @@ const dial = (phone) => "tel:" + phone.replace(/[^+0-9]/g, "");
  *   decided: (key: string) => boolean, asked: (texts: object[], client: string) => Set<string>, open: (series: object[], key: string, find: (key: string) => object | null, back?: object) => unknown }} o  `open`: a piece, large, over the page. `find`: that piece as it waits now.
  *   `decided`: whether this person has just answered about it. `asked`: the questions of a client that are said under a note of it
  */
-export function clientView({ clients, data, blocks, known, offered, card, people, decided, asked, blockOf, period, away, refOf, notRead, names, fits, acts, draw, open }) {
+export function clientView({ clients, data, blocks, known, offered, card, people, decided, asked, blockOf, period, away, refOf, notRead, names, asking, fits, acts, draw, open }) {
   const ui = { shows: "all", all: new Set() }, moment = (iso) => momentOf(iso, Date.now(), data.time_zone), today = () => dayOf(new Date(), data.time_zone);
   const app = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id);
   const more = (id) => { ui.all.add(id); draw(); };
@@ -135,6 +135,8 @@ export function clientView({ clients, data, blocks, known, offered, card, people
     // What an application says only in words, and the figures of some days.
     const others = own.filter(({ id }) => { const answer = clients.answer(id); return !["context", "reads", "card"].includes(id) && !["omit", "link"].includes(answer?.kind) && !answer?.work && answer; }), dated = others.filter(({ id }) => ["ads", "attention", "crm"].includes(id));
     const sees = context && !["omit", "link"].includes(said?.kind), unclear = clients.workUnclear(one), tell = clients.workMore(), deciding = Boolean(context) && offered.deciding(one.id);
+    // What is known and every application have said no: they see who the client is, and nothing more. An empty client is another thing.
+    const parts = own.filter(({ id }) => !["card", "reads"].includes(id)), only = parts.length > 0 && parts.every(({ id }) => clients.answer(id)?.refused) && !now.lead && ![now.others, now.arrived, now.pieces, now.tasks].some((all) => all.length);
     return html`<article class="ok-cl" aria-labelledby="ok-client-title" ?data-lead=${whole && now.lead && !deciding} ?data-known=${sees}>
       ${who(one, now, deciding)}
       <div class="ok-cl-main">${deciding ? offered.stage(one.id) : html`
@@ -142,8 +144,8 @@ export function clientView({ clients, data, blocks, known, offered, card, people
         ${!whole ? html`<div class="ok-cl-do">${loading()}</div>` : html`${waiting(one, now)}
         <div class="ok-cl-do">${lacking(one, own)}
           ${lines("others", T.lead.others, now.others)}
-          ${work(one, now)}
-          ${tasks(one, now)}
+          ${only ? quiet(asking(T.only)) : html`${work(one, now)}
+          ${tasks(one, now)}`}
           ${lines("arrived", T.lead.arrived, now.arrived)}
           ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
           ${dated.length ? html`<div class="ok-blocks">${period()}${repeat(dated, ({ id }) => id, (block) => blockOf(block, one))}</div>` : nothing}

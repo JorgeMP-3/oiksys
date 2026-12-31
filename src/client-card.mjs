@@ -2,7 +2,7 @@
 // rule as the list of clients (`seenClients`), and whoever may write what is known of it writes this too. The permission is asked here on every
 // read, also of the logo, and on every write, in its own transaction.
 import { randomUUID } from "node:crypto";
-import { exactly, fail, invalid, iso, plain } from "./context.mjs";
+import { exactly, fail, invalid, iso, written } from "./context.mjs";
 import { LOOK, lookOf, seenClients } from "./my-clients.mjs";
 import { drawInTurn, pixelPng } from "./pixel-png.mjs";
 import { UUID } from "./roles.mjs";
@@ -18,7 +18,7 @@ const wrong = field => fail(400, "invalid_request", { field });
 function line(given, field, good = () => true) {
   if (given === null || typeof given === "string" && !given.trim()) return null;
   let text;
-  try { text = plain(given, MOST[field], ""); } catch { wrong(field); }
+  try { text = written(given, MOST[field], ""); } catch { wrong(field); }
   return good(text) ? text : wrong(field);
 }
 /** What was sent as the logo: none, the one there is by its identifier, or a new one, drawn again here from its pixels. */

@@ -1,0 +1,11 @@
+# With the deliveries off and the published pages open: `oiksys tools-off --keep-pages`. The portal only reads those pages.
+# There is no collector, no publisher and no address of theirs, so nothing arrives and nobody publishes.
+services:
+  portal:
+    environment:
+      OIKSYS_BFF_HERRAMIENTAS: "1"
+      OIKSYS_BFF_HERRAMIENTAS_DIR: /tools
+      OIKSYS_TOOLS_OFF: kept
+      OIKSYS_TOOLS_LEFT: ${TOOLS_LEFT}
+    volumes:
+      - ${STATE}/tools-kept/published:/tools:ro
