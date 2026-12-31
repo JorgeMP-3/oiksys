@@ -388,9 +388,17 @@ def build(release=None):
     build_image("oiksys-local", "deploy/server/Dockerfile", "build", release or RELEASE)
 
 
+def drafts(release, config):
+    return config.get("PAGE_DRAFTS") == "1" and (release / "deploy/server/drafts.yaml").is_file()
+
+
+def build_rebuilder(release):
+    build_image(tools.BUILDER, "deploy/server/Dockerfile", tools.TEXT["build"], release, "--target", "rebuilder")
+
+
 def build_tools(release):
     tools.require_support(release)
-    build_image(tools.BUILDER, "deploy/server/Dockerfile", tools.TEXT["build"], release, "--target", "rebuilder")
+    build_rebuilder(release)
     build_image(tools.IMAGE, "deploy/server/Dockerfile", tools.TEXT["build"], release, "--target", "tools")
 
 
@@ -428,6 +436,9 @@ def compose(*args, initializing=False, connector=False, **options):
         if ports and agent:
             files.extend(["-f", manifests[1]])
     tools.compose(STATE, RELEASE, config, files, lab)
+    config["PAGE_DRAFTS"] = "1" if drafts(RELEASE, config) else "0"
+    if config["PAGE_DRAFTS"] == "1":
+        files.extend(["-f", "drafts.yaml"])
     overlay = STATE / applications.OVERLAY
     if overlay.is_file():
         files.extend(["-f", str(overlay)])
@@ -522,6 +533,8 @@ def serve(timeout, mailbox):
             print(tools.TEXT["failed"], file=sys.stderr)
             if (STATE / "maintenance").is_file() and (STATE / "maintenance").read_text() == "tools":
                 raise
+    elif drafts(RELEASE, json.loads(SETTINGS.read_text())):
+        compose("up", "-d", "rebuilder")
     waiting = trying()
     open_applications(name for name in applications.installed(STATE) if name not in waiting)
     if door():
@@ -576,6 +589,8 @@ def start():
         if (STATE / "maintenance").is_file() and (STATE / "maintenance").read_text() == "tools":
             # A replaced secret is a new inode. Do not reuse the previous container's mount.
             compose("rm", "-sf", "collector")
+    elif drafts(RELEASE, config):
+        build_rebuilder(RELEASE)
     routes = applications.configure(STATE, revision(), door())
     if (STATE / "caddy/updating").exists() and says_so(RELEASE):
         # The door comes first, to say so. If it cannot, the step that opens the portal tells why.
@@ -672,6 +687,18 @@ def place_tools(target):
     if tools.place(STATE) not in (None, target):
         compose("rm", "-sf", *tools.services(STATE, json.loads(SETTINGS.read_text())["LAB"] == "1"))
         tools.move(STATE, target)
+
+
+def change_drafts(enabled):
+    if not (RELEASE / "deploy/server/drafts.yaml").is_file():
+        sys.exit(agents.TEXT["updateFirst"])
+    detach()
+    if enabled:
+        build_rebuilder(RELEASE)
+    elif not tools.enabled(STATE) and drafts(RELEASE, json.loads(SETTINGS.read_text())):
+        compose("rm", "-sf", "rebuilder")
+    agents.change(SETTINGS, "1" if enabled else "0", "PAGE_DRAFTS")
+    start()
 
 
 def change_door(name):
@@ -1052,6 +1079,8 @@ def switch(rollback, with_applications=False):
             if subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL).returncode:
                 run("docker", "pull", "-q", image, stdout=subprocess.DEVNULL)
+        if drafts(candidate, config):
+            build_rebuilder(candidate)
         if door(candidate) and not rollback:
             build_connector(candidate)
         # A failed Compose invocation or interruption must leave a durable recovery tree.
@@ -1274,6 +1303,8 @@ def main():
         "email", nargs="?", help="only to this one")
     commands.add_parser("recover").add_argument("email")
     commands.add_parser("open-agents", help="let people connect their agents at a name of its own").add_argument("name")
+    commands.add_parser("open-drafts", help="allow private page drafts with invented people")
+    commands.add_parser("close-drafts", help="stop serving and compiling private drafts")
     commands.add_parser("close-agents", help="close that door and end every connection")
     review = commands.add_parser("review-app", help="record a package digest during review, without running it")
     review.add_argument("directory", type=Path)
@@ -1391,6 +1422,8 @@ def main():
         if args.action != "update-app":
             detach()
         change_application(args)
+    elif args.action in ("open-drafts", "close-drafts"):
+        change_drafts(args.action == "open-drafts")
     elif args.action in ("open-agents", "close-agents"):
         change_door(getattr(args, "name", None))
     elif args.action == "backup":

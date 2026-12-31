@@ -1,0 +1,15 @@
+# The same single compiler as tools.yaml. No collector, publisher or storage of published tools.
+services:
+  portal:
+    environment:
+      OIKSYS_PAGE_DRAFTS: "1"
+    volumes:
+      - build-socket:/run/rebuild:ro
+  rebuilder:
+    extends:
+      file: tools.yaml
+      service: rebuilder
+volumes:
+  build-socket:
+    driver: local
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=0,gid=1000,mode=0710"}

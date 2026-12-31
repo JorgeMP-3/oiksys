@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     service_secret: str = Field(default='', repr=False)
     service_secret_file: str = ''
     connect_enabled: bool = False
+    page_drafts: bool = False
     connect_outbox_enabled: bool = False
     connect_receipt_signing_key_file: str = ''
     connect_receipt_kid: str = ''

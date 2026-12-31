@@ -20,6 +20,7 @@ services:
       PLANE_MCP_OIKSYS_BFF_TOKEN_FILE: /run/secrets/plane-mcp/portal
       PLANE_MCP_CONNECT_BFF_KEYS_FILE: /run/secrets/plane-mcp/portal-keys.json
       PLANE_MCP_CONNECTIONS_TOKEN_FILE: /run/secrets/plane-mcp/connections
+      PLANE_MCP_PAGE_DRAFTS: ${PAGE_DRAFTS:-0}
       PLANE_MCP_CONNECT_ENABLED: "true"
       PLANE_MCP_CONSENT_AREAS_V2_ENABLED: "true"
       OIKSYS_MCP_PRINCIPAL: person

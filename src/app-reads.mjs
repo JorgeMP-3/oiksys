@@ -2,7 +2,7 @@
 import { LETTERS, REPLY } from "./mail-reply.mjs";
 import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
-import { OURS, programs, programState, requireProgram } from "./agent-programs.mjs";
+import { OURS, programs, programLabel, programState, requireProgram } from "./agent-programs.mjs";
 import { ACTION_LABELS, INSTALLED } from "./modules.mjs";
 import { clientCalled, INPUTS, inputOf, resultOf } from "./app-read-schema.mjs";
 
@@ -79,7 +79,7 @@ export class AppReads {
     Object.assign(this, catalogue(signer));
   }
   /** What the portal itself reads for an agent. Neither is in the list of what it can ask: each one has a tool of its own. */
-  get #ours() { return [this.home, this.search].filter(Boolean).map(({ op }) => op); }
+  get #ours() { return [this.home, this.search, this.pages].filter(Boolean).map(({ op }) => op); }
   /** What a person allows apart from the changes: Inicio, the search of the portal, and what each program reads. */
   get readable() { return [...this.#ours, ...this.reads.values()]; }
 
@@ -285,7 +285,7 @@ export class AppReads {
         // What only lacks «Permitir», with the name that it has in Mi perfil. Neither the name nor the `id` allows anything, and no input goes with them: whoever looks for one of these
         // among the operations or the changes finds there that it is off, and not that it does not exist. The search and Inicio are no operation: they have a tool each.
         const waiting = may.filter(op => enabled.has(op.dueno) && lacksLine(who, op, one, granted));
-        if (waiting.length) result.not_allowed = waiting.map(op => ({ app: programs.get(op.dueno).label, purpose: op.purpose, ...(OURS.has(op.dueno) ? {} : { id: op.id, kind: op.tipo === "accion" ? "change" : "read" }) }));
+        if (waiting.length) result.not_allowed = waiting.map(op => ({ app: programLabel(op.dueno), purpose: op.purpose, ...(OURS.has(op.dueno) ? {} : { id: op.id, kind: op.tipo === "accion" ? "change" : "read" }) }));
         // A missing personal permission is different from consent withheld on this connection.
         // Only give labels for a program the agent can already use. No targets or callable inputs.
         const missing = changes.filter(op => enabled.has(op.dueno) && visible.has(op.dueno)
