@@ -8,7 +8,7 @@ import PAGES from "./pages.js";
 import { ask, askEnd, button, closeButton, facts, icon, linkButton, loading, problemLine } from "./work-controls.js";
 import { clientPageOf } from "./client-id.js";
 import { momentOf } from "./clients-context.js";
-import { frontOf, lineOf, titleOf } from "./requests.js";
+import { frontOf, lineOf, sourceOf, titleOf } from "./requests.js";
 import { lastOf } from "./talk.js";
 import { talkView } from "./talk-view.js";
 
@@ -66,41 +66,60 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
   }
   /** What is wrong with what they pressed, beside it. */
   const told = ({ problem, changed }) => (changed ? quiet(Q.kept.above) : problem && !CHANGED.includes(problem) ? problemLine(Q.acted[problem] ?? Q.acted.down) : nothing);
-  function known({ review, may }, { busy: doing, front }) {
-    const busy = Boolean(doing);
+  /** The way to say that a note already answers, under its words. */
+  const answersIt = (one, { busy, front }) => html`<span class="ok-known-do">${button({ label: busy === one.id ? Q.kept.approving : Q.known.answers, about: one.title, disabled: Boolean(busy), click: () => answers.approve({ choice: "still_right", text_id: one.id }, front) })}</span>`;
+  function known({ review, may }, state) {
     const texts = review?.texts ?? [];
     if (!review) return nothing;
     if (!texts.length) return quiet(Q.known.none);
     return html`<section class="ok-block-of" aria-labelledby="ok-already"><header><h3 id="ok-already">${Q.known.name}</h3></header>
-      ${texts.map((one) => box("", one, may.approve.still_right ? html`<span class="ok-known-do">${button({ label: doing === one.id ? Q.kept.approving : Q.known.answers, about: one.title, disabled: busy, click: () => answers.approve({ choice: "still_right", text_id: one.id }, front) })}</span>` : nothing))}
+      ${texts.map((one) => box("", one, may.approve.still_right ? answersIt(one, state) : nothing))}
       ${may.draft ? nothing : quiet(Q.known.only)}</section>`;
   }
-  /** The note that the answer comes from, as it is now, and who confirmed it. Without one nothing is said. */
-  function from(client, source) {
+  /** The note that the answer comes from, as it is now, and who confirmed it. Without one nothing is said. `way`: its words, and the way to answer with them. */
+  function from(client, source, way = nothing) {
     const text = source?.text;
     if (!text?.id) return nothing;
     const { by, at } = text.confirmed ?? {};
-    return html`<p class="ok-kept-from">${Q.kept.from} <a href=${clientPageOf(client.id, PAGES.clients, text)}>${text.title}</a>. ${!at ? Q.kept.unsure : by?.id === me ? Q.kept.yourself(when(at)) : Q.kept.sure(whoOf(by), when(at))}${source.changed ? html` <b>${Q.kept.moved}</b>` : nothing}</p>`;
+    return html`<p class="ok-kept-from">${Q.kept.from} <a href=${clientPageOf(client.id, PAGES.clients, text)}>${text.title}</a>. ${!at ? Q.kept.unsure : by?.id === me ? Q.kept.yourself(when(at)) : Q.kept.sure(whoOf(by), when(at))}${source.changed ? html` <b>${Q.kept.moved}</b>` : nothing}</p>${way}`;
   }
   /** On a computer «Aprobar» is always in sight, and where the answer goes may be further down: whoever has not said it is taken there. On a phone it is over the button, and nothing moves under the finger. */
-  const shows = (approve) => { if (getComputedStyle(approve.parentElement).position === "sticky") approve.closest(".ok-panel").querySelector(".ok-fill legend")?.scrollIntoView({ block: "center" }); };
+  const shows = (approve) => {
+    const choice = approve.closest(".ok-panel").querySelector(".ok-fill");
+    choice?.querySelector("details")?.setAttribute("open", "");
+    if (getComputedStyle(approve.parentElement).position === "sticky") choice?.querySelector("legend").scrollIntoView({ block: "center" });
+  };
+  // The draft whose notes are unfolded because one was chosen: choosing another thing after that moves nothing under the finger.
+  let unfolded = null;
+  /** Where it goes: one more text, or in place of one that there is. The note that it comes from is in sight, and its words are above (`from`). The others are one line. */
+  function placed(request, approve, { busy, place, front }) {
+    const { draft, review: { texts } } = request, source = sourceOf(request), others = texts.filter((one) => one !== source);
+    const on = (choice, id = null) => place?.choice === choice && place.text_id === id, chosen = others.find(({ id }) => on("replaces", id));
+    const pick = (choice, one, words) => html`<label class="ok-pick"><input type="radio" name="ok-where" .checked=${on(choice, one?.id)} ?disabled=${Boolean(busy)} @change=${() => answers.choose(choice, one?.id, front)}><span>${words}${one && one !== source ? html`<small class="ok-known-text">${Q.kept.now} ${one.text}</small>` : nothing}</span></label>`;
+    const instead = (one) => pick("replaces", one, Q.kept.instead(one.title));
+    if (!place || chosen) unfolded = draft.id;
+    return html`<div class="ok-fill"><fieldset><legend>${Q.kept.place}</legend>${approve.new ? pick("new", null, Q.kept.another) : nothing}${source ? instead(source) : nothing}
+      ${approve.new && others.length ? html`<details class="ok-pick-more" ?open=${unfolded === draft.id}><summary>${Q.kept.others(chosen?.title)}</summary>${others.map(instead)}</details>` : others.map(instead)}</fieldset></div>`;
+  }
   /** What will be kept, word by word, whose it is, who will read it and what is already there: all of it before the button. */
   function drafted(request, state) {
     const { client, draft, drafted_by: author, drafted_at: at, drafted_program: program, may: could, review } = request, said = Boolean(request.messages?.length);
-    const { busy, place, front, changed } = state, may = changed ? NOTHING : could, texts = review?.texts ?? [], several = texts.length > 0 && may.approve.replaces, on = (choice, id = null) => place?.choice === choice && place.text_id === id;
-    const pick = (choice, one, words) => html`<label class="ok-pick"><input type="radio" name="ok-where" .checked=${on(choice, one?.id)} ?disabled=${Boolean(busy)} @change=${() => answers.choose(choice, one?.id, front)}><span>${words}${one ? html`<small class="ok-known-text">${Q.kept.now} ${one.text}</small>` : nothing}</span></label>`;
+    const { busy, place, front, changed } = state, may = changed ? NOTHING : could, several = review?.texts.length > 0 && may.approve.replaces;
+    // With the very words of the note that it comes from there is nothing to write, nor to choose.
+    const already = !changed && place?.choice === "still_right" ? sourceOf(request) : null, approving = busy === "approving" || Boolean(already && busy === already.id);
+    const note = several && !already ? sourceOf(request) : null, source = from(client, draft.source, note ? html`<div class="ok-kept-note"><p class="ok-known-text">${Q.kept.now} ${note.text}</p>${may.approve.still_right ? answersIt(note, state) : nothing}</div>` : nothing);
     const acts = [
-      (may.approve.new || may.approve.replaces) && button({ label: said ? (busy === "approving" ? L.kept.approving : L.kept.approve) : busy === "approving" ? Q.kept.approving : Q.kept.approve, variant: "primary", disabled: Boolean(busy), click: ({ target }) => { answers.approve(undefined, front); if (several && !place) shows(target); } }),
+      (may.approve.new || may.approve.replaces) && button({ label: said ? (approving ? L.kept.approving : L.kept.approve) : approving ? Q.kept.approving : Q.kept.approve, variant: "primary", disabled: Boolean(busy), click: ({ target }) => { answers.approve(undefined, front); if (several && !place) shows(target); } }),
       may.draft && button({ label: answers.half(answers.state().id) ? Q.resume : said ? L.change : Q.kept.change, disabled: Boolean(busy), click: () => answers.write(front) }),
       may.discard && button({ label: busy === "discarding" ? Q.kept.discarding : Q.kept.discard, variant: "quiet", disabled: Boolean(busy), click: () => askDiscard(draft, front) }),
       talk.opens(request, state, "quiet"),
     ].filter(Boolean);
-    const kept = said ? html`${talk.keeps(request)}${from(client, draft.source)}` : html`<h3 id="ok-kept" tabindex="-1">${Q.kept.name}</h3>
+    const kept = said ? html`${talk.keeps(request)}${source}` : html`<h3 id="ok-kept" tabindex="-1">${Q.kept.name}</h3>
         <div class="ok-kept-text"><b>${draft.title}</b><p class="ok-known-text">${draft.text}</p></div>
         ${quiet(author?.id === me ? Q.kept.yours(when(at), program) : Q.kept.wrote(whoOf(author), when(at), program))}
-        ${from(client, draft.source)}
+        ${source}
         ${review ? html`<p>${Q.kept.where(client.name, review.readers)}</p>` : nothing}`, rest = html`
-      ${several ? html`<div class="ok-fill"><fieldset><legend>${Q.kept.place}</legend>${may.approve.new ? pick("new", null, Q.kept.another) : nothing}${texts.map((one) => pick("replaces", one, Q.kept.instead(one.title)))}</fieldset></div>` : known({ review, may: { ...may, draft: true } }, state)}
+      ${already ? html`<p>${Q.kept.already(already.title)}</p>` : several ? placed(request, may.approve, state) : known({ review, may: { ...may, draft: true } }, state)}
       ${could.approve.new || could.approve.replaces ? nothing : quiet(Q.kept.stuck)}
       ${/* What is wrong goes with the buttons, which stay in sight in the sheet of Inicio (home.css). */ acts.length ? html`<div class="ok-known-do">${told(state)}${acts}</div>` : told(state)}`;
     return said ? html`<section class="ok-talk-paper is-kept" aria-labelledby="ok-kept">${kept}${rest}</section>` : html`<section class="ok-kept" aria-labelledby="ok-kept">${kept}</section>${rest}`;

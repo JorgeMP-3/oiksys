@@ -31,6 +31,8 @@ export default catalogue({
     from: "Sale de", sure: (who, when) => `Lo confirmó ${who}, ${when}.`, yourself: (when) => `Lo confirmaste tú, ${when}.`, unsure: "Nadie ha confirmado este texto.", moved: "Ha cambiado desde que se escribió esta respuesta. Léelo antes de aprobar.",
     where: (client, n) => `Quedará en «Lo que sabemos» de ${client}, confirmado con tu nombre. Hoy lo pueden leer ${people(n)}.`,
     place: "¿Dónde va?", another: "Como un texto más", instead: (title) => `En lugar de «${title}»`, now: "Ahora dice:",
+    // The ones that nobody has to look at to finish. With one of them chosen, its line says which.
+    others: (title) => `Cambiar una nota que ya hay${title ? `: «${title}»` : ""}`, already: (title) => `Ya está escrito así en «${title}»: no se escribe otra vez.`,
     stuck: phrase`Esta respuesta no se puede aprobar: quien la escribió ya no puede escribir de este cliente, y tú tampoco. Descártala.`,
     read: "He leído el cambio", above: "Para seguir, pulsa arriba «He leído el cambio».", approve: "Aprobar", approving: "Aprobando…", change: "Cambiar", discard: "Descartar", discarding: "Descartando…",
   },

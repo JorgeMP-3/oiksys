@@ -86,6 +86,8 @@ const NO_FILE = JSON.stringify({ oiksys_sha: '0'.repeat(40), catalogo: { openapi
  * company has only the second. One that cannot be read or understood is an error, never an empty one. */
 export async function packagedFrom(file) {
   const snapshot = JSON.parse(await readFile(file, 'utf8').catch(error => { if (error.code === 'ENOENT') return NO_FILE; throw error; }));
-  return { ...snapshot, catalogo: { ...snapshot.catalogo, paths: { ...CLIENTS_READ, ...snapshot.catalogo.paths, ...NAME_READS } } };
+  // The one of the file counts, also at another address: said twice, the catalogue would not be valid and no tool would read anything.
+  const said = Object.values(snapshot.catalogo.paths ?? {}).some(item => { const cap = item?.get?.['x-oiksys-capacidad']; return cap?.id === 'bff.my-clients' && cap.version === '1'; });
+  return { ...snapshot, catalogo: { ...snapshot.catalogo, paths: { ...(said ? {} : CLIENTS_READ), ...snapshot.catalogo.paths, ...NAME_READS } } };
 }
 export const packagedCatalogue = () => packagedFrom(installationFile('capabilities.json'));

@@ -25,7 +25,7 @@ frame.width = "100%"; frame.height = { s: 160, m: 320, l: 480 }[size]; root.appe
 const notices = createNotices(document, frame), print = createPrinter(document, frame, notices);
 addEventListener("message", ({ source, data }) => {
   if (source === null || source !== frame.contentWindow || data?.v !== 1) return;
-  if (data.tipo === "oiksys-caja.v1/notice") notices.say(data.what, data.detail, data.pressed);
+  if (data.tipo === "oiksys-caja.v1/notice") notices.say(data.what, data.detail);
   if (data.tipo === "oiksys-caja.v1/print") print(data);
 });
 let port;

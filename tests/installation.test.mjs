@@ -94,7 +94,8 @@ const TEXTS = [["mcp.oiksys.example"], ["correo.oiksys.example"], ["oiksys.examp
 async function probe(t, change) {
   const dir = await tempDir(t, "installation-");
   for (const path of ["src", "devkit/modules", "devkit/simulator", "content", "deploy/example", "public/_frame/v1"]) await cp(join(root, path), join(dir, path), { recursive: true });
-  await cp(join(root, "public/profile-model.js"), join(dir, "public/profile-model.js"));
+  // The frame and the server import from the scripts of public/, and those from one another.
+  for (const file of await readdir(join(root, "public"))) if (file.endsWith(".js")) await cp(join(root, "public", file), join(dir, "public", file));
   // src/server.mjs imports the box relay.
   await cp(join(root, "public/herramientas/rele.js"), join(dir, "public/herramientas/rele.js"));
   await cp(join(root, "package.json"), join(dir, "package.json"));

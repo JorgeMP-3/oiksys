@@ -287,7 +287,7 @@ export async function start({ port = 4810, host = "127.0.0.1", tools = [], defau
       assertions.set(claims.jti, tool);
       const expiry = setTimeout(() => assertions.delete(claims.jti), 15000);
       expiry.unref();
-      const upstream = request({ host: "127.0.0.1", port: tool.local.port, path: req.url, method: req.method, headers: { "x-oiksys-identity": assertion, ...(req.headers["content-type"] ? { "content-type": req.headers["content-type"] } : {}) } }, (reply) => { res.writeHead(reply.statusCode, reply.headers); reply.pipe(res); });
+      const upstream = request({ host: "127.0.0.1", port: tool.local.port, path: req.url, method: req.method, headers: { "x-oiksys-identity": assertion, ...Object.fromEntries(["content-type", "content-length", "transfer-encoding"].filter((one) => req.headers[one]).map((one) => [one, req.headers[one]])) } }, (reply) => { res.writeHead(reply.statusCode, reply.headers); reply.pipe(res); });
       upstream.on("error", () => { if (!res.headersSent) errorJson(res, 503, "unavailable"); else res.destroy(); });
       req.pipe(upstream);
       return;
