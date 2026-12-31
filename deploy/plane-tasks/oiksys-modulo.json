@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "plane-tasks",
   "tipo": "aplicacion",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "titulo": "Tareas",
   "descripcion": "Tus tareas de Plane, para verlas aquí y abrirlas allí.",
   "ruta": "/tareas/",
@@ -143,5 +143,5 @@
     }
   } },
   "acceso": { "por_cliente": true, "acciones": { "leer": "Ver mis tareas", "terminar": "Terminar mis tareas", "pasar": "Pasar mis tareas a otra persona", "crear": "Crear y copiar tareas" } },
-  "interfaz": { "menu": true, "inicio": "/api/tareas/v1/inicio" }
+  "interfaz": { "menu": true, "inicio": "/api/tareas/v1/inicio", "busqueda": ["leer"] }
 }
