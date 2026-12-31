@@ -1741,7 +1741,10 @@ class Installation(unittest.TestCase):
         outside = candidate["servidor"]["salida"]
         for n, step in enumerate(outside["clave"]["pasos"], 1):
             self.assertEqual(said.count(f"{n}. {step}"), 1)
-        self.assertIn(f"Pasos: 6  Lecturas: 2  Cambios de agentes: 3  Rutas: {len(outside['rutas'])}", said)
+        # What agents read and change in Tareas grows with it: here it only has to be counted well.
+        operations = candidate["agent_operations"]
+        changing = sum(op["tipo"] == "accion" for op in operations)
+        self.assertIn(f"Pasos: 6  Lecturas: {len(operations) - changing}  Cambios de agentes: {changing}  Rutas: {len(outside['rutas'])}", said)
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1947,9 +1950,12 @@ class Installation(unittest.TestCase):
         compose.assert_called_once_with("down")
         self.assertEqual(self.ops["revision"](), "other")
 
-    def coming_together(self):
-        """A company with two applications, and a release that brings both changed: one asks for something more, the other does not."""
+    def coming_together(self, private=False):
+        """A company with two applications, and a release that brings both changed: one asks for something more, the other does not.
+        `private`: the program of the first one is only in the network of the company."""
         module, args = self.going_out()
+        if private:
+            self.private_destination()
         state, release = self.state, self.state / "release"
         (release / "revision").write_text("before")
         (release / "deploy/server/compose.yaml").touch()
@@ -1966,6 +1972,7 @@ class Installation(unittest.TestCase):
             shutil.copytree(package, release / "deploy" / name)
             args.directory, args.action = package, "add-app"
             args.outside = "https://plane.example.test/demo" if name == "plane-tasks" else None
+            args.private_outside = private and name == "plane-tasks"
             args.digest = module.digest(module.manifest_bytes(package), package / "server")
             with redirect_stdout(StringIO()):
                 module.prepare(state, "before", args)
@@ -2053,6 +2060,22 @@ class Installation(unittest.TestCase):
         # The door is the last to go and the first to come, and says meanwhile that it is being updated.
         order = [next(i for i, call in enumerate(did) if text in call) for text in ("detach", "rm -sf login portal postgres", "down", "up -d --no-deps proxy", "app-appointments", "invitations", "probe app-plane-tasks", "--wait-timeout 120 proxy", "check_site", "gateway-")]
         self.assertEqual(order, sorted(order), did)
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_an_application_whose_program_is_inside_the_company_comes_with_the_portal(self, *_):
+        """Its private name and its certificate are in the folder of the company, and the release that comes is not there yet."""
+        module = self.coming_together(private=True)
+        host = self.state / "private-outside/plane-tasks/host"
+        good = host.read_text()
+        host.write_text("another.example.test 10.10.30.12")
+        with self.assertRaisesRegex(ValueError, "salida privada de plane-tasks"):
+            self.update_all()
+        self.assertEqual([call for call in self.did if call[0] in ("detach", "down", "up")], [])
+        host.write_text(good)
+        self.update_all()
+        self.assertTrue(self.whole(module))
+        self.assertIs(module.policy(self.site)["plane-tasks"]["private_outside"], True)
 
     @patch("os.fchown")
     @patch("os.chown")
