@@ -52,7 +52,7 @@
   },
   {
     "titulo": "Buscar algo que no está",
-    "cambia": "Lee dónde se ha buscado y se lo pregunta al equipo sin salir de ahí, también si es de la oficina.",
+    "cambia": "Lee dónde se ha buscado y lo pregunta sin salir de ahí. Siempre se ve a quién le llega la pregunta.",
     "hoy": "~/oiksys/notes/plan-2026-12-30/portal/direcciones/img/agencia-05-buscar-una-tarea-sin-resultados.png",
     "abre": "primer-dia.html#b=plotter"
   }
