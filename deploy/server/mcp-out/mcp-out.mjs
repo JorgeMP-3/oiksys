@@ -22,10 +22,12 @@ const part = (text) => JSON.parse(Buffer.from(text, "base64url")), sha = (text) 
 // ---- What the program wrote, for whoever reads it
 
 const start = (text, most) => (text.length <= most ? text : text.slice(0, most).replace(/[\uD800-\uDBFF]$/, ""));
+// What no screen draws or changes the order of what is read, and nothing that src/characters.mjs refuses stays. An emoji keeps the one that gives it its colours.
+const UNSEEN = /[\p{Cf}\p{Co}\p{Cn}\u2800\ufffc]|(?![\ufe0e\ufe0f])\p{Default_Ignorable_Code_Point}|(?<!(?![\d#*])\p{Emoji})(?<![\d#*](?=\ufe0f\u20e3))[\ufe0e\ufe0f]/gu;
 /** Without what is not seen or changes the order of what is read. `lines`: with its lines. */
-function cleaned(value, most, lines = false) {
+export function cleaned(value, most, lines = false) {
   if (typeof value !== "string" && typeof value !== "number") return null;
-  const text = String(value).toWellFormed().replace(/\r\n?/g, "\n").replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (one) => (lines && one === "\n" ? one : " ")).replace(/[\p{Cf}\p{Co}\p{Cn}\u{e0000}-\u{e0fff}]/gu, "");
+  const text = String(value).toWellFormed().replace(/\r\n?/g, "\n").replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, (one) => (lines && one === "\n" ? one : " ")).replace(UNSEEN, "");
   const clean = (lines ? text : text.replace(/\s+/gu, " ")).trim();
   return clean ? { text: clean.length > most ? start(clean, most - 1) + "…" : clean, cut: clean.length > most } : null;
 }

@@ -22,9 +22,11 @@ export function isFrom(who, { name, address }) {
   return asked.length > 0 && asked.every((word) => has.has(word));
 }
 
+// What no screen draws or changes the order of what is read, and nothing that src/characters.mjs refuses stays. An emoji keeps the one that gives it its colours.
+const UNSEEN = /[\p{Cf}\p{Co}\p{Cn}\u2800\ufffc]|(?![\ufe0e\ufe0f])\p{Default_Ignorable_Code_Point}|(?<!(?![\d#*])\p{Emoji})(?<![\d#*](?=\ufe0f\u20e3))[\ufe0e\ufe0f]/gu;
 /** One line without what is not seen or changes the order of what is read, or null. */
 export function lineOf(text, most) {
-  const line = String(text ?? "").replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").replace(/[\p{Cf}\p{Co}\p{Cn}\p{Cs}]/gu, "").replace(/\s+/gu, " ").trim();
+  const line = String(text ?? "").toWellFormed().replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ").replace(UNSEEN, "").replace(/\s+/gu, " ").trim();
   return line ? (line.length > most ? start(line, most - 1) + "…" : line) : null;
 }
 
@@ -80,7 +82,7 @@ export function holds(key) {
  */
 export function readable(bytes, { type, charset, truncated, has }) {
   // Where the mail was cut, the last word is only half of one, and it could be half a key.
-  const raw = decoded(bytes, charset), all = (type === "text/html" ? textOf(raw) : raw).replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n\t]/gu, "").replace(/[\p{Cf}\p{Co}\p{Cn}]/gu, "")
+  const raw = decoded(bytes, charset), all = (type === "text/html" ? textOf(raw) : raw).replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n\t]/gu, "").replace(UNSEEN, "")
     .replace(/[^\S\n]+/gu, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n"), end = all.slice(-256);
   const text = (all.slice(0, -256) + (truncated ? end.replace(/\S*$/, "") : end)).trim();
   if (has?.(text)) return null;

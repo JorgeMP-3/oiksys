@@ -223,15 +223,32 @@ def digest(content, server):
     return result.hexdigest()
 
 
-def hides(letter):
-    """Whether a character is not seen, or moves or erases what is beside it in a terminal. A label needs none of them, so
-    the ones that emojis use are here too. The rest are the ones that the portal refuses in a question (src/characters.mjs)."""
-    return unicodedata.category(letter) in ("Cc", "Cf", "Cs", "Zl", "Zp") or 0xE0000 <= ord(letter) <= 0xE0FFF
+# What is not seen, or moves or erases what is beside it in a terminal: one character of each match. A label needs none of them, so what joins several
+# emojis is here too, and an emoji only keeps, once, the one that gives it its colours. The rest are the ones that the portal refuses in a question
+# (src/characters.mjs): of the lists of Unicode, Python only has the categories, and what is of no category of them is written here.
+SELECTOR = "\ufe0e\ufe0f"
+UNDRAWN = "\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2065\ufe00-\ufe0d\ufff0-\ufff8\U000e0000-\U000e0fff"
+
+
+def hides(label):
+    """The characters of a text that nobody would see, in their order."""
+    found = []
+    for at, letter in enumerate(label):
+        before, after = label[at - 1:at], label[at + 1:at + 2]
+        if letter in SELECTOR:
+            own = before and (unicodedata.category(before) in ("So", "Sm", "Sk") or before in "\u203c\u2049\u2139\u3030\u303d"
+                              or before in "0123456789#*" and letter == "\ufe0f" and after == "\u20e3")
+        else:
+            own = unicodedata.category(letter) not in ("Cc", "Cf", "Cs", "Zl", "Zp") and not re.match(f"[{UNDRAWN}]", letter)
+        if not own:
+            found.append(at)
+    return found
 
 
 def visible(label):
     """Older installations may still have terminal controls in their wording."""
-    return "".join(ascii(c)[1:-1] if hides(c) else c for c in label)
+    unseen = set(hides(label))
+    return "".join(ascii(c)[1:-1] if at in unseen else c for at, c in enumerate(label))
 
 
 def package_manifest(content):
@@ -248,7 +265,7 @@ def package_manifest(content):
         elif isinstance(value, list):
             waiting.extend(value)
         elif isinstance(value, str):
-            found.update(filter(hides, value))
+            found.update(value[at] for at in hides(value))
     if found:
         raise ValueError("The manifest has characters that are not seen or that change what is read: "
                          + ", ".join(f"U+{ord(letter):04X}" for letter in sorted(found)) + ". Ask whoever made the application to take them out.")
