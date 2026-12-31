@@ -49,7 +49,7 @@ const filled = (say, values) => Object.fromEntries(Object.entries(say).map(([nam
  *   `outside` and `signIn`, the accepted addresses; `credential`, the one of the application, to ask the portal
  * @returns the function that answers each request, with `round()`, which looks at every connection
  */
-export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, keep, base = "http://proxy:8081/internal/", times = {}, fetchImpl = fetch, tell = console.log }) {
+export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, keep, base = "http://proxy:8081/internal/", times = {}, fetchImpl = fetch, tell = () => {} }) {
   const application = manifest.nombre, path = manifest.ruta.slice(1, -1), card = manifest.servidor.mcp, names = Object.keys(card.actions);
   const operations = new Map(manifest.agent_operations.map((one) => [one.id + "@" + one.version, one]));
   const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), authorization = "Bearer " + credential, wait = { ...TIMES, ...times };
