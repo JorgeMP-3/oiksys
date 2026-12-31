@@ -53,9 +53,14 @@ export function rolesView({ admin, leads, onlyOwner, row, head, seesOf, lacks, a
     return controls.change(topic, setting, next, html`<span><b>${label}</b><small>${words}</small></span><i aria-hidden="true"></i>`,
       { role: role?.id, locked: fixed || required, on: required || on });
   }
+  function named(one) {
+    const name = one.mine ? A.you : one.name || A.unnamed;
+    const status = one.invite?.state === "prepared" ? "prepared" : one.status;
+    return ["in", "plane"].includes(status) ? name : name + " (" + A.status[status] + ")";
+  }
   const faces = people => html`<div class="adm-faces">${people.map(one => leads(one, "people", html`<span title=${one.name}>
     ${face(looks.person(one), "l")}<span class="ok-sr">${one.name}</span></span>`))}
-    <small>${people.length ? A.list(people.map(one => one.mine ? A.you : one.name || A.unnamed)) : A.roles.people(0)}</small></div>`;
+    <small>${people.length ? A.list(people.map(named)) : A.roles.people(0)}</small></div>`;
   function card(one) {
     const { permits: all, clients, has } = state(), limit = listOf(all, one);
     const count = has.clients === "ready" && thingOf(all, LIST) ? clients.filter(item => limit === "*" || limit.includes(item.id)).length : null;
@@ -67,7 +72,7 @@ export function rolesView({ admin, leads, onlyOwner, row, head, seesOf, lacks, a
       <div class="adm-role-apps">${apps.map(app => html`<span>${mark(app.id, app.label)}<small>${app.label}</small></span>`)}</div>
       ${why.taken.length ? html`<p class="ok-problem">${A.asks.invalid}</p>` : nothing}
       <div class="adm-role-decisions">
-        ${toggle("admins", "administran.roles", one, R.administrates, R.adminNote)}
+        ${toggle("admins", "administran.roles", one, R.administrates, one.people.some(person => person.owner) ? R.ownerNote : R.adminNote)}
         ${toggle("factor", "mfa.roles", one, R.second, R.secondNote)}
       </div>
       ${post(one)}
@@ -79,12 +84,12 @@ export function rolesView({ admin, leads, onlyOwner, row, head, seesOf, lacks, a
     return html`<section class="adm-role-card"><h3>${R.outside}</h3>
       ${has.guests === "ready" ? faces(people.filter(one => one.guest && one.status !== "out")) : html`<p>${A.guests.down}</p>`}
       <h4>${R.noRole}</h4>
-      <div class="adm-role-decisions">${toggle("guests", "clientes.pueden_entrar", null, R.enter, admin.local ? R.guestNote : A.settings.guestsPlane)}</div></section>`;
+      <div class="adm-role-decisions">${toggle("guests", "clientes.pueden_entrar", null, R.enter, admin.local ? R.guestNote : R.guestPlane)}</div></section>`;
   }
   function board() {
     const all = admin.roles().sort((a, b) => b.people.length - a.people.length);
     return html`<div class="adm-main">${lacks()}<h2>${all.length ? R.ofRole(all[0].people.length, all[0].label) : Profile.posts.title}</h2>
-      <div class="adm-role-grid">${all.map(card)}${guests()}</div>
+      <div class="adm-role-grid">${all.slice(0, 2).map(card)}${guests()}${all.slice(2).map(card)}</div>
       <section class="ok-list-area adm-settings"><h3>${R.others}</h3>${more.topics(row, state().topics.map(one => ({ ...one, view: "settings" })))}</section>
     </div>`;
   }

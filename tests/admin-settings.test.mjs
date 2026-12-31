@@ -30,6 +30,23 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     await page.locator(".ok-panel #ok-admin-title").waitFor();
     await page.goBack();
     await card.waitFor();
+    // A company can have more than two roles. The guest switch is still the third card.
+    assert.equal(await page.locator(".adm-role-card:nth-child(3):not([data-role])").count(), 1);
+    await page.route("**/auth/session", async route => {
+      const response = await route.fetch(), body = await response.json();
+      body.user.is_owner = false;
+      await route.fulfill({ response, json: body });
+    });
+    await page.reload();
+    await card.waitFor();
+    assert.equal(await page.locator(".adm-role-card[data-role] .adm-role-toggle:first-child:enabled").count(), 0);
+    for (const role of await page.locator(".adm-role-card[data-role]").all()) {
+      const [administration, factor] = await role.getByRole("switch").all();
+      if (await administration.getAttribute("aria-checked") === "true") {
+        assert.equal(await factor.getAttribute("aria-checked"), "true");
+        assert.ok(await factor.isDisabled());
+      }
+    }
   }));
 
   test("every setting opens, touched and loaded again", (t) => openOn(t, { browser, context, origin: demo.address, path: "/equipo/?rol=admin&ver=ajustes", ready: ".ok-row-main" }, async ({ page }) => {
