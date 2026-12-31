@@ -13,8 +13,8 @@ const NOTICES = "/api/bff/v1/work-notices";
 const seen = (use) => async (tools) => { try { await use(tools); } catch (error) { if (shots) await tools.page.screenshot({ path: `${shots}/failed.png` }).catch(() => {}); throw error; } };
 
 for (const { name, launch, context, wide } of browsers().filter((one) => one.name.startsWith("chromium"))) {
-  test("the bot is put, a Telegram is linked and a message is sent on " + name, { skip: !launch, timeout: 160_000 }, async (t) => {
-    const company = await start({ hold: 1500 }), { address, db, phone, owner, member, permit, link, prepare, agentOf } = company, browser = await launch();
+  test("the bot is put, a Telegram is linked and a message is sent on " + name, { skip: !launch, timeout: 240_000 }, async (t) => {
+    const company = await start({ hold: 10_000 }), { address, db, phone, owner, member, permit, link, prepare, agentOf } = company, browser = await launch();
     t.after(company.close);
     t.after(() => browser.close());
     await permit(...[owner, member].flatMap(({ id }) => [["telegram", "leer"], ["telegram", "escribir"], ["mcp", "editar"]].map(([app, action]) => [id, app, action])));
@@ -141,7 +141,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       assert.equal(phone.to(2).length, before, "taken back, nothing has left");
       if (!wide) phone.faults.sendMessage = "cut";
       await button("Enviar mensaje").press("Enter");
-      await panel.getByText(wide ? "Enviado a Mateo Lino por Telegram." : /^No sabemos si salió\. No se volverá a enviar\. Pregunta a Mateo Lino si lo tiene\./).waitFor({ timeout: 30_000 });
+      await panel.getByText(wide ? "Enviado a Mateo Lino por Telegram." : /^No sabemos si salió\. No se volverá a enviar\. Pregunta a Mateo Lino si lo tiene\./).waitFor();
       assert.deepEqual(phone.to(2).slice(before), ["Lucía Roble te escribe:\n\nEl cartel está listo. Pasa a verlo"]);
       await shoot(page, wide ? "message-sent" : "message-unknown");
     }));

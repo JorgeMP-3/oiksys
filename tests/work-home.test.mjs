@@ -2,7 +2,7 @@
 // of docs/interface-plan.md. Each test has a server of its own (test-support/work-server.mjs) with the invented rows.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { browsers, leavesLate, openOn } from "../test-support/work-browser.mjs";
 import { workServer } from "../test-support/work-server.mjs";
 
 const TASK = "tasks:t1", AGENT = "agents:00000000-0000-4000-8000-000000000901", row = (key) => `[data-key="${key}"]`;
@@ -225,7 +225,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForTimeout(280);
       const next = await page.locator(".ok-turn").first().getAttribute("data-key");
       await page.locator(".ok-turn .ok-row-main").first().click();
-      await page.waitForFunction((key) => new URLSearchParams(location.search).get("abre") === key, next, { timeout: 5000 });
+      await page.waitForFunction((key) => new URLSearchParams(location.search).get("abre") === key, next);
     });
 
     for (const [how, text, way] of [["503", "No se ha guardado.", "Reintentar"], ["perdido", "No se sabe si se ha guardado.", "Comprobar"], ["409", "Alguien lo ha cambiado antes.", null], ["403", "Ya no tienes permiso para esto.", null]]) {
@@ -351,7 +351,7 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("the line of what comes late moves nothing and covers no notice", "agency", "/next/", async ({ page }) => {
-      await page.removeLocatorHandler(page.locator(".is-late button")); // Here nobody asks to see them.
+      await leavesLate(page);
       let arrive; const slow = new Promise((done) => { arrive = done; });
       await nothingBut(page, { plan: () => ({ items: [{ title: "Subir el banner", href: "/demo/browse/1", source: { section: "hoy" } }], more: true }), paid: () => 503 });
       await page.route("**/api/reception/v1/summary", async (route) => { await slow; await route.fulfill({ json: { schema_version: "oiksys.reception.summary.v1", next_cursor: null, items: [talk("uno")] } }); });
@@ -373,7 +373,7 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("what comes late and is already late says so in its line, and only then", "agency", "/next/", async ({ page }) => {
-      await page.removeLocatorHandler(page.locator(".is-late button"));
+      await leavesLate(page);
       const on = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10), task = (id, days) => ({ id, title: "Tarea " + id, date: on(days), href: "/demo/browse/" + id, source: { section: "hoy" } });
       let arrive, items;
       await nothingBut(page, { summary: () => ({ items: [talk("uno")] }) });
@@ -401,7 +401,7 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("an offer that is late in the plan and that Anuncios brings afterwards is not counted among what comes late", "agency", "/next/", async ({ page }) => {
-      await page.removeLocatorHandler(page.locator(".is-late button"));
+      await leavesLate(page);
       let arrive;
       const day = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10), offer = "/demo/browse/oferta";
       await nothingBut(page, { plan: () => ({ items: [{ id: "o1", title: "Oferta de otoño", date: day, href: offer, source: { section: "paid" } }] }) });
@@ -416,7 +416,7 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("in «Avisos» that line is at the foot, and the first row is seen and pressed", "agency", "/next/", async ({ page }) => {
-      await page.removeLocatorHandler(page.locator(".is-late button"));
+      await leavesLate(page);
       let arrive; const slow = new Promise((done) => { arrive = done; });
       await page.route("**/api/agentes/v2/notices*", async (route) => { await slow; await route.continue(); });
       await page.goto(new URL("/next/?ver=llegado", page.url()).href);

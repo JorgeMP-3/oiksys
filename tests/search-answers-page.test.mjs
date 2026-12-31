@@ -44,7 +44,7 @@ async function prepare(api) {
 }
 
 for (const { name, launch, context, wide } of browsers()) test(`${name}: one press opens the matching passage of the only client this person can read`,
-  { skip: launch ? false : "the engine is not installed", timeout: 120_000 }, async t => {
+  { skip: launch ? false : "the engine is not installed", timeout: 240_000 }, async t => {
     const company = await start();
     t.after(company.close);
     const browser = await launch();

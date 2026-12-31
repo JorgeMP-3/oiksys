@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
-import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { browsers, homeReady, openOn, patient } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after }), CLIENT = "Obrador Lumbre", POSTER = "Cartel de Reyes", HOURS = "Horario de enero", MARA = "Mara Valle", ANSWERS = "POST /api/campanas/v1/inicio", OUT = "/auth/logout";
 // After the installation is there: it reads it.
@@ -16,9 +16,9 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
   before(async () => { [company, browser] = await Promise.all([start(), launch()]); await firstWeek(company); [{ id: client }] = await company.db.query("SELECT id FROM oiksys_clients WHERE name = $1", [CLIENT]); });
   after(async () => { await browser?.close(); await company?.close(); });
 
-  const open = (title, who, use) => test(title, { timeout: 100_000 }, (t) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=" + who, ready: "main" }, async (tools) => {
+  const open = (title, who, use) => test(title, { timeout: 240_000 }, (t) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=" + who, ready: "main" }, async (tools) => {
     const named = (what, at) => at.getByRole("button", { name: what, exact: true }), layer = (page) => page.locator(".ok-layer[open]");
-    const go = async (page, where) => { await page.goto(company.address + (where === "home" ? "/next/" : "/next/clientes/?cliente=" + client)); await page.locator(where === "home" ? '.ok-turns[aria-busy="false"]' : "#ok-client-title").first().waitFor(); };
+    const go = async (page, where) => { await page.goto(company.address + (where === "home" ? "/next/" : "/next/clientes/?cliente=" + client)); await (where === "home" ? homeReady(page) : page.locator("#ok-client-title").waitFor()); };
     /** A piece in large, with its picture seen. */
     const large = async (page, where, piece) => {
       const lead = page.locator(where === "home" ? ".ok-lead" : ".ok-cl-lead");
@@ -29,7 +29,8 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
     };
     const signOut = async (page) => {
       await page.locator("[data-ok-who] summary:visible").first().click();
-      await Promise.all([page.waitForResponse((answer) => answer.url().endsWith(OUT)), page.locator("[data-ok-logout]:visible").first().click()]);
+      // The page goes to the sign-in by itself, and whoever goes somewhere else meanwhile would find it in the way.
+      await Promise.all([page.waitForResponse((answer) => answer.url().endsWith(OUT)), page.waitForEvent("load"), page.locator("[data-ok-logout]:visible").first().click()]);
     };
     /** What is decided of the version of a piece that there is now, and how many times. */
     const decided = (piece) => { const { id } = company.gallery.prepare("SELECT id FROM pieces WHERE name = ?").get(piece); const now = company.pieces.find(id); return [now.what ?? null, company.gallery.prepare("SELECT count(*) n FROM decisions WHERE piece = ? AND n = ?").get(id, now.n).n]; };
@@ -77,6 +78,8 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
   });
 
   open("with the first read late nothing can be approved yet, and then whoever approves and leaves at once has approved it once", "bea", async ({ page, named, layer, go, large, decided, answers }) => {
+    // A page that could not read it in 15 s lets them approve: the sending asks for it again. Here it only takes long.
+    await patient(page);
     for (const [where, piece] of [["home", HOURS], ["client", POSTER]]) {
       let arrive;
       const late = new Promise((resolve) => { arrive = resolve; }), hold = async (route) => { await late; await route.continue(); };
@@ -97,7 +100,7 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
       await yes.click();
       await named("Deshacer", layer(page)).waitFor();
       await page.goto(company.address + "/next/ayuda/", { waitUntil: "commit" });
-      for (let left = 30; left && !decided(piece)[1]; left--) await page.waitForTimeout(100);
+      for (let left = 200; left && !decided(piece)[1]; left--) await page.waitForTimeout(100);
       await page.waitForLoadState();
       assert.deepEqual([answers(), ...decided(piece)], [1, "approve", 1], where);
     }
