@@ -26,7 +26,7 @@ Make happen the ones that your change can meet, inside the ten minutes of point 
 2. **It is cut half way and asked for again.** Stop it between two writes. Lose the answer. Repeat. Nothing twice, nothing by half, and it says what is left.
 3. **It passes to another client or person.** The new one gets nothing of the one before, and the one before loses nothing of theirs.
 4. **Somebody who may see only a part:** an administrator with one client, a guest, an agent. By direct request too, not only by the page.
-5. **Two things that look the same:** a repeated name, an invisible character, a text written to pass for one of ours.
+5. **Two things that look the same:** a repeated name, or one that differs only in an accent, a hyphen or a capital, also when the list is longer than one page. An invisible character. A text written to pass for one of ours. On 31 December two of the three changes that a review held back were this one: a password for a provider, and a message for a channel.
 6. **One who takes everything:** the largest file, twelve slow requests at once, a search that matches all. The others go on working.
 7. **Going back.** The version before opens what this one stored.
 
