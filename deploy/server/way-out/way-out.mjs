@@ -521,6 +521,10 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       return { still_works: await still };
     });
   }
+  // What an administrator read of a place serves the other lines of that place that the page looks at by itself (`recent`), for a moment and with the same key.
+  // Those looks leave them half of their minute in Plane. Whoever presses the button reads again, whatever is left.
+  const RECENT = 20_000, HALF = 30, readings = new Map();
+  const spentBy = (id) => (spent.get(id) ?? []).filter(({ at }) => now() - at < MINUTE).length;
   // One decision only, to the portal. The signed target is never supplied by Tareas or by a browser.
   async function membership(pass, target) {
     const by = pass.claims.sub, subject = keep.row(target.person);
@@ -533,33 +537,49 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
           || me.authorization_version !== pass.claims.authorization_version || !user.may) no(403, "forbidden");
       if (target.project && !(await projectsFor(by, "leer")).has(target.project)) no(403, "forbidden");
       const row = keep.row(by);
-      if (row?.state !== "connected" || row.until <= now() || row.generation !== user.generation
+      if (!["connected", "refused"].includes(row?.state) || row.until <= now() || row.generation !== user.generation
           || row.account === subject.account || row.email === subject.email) no(409, "no_key");
       return row;
     };
     return room(async () => {
-      const row = await verify(), key = keep.keyOf(row);
-      if (!key || await owner(row, key) !== "connected") no(409, "no_key");
+      const row = await verify(), key = keep.keyOf(row), place = `${by}/${target.project ?? "all"}`;
+      for (const [one, { at }] of readings) if (now() - at >= RECENT) readings.delete(one);
+      const lately = (what) => { const last = target.recent && row.state === "connected" ? readings.get(what) : null; return same(last?.row, row) ? last : null; };
+      if (!key) no(409, "no_key");
+      let rows = lately(place)?.rows;
+      if (rows) return { member: memberOf(rows, target, subject) };
+      if (target.recent && spentBy(by) >= HALF) no(429, "try_later");
+      // One that was refused is asked about again, once a minute at most, as when they open the application.
+      if (!lately(by)) {
+        if (await (row.state === "refused" ? looked(row, key) : owner(row, key)) !== "connected") no(409, "no_key");
+        readings.set(by, { at: now(), row });
+      }
       const current = await verify();
-      if (!same(row, current) || keep.keyOf(current) !== key) no(409, "no_key");
+      if (!same(row, current) || current.state !== "connected" || keep.keyOf(current) !== key) no(409, "no_key");
       const members = target.project ? "/projects/" + target.project + "/project-members-lite/" : "/members-lite/";
       const route = "/api/v1/workspaces" + accepted.pathname + members + "?per_page=1000";
       charge(by);
       const answer = await outside(route, key, SHORT);
       if (answer.status !== 200 || answer.repeats) no(503, "unavailable");
-      const data = JSON.parse(answer.body), rows = data?.results;
+      const data = JSON.parse(answer.body);
+      rows = data?.results;
       if (!Array.isArray(rows) || data.total_count !== rows.length || data.next_page_results !== false
           || rows.some(one => !UUID.test(one?.id) || typeof one.is_active !== "boolean" || !EMAIL.test(one.email))
           || new Set(rows.map(one => one.id)).size !== rows.length
-          || !rows.some(one => one.id === row.account && one.is_active && one.email.toLowerCase() === row.email)
-          || !same(subject, keep.row(subject.person))) no(503, "unavailable");
-      const matches = rows.filter(one => one.id === subject.account || one.email.toLowerCase() === subject.email);
-      // An inactive account with the named email may be a different person. Only a verified ID can prove absence.
-      const member = matches.some(one => one.is_active);
-      if ((!subject.account && !member) || matches.length > 1 || matches.some(one => one.email.toLowerCase() !== subject.email
-          || subject.account && one.id !== subject.account)) no(503, "unavailable");
-      return { member };
+          || !rows.some(one => one.id === row.account && one.is_active && one.email.toLowerCase() === row.email)) no(503, "unavailable");
+      readings.set(place, { at: now(), row, rows });
+      return { member: memberOf(rows, target, subject) };
     });
+  }
+  /** Whether somebody is in a whole list of members. */
+  function memberOf(rows, target, subject) {
+    if (!same(subject, keep.row(target.person))) no(503, "unavailable");
+    const matches = rows.filter(one => one.id === subject.account || one.email.toLowerCase() === subject.email);
+    // An inactive account with the named email may be a different person. Only a verified ID can prove absence.
+    const member = matches.some(one => one.is_active);
+    if ((!subject.account && !member) || matches.length > 1 || matches.some(one => one.email.toLowerCase() !== subject.email
+        || subject.account && one.id !== subject.account)) no(503, "unavailable");
+    return member;
   }
   async function keyPage(req, route) {
     const pass = passOf(req, "clave:" + application), by = pass.claims.sub, api = `/api/${path}/_key/`, page = `/${path}/_key/`;
