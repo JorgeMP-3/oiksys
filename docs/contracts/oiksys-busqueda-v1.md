@@ -1,7 +1,7 @@
 # The search: `oiksys-busqueda.v1`
 
 `GET /api/bff/v1/buscar?q=…` finds clients, who to call at each one, tools, people of the company and the texts of «Lo que
-sabemos», among those the person may read now. It is on by default. `OIKSYS_BFF_BUSCADOR=0` and a restart turn it off.
+sabemos», among those the person may read now. [Their agent](oiksys-agent-search-v1.md) finds the same. It is on by default. `OIKSYS_BFF_BUSCADOR=0` and a restart turn it off.
 
 | Parameter | Rule |
 |---|---|

@@ -2251,6 +2251,23 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
+    def test_the_search_of_the_agents_is_read_before_the_yes_also_in_an_update_and_named_as_a_search(self, *_):
+        module, args = self.going_out()
+        directory, text = REPO / "deploy/campaigns", self.way_out.TEXT
+        manifest = module.read(directory / module.MANIFEST)
+        with redirect_stdout(StringIO()) as review, patch("sys.argv", ["oiksys", "review-app", str(directory)]):
+            self.ops["main"]()
+        said = unwrapped(review.getvalue())
+        for expected in (manifest["agent_operations"][0]["purpose"], "campaigns.search@1", "/api/campanas/v1/buscar", unwrapped(text["searchHow"]).strip(), unwrapped(text["searchOptIn"])):
+            self.assertIn(expected, said)
+        self.assertNotIn("Lectura para agentes", said)
+        # Installed from before, without it: it is something new to confirm, and starts with an identity of its own.
+        policy, before = {"roles": args.roles}, {name: value for name, value in manifest.items() if name != "agent_operations"}
+        self.assertEqual(list(module.prepare_reads(policy, manifest, before)), ["campaigns.search@1"])
+        self.assertRegex(policy["read_instances"]["campaigns.search@1"], "^[0-9a-f]{32}$")
+
+    @patch("os.fchown")
+    @patch("os.chown")
     def test_a_wider_read_shows_the_old_and_new_limits_before_the_question(self, *_):
         module, args = self.application_host()
         args.directory = self.state.parent / "visits"

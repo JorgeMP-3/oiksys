@@ -31,7 +31,7 @@ export async function company(t, { names, guests = [], roles = {}, matrix = MATR
   }
   const server = createBffServer({ key: randomBytes(32), dist: dist ?? await tempDir(t, "context-"), ownerIds: [OWNER], matrix, membershipMode: "1", clientsPanel: "1", agents: wire && AGENTS,
     accountsGateway, search, oidc: { signIn: true, client: { issuer } }, identity: { signer, isInternalRequest: async (req, peer) => peer === "proxy" && req.headers["x-peer"] === "proxy" },
-    permissions: { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(connector), apps: ["*"], scopes: ["context:read", "context:propose", "requests:agent"] }, crm: { token_sha256: tokenHash(other), apps: ["*"] } })) } },
+    permissions: { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(connector), apps: ["*"], scopes: ["context:read", "context:propose", "requests:agent", "apps:read"] }, crm: { token_sha256: tokenHash(other), apps: ["*"] } })) } },
   { db, setTimer, now: () => clock.now, fetchImpl: fetchImpl ?? wire?.fetch ?? (async () => { throw new Error("external request"); }) });
   assert.ok(await server.membershipReady);
   server.listen(0, "127.0.0.1"); await once(server, "listening");
