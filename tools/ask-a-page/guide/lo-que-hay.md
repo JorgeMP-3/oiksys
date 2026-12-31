@@ -1,6 +1,6 @@
 # Lo que Agencia Tejado ya tiene
 
-Qué resuelve cada programa y cada página de la agencia, con las palabras de quien lo busca. La lista está escrita a mano, y comprobada con la agencia el 31 de diciembre de 2026 por la mañana.
+Qué resuelve cada programa y cada página de la agencia, con las palabras de quien lo busca. La lista está escrita a mano, y comprobada con la agencia el 31 de diciembre de 2026 a las 15:00.
 
 **Quién trabaja aquí:** Marta Roble y Jorge, que son los dueños. Luis Pardo y Bea Soto llevan clientes. Nora Vidal diseña. Hugo Ferrer lleva los anuncios y se va estos días.
 **Sus clientes:** Obrador Lumbre, Cocinas Brizal, Autoescuela Timón, Librería Papel de Río y Café de la Plazuela.
@@ -10,15 +10,15 @@ Qué resuelve cada programa y cada página de la agencia, con las palabras de qu
 ### Inicio
 - **Resuelve:** qué te toca hoy. Junta tus tareas, tus citas, los carteles que esperan tu visto bueno, las preguntas de tus compañeros y lo que tu agente ha preparado y espera tu sí.
 - **Lo piden así:** qué tengo hoy, qué me toca, qué hay pendiente, qué se me ha pasado, qué es lo primero, que me avise cuando alguien espera algo mío.
-- **Avisa:** si alguien lleva diez minutos esperando tu respuesta o tu visto bueno, te llega un correo con el enlace.
+- **Avisa:** si alguien lleva diez minutos esperando tu respuesta o tu visto bueno, te llega un aviso con el enlace, por correo o por Telegram. Lo eliges en Mi perfil.
 - **No hace:** no enseña lo pendiente de otra persona.
 - **Quién lo ve:** cada uno, lo suyo.
 - **Se abre en:** https://development.tail225518.ts.net:8491/next/
 
 ### Buscar
-- **Resuelve:** encontrar deprisa un cliente, a una persona, una tarea, una cita, un cartel o algo que se ha apuntado, sin saber en qué programa está.
+- **Resuelve:** encontrar deprisa un cliente, a quién llamar allí, una tarea tuya, una cita, un cartel o algo que se ha apuntado, sin saber en qué programa está. Se puede escribir una pregunta entera.
 - **Lo piden así:** un buscador, buscar en todo, no lo encuentro, dónde está, a quién llamo, de quién es este teléfono.
-- **No hace:** no busca dentro del correo.
+- **No hace:** no busca dentro del correo, de Canales ni de Telegram.
 - **Quién lo ve:** todos. Cada uno encuentra solo lo que puede ver.
 - **Se abre en:** cualquier página de OikSys, arriba, en «Buscar», o con la tecla «/». Por ejemplo, desde https://development.tail225518.ts.net:8491/next/
 
@@ -32,14 +32,15 @@ Qué resuelve cada programa y cada página de la agencia, con las palabras de qu
 
 ### Citas
 - **Resuelve:** quién viene cada día, a qué hora y para qué. Las reuniones y visitas con clientes, por semanas.
-- **Lo piden así:** agenda, calendario de reuniones, quién viene mañana, apuntar una visita, cambiar o anular una cita, saber si ya ha llegado.
+- **Lo piden así:** agenda, calendario de reuniones, quién viene mañana, apuntar una visita, cambiar o anular una cita, quién la ha cambiado, saber si ya ha llegado.
 - **No hace:** el cliente no puede pedir la cita él mismo. No avisa por correo ni al móvil. No lleva los turnos ni las vacaciones del equipo.
 - **Quién lo ve:** todos, las de los clientes que llevan.
 - **Se abre en:** https://development.tail225518.ts.net:8491/citas/
 
 ### Campañas
 - **Resuelve:** los carteles y las demás imágenes que se hacen para un cliente: sus versiones, cuál es la buena, qué cambios se han pedido y para qué día hace falta.
-- **Lo piden así:** aprobar un cartel, dar el visto bueno, pedir un cambio a diseño, cuál es la última versión, enseñar una propuesta, qué falta por aprobar, de qué archivo sale.
+- **Lo piden así:** aprobar un cartel, dar el visto bueno, pedir un cambio a diseño, cuál es la última versión, enseñar una propuesta, qué falta por aprobar, de qué archivo sale, quitar un cartel.
+- **Se hace allí:** retirar un cartel que subiste por error, mientras nadie lo haya aprobado.
 - **No hace:** no admite vídeo. Del archivo original guarda solo el nombre que se escribe, no el archivo. No dibuja ni publica.
 - **Quién lo ve:** todos, los de los clientes que llevan. Aprueban Marta, Jorge y Bea, y nunca quien ha subido el cartel.
 - **Se abre en:** https://development.tail225518.ts.net:8491/campanas/
@@ -47,6 +48,7 @@ Qué resuelve cada programa y cada página de la agencia, con las palabras de qu
 ### Tareas
 - **Resuelve:** tus tareas de Plane, sin salir de OikSys. Se ven, se terminan, se pasan a otra persona y se copian a otro cliente. También se crea una con sus pasos ya puestos: publicación, vídeo o cartel.
 - **Lo piden así:** mis tareas, qué me queda por hacer, qué tengo con retraso, marcar una tarea como hecha, pasarle una tarea a un compañero, el mismo cartel para otro cliente, crear una publicación con sus pasos.
+- **Se hace allí:** conectar tu cuenta de Plane, una vez.
 - **No hace:** no enseña las tareas de los demás. Eso está en Plane.
 - **Quién lo ve:** cada uno, las suyas.
 - **Se abre en:** https://development.tail225518.ts.net:8491/tareas/
@@ -74,20 +76,21 @@ Qué resuelve cada programa y cada página de la agencia, con las palabras de qu
 - **Se abre en:** https://development.tail225518.ts.net:8485/
 
 ### Canales
-- **Desde cuándo:** entra en la agencia el 31 de diciembre de 2026 a las 14:00. Antes de esa hora no se abre: se dice que llega entonces.
-- **Resuelve:** hablar con el equipo. Es el chat de la agencia, con un canal para cada cliente y uno general. Conectado a OikSys, tu agente te dice qué se ha hablado esta semana en un canal y te prepara un mensaje, que solo sale si dices que sí.
+- **Resuelve:** hablar con el equipo y saber qué se ha hablado. Es el chat de la agencia, con un canal para cada cliente y uno general. Conectado a OikSys, tu agente te dice qué se ha dicho esta semana en un canal y te prepara un mensaje, que solo sale si dices que sí.
 - **Lo piden así:** un chat, hablar con el equipo, qué han dicho hoy de un cliente, escribir a todos, un tablón.
-- **Quién lo ve:** Marta, Jorge, Luis, Nora y Bea, cada uno los canales en los que está.
+- **No hace:** en su página solo se lee, porque es un chat de prueba. Para escribir se lo pides a tu agente. Sin agente, escribe por Correo, o pregunta a un compañero desde la ficha del cliente, en Clientes.
+- **Quién lo ve:** Marta, Jorge, Luis, Nora y Bea, cada uno los canales en los que está. Al abrirlo eliges quién eres.
 - **Se abre en:** https://development.tail225518.ts.net:8499/
 - **Para conectarlo con tu agente:** https://development.tail225518.ts.net:8491/canales/
 
 ### Telegram
-- **Desde cuándo:** entra en la agencia el 31 de diciembre de 2026 a las 14:00. Antes de esa hora no está: se dice que llega entonces.
 - **Resuelve:** que el aviso de que alguien espera algo tuyo te llegue a Telegram en vez de al correo. También que tu agente prepare un mensaje para un compañero, que solo sale si dices que sí.
 - **Lo piden así:** que me avise en el móvil, avisar a un compañero, mandar un Telegram.
+- **Se hace allí:** enlazar tu Telegram, una vez. Quien recibe un mensaje también tiene que haber enlazado el suyo.
 - **No hace:** no escribe a clientes, no avisa a una hora y no lee tus conversaciones. Es un Telegram de prueba.
 - **Quién lo ve:** Marta, Jorge, Luis, Nora y Bea, cada uno con el suyo.
 - **Se abre en:** Mi perfil, en «Tus avisos»: https://development.tail225518.ts.net:8491/next/perfil/
+- **El móvil de prueba, donde llegan los mensajes:** https://development.tail225518.ts.net:8500/
 
 ### Ayuda
 - **Resuelve:** cómo se hace cada cosa en OikSys, y contar que algo no funciona para que alguien lo arregle.
@@ -96,9 +99,9 @@ Qué resuelve cada programa y cada página de la agencia, con las palabras de qu
 - **Se abre en:** https://development.tail225518.ts.net:8491/next/guias/
 
 ### Mi perfil
-- **Resuelve:** lo tuyo: claro u oscuro, el orden de tu menú, qué puedes ver, si quieres avisos por correo, tu cuenta de Plane y tu agente. Al agente lo conectas, le dices qué le dejas hacer y ves qué ha hecho.
+- **Resuelve:** lo tuyo: claro u oscuro, el orden de tu menú, qué puedes ver, dónde te llegan los avisos (correo, Telegram o ninguno) y tu agente. Al agente lo conectas, le dices qué le dejas hacer y ves qué ha hecho.
 - **Lo piden así:** que mi agente vea mis cosas, qué ha hecho mi agente, modo oscuro, ordenar el menú, no quiero más avisos.
-- **No hace:** no cambia la contraseña. Quien cuida del servidor te manda un enlace para poner otra.
+- **No hace:** no cambia la contraseña. Quien cuida del servidor te manda un enlace para poner otra. La cuenta de Plane se conecta en Tareas.
 - **Quién lo ve:** cada uno, el suyo.
 - **Se abre en:** https://development.tail225518.ts.net:8491/next/perfil/
 
@@ -130,7 +133,7 @@ Son programas enteros, que ya existen. OikSys los conecta en vez de hacerlos otr
 
 - **Cifras de anuncios:** lo gastado en Meta o en Google, y lo que ha dado.
 - **Posibles clientes y ventas:** quién ha llamado, en qué punto está, cuánto se ha vendido.
-- **WhatsApp y SMS.** Para escribir a alguien ya están Correo y Buzón y, desde el 31 de diciembre a las 14:00, Canales y Telegram.
+- **WhatsApp y SMS.** Para escribir a alguien ya están Correo y Buzón y, para el equipo, Canales y Telegram.
 - **Avisar a una hora:** un recordatorio, o decirle a un cliente que mañana tiene cita.
 - **Facturas, cuentas, nóminas y fichar.**
 - **Guardar contraseñas.**
