@@ -25,6 +25,10 @@ test("Marta's agent tells what was said in a channel, and her message is there o
   assert.deepEqual(chat.calls.map(([who, name]) => [who, name]), [["marta", "slack_search_channels"], ["marta", "slack_read_channel"]], "a question costs two calls");
   // Nothing of what the program says of its actions reaches the agent.
   assert.doesNotMatch(JSON.stringify([operations, changes, body]), /slack_|Read a channel|Send a message/);
+  // Another text inside, that no screen draws, waits for nobody.
+  const secret = [..."4.200 euros"].flatMap((one) => [one.charCodeAt() >> 4, one.charCodeAt() & 15]).map((one) => String.fromCodePoint(0xfe00 + one)).join("");
+  for (const one of [secret, " ❤️" + secret, "\u034f\u115f\u17b4", "\u{e0061}"]) assert.equal((await prepare(mine, "Obrador Lumbre", "El cartel está mañana" + one)).status, 400);
+  assert.deepEqual(await list(), []);
   const said = await prepare(mine, "Obrador Lumbre", "El cartel está mañana");
   assert.deepEqual([said.status, said.body.subject, said.body.clients], [200, manifest.agent_operations[1].purpose, []], JSON.stringify(said.body));
   assert.equal((await prepare(mine, "obrador  lumbre", "El cartel está mañana")).body.error.code, "already_proposed");
@@ -32,10 +36,10 @@ test("Marta's agent tells what was said in a channel, and her message is there o
   assert.deepEqual([part.client, part.text, part.message], [null, "El cartel está mañana", { program: "Canales", account: "marta", place: "Canal", where: "Obrador Lumbre", everybody: manifest.servidor.mcp.everybody }]);
   assert.doesNotMatch(JSON.stringify(waits), /target|C01/, "the place is only of the way out");
   const before = chat.messages.length;
-  assert.equal((await approve(waits, "El cartel está mañana a las 10")).status, 200);
+  assert.equal((await approve(waits, "El cartel está mañana a las 10 👩‍👩‍👧 ❤️ 1️⃣")).status, 200);
   assert.equal(chat.messages.length, before, "for six seconds nothing leaves");
   assert.deepEqual((await ended(waits.id)).outcome, ["done"]);
-  assert.deepEqual(chat.messages.slice(before).map(({ channel, user, text }) => [channel, user, text]), [["C01", "marta", "El cartel está mañana a las 10"]]);
+  assert.deepEqual(chat.messages.slice(before).map(({ channel, user, text }) => [channel, user, text]), [["C01", "marta", "El cartel está mañana a las 10 👩‍👩‍👧 ❤️ 1️⃣"]]);
   const rows = await db.query("SELECT person_id, operation, clients FROM oiksys_app_reads"), log = await db.query("SELECT event FROM oiksys_proposal_log WHERE operation=$1 ORDER BY id", [SAY]);
   assert.deepEqual(rows, [{ person_id: member.id, operation: READ, clients: "[]" }]);
   assert.deepEqual(log.map(({ event }) => event), ["prepared", "approved", "done", "ended"]);

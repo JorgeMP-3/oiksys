@@ -12,7 +12,8 @@ test("only the holder of both consents prepares one personal reply, and only its
   const key = mail.keys[mail.mail.marta];
   mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: new Date(), raw: `From: Avisos <avisos@correo.example>\r\nMessage-ID: <w1@correo.example>\r\nSubject: Bienvenida\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Tu clave es ${key.slice(0, 5)}<wbr>${key.slice(5)}</p>` });
   const before = mail.look();
-  for (const extra of [{ to: "other@example.test" }, { received_at: new Date().toISOString() }, { cc: [] }, { files: [] }, { text: "OK\u202e" }, { text: "\u2067" }, { text: "Ho\u200dla" }, { text: "👩\u200d" }, { text: " " }, { text: "\t" }, { text: "a".repeat(2049) }])
+  const secret = [..."4.200 euros"].flatMap(one => [one.charCodeAt() >> 4, one.charCodeAt() & 15]).map(one => String.fromCodePoint(0xfe00 + one)).join("");
+  for (const extra of [{ to: "other@example.test" }, { received_at: new Date().toISOString() }, { cc: [] }, { files: [] }, { text: "OK\u202e" }, { text: "\u2067" }, { text: "Hola" + secret }, { text: "Hola ❤️" + secret }, { text: "Hola\u034f" }, { text: " " }, { text: "\t" }, { text: "a".repeat(2049) }])
     assert.equal((await prepare(extra)).status, 400);
   assert.deepEqual(await list(), []);
   const answer = await prepare();
