@@ -109,7 +109,7 @@ What is not kept is ended there too, unless that account is connected here: the 
 
 **A yes to reading does not allow sending.** Each one is asked for on its own, with its own permission and its own key. The way out renews a key only for the one thing that it is for, and refuses it if the provider no longer says that permission. Taking the sending off deletes its key and leaves the reading. Disconnecting the mailbox ends there everything that its person allowed. If the provider does not confirm it, the page says that it has to be taken away there.
 
-**When a provider wants to ask its person** before an agent reads, the agent gets `needs_confirmation` and does not wait. Buzón shows the question to its person, in the words of the provider, with only the answers that last. An answer is for the question that they read, once. With Google there can be three, one for each action that reads: to search, to open a conversation and to open a letter.
+**When a provider wants to ask its person** before an agent reads, the agent gets `needs_confirmation` and does not wait. Buzón shows the question to its person, in the words of the provider, with only the answers that last. An answer is for the question that they read, once. A question with the key or a secret of the company inside is not shown (`outside_unavailable`). With Google there can be three, one for each action that reads: to search, to open a conversation and to open a letter.
 
 **What differs from one provider to another** is in its `page`:
 
