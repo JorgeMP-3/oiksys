@@ -14,12 +14,12 @@ let run = 0;
 // sets on a frame and every frame it puts in the place of another; a copy has the attributes of its original.
 async function box(dataset) {
   const written = [];
-  const element = (attributes, label) => new Proxy({ attributes, dataset: { src: attributes["data-src"] }, addEventListener() {}, remove() {},
+  const element = (attributes, label) => new Proxy({ attributes, dataset: { src: attributes["data-src"] }, addEventListener() {}, remove() {}, after() {},
     cloneNode: () => element({ ...attributes }, "copy"), replaceWith: (other) => written.push(["replaced by", { ...other.attributes }]) },
   { set(target, key, value) { written.push([`${label}.${key}`, value]); target[key] = value; return true; } });
-  const frame = element({ "data-caja": "", "data-src": "/m/ejemplo/index.html", sandbox: "allow-scripts", referrerpolicy: "no-referrer", title: "Ejemplo" }, "frame");
+  const frame = element({ "data-caja": "", "data-src": "/m/ejemplo/index.html", sandbox: "allow-scripts allow-forms", referrerpolicy: "no-referrer", title: "Ejemplo" }, "frame");
   const config = { textContent: JSON.stringify({ v: 1, id: "x", nombre: "ejemplo", version: "0.1.0", capacidades: {} }) };
-  globalThis.document = { documentElement: { dataset }, querySelector: (selector) => (selector === "iframe[data-caja]" ? frame : selector === "[data-caja-config]" ? config : null) };
+  globalThis.document = { documentElement: { dataset }, addEventListener() {}, createElement: () => ({ setAttribute() {} }), querySelector: (selector) => (selector === "iframe[data-caja]" ? frame : selector === "[data-caja-config]" ? config : null) };
   globalThis.window = { addEventListener() {} };
   await import(pathToFileURL(join(root, "public/herramientas/caja.js")).href + `?run=${++run}`);
   delete globalThis.document;
@@ -30,7 +30,7 @@ async function box(dataset) {
 test("the box names the tool's frame with the mark, the theme and the mode of the page, and only with the mark", async () => {
   // A frame takes its name when it is made, so the named frame is a copy of the one of the markup (same attributes,
   // the same sandbox), with its name and its address before it enters the page: it loads once.
-  const same = { "data-caja": "", "data-src": "/m/ejemplo/index.html", sandbox: "allow-scripts", referrerpolicy: "no-referrer", title: "Ejemplo" };
+  const same = { "data-caja": "", "data-src": "/m/ejemplo/index.html", sandbox: "allow-scripts allow-forms", referrerpolicy: "no-referrer", title: "Ejemplo" };
   assert.deepEqual(await box({ nexoJs: "", okFrame: "next", okTheme: "oiksys", okMode: "dark", theme: "dark", okSearchBar: "1" }),
     [["copy.name", "ok:frame=next;theme=oiksys;mode=dark"], ["copy.src", "/m/ejemplo/index.html"], ["replaced by", same]]);
   assert.deepEqual(await box({ okFrame: "next", okTheme: "company", okMode: "light" }), [["copy.name", "ok:frame=next;theme=company;mode=light"], ["copy.src", "/m/ejemplo/index.html"], ["replaced by", same]]);
@@ -40,14 +40,14 @@ test("the box names the tool's frame with the mark, the theme and the mode of th
     { okFrame: "next", okTheme: "oiksys;persona=1", okMode: "dark" }, { okFrame: "next", okTheme: "Oiksys", okMode: "dark" }, { okFrame: "next", okTheme: "oiksys", okMode: "dark;x" }])
     assert.deepEqual(await box(dataset), [["frame.src", "/m/ejemplo/index.html"]], JSON.stringify(dataset));
   // Nothing but those three facts goes in the name, and the frame's sandbox is not touched: the page still gives
-  // it `allow-scripts` alone, and the script sets no attribute but the name.
+  // it `allow-scripts allow-forms` alone, and the script sets no attribute but the name.
   const source = await readFile(join(root, "public/herramientas/caja.js"), "utf8"), code = source.replace(/^\s*\/\/.*$/gm, "");
   assert.equal(code.match(/\bname\b/g).length, 1);
   assert.match(code, /const look = okFrame === "next" && [^\n]* \? `ok:frame=next;theme=\$\{okTheme\};mode=\$\{okMode\}` : null;/);
   assert.match(code, /Object\.assign\(placed\.cloneNode\(false\), \{ name: look \}\)/);
   assert.doesNotMatch(code, /sandbox|setAttribute|allow-same-origin|createElement/);
   const page = toolPage({ nombre: "ejemplo", titulo: "Ejemplo", ruta: "/m/ejemplo/" }, {});
-  assert.match(page, /<iframe data-caja data-src="\/m\/ejemplo\/index\.html" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Ejemplo"><\/iframe>/);
+  assert.match(page, /<iframe data-caja data-src="\/m\/ejemplo\/index\.html" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" title="Ejemplo"><\/iframe>/);
   assert.doesNotMatch(page, /<iframe[^>]* name=/);
 });
 
@@ -139,7 +139,7 @@ test("the tool's policy admits the fonts of the frame and nothing else of /_fram
   assert.deepEqual(directives["font-src"], [`${origin}/m/ejemplo/`, `${origin}/brand/`, `${origin}/_frame/v1/fonts/`, "data:"]);
   for (const [name, values] of Object.entries(directives)) if (name !== "font-src") assert.ok(!values.some((value) => value.includes("/_frame")), name);
   assert.equal(policy.split("/_frame").length, 2, "a single mention of /_frame/, the folder of fonts");
-  assert.deepEqual([directives["connect-src"], directives["frame-src"], directives.sandbox], [["'none'"], ["'none'"], ["allow-scripts"]]);
+  assert.deepEqual([directives["connect-src"], directives["frame-src"], directives.sandbox], [["'none'"], ["'none'"], ["allow-scripts", "allow-forms"]]);
   // The fonts the block names are in that folder (the block is built from tokens.css: no build needed to know them).
   const { markedTokens } = await import("../src/frame-first-paint.mjs"), { OPEN_FONT } = await import("../src/tools.mjs");
   const named = [...markedTokens(await readFile(join(root, "public/_frame/v1/tokens.css"), "utf8")).matchAll(/url\("([^"]+)"\)/g)].map((m) => new URL(m[1], "https://x.invalid/_shell/v1/shell.css").pathname);

@@ -61,6 +61,9 @@ export default {
   moduleEnded: "el módulo terminó antes de arrancar",
   moduleStateLate: "el módulo no dio su estado a tiempo",
 
+  // What stopped in the frame of a tool (../frame/es.js), in the terminal
+  stopped: (text) => `  ⚠ ${text}`,
+
   // Real data (real.mjs)
   realData: (token) => `Datos reales con los permisos de quien creó este token (${token}…)`,
   tokenFile: "El fichero del token debe ser tuyo y tener permisos 0600.",
