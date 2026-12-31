@@ -300,6 +300,17 @@ export function crmCostsOf(body, totals) {
 /** Whether a block says something also of a client that this person only has in the list: what is written of it, and the applications. */
 export const ofAnyClient = (id) => ["context", "reads", "card", "colleagues"].includes(id) || id.startsWith("app:");
 
+/** Keep the first picture. Fit others at the same height while their combined width stays under 1.95 times that height. */
+export function besideFirst(pictures) {
+  let width = 0;
+  return pictures.filter(({ width: w, height: h }, index) => {
+    const ratio = w / h;
+    if (index && !(width + ratio < 1.95)) return false;
+    width += ratio;
+    return true;
+  });
+}
+
 // What looks like a telephone is one number, as in the portal search. Words must match the same contact.
 export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()) {
   const text = seen(query.trim()), words = text.split(/\s+/).filter(Boolean), number = numberIn(text);

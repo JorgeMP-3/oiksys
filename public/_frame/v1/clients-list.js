@@ -8,7 +8,7 @@ import { shot } from "./wall.js";
 import { button, icon, linkButton, loading, plain, problemLine, doneLine } from "./work-controls.js";
 import { addressOf, notedBy } from "./home-model.js";
 import { leadOf, marked, says, wordsOf } from "./client-model.js";
-import { clientPageOf, directoryOf, FILTER_MAX, similarClients } from "./clients-model.js";
+import { besideFirst, clientPageOf, directoryOf, FILTER_MAX, similarClients } from "./clients-model.js";
 import { refsOf } from "./client-id.js";
 import { isCompany } from "./known-topics.js";
 import { dayIn, momentOf } from "./clients-context.js";
@@ -200,11 +200,11 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
   function card(entry, style, words, pair = false) {
     const { client: one, contact, people, latest, waits } = entry, first = main(entry), person = contact || people[0];
     const search = style === "match", big = search || style === "waiting", compact = style === "others";
-    const pieces = big ? pictures(entry).slice(0, search || pair ? 3 : 1) : [];
+    const pieces = big ? pictures(entry).map(image) : [], shown = pair ? besideFirst(pieces) : pieces.slice(0, search ? 3 : 1);
     const detail = contact && !big ? html`${mark(contact.name, words)} ${contact.phone}` : first ? html`<span>${previewOf(first)}</span>${more(waits.length)}` : latest[0]?.name || one.line;
     return html`<li class="ok-client" data-client-row=${one.id} data-key=${one.id}>
       <a class="ok-row-main" href=${clients.href(one.id)} aria-current=${ui.current === one.id ? "true" : nothing} @click=${(e) => respond(e, one.id)}>
-        ${big ? html`<span class="ok-directory-picture">${pieces.length ? pieces.map((piece) => shot(image(piece))) : one.logo ? logo(one, "l") : html`<span class="ok-directory-initial">${[...one.name][0]}</span>`}</span>`
+        ${big ? html`<span class="ok-directory-picture">${shown.length ? shown.map((picture) => shot(picture)) : one.logo ? logo(one, "l") : html`<span class="ok-directory-initial">${[...one.name][0]}</span>`}</span>`
           : html`<span class="ok-directory-visual">${compact || words.length ? logo(one) : first ? visual(first) : latest[0]?.picture ? visual({ row: { shows: latest[0] } }) : logo(one)}</span>`}
         <span class="ok-directory-name">${big ? logo(one, "s") : nothing}<b>${mark(one.name, words)}${refOf(one.id)}</b></span>
         ${search && person ? html`<span class="ok-directory-tel">${mark(person.name, words)} <strong>${person.phone}</strong></span>` : nothing}

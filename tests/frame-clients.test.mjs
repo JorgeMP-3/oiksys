@@ -10,7 +10,7 @@ import { meantBy as helpOf, placeOf as helpPlace } from "../public/_frame/v1/hel
 import { meantBy, PARTS } from "../public/_frame/v1/profile-rows.js";
 import { frameRoute } from "../src/frame-entry.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { directoryOf, similarClients, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf } from "../public/_frame/v1/clients-model.js";
+import { besideFirst, directoryOf, similarClients, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf } from "../public/_frame/v1/clients-model.js";
 
 const T = ES.clients, API = "/api/anuncios/v1", MINE = "/api/bff/v1/my-clients", BATCH = `${API}/clients/totals?period=last_30_days`;
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222", OTHER = "33333333-3333-4333-8333-333333333333";
@@ -234,6 +234,9 @@ test("Only a small directory gives more room to waiting clients, irrespective of
   assert.equal(columns(5, "Taller 1"), null);
   clients.push({ id: 7, name: "La oficina del barrio" });
   assert.equal(columns(2), null);
+  const pictures = [75, 120, 100, 50].map(width => ({ width, height: 100 }));
+  assert.deepEqual(besideFirst(pictures), [pictures[0], pictures[2]]);
+  assert.deepEqual(besideFirst([{ width: 200, height: 100 }, ...pictures]), [{ width: 200, height: 100 }]);
 });
 
 test("The directory groups today's work, ongoing work and the rest, keeping only the exact name of the office apart", () => {
