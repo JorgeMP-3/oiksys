@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "appointments",
   "tipo": "aplicacion",
-  "version": "1.5.0",
+  "version": "1.7.0",
   "titulo": "Citas",
   "descripcion": "Quién viene cada día, a qué hora y para qué.",
   "ruta": "/citas/",
@@ -31,6 +31,11 @@
     },
     "prepare": "/api/citas/v1/propuesta", "do": "/api/citas/v1/aprobada", "check": "/api/citas/v1/hecha",
     "leaves": false, "undo": false, "shows": ["title"], "maxItems": 1
+  }, {
+    "id": "appointments.search", "version": "1", "dueno": "appointments", "tipo": "busqueda",
+    "purpose": "Encontrar citas de cualquier día por su motivo, su hora o su cliente",
+    "permisos": ["appointments:leer"], "por_cliente": true, "datos_personales": true,
+    "method": "GET", "path": "/api/citas/v1/buscar"
   }],
   "datos_propios": { "base": "SQLite", "que": "El día, la hora y el motivo de cada cita, y quién la apuntó", "datos_personales": true, "retencion_dias": 730 },
   "publicacion": { "nivel": "general" },

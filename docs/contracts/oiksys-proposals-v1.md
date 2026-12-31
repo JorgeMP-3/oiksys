@@ -4,7 +4,7 @@ A connected agent can leave a change **prepared** in any program that declares i
 everything that is going to be done and says yes **once**. OikSys then does it, piece by piece, and finishes what
 was cut without asking again. An agent never says yes, by any way.
 
-**State:** Tareas 1.11.0 offers copying a piece with its steps, [saying when it was already copied](#the-same-copy-again), and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment). (T) marks what a test proves, in
+**State:** Tareas 1.11.1 offers copying a piece with its steps, [saying when it was already copied](#the-same-copy-again), and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment). (T) marks what a test proves, in
 `tests/proposals-company.test.mjs` unless another one is named.
 
 ## 1. The card
@@ -201,6 +201,8 @@ A part ends as `done`, or as `stopped` with a reason:
 - If what would be done is no longer what was seen, that part stops with `changed` and nothing of it is created: another title, another text, a new step, somebody
   who left the project. The others go on (T).
 - If the same piece was copied to that client, with the same words, day and people, after the list was prepared, that part stops with `already_copied`: [nobody had read it](#the-same-copy-again) (T, `tests/proposals-twice.test.mjs`).
+- If the person connects another account of Plane before a copy is whole, that part stops with `changed` and nothing else is created: the tasks were going to be of the account
+  that they had when they read it (T, `tests/proposals-put-back.test.mjs`).
 - If the letter of a reply was answered after that reply was prepared, it stops with `answered` and nothing leaves (T, `tests/mail-replies.test.mjs`).
 - If whoever was going to receive something no longer reaches that client or is called another way, that part stops with `cannot_receive` and the others go on (T,
   `tests/proposals-tasks.test.mjs`).
@@ -211,6 +213,14 @@ The pass has `canal: "approved"`, the operation, the list and the part. It only 
 asked for, and every request asks `/me` again. There the portal gives `approval`: `id`, `part`, `operation`, `client`, `project`, `seal`, what
 each thing was when it was seen, and `people` if the part names somebody. The program works it out again from what there is now, and **the
 [way out](oiksys-way-out-v1.md#who-asks-and-for-what) compares each change with it just before it leaves,** whatever the program asks for.
+
+**If something is put back from an older copy half way,** the part goes on and nothing is created twice, because each thing has in Plane the identifier of its part:
+
+- Tareas does not remember what it had created. If the piece is still as it was seen, it finds each task and creates the rest. If it has changed, it looks for what is there, writes it
+  down again and stops with `changed`, so that what Inicio says is there is what there is. This costs one request to Plane in each part that stops before it begins.
+- The way out does not remember which tasks are of the part, and refuses the next step. Tareas asks it for the piece by its identifier, which reminds it, and tries once more.
+
+(T, `tests/proposals-put-back.test.mjs`.) If the permission or the piece's client is lost at the same time as Tareas is put back, nobody can look, and what was there is not said.
 
 With `leaves: false`, the portal asks for no project, even for a client with a link to Plane. In both passes `proyectos` is empty,
 `approval.project` is null, and the program checks the seal itself before changing its own data.

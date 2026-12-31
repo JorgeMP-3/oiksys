@@ -6,6 +6,8 @@ there are and what is not obvious from it.
 ## The person's tools
 
 - `whoami` reads the OikSys profile. `get_client_context` answers from what the team has recorded.
+- `search_oiksys(words)` finds what the person finds with the search of the portal, when they name a thing without its client or ask which client. Two or three key words, all of them in the same thing.
+  Nothing found never means that there is nothing. See [the contract](../../docs/contracts/oiksys-agent-search-v1.md).
 - `ask_area`, `my_requests`, `prepare_message` and `draft_answer` prepare and follow requests for the person. None of them sends or approves:
   what each one prepares waits for its person in «Inicio». `prepare_message` is for what is missing before a question can be answered, never for thanks.
 - `propose_client_facts` leaves what is worth knowing of a client waiting for the person, who says yes to each one in the portal. Called with
