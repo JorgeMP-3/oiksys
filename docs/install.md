@@ -704,7 +704,7 @@ Then, in this order:
    ```
 
    The name is what everybody reads under each message that leaves by OikSys. In **Agents**, look that **Slack Model Context Protocol (MCP) Server** is on. In **Basic Information** are the **Client ID** and the **Client Secret**. If the workspace approves its applications one by one, somebody has to approve this one too.
-3. They open **Slack** in the menu of the portal, paste the two and press **Guardar**.
+3. They open **Slack** in **Aplicaciones**, in the portal, paste the two and press **Guardar**.
 4. **Conectar con Slack**, there too. Slack shows the five permissions, and the person says yes.
 5. In **Administración → Ajustes → Programas para agentes** they turn on the three actions.
 6. Each person connects their own account in the same page, and allows their agent in **Mi perfil → Tu agente**.

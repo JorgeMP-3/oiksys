@@ -2,7 +2,7 @@
 
 Marta asks her agent «¿Qué han dicho hoy en el canal de Obrador Lumbre?» and it answers, with her own account of the program where the company talks. She says «Contesta que el cartel está mañana», reads the channel and the words in Inicio, says yes, and the message is there once.
 
-**State** Built on 31 December 2026, and used whole in an invented company with Canales, an invented program, a browser and a real Claude Code. The same day the release brought [the card of Slack](#slack), used whole with an invented Slack. **It has not been used with a real program:** [what nobody knows yet](#9-what-nobody-knows-yet).
+**State** Built on 31 December 2026, and used whole in an invented company with Canales, an invented program, a browser and a real Claude Code. The same day the release brought [the card of Slack](#slack), used whole with an invented Slack: two people, one message, one of them taken away, and an answer laid out in another way. **It has not been used with a real program:** [what nobody knows yet](#9-what-nobody-knows-yet).
 
 | Piece | What it does | Where |
 |---|---|---|
