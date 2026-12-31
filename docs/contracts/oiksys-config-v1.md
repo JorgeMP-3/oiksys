@@ -15,7 +15,7 @@ no setting can leave the company with nobody to administer it.
 ## Company switches for agents
 
 An installed program with a configured agent operation has a boolean `agent_program.<application ID>` in
-group `agent_programs`. Its name is the outside program when there is one. The portal initializes it on for
+group `agent_programs`. Its name is the outside program when there is one. For a [program with an MCP of its own](oiksys-outside-mcp-v1.md#what-programas-para-agentes-needs) it also has `actions`, the address where its actions are read and accepted. The portal initializes it on for
 existing connections. A missing decision after a change, malformed value or unknown program is off. The
 setting and its audit entry commit under the same administration lock as permissions and approval decisions.
 Only an administrator's session can change it. The administration record shows actor, time, program and both values.
@@ -49,6 +49,17 @@ personal permissions, grants or connections. On reactivation every authority is 
 - **`version`:** goes up with each change saved by this owner.
 - **`group`** (optional): the tab where the panel puts it, `clientes` or `jev`. Without it, or if the panel does not
   know it, «Ajustes».
+
+`team_tools` (optional) is not a setting: it says what whoever runs the server decided about [the tools of the
+team](oiksys-handed-in-v1.md#turned-off), and only an order there changes it. An installation that never enabled them does not have it.
+
+```json
+{ "team_tools": { "state": "kept", "left": [{ "organisation": "empresa-ejemplo", "application": "oiksys-empresa-ejemplo-34b2" }] } }
+```
+
+- **`state`:** `on`, or off with the published pages open (`kept`) or closed (`closed`).
+- **`left`**, only while they are off: the applications of GitHub that the installer knows of, which may still exist there. `null` if one
+  could not be read, which is not «none». A token put on the server is not here: `oiksys status` says it.
 
 ## `PUT`
 

@@ -2,7 +2,7 @@
 
 Tareas offers `plane-tasks.mine@1`, Citas `appointments.next@1` and Buzón [`mail.written-by@1`](oiksys-mail-v1.md). The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
 Call `list_app_reads()` each time. It returns `operations`, each with only `id`, `purpose` and the names of its required
-`inputs`, and `changes`, what [can be prepared](oiksys-proposals-v1.md) for a yes of the person: `id`, `purpose`, `app` and its `input`. No grant gives two empty lists. Then use `read_app(operation, client?, who?)` with exactly those inputs.
+`inputs`, with their `help` if the card has it, and `changes`, what [can be prepared](oiksys-proposals-v1.md) for a yes of the person: `id`, `purpose`, `app` and its `input`. No grant gives two empty lists. Then use `read_app(operation, client?, who?, where?)` with exactly those inputs.
 The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
 and stop on refusal. A chat may remember earlier answers.
 [Preparing a change](oiksys-proposals-v1.md) needs separate consent. No change travels on a read pass.
@@ -37,7 +37,7 @@ An installation application's optional `agent_operations` contains at most 16 cl
   `dueno` is the same application. `tipo` is `lectura` (with `accion` it is [a change that an agent prepares](oiksys-proposals-v1.md#1-the-card)), `purpose` is a short plain description for the person.
   `por_cliente` is the one of the application's permissions and `datos_personales` is boolean. With `false` it is a read [of a person and of no client](#of-a-person-and-of-no-client). `permisos` names exactly the owner's declared `leer` action.
 - `method` is GET. The fixed `path` belongs to the application's API. The portal selects its installed gateway.
-  `input` is empty or requires one string of at most 200 characters: `client`, or `who` in a read of no client. No other input is accepted.
+  `input` is empty or requires one string of at most 200 characters: `client`, or `who` in a read of no client. In a [program with an MCP](oiksys-outside-mcp-v1.md#1-the-card) it is always `where`, with its `help`. No other input is accepted.
 - `output` bounds `maxItems` to 1–200 and lists admitted `statuses` including `complete`.
   Each item must have `client: {id}` within the allowed set and exactly the listed `fields`.
   Field types are `date` (YYYY-MM-DD), `time` (HH:mm), `project-item` (linked project UUID and item UUID joined
@@ -106,6 +106,7 @@ A mailbox is of its person. Its read needs the application's `leer` and not `cli
 `clientes` and also `input: {who}`, what the person asked, and `oiksys_app_reads` records an empty list of clients. Everything else is the same: the
 grant, the pass of the live call, the checks before delivery and the company switch. Only an application with [`servidor.correo`](oiksys-mail-v1.md#1-what-is-declared-and-accepted)
 may also answer `not_connected`, `reconnect`, `not_allowed`, `registration_expired`, `try_later`, `needs_confirmation` or `unreachable`, always without items.
+A program with an MCP has [a list of its own](oiksys-outside-mcp-v1.md#5-what-an-agent-gets), and `/me` gives it `input: {where}`.
 
 ### Next appointment
 

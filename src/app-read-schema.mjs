@@ -6,7 +6,7 @@ export const exact = (row, fields) => row && typeof row === "object" && !Array.i
   && Object.keys(row).length === fields.length && fields.every(field => Object.hasOwn(row, field));
 
 export function inputOf(op, given) {
-  for (const name of ["client", "who"]) {
+  for (const name of ["client", "who", "where"]) {
     const has = Object.hasOwn(given, name), value = given[name];
     if (has !== Object.hasOwn(op.input, name)) invalid();
     if (has && (typeof value !== "string" || !value.trim() || value.length > op.input[name].maxLength || /[\p{Cc}\p{Cf}]/u.test(value))) invalid();

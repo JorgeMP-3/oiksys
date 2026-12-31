@@ -56,7 +56,7 @@
 .ok-lead-paper > .ok-panel[data-talk] > :is(.ok-talk, .ok-talk-old, .ok-quiet), .ok-lead-paper > .ok-panel[data-talk] > :is(.ok-talk, .ok-talk-old) :is(.ok-talk-by, .ok-talk-by b, .ok-talk-by strong, .ok-talk-end, summary) { color: var(--on-lead); }
 .ok-lead-paper .ok-talk-text { font-size: 1.5625rem; line-height: 1.18; }
 .ok-work .ok-lead-paper .ok-talk-one > .ok-face { --s: 3.25rem; }
-.ok-lead-paper .ok-talk-paper { --ok-around: var(--ok-raised); padding: 1.25rem 1.5rem 1.375rem; border: 0; background: var(--ok-raised); box-shadow: 0 22px 60px rgb(0 0 0 / 0.34); }
+.ok-lead-paper .ok-talk-paper { --ok-around: var(--ok-raised); --paper: 1.5rem; padding: 1.25rem var(--paper) 1.375rem; border: 0; background: var(--ok-raised); box-shadow: 0 22px 60px rgb(0 0 0 / 0.34); }
 .ok-lead-paper .ok-talk-paper .ok-talk-answer { font-size: 1.6875rem; }
 .ok-work .ok-lead-paper .ok-talk-paper .ok-face { background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); }
 .ok-lead-paper .ok-talk-line { background: var(--ok-surface-2); }
@@ -100,7 +100,7 @@
   .ok-work .ok-lead-paper .ok-talk-one > .ok-face { --s: 4.75rem; }
   .ok-lead-paper .ok-talk-text { font-size: 2.25rem; }
   .ok-lead-paper .ok-talk-by { font-size: 1.1875rem; }
-  .ok-lead-paper .ok-talk-paper { gap: 1.25rem; padding: 2.125rem 2.375rem 2.375rem; }
+  .ok-lead-paper .ok-talk-paper { --paper: 2.375rem; gap: 1.25rem; padding: 2.125rem var(--paper) 2.375rem; }
   .ok-lead-paper .ok-talk-paper .ok-talk-answer { font-size: 2.625rem; }
   .ok-work .ok-said h4 { font-size: 1.5625rem; }
   .ok-said .ok-talk-turn { font-size: 1.125rem; }

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { companyWithApplications, firstWeek, hugoThere } from "../test-support/company-with-applications.mjs";
 import { bookshop } from "../test-support/company-with-tasks.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
+// Who answers for «Contraseñas» has the name that the day of the invented agency gives them (firstWeek).
+import sample from "../test-support/agency/day.json" with { type: "json" };
 
 const start = await companyWithApplications({ after });
 for (const { name, launch, context } of browsers()) test(name + " · a departure and the reminders left for the next visit",
@@ -36,7 +38,7 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
         const panel = page.locator(".adm-exit");
         await panel.getByText(/Sigue en Plane/).waitFor();
         assert.equal(await panel.getByText("Lo quita Marta Roble", { exact: true }).count(), 2);
-        await panel.getByText("Lo quita Luis Lino").waitFor();
+        await panel.getByText("Lo quita " + sample.people.luis).waitFor();
         assert.match(await panel.innerText(), /Citas, Campañas y Panel de anuncios/);
         assert.equal(await panel.locator("a").first().getAttribute("href"), "https://plane.example.test/demo/settings/members");
         await panel.getByText("Marcar hecho").first().click();

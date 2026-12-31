@@ -157,6 +157,24 @@ test("of a large project only the open tasks are read, one page after another, a
   assert.equal(world.plane.most, 6);
 });
 
+test("the open steps of a piece are found in any page of a large project, and it is read again if something moved meanwhile", async (t) => {
+  const tasks = largeProject(900, [], 600), open = tasks.filter(({ state }) => state !== "Hecha"), piece = uuid(7, 5000), steps = [open[590], open[300], open[2]];
+  for (const one of steps) one.parent = piece;
+  tasks.find(({ state }) => state === "Hecha").parent = piece;
+  const plane = await inventedPlane(t, { people: [{ id: uuid(2, 1), key: "plane_api_olga" }], projects: { [uuid(3, 1)]: { members: { [uuid(2, 1)]: 20 }, tasks } }, perMinute: 1000 });
+  const ask = async (path, signal) => { const answer = await fetch(`${plane.address}/api/v1/workspaces/demo/projects/${path}`, { signal, headers: { "x-api-key": "plane_api_olga" } }); return { status: answer.status, body: await answer.json() }; };
+  const read = async () => { const before = plane.asked.length, found = await planeReader().unfinished({ project: uuid(3, 1), ask, end: AbortSignal.timeout(8000) }); return [[...found], plane.asked.length - before]; };
+  const names = steps.map(({ name }) => name).reverse();
+  assert.deepEqual(await read(), [[[piece, names]], 3], "nothing after the first closed one");
+  // One of the first page is finished while the second one is on its way, and pushes a step out of sight.
+  let moved = false;
+  plane.after = ({ page }) => { if (page === 0 && !moved) { moved = true; open[599].state = "Hecha"; } };
+  assert.deepEqual((await read())[0], [[piece, names]]);
+  // If it never stops, it is not said that there are none.
+  plane.after = () => { tasks.push({ ...open[1], id: uuid(7, 6000 + tasks.length), created: 6000 + tasks.length }); };
+  await assert.rejects(read(), { status: 503, code: "unavailable" });
+});
+
 test("what could not be read is said, and forty requests are the most", async (t) => {
   const mine = [[olgaThere, 50]], world = await company(t, { can: { [olga]: ["cl_a", "cl_b"] }, projects: { [mill]: project(largeProject(50_000, mine)), [bakery]: project([task(900_001, { name: "Del pan", assignees: [olgaThere] })]) } });
   const huge = await world.list(olga);

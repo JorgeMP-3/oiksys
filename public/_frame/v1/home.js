@@ -93,7 +93,7 @@ const place = document.querySelector("[data-ok-home]"), { okNewInterface: until,
 // The first days of the new interface: one line with the way to the written guide, until the person closes it.
 if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close }) => { const user = data.person; if (user?.id && stillNew(until) && !closedBy(user)) notes.unshift({ id: "new_interface", href: guide, close: () => close(user) }); }).catch(() => { /* Inicio works without it */ });
 const me = data.person?.id ?? "", people = createPeople({ read });
-const kept = { read, send, drafts, finished: (id, what, title) => home.finished(OWN + id, what, title), left: () => home.load("requests") };
+const kept = { read, send, drafts, finished: (id, what, title) => home.finished(OWN + id, what, title), left: (id) => { home.bare(OWN + id); return home.load("requests"); } };
 sending = createSending(kept);
 answers = createAnswers({ ...kept, stays: (id) => { home.go({ open: OWN + id }, { replace: true }); return home.load("requests"); }, told: (id) => answersRead(me).add(id) && home.load("requests") });
 // What somebody else changed of what they wrote opens in its own panel too, and having it in front is having seen it.
@@ -104,8 +104,16 @@ const handed = createHanded({ send, finished: (id, what) => home.finished("hande
 // A list of changes with one yes: it is followed until it is done, whatever is open.
 const changes = createChanges({ send, home, away: () => document.hidden });
 home.subscribe(() => { const open = home.front(); for (const [own, one] of [[OWN, answers], [OWN, sending], ["context:", changed], ["unconfirmed:", pending]]) if (one.state() && open !== own + one.state().id) one.leave(); });
+// The first one leads by itself, so its text may have been read long before somebody opens it: it is read again then.
+let opened = null;
+home.subscribe(() => {
+  const { open } = home.state();
+  if (open === opened) return;
+  opened = open;
+  for (const [own, one] of [["context:", changed], ["unconfirmed:", pending]]) if (one.state()?.kind === "ready" && open === own + one.state().id) one.look();
+});
 const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, name: data.person?.name, people, ...o }), toSend = sendingView({ sending, ...o });
-const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, decisions, later, open, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
+const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, decisions, later, open, people, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
   handed: handedView({ handed, ...o }),
   changes: { ...changesView({ changes, me: data.person, ...o }), whole: true },
   requests: { panel: (row) => (row.prepared ? toSend : toAnswer).panel(row), turn: (row) => (row.prepared ? null : toAnswer.turn(row)), follow: () => { toAnswer.follow(); toSend.follow(); } } } });

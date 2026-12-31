@@ -4,7 +4,7 @@ import { programName } from "./agents-model.js";
 import { row } from "./home-model.js";
 import W from "./es-work.js";
 import { JOINED } from "./typed.js";
-import T, { kindOf } from "./es-proposals.js";
+import T, { kindOf, messageKind } from "./es-proposals.js";
 
 export const PROPOSALS = "/api/bff/v1/proposals";
 const STATES = ["prepared", "approved", "ended"], PARTS = ["waiting", "stopping", "done", "stopped"], OUTCOMES = ["done", "differs", "unknown", "none"];
@@ -17,8 +17,17 @@ const whoOf = (one) => ({ name: clean(one.name), id: words(one.id) ? one.id : nu
 const invalid = () => { throw Object.assign(new Error("proposals_invalid"), { status: 502 }); };
 
 const arrival = (iso, timeZone, dateStyle) => iso && new Intl.DateTimeFormat("es-ES", { timeZone, dateStyle, timeStyle: "short" }).format(new Date(iso));
+/** Where a message goes in a program of outside, and the words that call everybody there. What was written in that program is only a name. */
+function messageOf({ program, account, place, where, everybody } = {}) {
+  if (![program, place, where].every(words) || account !== null && !words(account) || !Array.isArray(everybody) || !everybody.every(words)) invalid();
+  return { program: clean(program), account: account && clean(account), place: clean(place), where: clean(where), everybody };
+}
+const folded = (text) => text.normalize("NFKC").toLowerCase();
+/** The words of a message that call everybody in its place, compared as the server does. */
+export const callsIn = ({ everybody }, text) => everybody.filter((one) => folded(text).includes(folded(one)));
 function partOf(part, waits, mail, timeZone) {
-  const reply = mail ? part?.reply : null;
+  const reply = mail ? part?.reply : null, message = part?.message ? messageOf(part.message) : null;
+  if (message && (mail || part.client !== null || part.things !== 1 || waits && !words(part.text))) invalid();
   if (mail && (!words(reply?.from) || !words(reply.to) || !words(part.text) || part.client !== null
     || reply.received_at != null && !moment(reply.received_at)
     || ![undefined, null, "outside"].includes(reply.answered) && !(["sent", "maybe"].includes(reply.answered) && moment(reply.answered_at))
@@ -26,11 +35,11 @@ function partOf(part, waits, mail, timeZone) {
   const received = arrival(reply?.received_at, timeZone, "long");
   const { client, things, items, text, without, state, made, outcome, reason } = part ?? {};
   if (client !== null && !(words(client?.id) && words(client.name)) || !whole(things) || !things
-    || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due))))
+    || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due)) && (one.notes === undefined || Array.isArray(one.notes) && one.notes.every(words))))
     || without !== null && !Array.isArray(without) || text !== null && typeof text !== "string"
-    || (waits ? !client && !mail || !items : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
-  return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
-    items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due })) ?? null,
+    || (waits ? !client && !mail && !message || !items : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
+  return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
+    items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, notes: one.notes?.map(clean) ?? [] })) ?? null,
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
 
@@ -71,16 +80,16 @@ export function changeRows(body, timeZone) {
   return body.proposals.map((one) => {
     const waits = one?.state === "prepared";
     if (!words(one?.id) || !words(one.operation) || !words(one.program) || !STATES.includes(one.state) || !moment(one.at) || waits && !words(one.seen) || !Array.isArray(one.parts) || !one.parts.length || !waits && !(moment(one.yes_at) && moment(one.begins_at))) invalid();
-    const parts = one.parts.map((part, n) => ({ n, ...partOf(part, waits, one.operation === "mail.reply@1", timeZone) })), kind = kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
+    const parts = one.parts.map((part, n) => ({ n, ...partOf(part, waits, one.operation === "mail.reply@1", timeZone) })), kind = parts[0].message ? messageKind(parts[0].message) : kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
     const over = one.state === "ended", good = over && parts.every((part) => part.state === "done" && part.outcome?.every((what) => what === "done")), running = one.state === "approved";
     const names = [...new Set(parts.map(({ client }) => client?.name).filter(Boolean))], ids = new Set(parts.map(({ client }) => client?.id ?? null));
     // One for each client, also when two have the same name, and an empty one for whoever is not in sight.
     const clients = [...new Map(parts.map(({ client }) => [client?.id, client?.name ?? ""])).values()], people = [...new Set(parts.flatMap(({ items }) => (items ?? []).flatMap(({ who }) => who.map(({ name }) => name))))];
-    if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject))) invalid();
+    if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject)) || parts[0].message && all !== 1) invalid();
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply;
     return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
-      context: (reply ? [arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
+      context: parts[0].message ? parts[0].message.program : (reply ? [arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
       list: { state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, leaves, disabled, parts, all, made, good } });
   });
@@ -108,14 +117,14 @@ export function createChanges({ send, home, away = () => false, wait = setTimeou
     if (busy.has(key)) return;
     busy.add(key); problems.delete(key); tell();
     try {
-      const reply = decision === "approve" && list.parts[0]?.reply;
-      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" ? { seen: list.seen } : {}), ...(reply ? { text: draft(list) } : {}) }).catch(() => null), good = answer?.status === 200;
+      const { reply, message } = decision === "approve" ? list.parts[0] : {}, own = message ? "message" : reply ? "reply" : null, text = own && draft(list);
+      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" ? { seen: list.seen } : {}), ...(own ? { text } : {}), ...(message && callsIn(message, text).length ? { everybody: true } : {}) }).catch(() => null), good = answer?.status === 200;
       if (good) drafts.delete(list.seen);
       if (decision === "approve") {
         since = now();
         await load();
         // If the company has turned the program off, the list that has just been read says it.
-        if (!good && stateOf(key) === "prepared" && !home.find(key).list.disabled) problems.set(key, reply && answer?.status === 400 ? "reply" : answer?.status === 409 ? "changed" : "unsent");
+        if (!good && stateOf(key) === "prepared" && !home.find(key).list.disabled) problems.set(key, own && answer?.status === 400 ? own : answer?.status === 409 ? (answer.body?.error?.code === "calls_everybody" ? "everybody" : "changed") : "unsent");
       } else if (decision === "undo") {
         await load();
         if (!good && stateOf(key) === "approved") problems.set(key, answer?.status === 409 ? "begun" : "unsent");

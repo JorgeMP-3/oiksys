@@ -2,7 +2,7 @@
 // function, so they cannot give two answers. The permission is asked here, on every read and every write, in the same
 // transaction as the texts.
 import { AgentCuts } from "./agent-cuts.mjs";
-import { UNSEEN, holdsAddress, legible } from "./characters.mjs";
+import { UNSEEN, bare, holdsAddress, legible } from "./characters.mjs";
 import { CLIENT_ID } from "./clients.mjs";
 import { LOOK } from "./my-clients.mjs";
 import { TIME_ZONE } from "./installation.mjs";
@@ -32,14 +32,17 @@ export const exactly = (body, keys) => {
 // What a text admits besides its letters: a title is one line, and a text keeps its lines and its tabs.
 export const LINES = /[\n\t\p{Zl}\p{Zp}]/gu;
 const seen = value => Number.isInteger(value) && value >= 0 && value < 2 ** 31 ? value : invalid();
-/** Every text that is written goes through here, by hand and by an agent. A text keeps its lines and its tabs, a title has neither. What
- * is written already is read as it is, also with characters that are refused now. */
+/** A text that can be read as it is. It keeps its lines and its tabs, and a title has neither. */
 export function plain(value, max, allowed) {
   if (typeof value !== "string") invalid();
   const text = value.replaceAll("\r\n", "\n").trim();
   if (text.length > max || !legible(text, allowed)) invalid();
   return text;
 }
+/** Every text that somebody writes or says yes to goes through here, by hand and by an agent: what draws nothing goes out before it is counted. What
+ * is written already is read as it is, also with characters that are refused or go out now. The words that an application has to find in a
+ * piece of its own do not come here (proposals.mjs): there they are the ones of the piece. */
+export const written = (value, max, allowed) => plain(typeof value === "string" ? bare(value) : value, max, allowed);
 export const iso = at => new Date(Number(at)).toISOString();
 /** Who said it and which day, only when somebody knows one of them. */
 const saidOf = (by, on) => by || on ? { said: { by, on } } : {};
@@ -285,7 +288,7 @@ export async function handleContext(store, { path, search, method, body, identit
   if (!UUID.test(text)) invalid();
   const id = text.toLowerCase(), given = await body();
   exactly(given, method === "PUT" ? ["version", "title", "text"] : ["version"]);
-  const change = { version: seen(given.version), ...(method === "PUT" ? { title: plain(given.title, MAX_TITLE, ""), text: plain(given.text, MAX_TEXT, LINES) } : {}) };
+  const change = { version: seen(given.version), ...(method === "PUT" ? { title: written(given.title, MAX_TITLE, ""), text: written(given.text, MAX_TEXT, LINES) } : {}) };
   return store.db.tx(async tx => {
     await store.permissions.lock(tx);
     const me = await authorized(tx) ?? fail(403, "forbidden");
@@ -300,7 +303,7 @@ export function connected(body, ...fields) {
   exactly(body, [...CONNECTION, "program", ...fields]);
   if (!CONNECTION.every(key => isUuid(body[key]))) invalid();
   // The name that an agent gave itself when it was connected: with something unseen in it, it goes on working without that.
-  return { ...body, program: plain(typeof body.program === "string" ? body.program.replace(UNSEEN, "") : null, 300, "") };
+  return { ...body, program: written(typeof body.program === "string" ? body.program.replace(UNSEEN, "") : null, 300, "") };
 }
 /** A door for the connector, which speaks for the agent of a person. `services`: those of oiksys.permisos.v1. `isProxy(req)`: the
  * connection comes from the peer «proxy». `routes(path)`: what answers there, given the body, or nothing. `scope`: the one that opens it. */

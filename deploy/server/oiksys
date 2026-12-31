@@ -423,7 +423,7 @@ def compose(*args, initializing=False, connector=False, **options):
         files.extend(["-f", agents.MANIFEST])
         if ports and agent:
             files.extend(["-f", manifests[1]])
-    tools.compose(STATE, config, files, lab)
+    tools.compose(STATE, RELEASE, config, files, lab)
     overlay = STATE / applications.OVERLAY
     if overlay.is_file():
         files.extend(["-f", str(overlay)])
@@ -502,6 +502,11 @@ def end_connections(timeout):
             print(agents.TEXT["ended"])
 
 
+def trying():
+    """The applications that change with the portal and are not confirmed yet: the release of before is still at hand."""
+    return [route["id"] for _, route in applications.together(STATE)] if (STATE / "recovery").exists() else []
+
+
 def serve(timeout, mailbox):
     end_connections(timeout)
     # A missing or broken optional server must never hold up the portal.
@@ -513,11 +518,8 @@ def serve(timeout, mailbox):
             print(tools.TEXT["failed"], file=sys.stderr)
             if (STATE / "maintenance").is_file() and (STATE / "maintenance").read_text() == "tools":
                 raise
-    for name in applications.installed(STATE):
-        try:
-            compose("up", "-d", "--no-deps", *applications.services(STATE, name))
-        except subprocess.CalledProcessError:
-            print("Could not start application", name, file=sys.stderr)
+    waiting = trying()
+    open_applications(name for name in applications.installed(STATE) if name not in waiting)
     if door():
         try:
             build_connector()
@@ -526,6 +528,14 @@ def serve(timeout, mailbox):
             print("Could not start the door for agents", file=sys.stderr)
     elif agents.supported(RELEASE) and (STATE / "connector").exists():
         compose("rm", "-sf", "connector", connector=True)
+
+
+def open_applications(names):
+    for name in names:
+        try:
+            compose("up", "-d", "--no-deps", *applications.services(STATE, name))
+        except subprocess.CalledProcessError:
+            print("Could not start application", name, file=sys.stderr)
 
 
 def write_pages(site, folder):
@@ -548,19 +558,30 @@ def start():
         first_start(marker)
     config = json.loads(SETTINGS.read_text())
     build()
+    tools.prepare(STATE)
+    tools.check(STATE, RELEASE)
     if tools.enabled(STATE):
-        tools.prepare(STATE)
-        tools.check(STATE, RELEASE)
         build_tools(RELEASE)
         if (STATE / "maintenance").is_file() and (STATE / "maintenance").read_text() == "tools":
             # A replaced secret is a new inode. Do not reuse the previous container's mount.
             compose("rm", "-sf", "collector")
     routes = applications.configure(STATE, revision(), door())
+    if (STATE / "caddy/updating").exists() and says_so(RELEASE):
+        # The door comes first, to say so. If it cannot, the step that opens the portal tells why.
+        with suppress(subprocess.CalledProcessError):
+            compose("up", "-d", "--no-deps", "proxy")
     if config.get(agents.SETTING) and not door():
         print(agents.TEXT["waits"], file=sys.stderr)
+    if tools.place(STATE) == tools.KEPT and not tools.keeps(RELEASE):
+        print(tools.TEXT["pagesWait"], file=sys.stderr)
+    if trying():
+        applications.start_together(STATE, compose)
     say("accounts")
     compose("up", "-d", "--wait", "--wait-timeout", "720", "invitations",
             *(["mailbox"] if config["LAB"] == "1" else []))
+    if trying():
+        say("applications")
+        applications.check_together(STATE, revision(), compose)
     dist = STATE / "dist"
     if not dist.exists():
         with tempfile.TemporaryDirectory(dir=STATE) as folder:
@@ -590,22 +611,56 @@ def start():
 
 
 def enable_tools(name):
-    """With a token for that organisation or, without a name, for an owner to connect GitHub from Administración."""
-    if name is None and tools.enabled(STATE):
+    """With a token for that organisation or, without a name, for an owner to connect GitHub from Administración. After
+    `tools-off` it brings back what there was, with the token or the application that it had."""
+    before = tools.place(STATE)
+    if name is None and before == tools.ON:
         print(tools.TEXT["already"])
         return
     applications.check_private_routes(SITE)
-    key = tools.read_key(STATE, RELEASE, name, json.loads(SETTINGS.read_text())["LAB"] == "1")
+    again = name is None and before is not None
+    if again:
+        tools.check(STATE, RELEASE, whole=True)
+        print(tools.TEXT["warningApp"], flush=True)
+    else:
+        key = tools.read_key(STATE, RELEASE, name, json.loads(SETTINGS.read_text())["LAB"] == "1")
     detach()
     build_tools(RELEASE)
+    decide_tools(tools.ON, None if again else lambda: tools.save(STATE, name, key))
+    print(tools.TEXT["again"] if before not in (None, tools.ON) else tools.TEXT["ready"].format(name=name) if name else tools.TEXT["readyApp"])
+
+
+def disable_tools(keep):
+    """Nothing new comes in nor is published. The pages of before go on, or nobody opens them. Nothing is deleted."""
+    now, target = tools.place(STATE), tools.KEPT if keep else tools.CLOSED
+    if now is None:
+        sys.exit(tools.TEXT["never"])
+    if keep and not tools.keeps(RELEASE):
+        raise OperatorError(tools.TEXT["keepOlder"])
+    if now != target:
+        applications.check_private_routes(SITE)
+        detach()
+        decide_tools(target)
+    tools.status(STATE)
+
+
+def decide_tools(target, before=None):
+    """The mark says what was ordered, so that `start` finishes it if this is cut anywhere."""
     marker = STATE / "maintenance"
-    applications.store(marker, b"tools")
+    applications.store(marker, target.encode())
     flush_directory(STATE)
-    tools.save(STATE, name, key)
+    if before:
+        before()
+    place_tools(target)
     start()
     marker.unlink()
     flush_directory(STATE)
-    print(tools.TEXT["ready"].format(name=name) if name else tools.TEXT["readyApp"])
+
+
+def place_tools(target):
+    if tools.place(STATE) not in (None, target):
+        compose("rm", "-sf", *tools.services(STATE, json.loads(SETTINGS.read_text())["LAB"] == "1"))
+        tools.move(STATE, target)
 
 
 def change_door(name):
@@ -647,13 +702,13 @@ def finish_application_update(confirmed):
     name = applications.finish_update(STATE, compose, confirmed, revision(), door())
     (STATE / "maintenance").unlink()
     flush_directory(STATE)
-    shutil.rmtree(STATE / ".application-change")
+    shutil.rmtree(STATE / applications.CHANGE)
     print("Application updated:" if confirmed else "Restored previous application and data:", name)
 
 
 def change_application(args=None):
     marker = STATE / "maintenance"
-    pending = STATE / ".application-change"
+    pending = STATE / applications.CHANGE
     if args:
         try:
             applications.prepare(STATE, revision(), args)
@@ -838,7 +893,33 @@ def went_back(newer):
         print(TEXT["listsAside"].format(clients=noun["plural"].capitalize(), everyone=everyone), flush=True)
 
 
-def switch(rollback):
+def says_so(release):
+    """Whether the door of that release has the page that says that OikSys is being updated."""
+    return (release / "deploy/server/waiting").is_dir()
+
+
+def close():
+    """All of it stops, and the door goes last: until then it tells whoever comes that OikSys is being updated."""
+    (STATE / "caddy/updating").touch()
+    if says_so(RELEASE):
+        running = compose("ps", "--services", stdout=subprocess.PIPE, text=True).stdout.split()
+        behind = [name for name in running if name != "proxy"]
+        if behind:
+            compose("rm", "-sf", *behind)
+        # Only the door is left. Somebody slow at it does not hold it up: nothing behind it can finish an answer.
+        compose("down", "--timeout", "3")
+    else:
+        compose("down")
+
+
+def opened(marker):
+    """The last step: whoever was waiting comes in by themselves."""
+    (STATE / "caddy/updating").unlink(missing_ok=True)
+    marker.unlink(missing_ok=True)
+
+
+def switch(rollback, with_applications=False):
+    """`with_applications`: the ones that this release brings changed go in the same closing. All of it stays, or all goes back."""
     previous = STATE / "previous"
     with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
         candidate = previous if rollback else Path(folder) / "candidate"
@@ -868,6 +949,13 @@ def switch(rollback):
             if rollback:
                 build(candidate)
             applications.catalogue(SITE, revision(candidate), names, switching=True)
+        coming = applications.changed(STATE, candidate) if with_applications else []
+        if coming:
+            print(TEXT["together"].format(names=", ".join(applications.application_label(SITE, name) for name in coming)), flush=True)
+            applications.prepare_together(STATE, candidate, revision(candidate), coming, compose)
+        if with_applications:
+            # Only the operator still at the terminal can accept what they ask for.
+            detach()
         # Download while the company is still open: if it fails, nothing has changed yet. Going back needs no network.
         for image in pinned(candidate):
             if subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL,
@@ -879,30 +967,48 @@ def switch(rollback):
         old = STATE / "recovery"
         marker = STATE / "maintenance"
         marker.write_text("rollback" if rollback else "update")
-        compose("down")
+        try:
+            close()
+        except subprocess.CalledProcessError:
+            # Nothing has changed: whatever it had stopped opens again as it was.
+            start()
+            opened(marker)
+            raise
         RELEASE.rename(old)
         candidate.rename(RELEASE)
         try:
+            applications.take_together(STATE)
             rebuild()
         except (Exception, KeyboardInterrupt):
             print("Release failed. Returning to the previous version.", file=sys.stderr)
             try:
-                compose("down")
+                close()
             except subprocess.CalledProcessError:
                 # The candidate's own manifest may be invalid. The previous manifest
                 # still has to reclaim the project and start the known-good release.
                 print("Could not stop the candidate with its manifest.", file=sys.stderr)
             finally:
+                applications.give_together_back(STATE)
                 RELEASE.rename(candidate)
                 old.rename(RELEASE)
             went_back(candidate)
+            applications.end_together(STATE)
             rebuild()
-            marker.unlink()
+            opened(marker)
+            if coming:
+                print(TEXT["togetherBack"], file=sys.stderr)
             raise
         if previous.exists():
             shutil.rmtree(previous)
+        # This name confirms the release and the applications that came with it. Before it, `start` gives all of it back.
         old.rename(previous)
-        marker.unlink()
+        if coming:
+            flush_directory(STATE)
+        confirmed = applications.end_together(STATE)
+        open_applications(confirmed)
+        for name in confirmed:
+            print("Application updated:", name)
+        opened(marker)
         went_back(previous)
 
 
@@ -945,9 +1051,10 @@ def repair():
         with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
             if RELEASE.exists():
                 try:
-                    compose("down")
+                    close()
                 except subprocess.CalledProcessError:
                     print("The interrupted release could not stop with its own manifest.", file=sys.stderr)
+                applications.give_together_back(STATE)
                 previous = STATE / "previous"
                 unconfirmed = previous if rollback and not previous.exists() else Path(folder) / "unconfirmed"
                 RELEASE.rename(unconfirmed)
@@ -955,11 +1062,19 @@ def repair():
                 went_back(unconfirmed)
             else:
                 old.rename(RELEASE)
-    if marker.read_text() in ("backup", "tools"):
+    # Given back, or confirmed with the release: what is in its place starts like any other.
+    applications.end_together(STATE)
+    order = marker.read_text()
+    if order in tools.PLACES:
+        place_tools(order)
+        start()
+    elif order == "backup":
         start()
     else:
         rebuild()
-    marker.unlink(missing_ok=True)
+    opened(marker)
+    if order in tools.PLACES:
+        tools.status(STATE)
     clean_images()
 
 
@@ -990,7 +1105,12 @@ def detach():
             os.dup2(output.fileno(), 1)
             os.dup2(output.fileno(), 2)
             return
-        follow(pid, output)
+        try:
+            follow(pid, output)
+        except (KeyboardInterrupt, OSError):
+            # Ctrl-C, or the terminal is gone. The operation goes on, and what this process would tidy on its way out is
+            # what the other one is using.
+            os._exit(130)
 
 
 def follow(pid, output):
@@ -1045,6 +1165,9 @@ def main():
         commands.add_parser(action).add_argument("archive", type=Path)
     commands.add_parser("tools", help="enable handed-in tools, or replace the read-only key of an organisation").add_argument(
         "organization", type=str.lower, nargs="?", help="only to read it with a token. Without it, an owner connects GitHub from Administración")
+    pages = commands.add_parser("tools-off", help="take in no more tools until «tools» is run again. Nothing is deleted").add_mutually_exclusive_group(required=True)
+    pages.add_argument("--keep-pages", action="store_true", help="the pages that are published go on, with their permissions")
+    pages.add_argument("--close-pages", action="store_true", help="nobody opens them")
     commands.add_parser("recover").add_argument("email")
     commands.add_parser("open-agents", help="let people connect their agents at a name of its own").add_argument("name")
     commands.add_parser("close-agents", help="close that door and end every connection")
@@ -1057,6 +1180,8 @@ def main():
         action.add_argument("directory", type=Path)
         action.add_argument("--digest", help="SHA-256 recorded by the reviewer. Not for an application of the release")
         action.add_argument("--outside", help="the address of the program it goes out to, if it declares one")
+        action.add_argument("--sign-in", nargs="+", metavar="ADDRESS",
+                            help="for a program with an MCP: where people sign in and, if it is another name, where the keys are asked for")
         action.add_argument("--private-outside", action="store_true",
                             help="with the first --outside, use private-outside/<application>/ for HTTPS with personal keys")
     add.add_argument("--roles", required=True, nargs="+", help="eligible team roles, no grants")
@@ -1067,8 +1192,10 @@ def main():
     nightly.arguments(commands)
     watch.arguments(commands)
     weekly.arguments(commands)
-    for action in ("start", "stop", "status", "resend", "update", "rollback"):
+    for action in ("start", "stop", "status", "resend", "rollback"):
         commands.add_parser(action)
+    commands.add_parser("update").add_argument("--applications", action="store_true",
+                                               help="in the same closing, also the installed applications that this release brings changed")
     args = parser.parse_args()
     if args.action == "review-app":
         applications.review(args.directory)
@@ -1135,12 +1262,19 @@ def main():
             watch.before_restore()
         if str(args.archive) == "-":
             args.archive = nightly.received(STATE.parent)
-    if args.action in ("backup", "restore", "update", "rollback"):
+    with_applications = args.action == "update" and args.applications
+    if with_applications:
+        # It asks first, so until then the terminal is its own: if it goes, nothing has been touched and nothing is left behind.
+        signal.signal(signal.SIGHUP, lambda *_: sys.exit(1))
+        print("Application pages share the portal origin and can act with the visitor's session.")
+    elif args.action in ("backup", "restore", "update", "rollback"):
         detach()
     if args.action == "install":
         install(args)
     elif args.action == "tools":
         enable_tools(args.organization)
+    elif args.action == "tools-off":
+        disable_tools(args.keep_pages)
     elif args.action == "smtp":
         change_relay(args)
     elif args.action == "company":
@@ -1160,10 +1294,15 @@ def main():
         nightly.status(STATE)
         watch.status(STATE)
         weekly.status(STATE, RELEASE)
+        # A copy from before they were turned off brings them back on.
+        tools.status(STATE)
     elif args.action in ("update", "rollback"):
         try:
-            switch(args.action == "rollback")
+            switch(args.action == "rollback", with_applications)
         finally:
+            if not (STATE / "maintenance").exists():
+                # Refused before closing, or cut while it was asking.
+                applications.end_together(STATE)
             clean_images()
     elif args.action == "start":
         detach()

@@ -2,7 +2,7 @@
 // with each row. No DOM and no React: whoever draws it subscribes (tests/home-state.test.mjs).
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place.
 import T from "./es-work.js";
-import { about, cannotWait, isAbsent, listsOf, flat, nextTo, placeOf, addressOf } from "./home-model.js";
+import { about, bareOf, cannotWait, isAbsent, listsOf, flat, nextTo, placeOf, addressOf } from "./home-model.js";
 import { onTheWay, perform, pressOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
@@ -90,6 +90,11 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   };
   // As many pages as there are on screen: a row of the second one is not gone because the first one is read again.
   const whole = async (id, pages = state.sources[id].pages ?? 1) => { let all = { rows: [], next: null, pages: 0 }; do all = { ...answered(await sources[id](all.next ?? undefined), all.rows), pages: all.pages + 1 }; while (all.next && all.pages < pages); return all; };
+  /** Nobody lets them read that one any more. If they are writing in it, the row stays without what it said; if not, it goes with the next read. */
+  function bare(key) {
+    const own = sourceOf(key), source = state.sources[own];
+    if (own && writing(key)) set({ sources: { ...state.sources, [own]: { ...source, rows: source.rows.map((row) => (row.key === key ? bareOf(row) : row)) } } });
+  }
   /** The row where somebody is writing stays as it was, also when its source no longer sends it: closing it is theirs. `kept`: it goes with the next read, whatever it says. */
   const holding = (id, answer) => { const key = front(), row = key && writing(key) && readOf(key) === id && find(key); return row && !answer.rows.some(({ key }) => key === row.key) ? { ...answer, rows: [...answer.rows, { ...row, kept: true }] } : answer; };
   const unkept = (rows) => rows.filter((row) => !row.kept);
@@ -262,7 +267,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   }
 
   return {
-    finished: track(finished), press, front, row: dressed, lost: leftBy,
+    finished: track(finished), bare, press, front, row: dressed, lost: leftBy,
     /** The rows that this person has left for later: they are not counted, and they can be brought back. */
     later: () => rows().filter((row) => row.kind !== "notice" && !state.aside.has(row.key) && later(row)),
     /** What has been answered is not in the list while it can still be undone; `again`, what was left for later has changed. */

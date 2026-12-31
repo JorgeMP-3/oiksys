@@ -34,7 +34,10 @@ for (const { name, launch, context } of browsers()) {
     open("the owner is told where to give a permission, and is not sent to ask anybody nor to what is not there", "dueno", async ({ page, go, answers }) => {
       await go(HELP);
       const said = await answers(), all = Object.values(said).join(" ");
-      assert.deepEqual(Object.keys(said).filter((title) => /Plane|primer día|interfaz nueva|junto/i.test(title)), [], "nothing of what this company does not have");
+      assert.deepEqual(Object.keys(said).filter((title) => /Plane|interfaz nueva|junto/i.test(title)), [], "nothing of what this company does not have");
+      // The first day is told in every company, first, and here without a whole guide to lead to.
+      assert.equal(Object.keys(said)[0], "Tu primer día");
+      assert.doesNotMatch(said["Tu primer día"], /Guía completa/);
       assert.match(said["Falta algo que deberías ver"], /puede que no tengas permiso para verlo\. Dátelo en Administración\./);
       assert.match(said["Añadir una ficha en Clientes"], /Quien tiene permiso para ver todas las fichas también verá la nueva/);
       assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregúntaselo|\{|null|undefined/);

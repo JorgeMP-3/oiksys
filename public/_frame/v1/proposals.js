@@ -3,11 +3,12 @@
 import { html, nothing } from "./lib/lit-html.js";
 import { button, closeButton, icon, problemLine } from "./work-controls.js";
 import { mailReply, replyResult } from "./mail-reply.js";
+import { outsideMessage } from "./outside-message.js";
 import { momentOf } from "./clients-context.js";
 import { longDay, namedDay } from "./work-dates.js";
 import { agentFace, face, logo } from "./faces.js";
-import { apartIn } from "./proposals-model.js";
-import T, { kindOf } from "./es-proposals.js";
+import { apartIn, callsIn } from "./proposals-model.js";
+import T, { kindOf, messageKind } from "./es-proposals.js";
 
 // The day is part of what they say yes to: also its year, when it is not this one.
 const dayOf = (due) => { const year = due.slice(0, 4); return longDay(due) + (year === String(new Date().getFullYear()) ? "" : ` de ${year}`); };
@@ -71,7 +72,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
           names.length ? (kind.to ? kind.to(T.list(names)) : T.list(names)) : kind.each || kind.app ? "" : html`<em>${T.nobody}.</em>`,
           alone, item.labels.length ? T.labelled(item.labels) : "", days.size > 1 ? marked(item.due ? T.until(dayOf(item.due)) : T.noDay, waits && changed(i)) : "",
         ].filter(Boolean), line = how?.hint ? how.hint : about.map((what, at) => html`${at ? (names.length || at > 1 || !alone ? " · " : " ") : ""}${what}`);
-        return html`<li data-state=${how?.state ?? nothing}>${signOf(one, kind)}<div>${titleOf(item.title, n || kind.each ? piece : "", apart(i, (other) => other.title))}${about.length || how?.hint ? html`<small>${line}</small>` : nothing}</div>${how ? html`<span class="ok-changes-how">${how.state === "done" ? icon("check") : nothing}${how.word}</span>` : nothing}</li>`;
+        return html`<li data-state=${how?.state ?? nothing}>${signOf(one, kind)}<div>${titleOf(item.title, n || kind.each ? piece : "", apart(i, (other) => other.title))}${about.length || how?.hint ? html`<small>${line}</small>` : nothing}${waits ? item.notes.map((note) => html`<small><em>${note}</em></small>`) : nothing}</div>${how ? html`<span class="ok-changes-how">${how.state === "done" ? icon("check") : nothing}${how.word}</span>` : nothing}</li>`;
       })}</ol>` : nothing}
       ${waits && text ? html`<p class="ok-changes-text">${compared(text, alike.map(([{ part }]) => part.text ?? ""))}</p>` : nothing}
       ${waits && rest.length ? html`<div class="ok-changes-left"><h4>${kind.compares ? T.without.name : T.without.other}</h4><ul>${rest.map((one) => html`<li>${T.without[one.kind](one.name ?? one.count)}</li>`)}</ul></div>` : nothing}
@@ -107,7 +108,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
     const now = [row.key, state, held, list.seen].join(" ");
     if (now !== fresh.what) fresh = { what: now, since: performance.now() };
     const does = (decision) => () => changes.decide(row, decision), where = T.where(leaves), wrong = problem ? problemLine(T.problems[problem]) : nothing, closes = (event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); };
-    if (parts[0].reply) return letter(row, { waits, held, doing, off, wrong, does, closes, where });
+    if (parts[0].reply || parts[0].message) return letter(row, { waits, held, doing, off, wrong, does, closes, where });
     const going = held || state !== "approved" ? null : parts.find((one) => ["waiting", "stopping"].includes(one.state)), lacks = state === "ended" && !list.good ? missing(row) : { said: "", errand: "" };
     const [title, who, small] = saying(row, { held, waits, going, lacks }), sheets = byClient(parts), rows = sheets.map(rowsOf);
     const reads = waits || held, compares = reads && kind.compares && sheets.length > 1, note = reads && kind.starts ? kind.starts + (compares && new Set(parts.map(({ text, items }) => JSON.stringify([text, items?.map(({ title: name, due }) => [name, due])]))).size > 1 ? " " + T.compared : "") : "";
@@ -125,19 +126,19 @@ export function changesView({ changes, me = null, timeZone, close }) {
       <footer class="ok-changes-foot">${buttons === nothing ? nothing : html`<div class="ok-changes-do">${buttons}</div>`}${about ? html`<p>${about}</p>` : nothing}</footer>
     </article>`;
   }
-  /** The reply to a letter is written here, so it stays on paper. */
+  /** The reply to a letter and the message for a program of outside are written here, so they stay on paper. */
   function letter(row, { waits, held, doing, off, wrong, does, closes, where }) {
-    const { list } = row, { state, all, leaves, parts: [part] } = list, kind = kindOf(list.operation), quiet = (label, decision) => button({ label, variant: "quiet", disabled: doing, click: press(does(decision)) }), first = (label, decision, disabled = doing) => button({ label: doing ? T.busy : label, variant: "primary", disabled, click: press(does(decision)) });
+    const { list } = row, { state, all, leaves, parts: [part] } = list, { message } = part, kind = message ? messageKind(message) : kindOf(list.operation), blocked = part.reply?.ready === false, calls = waits && !off && message ? callsIn(message, changes.draft(list)) : [], quiet = (label, decision) => button({ label, variant: "quiet", disabled: doing, click: press(does(decision)) }), first = (label, decision, disabled = doing) => button({ label: doing ? T.busy : label, variant: "primary", disabled, click: press(does(decision)) });
     return html`<article class="ok-panel is-changes" data-state=${state} aria-labelledby="ok-panel-title" @keydown=${closes}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
       ${waits ? html`<p class="ok-meta">${row.proposal.program} · ${momentOf(row.at, Date.now(), timeZone)}</p>` : nothing}
-      <div role="status">${waits ? nothing : html`<p class="ok-panel-text">${held ? `${T.held}. ${T.soon}` : state === "approved" ? `${kind.doing()} ${T.alone}` : replyResult(part, kind)}</p>`}</div>
-      ${mailReply(list, kind, changes, doing || off)}
+      <div role="status">${waits ? nothing : state === "ended" && !list.good ? html`<p class="ok-alert is-warn"><span>${replyResult(part, kind)}</span></p>` : html`<p class="ok-panel-text">${held ? `${T.held}. ${T.soon}` : state === "approved" ? `${kind.doing()} ${T.alone}` : replyResult(part, kind)}</p>`}</div>
+      ${(message ? outsideMessage : mailReply)(list, kind, changes, doing || off)}
       ${wrong}
       ${state === "approved" && !held ? nothing : html`<footer class="ok-change-foot">
-        ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : part.reply.ready === false ? kind.offline(part.reply) : kind.will(all, where)}</p>` : nothing}
-        <div class="ok-known-do">${held ? quiet(T.undo, "undo") : waits ? html`${part.reply.ready === false ? nothing : first(kind.yes(all), "approve", doing || off)}${quiet(T.discard, "discard")}` : first(T.understood, "read")}</div>
+        ${waits ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : blocked ? kind.offline(part.reply) : kind.will(all, where)}</p>` : nothing}
+        <div class="ok-known-do">${calls.length ? html`<p class="ok-alert is-warn" role="alert"><span>${kind.calls(calls)}</span></p>` : nothing}${held ? quiet(T.undo, "undo") : waits ? html`${blocked ? nothing : first(kind.yes(all, calls.length > 0), "approve", doing || off)}${quiet(T.discard, "discard")}` : first(T.understood, "read")}</div>
       </footer>`}
     </article>`;
   }

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { agency, at, COPY, FINISH, HAND, people, PIECE, work } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks } from "../test-support/company-with-tasks.mjs";
+import { task, uuid } from "../test-support/invented-plane.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), shots = process.env.OIKSYS_SHOTS;
@@ -91,13 +92,14 @@ for (const { name, wide, launch, context } of browsers()) {
       const { company, owner, agent, connect, until } = await agency(t, start, { projects: work(), hold: 6000 }), { plane } = company, changed = () => plane.asked.filter(({ method }) => method !== "GET").length;
       await connect(owner, people[0]);
       const items = [at(bookshop, 70), at(bookshop, 71), at(cafe, 80)], prepare = async (operation, tasks) => assert.equal((await company.prepare(agent, { tasks }, operation)).status, 200);
+      plane.projects[bookshop].tasks.push(task(90, { name: "Subir la escalera", parent: uuid(7, 70) }));
       await prepare(FINISH, items.slice(0, 2).map((item) => ({ item })));
       await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page, writes }) => {
         const shot = pictures(page), row = page.locator('[data-key^="changes:"]'), panel = page.locator(".ok-panel.is-changes"), press = (label) => panel.getByRole("button", { name: label, exact: true }).click(), has = (text, ...what) => { for (const one of what) assert.ok(text.includes(one), `${one}\n${text}`); };
         await row.waitFor();
         has(await said(row), "Terminar dos tareas 2 tareas");
         await row.locator(".ok-row-main").click();
-        has(await said(panel), "Tu agente propone terminar dos tareas en Plane", "Tejados Alameda Dos tareas", "Medir el alero Para el viernes 8 de enero", "Pedir la chapa Sin fecha", "Quedan terminadas en Plane para todo el equipo, con tu nombre.");
+        has(await said(panel), "Tu agente propone terminar dos tareas en Plane", "Tejados Alameda Dos tareas", "Medir el alero Para el viernes 8 de enero de 2027 Pasos sin terminar: Subir la escalera", "Pedir la chapa Sin fecha", "Quedan terminadas en Plane para todo el equipo, con tu nombre.");
         await shot("5-finish");
         // The second press of a double click is not for «Deshacer», which comes to the same place.
         await panel.getByRole("button", { name: "Terminar las dos tareas", exact: true }).dblclick();

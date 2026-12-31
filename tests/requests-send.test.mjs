@@ -119,13 +119,24 @@ test("thrown away: it is gone, and one that was sent from another place meanwhil
 });
 
 test("sent, thrown away or out of reach in another place: nothing more is sent, and what is half written stays until they close it", async () => {
-  for (const change of [{ state: "waiting" }, { state: "gone" }, { refuse: 403 }]) {
+  // One that was sent can still be read. One that nobody lets them read leaves nothing of what it said.
+  for (const [change, away] of [[{ state: "waiting" }, false], [{ state: "gone" }, true], [{ refuse: 403 }, true]]) {
     const it = await desk().open(); Object.assign(it, change); await it.sending.look();
     assert.deepEqual([it.now().kind, it.now().request, it.left], ["gone", null, 1]);
     const writing = await desk().open(); await writing.sending.change(); writing.sending.type({ question: "¿Otra?" }); Object.assign(writing, change); await writing.sending.look();
-    assert.deepEqual([writing.now().form.question, writing.now().form.problem, writing.left], ["¿Otra?", { kind: "gone" }, 0]);
+    assert.deepEqual([writing.now().form.question, writing.now().form.problem, writing.left], ["¿Otra?", { kind: away ? "away" : "gone" }, away ? 1 : 0]);
+    assert.deepEqual([writing.now().request === null, writing.now().form.areas.list.length === 0], [away, away]);
     writing.sending.close();
-    assert.deepEqual([writing.now().kind, writing.left, writing.sending.half("one")], ["gone", 1, false]);
+    assert.deepEqual([writing.now().kind, writing.left, writing.sending.half("one")], ["gone", away ? 2 : 1, away]);
+    if (!away) continue;
+    // The form was open and they had changed nothing: those are the words of their agent.
+    const untouched = await desk().open(); await untouched.sending.change(); Object.assign(untouched, change); await untouched.sending.look();
+    assert.deepEqual([untouched.now().kind, untouched.now().form, untouched.now().request], ["gone", null, null]);
+    // Given back while it is still open, it goes on.
+    const back = await desk().open(); await back.sending.change(); back.sending.type({ question: "¿Otra?" }); Object.assign(back, change); await back.sending.look();
+    back.sending.submit(); assert.deepEqual(back.writes, []);
+    Object.assign(back, { state: "prepared", refuse: null }); await back.sending.look(); await tick();
+    assert.deepEqual([back.now().kind, back.now().form.question, back.now().form.area, back.now().form.problem, back.now().form.areas.kind], ["ready", "¿Otra?", "paid", null, "ready"]);
   }
   // With other words, from another tab.
   const other = await desk().open(); Object.assign(other, { state: "waiting", question: "¿Otra?" }); await other.sending.send();

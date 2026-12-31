@@ -36,7 +36,7 @@ ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 </head>`;
 
 // The person: their name, light or dark, their profile and the way out. A <details>, so it opens without a script. In the bar at the
-// top it also has Menú completo, Ayuda and, for who administers, Administración.
+// top it also has «Menú completo», «Ayuda» and, for who administers, «Administración».
 const person = (place, current) => `<details class="ok-who is-${place}" data-ok-who>
 <summary><span class="ok-avatar" aria-hidden="true"><!--ok:initials--></span><span class="ok-who-name"><b><!--ok:name--></b><small><!--ok:role--></small></span><span class="ok-sr">${esc(t.person)}</span></summary>
 <div class="ok-who-menu">

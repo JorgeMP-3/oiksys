@@ -26,13 +26,13 @@ export function sendingView({ sending, timeZone, close }) {
         ${button({ label: busy === "discarding" ? P.discarding : P.discard, variant: "quiet", disabled: doing, click: () => throwing(question) })}</div>`;
   }
   function panel(row) {
-    const state = sending.open(row.id), { kind, request } = state, href = clientPageOf(row.client.id, PAGES.clients), about = request?.to_send.about_title;
+    const state = sending.open(row.id), { kind, request } = state, href = clientPageOf(row.client?.id, PAGES.clients), about = request?.to_send.about_title;
     // The words are the ones that were read to be sent, and never those of the list.
     return html`<article class="ok-panel is-request" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${request ? lineOf(request.question) : row.title}</h2>
       ${request && lineOf(request.question) !== request.question.trim() ? html`<p class="ok-panel-text">${request.question}</p>` : nothing}
-      ${facts([[T.home.facts.client, href ? html`<a href=${href}>${row.client.name}</a>` : row.client.name],
+      ${facts([[T.home.facts.client, href ? html`<a href=${href}>${row.client.name}</a>` : row.client?.name],
         [P.whom, request?.can_be_answered && P.from(namesOf(request.to_send.people, request.area.name), request.area.name)], [P.about, about && P.text(about)],
         [P.by, request && P.agent(request.asked_program, momentOf(request.asked_at, Date.now(), timeZone))]])}
       ${kind === "loading" ? loading() : kind === "gone" ? quiet(Q.gone) : !request ? problemLine(Q.down, retry(() => sending.look())) : ready(request, state)}

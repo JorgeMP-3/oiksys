@@ -27,14 +27,26 @@
   .ok-work:has(.ok-cl) .ok-topbar-main > .ok-brand .ok-brand-company { color: inherit; }
   .ok-work:has(.ok-cl) .ok-topnav { margin-left: calc(var(--ok-topbar-pad) - 0.875rem); }
   .ok-work:has(.ok-cl) .ok-band-action { display: none; }
-  /* There is no menu at the side of these pages. */
-  .is-clients > .ok-done-place, .ok-work[data-ok-current="clients"] .ok-covered { left: 0; }
+  /* Without its button it keeps no place for it: the names would go over the blue column. */
+  .ok-work:has(.ok-cl) .ok-topbar .ok-band:has(.ok-band-action) { min-width: 4.5rem; }
   /* The list starts where the bar does. */
   .ok-work .is-clients > .ok-list-area { --ok-gutter: var(--ok-topbar-pad); min-height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); background: var(--ok-surface); }
   /* How many clients there are goes with the name of the page, which the bar does not write. */
   .ok-work[data-ok-current="clients"] .ok-topbar .ok-band-count { display: none; }
 }
 [data-ok-mode="dark"] .ok-work:has(.ok-cl[data-known]) { --ok-topbar-me-ground: var(--ok-surface); }
+/* Between its two columns there is less room than in any other page: the names come closer, and of the search is left its sign. */
+@media (min-width: 60rem) and (max-width: 71.99rem) {
+  .ok-work:has(.ok-cl) .ok-topbar-main > .ok-topnav { margin-left: calc(var(--ok-topbar-pad) - 0.625rem); }
+  .ok-work:has(.ok-cl) :is(.ok-topnav > ul > li > a, .ok-topnav-more > summary) { padding-inline: 0.625rem; }
+  .ok-work:has(.ok-cl) :is(.ok-topnav > ul > li > a, .ok-topnav-more > summary)::after { inset-inline: 0.625rem; }
+  .ok-work:has(.ok-cl) .ok-topbar .ok-search-open > kbd { display: none; }
+}
+@media (min-width: 60rem) and (max-width: 65.99rem) {
+  .ok-work:has(.ok-cl) .ok-topbar .ok-search-box { flex: none; width: 2.875rem; min-width: 0; }
+  .ok-work:has(.ok-cl) .ok-topbar .ok-search-open { justify-content: center; padding: 0; }
+  .ok-work:has(.ok-cl) .ok-topbar .ok-search-open > span { display: none; }
+}
 
 /* ── Who they are: on the ground of the brand ───────────────────────────── */
 .ok-cl-who { position: sticky; top: var(--ok-topbar-h, 0px); display: flex; flex-direction: column; min-height: var(--full); max-height: var(--full); overflow: auto; scrollbar-width: none; padding: 1rem var(--pad) 1.75rem; background: var(--ok-hero); color: var(--ok-on-hero); }
@@ -262,6 +274,8 @@
   .ok-cl .ok-known-text { font-size: 1.1875rem; }
   .ok-cl :is(small, .ok-quiet, .ok-known-by) { font-size: 1.0625rem; }
 }
+/* With no room for its words beside the picture, they go under it: no word is broken, and the button stays in its column. */
+@container ok-cl (max-width: 32rem) { .ok-cl-lead { grid-template-columns: minmax(0, 1fr); gap: 1.375rem; } }
 /* A tablet: what is known goes under the work. */
 @media (min-width: 51.25rem) and (max-width: 63.99rem) {
   .ok-cl[data-known] { grid-template-columns: var(--c1) minmax(0, 1fr); }

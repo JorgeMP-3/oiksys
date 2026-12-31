@@ -6,7 +6,7 @@ import I from "./es-home.js";
 import PAGES from "./pages.js";
 import { worksOf } from "./application-work.js";
 import { clientPageOf, refsOf } from "./client-id.js";
-import { flat } from "./home-model.js";
+import { flat, notedBy } from "./home-model.js";
 import { shot, wall } from "./wall.js";
 import { vars } from "./set-vars.js";
 import { shortDay } from "./work-dates.js";
@@ -18,6 +18,8 @@ const AT_ONCE = 2, APPS = 10;
 // From this proportion a picture is cut at the right, as a page that goes on; any other one is seen whole.
 const WIDE = 1.2;
 /** What an application is for, in the first words of its own line. */
+/** A program of outside is said by its address, and not by words. */
+const isAddress = (line) => /^[^\s]+\.[^\s]+$/.test(line);
 const briefly = (about) => /^[^,.;:(]*/.exec(about ?? "")[0].trim();
 /** The logo of a client, or its first letter. Its name goes beside it, in words. */
 export const clientMark = ({ name, logo }) => html`<span class="ok-client-mark" title=${name} aria-hidden="true">${logo ? html`<img src=${logo.src} width=${logo.width} height=${logo.height} alt="" data-on=${logo.on} decoding="async" @error=${(event) => event.target.remove()}>` : [...name][0].toUpperCase()}</span>`;
@@ -58,7 +60,7 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
         <span class="ok-ruler-line" aria-hidden="true"></span><span class="ok-ruler-past" aria-hidden="true" ${vars({ "--at": `${ruler.past}%` })}></span>
         ${ruler.hours.map(({ hour, at }) => html`<span class="ok-ruler-hour" aria-hidden="true" ${vars({ "--at": `${at}%` })}>${hour}</span>`)}
         ${ruler.now === null ? nothing : html`<time class="ok-ruler-now" datetime=${now} ?data-says=${ruler.says} ${vars({ "--at": `${ruler.now}%` })}><span>${now}</span></time>`}
-        <ul>${ruler.events.map(({ row, at, left, lane }) => html`<li ${vars({ "--at": `${at}%`, "--left": `${left}%`, "--lane": lane })}><a href=${row.href} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view: "mine", open: row.key }); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }}>${row.client?.name ? clientMark({ ...row.client, logo: clients()?.find(({ id }) => id === row.client.id)?.logo }) : nothing}<b>${row.shows.hour}</b><span>${row.shows.name}</span></a></li>`)}</ul>
+        <ul>${ruler.events.map(({ row, at, left, lane }) => html`<li ${vars({ "--at": `${at}%`, "--left": `${left}%`, "--lane": lane })}><a href=${row.href} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view: "mine", open: row.key }); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }}>${row.client?.name ? clientMark({ ...row.client, logo: clients()?.find(({ id }) => id === row.client.id)?.logo }) : nothing}<b>${row.shows.hour}</b><span>${row.shows.name}</span>${notedBy(row, data.person)?.name ? html`<small>${I.noted(I.given(notedBy(row, data.person).name))}</small>` : nothing}</a></li>`)}</ul>
       </div></section>`;
   }
   function their(rows) {
@@ -80,7 +82,7 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
     const all = [...applications, ...tools];
     if (!all.length) return nothing;
     const lists = home.lists(), waits = (id) => flat(lists, "mine").filter((row) => row.source === "app:" + id).length;
-    return html`<section class="ok-programs" aria-labelledby="ok-programs"><h2 id="ok-programs">${I.applications}</h2><ul>${all.slice(0, APPS).map((one) => { const n = waits(one.id), line = n ? I.waiting(n) : one.out ? one.about : briefly(one.about); return html`<li><a href=${one.href} target=${one.out ? "_blank" : nothing} rel=${one.out ? "noopener" : nothing}><span class="ok-programs-sign">${icon(one.icon)}</span><span><b>${one.label}</b>${line ? html`<small>${line}</small>` : nothing}</span></a></li>`; })}
+    return html`<section class="ok-programs" aria-labelledby="ok-programs"><h2 id="ok-programs">${I.applications}</h2><ul>${all.slice(0, APPS).map((one) => { const n = waits(one.id), line = n ? I.waiting(n) : one.out ? one.about : briefly(one.about); return html`<li><a href=${one.href} target=${one.out ? "_blank" : nothing} rel=${one.out ? "noopener" : nothing}><span class="ok-programs-sign">${icon(one.icon)}</span><span><b>${one.label}</b>${line ? html`<small ?data-address=${isAddress(line)} title=${isAddress(line) ? line : nothing}>${line}</small>` : nothing}</span></a></li>`; })}
       <li><a href=${PAGES.all}><span class="ok-programs-sign is-all">${icon("apps")}</span><span><b>${I.all}</b><small>${I.allAbout}</small></span></a></li></ul></section>`;
   }
   return {

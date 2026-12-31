@@ -136,7 +136,9 @@ async function walk(browser, origin, role) {
       if (await dialog.count()) { await look(name); await shut(); continue; }
       await read(`${at} ${name}`);
       for (let k = 0, all = await items.count(); k < all; k++) {
-        if (!await items.count()) await own.click();
+        if (!await items.count()) { await own.click(); await items.first().waitFor(); }
+        // «Más tarde» takes away the task that leads, and the menu of the next one may offer less. What the first one says was read above.
+        if (k >= await items.count()) break;
         const item = items.nth(k), label = (await item.innerText()).trim();
         if (await item.evaluate((one) => one instanceof HTMLAnchorElement)) continue;
         await item.click();

@@ -73,10 +73,13 @@
   "companyUnknown": "No se sabe si el cambio se ha hecho. Míralo en Administración, en Empresa, antes de repetirlo.",
   "companyOlder": "La versión que está funcionando no sabe cambiar la empresa con el portal abierto. Ejecuta antes oiksys update.",
   "companyReturns": "Un cambio del nombre, el logo o la palabra se quedó a medias. Vuelven los de antes.",
+  "together": "En el mismo cierre se actualizan también: {names}.",
+  "togetherBack": "No se ha podido actualizar. Ha vuelto todo como estaba: el portal y sus aplicaciones, con sus datos.",
   "steps": {
     "build": "Preparando OikSys. La primera vez tarda varios minutos.",
     "accountsData": "Creando la base de datos de las cuentas. Puede tardar varios minutos y escribe poco mientras tanto.",
     "accounts": "Arrancando las cuentas.",
+    "applications": "Probando las aplicaciones, antes de abrir.",
     "pages": "Escribiendo las páginas del portal.",
     "owner": "Comprobando la cuenta del propietario.",
     "open": "Abriendo el portal y comprobando sus direcciones."

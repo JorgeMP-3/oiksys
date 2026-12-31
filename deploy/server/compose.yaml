@@ -157,6 +157,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${STATE}/caddy:/data
       - ../../public/_frame/v1/fonts:/fonts:ro
+      - ./waiting:/waiting:ro
       - ${STATE}/release/source.tar.gz:/source/oiksys-${REVISION}.tar.gz:ro
     networks:
       edge: {}
@@ -168,6 +169,8 @@ services:
       interval: 5s
       timeout: 4s
       retries: 12
+      # In an update it is there before the accounts are, to say so.
+      start_period: 720s
 
 networks:
   edge: {}

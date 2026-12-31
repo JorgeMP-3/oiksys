@@ -33,7 +33,7 @@ export function openRecord(db, { retention, now = Date.now }) {
   grow(db);
   const add = db.prepare("INSERT INTO changes (at, person, action, client, project, task, receiver, part) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"), end = db.prepare("UPDATE changes SET result = ?, ended = ? WHERE n = ?"), old = db.prepare("DELETE FROM changes WHERE at < ?"),
     last = db.prepare("SELECT action FROM changes WHERE person = ? AND project = ? AND task = ? AND result <> 'refused' ORDER BY n DESC LIMIT 1");
-  const ofPart = db.prepare("SELECT result FROM changes WHERE person = ? AND part = ? ORDER BY n DESC"), is = db.prepare("UPDATE changes SET result = 'done', ended = ? WHERE n = (SELECT max(n) FROM changes WHERE person = ? AND part = ? AND result <> 'refused')");
+  const going = db.prepare("SELECT 1 FROM changes WHERE person = ? AND part = ? AND result IN ('sent', 'unknown') AND at > ?"), ofPart = db.prepare("SELECT result FROM changes WHERE person = ? AND part = ? ORDER BY n DESC"), is = db.prepare("UPDATE changes SET result = 'done', ended = ? WHERE n = (SELECT max(n) FROM changes WHERE person = ? AND part = ? AND result <> 'refused')");
   const begin = db.prepare("INSERT INTO creations (person, id, at, client, project, source, digest, asked, kind, origin, list) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"), part = db.prepare("INSERT INTO parts (person, id, part, step) VALUES (?, ?, ?, ?)"),
     one = db.prepare("SELECT * FROM creations WHERE person = ? AND id = ?"), its = db.prepare("SELECT sent, task, step, people FROM parts WHERE person = ? AND id = ? ORDER BY part"), half = db.prepare("SELECT id FROM creations WHERE person = ? AND over IS NULL AND list IS NULL ORDER BY at"),
     leaves = db.prepare("UPDATE parts SET sent = ?, result = 'sent', people = ? WHERE person = ? AND id = ? AND part = ?"), came = db.prepare("UPDATE parts SET result = ?, sent = CASE WHEN ? = 'refused' THEN NULL ELSE sent END WHERE person = ? AND id = ? AND part = ?"),
@@ -65,6 +65,8 @@ export function openRecord(db, { retention, now = Date.now }) {
       const said = ofPart.all(person, part).map(({ result }) => result);
       return said.length ? [said.includes("done") ? "done" : said.some((one) => one !== "refused") ? "unknown" : "none"] : [];
     },
+    /** Whether the change of a part left after that moment, and nobody knows what became of it. */
+    waits: (person, part, after) => Boolean(going.get(person, part, after)),
     /** The task of a part is as it was asked, whatever was known of it before. */
     settled(person, part) { is.run(now(), person, part); },
     /** Whether the last thing this person did to a task from here was to hand it over, also when nobody knows if it was saved. */

@@ -17,7 +17,7 @@ import P from "./es-proposed.js";
 import K from "./es-context.js";
 import Q from "./es-requests.js";
 import { asking } from "./admins-model.js";
-import { addressOf, pageOf } from "./home-model.js";
+import { addressOf, notedBy, pageOf } from "./home-model.js";
 import PAGES from "./pages.js";
 import { problemText, TOGETHER } from "./work-actions.js";
 import { shortDay } from "./work-dates.js";
@@ -109,6 +109,8 @@ export function mountClients(place, { clients, context, proposed, card, people, 
   // ── The list ──────────────────────────────────────────────────────────────
   function clientRow(one, open, known) {
     const own = known?.of.get(one.id), shown = own?.kind === "ready" ? own.figures : null, [next, ...rest] = clients.workOf(one.id);
+    // An appointment waits for nobody, and it may be of another person: it is said as in Inicio.
+    const row = next && clients.rowsOf(one.id).find(({ key }) => key === next.key)?.row, visit = Boolean(row?.shows?.hour), by = row && notedBy(row, data.person)?.name;
     return html`<li class="ok-client" data-key=${one.id} ?data-open=${open}>
       <a class="ok-row-main" href=${clients.href(one.id)} aria-current=${open ? "true" : nothing} @click=${(event) => { if (plain(event)) { event.preventDefault(); clients.open(one.id); } }}>
         <b>${one.name}${refOf(one.id)}</b>
@@ -117,7 +119,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
           <span class="ok-client-n is-leads"><i>${t.cols.leads} </i>${count(shown.leads)}<em aria-hidden="true"> leads</em></span>
           <span class="ok-client-n is-cpl"><i>${t.cols.cpl} </i>${valueOf(amount(shown.cpl, shown.currency))}</span>
           <span class="ok-client-n is-change"><i>${t.cols.change} </i>${changeOf(shown.change.leads)}</span>`}
-        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${t.places[next.place]}: </i><span>${together(next.title)}</span>${next.due ? html`<small ?data-late=${next.late}>${shortDay(next.due, next.today)}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
+        ${!next ? nothing : html`<span class="ok-client-next is-work"><i>${visit ? t.places.visit : t.places[next.place]}: </i><span>${together(next.title)}</span>${next.due ? html`<small ?data-late=${next.late}>${shortDay(next.due, next.today)}${by ? t.noted(by.trim().split(/\s+/)[0]) : ""}</small>` : nothing}${rest.length ? html`<small>${t.andMore(rest.length)}</small>` : nothing}</span>`}
       </a>
     </li>`;
   }
@@ -213,7 +215,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     const link = location.origin + location.pathname + clients.link(one.id), copy = (what, did) => navigator.clipboard.writeText(what).then(() => clients.tell(did, one.name), () => clients.tell(did === "link" ? "notCopied" : "notCopiedReference", what));
     return [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }];
   }
-  const client = clientView({ clients, data, blocks, known, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, fits, acts, open, draw: () => draw() });
+  const client = clientView({ clients, data, blocks, known, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, asking: named, fits, acts, open, draw: () => draw() });
   /** What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. */
   function page(one) {
     ui.whole ||= !clients.workReading() && !blocks.some((block) => fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
@@ -275,7 +277,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     render(html`<div class="ok-split is-clients" ?data-side=${side}>
       ${list()}
       ${keyed(open, !side ? nothing : one ? page(one) : html`<article class="ok-panel">${empty(t.unknown, button({ label: t.list, click: () => clients.open(null) }))}</article>`)}
-      ${leaving ? doneLine({ done: { title: "" }, name: C.removed(leaving.name), undo: card.undo, dismiss: card.leave }) : sending() ?? proposing() ?? doneLine({ done, name: done && (done.past ?? t.did[done.action] ?? K.did[done.action] ?? C.did[done.action]), problem: done?.problem?.kind === "unseen" ? lacking(1) : undefined, undo: done?.undo && clients.undo, dismiss: clients.dismiss })}
+      ${leaving ? doneLine({ done: { title: "" }, name: C.removed(leaving.name), undo: card.undo, dismiss: card.flush }) : sending() ?? proposing() ?? doneLine({ done, name: done && (done.past ?? t.did[done.action] ?? K.did[done.action] ?? C.did[done.action]), problem: done?.problem?.kind === "unseen" ? lacking(1) : undefined, undo: done?.undo && clients.undo, dismiss: clients.dismiss })}
     </div>`, place);
     // What waits changes with each source that answers: nothing comes up under the finger.
     const waits = open ? clients.workOf(open).map(({ key }) => key).join(" ") : "";
