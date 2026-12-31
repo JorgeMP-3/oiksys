@@ -74,7 +74,8 @@ export default {
     title: "Qué correos se pueden conectar", text: "Marca los que usa tu equipo. Cada persona podrá elegir el suyo en su Buzón y conectarlo. Al marcar uno no se conecta ningún buzón.",
     // What each person will need, before it is ticked.
     needs: { ionos: "Cada persona pega una clave que crea en su Webmail de IONOS.", gmail: "Para cuentas de Gmail con contraseña de aplicación. Cada persona crea la suya en Google y la pega.",
-      google: "Para Google Workspace y cuentas que solo entran con la página de Google. Tú registras la empresa en Google una vez. Después, cada persona entra con su cuenta y da permiso." }, key: "Cada persona pega una clave de su correo.", connected: (n) => (n === 1 ? "1 buzón conectado" : `${n} buzones conectados`),
+      google: "Para Google Workspace y cuentas que solo entran con la página de Google. Tú registras la empresa en Google una vez. Después, cada persona entra con su cuenta y da permiso.",
+      microsoft: "Para empresas con Microsoft 365. Tú registras la empresa en Microsoft, una vez para leer y otra para enviar. Después, cada persona entra con su cuenta." }, key: "Cada persona pega una clave de su correo.", connected: (n) => (n === 1 ? "1 buzón conectado" : `${n} buzones conectados`),
     ends: (name, n) => (n === 1 ? `Hay 1 buzón conectado con ${name}. Se desconectará y OikSys borrará su clave y lo que su agente ha preparado.` : `Hay ${n} buzones conectados con ${name}. Se desconectarán y OikSys borrará sus claves y lo que sus agentes han preparado.`),
     cut: (name, n) => (n === 1 ? `Quitar ${name} y desconectarlo` : `Quitar ${name} y desconectar los ${n}`), on: (name) => `Ya se puede conectar el correo de ${name}.`, off: (name) => `${name} ya no se puede conectar.`,
   },
