@@ -806,7 +806,7 @@ sudo deploy/server/oiksys add-app deploy/canva --roles admin member \
   --sign-in https://www.canva.com https://api.canva.com
 ```
 
-1. In **Administración → Personas** give each tester, including the administrator, **Canva → Conectar una cuenta y leer comentarios con un agente**. Writing also needs **Comentar en esos diseños tras revisar cada texto** and **Agentes → Editar**.
+1. In **Administración → Personas**, open your own entry, then **Lo que no abres → Canva → Cambiar**. Turn on **Conectar una cuenta y leer comentarios con un agente**. Writing also needs **Comentar en esos diseños tras revisar cada texto** and **Tu agente → Cambiar → Proponerte cambios**. For another tester look under **Lo que no abre** and **Su agente → Cambiar → Proponerle cambios**.
 2. Open **Aplicaciones → Canva**. Copy its HTTPS return address, including any port and `/canva/_key/return`. In [Your apps](https://www.canva.com/developers/apps) choose **Create an app**. For a free test choose **Anyone on Canva** and leave it in draft. The audience cannot be changed later. Do not submit or release it. [Canva's instructions](https://www.canva.dev/docs/apps/quickstart/).
 3. **Outside Canva → Start integrating → Configuration → Integration methods**. Enable **Canva MCP** only. Save the return address under **Redirect URLs**. In **Configuration → Credentials** copy **Client ID**, press **Generate secret** and paste both into the portal. **Guardar**. The secret appears only once.
 4. **Conectar con Canva** as the maker first. Check the account and scope before agreeing. Expect design metadata and reading and writing comments. Stop if asked for more, payment or review. Each person must use their own account. OikSys cannot check which one it is.
