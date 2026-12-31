@@ -10,6 +10,7 @@ import { build } from "../test-support/build.mjs";
 import { frameChrome } from "../src/render-frame.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { fakePage, settled, signIn } from "../test-support/frame-page.mjs";
+import { FakeElement } from "../test-support/fake-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import WORK from "../public/_frame/v1/es-work.js";
 import HELP from "../public/_frame/v1/es-help.js";
@@ -538,10 +539,10 @@ test("the search box in a page: hidden without the signal, nothing asked until i
       ["false", "false", false, true, "", 0, ""]);
     // The mouse on the list does not take the focus; closing takes back what was being asked.
     page.key("/");
-    assert.equal(page.panel.fire("mousedown").prevented, true);
+    assert.equal(page.panel.fire("mousedown", { target: new FakeElement("a", page) }).prevented, true);
     // Inside the form for a missing answer a click must be free to focus its field.
-    const empty = document.createElement("div"), question = document.createElement("textarea");
-    empty.classList.add("ok-search-empty");
+    const empty = new FakeElement("div", page), question = new FakeElement("textarea", page);
+    empty.className = "ok-search-empty";
     empty.append(question);
     assert.equal(page.panel.fire("mousedown", { target: question }).prevented, false);
     page.type("moto");
