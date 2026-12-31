@@ -2,64 +2,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
-import { companyWithAppointments, firstDay } from "../test-support/company-with-appointments.mjs";
-import { connector } from "../test-support/connected-agents.mjs";
+import { agentOfAppointments, AGENTS, APP, hidden, LIST, MOVE, NAME, NEXT, REASON, TODAY } from "../test-support/appointments-agent.mjs";
+import { firstDay } from "../test-support/company-with-appointments.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
-const start = await companyWithAppointments({ after }, { own: { name: "Agencia Tejado" } });
-const { ANA, OWNER } = await import("../test-support/tools.mjs");
-const MOVE = "appointments.move@1", LIST = "/api/bff/v1/proposals", AGENTS = "/api/bff/v1/agents", APP = "/api/citas/v1/";
-const TODAY = "2030-01-08", NEXT = "2030-01-15", NAME = "Obrador Lumbre", REASON = "Fotos del obrador";
-const slot = { client: NAME, date: NEXT, time: "12:00" }, hidden = { status: 404, body: { error: { code: "not_found" } } };
-const grant = (action, clients, app = "appointments") => ({ kind: "persona", user_id: ANA, action, app, clients });
-
-async function open(t) {
-  const wire = connector(), company = await start({ wire, day: () => TODAY, now: () => new Date(2030, 0, 8, 8).getTime() });
-  t.after(company.close);
-  const { address, db, visits } = company;
-  const enter = async (who) => {
-    const signIn = await fetch(address + "/__entrar?quien=" + who, { redirect: "manual" });
-    const cookie = signIn.headers.getSetCookie().map(line => line.split(";")[0]).join("; ");
-    const { csrf_token } = await (await fetch(address + "/auth/session", { headers: { cookie } })).json();
-    return async (url, method = "GET", data, csrf = csrf_token) => {
-      const response = await fetch(address + url, { method, headers: { cookie, "content-type": "application/json", "x-csrf-token": csrf }, body: JSON.stringify(data) });
-      return { status: response.status, body: await response.json() };
-    };
-  };
-  const owner = await enter("dueno"), member = await enter("empleado"), { client, put } = await firstDay(owner);
-  const a = (await client(NAME)).id, b = (await client("Cocinas Brizal")).id, id = randomUUID();
-  await put([grant("leer", [a], "clientes"), grant("leer", [a]), grant("editar", [a]), grant("editar", "*", "mcp")]);
-  visits.make({ id, client: a, date: TODAY, time: "10:00", reason: REASON }, OWNER);
-  visits.make({ id: randomUUID(), client: b, date: TODAY, time: "10:00", reason: "Privada" }, OWNER);
-  const agent = await wire.connect(db, ANA, { program: "Codex" });
-  agent.areas.mcp = "write";
-  const { proposals } = (await member(AGENTS)).body.agents[0], choice = proposals.find(one => one.id === MOVE);
-  assert.equal(choice.allowed, false);
-  const consent = (method) => member(AGENTS + "/" + agent.id + "/proposals/" + choice.stamp, method);
-  const prepare = (more = {}) => wire.ask(agent, "proposals/v1/prepare", { operation: MOVE, input: { ...slot, ...more } });
-  assert.deepEqual(await prepare(), hidden);
-  assert.equal((await consent("PUT")).status, 200);
-  const lists = async (as = member) => (await as(LIST)).body.proposals;
-  const yes = (one, as = member, csrf) => as(LIST, "POST", { id: one.id, decision: "approve", seen: one.seen }, csrf);
-  const ready = async (more) => {
-    const result = await prepare(more);
-    assert.equal(result.status, 200, JSON.stringify(result.body));
-    return (await lists())[0];
-  };
-  const turn = async enabled => {
-    const path = "/api/admin/config", { version } = (await owner(path)).body;
-    assert.equal((await owner(path, "PUT", { version, values: { "agent_program.appointments": enabled } })).status, 200);
-  };
-  const ended = async () => {
-    for (const limit = Date.now() + 15_000; ; ) {
-      const [one] = await lists();
-      if (one.state === "ended" || one.parts[0].reason === "program_off") return one.parts[0];
-      if (Date.now() > limit) assert.fail(JSON.stringify(one));
-      await new Promise(resolve => setTimeout(resolve, 50));
-    }
-  };
-  return { company, wire, agent, visits, db, id, a, b, owner, member, put, consent, prepare, lists, yes, ready, ended, turn };
-}
+const slot = { client: NAME, date: NEXT, time: "12:00" }, { open, grant, ANA, OWNER } = await agentOfAppointments({ after }, MOVE, slot);
 
 test("Citas prepares only the current slot, the reason is for the person, and two devices move once", async t => {
   const { wire, agent, visits, db, id, a, owner, member, prepare, lists, yes, ended } = await open(t);
@@ -166,7 +113,7 @@ for (const [lost, reason, revoke] of [
 
 test("what only lacks «Permitir» is named as in Mi perfil, never what the person may not do, and a name allows nothing", async t => {
   const { wire, agent, a, member, put, consent, prepare, turn } = await open(t), READ = "appointments.next@1";
-  const HOME = "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", SEARCH = "Buscar en OikSys lo mismo que encuentro yo", SEE = "Ver la fecha y hora de la próxima cita de un cliente", CHANGE = "Preparar un cambio de día u hora de una cita";
+  const HOME = "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", SEARCH = "Buscar en OikSys lo mismo que encuentro yo", SEE = "Ver la fecha y hora de la próxima cita de un cliente", CHANGE = "Preparar un cambio de día u hora de una cita", MAKING = "Preparar una cita nueva con un cliente";
   const list = async () => (await wire.ask(agent, "app-reads/v1/list")).body, read = operation => wire.ask(agent, "app-reads/v1/read", { operation, client: NAME });
   /** What the agent hears, which has to be what its person sees with «Permitir». */
   const named = async () => {
@@ -175,8 +122,8 @@ test("what only lacks «Permitir» is named as in Mi perfil, never what the pers
     return heard;
   };
   assert.equal((await consent("DELETE")).status, 200);
-  assert.deepEqual(await list(), { operations: [], changes: [], not_allowed: [{ app: "Inicio", purpose: HOME }, { app: "Búsqueda", purpose: SEARCH }, { app: "Citas", purpose: SEE }, { app: "Citas", purpose: CHANGE }] });
-  assert.deepEqual(await named(), [HOME, SEARCH, SEE, CHANGE]);
+  assert.deepEqual(await list(), { operations: [], changes: [], not_allowed: [{ app: "Inicio", purpose: HOME }, { app: "Búsqueda", purpose: SEARCH }, { app: "Citas", purpose: SEE }, { app: "Citas", purpose: CHANGE }, { app: "Citas", purpose: MAKING }] });
+  assert.deepEqual(await named(), [HOME, SEARCH, SEE, CHANGE, MAKING]);
   assert.deepEqual([await prepare(), await read(READ), await read("nobody.has@1")], [hidden, hidden, hidden]);
   // A connection that only reads, a person who may only see, and one who may not even see.
   agent.areas.mcp = "read";
@@ -193,7 +140,7 @@ test("what only lacks «Permitir» is named as in Mi perfil, never what the pers
   assert.doesNotMatch(JSON.stringify(await list()), /Citas/);
   await turn(true);
   assert.equal((await consent("PUT")).status, 200);
-  assert.deepEqual([await named(), (await list()).changes.map(one => one.id)], [[HOME, SEARCH, SEE], [MOVE]]);
+  assert.deepEqual([await named(), (await list()).changes.map(one => one.id)], [[HOME, SEARCH, SEE, MAKING], [MOVE]]);
   assert.deepEqual(await read(READ), hidden);
   await turn(false);
   assert.deepEqual([await named(), (await list()).disabled], [[HOME, SEARCH], ["Citas"]]);

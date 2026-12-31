@@ -14,7 +14,9 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 // The gateway waits five seconds for an answer (`timeout_s`). The questions to the portal of one request share what there is
 // before that: on a busy machine one of them can take more than two, and what is not answered was not saved.
 const LIMIT = 4500;
-const NEXT = "appointments.next@1", MOVE = "appointments.move@1", SEARCH = "appointments.search@1", HOME = "appointments.home@1";
+const NEXT = "appointments.next@1", MOVE = "appointments.move@1", MAKE = "appointments.make@1", SEARCH = "appointments.search@1", HOME = "appointments.home@1";
+// What an agent prepares here and its person says yes to.
+const CHANGES = [MOVE, MAKE];
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
@@ -44,7 +46,7 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     if (now >= pass.exp) throw new Refused(401, "expired");
     const connected = app === "appointments" && UUID.test(pass.connection_id) && pass.herramienta === undefined && pass.intento === undefined;
     const agent = connected && pass.canal === "agent" && pass.approval === undefined && pass.approved_part === undefined;
-    const approved = connected && pass.canal === "approved" && pass.operation === MOVE && UUID.test(pass.approval) && UUID.test(pass.approved_part);
+    const approved = connected && pass.canal === "approved" && CHANGES.includes(pass.operation) && UUID.test(pass.approval) && UUID.test(pass.approved_part);
     if (pass.member_type !== "team") throw new Refused(403, "forbidden");
     // A check only reads the receipt of the signed part. Its person may no longer have the client or the agent.
     if (approved && req.method === "GET" && req.url === "/api/citas/v1/hecha?id=" + pass.approved_part)
@@ -52,7 +54,7 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     const next = agent && pass.operation === NEXT && req.method === "GET" && req.url === "/api/citas/v1/proxima";
     const search = agent && pass.operation === SEARCH && req.method === "GET" && req.url.split("?")[0] === "/api/citas/v1/buscar";
     const home = agent && pass.operation === HOME && req.method === "GET" && req.url === "/api/citas/v1/inicio";
-    const prepare = agent && pass.operation === MOVE && req.method === "POST" && req.url === "/api/citas/v1/propuesta";
+    const prepare = agent && CHANGES.includes(pass.operation) && req.method === "POST" && req.url === "/api/citas/v1/propuesta";
     const execute = approved && req.method === "POST" && req.url === "/api/citas/v1/aprobada";
     if (pass.canal !== undefined && !next && !search && !home && !prepare && !execute) throw new Refused(403, "forbidden");
     // Read the whole request before asking again about the consent, company switch and permissions.
@@ -61,7 +63,7 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     const identify = () => portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal);
     const [{ clientes }, edit, identity] = await Promise.all([clientsFor(pass.sub, "leer", signal),
       body && clientsFor(pass.sub, "editar", signal), execute ? null : identify()]);
-    // Only /me rechecks the whole approval. Nothing else may be in flight between that check and the move.
+    // Only /me rechecks the whole approval. Nothing else may be in flight between that check and the change.
     const me = execute ? await identify() : identity;
     if (me.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
     // The search of the portal and Inicio, for an agent (docs/contracts/oiksys-agent-search-v1.md, oiksys-agent-home-v1.md): only the clients for which the portal has let it ask.
@@ -74,10 +76,10 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       if (!Array.isArray(edit?.clientes) || !edit.clientes.includes(client.id)) throw new Refused(403, "forbidden");
       if (prepare) {
         if (body.input?.client !== client.id) throw new Refused(403, "forbidden");
-        return { prepare: body.input };
+        return { prepare: body.input, operation: pass.operation, reads: new Set(clientes) };
       }
       const approval = me.approval;
-      if (approval?.id !== pass.approval || approval.part !== pass.approved_part || approval.operation !== MOVE || approval.client !== client.id
+      if (approval?.id !== pass.approval || approval.part !== pass.approved_part || approval.operation !== pass.operation || approval.client !== client.id
         || !Array.isArray(approval.seal) || approval.seal.length !== 1 || !approval.seal[0]?.change
         || body.id !== approval.part || !isDeepStrictEqual(body.do, approval.seal[0].change)) throw new Refused(403, "forbidden");
       return { approval, person: pass.sub };
@@ -170,19 +172,19 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       const opens = url.pathname === "/citas/" && ["GET", "HEAD"].includes(req.method);
       const who = await whoAsks(req.headers["x-oiksys-identity"], signal, req).catch((error) => { if (opens && error.status === 403) return null; throw error; });
       if (!who) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/` }).end();
-      if (who.check) return json(200, { items: visits.moved(who.check, who.person) ? ["done"] : [] });
+      if (who.check) return json(200, { items: visits.receipt(who.check, who.person) ? ["done"] : [] });
       if (who.prepare) {
-        const seal = visits.prepareMove(who.prepare);
+        const made = who.operation === MAKE, seal = made ? visits.prepareMake(who.prepare, who.reads) : visits.prepareMove(who.prepare), { change } = seal;
         // Only the person sees the reason and any clash. Never copy another appointment's details.
-        const title = seal.busy ? t.overlap(seal.from.reason, seal.change.time) : seal.from.reason;
-        return json(200, { operation: MOVE, subject: t.reschedule(seal.from, seal.change), parts: [{
-          client: { id: who.prepare.client }, do: seal.change, text: null, without: [],
-          items: [{ title, who: [], due: null, labels: [], seal }],
+        const item = made ? { title: change.reason, ...(seal.busy && { notes: [t.clash(change.time)] }) } : { title: seal.busy ? t.overlap(seal.from.reason, change.time) : seal.from.reason };
+        return json(200, { operation: who.operation, subject: made ? t.on(change, visits.today()) : t.reschedule(seal.from, change), parts: [{
+          client: { id: who.prepare.client }, do: change, text: null, without: [],
+          items: [{ ...item, who: [], due: null, labels: [], seal }],
         }] });
       }
       if (who.approval) {
-        const { part, client, seal } = who.approval;
-        visits.approvedMove(part, who.person, client, seal[0]);
+        const { part, client, seal, operation } = who.approval;
+        visits[operation === MAKE ? "approvedMake" : "approvedMove"](part, who.person, client, seal[0]);
         return json(200, { done: true, items: ["done"] });
       }
       if (who.next) {

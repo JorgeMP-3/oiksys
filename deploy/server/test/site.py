@@ -2438,6 +2438,8 @@ class Installation(unittest.TestCase):
                     self.assertIn("appointments.move@1", read_text)
                     self.assertIn(self.way_out.TEXT["changeStays"], read_text)
                     self.assertIn("client, date, time, from_date, from_time", read_text)
+                    self.assertIn("appointments.make@1", read_text)
+                    self.assertIn("client, date, time, reason, both_at", read_text)
                     self.assertIn("debe indicar un cliente", read_text)
                     self.assertIn("una fila", read_text)
                     self.assertIn("Sin texto libre", read_text)
@@ -2595,6 +2597,17 @@ class Installation(unittest.TestCase):
         before, after = unwrapped(shown.getvalue()).split("Ahora:")
         self.assertIn("Como máximo, 40", before)
         self.assertIn("Como máximo, 12", after)
+
+    def test_making_an_appointment_leaves_the_consent_of_moving_one_as_it_was(self):
+        module, _ = self.going_out()
+        manifest = module.read(REPO / "deploy/appointments" / module.MANIFEST)
+        previous = {**manifest, "agent_operations": [op for op in manifest["agent_operations"] if op["id"] != "appointments.make"]}
+        before = {key: "a" * 32 for key in module.read_keys(previous)}
+        policies = {"read_instances": dict(before)}
+        self.assertEqual(list(module.prepare_reads(policies, manifest, previous)), ["appointments.make@1"])
+        made = policies["read_instances"].pop("appointments.make@1")
+        self.assertEqual(policies["read_instances"], before)
+        self.assertNotEqual(made, "a" * 32)
 
     def test_a_read_shows_changed_nullable_fields_and_possible_responses(self):
         module, args = self.going_out()
