@@ -30,13 +30,13 @@ const clients = createClients({ reads, blocks, send, address, manages, figures: 
 const context = createContext({ read, send, drafts, me: data.person?.id ?? "", tell: (...did) => { clients.tell(...did); clients.ended("context", "unconfirmed"); proposed.again(did[2]); },
   block: { get: (id) => clients.said(id, "context"), put: (id, answer) => clients.say(id, "context", answer), again: async (id) => clients.client()?.id === id && clients.retry("context"), gone: () => clients.fresh() } });
 // Its logo, its colour, what it is and who to talk to there. The list has the first two: it is read again with them.
-const card = createCard({ read, send, drafts, ready: () => { decisions.flush(); session().catch(() => {}); }, tell: (what, title, id) => { clients.tell(what, title, id); if (what === "card") clients.fresh(); },
+const card = createCard({ read, send, drafts, ready: session, first: () => decisions.flush(), tell: (what, title, id) => { clients.tell(what, title, id); if (what === "card") clients.fresh(); },
   block: { get: (id) => clients.said(id, "card"), put: (id, answer) => clients.say(id, "card", answer), gone: () => clients.fresh() } });
-addEventListener("pagehide", card.leave);
+sentOnLeaving(card, { out: leaving });
 const people = createPeople({ read });
 // What their agent proposes to be known of it. Without the block of what is known, nothing of this is asked for.
 const known = (id) => clients.client()?.id === id && clients.retry("context");
-const proposed = createProposed({ read, send, drafts, ready: () => session().catch(() => {}), stale: known, kept: (id, text) => { clients.tell("written", text.title, id); known(id); clients.ended("context", "unconfirmed"); } });
+const proposed = createProposed({ read, send, drafts, ready: session, stale: known, kept: (id, text) => { clients.tell("written", text.title, id); known(id); clients.ended("context", "unconfirmed"); } });
 sentOnLeaving(proposed.decisions, { out: leaving });
 let proposedDone = null;
 proposed.decisions.subscribe(() => { const last = proposed.decisions.last(); if (last?.kind === "done" && last.key !== proposedDone) { proposedDone = last.key; clients.ended("proposed"); } });
@@ -61,7 +61,7 @@ async function readAgain({ key, press }) {
 decisions.subscribe(() => {
   const last = decisions.last(), one = clients.client();
   if (last?.action === "answer") {
-    if (last.kind === "held") card.leave();
+    if (last.kind === "held") card.flush();
     if (last.kind === "done") { if (last.words) drafts.set(`layer:${last.key}:${last.answer}`, ""); clients.tell("answered", last.title, one?.id, last.past); readAgain(last); }
     if (last.kind === "refused") { clients.tell("answered", last.title, one?.id, problemText(last.problem)); if (!wayOut(last.problem)) readAgain(last); }
     return;
@@ -89,7 +89,8 @@ clients.subscribe(() => {
   if (!began && clients.state().list.kind === "ready") { began = true; if (one) context.back(one.id); }
   context.seen(one?.id);
   asking.seen(one?.id ?? null, one && clients.said(one.id, "context"));
-  if (one && has("context")) proposed.seen(one.id);
+  // What a yes needs is read with the page, and not when the buttons are already in front.
+  if (one && has("context")) { proposed.seen(one.id); proposed.decisions.can(); }
 });
 show();
 top.offer(manages);

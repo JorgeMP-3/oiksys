@@ -5718,6 +5718,7 @@
                             "type": "string"
                           },
                           "group": { "type": "string", "description": "agent_programs for company switches" },
+                          "actions": { "type": "string", "description": "Only for a program with an MCP of its own: where its actions are read and accepted (oiksys.outside-mcp.v1)" },
                           "value": {}
                         },
                         "required": [
@@ -12750,7 +12751,8 @@
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "oneOf": [
           { "type": "object", "additionalProperties": false, "required": ["id", "decision", "seen"],
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "approve" }, "seen": { "type": "string", "description": "The one of the list that was on the screen" },
-              "text": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Required only for mail.reply. The full final answer as the person left it" } } },
+              "text": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Required only for a personal change, as mail.reply. The full final words as the person left them" },
+              "everybody": { "const": true, "description": "The person has read that these words call everybody in that place. Without it, 409 calls_everybody" } } },
           { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["undo", "discard", "read"] } } }
         ] } } } },
@@ -19614,7 +19616,11 @@
                 "received_at": { "type": ["string", "null"], "format": "date-time", "description": "Arrival of the original in the mailbox. Null only on older proposals, which cannot be approved" },
                 "from": { "type": "string" }, "to": { "type": "string" }, "check": { "enum": ["passed", "failed", "unknown"] }, "ready": { "type": "boolean" }
               } },
-              "client": { "type": ["object", "null"], "description": "null for a personal reply, or when the person no longer has it, and then nothing else of it is said than how many things and what became of them", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+              "message": { "type": "object", "description": "Only for a program with an MCP of its own (oiksys.outside-mcp.v1), a personal part without a client. account and where were written in the program", "required": ["program", "account", "place", "where", "everybody"], "properties": {
+                "program": { "type": "string" }, "account": { "type": ["string", "null"] }, "place": { "type": "string", "description": "What a place is called there, as Canal" }, "where": { "type": "string" },
+                "everybody": { "type": "array", "items": { "type": "string" }, "description": "The words that call everybody in that place" }
+              } },
+              "client": { "type": ["object", "null"], "description": "null for a personal change, or when the person no longer has it, and then nothing else of it is said than how many things and what became of them", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
               "things": { "type": "integer", "minimum": 1 },
               "items": { "type": ["array", "null"], "items": { "type": "object", "required": ["title", "who", "due", "labels"], "properties": {
                 "title": { "type": "string" }, "who": { "type": "array", "items": { "type": "object", "required": ["name", "id", "photo"], "properties": {

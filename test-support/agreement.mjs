@@ -42,13 +42,14 @@ export function textsOf(value, place = "") {
 }
 
 // What each one that is read beside a feminine noun does name. A new one is written here only by whoever has looked at what it names.
+// One that is so short that it could name anything goes whole (`/^Verlo$/`).
 const KNOWN = {
   "an advertisement": ["que lo mires", "que los mires", "Pausados"],
   "the products": ["Todos los productos"],
   "the kinds of piece": ["Tipo: Todos", "kinds.all: Todos"],
   "the formats": ["Cada uno se comprobará en Plane"],
   "the days": ["Últimos"],
-  "the notices": ["Ver todos en Plane", "Ver todos en «Avisos»"],
+  "the notices": ["Elige uno para leerlo", "Ver todos en Plane", "Ver todos en «Avisos»"],
   "the mail and the messages": ["esperan a que alguien los clasifique"],
   "the month": ["para leerlo aquí"],
   "other groups of figures": ["en otra moneda o forma de contar"],
@@ -57,7 +58,7 @@ const KNOWN = {
   "the menu and its button": ["o desde Menú completo si no está en él", "menú y un", "o en el tuyo si lo has cambiado", "Púlsalo, al pie del menú", "lo que no pongas en él", "Siempre el primero", "ha ordenado su menú en Mi perfil sigue con el suyo"],
   "the notice of the space": ["el propietario puede ajustarlo en «Permisos y espacio»"],
   "a problem": ["Contar un problema y seguirlo", "Nadie más administra: queda apuntado aquí", "Cuando alguien cuente uno", "Todavía no has contado ninguno"],
-  "a text of what is known": ["Escríbelo sin copiar", "Alguien lo ha cambiado antes y no se ha podido leer", "cópialo antes de cerrar"],
+  "a text of what is known": ["Escríbelo sin copiar", "Nadie lo ha escrito aún", /^Escribirlo(: |$)/, "Alguien lo ha cambiado antes y no se ha podido leer", "cópialo antes de cerrar"],
   "an answer, or what was asked": ["did.answered: Contestado", "did.drafted: Enviado. Falta que alguien lo apruebe", "did.asked: Preguntado", "Esto ya lo contesta", "Míralo otra vez antes de aprobar", "y lo leerá quien ya puede leerlo", "Elige a quién se lo preguntas"],
   "OikSys": ["Instalarlo en un", "Ponerlo en claro o en oscuro", "los colores de tu empresa si los tiene"],
   "the assistants, their connectors and their plugins": ["Ver si ya está conectado", "Para probarlo, pregúntale", "conectores: cada uno se añade", "conectarlo a", "tres conectores. Cada uno", "Ninguno te pide una clave", "habilitar antes", "habilitado antes", "ve lo mismo que tú", "Añádelo una vez", "ya lo ofrece, elígelo", "Termina de añadirlo", "Para usarlo, escribe", "y elígelo", "Para cortarlo", "actívalo solo", "Añádelo a tu asistente", "sigue conectado", "Instala estos en tu ordenador", "y lo aceptara al conectarlo", "los que tienes conectados", "Conectarlo"],
@@ -65,6 +66,6 @@ const KNOWN = {
   "the account of Plane": ["Conectado"],
   "the data of a tool": ["Los datos llegan a tu ordenador: trátalos con cuidado", "que llegan a tu ordenador: trátalos con cuidado"],
   "the sign-in": ["tendrá que confirmarlo con su móvil"],
-  "nothing in particular": ["si te lo pide y pulsa", "Entendido", "lo más urgente primero", "lo más reciente primero", "lo más importante primero", "alguien lo haya resuelto", "Verlo en Inicio", "deberías verlo", "puedes verlo", "para consultarlo", "cómo borrarlo", "Lo que está garantizado", "Si lo borras", "Cuando lo haga", "Puedes tocarlo todo", "Primero salen", "publica mientras pueda hacerlo", "Los roles de", "No se ha guardado", "Alguien lo ha cambiado antes. Esto es lo que hay ahora", "alguien lo ha hecho antes", "El servidor no lo ha aceptado", "Si no está hecho, guárdalo", "Comprobado: no se ha guardado"],
+  "nothing in particular": [/^Verlo$/, "si te lo pide y pulsa", "Entendido", "lo más urgente primero", "lo más reciente primero", "lo más importante primero", "alguien lo haya resuelto", "Verlo en Inicio", "deberías verlo", "puedes verlo", "para consultarlo", "cómo borrarlo", "Lo que está garantizado", "Si lo borras", "Cuando lo haga", "Puedes tocarlo todo", "Primero salen", "publica mientras pueda hacerlo", "Los roles de", "No se ha guardado", "Alguien lo ha cambiado antes. Esto es lo que hay ahora", "alguien lo ha hecho antes", "El servidor no lo ha aceptado", "Si no está hecho, guárdalo", "Comprobado: no se ha guardado"],
 };
-export const known = (text) => Object.values(KNOWN).flat().some((part) => text.includes(part));
+export const known = (text) => Object.values(KNOWN).flat().some((part) => (typeof part === "string" ? text.includes(part) : part.test(text)));

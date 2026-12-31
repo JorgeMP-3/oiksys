@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Rehearse file generation and the standalone build without a Docker daemon or an SMTP relay."""
+from copy import deepcopy
 from contextlib import redirect_stderr, redirect_stdout
 from io import BytesIO, StringIO
 import hashlib
@@ -1529,6 +1530,71 @@ class Installation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no way out for mail"):
             module.require_support(self.state / "release", self.site)
 
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_program_with_an_mcp_is_only_its_card_and_has_one_container(self, *_):
+        module, args = self.application_host()
+        text = self.way_out.TEXT
+        args.directory = REPO / "test-support/agency/chat-card"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        outside, page, keys = "https://mcp.chat.example.test/mcp", "https://chat.example.test", "https://keys.example.test"
+        file = self.state / "release" / self.way_out.MCP
+        file.parent.mkdir(parents=True)
+        file.touch()
+        for args.outside, args.sign_in, reason in ((outside, None, "needsSignIn"), (None, [page], "needsAddress"), (outside, ["ftp://chat.example.test"], "onlyHttps")):
+            with self.subTest(reason), self.assertRaisesRegex(ValueError, re.escape(text[reason])):
+                module.prepare(self.state, "test", args)
+        # A whole address where only a name is accepted, a number, or three of them.
+        for args.outside, args.sign_in in ((outside, [page + "/oauth"]), ("https://10.0.0.1/mcp", [page]), (outside, [page, keys, "https://other.example.test"]), (outside + "?a=b", [page])):
+            with self.subTest(args.sign_in), redirect_stdout(StringIO()), redirect_stderr(StringIO()), self.assertRaises((ValueError, StopIteration)):
+                module.prepare(self.state, "test", args)
+        args.outside, args.sign_in = outside, [page, keys]
+        with redirect_stdout(StringIO()) as output:
+            module.prepare(self.state, "test", args)
+        said = " ".join(output.getvalue().replace("| ", "").split())
+        for line in (text["mcpGoes"].format(program="Canales", address=outside, sign_in=f"{page} y {keys}"), text["mcpKey"].format(program="Canales"), text["mcpSay"].format(program="Canales"),
+                     text["mcpWrites"].format(words="Escribir un mensaje en un canal", name="slack_send_message"), text["mcpReads"].format(words="Leer los mensajes de un canal", name="slack_read_channel")):
+            self.assertIn(" ".join(line.split()), said)
+        module.apply(self.state, MagicMock())
+        self.assertEqual(sorted(file.name for file in (self.state / "applications/canales").iterdir()), ["credential"])
+        module.configure(self.state, "test")
+        overlay = module.read(self.state / module.OVERLAY)
+        self.assertNotIn("way-out-canales", overlay["services"])
+        service = overlay["services"]["app-canales"]
+        self.assertIn(self.way_out.MCP, service["command"][-1])
+        self.assertEqual((service["environment"]["OIKSYS_OUTSIDE"], service["environment"]["OIKSYS_SIGN_IN"]), (outside, f"{page} {keys}"))
+        self.assertEqual(service["networks"], {"app-canales": {"aliases": ["way-out"]}, "out-canales": {}})
+        self.assertEqual(module.services(self.state, "canales"), ["gateway-canales", "app-canales"])
+        # The addresses are of the keys that are kept: they do not change.
+        manifest = module.read(args.directory / module.MANIFEST)
+        with self.assertRaisesRegex(ValueError, re.escape(text["sameAddress"])):
+            self.way_out.accept(manifest, None, False, self.state / "release", private_outside=False, current=module.policy(self.site)["canales"], sign_in=[page])
+        # In a private network, each name that is called has its line. The one that only a browser opens does not.
+        folder = self.state / "private-outside/canales"
+        folder.mkdir(parents=True)
+        (folder / "root.crt").write_bytes(b"x")
+        policy = {"outside": outside, "sign_in": [page, keys], "private_outside": True}
+        with patch.object(self.way_out, "certificate_digest", return_value="d"):
+            (folder / "host").write_text("mcp.chat.example.test 172.17.0.1\nkeys.example.test 172.17.0.1\n")
+            self.assertEqual(self.way_out.private_target(self.state, "canales", policy)[0], {"mcp.chat.example.test": "172.17.0.1", "keys.example.test": "172.17.0.1"})
+            for wrong in ("mcp.chat.example.test 172.17.0.1\n", "mcp.chat.example.test 172.17.0.1\nkeys.example.test 8.8.8.8\n", "mcp.chat.example.test 172.17.0.1\nkeys.example.test 172.17.0.1\nchat.example.test 172.17.0.1\n"):
+                (folder / "host").write_text(wrong)
+                with self.subTest(wrong), self.assertRaises(ValueError):
+                    self.way_out.private_target(self.state, "canales", policy)
+        # Another card of the same program is read whole again, and what the installer cannot compare is refused.
+        other = deepcopy(manifest)
+        other["version"] = "1.1.0"
+        other["servidor"]["mcp"]["actions"]["slack_read_thread"] = {"words": "Leer una conversación", "writes": False}
+        _, routes, changes = module.additions(manifest, other)
+        self.assertEqual(routes, [])
+        self.assertIn(text["mcpReads"].format(words="Leer una conversación", name="slack_read_thread"), changes.texts)
+        other["servidor"]["salud"] = "/api/canales/other"
+        with self.assertRaises(ValueError):
+            module.additions(manifest, other)
+        (self.state / "release" / self.way_out.MCP).unlink()
+        with self.assertRaisesRegex(ValueError, "no way out for canales"):
+            module.require_support(self.state / "release", self.site)
+
     def test_wrapped_package_rows_stay_marked_and_the_count_precedes_the_question(self):
         module, args = self.going_out()
         original = module.read(args.directory / module.MANIFEST)
@@ -1577,7 +1643,7 @@ class Installation(unittest.TestCase):
         outside = candidate["servidor"]["salida"]
         for n, step in enumerate(outside["clave"]["pasos"], 1):
             self.assertEqual(said.count(f"{n}. {step}"), 1)
-        self.assertIn(f"Pasos: 6  Lecturas: 1  Cambios de agentes: 1  Rutas: {len(outside['rutas'])}", said)
+        self.assertIn(f"Pasos: 6  Lecturas: 1  Cambios de agentes: 3  Rutas: {len(outside['rutas'])}", said)
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1906,6 +1972,47 @@ class Installation(unittest.TestCase):
         did = [call[0] for call in self.did]
         self.assertLess(max(i for i, call in enumerate(did) if call == "asked"), did.index("detach"))
         self.assertTrue(self.whole(module))
+
+    @patch("os.fchown")
+    @patch("os.chown")
+    def test_a_program_that_is_only_its_card_is_tried_whole_with_the_others(self, *_):
+        """It is the application and its way out in one container, so that one has the mark, also when nothing is asked for it."""
+        module, args = self.application_host()
+        state, release = self.state, self.state / "release"
+        file = release / self.way_out.MCP
+        file.parent.mkdir(parents=True)
+        file.touch()
+        args.directory = REPO / "test-support/agency/chat-card"
+        args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
+        args.outside, args.sign_in = "https://mcp.chat.example.test/mcp", ["https://chat.example.test"]
+        with redirect_stdout(StringIO()):
+            module.prepare(state, "test", args)
+        module.apply(state, MagicMock())
+        module.configure(state, "test")
+        shutil.rmtree(state / module.CHANGE)
+        self.assertEqual(module.changed(state, release), [])
+        shutil.copytree(args.directory, release / "deploy/canales")
+        manifest = module.read(args.directory / module.MANIFEST)
+        manifest["version"] = "9.0.0"
+        (release / "deploy/canales" / module.MANIFEST).write_text(json.dumps(manifest))
+        self.assertEqual(module.changed(state, release), ["canales"])
+        did, mark = [], state / self.way_out.KEEP / "canales/.trial"
+
+        def compose(*args, **options):
+            did.append((*args, mark.exists()))
+            return SimpleNamespace(stdout="t")
+
+        module.prepare_together(state, release, "test", ["canales"], compose)
+        module.take_together(state)
+        did.clear()
+        module.start_together(state, compose)
+        with patch.object(module, "probe_service") as probe:
+            module.check_together(state, "test", compose)
+        self.assertEqual([call.args[3].split("/", 3)[3] for call in probe.call_args_list], [manifest["servidor"]["salud"].strip("/"), "_account"])
+        self.assertEqual([call for call in did if call[0] in ("up", "rm")], [("up", "-d", "--no-deps", "app-canales", True), ("rm", "-sf", "app-canales", True)])
+        self.assertEqual(module.end_together(state), ["canales"])
+        self.assertFalse(mark.exists())
+        self.assertEqual(self.version("canales"), "9.0.0")
 
     def again_from_the_start(self):
         """The company of before, once for each step that is tried."""

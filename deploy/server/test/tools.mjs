@@ -178,7 +178,7 @@ export async function toolsWalk({ admin, employee, origin, step }) {
       for (const secret of secrets(key)) assert.ok(!status.includes(secret));
       await park();
     }
-    const order = (...args) => { const done = spawnSync(cli, args, { encoding: "utf8" }); assert.equal(done.status, 0, args.join(" ")); return done.stderr; };
+    const order = (...args) => { const done = spawnSync(cli, args, { encoding: "utf8" }); assert.equal(done.status, 0, args.join(" ") + ": " + done.stderr.slice(-300)); return done.stderr; };
     async function verify(label, expected) {
       at(label);
       assert.equal(revision(), expected);
@@ -241,12 +241,14 @@ export async function toolsWalk({ admin, employee, origin, step }) {
     await park();
     order("tools-off", "--keep-pages");
     await off("Off, with the pages open", true);
-    // Killed as soon as the mark is written, with whatever it was doing half done.
+    // Killed as soon as the mark is written, with whatever it was running, as a power cut would leave it.
     at("Close the pages with an order that is cut, and finish it with start");
     const cut = spawn(cli, ["tools-off", "--close-pages"], { stdio: "ignore", detached: true });
     while (!existsSync(state + "/maintenance")) await wait(20);
     for (const pid of run("pgrep", "-f", "tools-off --close-pages").split("\n")) try { process.kill(Number(pid), "SIGKILL"); } catch { /* it ended */ }
+    spawnSync("pkill", ["-9", "-f", "docker.compose"]);
     await once(cut, "exit");
+    await wait(500);
     assert.ok(existsSync(state + "/maintenance"));
     order("start");
     await off("Off after the cut, with the pages closed", false);

@@ -982,7 +982,7 @@ def switch(rollback, with_applications=False):
         except (Exception, KeyboardInterrupt):
             print("Release failed. Returning to the previous version.", file=sys.stderr)
             try:
-                compose("down")
+                close()
             except subprocess.CalledProcessError:
                 # The candidate's own manifest may be invalid. The previous manifest
                 # still has to reclaim the project and start the known-good release.
@@ -1051,7 +1051,7 @@ def repair():
         with tempfile.TemporaryDirectory(dir=STATE.parent) as folder:
             if RELEASE.exists():
                 try:
-                    compose("down")
+                    close()
                 except subprocess.CalledProcessError:
                     print("The interrupted release could not stop with its own manifest.", file=sys.stderr)
                 applications.give_together_back(STATE)
@@ -1180,6 +1180,8 @@ def main():
         action.add_argument("directory", type=Path)
         action.add_argument("--digest", help="SHA-256 recorded by the reviewer. Not for an application of the release")
         action.add_argument("--outside", help="the address of the program it goes out to, if it declares one")
+        action.add_argument("--sign-in", nargs="+", metavar="ADDRESS",
+                            help="for a program with an MCP: where people sign in and, if it is another name, where the keys are asked for")
         action.add_argument("--private-outside", action="store_true",
                             help="with the first --outside, use private-outside/<application>/ for HTTPS with personal keys")
     add.add_argument("--roles", required=True, nargs="+", help="eligible team roles, no grants")

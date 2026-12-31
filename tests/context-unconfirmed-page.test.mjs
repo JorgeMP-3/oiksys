@@ -44,7 +44,9 @@ describe("webkit, phone", { skip: launch ? false : "the engine is not installed"
       await home();
       assert.equal(await read(waits), "Te esperan siete cosas");
       assert.equal(await rows.count(), 5);
-      assert.match(await read(rows.first()), /Cómo se piden las vacaciones Lo escribió Lucía Roble.* · La oficina$/);
+      // After it, the mark of its client: a letter that is only seen (`aria-hidden`).
+      assert.match(await read(rows.first()), /Cómo se piden las vacaciones Lo escribió Lucía Roble.* · La oficina L$/);
+      assert.equal(await rows.first().locator(".ok-client-mark").getAttribute("aria-hidden"), "true");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
       // Read, and confirmed there. The next one comes in its place.
@@ -86,6 +88,7 @@ describe("webkit, phone", { skip: launch ? false : "the engine is not installed"
       assert.equal(await rows.count(), 4);
       const [first] = (await ok(api("/api/bff/v1/context-unconfirmed"))).unconfirmed;
       await ok(asOwner(`/api/bff/v1/clients/${first.client.id}/context/${first.id}/confirm`, "POST", { version: first.version }));
+      await calm();
       await rows.first().locator(".ok-row-main").click();
       await page.getByText("Esto ya no está pendiente").waitFor();
       assert.equal(await rows.count(), 3);
