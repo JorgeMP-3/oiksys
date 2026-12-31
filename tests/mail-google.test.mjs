@@ -255,5 +255,7 @@ test("it goes only to the places of Google, and never follows it elsewhere", asy
   assert.deepEqual(seen, [["https://oauth2.googleapis.com/token", "manual", "POST"], ["https://oauth2.googleapis.com/revoke", "manual", "POST"]]);
   assert.deepEqual([real.servers, real.tie, real.key, real.limit, real.accepted], [["accounts.google.com", "oauth2.googleapis.com", "gmailmcp.googleapis.com"], "https://oauth2.googleapis.com https://gmailmcp.googleapis.com", "renewable", "provider", false]);
   assert.ok(Object.values(PLACES).every((one) => one.startsWith("https://")));
+  // The secret in the place of the identifier would be shown.
+  assert.deepEqual([REGISTRATION.client, REGISTRATION.secret, "", "x.apps.googleusercontent.com.evil.example", " " + REGISTRATION.client].map(real.page.registers), [true, false, false, false, false]);
   assert.equal(new URL(real.page.go({ registration, back: BACK, state: "s", nonce: "n", challenge: "c", account: "marta@tejado.test", what: "send" })).searchParams.has("client_secret"), false);
 });

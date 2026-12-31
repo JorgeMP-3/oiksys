@@ -39,7 +39,7 @@ function atOf({ internalDate, date }) {
  */
 export function google({ id = "google", name = "Google", sends, accepted = false, places = PLACES, fetchImpl, now = Date.now, look = {} }) {
   const { pages, page: most, whole: long, together, bytes } = { ...LOOK, ...look }, call = doorOf({ address: places.door, fetchImpl });
-  const page = pageOf({ ...places, issuers: ["https://accounts.google.com", "accounts.google.com"], does: { read: SCOPE + "gmail.readonly", send: SCOPE + "gmail.send" }, fetchImpl, now,
+  const page = pageOf({ ...places, issuers: ["https://accounts.google.com", "accounts.google.com"], does: { read: SCOPE + "gmail.readonly", send: SCOPE + "gmail.send" }, client: /^[\w-]{1,200}\.apps\.googleusercontent\.com$/, fetchImpl, now,
     // So that the key lasts, and it comes also the second time.
     more: { access_type: "offline", prompt: "consent" } });
   /** Everything has to fit in one question of an agent, so it is not asked for one after another. */

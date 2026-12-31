@@ -43,10 +43,10 @@ const REFUSED = { invalid_grant: "reconnect", ...Object.fromEntries(["invalid_cl
   ...Object.fromEntries(["access_denied", "admin_policy_enforced", "org_internal", "invalid_scope"].map((one) => [one, "not_allowed"])) };
 
 /**
- * @param {{ authorize: string, token: string, revoke?: string, issuers: string[], does: { read: string, send: string }, more?: Record<string, string>, fetchImpl?: Function, now?: () => number }} o
- *   the addresses of the provider; `issuers`, how it calls itself in an identity token; `does`, the permission for each thing that is done; `more`, what else goes in the address of its page
+ * @param {{ authorize: string, token: string, revoke?: string, issuers: string[], does: { read: string, send: string }, client: RegExp, more?: Record<string, string>, fetchImpl?: Function, now?: () => number }} o
+ *   the addresses of the provider; `issuers`, how it calls itself in an identity token; `does`, the permission for each thing that is done; `client`, how an identifier of a registration is written there; `more`, what else goes in the address of its page
  */
-export function pageOf({ authorize, token, revoke, issuers, does, more = {}, fetchImpl = fetch, now = Date.now }) {
+export function pageOf({ authorize, token, revoke, issuers, does, client: shape, more = {}, fetchImpl = fetch, now = Date.now }) {
   /** Sends a form with the identifier and the secret of the company. What is refused is one of the list, and nothing of what they say goes further. */
   async function ask(address, form, signal) {
     let response, said;
@@ -74,6 +74,8 @@ export function pageOf({ authorize, token, revoke, issuers, does, more = {}, fet
     } catch { return null; }
   }
   return {
+    /** Whether this is an identifier, and not the secret in the place of it: an identifier is shown. */
+    registers: (client) => shape.test(client),
     /** The address that their browser opens. It asks for one thing: what was allowed before is not added (`include_granted_scopes`). */
     go: ({ registration, back, state, nonce, challenge, account, what }) => authorize + "?" + new URLSearchParams({ response_type: "code", client_id: registration.client, redirect_uri: back, scope: `openid email ${does[what]}`,
       state, nonce, code_challenge: challenge, code_challenge_method: "S256", login_hint: account, include_granted_scopes: "false", ...more }),
