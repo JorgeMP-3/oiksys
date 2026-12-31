@@ -64,6 +64,7 @@ export default {
   what: {
     "anuncios.totales": "el gasto y los leads de los anuncios", "crm.resultados": "los leads, las citas y las ventas del CRM", "plane.encargos": "los encargos de cada cliente", "plane.encargo": "un encargo",
     "bff.clientes": "la lista de clientes", "bff.my-clients": "los clientes de cada persona", "bff.my-tools": "sus herramientas", "bff.my-permissions": "sus permisos", "bff.my-pieces": "sus piezas",
+    "bff.my-name": "el nombre de quien la abre", "bff.my-team": "los nombres de sus compañeros",
   },
   open: "Abrir",
   // One that was taken away, and taking it.

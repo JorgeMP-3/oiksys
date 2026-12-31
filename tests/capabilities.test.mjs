@@ -311,7 +311,16 @@ test('the snapshot offers the self-reads to any team person with no permission, 
   const store = { snapshot: fn => fn({}), checkCatalogue: async () => {},
     clients: async () => ({ todos: false, clientes: [] }), check: async () => ({ permitido: false }) };
   const listed = (await availableCapabilities(snapshot, store, USER)).capacidades;
-  assert.deepEqual(listed.map(c => c.id).sort(), Object.keys(own).sort());
+  // The two of names are added by the portal. In the file of an installation, a version of before would refuse all of it.
+  const names = ['bff.my-name', 'bff.my-team'], file = JSON.parse(await readFile(new URL('../deploy/example/capabilities.json', import.meta.url), 'utf8'));
+  assert.deepEqual(listed.map(c => c.id).sort(), [...Object.keys(own), ...names].sort());
+  assert.equal(JSON.stringify(file).includes('"datos_personales":true'), false);
+  const spec = JSON.parse(await readFile(new URL('../openapi/bff.v1.json', import.meta.url), 'utf8'));
+  for (const name of names) {
+    const { get } = snapshot.catalogo.paths['/api/' + name.replace('.', '/v1/')], declared = spec.paths['/api/' + name.replace('.', '/v1/')].get;
+    assert.deepEqual([get.summary, get['x-oiksys-capacidad']], [declared.summary, declared['x-oiksys-capacidad']]);
+    assert.ok(readBoxCatalogue(snapshot).has(name + '@1'));
+  }
   assert.ok(listed.every(c => c.alcance.todos === true && c.alcance.clientes.length === 0));
   const config = boxConfig({ nombre: 'ejemplo', version: '1', capacidades: Object.keys(own).map(id => ({ id, version: '1' })) }, readBoxCatalogue(snapshot));
   for (const [id, path] of Object.entries(own))

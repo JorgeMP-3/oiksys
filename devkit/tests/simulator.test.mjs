@@ -255,6 +255,15 @@ test("bff.my-tools: the tools the caller can use, with no person data", async ()
   assert.equal((await get(`${route}?x=1`)).status, 400);
 });
 
+test("bff.my-name and bff.my-team: who is looking, and only those with whom they share a client", async () => {
+  const people = async (alias) => (await get("/api/bff/v1/my-team", alias)).body.people.map((one) => one.name.split(" ")[0]);
+  assert.deepEqual([await people("ana"), await people("bruno"), await people("carla"), await people("ines")], [["Ana", "Bruno", "Inés"], ["Ana", "Bruno"], ["Carla"], ["Ana", "Inés"]]);
+  const { body } = await get("/api/bff/v1/my-name", "bruno"), team = (await get("/api/bff/v1/my-team", "ana")).body.people;
+  assert.deepEqual(body, { schema_version: "oiksys.bff-my-name.v1", id: team[1].id, name: team[1].name });
+  for (const route of ["/api/bff/v1/my-name", "/api/bff/v1/my-team"])
+    assert.deepEqual([(await get(route, "nobody")).status, (await get(route, "invitado")).status, (await get(route, "ana", "identidad")).status, (await get(`${route}?x=1`)).status], [401, 403, 503, 400]);
+});
+
 test("bff.my-pieces: simulated Plane connection and pieces belong to each person before catalogue repin", async t => {
   const directory = mkdtempSync(path.join(tmpdir(), "pieces-catalogue-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));

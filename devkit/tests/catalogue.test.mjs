@@ -28,7 +28,7 @@ test("the catalogue follows oiksys-capacidades.v1", () => {
   for (const c of catalogue.capabilities) {
     assert.match(c.ruta, /^\/api\//);
     assert.doesNotMatch(c.ruta, /internal|8081/);
-    assert.equal(c.datos_personales, false);
+    assert.equal(c.datos_personales, ["bff.my-name", "bff.my-team"].includes(c.id), c.id);
   }
 });
 
@@ -79,9 +79,9 @@ test("`devkit catalogo` has a line in Spanish for each capability", () => {
 
 test("self-reads (acceso: propio) carry no permission; persona still needs one", () => {
   const selfReads = catalogue.capabilities.filter((c) => c.acceso === "propio").map((c) => c.id).sort();
-  assert.deepEqual(selfReads, ["bff.my-clients", "bff.my-permissions", "bff.my-pieces", "bff.my-tools"]);
+  assert.deepEqual(selfReads, ["bff.my-clients", "bff.my-name", "bff.my-permissions", "bff.my-pieces", "bff.my-team", "bff.my-tools"]);
   const withChange = (id, change) => ({ ...catalogue, capabilities: catalogue.capabilities.map((c) => (c.id === id ? { ...c, ...change } : c)) });
-  for (const change of [{ permisos: ["anuncios:leer"] }, { por_cliente: true }, { datos_personales: true }])
+  for (const change of [{ permisos: ["anuncios:leer"] }, { por_cliente: true }, { datos_personales: "yes" }, { datos_personales: true }])
     assert.equal(validateCatalogue(withChange("bff.my-tools", change)).length, 1, JSON.stringify(change));
   assert.match(validateCatalogue(withChange("bff.my-tools", { acceso: "persona" }))[0], /app:action/);
   assert.match(validateCatalogue(withChange("bff.clientes", { permisos: [] }))[0], /app:action/);

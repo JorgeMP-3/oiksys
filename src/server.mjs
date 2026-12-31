@@ -50,6 +50,7 @@ import { ViewsStore, forgetPerson } from "./views.mjs";
 import { PermissionsStore, authenticatedService, createPermissionsService } from "./permissions.mjs";
 import { availableCapabilities, packagedCatalogue, readCatalogue } from "./capabilities.mjs";
 import { myPermissions } from "./my-permissions.mjs";
+import { myName, myTeam } from "./my-team.mjs";
 import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
@@ -1582,6 +1583,22 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (!ids) throw new OAuthError(400, "invalid_request");
           let result;
           try { result = await peopleOf(db, membership, ids); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
+        if (path === "/api/bff/v1/my-name") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, myName(identity));
+        }
+        if (path === "/api/bff/v1/my-team") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          let result;
+          try { result = await myTeam(permissions, membership, roles, identity); } catch { throw new OAuthError(503, "unavailable"); }
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }

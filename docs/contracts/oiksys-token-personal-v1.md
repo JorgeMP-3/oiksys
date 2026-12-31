@@ -56,7 +56,7 @@ errors of the server are `{"error": {"code": "…"}}`:
 | 400 `invalid_request`, `caja_parametros_invalidos` | A repeated parameter, or one that is not valid |
 | 401 `authentication_required` | No token, or one that is unknown, expired, revoked or of a person who left |
 | 403 `forbidden` | Not a capability of the team's part in that version, outside the token's list, or of an application the person may not use |
-| 404 `not_found` | A capability of the portal that is off |
+| 404 `not_found` | A capability of the portal that is off, or one of the two that [give names of people](oiksys-bff-my-team-v1.md), which do not go out of the portal |
 | 405 `method_not_allowed` | Not a `GET` |
 | 429 `rate_limited` | More than 60 in a minute |
 | 502 `respuesta_invalida` | The owner answered a redirect, something that is not JSON or too much |
