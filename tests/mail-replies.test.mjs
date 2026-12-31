@@ -1,7 +1,7 @@
 // One letter chosen by the person. A stranger never supplies the recipient or the text to the proposal.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { companyWithMail } from "../test-support/company-with-mail.mjs";
+import { companyWithMail, READ } from "../test-support/company-with-mail.mjs";
 import { ANSWER, LIST, mailAgency, REPLY, twoQuotes } from "../test-support/mail-agency.mjs";
 
 const start = await companyWithMail({ after });
@@ -95,6 +95,11 @@ test("one approval sends the corrected message to the author alone, in the same 
   assert.equal(keep.claim(id, member.id, "again"), false);
   assert.equal((await member.api(LIST, "POST", { id: one.id, decision: "read" })).status, 200);
   assert.deepEqual((await db.query("SELECT body, shown, seals FROM oiksys_proposal_parts WHERE id=$1", [id]))[0], { body: null, shown: null, seals: null });
+  // In the record, its person has the reply and that the mail was read. Whoever administers has neither.
+  const { personal } = (await member.api("/api/bff/v1/agent-reads")).body, record = await owner.api("/api/admin/agent-reads"), { total, asked, changes, agents } = record.body;
+  assert.deepEqual([personal.asked.lines.map(one => [one.app.name, one.read]), personal.changes.lines.map(one => [one.app.name, one.change, one.state])], [[["Buzón", READ]], [["Buzón", REPLY, "done"]]]);
+  assert.deepEqual([record.status, total, asked.total, changes.total, agents], [200, 0, 0, 0, []]);
+  assert.doesNotMatch(record.text, /personal|mail|Buz/);
 });
 
 test("an emoji made of several is sent whole, and a tab as a space", async t => {
