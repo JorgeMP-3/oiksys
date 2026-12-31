@@ -13,7 +13,7 @@ import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
 import { longDay, longMoment, namedDay, shortMoment } from "./work-dates.js";
-import { button, doneLine, empty, facts, focusRow, goingOn, heights, icon, inField, isStacked, linkButton, loading, menu, onNarrow, plain, problemLine, settling, unmoved } from "./work-controls.js";
+import { button, doneLine, empty, facts, focusRow, goingOn, heights, icon, inField, inHand, isStacked, linkButton, loading, menu, onNarrow, plain, problemLine, settling, unmoved } from "./work-controls.js";
 import { momentsOf } from "./later.js";
 import { agentFace, face } from "./faces.js";
 import { shot } from "./wall.js";
@@ -347,12 +347,15 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     // Somebody's first days, while nothing waits for them.
     const begins = view === "mine" && !row && state.together && first.on(), known = begins && doubt();
     document.body.toggleAttribute("data-ok-night", night);
+    // What is said over a box, as whose its words are or that they could not be kept, does not push it from under whoever writes in it.
+    const hold = !opened && inField(document.activeElement) ? inHand(place, ".ok-panel") : null;
     render(html`<div class="ok-home" ?data-open=${Boolean(open)} ?data-night=${night} ?data-first=${begins}>
       <div class="ok-home-lead" @click=${stays}>${keyed(row ? row.key : begins ? "first" : view, row ? lead(row) : begins ? first.lead() : calmLead(view, state))}</div>
       ${begins ? first.column({ notes: ownNotes(true), trouble: trouble(), sure: !known.reading && !known.unsure, say: (one) => ({ sign: iconOf(one), name: together(nameOf(one)), line: lineOf(one) }) }) : list(view, front)}
       <div class="ok-home-under">${around.draw(begins ? first : null)}</div>
       ${/* What became of what they had in front is said in the same place, always in sight: the list may be scrolled far from its top. */ doneLine(last())}
     </div>`, place);
+    hold?.();
     // What is missing is said over the rows, and it comes and goes by itself.
     const rows = listed(lists, view).length, lacking = home.lacks().again.join(" ");
     // Another view is another list: nothing comes up under the finger there.
