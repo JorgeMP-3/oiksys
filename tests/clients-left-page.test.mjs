@@ -1,0 +1,63 @@
+// The clients that only somebody who leaves could see: they are given to others from the same page. The access is taken away first and never
+// waits for that, and what was not given then is given afterwards, with its way back.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { companyWithApplications, firstWeek, HUGO } from "../test-support/company-with-applications.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+import sample from "../test-support/agency/day.json" with { type: "json" };
+
+const start = await companyWithApplications({ after }), CAFE = "Café de la Plazuela", BOOKS = "Librería Papel de Río";
+
+for (const { name, context, launch } of browsers()) test(`${name}: the clients that somebody who leaves was the only one to see`, { timeout: 180_000, skip: launch ? false : "this engine is not installed" }, async (t) => {
+  const browser = await launch(), company = await start();
+  t.after(() => browser.close()); t.after(company.close);
+  await firstWeek(company);
+  await openOn(t, { browser, context, origin: company.address, path: "/equipo/", ready: ".adp-row" }, async ({ page, api, writes, origin }) => {
+    const read = async () => (await api("/api/admin/permisos")).body, listOf = async (id) => (await read()).exceptions[id]?.clientes?.leer ?? null;
+    const clients = (await api("/api/admin/client-registry")).body.clients, id = (label) => clients.find((one) => one.name === label).id;
+    const people = (await company.db.query("SELECT user_id AS id, name FROM identities")), who = (label) => people.find((one) => one.name === label).id, NORA = who(sample.people.nora), BEA = who(sample.people.bea);
+    const ME = (await api("/auth/session")).body.user.id;
+    // Nobody of the team sees any client, except Hugo, one, and Bea, another. Whoever looks administers and sees all of them.
+    const now = await read(), own = (user_id, list) => ({ kind: "persona", user_id, app: "clientes", action: "leer", clients: list }), others = Object.keys(now.exceptions).filter((one) => now.exceptions[one].clientes && ![ME, HUGO, BEA, NORA].includes(one));
+    const wrote = await api("/api/admin/permisos", "PUT", { version: now.version, changes: [{ kind: "rol", role: "member", app: "clientes", action: "leer", clients: [] }, own(HUGO, [id(CAFE)]), own(BEA, [id(BOOKS)]), own(NORA, []), ...others.map((one) => own(one, []))] });
+    assert.equal(wrote.status, 200, JSON.stringify(wrote.body));
+    const alone = page.locator(".adp-alone"), face = (label) => alone.getByRole("button", { name: label.split(" ")[0], exact: true }), done = page.locator(".ok-done"), given = () => writes.filter((one) => one === "/api/admin/permisos").length;
+    const leaving = async (person) => { await page.goto(`${origin}/equipo/?abre=${person}`); await page.getByRole("button", { name: "Se va de la empresa" }).click(); await page.locator(".adp-leaves").waitFor(); };
+
+    // Nobody chosen: the access is taken away all the same, and it goes on being said.
+    await leaving(HUGO);
+    await alone.getByRole("heading", { name: CAFE + " se queda sin nadie" }).waitFor();
+    await alone.getByText("Solo lo veis Hugo y tú, que administras. ¿A quién se lo das?").waitFor();
+    let before = given();
+    await page.getByRole("button", { name: "Quitarle el acceso" }).click();
+    await page.locator(".adp-shut").waitFor({ state: "attached" });
+    await alone.getByText("Solo lo ves tú, que administras. ¿A quién se lo das?").waitFor();
+    assert.equal(given(), before);
+    // What the title asks for stays first: the clients are beside it, with what has been closed.
+    assert.equal(await page.locator(".adp-open .adp-alone").count(), 0);
+    await face(sample.people.nora).dblclick();
+    await done.getByText(`Nora ya ve ${CAFE}`).waitFor();
+    await alone.waitFor({ state: "detached" });
+    assert.equal(given(), before + 1);
+    assert.deepEqual(await listOf(NORA), [id(CAFE)]);
+    await done.getByText("Deshacer").click();
+    await alone.getByRole("heading", { name: CAFE + " se queda sin nadie" }).waitFor();
+    assert.deepEqual(await listOf(NORA) ?? [], []);
+
+    // Chosen before: pressing a face only marks it, and one press does the two things and says both.
+    await leaving(BEA);
+    before = given();
+    await face(sample.people.nora).click();
+    await alone.locator('[aria-pressed="true"]').getByText("Nora").waitFor();
+    assert.equal(given(), before);
+    assert.deepEqual(await listOf(NORA) ?? [], []);
+    await page.getByRole("button", { name: "Quitarle el acceso" }).dblclick();
+    await done.getByText("Bea ya no entra en OikSys").waitFor();
+    await done.getByText(`${BOOKS} lo ve Nora`).waitFor();
+    await page.locator(".adp-shut").waitFor({ state: "attached" });
+    assert.equal(await alone.count(), 0);
+    assert.equal(given(), before + 1);
+    assert.deepEqual(await listOf(NORA), [id(BOOKS)]);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing goes over the side");
+  });
+});

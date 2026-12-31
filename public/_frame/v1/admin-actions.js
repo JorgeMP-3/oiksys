@@ -1,7 +1,7 @@
 // OikSys frame v1 · everything Administración can change: where each thing is asked for, what is sent, how it is taken
 // back and why it was not done. One list for the panel, the menus and the questions. No DOM and no text
 // (tests/admin-state.test.mjs). A request is sent once: when nobody knows whether it was saved, the person checks.
-import { changed, isUuid, levelOf, permitBack, permitChange, same, settingOf, thingOf, union, valueOf } from "./admin-model.js";
+import { LIST, changed, isUuid, levelOf, permitBack, permitChange, same, settingOf, thingOf, union, valueOf } from "./admin-model.js";
 import { changeProblem } from "./work-actions.js";
 import { URL_GITHUB } from "./admin-github.js";
 
@@ -37,6 +37,15 @@ async function adopt(send, { links, back }) {
   return { status: 200, body: {}, results };
 }
 
+/** Whoever leaves loses their access first, and that never waits for the rest. Then, in one writing, the clients that would be left with nobody. */
+async function leave(send, { person, lending }) {
+  const left = await send(...order("desactivar", { user_id: person.id }));
+  if (!lending || !good(left) || left.body?.resultado === false) return left;
+  const given = await send(URLS.permits, lending, "PUT").catch(() => null);
+  // An answer that was lost says nothing: the page reads again and shows who has them.
+  return { ...left, note: good(given) ? "given" : given?.status >= 400 && given.status < 500 ? "notGiven" : null };
+}
+
 /** What is sent of a permission: only what is different. */
 const changesOf = (permits, form) => form.changes ?? permitValues(permits, form).filter(({ thing, action, value }) => changed(permits, form.target, thing, action, value)).map(({ thing, action, value }) => permitChange(permits, form.target, thing, action, value));
 const sameChange = (a, b) => same(a.clients, b.clients) && same(a.permitido, b.permitido);
@@ -66,7 +75,11 @@ export const ACTIONS = {
   factor: { ask: ({ person, required }) => [URLS.factor, { user_id: person.id, required }, "PUT"], undo: ({ person, required }) => ["factor", { person, required: !required }],
     needs: "factor", left: ({ person, required }) => ({ people }) => people.find((one) => one.id === person.id)?.required === required },
   type: { ask: ({ person, type }) => [URLS.membership, { user_id: person.id, member_type: type }, "PUT"], missing: ({ person, type }) => (!type ? "type" : type === person.type ? "same" : null) },
-  off: { ask: ({ person }) => order("desactivar", { user_id: person.id }), left: ({ person }) => ({ people }) => people.find((one) => one.id === person.id)?.status === "out" }, on: { run: comeBack, left: ({ person }) => ({ people }) => ["in", "waiting", "none"].includes(people.find((one) => one.id === person.id)?.status) },
+  // The same clients for each person chosen, in one writing.
+  lend: { ask: ({ changes }, { permits }) => [URLS.permits, { version: permits.version, changes }, "PUT"],
+    undo: ({ people }, { permits }) => ["lend", { changes: people.map((one) => permitBack(permits, one, thingOf(permits, LIST), "leer")) }],
+    left: ({ people, changes }) => ({ permits: now }) => { const own = thingOf(now, LIST); return Boolean(own) && people.every((one, at) => sameChange(permitBack(now, one, own, "leer"), changes[at])); } },
+  off: { run: leave, left: ({ person }) => ({ people }) => people.find((one) => one.id === person.id)?.status === "out" }, on: { run: comeBack, left: ({ person }) => ({ people }) => ["in", "waiting", "none"].includes(people.find((one) => one.id === person.id)?.status) },
   departure: { ask: ({ row, me }) => [`${URLS.departures}/${row.id}/${{ reactivada: "recuperada", verificar_bff: "comprobar" }[row.estado] ?? (row.estado === "preparada" && row.actor === me.id ? "confirmar" : "reintentar")}`, {}] },
   link: { ask: ({ person, subject, issuer }) => order("enlazar", { issuer, subject: subject.trim().toLowerCase(), plane_user_id: person.id, nombre: person.name }), missing: ({ subject }) => (isUuid(subject?.trim().toLowerCase()) ? null : "subject") },
   unlink: { ask: ({ person }) => order("retirar", { issuer: person.link.issuer, subject: person.link.subject, user_id: person.id, generation: person.link.generation }) },

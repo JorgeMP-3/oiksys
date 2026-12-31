@@ -116,6 +116,19 @@ export function outsideList(permits, roles, people) {
     return clients.size ? [{ one, clients: clients.has("*") ? ["*"] : [...clients], apps: [...apps] }] : [];
   });
 }
+/**
+ * The clients that only this person sees, apart from whoever administers: the ones that nobody would have without them, and who of the
+ * team could be given them. Null while it is not known who administers or which clients there are: nothing is said then. Whoever has been
+ * invited counts from that moment, as in `seen_by` of oiksys.context.v1. A permission that cannot be read gives nothing, and is not written over.
+ */
+export function onlyTheirs(permits, person, { people, clients, admins, ready }) {
+  const thing = thingOf(permits, LIST), team = (one) => one.kind === "person" && !one.guest && !one.unknown && !one.waiting && Boolean(one.role);
+  if (!thing || !admins || !ready) return null;
+  const unread = (one) => permits.invalid.has([one.id, LIST, "leer"].join("|")), sees = (one, id) => { const value = unread(one) ? [] : valueOf(permits, one, thing, "leer").value; return value === "*" || value.some((each) => (permits.owners.get(each) ?? each) === id); };
+  const others = people.filter((one) => one.id !== person.id && team(one) && one.status !== "out"), rest = others.filter((one) => !administers(one, admins));
+  const alone = team(person) && !administers(person, admins) ? clients.filter(({ id }) => sees(person, id) && !rest.some((one) => sees(one, id))) : [];
+  return { clients: alone, people: rest.filter((one) => one.status !== "failed" && !unread(one)), admins: others.filter((one) => administers(one, admins) && alone.every(({ id }) => sees(one, id))) };
+}
 const some = (value) => value === "*" || value.length > 0;
 export const union = (a, b) => (a === "*" || b === "*" ? "*" : [...new Set([...a, ...b])].sort());
 
