@@ -4,7 +4,7 @@ import { clientCalled, exact } from "./app-read-schema.mjs";
 import { version } from "./app-reads.mjs";
 import { legible } from "./characters.mjs";
 import { fail, written } from "./context.mjs";
-import { apart, mailAddress, replyText } from "./mail-reply.mjs";
+import { apart, canLeave, mailAddress, replyText } from "./mail-reply.mjs";
 import { UUID } from "./roles.mjs";
 import { sameLook } from "./same-look.mjs";
 
@@ -86,6 +86,7 @@ export function letterOf(body, input, op, { contact }) {
       : (body.name === null || typeof body.name === "string" && body.name.length <= 200) && ["passed", "failed", "unknown"].includes(body.check) && day(body.received_at))
     || typeof body.stamp !== "string" || !/^[a-f0-9]{64}$/.test(body.stamp)
     || body.send !== null && (typeof body.send !== "string" || !UUID.test(body.send))) fail(503, "unavailable");
+  canLeave(body);
   const { from, to, check, received_at } = body, { subject, text, ref = null } = input;
   const letter = { from, to, contact: contact ? { id: contact.id, name: contact.name, role: contact.role, client: contact.client } : null,
     // A name that cannot be read as it is, is none. The address is what counts.

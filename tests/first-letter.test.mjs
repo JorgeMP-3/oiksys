@@ -91,7 +91,8 @@ test("nobody learns who there is by asking: one that is not there, one of a clie
 });
 
 test("with two called the same it is asked which, and an address is never taken from the agent", async t => {
-  const { write, contact, waiting, list, owner } = await writingAgency(t, start);
+  const { write, contact, waiting, list, send, owner } = await writingAgency(t, start);
+  await send();
   for (const [wrong, field] of [[{ to: "ines@obrador-lumbre.example" }, "to"], [{ to: "Inés ＠ casa" }, "to"], [{ ref: "abc" }, "to"], [{ to: null }, "to"], [{ email: "a@b.example" }, "email"], [{ cc: "Ana" }, "cc"],
     [{ to: undefined, ref: "abc", client: "Lumbre" }, "client"], [{ subject: "Una\nBcc: a@b.example" }, "subject"], [{ subject: "Hola\u202e" }, "subject"], [{ subject: undefined }, "subject"], [{ text: "x".repeat(2049) }, "text"]]) {
     assert.deepEqual(refused(await write(wrong)), [400, "invalid_request", field], JSON.stringify(wrong));
@@ -147,7 +148,8 @@ test("who it could be is asked with their client, also of a name that is only al
 });
 
 test("half of the name of two clients is not nobody: it is asked which, or it is the only one called like that in them", async t => {
-  const { write, contact, waiting, sees, db } = await writingAgency(t, start), [SOL, GONE] = ["4", "5"].map(n => "cl_" + n.padStart(26, "0")), to = async () => (await waiting()).parts[0].letter.to;
+  const { write, contact, waiting, sees, send, db } = await writingAgency(t, start), [SOL, GONE] = ["4", "5"].map(n => "cl_" + n.padStart(26, "0")), to = async () => (await waiting()).parts[0].letter.to;
+  await send();
   for (const [id, name] of [[SOL, "Hotel Sol"], [GONE, "Hotel Oculto"]]) await db.run("INSERT INTO oiksys_clients VALUES ($1,$2,'active',1,0,0)", [id, name]);
   await contact(OTHER, "Ana Ribera", "ana@ribera.example");
   await contact(GONE, "Ana Oculta", "ana@oculto.example");
@@ -209,7 +211,7 @@ test("a letter with the key of the mailbox inside does not leave, and its words 
     const { outcome, reason } = await result(one.id), row = (await list()).find(({ id }) => id === one.id);
     assert.deepEqual([outcome, reason, row.subject, row.parts[0].text, row.parts[0].letter.to], [["none"], "has_key", "Asunto borrado", "Texto borrado.", "ines@obrador-lumbre.example"]);
     assert.ok(!JSON.stringify(await db.query("SELECT * FROM oiksys_proposals l JOIN oiksys_proposal_parts p ON p.proposal_id=l.id")).includes(key));
-    assert.equal(changeRows({ proposals: [row] }, "Europe/Madrid")[0].context, "Sin enviar · Asunto borrado · «Texto borrado.»");
+    assert.equal(changeRows({ proposals: [row] }, "Europe/Madrid")[0].context, "No enviado · Asunto borrado · «Texto borrado.»");
   }
   assert.deepEqual(smtp.received, []);
 });
@@ -356,7 +358,7 @@ test("of what waits in Inicio the agent is told a letter to a contact as the pag
   assert.equal((await yes(one, { subject: "Entre nosotros", text: "Esto lo he escrito yo." })).status, 200);
   assert.deepEqual((await result(one.id)).outcome, ["unknown"]);
   const after_ = await look(), cut = by(after_, one.id);
-  assert.deepEqual([cut.title, cut.says, cut.from], ["Correo para Inés Lumbre, de Obrador Lumbre", "No se sabe si salió", "Sin terminar"]);
+  assert.deepEqual([cut.title, cut.says, cut.from], ["Correo para Inés Lumbre, de Obrador Lumbre", "No se sabe si salió", "No se sabe si salió"]);
   // As its page says it, in what waits and in what the agent prepared, and with no reason: one would pass for a letter that did not leave.
   const UNKNOWN = "No sabemos si salió. No se volverá a enviar. Compruébalo en tu correo.";
   assert.deepEqual([cut.result, cut.why, after_.prepared.filter(({ result }) => result === UNKNOWN).map(({ why }) => why)], [UNKNOWN, undefined, [undefined]]);
@@ -373,12 +375,10 @@ test("of what waits in Inicio the agent is told a letter to a contact as the pag
   assert.doesNotMatch(JSON.stringify(lost), /Inés|Lumbre|cartel/);
 });
 
-test("a letter whose acceptance was lost is never sent again, and one without the sending connected can only be discarded", async t => {
+test("a letter whose acceptance was lost is never sent again, and one that could not leave is not prepared", async t => {
   const { write, waiting, yes, send, smtp, result } = await writingAgency(t, start);
-  await write();
-  const early = await waiting();
-  assert.equal(early.parts[0].letter.ready, false);
-  assert.deepEqual(refused(await yes(early)), [409, "send_not_connected", undefined]);
+  const early = await write();
+  assert.deepEqual([early.status, early.body.reason, await waiting()], [409, "sending_off", undefined]);
   await send();
   // An address that the card has wrong: nothing leaves, and it says what to look at.
   smtp.nobody = "ines@obrador-lumbre.example";

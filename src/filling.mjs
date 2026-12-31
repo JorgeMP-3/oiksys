@@ -20,6 +20,8 @@ const yes = async () => true;
 /** Two names that somebody would take for the same one: also with another hyphen, dot or comma. */
 const look = (name) => { const seen = sameLook(name); return seen.replace(/[^\p{L}\p{N}]/gu, "") || seen; };
 const goodName = (name, most) => name.length <= most && legible(name) && !holdsAddress(name);
+/** As the browser shows it in Plane, or only its identifier. */
+const PROJECT = /^(?:https:\/\/\S+\/projects\/)?([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\/\S*)?$/i;
 const digits = (phone) => (phone ?? "").replace(/[^0-9+]/g, "");
 const sameContact = (a, b) => a.name === b.name && digits(a.phone) === digits(b.phone) && (a.email ?? "").toLowerCase() === (b.email ?? "").toLowerCase();
 const markOf = (what) => createHash("sha256").update(JSON.stringify(what)).digest("hex");
@@ -31,26 +33,35 @@ export class Filling {
   }
   invitations(db) { return new Invitations({ db, gateway: this.gateway, roles: this.roles, issuer: this.issuer, now: this.now }); }
 
-  clients(rows, registry, contacts, wrong) {
-    const plan = [], seen = new Map();
-    for (const { line, values: { name, contact, phone, email } } of rows) {
+  /** `owners`: of which client each project of Plane is, for ever. `granted`: what the agents of the company have by its name. */
+  clients(rows, registry, contacts, { owners, granted }, wrong) {
+    const plan = [], seen = new Map(), projects = new Map();
+    for (const { line, values: { name, contact, phone, email, project: address } } of rows) {
       const before = wrong.length, bad = (code, word, more) => wrong.push({ list: "clients", line, code, word, ...more });
+      const project = PROJECT.exec(address)?.[1].toLowerCase() ?? null, owner = registry.find((one) => one.id === owners.get(project));
+      if (address && !project) bad("project", address);
+      else if (projects.has(project)) bad("project_twice", address, { of: projects.get(project) });
+      else if (project) projects.set(project, line);
       if (!name) bad("name_missing");
       else if (!goodName(name, NAME.clients)) bad("name", name);
       else {
-        const first = seen.get(look(name)), near = registry.filter((one) => look(one.name) === look(name)), taken = near.length > 0 && !near.some((one) => one.name === name);
+        const first = seen.get(look(name)), near = registry.filter((one) => look(one.name) === look(name)), taken = !owner && near.length > 0 && !near.some((one) => one.name === name);
         if (first) bad(first.name === name ? "twice" : "twice_looks", name, { of: first.line, other: first.name });
         else if (taken) bad("looks", name, { other: near[0].name });
-        if (!first) seen.set(look(name), { line, name, taken });
+        if (!first) seen.set(look(name), { line, name, taken, owner });
       }
       if ((phone || email) && !contact) bad("contact_missing");
       if (contact && (contact.length > MOST.name || !legible(contact))) bad("name", contact);
       if (phone && !goodPhone(phone)) bad(/^\d[.,]\d+E\+?\d+$/i.test(phone) ? "phone_number" : "phone", phone);
       if (email && !goodEmail(email)) bad("email", email);
+      const same = owner ? [owner] : registry.filter((one) => one.name === name);
+      // The registry would refuse it: an agent would get a client that nobody has given it.
+      if (project && !same.length && granted.has(project)) bad("project_agent", address);
       if (wrong.length > before) continue;
-      const same = registry.filter((one) => one.name === name), given = contact ? { name: contact, phone: phone || null, email: email || null } : null;
-      plan.push({ line, name, contact: given, there: same.length ? { ids: same.map((one) => one.id), archived: same.every((one) => one.state !== "active"),
-        differs: Boolean(given) && !contacts.some((one) => same.some(({ id }) => id === one.client_id) && sameContact(one, given)) } : null });
+      const given = contact ? { name: contact, phone: phone || null, email: email || null } : null;
+      plan.push({ line, name, contact: given, ...(project ? { project } : {}), there: same.length ? { ids: same.map((one) => one.id), archived: same.every((one) => one.state !== "active"),
+        differs: Boolean(given) && !contacts.some((one) => same.some(({ id }) => id === one.client_id) && sameContact(one, given)),
+        ...(owner && owner.name !== name ? { renamed: owner.name } : {}), ...(project && !owner ? { unlinked: true } : {}) } : null });
     }
     // Also the ones of a line that has something else wrong: whoever corrects it is not told that nobody has that client.
     return { plan, listed: [...seen.values()].filter((one) => !one.taken) };
@@ -66,14 +77,16 @@ export class Filling {
       return [];
     }
     for (const word of words) {
-      const same = registry.filter((one) => one.name === word), active = same.filter((one) => one.state === "active"), fresh = listed.find((one) => one.name === word);
+      const same = registry.filter((one) => one.name === word), active = same.filter((one) => one.state === "active"), fresh = listed.find((one) => one.name === word), owner = fresh?.owner;
       if (active.length > 1) bad("client_twice", word);
       else if (active.length) found.push({ id: active[0].id, name: word });
-      else if (same.length) bad("client_archived", word);
+      else if (same.length || owner && owner.state !== "active") bad("client_archived", word);
+      // By its project it is one that is there with another name.
+      else if (owner) found.push({ id: owner.id, name: owner.name });
       else if (fresh) found.push({ line: fresh.line, name: word });
       else bad("client", word, { other: [...registry, ...listed].find((one) => look(one.name) === look(word))?.name });
     }
-    return found;
+    return found.filter((one, at) => !one.id || found.findIndex(({ id }) => id === one.id) === at);
   }
 
   /** What somebody who is already there has now, in the words of the list. */
@@ -123,7 +136,9 @@ export class Filling {
       return rows;
     };
     const registry = await tx.query("SELECT id, name, state FROM oiksys_clients ORDER BY id"), contacts = await tx.query("SELECT client_id, name, phone, email FROM oiksys_client_contacts ORDER BY created_at, id");
-    const { plan: clients, listed } = this.clients(read("clients"), registry, contacts, wrong), people = await this.people(tx, read("people"), registry, listed, wrong);
+    const owners = new Map((await tx.query("SELECT project_id::text AS project, client_id FROM oiksys_plane_owners")).map((one) => [one.project, one.client_id]));
+    const granted = new Set((await tx.query("SELECT DISTINCT jsonb_array_elements_text(lower(clients)::jsonb) AS one FROM agent_grants WHERE jsonb_typeof(clients::jsonb)='array'")).map((row) => row.one));
+    const { plan: clients, listed } = this.clients(read("clients"), registry, contacts, { owners, granted }, wrong), people = await this.people(tx, read("people"), registry, listed, wrong);
     const named = new Map(registry.map((one) => [one.id, one.name]));
     for (const { there } of people) if (there && there.scope !== "*") there.scope = there.scope.map((id) => ({ id, name: named.get(id) }));
     return { given: Object.keys(COLUMNS).filter((list) => lists[list]), clients, people, wrong };
@@ -142,8 +157,8 @@ export class Filling {
       if (plan.wrong.length || markOf(plan) !== mark) return { plan, saved: false };
       const clients = plan.clients.filter((one) => !one.there), people = plan.people.filter((one) => !one.there);
       const registry = new ClientRegistry(tx, this.now, this.outbox, this.permissions), cards = new ClientCards(new ContextStore(tx, this.permissions, this.now)), invitations = this.invitations(tx);
-      for (const { line, name, contact } of clients) {
-        const { id } = await registry.create(LISTED, { name }, yes);
+      for (const { line, name, contact, project } of clients) {
+        const { id } = await registry.create(LISTED, { name, ...(project ? { plane_project_id: project } : {}) }, yes);
         created.set(line, id);
         if (contact) await cards.keepContact(tx, LISTED, at, id, randomUUID(), { version: 0, role: null, ...contact });
       }

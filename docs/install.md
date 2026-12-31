@@ -159,6 +159,12 @@ Whoever installs can load the clients and the people at once, from two lists, in
    Taller Río;;;
    ```
 
+   **If the company uses Plane, the program writes this list from its projects,** and each client comes already linked to its own. In Plane, in the settings of your profile, under **Tokens de acceso personal**, make a key that ends tomorrow. Paste it when the program asks for it, and delete it there afterwards. Then take away the rows that are not clients: Plane also has projects that are of nobody.
+
+   ```sh
+   sudo deploy/server/oiksys list-from-plane https://plane.example.test/demo /root/listas/clientes.csv
+   ```
+
 2. **Write the people,** with `sudo nano /root/listas/personas.csv`. `Puesto` is **Equipo** or **Invitado**, for somebody from outside the team. `Clientes` says which ones they see: their names as in the other list, with a vertical bar `|` between them, or `todos` for all, also the ones that come later. Empty, they see none until somebody gives them one. Somebody from outside the team has none.
 
    ```text
@@ -686,10 +692,10 @@ For a company with Google Workspace, and for any account that signs in only with
    2. In **Google Auth Platform → Audience,** `Internal`. For accounts that are not of the Workspace, `External` and published: in testing, each person would have to connect again every 7 days. Without the review of Google, `External` shows a warning and takes 100 people at most.
    3. In **Data Access,** `gmail.readonly` and `gmail.send`, and no other.
    4. In **Clients,** one of the type **Web application**, with **Use this client for an AI-powered agent** ticked and `https://PORTAL/buzon/_key/return` as the redirect URI. Buzón shows that address ready to copy.
-2. **In Buzón,** whoever administers ticks **Google** in **Qué correos se pueden conectar** and pastes the client ID and the secret. Google shows the secret only once. OikSys keeps it encrypted, with the keys of the people, and never shows it again.
+2. **In Buzón,** whoever administers ticks **Google** in **Qué correos se pueden conectar** and pastes the client ID and the secret. Google shows the secret only once. OikSys asks Google before keeping them: if Google does not know them, it says so and nothing is kept. «Registro guardado, sin probar» means that nobody has signed in with them yet: the first person who does is the trial, so do it yourself. If Google refuses them then, Buzón and Inicio tell whoever administers. OikSys keeps the secret encrypted, with the keys of the people, and never shows it again.
 3. **Each person** opens Buzón, chooses Google, writes their address and says yes in the page of Google. They come back connected. To send there is another button, and another yes.
 4. **Google may ask each person** whether an agent can read what comes from outside the company. Buzón shows the question, and they answer it once. If the company wants an answer for every letter, no agent can read, and it says so. It is changed in the administration console of Google, in **AI and agents → Agent access controls → User review for external agents**.
-5. **Google may ask before an agent sends too.** By default it asks about letters to people outside the company. The question comes in Inicio, after the yes to the letter, and that person answers it there. Whoever administers Google can stop these questions in the same place, with **Allow**. That is a decision of the company: then the yes in Inicio is enough.
+5. **Google may ask before an agent sends too.** By default it asks about letters to people outside the company. The question comes in Inicio, after the yes to the letter, and that person answers it there. An answer «always» lasts 90 days, and each letter still waits for its yes in Inicio. Buzón says when it was given and where Google takes it back. Whoever administers Google can stop these questions in the same place, with **Allow**. That is a decision of the company: then the yes in Inicio is enough.
 
 A new secret for the same client ID changes nothing for the people. **Another client ID disconnects everybody who uses Google.** No copy has the secret: after restoring on another server, it is pasted again before the people connect.
 

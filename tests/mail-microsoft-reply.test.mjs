@@ -33,17 +33,15 @@ const withMicrosoft = async (t, agencyOf = mailAgency) => {
 };
 
 test("Marta reads by Microsoft, allows the sending apart, and one yes sends one answer, while somebody else goes on with a password", async (t) => {
-  const { there, owner, member, mail, smtp, connect, agentOf, read, approve, result, sign, poster, waiting, keep } = await withMicrosoft(t);
+  const { there, owner, member, mail, smtp, connect, agentOf, read, prepare, list, approve, result, sign, poster, waiting, keep } = await withMicrosoft(t);
   assert.equal((await connect(owner, mail.mail.luis)).status, 200);
   const letter = await poster();
   assert.match(letter.written_outside.text, /Solo cambiaría la hora/);
-  let one = await waiting();
-  assert.deepEqual([one.subject, one.parts[0].reply.to, one.parts[0].reply.from, one.parts[0].reply.check, one.parts[0].reply.ready, one.parts[0].reply.name], ["Re: El cartel de Reyes", "luis@panaderia-sol.example", mail.mail.marta, "unknown", false, null], "she sees it, it cannot leave yet, and no name is promised: Microsoft writes its own");
-  assert.equal((await approve(one)).status, 409);
+  const refused = await prepare({ ref: letter.id });
+  assert.deepEqual([refused.status, refused.body.reason, await list()], [409, "sending_off", []], "what could not leave is not prepared");
   assert.equal((await sign("send")).send, "connected");
-  assert.equal((await member.api("/api/bff/v1/proposals", "POST", { id: one.id, decision: "discard" })).status, 200);
-  one = await waiting();
-  assert.equal(one.parts[0].reply.ready, true);
+  const one = await waiting();
+  assert.deepEqual([one.subject, one.parts[0].reply.to, one.parts[0].reply.from, one.parts[0].reply.check, one.parts[0].reply.ready, one.parts[0].reply.name], ["Re: El cartel de Reyes", "luis@panaderia-sol.example", mail.mail.marta, "unknown", true, null], "no name is promised: Microsoft writes its own");
   const text = "Hola, Luis:\n\nEl viernes lo tienes, con las 8.", before = keep.keyOf(keep.sending(member.id));
   assert.deepEqual((await Promise.all([approve(one, text), approve(one, text)])).map(({ status }) => status).sort(), [200, 404]);
   assert.deepEqual((await result(one.id)).outcome, ["done"]);

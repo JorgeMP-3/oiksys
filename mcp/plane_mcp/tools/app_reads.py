@@ -54,6 +54,9 @@ PROGRAM_OFF = ('Tell the person in their language that the company has disabled 
                'Do not report an empty result or retry.')
 LOOK = ('No confirmation. Do not retry or report a change. Tell the person to look in «Inicio». '
         'If it is not there, nothing was prepared and they can ask you again.')
+# Their mail is connected only to read, so what was prepared could not leave (docs/contracts/oiksys-mail-v1.md, section 5).
+SENDING_OFF = ('Their mail is connected only to read, so it could not be sent. First, the person presses «Conectar el envío» in «Buzón», in the portal. '
+               'If that button is not there, that page says why. Then they can ask you for this again.')
 # Why a list of changes was not prepared. The person has every client that is named here, so it can be said.
 CHANGE_REFUSALS = {
     'no_appointment': 'There is no matching upcoming appointment. Check «Citas» with the person.',
@@ -86,6 +89,8 @@ CHANGE_REFUSALS = {
     'cannot_reply': 'This letter cannot be answered safely in Buzón. Ask the person to check it in their mailbox.',
     'no_key': 'The person needs to connect their Plane account in «Tareas».',
 }
+# Their company, a year or their own mail ended it.
+MAIL_ENDED = ('Their mail was connected and is not any more: never say that they had not connected it. «Buzón», in the portal, says what happened and whether they can connect it again there.')
 # A new letter (docs/contracts/oiksys-mail-v1.md, «Writing first»). Nobody learns by asking who is a contact of a client that the person does not see.
 WRITE_FIRST = 'mail.write@1'
 LETTER_REFUSALS = {
@@ -93,7 +98,8 @@ LETTER_REFUSALS = {
     'several': 'More than one contact of the clients of this person could be that one. Ask them which: the whole name, or of which client. Then give the whole name of that client in `client`.',
     'cannot_write': 'It cannot be written to that address from Buzón. The person can write it in their own mail.',
     'not_connected': 'The person has not connected their mail. They do it themselves in «Buzón», in the portal.',
-    'reconnect': 'Their mail was disconnected. They connect it again in «Buzón», in the portal.',
+    'reconnect': MAIL_ENDED,
+    'sending_off': SENDING_OFF,
     'try_later': 'Their mail could not be looked at now. They can ask again in a few minutes. Do not retry automatically.',
     'unreachable': 'Their mail could not be looked at now. They can ask again in a few minutes. Do not retry automatically.',
 }
@@ -111,7 +117,7 @@ WHICH_CONTACT = {
 UNREAD = ' No mail was read: never say that there is none. '
 MESSAGES = {
     'not_connected': 'The person has not connected their mail. They do it themselves in «Buzón», in the portal.' + UNREAD,
-    'reconnect': 'Their mail was disconnected. They connect it again in «Buzón», in the portal.' + UNREAD,
+    'reconnect': MAIL_ENDED + UNREAD,
     'not_allowed': 'Their company does not let mail be read from here. Whoever administers can change it.' + UNREAD,
     'registration_expired': 'Mail has stopped for everybody, and whoever administers has to renew it.' + UNREAD,
     'needs_confirmation': 'Their mail wants to ask them something first. They answer it in Buzón, and then you can ask again.' + UNREAD,
@@ -289,7 +295,7 @@ def register(server, bridge):
                     'Do not retry automatically.')
         if status == 409 and code == 'already_proposed':
             return 'The same change already waits in «Inicio», or is being done. Do not retry.'
-        if status == 409 and operation == WRITE_FIRST and reason in LETTER_REFUSALS:
+        if status == 409 and operation in (WRITE_FIRST, 'mail.reply@1') and reason in LETTER_REFUSALS:
             return 'No change prepared. ' + LETTER_REFUSALS[reason]
         if status == 409:
             return 'No change prepared. ' + (ACCOUNT.get(reason) or CHANGE_REFUSALS.get(reason, 'It cannot be done like that. Suggest doing it in the application.'))

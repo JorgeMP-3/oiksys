@@ -337,7 +337,8 @@ def test_what_a_stranger_wrote_is_said_and_a_mailbox_that_was_not_read_is_never_
     assert seen == [{'person_id': MARTA, 'agents_generation': FIRST, 'connection_id': ask.connection, 'program': 'Claude Code', 'operation': operation, 'who': 'Luis'}]
     for status in ('not_connected', 'reconnect', 'not_allowed', 'registration_expired', 'try_later', 'needs_confirmation', 'unreachable'):
         answers.append({'status': status, 'items': []})
-        assert 'never say that there is none' in read(who='Luis')['structuredContent']['message']
+        message = read(who='Luis')['structuredContent']['message']
+        assert 'never say that there is none' in message and ('had not connected' in message) == (status == 'reconnect')
         answers.append({'status': status, 'items': [letter]})
         assert read(who='Luis')['isError']
     answers.append({'status': 'complete', 'items': []})
@@ -686,6 +687,11 @@ def test_a_mail_reply_is_just_a_draft_and_no_outside_words_come_back(client, ask
     again['answered'] = True
     result = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']['structuredContent']
     assert 'already been answered' in result['message'] and 'Nothing sent' in result['message']
+    # What could not leave is not prepared, and what to do first is said. A mailbox that ended is not one that was never connected.
+    for reason, said in (('sending_off', 'press'), ('reconnect', 'never say that they had not connected it'), ('not_connected', 'has not connected'), ('cannot_reply', 'cannot be answered')):
+        monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _, reason=reason: httpx.Response(409, json={'error': {'code': 'refused'}, 'reason': reason}))))
+        refused = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']
+        assert refused['isError'] and 'No change prepared' in refused['content'][0]['text'] and said in refused['content'][0]['text'], reason
 
 
 def test_a_new_mail_is_just_a_draft_and_an_address_or_a_contact_is_never_said(client, ask, monkeypatch):
@@ -701,7 +707,7 @@ def test_a_new_mail_is_just_a_draft_and_an_address_or_a_contact_is_never_said(cl
     result = call()['structuredContent']
     assert 'Nothing sent' in result['message'] and 'Inicio' in result['message'] and 'outside' not in str(result) and 'repeats it' not in result['message']
     assert 'repeats it' in call()['structuredContent']['message']
-    for reason, said in (('no_contact', 'Do not try other names'), ('several', '`client`'), ('not_connected', '«Buzón»'), ('something_new', 'in the application')):
+    for reason, said in (('no_contact', 'Do not try other names'), ('several', '`client`'), ('not_connected', '«Buzón»'), ('sending_off', '«Conectar el envío»'), ('reconnect', '«Buzón»'), ('something_new', 'in the application')):
         answers.append(httpx.Response(409, json={'error': {'code': 'refused'}, 'reason': reason, 'name': 'Clara Ruiz'}))
         refused = call()
         assert refused['isError'] and said in refused['content'][0]['text'] and 'Clara' not in refused['content'][0]['text']

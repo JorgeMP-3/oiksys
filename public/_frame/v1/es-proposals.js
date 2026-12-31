@@ -11,8 +11,10 @@ const called = (name, other) => (name ? `«${name}»` : other);
 
 // What each change is called. One that is not here has the last ones: any program can declare its own.
 // `title(name, clients, n, people)`: the clients and the people by their names. `outcomes`: what became of each thing, and what to do about it.
-// How a letter ended if the provider of the mailbox asked its person before it left.
-const ASKED = { denied: "Has respondido que no a la pregunta de tu correo.", question_over: "La pregunta de tu correo ya no valía. Pide a tu agente que lo prepare otra vez." };
+// How what goes to one person or place ended, before anything else of its line: what is over is not taken for what still waits.
+const ENDS = { done: "Enviado", none: "No enviado", unknown: "No se sabe si salió" };
+// How a letter ended if the provider of the mailbox asked its person before it left, or if the mailbox went before it.
+const ASKED = { mailbox_gone: "Esperaba tu sí, y se borró al desconectarse tu correo. En Buzón verás cuándo y por qué.", denied: "Has respondido que no a la pregunta de tu correo.", question_over: "La pregunta de tu correo ya no valía. Pide a tu agente que lo prepare otra vez." };
 const KINDS = {
   // `each`: one thing in each part, so the ones of a client are one list, and each one says what became of it.
   "plane-tasks.finish": {
@@ -54,7 +56,7 @@ const KINDS = {
   "mail.reply": {
     app: "Buzón", icon: "mail", label: "Respuesta preparada", title: subject => subject,
     // Two answers to the same letter are told apart by their words, and the same words for two letters by when each one came.
-    line: text => text && quoted(text),
+    ends: { ...ENDS, done: "Enviada", none: "No enviada" }, line: text => text && quoted(text),
     to: "Para", from: "Desde", words: "Tu respuesta", check: { passed: "Firma válida del dominio", failed: "La firma no es válida", unknown: "Remitente sin comprobar" },
     yes: () => "Enviar respuesta", will: () => "Solo se enviará a esta dirección, sin copias ni adjuntos.",
     received: "Mensaje recibido el",
@@ -117,7 +119,7 @@ const personKind = ({ program, where, they = where ?? "Esa persona", them = wher
   app: program, icon: "chat", label: "Mensaje preparado", title: () => `Mensaje para ${where}`,
   program: `Por ${program}, desde el bot de la empresa`, words: "Tu mensaje", says: (from) => `${from} te escribe:`,
   yes: () => "Enviar mensaje", will: () => "Saldrá una sola vez, con tu nombre. OikSys no puede borrarlo después.",
-  line: (text, outcome) => [outcome === "none" ? "Sin enviar" : outcome ? "No se sabe si salió" : "", text && quoted(text), program].filter(Boolean).join(" · "),
+  ends: ENDS, line: (text) => [text && quoted(text), program].filter(Boolean).join(" · "),
   doing: () => "Enviando el mensaje…", done: () => `Enviado a ${them} por ${program}.`, part: () => "No se ha enviado el mensaje.",
   unknown: `No sabemos si salió. No se volverá a enviar. Pregunta a ${them} si lo tiene.`,
   changed: "Algo ha cambiado después de prepararlo. Pídelo de nuevo.",
@@ -138,8 +140,8 @@ export const messageKind = ({ program, from, account, where }) => (from ? person
   yes: (_, calls, everybody) => (everybody ? "Enviar y avisar a todo el mundo" : calls ? "Enviar y avisar" : "Enviar mensaje"), will: () => "Saldrá una sola vez, con tu nombre. OikSys no puede borrarlo después.",
   // The words that call one person or a group are codes of the program, and nothing here says whose they are.
   calls: (words, everybody) => `${list(words.map(quoted))} ${words.length === 1 ? "avisa" : "avisan"} ${everybody ? `a todas las personas de ${quoted(where)}` : `a una persona o a un grupo de ${program}. Aquí no se ve a quién`}.`,
-  // In the list: how it ended if it is not there, and the words, because two messages for the same place are told apart by them.
-  line: (text, outcome) => [outcome === "none" ? "Sin enviar" : outcome ? "No se sabe si salió" : "", text && quoted(text), program].filter(Boolean).join(" · "),
+  // In the list: the words, because two messages for the same place are told apart by them.
+  ends: ENDS, line: (text) => [text && quoted(text), program].filter(Boolean).join(" · "),
   doing: () => "Enviando el mensaje…", done: () => `Enviado. Ya está en ${program}.`, part: () => "No se ha enviado el mensaje.",
   unknown: `No sabemos si salió. No se volverá a enviar. Compruébalo en ${program}.`,
   changed: "Algo ha cambiado después de prepararlo: el nombre de ese sitio, si es tuyo o la cuenta. Pídelo de nuevo.",
@@ -156,7 +158,7 @@ export const messageKind = ({ program, from, account, where }) => (from ? person
 export const letterKind = ({ to, contact, wrote, why }) => ({
   app: "Buzón", icon: "mail", label: "Correo preparado", title: () => (why === "client" || !(contact ?? to) ? "Correo para alguien que ya no ves" : `Correo para ${contact ? `${contact.name}, de ${contact.client.name}` : to}`),
   // Two for the same person are told apart by their subject and by how they begin.
-  line: (subject, text, outcome) => [outcome === "none" ? "Sin enviar" : outcome ? "No se sabe si salió" : "", subject, text && quoted(text)].filter(Boolean).join(" · "),
+  ends: ENDS, line: (subject, text) => [subject, text && quoted(text)].filter(Boolean).join(" · "),
   to: "Para", from: "Desde", subject: "Asunto", words: "Tu correo", check: KINDS["mail.reply"].check,
   card: ({ role, client }) => first([role, `en la ficha de ${client.name}`].filter(Boolean).join(", ")),
   before: "Su dirección cuando se preparó",
@@ -185,7 +187,7 @@ export const kindOf = (operation) => KINDS[operation.split("@")[0]] ?? OTHER;
 export default catalogue({
   list,
   where: (program) => (program ? ` en ${program}` : ""),
-  running: "En marcha", over: "Terminado", half: "Sin terminar",
+  running: "En marcha", refusing: "No se va a enviar", over: "Terminado", half: "Sin terminar",
   many: (n, things) => (FEW[n] ? first(things.replace(String(n), n === 1 && things.endsWith("o") ? "un" : FEW[n])) : things),
   nobody: "Sin nadie", noDay: "Sin fecha", until: (day) => `Para ${day}`,
   labelled: (names) => (names.length === 1 ? `Etiqueta «${names[0]}»` : `Etiquetas ${list(names.map((name) => `«${name}»`))}`), hidden: phrase`${agree("Un", "Una")} cliente que ya no ves`,
@@ -203,8 +205,12 @@ export default catalogue({
   off: { label: (program) => `${program ?? "Programa"} desactivado para agentes`, note: (program) => `La empresa ha desactivado ${program ?? "este programa"} para los agentes. Queda pendiente hasta que caduque.` },
   // The provider of a mailbox asks its person before a letter of an agent leaves. What it asks, and the answers, come in its words.
   question: { label: (name) => `${name} te pregunta`, before: (name) => `Aún no se ha enviado. ${name} te pregunta antes.`, title: (name) => `${name} pregunta`,
-    cut: (name) => `La pregunta de ${name} es muy larga y aquí no está entera. Por eso no puedes permitirlo para siempre.`,
-    said: (name, label) => `A ${name} le has respondido «${label}».`, how: "Si lo permites, saldrá una sola vez, tal como lo has aprobado. Si no respondes, caducará sin enviarse." },
+    cut: (name) => `La pregunta de ${name} no se ve entera aquí. Por eso no puedes permitirlo para siempre.`,
+    said: (name, label) => `A ${name} le has respondido «${label}».`, how: (at) => `Si lo permites, saldrá una sola vez, tal como lo has aprobado. Si no respondes, caducará ${at ? `${at} ` : ""}sin enviarse.`,
+    // What an answer that lasts is for, by its own words, and what it does not change.
+    lasts: (name, labels) => `Si eliges ${list(labels.map((one) => `«${one}»`)).replace(/ y (?=«[^»]*»$)/, " o ")}, ${name} dejará de preguntarte por eso. Cada correo seguirá esperando tu «Enviar» en Inicio.` },
+  // A letter that waited when somebody else ended the mailbox: nothing of it is left but this.
+  wiped: { reply: "Una respuesta que esperaba tu sí", letter: "Un correo que esperaba tu sí" },
   // The yes is already kept. For a few seconds nothing begins, and it can be taken back.
   held: "Has dicho que sí", soon: "Empieza dentro de un momento.", heldNote: "Aún no se ha tocado nada.", undo: "Deshacer",
   alone: "Puedes cerrar OikSys: sigue sin ti, y aquí verás cómo ha acabado.",

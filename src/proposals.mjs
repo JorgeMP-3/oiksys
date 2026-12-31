@@ -33,7 +33,7 @@ const HOLD = 6000;
 // Names of people that did not match, from one connection. An agent does not go through the company by guessing.
 const GUESSES = 5, GUESSING = 10 * 60_000;
 // What a program refuses because its person or the company has something to set up. It says nothing of what there is, so it is not counted.
-const SETUP = new Set(["no_key", "no_kinds", "kinds_unreadable"]);
+const SETUP = new Set(["no_key", "no_kinds", "kinds_unreadable", "sending_off"]);
 // A program that says no this many times in a row, with every permission in place, is not asked again.
 const REFUSALS = 3;
 const KINDS = ["person", "label", "pictures", "mentions", "links"], OUTCOMES = ["done", "differs", "unknown", "none"];
@@ -249,23 +249,34 @@ export class Proposals {
   /**
    * The mailbox `address` of this person is not connected any more (oiksys-mail-v1.md, «Google»): of what was prepared from it until `at` nothing is kept, whether it waits, it is over or its yes has not begun.
    * Gives how many are leaving right now: they end first, and whoever asked asks again. The log stays, that has no word of them.
+   * `by`: the application that asks. What another one prepared is not of its mailboxes, also with the same address.
+   * `told`: false if it was not that person who disconnected it. Then what was waiting for them says in Inicio that it was deleted, until they read it, without a word of what it had.
    */
-  async mailGone({ person_id: person, address, at }) {
-    this.#gone.set(person + " " + address, this.now());
+  async mailGone({ person_id: person, address, at, told = true }, by) {
+    const own = [REPLY, WRITE].filter(id => this.reads.actions.get(id)?.dueno === by);
+    this.#gone.set([by, person, address].join(" "), this.now());
     return this.db.tx(async tx => {
       await this.permissions.lock(tx);
       const rows = (await tx.query(`SELECT l.*, p.id AS part, p.shown FROM oiksys_proposals l JOIN oiksys_proposal_parts p ON p.proposal_id=l.id
-        WHERE l.person_id=$1 AND l.operation = ANY($2) AND l.made<=$3 AND p.shown IS NOT NULL ORDER BY l.made FOR UPDATE OF l`, [person, [REPLY, WRITE], at])).filter(row => { const { reply, letter } = JSON.parse(row.shown); return (reply ?? letter)?.from === address; });
-      const over = [];
+        WHERE l.person_id=$1 AND l.operation = ANY($2) AND l.made<=$3 AND p.shown IS NOT NULL ORDER BY l.made FOR UPDATE OF l`, [person, own, at])).filter(row => { const { reply, letter } = JSON.parse(row.shown); return (reply ?? letter)?.from === address; });
+      const over = [], waited = [];
       for (const row of rows) {
         // As when a yes is taken back: a part belongs to whoever takes it first.
         if (row.result === "approved" && !(await tx.query("UPDATE oiksys_proposal_parts SET next=NULL WHERE id=$1 AND state='waiting' AND tries=0 RETURNING 1", [row.part])).length) continue;
         over.push(row.id);
         if (!["prepared", "approved"].includes(row.result)) continue;
+        if (!told) waited.push(row);
         await tx.run("UPDATE oiksys_proposals SET result='expired' WHERE id=$1", [row.id]);
         await this.record(tx, row, "expired");
       }
       if (over.length) await this.#forget(tx, over);
+      for (const { id, operation } of waited) {
+        const now = this.now(), { subject, text } = T.erasedLetter, nobody = "—", mail = { from: nobody, to: nobody, check: "unknown", ready: false };
+        // In the shape of a letter, so that the version before this one shows it too.
+        const shown = { items: [{ title: subject, due: null, labels: [], who: [], people: [] }], text, without: [], ...(operation === WRITE ? { letter: { from: nobody, to: nobody, contact: null, wrote: { name: null, check: "unknown", received_at: iso(now) }, ready: false } } : { reply: { ...mail, received_at: iso(now), answered: null, answered_at: null } }) };
+        await tx.run("UPDATE oiksys_proposals SET result='ended', subject=$2, decided=COALESCE(decided, $3), ended=$3 WHERE id=$1", [id, subject, now]);
+        await tx.run("UPDATE oiksys_proposal_parts SET state='stopped', outcome='[\"none\"]', reason='mailbox_gone', next=NULL, shown=$2 WHERE proposal_id=$1", [id, JSON.stringify(shown)]);
+      }
       return { left: rows.length - over.length };
     });
   }
@@ -431,7 +442,7 @@ export class Proposals {
         await this.permissions.lock(tx);
         await this.reads.current(tx, call);
         await this.withinLimit(tx, given, current, digest);
-        if (mailbox && this.#gone.get(person + " " + mailbox) >= began) hidden();
+        if (mailbox && this.#gone.get([op.dueno, person, mailbox].join(" ")) >= began) hidden();
         // A part needs its own client, and the ones where nothing is done and something is read: without them there is nothing to compare with.
         const does = new Set(answer.parts.map(part => part.client.id)), needs = client => JSON.stringify(kept.filter(one => one.id === client || !does.has(one.id)));
         const things = answer.parts.reduce((all, part) => all + part.items.length, 0);
@@ -804,8 +815,9 @@ export const createListService = ({ store, ...door }) => agentDoor({ ...door, sc
   routes: path => path === PREPARE && (body => (store ? store.prepare(connected(body, "operation", "input")) : hidden())) });
 /** Only the way out of the mail says that a mailbox was disconnected, with the credential of its application. */
 export const createMailGoneService = ({ store, ...door }) => agentDoor({ ...door, allows: ({ name, apps }) => keepsMail(name) && apps.includes(name), most: 4096,
-  routes: path => path === MAIL_GONE && (body => {
-    exactly(body, ["person_id", "address", "at"]);
+  routes: path => path === MAIL_GONE && ((body, { name }) => {
+    exactly(body, ["person_id", "address", "at", ...Object.hasOwn(body, "told") ? ["told"] : []]);
+    if (Object.hasOwn(body, "told") && typeof body.told !== "boolean") invalid();
     if (!text(body.person_id, 100) || !text(body.address, 254) || !Number.isSafeInteger(body.at)) invalid();
-    return store ? store.mailGone(body) : { left: 0 };
+    return store ? store.mailGone(body, name) : { left: 0 };
   }) });
