@@ -8,6 +8,8 @@
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 import P from "../public/_frame/v1/es-profile.js";
+import F from "../public/_frame/v1/es-profile-photo.js";
+import N from "../public/_frame/v1/es-notices.js";
 import D from "../public/_frame/v1/es-agent-record.js";
 import PAGES, { currentSection } from "../public/_frame/v1/pages.js";
 import { guideMenu, inHelp, PROBLEMS } from "./render-frame-menu.mjs";
@@ -61,10 +63,10 @@ export function aliasRows({ matrix }) {
 export function interfaceGuidePage({ site, lockup, matrix }) {
   const t = T.interfaceGuide, f = T.frame, g = T.guides, i = T.inicio;
   // The names the texts mention are the menu's own, and those of the blocks, the ones they had.
-  const names = { ...guideMenu(matrix), look: P.look.title,
+  const names = { ...guideMenu(matrix), look: P.look.mode, photo: F.stored, myNotices: N.name,
     notices: i.notices.title, quick: i.quick.title, work: i.work.title, notifications: i.notifications.title, ownClients: i.clients, inbox: i.inbox.title,
-    role: P.post.title, permissions: P.can.title, agent: P.agent.title, record: D.own.title, session: P.out, skip: f.skip, issues: PROBLEMS,
-    views: P.menu.title, posts: P.posts.title, plane: P.plane.title, keys: P.keys.title, stored: P.stored.title, secondFactor: P.second.title,
+    role: P.post.title, permissions: P.can.detail, agent: P.agent.title, record: D.own.title, seeAll: P.agent.door.seeAll, session: P.out, skip: f.skip, issues: PROBLEMS,
+    posts: P.posts.title, plane: P.plane.title, keys: P.keys.title, stored: P.stored.title, previous: P.stored.previous, secondFactor: P.second.title,
     // What the search finds is what its own box says («Buscar clientes y herramientas»): if that grows, so does this.
     found: T.search.hint.replace(/^Buscar /, "") };
   if (names.found === T.search.hint) throw new Error("interface guide: the hint of the search box no longer starts with «Buscar »");
@@ -82,9 +84,8 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
   // The guide of the mobile app is the written guide of Guías, with the title Guías gives it.
   const [mobileBefore, mobileLink, mobileAfter] = t.mobile, mobileGuide = WRITTEN_GUIDES.find(([id]) => id === "movil");
   if (mobileGuide?.[1] !== mobileLink) throw new Error("interface guide: the title of the mobile guide is not the one Guías shows");
-  // A row that is true only for some sessions (es.js: "search", "views") comes hidden: shell.js shows a
-  // [data-ok-if] row when the session has that on.
-  const WHEN = { search: ' data-ok-if="search" hidden', views: ' data-ok-if="views" hidden' };
+  // Only a session with search shows the two rows about it.
+  const WHEN = { search: ' data-ok-if="search" hidden' };
   const mark = (when) => { if (when !== undefined && !WHEN[when]) throw new Error(`interface guide: no such condition «${when}»`); return WHEN[when] ?? ""; };
   const items = (list) => `<ul class="ok-list is-plain">\n${list.map(([title, text, when]) => `<li class="ok-item"${mark(when)}><div><b class="ok-item-title">${say(title)}</b><p>${say(text)}</p></div></li>`).join("\n")}\n</ul>`;
   return frameDocument({ site, lockup, title: t.pageTitle, current: "guias", script: "/_frame/v1/page.js", main: `<header class="ok-ph">

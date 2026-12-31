@@ -17,8 +17,9 @@ export const PROBLEMS = `${W.frame.help}, en «${H.views.problems}»`;
 /** What the guides call the parts of the menu, by the names the menu itself shows. */
 export function guideMenu(matrix) {
   const sections = matrix.sections.filter(s => s.status !== "soon"), name = s => sectionName(matrix, s), label = Object.fromEntries(sections.map(s => [s.id, name(s)]));
-  const modules = sections.filter(s => s.status === "module")
-    .sort((a, b) => Number(FOOT.includes(a.id)) - Number(FOOT.includes(b.id)) || name(a).localeCompare(name(b), "es"))
+  // Administración already uses the new frame. Only the separate modules retain the earlier navigation.
+  const modules = sections.filter(s => s.status === "module" && !FOOT.includes(s.id))
+    .sort((a, b) => name(a).localeCompare(name(b), "es"))
     .map(name);
   return { home: label.home, clients: T.frame.entries.clients, all: W.frame.all, allShort: W.frame.allShort, help: W.frame.help,
     mine: W.home.views.mine, arrived: W.home.views.arrived, profile: W.frame.profile, logout: W.frame.logout,
