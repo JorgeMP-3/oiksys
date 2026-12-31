@@ -397,12 +397,13 @@ for (const waiting of ["session", "connector"]) test(`withdrawing a read wins ov
   assert.equal((await readApp(mine)).status, 200);
 });
 
-const MINE = "plane-tasks.mine@1", NEXT = "appointments.next@1";
+const MINE = "plane-tasks.mine@1", NEXT = "appointments.next@1", SEARCH = "oiksys.search@1";
 const missing = { status: 404, body: { error: { code: "not_found" } } };
 
 async function allowBoth(person, agent) {
-  const { reads } = (await person.api("/api/bff/v1/agents")).body.agents.find(one => one.id === agent.id);
-  assert.deepEqual(reads.map(r => [r.id, r.allowed]).sort(), [[NEXT, false], [MINE, false]]);
+  // The search of the portal has a line of its own, the first (agent-search.test.mjs).
+  const [search, ...reads] = (await person.api("/api/bff/v1/agents")).body.agents.find(one => one.id === agent.id).reads;
+  assert.deepEqual([search, ...reads].map(r => [r.id, r.allowed]).sort(), [[NEXT, false], [SEARCH, false], [MINE, false]]);
   const paths = {};
   for (const { id, stamp } of reads) {
     paths[id] = "/api/bff/v1/agents/" + agent.id + "/reads/" + stamp;
@@ -552,7 +553,7 @@ test("an update keeps the unchanged read alone, and a restored copy grants neith
   assert.deepEqual(await next(mine), missing);
   assert.equal((await allow(mine, update[NEXT])).status, 404);
   const replacement = await wire.connect(db, member.id), restored = await choices(replacement);
-  assert.deepEqual(Object.values(restored).map(row => row.allowed), [false, false, false]);
+  assert.deepEqual(Object.values(restored).map(row => row.allowed), [false, false, false, false]);
   assert.deepEqual(await list(replacement), []);
   assert.deepEqual(await readApp(replacement), missing);
   assert.deepEqual(await next(replacement), missing);
@@ -633,8 +634,8 @@ test("the agent can explain a missing permission only for a program this person 
   await set([grant(member.id, [])]);
   assert.deepEqual(await list(mine), empty);
   const revoked = await choices();
-  assert.ok(revoked.reads[0].allowed);
-  assert.equal(revoked.reads[0].disabled, undefined);
+  const read = revoked.reads.find(one => one.id === MINE);
+  assert.deepEqual([read.allowed, read.disabled], [true, undefined]);
   assert.equal(revoked.proposals[0].disabled, undefined);
 });
 
@@ -644,7 +645,7 @@ test("company switches apply to every connection, spare the portal and never rev
   const key = "agent_program.appointments";
   const config = (await owner.api(settingsPath)).body;
   assert.deepEqual(config.settings.filter(s => s.group === "agent_programs").map(s => [s.label, s.value]).sort(),
-    [["Citas", true], ["Plane", true]]);
+    [["Búsqueda", true], ["Citas", true], ["Plane", true]]);
   const body = { version: config.version, values: { [key]: false } };
   assert.equal((await member.api(settingsPath, "PUT", body)).status, 403);
   assert.equal((await owner.api(settingsPath, "PUT", body, { "x-csrf-token": "" })).status, 403);
@@ -675,7 +676,7 @@ test("company switches apply to every connection, spare the portal and never rev
   assert.equal((await member.api(paths[MINE], "DELETE")).status, 200);
   assert.deepEqual((await readApp(mine, null)).body, { operations: [], changes: [], disabled: ["Citas"] });
   await switchProgram(owner, true);
-  assert.deepEqual(await choices(), original.map(row => row.id === MINE ? { ...row, allowed: false } : { ...row, disabled: "Citas" }));
+  assert.deepEqual(await choices(), original.map(row => row.id === MINE ? { ...row, allowed: false } : row.id === SEARCH ? row : { ...row, disabled: "Citas" }));
   assert.deepEqual(await readApp(mine), missing);
   assert.equal((await readApp(other)).status, 200);
   const audit = (await owner.api("/api/admin/audit")).body.entries.filter(e => e.key === "agent_program." + APP);
