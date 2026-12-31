@@ -24,6 +24,20 @@ const clean = (text, most, lines = false) => {
 /** As it is looked for: small letters without accents. */
 export const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+/**
+ * The clients of `reads`, together the ones with the same words left to look for in what is written: everything of a client that is called as a
+ * word has that word already. Each word once.
+ */
+function byWords(reads, words) {
+  const groups = new Map();
+  for (const client of reads) {
+    const left = [...new Set(words.filter(({ clients }) => !clients.has(client)).map(({ word }) => word))], key = JSON.stringify(left);
+    if (!groups.has(key)) groups.set(key, { left, clients: [] });
+    groups.get(key).clients.push(client);
+  }
+  return [...groups.values()];
+}
+
 /** What somebody asked for is not right (422), is not theirs (404), has changed meanwhile (409) or has to be uploaded again (410). */
 export class Refused extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
@@ -56,6 +70,14 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       person TEXT NOT NULL, made_at INTEGER NOT NULL, versions TEXT NOT NULL) STRICT;
     CREATE INDEX IF NOT EXISTS by_arrival ON versions (made_at);
     PRAGMA user_version = 1`);
+  // `folded`: the name as it is looked for. A version of before 1.7.2 opens this file, and what it writes has none until this one is back.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('pieces') WHERE name = 'folded'").get()) db.exec("ALTER TABLE pieces ADD COLUMN folded TEXT");
+  db.exec(`CREATE INDEX IF NOT EXISTS pieces_by_client ON pieces (client);
+    CREATE INDEX IF NOT EXISTS pieces_to_fold ON pieces (id) WHERE folded IS NULL`);
+  db.function("plain", { deterministic: true }, plain);
+  const toFold = db.prepare("SELECT 1 FROM pieces WHERE folded IS NULL LIMIT 1"), fold = db.prepare("UPDATE pieces SET folded = plain(name) WHERE folded IS NULL");
+  const foldAll = () => { if (toFold.get()) fold.run(); };
+  foldAll();
   // Each piece with its last version, what was decided of it, and which one is good: the last one that was approved. `owner`, who
   // uploaded the piece; `shared`, whether somebody else has uploaded a version of it.
   const LAST = `SELECT p.id, p.client, p.name, p.due, v.n, v.picture, v.file, v.made_by, v.made_at, d.what, d.text, d.person, d.made_at AS decided_at,
@@ -63,6 +85,8 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
     FROM pieces p JOIN versions v ON v.piece = p.id AND v.n = (SELECT max(n) FROM versions WHERE piece = p.id)
     LEFT JOIN decisions d ON d.piece = v.piece AND d.n = v.n
     LEFT JOIN versions g ON g.piece = p.id AND g.n = (SELECT max(n) FROM decisions WHERE piece = p.id AND what = 'approve')`;
+  // The same as stateOf, for a search.
+  const STATE = "CASE d.what WHEN 'approve' THEN 'approved' WHEN 'changes' THEN 'changes' ELSE 'review' END";
   const every = db.prepare(LAST + " ORDER BY p.due IS NULL, p.due, p.name, p.id"), one = db.prepare(LAST + " WHERE p.id = ?");
   const history = db.prepare(`SELECT v.n, v.picture, v.file, v.made_by, v.made_at, i.width, i.height, d.what, d.text, d.person, d.made_at AS decided_at
     FROM versions v JOIN pictures i ON i.id = v.picture LEFT JOIN decisions d ON d.piece = v.piece AND d.n = v.n WHERE v.piece = ? ORDER BY v.n DESC`);
@@ -185,7 +209,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
         if (before) return before;
         mustWait(asked.picture, asked.client, person);
         if (one.get(asked.id)) throw new Refused(409, "version_conflict");
-        db.prepare("INSERT INTO pieces (id, client, name, due, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?)").run(asked.id, asked.client, name, asked.due, person, now());
+        db.prepare("INSERT INTO pieces (id, client, name, due, made_by, made_at, folded) VALUES (?, ?, ?, ?, ?, ?, ?)").run(asked.id, asked.client, name, asked.due, person, now(), plain(name));
         return write(asked, 1, person);
       });
     },
@@ -276,10 +300,17 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
     /**
      * What somebody looks for, approved or not: `words`, each one with the clients that are called so. First what waits, by day, and then
      * what was approved, the last one first. One that waits for this person says it as in Inicio, and can be answered there.
+     * SQLite reads only what is of their clients, and gives one more than what is shown: everybody else waits while it looks.
      */
     found({ reads, can, person, words }) {
-      const all = readable(reads).filter((piece) => words.every(({ word, clients }) => clients.has(piece.client) || plain(`${t.kind} ${piece.name} ${t.state[stateOf(piece)]}`).includes(word)));
-      const hits = [...all.filter(({ what }) => what !== "approve"), ...all.filter(({ what }) => what === "approve").sort((a, b) => b.decided_at - a.decided_at)];
+      foldAll();
+      const asked = words.filter(({ word }) => !plain(t.kind).includes(word)), saying = (word) => JSON.stringify(Object.keys(t.state).filter((state) => plain(t.state[state]).includes(word)));
+      const first = "ORDER BY d.what IS 'approve', CASE d.what WHEN 'approve' THEN -d.made_at END, p.due IS NULL, p.due, p.name, p.id LIMIT ?";
+      const some = byWords(reads, asked).flatMap(({ left, clients }) => db.prepare(`SELECT p.id FROM pieces p INDEXED BY pieces_by_client JOIN versions v ON v.piece = p.id AND v.n = (SELECT max(n) FROM versions WHERE piece = p.id)
+        LEFT JOIN decisions d ON d.piece = v.piece AND d.n = v.n WHERE p.client IN (SELECT value FROM json_each(?))
+        ${left.map((word) => `AND (instr(p.folded, ?) ${saying(word) === "[]" ? "" : `OR ${STATE} IN (SELECT value FROM json_each(?))`})`).join(" ")} ${first}`)
+        .all(JSON.stringify(clients), ...left.flatMap((word) => (saying(word) === "[]" ? [word] : [word, saying(word)])), FOUND + 1));
+      const hits = db.prepare(`${LAST} WHERE p.id IN (SELECT value FROM json_each(?)) ${first}`).all(JSON.stringify(some.map(({ id }) => id)), FOUND + 1);
       return { schema_version: "oiksys-work.v1", more: hits.length > FOUND, found: hits.slice(0, FOUND).map((piece) => ({ ...(rowOf(piece, person, can) ?? { id: piece.id, title: piece.name, due: piece.due, client: { id: piece.client }, picture: pictureOf(piece) }), state: t.state[stateOf(piece)], done: piece.what === "approve" })) };
     },
     /**
