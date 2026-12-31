@@ -517,7 +517,10 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.match(await page.locator(".ok-theirs a").first().getAttribute("href"), /clientes\/\?cliente=cl_/);
       await none();
       await page.locator('[data-ok-view="arrived"]:visible').click();
-      assert.match(await page.locator(".ok-none").innerText(), /No ha llegado nada nuevo/);
+      const lead = "No ha llegado nada nuevo", explanation = "Aquí verás lo que te digan otras personas y tus agentes.";
+      await title(page, lead).waitFor();
+      assert.equal(await page.locator(".ok-turns .ok-none").innerText(), explanation);
+      for (const text of [lead, explanation]) assert.equal(await page.getByText(text, { exact: true }).count(), 1);
       await none();
     });
 

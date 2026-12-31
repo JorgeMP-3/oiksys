@@ -40,7 +40,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
       await ok(api(`${at}/${id}`, "PUT", { version: 0, title: TITLE, text: OLD }));
       await ok(api(`${at}/${id}/confirm`, "POST", { version: 1 }));
       await arrived();
-      await list.getByText("No ha llegado nada nuevo").waitFor();
+      await page.getByRole("heading", { name: "No ha llegado nada nuevo" }).waitFor();
 
       // Lucía changes it twice, and has not confirmed it yet.
       await change(1, "En un papel."); await change(2, NEW);
@@ -55,7 +55,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
       assert.equal(await line.count(), 1, "showing a change leaves it unread");
       await page.locator(".ok-lead-do").getByRole("button", { name: /^Visto/ }).click();
       await panel.waitFor({ state: "detached" });
-      await list.getByText("No ha llegado nada nuevo").waitFor();
+      await page.getByRole("heading", { name: "No ha llegado nada nuevo" }).waitFor();
       await arrived();
       assert.equal(await line.count(), 0, "nor after loading the page again");
 
