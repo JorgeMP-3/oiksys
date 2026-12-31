@@ -92,7 +92,7 @@ const ROUTER_LINES = {
     'const READ = "/internal/context/v1/read";': "What is known of a client, for an agent: extracted by bffRoutes."
   },
   "clientCard": {
-    'const ROUTE = /^\\/api\\/bff\\/v1\\/clients\\/([^/]+)\\/(?:card|contacts\\/([^/]+)|logo\\/([^/]+)\\.png)$/;': "The card of a client, its contacts and its logo: extracted by bffRoutes."
+    'const ROUTE = /^\\/api\\/bff\\/v1\\/clients\\/([^/]+)\\/(?:card|sharing|contacts\\/([^/]+)|logo\\/([^/]+)\\.png)$/;': "The card of a client, its sharing, contacts and logo: extracted by bffRoutes."
   },
   "myClients": {
     'logo: row?.logo_id ? { src: `/api/bff/v1/clients/${client}/logo/${row.logo_id}.png`, width: row.logo_width, height: row.logo_height, on: row.logo_on } : null,': "The address of the logo, for whoever asks for the clients."
@@ -226,10 +226,10 @@ function bffRoutes(routers) {
   assert.match(server, /if \(cardRoute\(path\) \|\| photoRoute\(path\)\) \{/);
   const { clientCard, photos } = routers, card = clientCard.match(/contact \? \[([^\]]+)\] : logo \? \[([^\]]+)\] : \[([^\]]+)\]/); assert.ok(card);
   const cardParts = new RegExp(capture(clientCard, /const ROUTE = \/(.*)\/;/, 'card routes'));
-  ['/contacts/{id}', '/logo/{id}.png', '/card'].forEach((rest, i) => {
+  for (const [rest, methods] of [['/contacts/{id}', card[1]], ['/logo/{id}.png', card[2]], ['/card', card[3]], ['/sharing', card[3]]]) {
     assert.ok(cardParts.test('/api/bff/v1/clients/{client}' + rest));
-    for (const m of card[i + 1].matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/clients/{client}' + rest);
-  });
+    for (const m of methods.matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/clients/{client}' + rest);
+  }
   const onePhoto = '/api/bff/v1/people/{person}/photo/{id}.png';
   assert.ok(new RegExp(capture(photos, /ONE = \/(.*)\/;/, 'a photo')).test(onePhoto));
   add(capture(photos, /if \(path !== MINE\) \{\s+if \(method !== "([A-Z]+)"\)/, 'method of a photo'), onePhoto);
@@ -567,7 +567,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
   excluded.add('agent.downloadClaude');
   excluded.add('workNotices.read'); excluded.add('workNotices.choose');
   excluded.add('departures.list'); excluded.add('departures.update');
-  for (const operation of ['clientCard.directory', 'clientRegistry.archived', 'clientCard.read', 'clientCard.write', 'clientCard.writeContact', 'clientCard.removeContact', 'clientCard.logo', 'photos.mine', 'photos.put', 'photos.remove', 'photos.picture']) excluded.add(operation);
+  for (const operation of ['clientCard.directory', 'clientRegistry.archived', 'clientCard.read', 'clientCard.write', 'clientCard.sharing', 'clientCard.share', 'clientCard.writeContact', 'clientCard.removeContact', 'clientCard.logo', 'photos.mine', 'photos.put', 'photos.remove', 'photos.picture']) excluded.add(operation);
   for (const operation of ['proposedText.list', 'proposedText.read', 'proposedText.keep', 'proposedText.discard', 'proposedTextAgent.look', 'proposedTextAgent.propose']) excluded.add(operation);
   for (const operation of ['list', 'home', 'read', 'picture', 'create', 'reply', 'seen', 'delete']) excluded.add('problems.' + operation);
   for (const operation of ['connection', 'connect', 'connected', 'disconnect']) excluded.add('handed-in.' + operation);

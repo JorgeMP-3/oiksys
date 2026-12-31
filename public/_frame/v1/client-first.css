@@ -1,1 +1,120 @@
-/* OikSys frame v1 · the page of a client with nothing yet. */
+/* OikSys frame v1 · the page of a client with nothing yet. Its columns, sticky edges and bar come from client.css. */
+.ok-first { --first-field: var(--ok-surface); }
+[data-ok-mode="dark"] .ok-first { --first-field: var(--ok-bg); }
+.ok-first-logo { display: flex; align-items: end; gap: 1rem; cursor: pointer; font-size: 1rem; font-weight: 600; text-underline-offset: 0.25rem; }
+.ok-first-logo input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ok-first-logo:has(:focus-visible) { outline: 3px solid currentColor; outline-offset: 4px; }
+.ok-work .ok-first .ok-cl-name { font-size: clamp(1.25rem, calc((var(--c1) - 2 * var(--pad)) / var(--n)), calc(var(--c1) * 0.142)); }
+.ok-first-call { display: grid; gap: 0.5rem; margin-top: 1.875rem; }
+.ok-first-call b { font-weight: 680; margin-bottom: 0.25rem; }
+.ok-work .ok-first-call input { height: 2.875rem; padding: 0 0.875rem; border: 0; border-radius: var(--ok-r-ctl); background: rgb(255 255 255 / 17%); color: inherit; min-width: 0; font: inherit; }
+[data-ok-mode="dark"] .ok-work .ok-first-call input { background: var(--ok-surface-2); }
+.ok-work .ok-first-call input::placeholder { color: inherit; opacity: 0.92; }
+.ok-work .ok-first-call input:focus { outline: 3px solid currentColor; outline-offset: 0; }
+.ok-work .ok-first-call .ok-btn, .ok-work .ok-first-quick .ok-btn { min-height: 2.875rem; padding-inline: 1.25rem; font-weight: 650; }
+.ok-work .ok-first-start .ok-btn { min-height: 3.125rem; padding-inline: 1.25rem; font-weight: 650; }
+.ok-first-start .ok-known-do { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.ok-first-date { margin-top: auto !important; padding-top: 1.5rem; font-size: 1rem; }
+
+.ok-first-start { min-height: clamp(26.875rem, calc(100dvh - 21.25rem), 38.75rem); padding: 2.75rem var(--pad); align-content: center; background: var(--cl-lead); }
+.ok-first-start > div { max-width: 47.5rem; }
+.ok-work .ok-first-start h3 { font: 860 clamp(2.375rem, 6.4cqi, 6.5rem) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; max-width: 15ch; text-wrap: balance; overflow-wrap: anywhere; }
+.ok-first-paper { margin-top: 1.75rem; padding: 1.5rem 1.625rem 1.625rem; background: var(--first-field); --ok-around: var(--first-field); }
+.ok-first-paper > p:first-child { display: flex; align-items: center; font-size: 1.0625rem; gap: 1.25rem; line-height: 1.3; color: var(--ok-fg-2); }
+.ok-work .ok-first-paper .ok-agent { --s: 2.75rem; }
+.ok-first-paper b { display: block; color: var(--ok-fg); }
+.ok-first-paper > p:nth-child(2) { margin: 1.125rem 0 1.25rem !important; padding-left: 1rem; box-shadow: inset 3px 0 0 var(--ok-line); overflow-wrap: anywhere; }
+.ok-first-hint { margin-top: 0.875rem !important; font-size: 1rem; line-height: 1.4; display: flex; gap: 1rem; align-items: center; }
+.ok-work .ok-first-hint :is(button, a) { border: 0; padding: 0; background: none; color: var(--ok-accent); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 0.25rem; cursor: pointer; }
+.ok-work .ok-first-hint .ok-ic { width: 2.5rem; height: 2.5rem; flex: none; padding: 0.375rem; border-radius: 50%; border: 2px solid var(--ok-fg-3); }
+.ok-first-start.is-proposed { background: var(--ok-hero); color: var(--ok-on-hero); }
+.ok-first-start.is-proposed .ok-first-hint { margin-bottom: 1.5rem !important; }
+.ok-first-write { margin-top: 1.75rem; display: grid; gap: 0.75rem; justify-items: start; }
+.ok-work .ok-first-write :is(textarea, input) { width: 100%; min-width: 0; resize: none; color: inherit; border: 0; border-radius: var(--ok-r-ctl); padding: 1.125rem 1.25rem; background: var(--first-field); font: 400 1.3125rem / 1.35 var(--ok-font); }
+.ok-work .ok-first-write textarea { min-height: 8.25rem; max-height: 30rem; field-sizing: content; }
+.ok-work .ok-first-write :is(textarea, input):focus { outline: 3px solid var(--ok-focus); outline-offset: 0; }
+.ok-first-people h3 { overflow-wrap: anywhere; }
+.ok-work .ok-first-people > .ok-cl-h { margin-bottom: 1.375rem; }
+.ok-first-people > p { margin: -0.625rem 0 1.25rem !important; }
+.ok-first-people > div { display: flex; flex-wrap: wrap; gap: 0.875rem; }
+.ok-work .ok-first-person { display: grid; align-content: start; justify-items: center; text-align: center; gap: 0.125rem; width: 8.25rem; padding: 0.875rem 0.5rem 0.75rem; border-radius: var(--ok-r-ctl); border: none; font: inherit; background: none; color: inherit; overflow-wrap: anywhere; }
+.ok-work button.ok-first-person { cursor: pointer; }
+.ok-work button.ok-first-person:hover { background: var(--ok-surface-2); }
+.ok-work .ok-first-person .ok-face { --s: 5.25rem; margin-bottom: 0.5rem; }
+.ok-first-person[aria-pressed="true"] .ok-face { box-shadow: 0 0 0 4px var(--cl-ground), 0 0 0 7px var(--ok-accent); }
+.ok-first-person b { font-weight: 680; }
+.ok-first-work { padding-bottom: 3.5rem; }
+.ok-first-work .ok-blocks { margin-top: 2.75rem; }
+.ok-first-apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.ok-work .ok-first-apps a { display: flex; align-items: center; gap: 0.875rem; color: inherit; text-decoration: none; line-height: 1.25; }
+.ok-first-apps a:hover b { text-decoration: underline; text-underline-offset: 0.25rem; }
+.ok-first-work small { display: block; margin-top: 0.25rem; color: var(--ok-fg-2); }
+.ok-first-icon { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; background: var(--ok-accent); color: var(--ok-on-accent); }
+[data-ok-mode="dark"] .ok-first-icon { background: var(--ok-surface-2); color: var(--ok-accent); }
+.ok-work .ok-first-icon .ok-ic { width: 60%; height: 60%; }
+.ok-first-cues { margin-top: 1rem; }
+.ok-first-cues p { text-wrap: wrap; color: var(--ok-fg-2); margin-bottom: 0.75rem !important; }
+.ok-work .ok-first-cues button { display: block; width: 100%; padding: 0.9375rem 0; border: 0; border-top: 1px solid var(--ok-line); color: inherit; background: none; text-align: left; font: 700 1.15625rem / 1.3 var(--ok-font); cursor: pointer; }
+.ok-first-cues button:last-child { border-bottom: 1px solid var(--ok-line); }
+.ok-first-cues button:hover { text-decoration: underline; text-underline-offset: 0.25rem; }
+
+/* The first note also fits in a single line, at the foot of what is known. */
+.ok-first-quick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; padding: 0.625rem 0.875rem 0.625rem 1.75rem; border-top: 1px solid var(--ok-line); background: var(--first-field); }
+.ok-work .ok-first-quick :is(textarea, input) { min-width: 0; width: 100%; min-height: 2.875rem; border: 0; padding: 0.625rem 0; resize: none; field-sizing: content; max-height: 12rem; background: none; color: inherit; font: inherit; }
+.ok-first-quick > :is(input, .ok-problem, .ok-known-before, .is-quiet) { grid-column: 1 / -1; }
+.ok-first .ok-cl-main > :is(.ok-quiet, .ok-now) { margin: 1rem var(--pad) !important; }
+@media (max-height: 51.875rem) and (min-width: 62.5rem) {
+  .ok-first-start { padding-block: 1.625rem; }
+  .ok-first .ok-cl-who { padding-top: 0; }
+  .ok-work .ok-first-logo .ok-logo { --s: 3.75rem; }
+  .ok-work .ok-first .ok-cl-name { margin-top: 0.625rem; }
+  .ok-work .ok-first-start h3 { font-size: 2.125rem; }
+  .ok-first-paper > p:nth-child(2) { margin: 0.625rem 0 0.75rem !important; font-size: 1rem; }
+  .ok-first-call { margin-top: 0.875rem; gap: 0.375rem; }
+  .ok-work .ok-first-call input { height: 2.375rem; }
+}
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-first .ok-cl-main { display: grid; grid-template: minmax(min-content, 0.92fr) minmax(min-content, 1fr) / minmax(0, 1.12fr) minmax(0, 1fr); overflow: auto; }
+  .ok-first-start { grid-area: 1 / 1 / 3 / 2; min-height: 0; padding: 3.5rem 4.5rem; display: grid; justify-items: start; }
+  .ok-first-start > div { max-width: 67.5rem; }
+  .ok-work .ok-first-start h3 { font-size: 6.5rem; max-width: 11ch; }
+  .ok-first-paper { margin-top: 3.25rem; padding: 2.25rem 2.375rem; }
+  .ok-first-paper > p:first-child { font-size: 1.375rem; }
+  .ok-first-paper > p:nth-child(2) { margin: 1.75rem 0 1.875rem !important; font-size: 1.4375rem; padding-left: 1.375rem; }
+  .ok-first-hint { font-size: 1.25rem; margin-top: 1.375rem !important; }
+  .ok-first-write { margin-top: 3.25rem; }
+  .ok-work .ok-first-write textarea { min-height: 15rem; font-size: 1.8125rem; padding: 1.625rem 1.875rem; }
+  .ok-work .ok-first-start .ok-btn { min-height: 4rem; padding-inline: 1.875rem; font-size: 1.3125rem; }
+  .ok-first-people { grid-area: 1 / 2; align-self: end; padding-bottom: 1.25rem; }
+  .ok-first-work { grid-area: 2 / 2; padding-top: 3.5rem; }
+  .ok-first-people > p { font-size: 1.3125rem; margin: -0.375rem 0 2.125rem !important; }
+  .ok-first-people > div { gap: 1.625rem; }
+  .ok-work .ok-first-person { width: 13.125rem; padding: 1.25rem 0.625rem; }
+  .ok-work .ok-first-person .ok-face { --s: 9.375rem; margin-bottom: 1rem; }
+  .ok-first-person b { font-size: 1.4375rem; }
+  .ok-first-apps { gap: 1.75rem; }
+  .ok-work .ok-first-apps a { font-size: 1.375rem; gap: 1.125rem; }
+  .ok-first-icon { width: 4.25rem; height: 4.25rem; }
+  .ok-first .ok-first-work small { font-size: 1.125rem; }
+  .ok-first-call { margin-top: 3.25rem; gap: 0.75rem; }
+  .ok-first-call b { font-size: 1.3125rem; margin-bottom: 0.5rem; }
+  .ok-work .ok-first-call :is(input, .ok-btn) { height: 3.75rem; font-size: 1.25rem; padding-inline: 1.125rem; }
+  .ok-first-logo { font-size: 1.25rem; }
+  .ok-work .ok-first-logo .ok-logo { --s: 7.5rem; }
+  .ok-first-date { font-size: 1.125rem; }
+  .ok-first-cues { font-size: 1.25rem; }
+  .ok-first-quick { min-height: 4.875rem; padding-left: 2.125rem; }
+  .ok-work .ok-first-cues button { padding: 1.375rem 0; font-size: 1.3125rem; }
+  .ok-work .ok-first .ok-cl-name { font-size: clamp(1.25rem, calc((var(--c1) - 2 * var(--pad)) / var(--n)), calc(var(--c1) * 0.148)); }
+}
+@container ok-cl (max-width: 32rem) { .ok-first-apps { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 51.24rem) {
+  .ok-work:has(.ok-first) .ok-crown, .ok-work:has(.ok-first) .ok-crown::before { background: var(--ok-hero); }
+  .ok-work:has(.ok-first) .ok-crown > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: var(--ok-on-hero); }
+  .ok-work:has(.ok-first) .ok-brand-company { color: inherit; }
+  .ok-first-start { padding: 1.75rem 1.25rem; min-height: 0; }
+  .ok-first-people > div { gap: 0.25rem; }
+  .ok-work .ok-first-person { width: 5.25rem; }
+  .ok-work .ok-first-person .ok-face { --s: 4rem; }
+  .ok-first-quick { padding-left: 1.25rem; }
+}

@@ -171,7 +171,7 @@ for (const { name, launch, context } of browsers()) {
       // A role that administers, and which ones do, are only the owner's.
       await page.goto(origin + "/equipo/?ver=puestos&abre=admin");
       await panel.getByText("Este puesto administra el portal: lo que da solo lo cambia un propietario: Lucía Roble.").waitFor();
-      assert.equal(await panel.getByRole("button", { name: /^(Dar un permiso|Cambiar|Quitar)/ }).count(), 0);
+      assert.equal(await panel.getByRole("button", { name: /^(Dar otra aplicación|Cambiar|Quitar)/ }).count(), 0);
       await page.goto(origin + "/equipo/?ver=ajustes&abre=admins");
       await panel.getByText("Esto solo lo cambia un propietario: Lucía Roble.").waitFor();
       assert.deepEqual([await panel.getByRole("checkbox", { name: "Equipo" }).isDisabled(), await panel.getByRole("button", { name: "Guardar" }).count()], [true, 0]);
@@ -259,7 +259,7 @@ for (const { name, launch, context } of browsers()) {
       assert.deepEqual([await start.getByRole("link").getAttribute("href"), await page.getByRole("link", { name: "Abrir Administración" }).count()], ["/next/clientes/", 0]);
       await page.goto(origin + "/equipo/?ver=puestos&abre=member");
       await page.locator(".ok-panel").getByText("lo que da solo lo cambia un propietario: Lucía Roble.").waitFor();
-      assert.equal(await page.locator(".ok-panel").getByRole("button", { name: "Dar un permiso" }).count(), 0);
+      assert.equal(await page.locator(".ok-panel").getByRole("button", { name: "Dar otra aplicación" }).count(), 0);
       await enter("dueno");
       await may(api, { kind: "rol", role: "member", clients: "*" });
       await enter("empleado");

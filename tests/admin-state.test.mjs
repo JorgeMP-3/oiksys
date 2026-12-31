@@ -366,3 +366,74 @@ test("an uncertain change of role is checked from the server with no second writ
   assert.equal(admin.state().done.action, "config");
   assert.deepEqual(server.writes, [["PUT", "/api/admin/config", { version: 3, values: { [key]: next } }]]);
 });
+
+function rolePage(grants, more = {}) {
+  const snapshot = { schema_version: "oiksys.permisos.v1", version: 5, actions: ["leer", "editar", "borrar"],
+    apps: [{ id: "crm", label: "CRM", por_cliente: true }], templates: { studio: { crm: grants } }, exceptions: { [ANA]: { crm: { editar: [SOUTH] } } } };
+  return { snapshot, ...page({ search: "?ver=puestos&abre=studio", more: { "/api/admin/permisos": () => structuredClone(snapshot) }, ...more }) };
+}
+const roleWrite = (action, clients) => ({ kind: "rol", role: "studio", app: "crm", action, clients });
+
+test("one role switch follows the visible scope, and a double press or an obsolete version never gives more", async () => {
+  const { admin, server, snapshot } = rolePage({ leer: [NORTH] });
+  await admin.start();
+  let finish;
+  server.wait = new Promise(resolve => { finish = resolve; });
+  const start = () => admin.switchRole("studio", 5, "crm", "editar"), first = start();
+  await start();
+  assert.equal(admin.state().done, null);
+  assert.deepEqual(admin.state().permits.templates.studio.crm, { leer: [NORTH] });
+  snapshot.templates.studio.crm.editar = [NORTH];
+  snapshot.version++;
+  finish();
+  await first;
+  assert.deepEqual(admin.state().permits.templates.studio.crm, { leer: [NORTH], editar: [NORTH] });
+  assert.deepEqual(admin.state().permits.exceptions[ANA].crm, { editar: [SOUTH] });
+  await start();
+  admin.go({ view: "roles", open: "admin" });
+  await admin.switchRole("studio", 6, "crm", "editar");
+  assert.deepEqual(server.writes, [["PUT", "/api/admin/permisos", { version: 5, changes: [roleWrite("editar", [NORTH])] }]]);
+});
+
+test("one role switch closes the active actions together, checks a lost answer without resending and can restore each scope", async () => {
+  const { admin, server, snapshot } = rolePage({ leer: "*", editar: [NORTH] }, { fail: "lost" });
+  await admin.start();
+  await admin.switchRole("studio", 5, "crm", "leer");
+  assert.equal(admin.state().form.problem.kind, "unknown");
+  assert.equal(admin.state().done, null);
+  await admin.switchRole("studio", 5, "crm", "editar");
+  snapshot.templates.studio.crm = {};
+  snapshot.version++;
+  await admin.check();
+  assert.deepEqual(server.writes, [["PUT", "/api/admin/permisos", { version: 5, changes: [roleWrite("leer", null), roleWrite("editar", null)] }]]);
+  await admin.undo();
+  assert.deepEqual(server.writes.at(-1), ["PUT", "/api/admin/permisos", { version: 6, changes: [roleWrite("leer", "*"), roleWrite("editar", [NORTH])] }]);
+});
+
+test("one role switch without a single scope asks for clients, after a refusal the picker never reuses the failed write", async () => {
+  for (const grants of [{}, { leer: [NORTH], editar: [SOUTH] }]) {
+    const { admin, server } = rolePage(grants);
+    await admin.start();
+    await admin.switchRole("studio", 5, "crm", "borrar");
+    const { actions, scope, clients } = admin.state().form;
+    assert.deepEqual([actions, scope, clients, server.writes], [["borrar"], "some", [], []]);
+  }
+  const { admin, server } = rolePage({ editar: "*" }, { fail: 403 });
+  await admin.start();
+  await admin.switchRole("studio", 5, "crm", "editar");
+  assert.equal(admin.state().form.quiet, true);
+  admin.pick("crm", { target: admin.one(), give: false, actions: ["editar"] });
+  admin.change({ scope: "some", clients: [SOUTH] });
+  await admin.save();
+  assert.deepEqual(server.writes[1][2].changes, [roleWrite("editar", [SOUTH])]);
+});
+
+test("one role switch cannot change the role of the administrator or a role whose administrators are unknown", async () => {
+  for (const role of ["studio", "admin"]) {
+    const { admin, server } = rolePage({ leer: "*" }, { me: { id: ME, role: "studio", owner: false } });
+    await admin.start();
+    admin.go({ view: "roles", open: role });
+    await admin.switchRole(role, 5, "crm", "leer");
+    assert.deepEqual(server.writes, []);
+  }
+});
