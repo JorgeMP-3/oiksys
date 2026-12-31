@@ -50,7 +50,7 @@ test("the company registers Microsoft once to read and once to send, and a perso
     await alert("Mira en qué día acaba el secreto.");
     await fill("", { tenant: TENANT, client: read.client, secret: read.secret, until: day(700) });
     await page.locator("#microsoft-secret").press("Enter");
-    await alert("Registro guardado. Ya se puede elegir Microsoft 365.");
+    await alert("Registro guardado, sin probar: se sabrá cuando alguien entre con Microsoft 365.");
     await page.getByText("Con Microsoft 365 por ahora solo se lee.", { exact: false }).waitFor();
     await page.getByText("Cómo se registra el envío").click();
     await picture("registration-send");
@@ -61,7 +61,7 @@ test("the company registers Microsoft once to read and once to send, and a perso
     await page.getByText("Cómo se registra el envío").click();
     await fill("send-", { client: send.client, secret: send.secret, until: day(20) });
     await page.locator("#microsoft-send-secret").press("Enter");
-    await alert("Registro guardado. Ya se puede conectar el envío de Microsoft 365.");
+    await alert("Registro guardado, sin probar: se sabrá cuando alguien conecte el envío de Microsoft 365.");
     await page.getByText("Crea otro en Microsoft 365 y pégalo aquí.", { exact: false }).waitFor();
     for (const { secret } of [read, send]) assert.deepEqual([(await page.content()).includes(secret), await page.locator("input").evaluateAll((all, value) => all.filter((one) => one.value === value).length, secret)], [false, 0], SECRET);
     await picture("registered");

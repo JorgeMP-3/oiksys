@@ -304,12 +304,13 @@ export const notedBy = (row, me) => (row.shows?.hour && row.shows.person && row.
 export const asksToRepair = (row) => row.source.startsWith("app:") && Boolean(row.id?.startsWith("aviso."));
 /**
  * **The order of what waits, and the only place where it is.** First, what somebody cannot go on with until this person answers:
- * what is late, for today or for tomorrow, by its day, and then what comes back to be changed (`back`), whatever its day, and what has no day. After it, their own work: what cannot wait, what
+ * what is late, for today or for tomorrow, by its day, and then what comes back to be changed (`back`), whatever its day, and what has no day. Under it, what an agent did or did not do and is only to be read (`over`). After it, their own work: what cannot wait, what
  * is for today or goes wrong, and the rest by its day. Last, whatever day it has, what an application asks to repair. Between two that are equal, first what comes back with a change that somebody asked for, and
  * then the one that has waited longer.
  */
 function turnOf(row) {
   if (asksToRepair(row)) return 9;
+  if (row.over) return 3.5;
   // What was withdrawn is where it was while it waited.
   const days = daysTo(row), asked = asksOf(row) || row.kind === "withdrawn";
   if (asked && days !== null && days <= 1) return days < 0 ? 0 : 1 + days;
