@@ -6,7 +6,7 @@ import { isCompany } from "./known-topics.js";
 import Client from "./es-client.js";
 import { ago, callsOf } from "./client-model.js";
 import { face } from "./faces.js";
-import Q from "./es-requests.js";
+import Q, { shownNames } from "./es-requests.js";
 import L from "./es-talk.js";
 import PAGES from "./pages.js";
 import { ask, askEnd, button, closeButton, facts, icon, linkButton, loading, problemLine } from "./work-controls.js";
@@ -209,7 +209,7 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
       ${problem?.kind === "draft" && request?.draft ? box("", request.draft, changed ? html`<span class="ok-known-do">${button({ label: Q.kept.read, click: () => answers.accept(frontOf(request)) })}</span>` : nothing) : nothing}
       <p class="ok-quiet">${request ? Q.form.about : nothing} ${Q.form.keeps}</p>
       ${unkept(answers.unkept(answers.state().id), () => answers.keep(answers.state().id))}
-      <div class="ok-ask-end">${button({ label: T.close, click: shut })}${request ? button({ label: saving ? Q.form.looking : Q.form.look, type: "submit", variant: "primary", disabled: saving || changed }) : nothing}</div>
+      ${askEnd(shut, request ? button({ label: saving ? Q.form.looking : Q.form.look, type: "submit", variant: "primary", disabled: saving || changed }) : nothing, T.close)}
     </form>`;
   }
   // Without the question, that is out of their reach, only what they wrote is there.
@@ -221,14 +221,22 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
 }
 
 export const namesOf = (people, nobody) => Q.ask.names(people.map(({ display_name: name }) => name), nobody);
+// A face only for a name that is shown and identifies one person. Do not guess which of two namesakes it is.
+export function facesOf(list = [], portrait) {
+  if (!portrait) return nothing;
+  const shown = shownNames(list.map((one) => one.display_name));
+  const named = shown.map((name) => list.filter((one) => one.display_name === name)).filter((same) => same.length === 1 && same[0].id);
+  return named.length ? html`<span class="ok-whom-faces" aria-hidden="true">${named.map(([person]) => portrait(person))}</span>` : nothing;
+}
 /** What is asked and to whom, to send it. `acts`: whoever keeps it (`type`, `areas`, `submit`). `words`: its problems and its button. */
-export const questionForm = (acts, words, actions = null) => ({ question, areas, area, busy, problem }, shut) => {
+export const questionForm = (acts, words, { actions, portrait } = {}) => ({ question, areas, area, busy, problem }, shut) => {
   const none = areas.kind === "ready" && !areas.list.length, away = areas.kind === "away";
   function whom() {
     if (areas.kind === "loading") return html`<p class="ok-quiet" role="status">${Q.ask.reading}</p>`;
     if (areas.kind === "down") return problemLine(Q.ask.areasDown, retry(() => acts.areas()));
     if (none) return quiet(Q.ask.none);
-    return areas.list.map((one) => html`<label class="ok-pick"><input type="radio" name="ok-whom" .checked=${one.id === area} ?disabled=${busy} @change=${() => acts.type({ area: one.id })}><span>${namesOf(one.people ?? [], one.name)}${one.people?.some(({ display_name: name }) => name) ? html`<small>${one.name}</small>` : nothing}</span></label>`);
+    return areas.list.map((one) => html`<label class="ok-pick"><input type="radio" name="ok-whom" .checked=${one.id === area} ?disabled=${busy} @change=${() => acts.type({ area: one.id })}><span><strong>${namesOf(one.people ?? [], one.name)}</strong>${one.people?.some(({ display_name: name }) => name) ? html`<small>${one.name}</small>` : nothing}</span>
+      ${facesOf(one.people, portrait)}</label>`);
   }
   // Inside the search the one recipient already chosen is named in the heading. A choice lost since a draft still needs a press.
   const choosing = areas.kind !== "ready" || areas.list.length > 1 || (areas.list.length === 1 && !area);
@@ -238,7 +246,7 @@ export const questionForm = (acts, words, actions = null) => ({ question, areas,
     ${away || (actions && !choosing) ? nothing : html`<fieldset><legend>${Q.ask.whom}</legend>${whom()}</fieldset>`}
     ${problem ? saidIn(wordsOf(words.problems[problem.kind] ?? words.problems.down, problem.over)) : nothing}
     ${away || actions ? nothing : html`<p class="ok-quiet">${Q.ask.about}</p>`}
-    ${actions ? actions(send, busy, none) : html`<div class="ok-ask-end">${button({ label: T.close, click: shut })}${send}</div>`}
+    ${actions ? actions(send, busy, none) : askEnd(shut, send, T.close)}
   </form>`;
 };
 
@@ -301,7 +309,7 @@ export function askingView({ asking, me = "", name = "", timeZone, people, nameO
   const withdraw = (client, one) => ask({ title: Q.withdraw.title, text: Q.withdraw.text, body: (shut) => html`<div class="ok-known-before"><span class="ok-known-text">${one.question}</span></div>${askEnd(shut, button({ label: Q.withdraw.yes, variant: "primary", click: () => { shut(); asking.withdraw(client, one); } }))}` });
 
   // ── The form ──
-  const fields = questionForm(asking, { problems: Q.ask.problems, send: Q.ask.send, sending: Q.ask.sending });
+  const fields = questionForm(asking, Q.ask, { portrait: people && ((person) => face(people.of(person))) });
   const form = dialog({ form: asking.form, title: ({ client }) => Q.ask.title(nameOf(client)), fields, closed: asking.close });
   // Only an actual, visible question reserves a place for its answer. The agent's unsent suggestions are elsewhere.
   function first(client) {

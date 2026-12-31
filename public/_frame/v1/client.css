@@ -257,7 +257,7 @@
 .ok-card-colour > .ok-quiet { padding-bottom: 0.75rem; }
 .ok-work .ok-card-form input[type="color"] { width: 5.25rem; padding: 0.25rem; cursor: pointer; }
 .ok-work .ok-card-form input[data-none] { opacity: 0.45; }
-.ok-ask-far { margin-right: auto; }
+.ok-ask-far { order: 2; margin-left: auto; }
 
 /* ── The widths: a laptop, the usual one, a large screen ────────────────── */
 @media (max-width: 85rem) {
