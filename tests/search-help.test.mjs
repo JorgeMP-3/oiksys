@@ -18,7 +18,10 @@ const settled = async () => { for (let i = 0; i < 8; i++) await new Promise((don
 test("«invitar», «permisos» and «contraseña» lead to an answer, each person to the one for them", () => {
   const boss = answersOf(about, data([item("administration", "Administración")], ["clients"]), session(true)), other = answersOf(about, data(), session(true)), closed = answersOf(about, data([item("administration")]), session(false));
   assert.deepEqual([ids(boss, "invitar"), ids(other, "invitar"), ids(closed, "invitar")], [["persona"], [], []]);
-  assert.deepEqual([ids(boss, "permisos"), ids(other, "PERMISO"), ids(closed, "permisos")], [["falta", "persona"], ["falta"], ["falta", "rol"]]);
+  // The guide to one's own permissions comes first. The answers about missing access and administering others still fit.
+  assert.deepEqual([ids(boss, "permisos"), ids(other, "PERMISO"), ids(closed, "permisos")], [["menu", "falta", "persona"], ["menu", "falta"], ["menu", "falta", "rol"]]);
+  assert.deepEqual(answersFor(other, "PERMISO")[0].open, ["Abrir Mi perfil", "perfil"]);
+  for (const own of [null, { ...session(true), views: false }]) assert.deepEqual(ids(answersOf(about, data(), own), "permisos"), ["falta"]);
   for (const answers of [boss, other]) assert.deepEqual([ids(answers, "contraseña"), ids(answers, "contrasena"), ids(answers, "perdido móvil")], [["entrar"], ["entrar"], ["entrar"]]);
   // Where Plane has the accounts, its own guides say it.
   const guide = { id: "acceso", group: "plane", title: "Entrar en Plane", about: "Con tu cuenta", steps: [], also: "" };
