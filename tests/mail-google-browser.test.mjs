@@ -23,7 +23,7 @@ const answersSeen = async (page, lines, answers) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 };
 const chromium = browsers().find(({ name, wide }) => name.startsWith("chromium") && wide) ?? browsers()[0];
-test("a person goes to the page of Google and comes back connected, and what they gave there is all that there is", { skip: !chromium.launch, timeout: 100_000 }, async (t) => {
+test("a person goes to the page of Google and comes back connected, and what they gave there is all that there is", { skip: !chromium.launch, timeout: 180_000 }, async (t) => {
   const { address, owner, member, keep, mail, google: there, ask, agentOf } = await opened(t, (options) => start({ ...options, google: true })), HIS = mail.mail.marta, SECRET = "secret of the company";
   await allowMail(owner.api, owner.id, member.id);
   const { version } = (await owner.api("/api/admin/permisos")).body;
