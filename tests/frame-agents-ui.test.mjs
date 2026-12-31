@@ -12,7 +12,9 @@ const company = await companyWithAgents({ after }), { db, wire, people: { owner:
 if (captures) await mkdir(captures, { recursive: true });
 const READS = ["Ver la fecha y hora de la próxima cita de un cliente", "Ver mis tareas abiertas con cliente, estado y fecha", "Leer en tu correo lo que te ha escrito alguien en los últimos 90 días"];
 const PROPOSALS = ["Preparar un cambio de día u hora de una cita", "Preparar una cita nueva con un cliente", "Preparar copias de una pieza para otros clientes", "Preparar tareas mías para darlas por terminadas", "Preparar tareas mías para pasarlas a otra persona", "Preparar una respuesta para que la revises antes de enviarla al remitente"];
-const DAY = 86_400, now = Math.floor(Date.now() / 1000), ALL = READS.length + PROPOSALS.length;
+const DAY = 86_400, now = Math.floor(Date.now() / 1000);
+
+const ALL = READS.length + PROPOSALS.length;
 /** The company of these tests has no application, so the permissions of the invented agency are put in the answer. `given` keeps what is allowed, and the server says no to `refused`. */
 async function offer(page, given, refused = new Set()) {
   const line = (purpose, i) => ({ id: purpose.startsWith("Leer en tu correo") ? "mail.written-by@1" : `app.line-${i}@1`, purpose, stamp: i.toString(16).repeat(64), allowed: given.has(purpose) });
