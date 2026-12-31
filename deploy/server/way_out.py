@@ -206,8 +206,10 @@ def more_mail(given, current, mail, release):
     return more
 
 
-def accept(manifest, address, lab, release, *, private_outside, current, sign_in=None, mail_servers=None):
-    """Check the operator's choice against the saved policy and files. Only the policy goes into roles.json."""
+def accept(manifest, address, lab, release, *, private_outside, current, sign_in=None, mail_servers=None, state=None):
+    """Check the operator's choice against the saved policy and files. Only the policy goes into roles.json.
+    `state`: the folder of the company. A release that is still coming is not inside it."""
+    state = state or release.parent
     saved = current.get("outside")
     names, bot = current.get("sign_in") or sign_in, is_bot(manifest)
     if saved and sign_in is not None and sign_in != current.get("sign_in", [])[:1 if bot else None]:
@@ -241,7 +243,7 @@ def accept(manifest, address, lab, release, *, private_outside, current, sign_in
     if address and not supported(release, program(manifest)):
         raise ValueError(TEXT["updateFirst"])
     name = manifest["nombre"]
-    folder = release.parent / "private-outside" / name
+    folder = state / "private-outside" / name
     was_private = current.get("private_outside") is True
     # Only a missing entry means public DNS. A dangling link or a failed lookup must stop the command.
     if not (private_outside or was_private or folder.parent.is_symlink()):
@@ -264,7 +266,7 @@ def accept(manifest, address, lab, release, *, private_outside, current, sign_in
     if not (private_outside or was_private):
         raise ValueError(TEXT["unexpectedPrivate"].format(name=name))
     policy = {"outside": address, **chosen, "private_outside": True}
-    hosts, _, _ = private_target(release.parent, name, policy)
+    hosts, _, _ = private_target(state, name, policy)
     return policy, ", ".join(dict.fromkeys(hosts.values()))
 
 

@@ -47,8 +47,8 @@ export function homeWords({ data, timeZone, now = () => new Date() }) {
     const said = [day && row.source !== "handed" ? I.for(day) : "", row.kind === "work" ? "" : besides(row), row.kind === "notice" ? ago(row.at) : "", row.shared ? t.team : ""].filter(Boolean).join(" · ");
     return row.urgent ? [{ text: I.urgent, mark: "warn" }, ...plain(said && " · " + said)] : plain(said);
   }
-  /** The same line for the agent of its person, without what somebody wrote, that goes apart. What they corrected in a new letter is only theirs, so from their yes on it is what became of it, and not its words. */
-  const toldOf = (row) => (row.list?.fate !== undefined && row.list.state !== "prepared" ? row.list.fate : lineOf(row).filter(({ quote }) => !quote).map(({ text }) => text).join(""));
+  /** The same line for the agent of its person, without what somebody wrote, that goes apart. What goes to one person or place has its own (`toldOf` of proposals-model.js). */
+  const toldOf = (row) => lineOf(row).filter(({ quote }) => !quote).map(({ text }) => text).join("");
   /**
    * Who has said what of it, as a person would tell it: the words of the time before, the change that somebody asks for, and since when.
    * @returns {{ person: object | null, quote?: string, text?: string, small: string }[]}  `quote`: what that person wrote, as they did

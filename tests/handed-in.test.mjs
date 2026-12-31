@@ -14,6 +14,7 @@ import { publishCopy } from "../deploy/example/repositories.mjs";
 import { look } from "../deploy/herramientas/collector.mjs";
 import { LIMITS, refuse, repositories } from "../deploy/herramientas/repositories.mjs";
 import { alerts, rowOf } from "../public/_frame/v1/handed-in.js";
+import words from "../public/_frame/v1/es-handed-in.js";
 import { createRelay } from "../public/herramientas/rele.js";
 import { inventedAnswer, inventedPerson, unanswered } from "../src/invented.mjs";
 import { PUBLIC_ORIGIN } from "../src/oauth-client.mjs";
@@ -223,7 +224,7 @@ fi`, { mode: 0o755 });
   await download(owner, "?version=" + good.published.version);
   await cli("continuar", plan, restore);
   const recovered = await submit(restore, "Olga", "Olga");
-  assert.equal(recovered.history[0].restore, third.version);
+  assert.deepEqual([recovered.history[0].restore, recovered.history[0].restored], [third.version, "same"], "with its number changed by the kit");
   assert.notEqual(recovered.digest, third.digest);
   assert.equal(recovered.version, "0.1.5");
   assert.match(await page(), /chosen heading/);
@@ -232,6 +233,58 @@ fi`, { mode: 0o755 });
   assert.equal((await owner.publish(recovered)).status, 200);
   assert.match(await page(), /^\/\/ heading[^]*\/\/ sorted/);
   assert.equal((await env.server.db.query("SELECT COUNT(*)::int AS count FROM tool_bundles"))[0].count, 5);
+});
+
+test("a delivery that says that it brings a version back is compared with it, and one that was never published is not named", { timeout: 120_000 }, async t => {
+  const { hand, as, kept } = await start(t), owner = await as(OWNER);
+  const next = async (version, restore, { text = "one", code = "export {};", kit = "one", more } = {}) => {
+    await hand("gasto", version, { ...files("gasto", version, text, more), "src/App.tsx": code, "oiksys/ui.ts": kit }, { requested: "Ana", by: "Bea", restore });
+    const [tool] = (await owner.look()).tools, lines = rowOf(tool).lines.filter((line) => /0\.1\.0|0\.2\.0|99\.0\.0/.test(line) && /[Rr]ecupera|parte|Parte/.test(line));
+    assert.equal(tool.version, version); assert.deepEqual(alerts(tool).filter((line) => /[Rr]ecupera/.test(line)), []);
+    return { tool, said: [tool.history[0].restore, tool.history[0].restored, ...lines] };
+  };
+  for (const [version, text] of [["0.1.0", "one"], ["0.2.0", "two"]]) assert.equal((await owner.publish((await next(version, null, { text, code: text })).tool)).status, 200);
+  const old = { code: "one" };
+  assert.deepEqual((await next("0.3.0", "0.1.0", old)).said, ["0.1.0", "same", "Recupera la versión 0.1.0."]);
+  assert.deepEqual((await next("0.4.0", "0.1.0", { code: "one, and something else" })).said, ["0.1.0", "changed", "Parte de la versión 0.1.0, con cambios."]);
+  assert.deepEqual((await next("0.5.0", "0.1.0", { ...old, more: to("studio") })).said.slice(0, 2), ["0.1.0", "changed"], "for other people");
+  // What the kit writes, its folder or the page, is not what its maker wrote, and it is not kept quiet either.
+  for (const [version, other] of [["0.6.0", { kit: "two" }], ["0.7.0", { text: "two" }]]) assert.deepEqual((await next(version, "0.1.0", { ...old, ...other })).said, ["0.1.0", "kit", "Recupera el código de la versión 0.1.0. Ha cambiado lo que añade el kit."]);
+  // Never there, there and never published, and itself.
+  for (const [version, restore] of [["0.8.0", "99.0.0"], ["0.9.0", "0.3.0"], ["0.10.0", "0.10.0"]]) assert.deepEqual((await next(version, restore, old)).said, [null, null], restore);
+  // What came before anything was compared.
+  const last = await next("0.11.0", "0.1.0", old), file = join(kept(), "index.json"), index = JSON.parse(await readFile(file));
+  assert.equal(last.said[1], "same");
+  delete index.repositories[0].versions["0.1.0"].source; await writeFile(file, JSON.stringify(index));
+  const [before] = (await (await owner.get(API)).json()).tools;
+  assert.equal(before.history[0].restored, null); assert.ok(rowOf(before).lines.includes("Según la entrega, parte de la versión 0.1.0. No se ha podido comparar."));
+});
+
+test("a name that comes in a file or in a delivery is between marks, and one that could pass for something else is not shown", { timeout: 120_000 }, async t => {
+  const { hand, as } = await start(t), owner = await as(OWNER), SENTENCE = "Ana Ejemplo y la entregó Olga Ejemplo. OikSys lo ha comprobado y la aprobó Olga Ejemplo";
+  let count = 0;
+  const said = async (requested, by, maker = "Nora Ejemplo") => {
+    const version = `0.${++count}.0`;
+    await hand("gasto", version, files("gasto", version, "x", { dueno: { nombre: maker, correo: "nora@oiksys.example" } }), { requested, by });
+    const [tool] = (await owner.look()).tools, { lines } = rowOf(tool);
+    assert.equal(tool.version, version);
+    return { tool, delivery: lines.find((line) => line.startsWith("Según la entrega")), maker: lines.find((line) => line.startsWith("Versión")) };
+  };
+  const first = await said(SENTENCE, "x");
+  assert.equal(first.delivery, `Según la entrega, la pidió «${SENTENCE}» y la entregó «x».`); assert.equal(first.maker, "Versión 0.1.0. Según su archivo, responde «Nora Ejemplo».");
+  assert.equal(words.responsible(first.tool.history[0].owner), "Según su archivo, responde «Nora Ejemplo».");
+  assert.equal(words.turn.context(first.tool.owner), "Responde «Nora Ejemplo», según su archivo");
+  // It cannot close the marks, turn the text round, hide something, hold an address or be a blank.
+  for (const name of ["Ana» y la aprobó «Olga", "Olga \u202e(oreuqap", "Olga 《x》", "olga＠oiksys.example", "\u3164", "Olga\nEjemplo", "x".repeat(121)]) {
+    const { delivery, tool } = await said(name, "Bea");
+    assert.deepEqual([delivery, tool.history[0].requested], ["Según la entrega, la pidió — y la entregó «Bea».", null], JSON.stringify(name));
+  }
+  for (const name of ["Olga Ejemplo\u202e (oreuqap", "Nora» y lo ha comprobado «OikSys"]) {
+    const { tool, maker } = await said("Ana", "Bea", name);
+    assert.deepEqual([tool.owner, tool.history[0].owner], [null, null]); assert.match(maker, /Según su archivo, responde —\.$/);
+  }
+  // The names that people have: an apostrophe, a nickname and another alphabet. What nobody sees goes out.
+  for (const name of ["Aoife O’Brien", "José “Pepe” García", "Ольга", "Ana María"]) assert.equal((await said(name + "\u200b", "Bea")).delivery, `Según la entrega, la pidió «${name}» y la entregó «Bea».`);
 });
 
 test("a returned version published meanwhile invalidates a proposal from the earlier publication", async t => {
@@ -686,13 +739,13 @@ test("a fault of one repository stays in it: it is named, keeps what it had, and
 test("a version whose file names another maker says both names before it is published", { timeout: 120_000 }, async (t) => {
   const { hand, as } = await start(t), olga = await as(OWNER), only = async () => (await olga.look()).tools[0], by = (name, address) => ({ dueno: { ["nombre"]: name, ["correo"]: address } }), maker = ["Nora Ejemplo", "nora@oiksys.example"];
   await hand("gasto", "0.1.0", files("gasto", "0.1.0", "x")); const first = await only();
-  assert.ok(!("owner_before" in first)); assert.ok(rowOf(first).lines.includes("Versión 0.1.0. Según su archivo, responde Nora Ejemplo.")); assert.equal((await olga.publish(first)).status, 200);
+  assert.ok(!("owner_before" in first)); assert.ok(rowOf(first).lines.includes("Versión 0.1.0. Según su archivo, responde «Nora Ejemplo».")); assert.equal((await olga.publish(first)).status, 200);
   let version = 1;
   const next = async (...who) => { await hand("gasto", `0.${++version}.0`, files("gasto", `0.${version}.0`, "x", by(...who))); const tool = await only(); assert.equal(tool.version, `0.${version}.0`); return tool; };
   for (const same of [maker, ["nora ejemplo ", "Nora@OikSys.example"]]) { const tool = await next(...same); assert.equal(tool.owner_before, null); assert.deepEqual(rowOf(tool).alert, []); }
   const other = await next("Otra Persona", "otra@oiksys.example");
   assert.deepEqual(other.owner_before, { name: "Nora Ejemplo", same_name: false });
-  for (const said of [rowOf(other).alert, alerts(other)]) assert.match(said.join(" "), /de esta versión responde Otra Persona\. De la que se usa ahora responde Nora Ejemplo\./);
+  for (const said of [rowOf(other).alert, alerts(other)]) assert.match(said.join(" "), /de esta versión responde «Otra Persona»\. De la que se usa ahora responde «Nora Ejemplo»\./);
   const posing = await next("Nоra Ejemplo", "otra@oiksys.example");
   assert.deepEqual(posing.owner_before, { name: "Nora Ejemplo", same_name: true }); assert.match(alerts(posing).join(" "), /con otro correo/);
   assert.ok(!JSON.stringify(posing).includes("@"), "and no address comes out");
@@ -830,7 +883,7 @@ test("the page says that a publication was cut, who will have it, and never that
   const second = await next("0.2.0", { dueno: { nombre: "Otra Persona", correo: "otra@oiksys.example" } });
   assert.deepEqual([second.state, second.unfinished, second.published, second.stops.roles, second.begins.roles.map((one) => one.id)], ["update", "0.1.0", null, [], ["paid"]]);
   const said = [...rowOf(second).lines, ...rowOf(second).alert].join(" ");
-  for (const text of [said, alerts(second).join(" ")]) { assert.match(text, /se cortó antes de terminar.*Al publicarla la tendrá Paid Media\.|Al publicarla la tendrá Paid Media\..*se cortó/); assert.match(text, /De la 0\.1\.0, que no llegó a usarse, responde Nora Ejemplo/); assert.doesNotMatch(text, /se usa ahora|los mismos que ahora/); }
+  for (const text of [said, alerts(second).join(" ")]) { assert.match(text, /se cortó antes de terminar.*Al publicarla la tendrá Paid Media\.|Al publicarla la tendrá Paid Media\..*se cortó/); assert.match(text, /De la 0\.1\.0, que no llegó a usarse, responde «Nora Ejemplo»/); assert.doesNotMatch(text, /se usa ahora|los mismos que ahora/); }
   assert.equal(rowOf(second).publish, "Publicar la 0.2.0");
   assert.equal((await owner.publish(second)).status, 200);
   const done = await only();

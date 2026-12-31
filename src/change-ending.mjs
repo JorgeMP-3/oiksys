@@ -1,5 +1,5 @@
 // How a change that an agent prepared ended, for the agent of its person (agent-home.mjs, oiksys.agent-home.v1): **what the page says of it** (mail-reply.js, proposals.js), and nobody
-// is named, because it was not told who it was for. One of a person and of no client has its words in es-proposals.js, also without its letter in front: a new kind of it needs nothing here.
+// is named: who it was for is told apart, to whoever may know it. One of a person and of no client has its words in es-proposals.js, also without its letter in front: a new kind of it needs nothing here.
 import { counted, endOf } from "./agent-record.mjs";
 import D from "../public/_frame/v1/es-agent-record.js";
 import { kindOf, messageKind } from "../public/_frame/v1/es-proposals.js";

@@ -12,6 +12,8 @@ export default {
   row: (time, reason) => `${time} · ${reason}`, visit: (day, time, reason) => `${day} · ${time} · ${reason}`,
   reschedule: (from, to) => from.date === to.date ? `del ${dayOf(from.date)}, de las ${from.time} a las ${to.time}`
     : `del ${dayOf(from.date, to.date)} a las ${from.time} al ${dayOf(to.date)} a las ${to.time}`,
+  // The month always, and the year only when it is not this one.
+  on: ({ date, time }, today) => `el ${dayOf(date, today.slice(0, 4))} a las ${time}`, clash: (time) => `Coincidirá con otra cita a las ${time}.`,
   overlap: (reason, time) => `«${reason}» coincidirá con otra cita a las ${time}.`,
   last: "Última cita", unmarked: "Última sin marcar", coming: "Próxima cita", off: "Anulada",
   // Who did the last thing with one, and when. `didMove` and `didCancel` go before a name that the portal writes.

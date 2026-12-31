@@ -92,8 +92,8 @@ export async function propose(dir, { dry = false, approved, fileOnly = false, re
       }
       const staging = fileOnly ? path.join(work, "staging.git") : undefined;
       tree = kept(manifest, keep(manifest, copy, [...files, ...page], staging), staging);
-      point = startingPoint(dir, manifest.nombre, REPOSITORIES);
       try {
+        point = startingPoint(dir, manifest.nombre, REPOSITORIES);
         Object.assign(point, { requested: requested ?? point.requested, by: by ?? null });
         code = preview(dir, manifest, tree, REPOSITORIES, point, fileOnly, contents);
       }

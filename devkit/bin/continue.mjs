@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { REPOSITORIES } from "../installation.mjs";
-import { readHistory, validateDetails } from "./hand-in.mjs";
-import { packed, RECORD, sourceFile } from "./pack.mjs";
+import { readHistory, readRecord, validateDetails, writeRecord } from "./hand-in.mjs";
+import { alike, packed, sourceFile } from "./pack.mjs";
 import { run } from "./environment.mjs";
 import es from "./es.mjs";
 
@@ -13,7 +13,6 @@ const MANIFEST = "oiksys-modulo.json", CHOICES = ".oiksys-conflicts";
 const valid = ok => { if (!ok) throw new Error("invalid_copy"); };
 const same = (a, b) => a === b || (a && b && a.equals(b));
 const put = (dir, file, bytes) => {
-  if (!bytes) return;
   const path = join(dir, file);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, bytes, { flag: "wx" });
@@ -37,7 +36,7 @@ function number(files, version) {
   files.set(MANIFEST, Buffer.from(JSON.stringify({ ...manifest, version }, null, 2) + "\n"));
 }
 
-function combine(temp, out, file, mine, base, published, conflicts) {
+function combine(temp, writes, file, mine, base, published, conflicts) {
   if (same(mine, base)) return published;
   if (same(published, base) || same(mine, published)) return mine;
   if ([mine, base, published].every(bytes => bytes && !bytes.includes(0))) {
@@ -51,8 +50,8 @@ function combine(temp, out, file, mine, base, published, conflicts) {
   }
   // An addition, deletion or a binary file: keep both sides separately, including the absence of one.
   conflicts.push(file);
-  put(join(out, CHOICES, "local"), file, mine);
-  put(join(out, CHOICES, "published"), file, published);
+  writes.set(`${CHOICES}/local/${file}`, mine);
+  writes.set(`${CHOICES}/published/${file}`, published);
   return mine;
 }
 
@@ -73,28 +72,43 @@ export async function resume(ticket, out, local) {
     const files = sources(history, plan.restore?.commit ?? plan.published.commit);
     number(files, version);
     const conflicts = [];
-    let mine, before, draft;
+    let mine, before, draft, left = [];
     if (local) {
       valid(!unresolved(local));
-      const from = JSON.parse(readFileSync(join(local, RECORD)));
+      const from = readRecord(local);
+      if (!from) throw Object.assign(new Error("recordBroken"), { code: "recordBroken" });
       valid(from.name === plan.name && from.reference === reference && history.has(from.base)
         && (!from.id || (from.id === plan.repository && from.repositories === REPOSITORIES)));
       draft = from.draft;
       before = sources(history, from.base);
-      mine = new Map(packed(local).files.map(path => [path, readFileSync(join(local, path))]));
+      const own = packed(local);
+      left = own.left;
+      mine = new Map(own.files.map(path => [path, readFileSync(join(local, path))]));
       number(before, version);
       number(mine, version);
     }
-    // Never open an existing directory for writing. The record goes last, only on a complete copy.
-    mkdirSync(out);
+    const writes = new Map();
     const paths = local ? new Set([...files.keys(), ...before.keys(), ...mine.keys()]) : files.keys();
     for (const file of paths) {
-      const bytes = local ? combine(temp, out, file, mine.get(file), before.get(file), files.get(file), conflicts) : files.get(file);
-      put(out, file, bytes);
+      writes.set(file, local ? combine(temp, writes, file, mine.get(file), before.get(file), files.get(file), conflicts) : files.get(file));
+    }
+    for (const [file, bytes] of writes) if (!bytes) writes.delete(file);
+    // Two names that are one on many computers. Joined, one would take the place of the other there, so nothing is written.
+    const twins = alike(writes.keys());
+    if (twins && local) { console.error(es.alike(twins)); return 1; }
+    // Never open an existing directory for writing. The record goes last, only on a complete copy, and nothing is left of an incomplete one.
+    mkdirSync(out);
+    try { for (const [file, bytes] of writes) put(out, file, bytes); }
+    catch (error) {
+      rmSync(out, { recursive: true, force: true });
+      if (!twins || error.code !== "EEXIST") throw error;
+      console.error(es.alike(twins));
+      return 1;
     }
     const record = { name: plan.name, repositories: REPOSITORIES, id: plan.repository, reference, draft,
       requested: plan.requested ?? null, base: plan.published.commit, seen: main, restore: plan.restore?.version ?? null, files: [] };
-    put(out, RECORD, JSON.stringify(record, null, 2) + "\n");
+    writeRecord(out, record);
+    if (left.length) console.log(es.stays(left));
     if (conflicts.length) { console.error(es.conflicts(out, conflicts)); return 1; }
     console.log(es.resumed(plan.published.version, version, out, plan.restore?.version, local));
     return 0;

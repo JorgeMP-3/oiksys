@@ -916,6 +916,11 @@ de una cita» in **Mi perfil**. Ask «Pasa la cita de la panadería al martes a 
 in **Inicio**. Only «Mover la cita» there [changes the appointment](contracts/oiksys-proposals-v1.md#moving-an-appointment).
 If another appointment takes that time after preparation, the move stops. Ask for a fresh proposal to review the overlap.
 
+**Making an appointment.** Update Citas to 1.10.0 or later. With the same permissions, allow «Preparar una cita nueva con un cliente»
+in **Mi perfil**: it is a line of its own, and starts off. Ask «Apunta una cita con la panadería el lunes a las once, para cerrar el presupuesto».
+If that hour already has another one that the person sees, the agent says so and asks whether they want both. Check the client, the day, the hour
+and what it is for in **Inicio**. Only «Apuntar la cita» there [makes it](contracts/oiksys-proposals-v1.md#making-an-appointment).
+
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that
 agent is refused, and so is renewing its access. To come back, the person pastes the same line again. In the one of

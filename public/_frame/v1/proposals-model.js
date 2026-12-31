@@ -108,24 +108,42 @@ export function apartIn(text, others) {
   return pieces;
 }
 
+/** How a list ended if not all of it is there, or null: it waits, it is on its way or it is there. */
+const cutOf = ({ state, good, parts }) => (state === "ended" && !good ? parts[0].outcome?.[0] ?? "unknown" : null);
+const wordsFor = ({ operation, parts: [{ message, letter }] }) => (message ? messageKind(message) : letter ? letterKind(letter) : kindOf(operation));
+/** The line of what goes to one person or place, without its address. Without `own`, only how it ended and by which program. */
+function lineFor(list, own = true) {
+  const { message, letter, text } = list.parts[0], kind = wordsFor(list), begins = !own ? "" : message ? brief(text) : brief(ungreeted(text ?? ""), 32), ended = cutOf(list);
+  return letter ? kind.line(own ? list.subject ?? "" : "", begins, ended) : kind.line(begins, ended);
+}
+/**
+ * What the row of something that goes to one person or place says to the agent of whoever has it (src/agent-home.mjs): `title`, who it is for, and `says`, both as in the page and never with an address.
+ * The page calls an answer by the subject of the letter that it answers. Somebody else wrote it, so it is in `wrote`, and there is no `title`.
+ * `own`: its words are still the ones that the agent prepared. What its person corrected is only theirs.
+ */
+export function toldOf({ title, list }, own) {
+  const { reply } = list.parts[0], says = lineFor(list, own);
+  return reply ? { says, wrote: [{ text: list.subject, when: T.answers(reply.received) }] } : { title, says };
+}
 /** One row for each list. What has been done whole is a notice; what waits for a yes, what is being done and what was left half done are for this person. */
 export function changeRows(body, timeZone) {
   if (!Array.isArray(body?.proposals)) invalid();
   return body.proposals.map((one) => {
     const waits = one?.state === "prepared";
     if (!words(one?.id) || !words(one.operation) || !words(one.program) || !STATES.includes(one.state) || !moment(one.at) || waits && !words(one.seen) || !Array.isArray(one.parts) || !one.parts.length || !waits && !(moment(one.yes_at) && moment(one.begins_at))) invalid();
-    const parts = one.parts.map((part, n) => ({ n, ...partOf(part, waits, one.operation === "mail.reply@1", timeZone) })), { message, letter } = parts[0], kind = message ? messageKind(message) : letter ? letterKind(letter) : kindOf(one.operation), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
+    const parts = one.parts.map((part, n) => ({ n, ...partOf(part, waits, one.operation === "mail.reply@1", timeZone) })), { message, letter } = parts[0], kind = wordsFor({ operation: one.operation, parts }), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
     const over = one.state === "ended", good = over && parts.every((part) => part.state === "done" && part.outcome?.every((what) => what === "done")), running = one.state === "approved";
     const names = [...new Set(parts.map(({ client }) => client?.name).filter(Boolean))], ids = new Set(parts.map(({ client }) => client?.id ?? null));
     // One for each client, also when two have the same name, and an empty one for whoever is not in sight.
     const clients = [...new Map(parts.map(({ client }) => [client?.id, client?.name ?? ""])).values()], people = [...new Set(parts.flatMap(({ items }) => (items ?? []).flatMap(({ who }) => who.map(({ name }) => name))))];
     if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject)) || (message || letter) && all !== 1 || one.operation === "mail.write@1" && !letter || letter && letter.why !== "client" && !words(one.subject)) invalid();
-    const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply, ended = over && !good ? parts[0].outcome?.[0] ?? "unknown" : null;
+    const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply, subject = words(one.subject) ? clean(one.subject) : null;
+    const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject, leaves, disabled, parts, all, made, good };
     return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && clean(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
-      context: message ? kind.line(brief(parts[0].text), ended) : letter ? kind.line(clean(one.subject ?? ""), brief(ungreeted(parts[0].text ?? ""), 32), ended) : (reply ? [kind.line(brief(ungreeted(parts[0].text), 32)), arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
+      context: message || letter ? lineFor(list) : (reply ? [lineFor(list), arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
-      list: { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject: words(one.subject) ? clean(one.subject) : null, ...(letter ? { fate: kind.line("", "", ended) } : {}), leaves, disabled, parts, all, made, good } });
+      list });
   });
 }
 

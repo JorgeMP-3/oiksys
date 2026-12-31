@@ -638,7 +638,7 @@ def prepare(state, revision, args, *, release=None, pending=None, before=None):
             raise ValueError("This name already belongs to an application.")
         accepted, private_ip = way_out.accept(manifest, args.outside, read(state / "settings.json")["LAB"] == "1",
                                               release, private_outside=args.private_outside, current=policies.get(name, {}),
-                                              sign_in=getattr(args, "sign_in", None), mail_servers=getattr(args, "mail", None))
+                                              sign_in=getattr(args, "sign_in", None), mail_servers=getattr(args, "mail", None), state=state)
         if updating:
             previous, policy_before = read(module / MANIFEST), deepcopy(policies[name])
             address = accepted.get("outside")

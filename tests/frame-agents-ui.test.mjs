@@ -11,7 +11,7 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 const company = await companyWithAgents({ after }), { db, wire, people: { owner: OWNER, other: ANA } } = company, captures = process.env.AGENTS_SCREENSHOTS;
 if (captures) await mkdir(captures, { recursive: true });
 const READS = ["Ver la fecha y hora de la próxima cita de un cliente", "Ver mis tareas abiertas con cliente, estado y fecha", "Leer en tu correo lo que te ha escrito alguien en los últimos 90 días"];
-const PROPOSALS = ["Preparar un cambio de día u hora de una cita", "Preparar copias de una pieza para otros clientes", "Preparar tareas mías para darlas por terminadas", "Preparar tareas mías para pasarlas a otra persona", "Preparar una respuesta para que la revises antes de enviarla al remitente"];
+const PROPOSALS = ["Preparar un cambio de día u hora de una cita", "Preparar una cita nueva con un cliente", "Preparar copias de una pieza para otros clientes", "Preparar tareas mías para darlas por terminadas", "Preparar tareas mías para pasarlas a otra persona", "Preparar una respuesta para que la revises antes de enviarla al remitente"];
 const DAY = 86_400, now = Math.floor(Date.now() / 1000);
 
 for (const { name, launch, context } of browsers()) {
