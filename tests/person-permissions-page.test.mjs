@@ -2,10 +2,24 @@
 // (oiksys.permisos.v1), and taking the first away takes with it the ones they have, which is said before.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import P from "../public/_frame/v1/es-admin-people.js";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after });
+
+test("Personas counts clients apart from the office in history, role previews and handovers", () => {
+  const names = ["Río", "La oficina", "La oficina del barrio", "La Oficina"];
+  assert.equal(P.did.clients(names), "tres clientes y La oficina");
+  assert.equal(P.alone.title(names), "Tres clientes y La oficina se quedan sin nadie");
+  assert.equal(P.alone.offer("Ana", names), "Dar los tres clientes y La oficina a Ana");
+  assert.equal(P.alone.did("Ana", names.slice(0, 2)), "Ana ya ve Río y La oficina");
+  assert.equal(P.alone.given(names, ["Ana"]), "Sus tres clientes y La oficina los ve Ana");
+  assert.equal(P.alone.title(["La oficina"]), "La oficina se queda sin nadie");
+  const offices = [{ name: "La oficina" }];
+  assert.match(P.which1.with("Equipo", { list: [], offices }, 1), /ve La oficina y abre una aplicación/);
+  assert.match(P.which1.with("Equipo", { list: [{ name: "Río" }], offices }, 2), /ve el único cliente y La oficina/);
+});
 
 for (const { name, context, launch, wide } of browsers().filter(one => one.name.startsWith("chromium"))) test(`${name}: Personas counts clients apart from the office but keeps its grant`, { timeout: 120_000, skip: !launch }, async (t) => {
   const browser = await launch(), company = await start();

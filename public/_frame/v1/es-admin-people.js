@@ -1,6 +1,7 @@
 // OikSys frame v1 · the Spanish text of «Personas»: the list (admin-people.js), one person (admin-person.js) and somebody who leaves
 // (admin-gone.js). What it shares with the rest of Administración is in es-admin.js, and what the server answers of a departure, in es-departures.js.
 import { agree, catalogue, clientText, phrase } from "./client-words.js";
+import { isCompany } from "./known-topics.js";
 
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} ${/^h?i(?![aeou])/i.test(names.at(-1)) ? "e" : "y"} ${names.at(-1)}`);
 const WORDS = ["ninguna", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
@@ -9,7 +10,17 @@ const big = (text) => String(text).charAt(0).toUpperCase() + String(text).slice(
 /** Up to ten, a number is said in words. */
 const said = (n) => WORDS[n] ?? n;
 const theClients = (n) => (n === 1 ? agree("el único", "la única") + clientText(" cliente") : `${agree("los", "las")} ${said(n)}${clientText(" clientes")}`);
-const visibleToRole = ({ list, offices }) => list.length ? theClients(list.length) + (offices.length ? ` y ${offices[0].name}` : "") : offices[0]?.name ?? `${agree("ningún", "ninguna")}${clientText(" cliente")}`;
+function visibleToRole({ list: clients, offices }) {
+  const scope = offices.map(one => one.name);
+  if (clients.length) scope.unshift(theClients(clients.length));
+  return scope.length ? "ve " + list(scope) : `no ve ${agree("ningún", "ninguna")}${clientText(" cliente")}`;
+}
+/** A handover or a change in the record may include both clients and the office. */
+function namedClients(names, many, limit = 1) {
+  const clients = names.filter(name => !isCompany(name));
+  return clients.length <= limit ? list(names) : list([many(clients.length), ...names.filter(isCompany)]);
+}
+const theirClients = names => namedClients(names, n => `Sus ${said(n)}${clientText(" clientes")}`);
 const thisClient = agree("este", "esta") + clientText(" cliente"), it = agree("lo", "la"), aNew = agree("uno nuevo", "una nueva");
 
 /** An application names what it does for whoever uses it, «Ver mis tareas»: said of somebody else, they are theirs. */
@@ -46,15 +57,15 @@ export default catalogue({
 
   // ── The clients that are left with nobody ──
   alone: {
-    title: (names) => (names.length === 1 ? `${names[0]} se queda sin nadie` : `${big(said(names.length))}${clientText(" clientes")} se quedan sin nadie`),
+    title: (names) => (names.length === 1 ? `${names[0]} se queda sin nadie` : `${namedClients(names, n => big(said(n)) + clientText(" clientes"))} se quedan sin nadie`),
     // `admins`: whether only whoever looks administers and sees them, somebody else too, or nobody.
     before: (first, n, admins) => ({ me: `Solo ${them(n)} veis ${first} y tú, que administras.`, some: `Solo ${them(n)} ven ${first} y quien administra.`, none: `Solo ${them(n)} ve ${first}.` })[admins],
     after: (n, admins) => ({ me: `Solo ${them(n)} ves tú, que administras.`, some: `Solo ${them(n)} ve quien administra.`, none: `No ${them(n)} ve nadie.` })[admins],
     whom: (n) => `¿A quién se ${them(n)} das?`, more: (n) => `y ${n} más`, faces: "A quién se da",
     gone: (first, agent) => `${first} ya no entra en OikSys${agent ? ", ni su agente" : ""}`,
-    given: (names, people) => `${names.length === 1 ? names[0] : `Sus ${said(names.length)}${clientText(" clientes")}`} ${them(names.length)} ${people.length === 1 ? "ve" : "ven"} ${list(people)}`,
-    notGiven: (names) => (names.length === 1 ? `${names[0]} sigue sin nadie: no se ha podido dar` : `Sus ${said(names.length)}${clientText(" clientes")} siguen sin nadie: no se han podido dar`),
-    offer: (first, names) => `Dar ${names.length === 1 ? names[0] : theClients(names.length)} a ${first}`, did: (first, names) => `${first} ya ve ${names.length === 1 ? names[0] : theClients(names.length)}`,
+    given: (names, people) => `${theirClients(names)} ${them(names.length)} ${people.length === 1 ? "ve" : "ven"} ${list(people)}`,
+    notGiven: (names) => (names.length === 1 ? `${names[0]} sigue sin nadie: no se ha podido dar` : `${theirClients(names)} siguen sin nadie: no se han podido dar`),
+    offer: (first, names) => `Dar ${namedClients(names, theClients)} a ${first}`, did: (first, names) => `${first} ya ve ${namedClients(names, theClients)}`,
   },
 
   /** Under the list: who has in an application a client that is not in their list. */
@@ -97,12 +108,12 @@ export default catalogue({
   // ── The record, about one person ──
   did: {
     role: (who, role) => `${who} le dio el puesto de ${role}`, type: { team: (who) => `${who} dijo que es del equipo`, client: (who) => `${who} dijo que es de fuera del equipo` }, gave: (who, what) => `${who} le dio ${what}`, took: (who, what) => `${who} le quitó ${what}`, list: (who) => `${who} cambió${clientText(" los clientes que ve").replace(/^ los/, agree(" los", " las"))}`, changed: (who, what) => `${who} cambió ${what}`,
-    asRole: (who, what) => `${who} dejó ${what} como en su puesto`, clients: (names) => (names.length > 2 ? `${said(names.length)}${clientText(" clientes")}` : list(names)), acts: (verbs, app) => `${list(verbs.map(small))} en ${app}`,
+    asRole: (who, what) => `${who} dejó ${what} como en su puesto`, clients: (names) => namedClients(names, n => said(n) + clientText(" clientes"), 2), acts: (verbs, app) => `${list(verbs.map(small))} en ${app}`,
   },
 
   // ── Whoever has come in and nobody knows ──
   which1: {
     title: (name) => `¿${name} es del equipo?`, came: (when) => `Entró ${when}.`, nothing: "Hasta que lo digas no ve nada.", nothingOther: "Hasta que alguien lo diga no ve nada.", team: "Es del equipo", out: "Es de fuera", outAbout: "Un cliente o un proveedor. Solo ve lo suyo, y nada de esto.",
-    with: (role, scope, apps) => `Entra con el puesto de ${role}: ve ${visibleToRole(scope)} y abre ${apps === 1 ? "una aplicación" : `${said(apps)} aplicaciones`}.`, noRole: "Después hay que darle un puesto: hasta entonces no ve nada.", pick: "Con qué puesto entra", saving: "Guardando…",
+    with: (role, scope, apps) => `Entra con el puesto de ${role}: ${visibleToRole(scope)} y abre ${apps === 1 ? "una aplicación" : `${said(apps)} aplicaciones`}.`, noRole: "Después hay que darle un puesto: hasta entonces no ve nada.", pick: "Con qué puesto entra", saving: "Guardando…",
   },
 });
