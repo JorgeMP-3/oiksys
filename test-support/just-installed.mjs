@@ -6,6 +6,7 @@ import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { tempDir } from "./tmp.mjs";
+import { searchWaits } from "./search-waits.mjs";
 
 const ROLES = fileURLToPath(new URL("../deploy/server/roles.json", import.meta.url));
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>';
@@ -43,7 +44,7 @@ export async function justInstalled(t, { applications = [], outside, signIn, pac
   process.env.OIKSYS_INSTALLATION_DIR = dir;
   const { startWorkshop } = await import("../deploy/workshop/server.mjs"), { build } = await import("../src/build.mjs");
   await build(dist);
-  return (options) => startWorkshop({ port: 0, dist, ...options, justInstalled: true });
+  return (options) => startWorkshop({ port: 0, dist, ...options, config: { searchWaits, ...options?.config }, justInstalled: true });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
