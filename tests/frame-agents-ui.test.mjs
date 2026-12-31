@@ -10,6 +10,8 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const company = await companyWithAgents({ after }), { db, wire, people: { owner: OWNER, other: ANA } } = company, captures = process.env.AGENTS_SCREENSHOTS;
 if (captures) await mkdir(captures, { recursive: true });
+const READS = ["Ver la fecha y hora de la próxima cita de un cliente", "Ver mis tareas abiertas con cliente, estado y fecha", "Leer en tu correo lo que te ha escrito alguien en los últimos 90 días"];
+const PROPOSALS = ["Preparar un cambio de día u hora de una cita", "Preparar copias de una pieza para otros clientes", "Preparar tareas mías para darlas por terminadas", "Preparar tareas mías para pasarlas a otra persona", "Preparar una respuesta para que la revises antes de enviarla al remitente"];
 const DAY = 86_400, now = Math.floor(Date.now() / 1000);
 
 for (const { name, launch, context } of browsers()) {
@@ -98,6 +100,36 @@ for (const { name, launch, context } of browsers()) {
       await button("Ver si ya está conectado").click();
       await part.getByRole("status").filter({ hasText: "Todavía no hay ningún agente nuevo" }).waitFor();
       assert.equal(await part.locator("code").isVisible(), true);
+    });
+
+    // The company of these tests has no application, so the eight permissions of the invented agency are put in the answer.
+    open("what it may do is one line with its button for each thing, all in one column, and ending it is out of that list", async ({ page, go, look, part, button, sent }) => {
+      const old = await wire.connect(db, OWNER, { program: "Codex", created_at: now - DAY }), mine = await wire.connect(db, OWNER, { created_at: now - 60 }), given = new Set(["Ver mis tareas abiertas con cliente, estado y fecha"]);
+      const offer = (rows, more) => rows.map((purpose, i) => ({ id: "x" + i, purpose, stamp: String(i + (more.proposal ? 5 : 1)).repeat(64), allowed: given.has(purpose), ...more }));
+      await page.route("**/api/bff/v1/agents", async (route) => {
+        const answer = await route.fetch(), body = await answer.json();
+        for (const one of body.agents) Object.assign(one, { reads: offer(READS, {}), proposals: offer(PROPOSALS, { proposal: true }) });
+        await route.fulfill({ response: answer, json: body });
+      });
+      await page.route("**/api/bff/v1/agents/*/proposals/*", (route) => { given.add(PROPOSALS[2]); return route.fulfill({ json: { allowed: true } }); });
+      await go();
+      const first = part.locator(`[data-key="${mine.id}"]`), group = (name) => first.getByRole("group", { name, exact: true }), rows = (name) => group(name).getByRole("listitem");
+      assert.deepEqual([await rows("Leer").count(), await rows("Preparar cambios").count(), await group("Leer").getByText("Permitido", { exact: true }).count()], [3, 5, 1]);
+      const column = async () => first.locator(".ok-let .ok-btn").evaluateAll((all) => [...new Set(all.map((one) => { const { left, right } = one.getBoundingClientRect(); return `${Math.round(left)} ${Math.round(right)}`; }))]);
+      assert.equal((await column()).length, 1, "one column of buttons");
+      assert.equal(await first.locator(".ok-let").getByRole("button", { name: /^Desconectar/ }).count(), 0);
+      await first.getByText("Le has dado 1 de 8 permisos.").waitFor();
+      await look("permissions");
+      await button("Permitir · " + PROPOSALS[2]).first().press("Enter");
+      await first.getByText("Le has dado 2 de 8 permisos.").waitFor();
+      await page.waitForFunction((label) => document.activeElement?.getAttribute("aria-label") === label, "Quitar permiso · " + PROPOSALS[2]);
+      assert.deepEqual([sent(), await group("Preparar cambios").getByText("Permitido", { exact: true }).count(), (await column()).length], [[`/api/bff/v1/agents/${mine.id}/proposals/${"7".repeat(64)}`], 1, 1]);
+      // Of another one, only how many until somebody asks for them.
+      const other = part.locator(`[data-key="${old.id}"]`);
+      const shown = () => other.getByRole("group", { name: "Leer", exact: true }).count();
+      assert.equal(await shown(), 0);
+      await other.getByText("Ver sus permisos").click();
+      assert.equal(await shown(), 1);
     });
 
     open("it is said that it ended also when the list cannot be read after it", async ({ go, part, done, button, confirm }) => {

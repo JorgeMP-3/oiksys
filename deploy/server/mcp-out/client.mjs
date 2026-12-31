@@ -5,8 +5,6 @@ import { Failure } from "./failure.mjs";
 
 export const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const MOST = 1024 * 1024, PAGES = 5, TOOLS = 500;
-// The request was not a good one, or there is no such action: nobody did anything with it.
-const NOT_DONE = [-32600, -32601, -32602];
 
 const ordered = (value) => (Array.isArray(value) ? value.map(ordered) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, ordered(value[key])])) : value);
 /** What an action is, as the program gives it: its name, its description and what it asks for. Whoever administers accepts exactly this. */
@@ -15,6 +13,8 @@ export const actionOf = ({ name, description, inputSchema }) => {
   return { ...one, print: createHash("sha256").update(JSON.stringify([one.name, one.description, one.schema])).digest("hex") };
 };
 
+/** Every text of an answer that has been read, with the names of its fields. */
+const textsIn = (value) => (value && typeof value === "object" ? Object.entries(value).map(([name, one]) => (Array.isArray(value) ? "" : name + "\n") + textsIn(one)).join("\n") : String(value));
 /** What came, whole and with a limit of size. Anything else is that it does not answer. */
 export async function textOf(response) {
   const chunks = [];
@@ -23,7 +23,7 @@ export async function textOf(response) {
   return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
 }
 /** Looks in the events of an answer for the one with this number. The rest, also what the program asks of us, is passed over. */
-async function eventOf(response, id, has) {
+async function eventOf(response, id) {
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let size = 0, text = "";
   for await (const chunk of response.body ?? []) {
@@ -33,7 +33,6 @@ async function eventOf(response, id, has) {
       const event = text.slice(0, found.index), data = event.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
       text = text.slice(found.index + found[0].length);
       if (!data) continue;
-      if (has(data)) throw new Failure("unreachable");
       const message = JSON.parse(data);
       if (message?.id === id && !Object.hasOwn(message, "method")) return message;
     }
@@ -43,10 +42,12 @@ async function eventOf(response, id, has) {
 
 /**
  * @param {{ address: string, access: string, signal: AbortSignal, has?: (text: string) => boolean, fetchImpl?: Function }} o
- *   `address`, the accepted one; `access`, the key of the person; `has`, whether a text has one of our keys inside: then nothing of it is given
+ *   `address`, the accepted one; `access`, the key of the person; `has`, whether a text has one of our keys inside: then nothing of it is given.
+ *   It is looked for in what is going to be given, once it is read: JSON writes the same letter in more than one way
  */
 export function conversation({ address, access, signal, has = () => false, fetchImpl = fetch }) {
   let session = null, version = null, last = 0;
+  const given = (said) => { if (has(textsIn(said))) throw new Failure("unreachable"); return said; };
   async function post(message) {
     const response = await fetchImpl(address, { method: "POST", redirect: "manual", signal, body: JSON.stringify({ jsonrpc: "2.0", ...message }), headers: {
       authorization: "Bearer " + access, "content-type": "application/json", accept: "application/json, text/event-stream",
@@ -68,14 +69,14 @@ export function conversation({ address, access, signal, has = () => false, fetch
         session = given;
       }
       let message;
-      if (/^text\/event-stream\b/i.test(type)) message = await eventOf(response, id, has);
+      if (/^text\/event-stream\b/i.test(type)) message = await eventOf(response, id);
       else {
         const text = /^application\/json\b/i.test(type) ? await textOf(response) : "";
-        if (!text || has(text)) throw new Failure("unreachable");
+        if (!text) throw new Failure("unreachable");
         message = JSON.parse(text);
       }
-      if (message?.id === id && message.error) throw new Failure("unreachable", { undone: NOT_DONE.includes(message.error.code) });
-      if (message?.id !== id || !message.result || typeof message.result !== "object") throw new Failure("unreachable");
+      // An error is not that nothing was done: there are programs that do it, and then find that their own answer is not a good one (-32602).
+      if (message?.id !== id || message.error || !message.result || typeof message.result !== "object") throw new Failure("unreachable");
       return message.result;
     } catch (error) { throw error instanceof Failure ? error : new Failure("unreachable"); } finally { await response.body?.cancel().catch(() => {}); }
   }
@@ -90,7 +91,7 @@ export function conversation({ address, access, signal, has = () => false, fetch
     async actions() {
       const found = new Map();
       for (let page = 0, cursor; page < PAGES; page++) {
-        const { tools, nextCursor } = await ask("tools/list", cursor === undefined ? {} : { cursor });
+        const { tools, nextCursor } = given(await ask("tools/list", cursor === undefined ? {} : { cursor }));
         if (!Array.isArray(tools) || found.size + tools.length > TOOLS) throw new Failure("unreachable");
         for (const tool of tools) {
           if (typeof tool?.name !== "string" || found.has(tool.name)) throw new Failure("unreachable");
@@ -103,13 +104,14 @@ export function conversation({ address, access, signal, has = () => false, fetch
       throw new Failure("unreachable");
     },
     /** What an action answered: its fields, or the JSON of its only text. An action that says that it failed may have done something. */
-    async call(name, given) {
-      const { content, structuredContent, isError } = await ask("tools/call", { name, arguments: given });
+    async call(name, values) {
+      const { content, structuredContent, isError } = await ask("tools/call", { name, arguments: values });
       if (isError) throw new Failure("unreachable");
-      if (structuredContent && typeof structuredContent === "object") return structuredContent;
+      if (structuredContent && typeof structuredContent === "object") return given(structuredContent);
       const texts = Array.isArray(content) ? content.filter((one) => one?.type === "text") : [];
-      try { if (texts.length === 1) return JSON.parse(texts[0].text); } catch { /* it is prose, that no card reads yet */ }
-      return null;
+      let said = null;
+      try { if (texts.length === 1) said = JSON.parse(texts[0].text); } catch { /* it is prose, that no card reads yet */ }
+      return given(said);
     },
   };
 }

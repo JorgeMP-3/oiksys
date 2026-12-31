@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "canales",
   "tipo": "aplicacion",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "titulo": "Canales",
   "descripcion": "Pregunta a tu agente qué se ha dicho en un canal y contesta con tu nombre, después de leerlo.",
   "ruta": "/canales/",
@@ -42,7 +42,7 @@
     "leaves": true, "undo": false, "shows": ["title", "text"], "maxItems": 1,
     "mcp": {
       "find": { "action": "slack_search_channels", "say": {}, "list": "channels", "id": "id", "name": "name" },
-      "send": { "action": "slack_send_message", "say": { "channel_id": "{id}", "message": "{text}" } }
+      "send": { "action": "slack_send_message", "say": { "channel_id": "{id}", "message": "{text}" }, "sent": "message.ts" }
     }
   }],
   "datos_propios": null,
