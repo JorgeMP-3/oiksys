@@ -192,6 +192,13 @@
   .ok-work:has(.ok-directory) .ok-band .ok-search-box { flex-basis: 18.75rem; }
   .ok-work:has(.ok-directory) .ok-band .ok-search-open { background: var(--ok-surface-2); color: var(--ok-fg); }
 }
+/* Keep the fourth name inside the blue, next to the brand, when there is no room for the usual first column. */
+@media (min-width: 72rem) and (max-width: 137.4375rem) {
+  .ok-work:has(.is-directory) .ok-topbar-main:has(.ok-topnav li:nth-child(4)) > .ok-brand { width: max-content; max-width: 10.5rem; padding-right: 0; }
+  .ok-work:has(.is-directory) .ok-topbar-main > .ok-topnav:has(li:nth-child(4)) { margin-left: 0.875rem; }
+  .ok-work:has(.is-directory) .ok-topnav:has(li:nth-child(4)) > ul > li > a { padding-inline: 0.625rem; }
+  .ok-work:has(.is-directory) .ok-topnav:has(li:nth-child(4)) > ul > li > a::after { inset-inline: 0.625rem; }
+}
 @media (min-width: 60rem) and (max-width: 64rem) {
   .ok-work:has(.is-directory) .ok-topbar-main:has(.ok-topnav li:nth-child(4)) { padding-right: 0; }
   .ok-work:has(.is-directory) .ok-topbar .ok-topbar-main:has(.ok-topnav li:nth-child(4)) .ok-band { padding-left: 0; min-width: 3rem; }

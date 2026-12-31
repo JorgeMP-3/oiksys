@@ -1,5 +1,7 @@
 // OikSys frame v1 · the rules of Administración: who there is, what each one can see and why, and what is sent to
 // change it. No DOM, no requests and no text (tests/admin-model.test.mjs). A permission that cannot be read is a no.
+import { isCompany } from "./known-topics.js";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, CLIENT = /^cl_[0-9a-hjkmnp-tv-z]{26}$/;
 export const isUuid = (value) => typeof value === "string" && UUID.test(value);
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -253,6 +255,8 @@ export const rolesOf = (body) => list(body?.roles).filter((role) => typeof role?
 /** The others the registry knows, by their identifier: a permission may still name them. */
 export const archivedOf = (body) => new Map(list(body?.clients).filter((one) => one?.state !== "active" && nameOf(one?.name)).map(({ id, name }) => [id, nameOf(name)]));
 export const clientsOf = (body) => list(body?.clients).filter((one) => CLIENT.test(one?.id ?? "") && one.state === "active" && nameOf(one.name)).map(({ id, name, created_at: since }) => ({ id, name, since: Date.parse(since) || null })).sort(byName);
+/** The office stays in the grants and their editor. Only the client total shown for the role leaves it out. */
+export const clientCount = (clients, limit) => clients.filter(({ id, name }) => !isCompany(name) && (limit === "*" || limit.includes(id))).length;
 /** Which client each project of Plane is of: a permission given before can still name the project. */
 export const ownersOf = (body) => new Map(list(body?.clients).flatMap((one) => list(one?.plane_history).map((project) => [project, one.id])));
 /** How a client of a permission is called: by its name, as archived, or by its identifier. `unread`: the registry did not answer. */

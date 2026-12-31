@@ -56,7 +56,7 @@ export function programsOf(rows) {
   const programs = new Map();
   for (const row of rows) {
     const id = row.id?.split(".")[0] || row.stamp;
-    if (!programs.has(id)) programs.set(id, { id, name: row.app ?? row.disabled ?? id, rows: [] });
+    if (!programs.has(id)) programs.set(id, { id, name: t.program(id, row.app ?? row.disabled ?? id), rows: [] });
     programs.get(id).rows.push(row);
   }
   return [...programs.values()];

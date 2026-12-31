@@ -16,7 +16,7 @@ export default catalogue({
   stale: "Ha cambiado la lista o la persona. Revisa los datos antes de volver a guardar.",
   on: "También entran los agentes", off: "Parada para los agentes", allAgents: "Qué ha hecho cada uno", connections: n => n === 1 ? "Uno conectado" : count(n) + " conectados",
   details: "Qué pueden hacer y cómo se desconectan",
-  ended: "Cortados", of: name => "El de " + name, last: when => "Entró " + when,
+  ended: "Cortados", showEnded: n => "Ver los " + n, of: name => "El de " + name, last: when => "Entró " + when,
   allowed: (n, names) => "Los agentes entran en " + (n > 3 ? count(n).toLowerCase() + " sitios" : names), stopped: names => "Ningún agente entra en " + names,
   none: "No hay programas para los agentes", stop: name => "Parar " + name + " para todos los agentes",
   resume: name => "Volver a dejarles " + name, stoppedBy: (name, when) => name + " lo paró " + when, stoppedAt: when => "Parado " + when,

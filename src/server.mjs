@@ -53,6 +53,7 @@ import { availableCapabilities, packagedCatalogue, readCatalogue } from "./capab
 import { myPermissions } from "./my-permissions.mjs";
 import { myName, myTeam } from "./my-team.mjs";
 import { myPieces } from "./my-pieces.mjs";
+import { myArrival } from "./my-arrival.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
 import { AgentHome } from "./agent-home.mjs";
@@ -1601,6 +1602,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           let result;
           try { result = await myClients(permissions, identity, session.planeIdentity === true); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
+        // Who invited this person and who gave them their clients, only to themselves (docs/contracts/oiksys-bff-my-arrival-v1.md).
+        if (path === "/api/bff/v1/my-arrival") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          let result;
+          try { result = await myArrival({ permissions, membership, roles, now }, identity, session.planeIdentity === true); } catch { throw new OAuthError(503, "unavailable"); }
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }

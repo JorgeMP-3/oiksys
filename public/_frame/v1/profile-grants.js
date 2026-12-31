@@ -56,7 +56,7 @@ export function grantView(profile, redraw) {
     };
     const program = app => {
       const off = app.rows.find(row => row.disabled)?.disabled;
-      return html`<div class="ok-grant-app" ?data-off=${!!off} role="group" aria-label=${off ? d.programOff(off) : app.name}>
+      return html`<div class="ok-grant-app" ?data-off=${!!off} role="group" aria-label=${off ? d.programOff(app.name) : app.name}>
         ${programSign(app.id, app.name)}<div>${off ? html`<p>${d.paused}</p>` : nothing}
         <ul>${repeat(app.rows, row => row.stamp, choice)}</ul></div></div>`;
     };
