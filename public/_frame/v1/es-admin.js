@@ -184,6 +184,11 @@ export default catalogue({
       agent_ended: (who, program, name) => `${who ? `${who} desconectó` : "Desconectaste"} ${program}, el agente de ${name}`,
       agent_end_requested: (who, program, name) => `${who ? `${who} pidió` : "Pediste"} desconectar ${program}, el agente de ${name}, y no hubo respuesta`,
     },
+    applications: {
+      link_added: (who, name) => `${who ? `${who} añadió` : "Añadiste"} ${name ?? "un enlace"} a las aplicaciones del equipo`,
+      link_removed: (who, name) => `${who ? `${who} quitó` : "Quitaste"} ${name ?? "un enlace"} de las aplicaciones del equipo`,
+      application_saved: (who) => `${who ? `${who} guardó` : "Guardaste"} los datos de una aplicación`,
+    },
     github: {
       connect_requested: (who, name) => `${who ? `${who} pidió` : "Pediste"} conectar GitHub con ${name}, y no consta que terminara`,
       disconnect_requested: (who, name) => `${who ? `${who} pidió` : "Pediste"} desconectar ${name} de GitHub, y no consta que terminara`,

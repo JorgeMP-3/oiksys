@@ -106,6 +106,7 @@ Filters and word search apply to the pages loaded so far, including the actor's 
 | `ajuste` | `setting_changed` | `key`, `before`, `after` |
 | `acceso` | `access_changed` | `role`, `section`, `before`, `after` |
 | `permiso` | `permission_changed` | `scope`, `role?`, `app`, `operation`, `before`, `after` |
+| `aplicacion` | `link_added`, `link_removed` or `application_saved` for other program settings | For a link added or removed, `program` is its name at that time or empty when unsafe to display. No URLs, contact details or previous lists. One entry per saved version. |
 | `cliente` | `client_created`, `client_renamed`, `client_archived`, `client_restored`, `plane_linked`, `plane_unlinked` | `client: {id, name}`, `before`, `after` |
 | `lista` | `list_loaded`: the clients and people that came in [from a list](oiksys-lists-v1.md) | `clients`, `people`: how many |
 | `membresia` | `membership_changed` | `before`, `after` |
