@@ -6,11 +6,11 @@ import { readFileSync } from "node:fs";
 import { changes, FINISH, HAND } from "./changes.mjs";
 import t from "./es.mjs";
 import { pieces } from "./pieces.mjs";
-import { planeReader, Refused } from "./plane.mjs";
+import { LOOK, planeReader, Refused } from "./plane.mjs";
 import { waits } from "./waits.mjs";
 
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
-const files = new Map([["/tareas/", "page.html"], ["/tareas/page.js", "page.js"], ["/tareas/piece.js", "piece.js"], ["/tareas/page.css", "page.css"], ["/tareas/es.mjs", "es.mjs"], ["/tareas/frame-link.js", "frame-link.js"]]
+const files = new Map([["/tareas/", "page.html"], ["/tareas/page.js", "page.js"], ["/tareas/piece.js", "piece.js"], ["/tareas/link.js", "link.js"], ["/tareas/page.css", "page.css"], ["/tareas/es.mjs", "es.mjs"], ["/tareas/frame-link.js", "frame-link.js"]]
   .map(([path, name]) => [path, { type: TYPES[name.split(".").at(-1)], body: readFileSync(new URL(name, import.meta.url)) }]));
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
@@ -24,13 +24,17 @@ const PARTS = { last: 6000, change: 4000, after: 1500 };
 const ROWS = 200;
 // What fits under the name of a row of Inicio (docs/contracts/oiksys-work-v1.md).
 const CONTEXT = 120;
+// How many tasks are given to whoever looks for some (docs/contracts/oiksys-work-v1.md). After a reading that did not come whole, Plane rests for this long.
+const FOUND = 10, REST = 10_000;
+const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // What an agent of a person asks for, and what it prepares (docs/contracts/oiksys-proposals-v1.md): saying what would be done, doing one part, and what became of it.
 const MINE = "plane-tasks.mine@1", COPY = "plane-tasks.copy@1", PLAN = "/api/tareas/v1/propuesta", DO = "/api/tareas/v1/aprobada", LEFT = "/api/tareas/v1/hecha";
 const PREPARED = new Set([COPY, FINISH, HAND]);
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, STATES = new Set(["not_named", "named", "connected", "refused", "ended"]);
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 const localDay = (at) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-const named = (task) => ({ ...task, title: task.title || t.untitled });
+/** With nothing to see in its name, one is said: the portal does not believe an answer with a row that says nothing. */
+const SEEN = /[^\p{Cc}\p{Cf}\p{Z}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u, named = (task) => ({ ...task, title: SEEN.test(task.title) ? task.title : t.untitled });
 /** What is done to one task goes one after another. */
 function turns() {
   const last = new Map();
@@ -147,6 +151,34 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const tasks = read.flatMap((one) => one.tasks), said = agent ? tasks : await flow(tasks, { ask, end: AbortSignal.timeout(Math.max(1, Math.round(READ - (performance.now() - began)))) });
     out.items = said.map(({ step, parent, ...task }) => named(task)).sort(inOrder);
     return out;
+  }
+  /** What is looked for: each word, and the clients that are called so. The names are only in the portal. */
+  function wordsOf(ask) {
+    const words = ask.getAll("word").map((one) => { const [word, ...clients] = one.split(" "); return { word: plain(word), clients: new Set(clients) }; });
+    if (!words.length || words.length > 50 || words.some(({ word, clients }) => !word || word.length > 100 || clients.size > 100)) throw new Refused(422, "invalid_request");
+    return words;
+  }
+  // Whoever writes a word asks several times in a second, and Plane counts what is asked of it: it is read once for all of them.
+  const looking = new Map();
+  function toLookThrough({ person, token, projects }, { account }) {
+    const key = JSON.stringify([person, account, ...projects]), one = looking.get(key);
+    if (one && one.until > now()) return one.read;
+    const mine = { until: Infinity, read: reader.list({ person, account, projects, keep: LOOK, ask: asker(token) }) }, over = () => { if (looking.get(key) === mine) looking.delete(key); };
+    looking.set(key, mine);
+    mine.read.then((read) => { if (!read.some(({ why }) => why === "unread")) return over(); mine.until = now() + REST; setTimeout(over, REST).unref(); }, over);
+    return mine.read;
+  }
+  /** The open tasks of whoever asks that have every word, by day: also the ones that Inicio leaves out because they wait for another step. */
+  async function found(ask, who, account) {
+    const words = wordsOf(ask), none = { schema_version: "oiksys-work.v1", more: false, found: [] };
+    // What is missing to see any is said in Inicio.
+    if (who.waiting || account.state !== "connected") return none;
+    const read = await toLookThrough(who, account).catch((error) => { if (error.code === "no_key") return null; throw error; });
+    if (!read) return none;
+    const unread = read.some(({ why }) => why === "unread");
+    if (unread && !read.some(({ some }) => some)) throw Error();
+    const hits = read.flatMap(({ tasks }) => tasks).map(named).filter(({ title, state, client }) => words.every(({ word, clients }) => clients.has(client) || plain(`${t.kind} ${title} ${state}`).includes(word))).sort(byDay);
+    return { ...none, more: hits.length > FOUND, ...(unread ? { incomplete: true } : {}), found: hits.slice(0, FOUND).map(({ id, title, client, state, due }) => ({ id, title, client: { id: client }, ...(state && state.length <= 40 ? { state } : {}), ...(due ? { due } : {}) })) };
   }
   /** What Inicio shows. What is not a task has the day of today: without one it would be the last thing on the page. */
   function rows({ state, renew, items: open, unread, outside: closed, waiting }, projects, finishes) {
@@ -339,7 +371,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
 
   async function answer(req, url, who, account, left, since) {
     const path = url.pathname.startsWith("/api/tareas/v1/") ? url.pathname.slice("/api/tareas/v1/".length) : "";
-    if (!["inicio", "lista", "tarea", "personas", "pasar", "crear", "copiar", ...(who.agent || who.approval ? ["propuesta", "aprobada"] : [])].includes(path)) throw new Refused(404, "not_found");
+    if (!["inicio", "lista", "buscar", "tarea", "personas", "pasar", "crear", "copiar", ...(who.agent || who.approval ? ["propuesta", "aprobada"] : [])].includes(path)) throw new Refused(404, "not_found");
     if (!record && req.method === "POST") throw new Refused(503, "unavailable");
     if (url.pathname === PLAN || url.pathname === DO) {
       if (req.method !== "POST" || url.search) throw new Refused(405, "method_not_allowed");
@@ -350,6 +382,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (path === "pasar" && req.method === "POST") { const body = await bodyOf(req); return inTurn(body.item, () => hand(body, who, account, left)); }
     if (path === "crear" && req.method === "POST") return make(await bodyOf(req), who, account, since);
     if (req.method !== "GET" || path === "pasar") throw new Refused(405, "method_not_allowed");
+    if (path === "buscar") return found(url.searchParams, who, account);
     if (path === "crear" || path === "copiar") return choices(url, who, account, path === "copiar");
     if (path === "personas") return receivers(url.searchParams.get("item") ?? "", who, account, AbortSignal.timeout(READ));
     if (path === "tarea") {
@@ -370,7 +403,8 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       return { operation: "plane-tasks.mine@1", status, items: home.items.filter(one => one.client)
         .map(({ id, title, due, context, revision, client }) => ({ id, title, due, state: context, revision: revision ?? null, client: { id: client.id } })) };
     }
-    return { ...tasks, today: localDay(new Date(now())), creates: open.size > 0, ...(record ? { unfinished: making.unfinished(who.person, open) } : { readOnly: true, unfinished: [] }) };
+    // Whoever administers links them there, with the address that each project has in Plane.
+    return { ...tasks, ...(tasks.unlinked.length ? { place: outside } : {}), today: localDay(new Date(now())), creates: open.size > 0, ...(record ? { unfinished: making.unfinished(who.person, open) } : { readOnly: true, unfinished: [] }) };
   }
 
   return async (req, res) => {

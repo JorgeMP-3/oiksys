@@ -90,7 +90,10 @@
 .tar-foot { font-size: 1rem; }
 .tar-rest .tar-foot { color: var(--ok-fg-2); }
 .tar-lead .tar-foot { margin-top: 3rem; }
-.tar-foot p + p { margin-top: 0.5rem; }
+.tar-foot > * + * { margin-top: 0.5rem; }
+.tar-lacks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+.tar-lacks > p { flex: 1 1 18rem; }
+.tar-field + .tar-field { margin-top: var(--ok-sp-4); }
 
 /* ── What is said ───────────────────────────────────────────────────────── */
 .tar .ok-alert { margin: 0 0 1rem; background: var(--ok-surface); color: var(--ok-fg); font-size: 1rem; }

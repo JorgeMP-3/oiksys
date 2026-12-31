@@ -85,7 +85,7 @@ What it says is not kept: another text, or the same one later, asks again.
 
 ## What waits for the person
 
-Of the rest, and of the portal itself, the search finds what [Inicio](oiksys-work-v1.md) has for this person: their tasks and
+Of the rest, and of the portal itself, the search finds what [Inicio](oiksys-work-v1.md) has for this person: what waits for them and
 the notices. `search-waiting.js` reads it in the browser from the same sources, so each one is found only by whom
 its application gives it to, and it does not find what does not wait for them: a task of another day of somebody else.
 
