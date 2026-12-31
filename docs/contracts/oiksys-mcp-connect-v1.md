@@ -145,23 +145,41 @@ The portal's separate first-party browser sign-in and Issues identity service ke
 
 The [download](oiksys-agent-connections-v1.md#between-the-browser-and-the-portal) is a private, unsigned
 [MCP bundle](https://claude.com/docs/connectors/building/mcpb). The portal image builds the Node bridge once.
-The portal adds the current company name and the installation's HTTPS `mcpUrl`, never the request host or a person's
-identity. The file grants nothing. Its name as an extension and its local storage are scoped to that address.
+The portal adds the current company name, the installation's HTTPS `mcpUrl` and a random installation ID per
+download. The ID carries no identity or access, is never sent back and needs no write in the extension folder.
+The name of the extension and its local storage are scoped to the configured address, never the request host.
+
+On the same OS account and address, installing a new download first revokes the previous connection at
+`/oauth/revoke`, even when upgrading from a file without an installation ID. If this fails it stops and keeps
+the old data only for another attempt to revoke. Then it asks for new consent. Reopening the **same file**
+on that account can still use the same grant. Removing the extension alone does not run the bridge. Use a
+personal OS account and end the connection in Mi perfil before removing the extension or sharing the computer.
 
 The bridge uses the [SDK](https://github.com/modelcontextprotocol/typescript-sdk) for stdio. It exposes the connector's
 tools only, via stateless [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
-with JSON responses. While connecting, or on failure, `connection_status` only explains what to do. Once the person
-answers, `notifications/tools/list_changed` asks Desktop to read the tools again. No call is queued across consent.
+with JSON responses. While connecting, or on failure, `connection_status` explains what to do. Once the person
+answers, `notifications/tools/list_changed` asks Desktop to read the tools again. The bridge checks `whoami`
+before confirming a new connection and when asked for its local status. Both the browser confirmation and
+the status name the connected person. A tool advertised under this name by the connector takes precedence.
+No call is queued across consent.
 Each connection still needs its own [permission for Inicio](oiksys-agent-home-v1.md) and each application.
 
 The bridge registers a public client at `/oauth/register`, opens `/oauth/authorize` in the default browser and exchanges
 the code at `/oauth/token`, all at the configured origin. No redirects on service calls. It uses S256 PKCE, a random
-state, the exact issuer and a temporary `http://127.0.0.1:<port>/callback` (three minutes). It closes the listener
-when answered, timed out or stopped. HTTP requests time out after 20 seconds. Only an explicit MCP 401 can trigger
+state, the exact issuer and a temporary `http://127.0.0.1:<port>/callback` (three minutes). Only a local HTML
+file path appears in browser launcher arguments. The file redirects to the consent URL with no referrer.
+Before writing the URL the bridge removes inherited ACLs on Mac and sets a protected access list granting
+only the current account on Windows. The bridge removes the page on completion, timeout, normal exit or next
+start after a crash. It closes the listener when answered, timed out or stopped. HTTP requests time out after
+20 seconds. Only an explicit MCP 401 can trigger
 one renewal and retry. A lost answer to a tool call is never retried automatically.
 
-Only the client ID and rotating refresh token persist, at `~/.oiksys-<sha256 of mcpUrl>/connection`, replaced by
-rename. One running bridge per OS account and address. On Mac the directory is 0700 and file 0600. On Windows,
+Only the installation ID, client ID and rotating refresh token persist, at `~/.oiksys-<sha256 of mcpUrl>/connection`,
+replaced by rename. The bridge reserves a UDP port on loopback per OS home and address for exclusive use.
+It sends nothing and the OS releases it on exit. An occupied port prevents startup. No PID file is needed.
+Malformed data starts consent again. Failure to start the Windows helper preserves both a saved connection
+and any unfinished save. A failed save after issue triggers best-effort revocation.
+On Mac the directory is 0700 and file 0600. On Windows,
 [DPAPI CurrentUser](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.dataprotectionscope)
 protects the bytes through fixed Windows PowerShell code and private pipes. Only use a personal OS account.
 The portal cut is immediate. An offline computer cannot erase a file remotely. On the next call or launch,

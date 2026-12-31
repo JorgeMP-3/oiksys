@@ -3,7 +3,7 @@
 // Based on `correo/` of the previous OikSys, of the same owner. How one signs in is in imap-session.mjs.
 import { Failure } from "./failure.mjs";
 import { serverOf, session } from "./imap-session.mjs";
-import { isFrom, lineOf, readable, senderCheck, threadOf, unpacked } from "./letter.mjs";
+import { AHEAD, headed, isFrom, lineOf, readable, senderCheck, threadOf, unpacked } from "./letter.mjs";
 
 const DAY = 86400_000, FOLDER = "INBOX";
 /** How many envelopes are looked at, how many at a time, and how much of the text of each letter comes. */
@@ -59,19 +59,23 @@ export function imap({ address, receiver = serverOf(address).host, tls, now = Da
         /** The letters that came since that moment, from anybody, the newest first: who, the subject, when, and whether it was answered. Of the text, nothing is asked for. `complete`: there are no more. */
         async list({ since, most }) {
           // The server counts by days, and by the ones of its own place: it is asked for one more, and the hour is looked at here.
-          const { all, uids } = await came(since - DAY), when = new Map();
+          const { all, uids } = await came(since - DAY), when = new Map(), latest = now() + AHEAD;
+          let later = false;
           for (let at = 0; at < uids.length; at += batch) {
-            for (const { uid, internalDate } of await client.fetchAll(uids.slice(at, at + batch).join(","), { uid: true, internalDate: true }, { uid: true })) if (new Date(internalDate) >= since) when.set(uid, new Date(internalDate).getTime());
+            for (const { uid, internalDate } of await client.fetchAll(uids.slice(at, at + batch).join(","), { uid: true, internalDate: true }, { uid: true })) {
+              const at = new Date(internalDate).getTime();
+              if (at > latest) later = true; else if (at >= since) when.set(uid, at);
+            }
           }
           // One that was put back in the inbox enters last, and came when it came.
           const found = [...when].sort(([a, at], [b, then]) => then - at || b - a), chosen = found.slice(0, most).map(([uid]) => uid);
           const some = chosen.length ? await client.fetchAll(chosen.join(","), { uid: true, envelope: true, internalDate: true, flags: true, headers: ["authentication-results"] }, { uid: true }) : [], byUid = new Map(some.map((one) => [one.uid, one]));
           const letters = chosen.filter((uid) => byUid.has(uid)).map((uid) => {
             const { envelope, internalDate, headers, flags } = byUid.get(uid), [from = {}, ...more] = envelope?.from ?? [], letter = { ref: { folder: FOLDER, validity, uid }, conversation: null, at: new Date(internalDate).toISOString() };
-            if (has && (has(JSON.stringify(envelope ?? {})) || [envelope?.subject, from.name, from.address].some((one) => typeof one === "string" && has(one)))) return { ...letter, secret: true };
+            if (has && (has(JSON.stringify(envelope ?? {})) || headed(from, envelope?.subject).some((one) => typeof one === "string" && has(one)))) return { ...letter, secret: true };
             return { ...letter, ...sentBy(from, more, headers), subject: lineOf(envelope?.subject, 300), text: null, attachments: [], message: envelope?.messageId ?? null, answered: flags?.has("\\Answered") === true };
           });
-          return { letters, complete: found.length <= most && letters.length === chosen.length && all.length === uids.length };
+          return { letters, complete: !later && found.length <= most && letters.length === chosen.length && all.length === uids.length };
         },
         /** One letter, whole but for what is attached. It is `gone` if somebody moved or deleted it, or if the server counts again. */
         async read({ folder, validity: then, uid }, reply = false) {
@@ -84,7 +88,7 @@ export function imap({ address, receiver = serverOf(address).host, tls, now = Da
           const words = body ? readable(body, { ...text, truncated: got.length >= bytes, has }) : null;
           // A letter with the key of this mailbox inside, such as the one that welcomes its owner, is not given to anybody. It is looked for in what came
           // and in each thing that is given, before it is cut: a page writes a key in many ways, and only its text says what is read.
-          if (body && !words || has && (has(JSON.stringify([envelope, attachments])) || body && has(body) || [envelope?.subject, from.name, from.address, ...names].some((one) => typeof one === "string" && has(one)))) return { ...letter, secret: true };
+          if (body && !words || has && (has(JSON.stringify([envelope, attachments])) || body && has(body) || [...headed(from, envelope?.subject), ...names].some((one) => typeof one === "string" && has(one)))) return { ...letter, secret: true };
           if (reply && !more.length) {
             // An envelope may have been shortened or repaired.
             const thread = threadOf(from.address, one.headers.toString().replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1)]));

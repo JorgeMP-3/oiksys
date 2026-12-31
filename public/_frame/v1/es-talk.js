@@ -17,7 +17,7 @@ export default catalogue({
   now: "ahora mismo", minutes: (n) => (n === 1 ? "hace un minuto" : `hace ${n} minutos`),
   name: "Lo que se ha dicho", you: "Tú", fresh: "Nuevo", agent: "Lo escribió su agente", yourAgent: "Lo escribió tu agente", before: (n) => (n === 1 ? "Ver el mensaje anterior" : `Ver los ${n} mensajes anteriores`),
   // What their agent prepared: nobody else has it.
-  ready: { reply: "Tu agente ha escrito tu respuesta.", message: "Tu agente ha escrito un mensaje.", only: "Solo la ves tú", onlyIt: "Solo lo ves tú", behind: "Lo escribió antes del último mensaje. Léelo antes de enviarlo." },
+  ready: { mine: "Has cambiado lo que escribió tu agente.", reply: "Tu agente ha escrito tu respuesta.", message: "Tu agente ha escrito un mensaje.", only: "Solo la ves tú", onlyIt: "Solo lo ves tú", behind: "Lo escribió antes del último mensaje. Léelo antes de enviarlo." },
   sendTo: (who) => `Enviársela a ${who}`, sendIt: "Enviarlo", change: "Cambiarla", changeIt: "Cambiarlo",
   // The box where they write. What is kept is another thing, and its button says so.
   reply: (who) => `Contesta a ${who}`, replyIf: "Contéstale, si hace falta", add: "Añadir algo", ask: (who) => `Pregunta a ${who}`, askFirst: (who) => `Preguntar a ${who}`,
@@ -34,6 +34,7 @@ export default catalogue({
   changed: (who) => `${who} ha escrito mientras lo mirabas. Léelo antes de seguir.`,
   problems: {
     noMessage: "Escribe el mensaje.", longMessage: (n) => `El mensaje es muy largo: ${letters(n)}.`, invalid: "Ese mensaje no se puede enviar: tiene algún carácter que no se ve. Escríbelo sin copiar y pegar.",
+    corrected: "No se ha enviado: en otra página habías escrito otra cosa. Es lo que ves ahora.",
     said: "No se ha enviado: han escrito mientras tanto. Lee el último mensaje y pulsa otra vez si lo tuyo sigue valiendo.",
     unknown: "No ha llegado la respuesta y no se sabe si se ha enviado. Lo que has escrito sigue aquí. Pulsa otra vez: no saldrá repetido.", down: "No se ha enviado. Lo que has escrito sigue aquí.",
     again: "El mensaje de antes sí se envió. Si envías este, serán dos.", another: "Tu agente ha cambiado lo que había escrito. Léelo antes de seguir.", taken: "Lo que escribió tu agente ya no está. Si lo que hay aquí sigue valiendo, pulsa «Enviar» otra vez.",
