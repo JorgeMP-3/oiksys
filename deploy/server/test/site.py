@@ -1640,6 +1640,15 @@ class Installation(unittest.TestCase):
         self.assertIn(self.way_out.BOT, service["command"][-1])
         self.assertEqual((service["environment"]["OIKSYS_OUTSIDE"], service["environment"]["OIKSYS_SIGN_IN"]), (outside, f"{page} {outside}"))
         self.assertEqual(module.services(self.state, "telegram"), ["gateway-telegram", "app-telegram"])
+        # A copy is only made, and only restored, if this says that the installation is whole. A server that nobody reviewed is not of a card.
+        module.catalogue(self.site, "test", module.installed(self.state))
+        self.ops["cold"].check_applications(self.state)
+        added = self.state / "applications/telegram/server/index.mjs"
+        added.parent.mkdir()
+        added.touch()
+        with self.assertRaises(ValueError):
+            self.ops["cold"].check_applications(self.state)
+        shutil.rmtree(added.parent)
         # It has no page in the menu, and the one of its key is served all the same.
         routes = (self.state / "routes/routes.caddy").read_text()
         self.assertIn("import key telegram telegram\n", routes)
