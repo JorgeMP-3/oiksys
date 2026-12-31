@@ -122,6 +122,29 @@ test("the subject and the words of a new letter go with the yes as they were cor
   assert.deepEqual([changes.problem(row().key), changes.draft(list), changes.subject(list)], ["letter", "A las diez.", "Fotos: viernes 8\u200b"]);
 });
 
+const given = (own = {}, more = {}) => waiting({ operation: "plane-tasks.give@1", subject: "Enviar el presupuesto", words: { title: 255, text: 500 }, parts: [part("a", "Cocinas Brizal", { things: 1, without: [], items: [{ ...item("Enviar el presupuesto", [person("Luis")]), due: "2027-01-08" }], ...own })], ...more });
+
+test("a task for somebody says for whom, what and by when, and how it ended without its words being taken for ours", () => {
+  const { words, ...sealed } = given(), ends = (outcome, reason = null) => rowsOf({ ...sealed, ...begun, state: "ended", seen: undefined, parts: [{ ...given().parts[0], state: outcome === "done" ? "done" : "stopped", made: outcome === "done" ? 1 : 0, outcome: [outcome], reason }] })[0];
+  const [row] = rowsOf(given()), [none] = rowsOf(given({ items: [item("Enviar el presupuesto", [person("Luis")])] }));
+  assert.deepEqual([row.label, row.title, row.context, none.context, row.actions, row.list.words], ["Tarea para otra persona", "Una tarea para Luis: «Enviar el presupuesto»", (new Date().getFullYear() === 2027 ? "Para el viernes 8 de enero · " : "Para el viernes 8 de enero de 2027 · ") + "Cocinas Brizal", "Sin fecha · Cocinas Brizal", ["review"], { title: 255, text: 500 }]);
+  assert.deepEqual([ends("done").kind, ends("done").context.split(" · ")[0], ends("none", "same_title").kind, ends("unknown").context.split(" · ")[0]], ["notice", "Tarea puesta", "decision", "Tarea nueva"]);
+  // Its words are only of one thing that has them, and only while it waits.
+  for (const wrong of [given({}, { words: null }), given({}, { words: { title: 255 } }), given({}, { words: { title: 255, text: 0 } }), given({}, { subject: null }), given({ things: 2, items: [item("a"), item("b")] }), { ...ends("done").list, words }]) assert.throws(() => rowsOf(wrong), { message: "proposals_invalid" });
+});
+
+test("the title and the text of a task go with the yes as its person left them, without a text too, and stay if they are refused", async () => {
+  const one = page({ status: 400, body: {} }, null, given()), { changes, row, sent } = one, { list } = row();
+  assert.deepEqual([changes.subject(list), changes.draft(list)], ["Enviar el presupuesto", ""]);
+  changes.retitle(list, "Enviar el presupuesto\u200b y las medidas");
+  await changes.decide(row(), "approve");
+  changes.edit(list, "Con el IVA aparte.\nY a su correo.");
+  await changes.decide(row(), "approve");
+  await changes.decide(row(), "discard");
+  assert.deepEqual(sent, [["", {}], ["Con el IVA aparte.\nY a su correo.", {}]].map(([text]) => [PROPOSALS, { id: "l1", decision: "approve", seen: "s1", text, subject: "Enviar el presupuesto y las medidas" }]).concat([[PROPOSALS, { id: "l1", decision: "discard" }]]));
+  assert.equal(changes.draft(list), "Con el IVA aparte.\nY a su correo.");
+});
+
 test("the yes is for what was on the screen, and whatever is answered, what is shown is what the server says", async () => {
   const key = "changes:l1", yes = async (...o) => { const one = page(...o); await one.changes.decide(one.row(), "approve"); return one; };
   const good = await yes({ status: 200, body: { result: "approved" } }, over(done, { state: "waiting", made: 0, outcome: null, reason: null }, "approved"));

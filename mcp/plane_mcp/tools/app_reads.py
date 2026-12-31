@@ -39,6 +39,9 @@ CHANGE_REFUSALS = {
     'invalid_slot': 'Use YYYY-MM-DD and HH:MM. To move a specific appointment give both from_date and from_time.',
     'slot_busy': 'There is already another appointment at that time, that the person sees in «Citas». You do not know whose. Tell them, and ask whether they want both or another time. '
                  'Never decide it yourself, and do not call again before they answer. If they want both, call once more with the same input and `both_at`, that same time.',
+    'same_title': 'That client already has an open task with that name, that the person sees in Plane. You do not know whose. Tell them, and ask whether they want another one. '
+                  'Never decide it yourself, and do not call again before they answer. If they do, call once more with the same input and `same_title`, that same title again.',
+    'outside': 'The person is not in the project of that client in Plane, or cannot create anything in it. Whoever administers Plane adds them. Do not ask for other names.',
     'no_kinds': 'The company has not said yet which kinds of piece it has, so nobody can create or copy one. The task and the clients are right: do not ask for other names. Whoever administers sets it up.',
     'kinds_unreadable': 'The list of the kinds of piece of the company cannot be read, so nobody can create or copy one now. The task and the clients are right: do not ask for other names. Whoever administers has it corrected.',
     'no_permission': 'The person sees that client but may not do this there. Whoever administers grants it. Do not ask for other names.',
@@ -54,7 +57,7 @@ CHANGE_REFUSALS = {
     'is_over': 'That task is already finished or cancelled. Read the tasks again.',
     'only_inside': 'Plane has several ways to finish that task and only the person can choose. They finish it in Plane.',
     'shared': 'More people have that task, so whoever has it is changed in Plane.',
-    'cannot_receive': 'That person cannot receive that task: they are not in its project in Plane, or have not connected their account in «Tareas». The person can look in «Tareas».',
+    'cannot_receive': 'That person cannot be given a task there: they are not in its project in Plane, or have not connected their account in «Tareas». The person can look in «Tareas».',
     'too_many': 'That is too much for one approval. Prepare fewer clients or tasks at a time.',
     'cannot_reply': 'This letter cannot be answered safely in Buzón. Ask the person to check it in their mailbox.',
     'no_key': 'The person needs to connect their Plane account in «Tareas».',
@@ -239,7 +242,7 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=WRITE)
     async def prepare_change(operation: str, input: dict[str, Any]) -> dict[str, Any]:
-        """Send a message by Telegram or in a channel of another program, answer a letter or write a new mail, finish or hand over tasks, make or move an appointment, copy a piece: prepare it here for the person's approval.
+        """Send a message by Telegram or in a channel of another program, answer a letter or write a new mail, finish or hand over tasks, give somebody a new task, make or move an appointment, copy a piece: prepare it here for the person's approval.
         Only on their explicit request, and only what `list_app_reads` gives now in `changes`: call it first. This sends and changes nothing.
         `input` has the fields that `list_app_reads` gives for it, and `help` explains some. A `project-item` is the id of a task from a fresh read, or
         PROJECT.ITEM with the two identifiers of a Plane address that the person gives. A `client` or a `person` is the name that they used. A `date` is YYYY-MM-DD.
@@ -272,7 +275,8 @@ def register(server, bridge):
             if not clients:
                 # A personal change: where it goes is written in the program, so it is only for its person.
                 return {'result': 'prepared', 'things': 1, 'message': 'A message waits in Inicio for 24 hours. Nothing sent. The person alone reads there where it goes and its words, corrects them and says yes.' + LATER}
-            effect = {'appointments.move@1': 'The appointment has NOT moved yet.', 'appointments.make@1': 'The appointment has NOT been made yet.'}.get(operation, 'NOTHING has been done yet.')
+            effect = {'appointments.move@1': 'The appointment has NOT moved yet.', 'appointments.make@1': 'The appointment has NOT been made yet.',
+                      'plane-tasks.give@1': 'The task is NOT in Plane yet, and nobody has been told. They can correct its words there.'}.get(operation, 'NOTHING has been done yet.')
             message = ('Waiting for the person to read and approve it in «Inicio», all of it with one yes. '
                        f'It waits there for 24 hours. {effect} Say the whole name of each client.')
             if any(one['without'] for one in clients):

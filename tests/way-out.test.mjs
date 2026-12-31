@@ -1059,6 +1059,41 @@ test("of a part that its person approved nothing leaves that they did not see", 
   assert.deepEqual([await read(`?external_source=oiksys&external_id=${external}:0&fields=id`), await read(`?external_source=oiksys&external_id=${"0".repeat(32)}:0&fields=id`), await read("?per_page=1000"), await read(id + "/"), await read(id + "/?fields=id,assignees")], [200, 403, 403, 403, 200]);
 });
 
+test("a new task for somebody else leaves only with the words of its person, for whoever they named and as themselves", async (t) => {
+  const world = await installed(t, JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))).servidor);
+  world.may.crear = { cl_bakery: bakery };
+  await world.ready(); await world.ready(hugo, "hugo@example.test", "key-hugo");
+  const [approval, part, connection_id] = [randomUUID(), randomUUID(), randomUUID()], operation = "plane-tasks.give@1", claims = { canal: "approved", operation, approval, approved_part: part, connection_id };
+  const external = createHash("sha256").update(`${olga} ${part}`).digest("hex").slice(0, 32), seal = { title: "Enviar <el> presupuesto", text: "Uno & dos.\nTres.", due: "2027-02-01", to: hugo, by: olgaThere, people: [hugoThere], same: [] };
+  let given = [seal], people = [hugo];
+  world.portal = (url) => (url.pathname === "/identity/v1/me" ? { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1), clientes: [{ id: "cl_bakery" }], proyectos: { cl_bakery: bakery },
+    approval: { id: approval, part, operation, client: "cl_bakery", project: bakery, seal: given, people } } : null);
+  const pass = passFor(olga, world.clock, claims);
+  assert.equal((await world.ask("/_account", { pass })).body.account, olgaThere);
+  const send = (body) => world.ask("/out" + LIST(bakery), { pass, method: "POST", body }).then(({ status }) => status);
+  const one = { name: seal.title, description_html: "<p>Uno &amp; dos.</p><p>Tres.</p>", target_date: seal.due, assignees: [hugoThere], external_source: "oiksys", external_id: external + ":0" }, { target_date, ...undated } = one, { description_html, ...plain } = one;
+  for (const [what, body] of [["another title", { ...one, name: "Enviar el presupuesto" }], ["a text that is not only words", { ...one, description_html: "<p>Uno & dos.</p><p>Tres.</p>" }], ["another text", { ...one, description_html: "<p>Uno</p>" }], ["no text", plain], ["no day", undated], ["another day", { ...one, target_date: "2027-02-02" }],
+    ["herself", { ...one, assignees: [olgaThere] }], ["both", { ...one, assignees: [hugoThere, olgaThere] }], ["nobody", { ...one, assignees: [] }], ["inside another task", { ...one, parent: uuid(7, 2) }], ["a label", { ...one, labels: [uuid(42, 2)] }], ["another part", { ...one, external_id: "0".repeat(32) + ":0" }], ["a second one", { ...one, external_id: external + ":1" }]])
+    assert.ok([400, 403].includes(await send(body)), what);
+  // A yes of when they had another account, for somebody who is not named in it any more, and two in one.
+  for (const [what, seals, those] of [["another account", [{ ...seal, by: hugoThere }], [hugo]], ["nobody named", [seal], []], ["for herself", [{ ...seal, to: olga, people: [olgaThere] }], [olga]], ["two", [seal, seal], [hugo]]]) {
+    [given, people] = [seals, those];
+    assert.equal(await send(one), 403, what);
+  }
+  [given, people] = [[seal], [hugo]];
+  // Whoever was going to have it is no longer connected: nobody knows whose that account is.
+  const portal = world.portal;
+  world.portal = null;
+  assert.equal((await world.me(hugo, { method: "DELETE" })).status, 200);
+  world.portal = portal;
+  assert.equal(await send(one), 403, "not connected");
+  assert.equal(went(world).filter(({ method }) => method !== "GET").length, 0);
+  world.portal = null;
+  assert.equal((await world.connect(hugo, "key-hugo")).status, 200);
+  world.portal = portal;
+  assert.equal(await send(one), 201);
+});
+
 test("a task that was already there changes only in what its person saw, and only while it is as they saw it", async (t) => {
   const world = await installed(t, JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))).servidor);
   world.may.terminar = world.may.pasar = { cl_mill: mill };

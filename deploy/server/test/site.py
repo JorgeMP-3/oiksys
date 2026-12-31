@@ -2700,14 +2700,14 @@ class Installation(unittest.TestCase):
                          "item, copies (client, title, due, replace (text, with))", card["input"]["copies"]["fields"]["replace"]["fields"]["text"]["help"], "título, de quién, para cuándo, etiquetas, texto. Como máximo, 40",
                          "Sale a Plane", "no lo puede deshacer", "/api/tareas/v1/hecha", "description_html, target_date", "autorizar en Mi perfil que su agente prepare",
                          "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ assignees",
-                         "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1", "tasks (item, to)", "The name of who receives it", "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ state"):
+                         "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1", "tasks (item, to)", "The name of who receives it", "plane-tasks.give@1", "client, to, title, due, text, same_title", "The name of who will have it", "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ state"):
             self.assertIn(expected, said)
         prepared, done = said.split("Con el sí, lee y escribe:")[:2]
         self.assertNotIn("POST", prepared[prepared.index("Al prepararlo solo lee:"):])
         self.assertIn("POST", done)
         policies = {"read_instances": {"plane-tasks.mine@1": "a" * 32}}
         changed = module.prepare_reads(policies, manifest, previous)
-        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1", "plane-tasks.home@1"])
+        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.give@1", "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1", "plane-tasks.home@1"])
         self.assertEqual(policies["read_instances"]["plane-tasks.mine@1"], "a" * 32)
         first = policies["read_instances"]["plane-tasks.copy@1"]
         # A card that asks for something else starts again without anybody's consent, and the old one is read beside it.
@@ -2731,6 +2731,16 @@ class Installation(unittest.TestCase):
         made = policies["read_instances"].pop("appointments.make@1")
         self.assertEqual(policies["read_instances"], before)
         self.assertNotEqual(made, "a" * 32)
+
+    def test_giving_a_task_leaves_every_other_consent_as_it_was(self):
+        module, _ = self.going_out()
+        manifest = module.read(REPO / "deploy/plane-tasks" / module.MANIFEST)
+        previous = {**manifest, "agent_operations": [op for op in manifest["agent_operations"] if op["id"] != "plane-tasks.give"]}
+        before = {key: "a" * 32 for key in module.read_keys(previous)}
+        policies = {"read_instances": dict(before)}
+        self.assertEqual(list(module.prepare_reads(policies, manifest, previous)), ["plane-tasks.give@1"])
+        self.assertNotEqual(policies["read_instances"].pop("plane-tasks.give@1"), "a" * 32)
+        self.assertEqual(policies["read_instances"], before)
 
     def test_a_read_shows_changed_nullable_fields_and_possible_responses(self):
         module, args = self.going_out()

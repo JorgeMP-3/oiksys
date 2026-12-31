@@ -357,12 +357,21 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       return n;
     }
     const [own_, at] = String(body.external_id).split(":"), n = Number(at), seen = approval.seal[n];
-    if (method !== "POST" || task || body.external_source !== "oiksys" || own_ !== nameOf(sub, part) || String(n) !== at || !seen
-        || createHash("sha256").update(JSON.stringify([body.name, body.description_html ?? null, body.target_date ?? null, [...body.labels ?? []].sort()])).digest("hex") !== seen.digest
+    if (method !== "POST" || task || body.external_source !== "oiksys" || own_ !== nameOf(sub, part) || String(n) !== at || !seen) wrong();
+    // One task for somebody else: its words are in the seal as its person left them, and it leaves only for the account that whoever was named has connected now.
+    if (seen.title !== undefined) {
+      const receiver = seen.to !== sub && approval.people?.includes(seen.to) ? keep.row(seen.to) : null;
+      if (approval.seal.length !== 1 || body.name !== seen.title || (body.description_html ?? null) !== (seen.text ? paragraphs(seen.text) : null) || (body.target_date ?? null) !== seen.due || body.labels?.length || body.parent !== undefined
+        || seen.by !== pass.account || receiver?.state !== "connected" || receiver.until <= now() || !same_(body.assignees, seen.people) || !same_(body.assignees, [receiver.account])) wrong();
+      return n;
+    }
+    if (createHash("sha256").update(JSON.stringify([body.name, body.description_html ?? null, body.target_date ?? null, [...body.labels ?? []].sort()])).digest("hex") !== seen.digest
         || !(same_(body.assignees, seen.people) || n > 0 && same_(body.assignees, []))
         || (n ? !body.parent || body.parent !== keep.created(part)[0] : body.parent !== undefined)) wrong();
     return n;
   }
+  /** A text without any format as a program of outside keeps it, one paragraph for each line: what the application made of it has to be this. */
+  const paragraphs = (text) => text.split("\n").map((line) => `<p>${line.replace(/[&<>]/g, (sign) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[sign])}</p>`).join("");
   const nameOf = (person, part) => createHash("sha256").update(`${person} ${part}`).digest("hex").slice(0, 32);
   /** `gone`: whoever asks has closed the request, and nobody waits for the answer. */
   async function goOut(req, pass, gone) {
