@@ -35,7 +35,7 @@ const dial = (phone) => "tel:" + phone.replace(/[^+0-9]/g, "");
  *   decided: (key: string) => boolean, asked: (texts: object[], client: string) => Set<string>, open: (series: object[], key: string, find: (key: string) => object | null, back?: object) => unknown }} o  `open`: a piece, large, over the page. `find`: that piece as it waits now.
  *   `decided`: whether this person has just answered about it. `asked`: the questions of a client that are said under a note of it
  */
-export function clientView({ clients, starting, data, blocks, known, readerAdmin, questionsForReaders, office, companyLogo, offered, card, people, decided, asked, blockOf, period, away, refOf, notRead, names, asking, fits, acts, draw, open }) {
+export function clientView({ clients, starting, lastSaid, data, blocks, known, readerAdmin, questionsForReaders, office, companyLogo, offered, card, people, decided, asked, blockOf, period, away, refOf, notRead, names, asking, fits, acts, draw, open }) {
   const ui = { shows: "all", all: new Set() }, moment = (iso) => momentOf(iso, Date.now(), data.time_zone), today = () => dayOf(new Date(), data.time_zone);
   const app = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id);
   const more = (id) => { ui.all.add(id); draw(); };
@@ -190,7 +190,8 @@ export function clientView({ clients, starting, data, blocks, known, readerAdmin
         ${!whole ? html`<div class="ok-cl-do">${loading()}</div>` : html`${waiting(one, now)}
         <div class="ok-cl-do">${lacking(one, own)}
           ${lines("others", now.lead ? T.lead.others : T.lead.waits, now.others)}
-          ${only ? quiet(asking(T.only)) : html`${work(one, now)}
+          ${only ? quiet(asking(T.only)) : html`${lastSaid?.(one)}
+          ${work(one, now)}
           ${tasks(one, now, alone)}`}
           ${lines("arrived", T.lead.arrived, now.arrived)}
           ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
