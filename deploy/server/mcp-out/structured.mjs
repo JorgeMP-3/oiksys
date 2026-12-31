@@ -110,11 +110,16 @@ function columnsOf(row, columns, fields) {
 export function structured(said, { mcp: { read }, output: { fields, maxItems } }, name, range, place) {
   if (read.document) return documentOf(said, read, fields, name, place);
   const { rows, more } = structuredList(said, read);
-  const items = [];
+  const items = [], seen = new Set();
   let partial = false;
   for (const row of rows) {
     if (read.columns) {
       const item = columnsOf(row, read.columns, fields);
+      if (read.unique) {
+        const key = item[read.unique];
+        requireShape(key === pick(row, read.columns[read.unique].from) && !seen.has(key));
+        seen.add(key);
+      }
       if (item.note) partial = true;
       items.push(item);
       continue;

@@ -190,6 +190,8 @@ can be cut. A `text` column may require an exact value with `equals`. Only expli
 columns accept null. A missing column, invalid value or wrong list shape rejects the entire answer,
 even if the bad row is beyond the limit. The way out keeps the provider order and reports
 `incomplete` for another page (nonempty string or true at `more`), excess rows or a clipped text.
+Optional `read.unique` names a non-nullable text column, such as the invoice number. A repeated,
+clipped or altered value in that column rejects the entire list, even beyond the display limit.
 These are invented fields. No invoice service or self-registration protocol is implied.
 
 ### An answer in prose

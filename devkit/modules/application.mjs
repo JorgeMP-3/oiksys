@@ -172,11 +172,12 @@ const pagination = step => inside(step.more) && (!("incomplete" in step)
 function columnsOf(op, step, at) {
   const { read } = op.mcp, row = op.output.fields;
   fields(op.mcp, at, ["read"]);
-  const args = step(read, "read", ["list", "columns", "more"], ["incomplete"]);
+  const args = step(read, "read", ["list", "columns", "more"], ["incomplete", "unique"]);
   check(args.every(value => !/[{}]/.test(value)) && inside(read.list) && pagination(read), at + ".read");
   check(object(read.columns) && Object.keys(read.columns).length > 0 && row.note?.type === "string"
     && row.note.nullable && !row.note.outside && row.note.maxLength >= 200, at + ".read.columns");
   fields(row, at + ".read.fields", ["note", ...Object.keys(read.columns)]);
+  if ("unique" in read) check(field(read.unique) && read.columns[read.unique]?.type === "text" && !row[read.unique].nullable, at + ".read.unique");
   for (const [name, column] of Object.entries(read.columns)) {
     fields(column, at + ".read.columns", ["from", "type"], ["equals"]);
     check(row[name].type === "string" && row[name].outside && inside(column.from) && ["text", "date", "decimal"].includes(column.type)

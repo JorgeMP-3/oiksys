@@ -30,7 +30,7 @@
     },
     "mcp": {
       "read": { "action": "list_invoices", "say": { "status": "unpaid" }, "list": "invoices", "more": "nextPageToken",
-        "incomplete": ["next_page_token", "hasMore"],
+        "incomplete": ["next_page_token", "hasMore"], "unique": "number",
         "columns": {
           "number": { "from": "reference", "type": "text" },
           "customer": { "from": "customer.name", "type": "text" },
