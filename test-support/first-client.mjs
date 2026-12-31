@@ -54,16 +54,19 @@ export async function firstClient(page, { origin, name, step = () => {}, capture
   await capture?.(page, "first-home");
   await seen.click();
   step("write and confirm the first thing known of the client");
-  const block = page.locator('[data-block="context"]'), fresh = block.locator(".ok-known-new");
-  await fresh.locator("textarea").fill("A 30 días.");
-  await fresh.locator("input").fill("Cómo paga");
-  await fresh.getByRole("button", { name: "Guardar y confirmar", exact: true }).click();
-  await fresh.locator("input").waitFor({ state: "detached" });
-  const confirmed = block.getByText("Lo confirmaste hoy", { exact: true });
+  const block = page.locator('[data-block="context"]'), title = "Cómo pagan", words = "A 30 días.";
+  await block.getByRole("button", { name: title, exact: true }).click();
+  assert.equal(await block.getByLabel("Título", { exact: true }).inputValue(), title);
+  await block.getByLabel("Apunta algo que haya que saber").fill(words);
+  await block.getByRole("button", { name: "Guardar", exact: true }).click();
+  const note = block.getByRole("listitem", { name: title, exact: true });
+  await note.getByText(words, { exact: true }).waitFor();
+  await note.getByRole("button", { name: "Confirmar: " + title, exact: true }).click();
+  const confirmed = note.getByText("Lo confirmaste hoy", { exact: true });
   await confirmed.waitFor();
   await page.reload();
   await confirmed.waitFor();
-  assert.match(await said(block), /Cómo paga.*A 30 días\./);
+  assert.equal(await note.getByText(words, { exact: true }).count(), 1);
   // The owner cannot answer their own question. Nobody else has been given this client yet.
   await block.locator(".ok-known-alone").waitFor();
   assert.equal(await block.getByRole("button", { name: "Preguntar", exact: true }).count(), 0);
