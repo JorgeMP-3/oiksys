@@ -65,7 +65,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await allow.click();
       const stop = page.getByRole("button", { name: "Quitar permiso · Ver mis tareas abiertas con cliente, estado y fecha" });
       await stop.waitFor();
-      const notice = page.getByRole("group", { name: "La empresa ha desactivado Plane para agentes." });
+      const notice = page.getByRole("group", { name: "La empresa ha desactivado Tareas para agentes." });
       const change = async enabled => {
         const path = "/api/admin/config", { version } = (await api(path)).body;
         assert.equal((await api(path, "PUT", { version, values: { "agent_program.plane-tasks": enabled } })).status, 200);
