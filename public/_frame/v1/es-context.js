@@ -28,7 +28,7 @@ export default catalogue({
     invalid: "Ese texto no se puede guardar: tiene algún carácter que no se ve. Escríbelo sin copiar y pegar.",
     unknown: "No ha llegado la respuesta y no se sabe si se ha guardado. Lo que has escrito sigue aquí. Guárdalo otra vez: no saldrá repetido.",
     down: "No se ha guardado. Lo que has escrito sigue aquí.", unread: "Alguien lo ha cambiado antes y no se ha podido leer qué pone. Lo que has escrito sigue aquí.",
-    denied: "Ya no tienes permiso para escribir esto. Lo que has escrito sigue aquí: cópialo antes de cerrar.", hidden: "Ya no ves este cliente. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
+    denied: "Ya no tienes permiso para escribir esto. Lo que has escrito sigue aquí: cópialo antes de cerrar.", hidden: "Ya no puedes abrir esta página. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
     gone: "Alguien ha borrado este texto. Lo que has escrito sigue aquí.",
     changed: (said) => ["Mientras escribías, este texto ha cambiado.", said, "Lo que has escrito sigue aquí."].filter(Boolean).join(" "), now: "Ahora pone", over: "Si guardas lo tuyo, queda en su lugar.",
   },
@@ -41,7 +41,7 @@ export default catalogue({
   agent: {
     read: (program, { known, questions }, when, written) => {
       const asked = questions === 1 ? "una pregunta" : "preguntas", here = written ? "leyó lo que había aquí" : "miró aquí";
-      const did = !known ? phrase`leyó ${asked} de este cliente` : !questions ? here : here + (written ? " y " : " y leyó ") + asked;
+      const did = !known ? phrase`leyó ${asked} de aquí` : !questions ? here : here + (written ? " y " : " y leyó ") + asked;
       return `Tu agente ${program} ${did}${known && questions || questions > 1 ? ". La última vez," : ""} ${when}.`;
     },
     all: "Todo lo que ha leído", down: "No se ha podido leer si tu agente ha leído esto.",
