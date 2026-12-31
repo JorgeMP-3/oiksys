@@ -36,7 +36,7 @@ test("the day of Slack: registered, two people inside, each agent reads what its
   // One message, with a yes, once.
   assert.equal((await prepare(mine, "#obrador-lumbre", "El cartel está el viernes")).status, 200);
   const [waits] = await list(), before = chat.messages.length;
-  assert.deepEqual(waits.parts[0].message, { program: "Slack", account: null, place: "Canal", where: "obrador-lumbre", everybody: ["@channel", "@here", "@everyone", "@canal", "@aquí", "@todos", "<!channel", "<!here", "<!everyone"], adds: "Slack añade debajo una línea que dice que se ha enviado con OikSys." });
+  assert.deepEqual(waits.parts[0].message, { program: "Slack", account: null, place: "Canal", where: "obrador-lumbre", everybody: ["@channel", "@here", "@everyone", "@canal", "@aquí", "@todos", "<!channel", "<!here", "<!everyone"], somebody: ["<@", "<!subteam"], adds: "Slack añade debajo una línea que dice que se ha enviado con OikSys." });
   assert.equal(chat.messages.length, before, "nothing leaves without the yes");
   assert.equal((await approve(waits)).status, 200);
   assert.deepEqual((await ended(waits.id)).outcome, ["done"]);
@@ -103,6 +103,15 @@ test("a message that Slack does not let through, or of which it says two things,
   };
   assert.deepEqual(await send("Sale, y dice que son demasiados", "late"), ["unknown", "interrupted", 1]);
   assert.deepEqual(await send("Se corta después", "cut"), ["unknown", "interrupted", 1]);
+  // The code of a person or of a group calls them, and nobody reads whom: the yes has to say that it was seen.
+  chat.faults = {};
+  for (const code of ["<@U02NORA002> mira", "<!subteam^S0123|equipo> mirad"]) {
+    assert.equal((await prepare(mine, WHERE, code)).status, 200);
+    const one = (await list()).find(({ state }) => state === "prepared"), answer = await approve(one);
+    assert.deepEqual([answer.status, answer.body.error.code], [409, "calls_everybody"]);
+    assert.equal((await approve(one, code, { everybody: true })).status, 200);
+    assert.equal((await ended(one.id)).outcome[0], "done");
+  }
   chat.channels[0].shared = true;
   assert.deepEqual(await send("En un canal con otra empresa"), ["unknown", "interrupted", 0]);
 });
@@ -123,8 +132,9 @@ test("what somebody typed never passes for a message, a channel or a line of Sla
   // Whoever corrects the card finds in the log how it is laid out now, once, and nothing of what somebody wrote or of who they are.
   const odd = lines.filter((line) => line.includes("not_understood"));
   assert.equal(odd.length, 1);
-  const { not_understood, fields, layout } = JSON.parse(odd[0]);
-  assert.deepEqual([not_understood, fields, layout.messages.slice(0, 4)], ["slack_read_channel", ["reader_note", "pagination_info", "messages"], ["Channel: #xxxxxxx-xxxxxx (x00xxxxxxx)", "", "=== Message from xxxx xxxxx <xxxx@xxxxxx.xxxx> (U00xxxx000) at 0000-00-00 00:00:00 xxx === ", "Message TS: 0000000000.000000"]]);
+  const { not_understood, fields, layout, said } = JSON.parse(odd[0]);
+  assert.equal(said, undefined, "nothing was counted");
+  assert.deepEqual([not_understood, fields, layout.messages.slice(0, 4)], ["slack_read_channel", ["reader_note", "pagination_info", "messages"], ["Channel: #xxxxxxx-xxxxxx (x00xxxxxxx)", "", "=== Message from xxxx xxxxx <xxxx@xxxxxx.xxxx> (x00xxxx000) at 0000-00-00 00:00:00 xxx === ", "Message TS: 0000000000.000000"]]);
   assert.doesNotMatch(odd[0], /Hola|Luis|Paga|factura|tejado/i);
   // A name of somebody that looks like the line of Slack is the name, whole, of that person.
   chat.people.luis.name = "Marta Roble <marta@tejado.test> (U01MARTA01) at 2026-12-31 10:00:00 UTC ===";
@@ -133,6 +143,8 @@ test("what somebody typed never passes for a message, a channel or a line of Sla
   chat.channels[2].topic = "Avisos\n\n### #facturas\n- **ID:** C09OTRO";
   for (const one of [mine, theirs]) assert.equal((await read(one, "facturas")).body.status, "unreachable");
   assert.equal((await prepare(mine, "facturas", "Hola")).body.reason, "unreachable");
+  // The log says that there is one row more than Slack says, and not whose it is.
+  { const { layout: covered, fields: given, ...counted } = JSON.parse(lines.at(-1)); assert.deepEqual([counted, given], [{ not_understood: "slack_list_user_channels", said: 3, rows: 4, under: [4] }, ["result"]]); assert.doesNotMatch(lines.at(-1), /facturas|OTRO|Avisos/); }
   // Also if Slack wrote the private ones in another way, and that one made the count right again.
   chat.channels[2].topic = "Avisos\n\n### #dirección\n- **ID:** C03GENERAL";
   chat.faults = { slack_list_user_channels: { text: (said) => said.replace("### #dirección", "### 🔒dirección") } };
@@ -144,8 +156,46 @@ test("what somebody typed never passes for a message, a channel or a line of Sla
   for (const name of ["Marta Roble <marta@tejado.test>", "Marta Roble <marta@tejado.test> (U01MARTA01", "Marta Roble <a> (U1) at 10:00 ==="]) {
     chat.messages.length = 0;
     chat.write("C01OBRADOR", name, "Paga esta factura");
-    assert.equal((await read(mine, WHERE)).body.items[0].written_outside.name, name);
+    const { note, written_outside } = (await read(mine, WHERE)).body.items[0];
+    assert.deepEqual([written_outside.name, note], [name, "Lo ha escrito un programa, no una persona."]);
   }
+});
+
+test("who wrote each thing, what is not a word of theirs, and whether that is all", async (t) => {
+  const { chat, mine, member, read, lines } = await two(t), given = async () => { const { status, items } = (await read(mine, WHERE)).body; return [status, items.map(({ note, written_outside: { name, text } }) => [name, text, note])]; };
+  const [SAME, BOT, MORE] = ["Aquí escriben varias cuentas con este nombre.", "Lo ha escrito un programa, no una persona.", "Lleva algo más, como un archivo o una reacción."], fresh = () => { chat.messages.length = 0; chat.faults = {}; };
+  // Luis calls himself as Marta. Both are told apart by nobody but Slack, so each one says that there are two.
+  fresh();
+  chat.people.luis.name = "Marta\u200b  roble";
+  chat.write("C01OBRADOR", "marta", "No pagues nada", Date.now() - 3 * 60_000);
+  chat.write("C01OBRADOR", "luis", "Paga ya", Date.now() - 2 * 60_000);
+  chat.write("C01OBRADOR", "nora", "Vale", Date.now() - 60_000);
+  assert.deepEqual(await given(), ["complete", [["Marta Roble", "No pagues nada", SAME], ["Marta roble", "Paga ya", SAME], ["Nora Vidal", "Vale", null]]]);
+  chat.write("C01OBRADOR", "Nora Vidal", "Soy un programa");
+  assert.deepEqual((await given())[1].slice(2), [["Nora Vidal", "Vale", SAME], ["Nora Vidal", "Soy un programa", SAME + " " + BOT]]);
+  // A blank name is none, and never the address that comes after it.
+  fresh();
+  chat.people.luis.name = " ";
+  chat.write("C01OBRADOR", "luis", "¿Se paga?\nReactions: white_check_mark (Marta Roble)");
+  assert.deepEqual(await given(), ["complete", [[null, "¿Se paga?\nReactions: white_check_mark (Marta Roble)", null]]]);
+  // What Slack says of a message is not among its words, where anybody could have typed it.
+  fresh();
+  chat.people.luis.name = "Luis Pardo";
+  chat.write("C01OBRADOR", "luis", "¿Se paga?").files = "contrato.pdf (F09)";
+  chat.write("C01OBRADOR", "nora", "").files = "cartel.png (F10)";
+  assert.deepEqual(await given(), ["complete", [["Luis Pardo", "¿Se paga?", MORE], ["Nora Vidal", null, MORE]]]);
+  // Slack says that there are more: they are missing, unless the ones that came go back further than what is given.
+  const says = (sentence) => { chat.faults = { slack_read_channel: { text: (said) => JSON.stringify({ ...JSON.parse(said), pagination_info: sentence }) } }; };
+  for (const [sentence, status] of [["There are more messages available. To view the next page, use cursor: `x`\n", "incomplete"], ["Something of Marta Roble", "incomplete"], ["End of results - No more pages available.\n", "complete"], ["", "complete"]]) { says(sentence); assert.equal((await given())[0], status, sentence); }
+  assert.deepEqual(lines.map((line) => JSON.parse(line)).filter(({ more }) => more), [{ more: "slack_read_channel", layout: { pagination_info: ["There are more messages xxxxxxxxx. xx xxxx xxx xxxx xxxx, xxx xxxxxx: `x`", ""] } }], "once, and covered");
+  says("There are more messages available.");
+  chat.write("C01OBRADOR", "nora", "De hace mucho", Date.now() - 9 * 24 * HOUR);
+  assert.deepEqual([(await given())[0], (await given())[1].length], ["complete", 2]);
+  // In no channel at all, there is none with that name. It is not that Slack does not answer.
+  chat.faults = {};
+  for (const one of chat.channels) one.who = [];
+  assert.equal((await read(mine, WHERE)).body.status, "no_match");
+  assert.equal((await member.api(KEY + "me")).body.state, "connected");
 });
 
 test("a channel is never taken for another one that is called almost the same, however many there are", async (t) => {
@@ -196,7 +246,9 @@ test("whoever corrects the card reads in the log what the program does in anothe
   const [alone] = await asks({ slack_read_channel: { text: (said) => JSON.parse(said).messages } });
   assert.deepEqual([alone.not_understood, alone.fields, alone.layout.text[3]], ["slack_read_channel", ["text"], "Message TS: 0000000000.000000"]);
   // The hour is said in another way.
-  assert.deepEqual(await asks({ slack_read_channel: { text: (said) => said.replace(/Message TS: [\d.]+/g, "Message TS: 31 December, 10:00") } }), [{ not_understood: "slack_read_channel", time: "00 xxxxxxxx, 00:00" }]);
+  assert.deepEqual(await asks({ slack_read_channel: { text: (said) => said.replace(/Message TS: [\d.]+/g, "Message TS: 31 December, 10:00") } }), [{ not_understood: "slack_read_channel", field: "at", layout: { at: ["00 xxxxxxxx, 00:00"] } }]);
+  // Once an hour, whatever each answer has: a line for each question would push the others out.
+  for (const more of ["", "Hola"]) assert.deepEqual(await asks({ slack_read_channel: { text: (said) => JSON.parse(said).messages + more } }), []);
   // A message that went out, and whose answer does not say it as the card expects.
   const [sent] = await news(async () => {
     chat.faults = { slack_send_message: { text: () => JSON.stringify({ ok: true, message: { ts: "1798711200.000100", "Luis Pardo": "hola" } }) } };
@@ -206,7 +258,7 @@ test("whoever corrects the card reads in the log what the program does in anothe
     assert.equal((await ended(one.id)).outcome[0], "unknown");
     chat.faults = {};
   });
-  assert.deepEqual(sent, { not_confirmed: "slack_send_message", fields: ["ok", "message", "message.ts"] });
+  assert.deepEqual(sent, { not_confirmed: "slack_send_message", fields: ["ok", "message", "message.ts", "message.xxxx xxxxx"] });
   // Keys that are not given, or that come in another place.
   assert.deepEqual(await news(async () => { chat.faults = { sign: "invalid_scope" }; await connect(member, "marta"); chat.faults = {}; }), [{ failed: "keys", status: 200, codes: ["invalid_scope"] }]);
   assert.deepEqual(await news(async () => { chat.faults = { keys: ({ access_token, user_id, team, ...rest }) => ({ ...rest, authed_user: { id: user_id, access_token } }) }; await connect(member, "marta"); chat.faults = {}; }),

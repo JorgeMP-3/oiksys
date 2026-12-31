@@ -41,6 +41,7 @@ The agent never speaks with the MCP of the program, and never reads what that MC
 | `programa` | The name that people read, up to 60 characters |
 | `place` | What a place is called there, for the label of a screen: «Canal», «Lista» |
 | `everybody` | The words that, written in a message, call everybody in that place. Up to 12, compared without capitals. Their person sees it before the yes |
+| `somebody` | May be missing. The same for the codes that call one person or a group: `["<@", "<!subteam"]` in Slack |
 | `adds` | Only if the program adds something of its own to each message: one sentence that says what, up to 200 characters. Their person reads it before the yes |
 | `sign_in.authorize`, `.token` | Two addresses without their name, that [whoever installs accepts](#2-which-names-it-goes-to). The first one is opened by the browser of the person, and the second one is asked by the way out |
 | `sign_in.scope` | One text, exactly as the program wants it |
@@ -95,22 +96,25 @@ It needs `acceso.por_cliente: false`, the action `leer`, a menu entry, and one p
 - `find` turns the words of a person into one place. It is the same in both operations, so what was read is where it is written.
 - `sent` is the field that only a good answer has, when a message is there: a moment or an identifier. **Without it in the answer, nobody knows whether the message left,** also if the program gave no error. A card may leave it out, and then all its messages end like that.
 - A question costs two calls to the program, and a message three: one to prepare it and two to send it. Each more page of places, up to 5, is one more. Entering and asking for the list of actions are apart.
-- **What a card needs to know of an answer** is where the list is (`list`), and in each row its `id`, its `name`, its moment (`at`, in seconds or ISO 8601 with its zone) and the text of each field. `more`, that may be missing, is the field that says that there is more. `days` is how far back it is given, and it is counted here. An answer is the `structuredContent` of the action, or the JSON of its only text. If it is a text for an agent, [the card says how it is laid out](#an-answer-in-prose).
+- **What a card needs to know of an answer** is where the list is (`list`), and in each row its `id`, its `name`, its moment (`at`, in seconds or ISO 8601 with its zone) and the text of each field. `more`, that may be missing, is the field that says that there is more. `days` is how far back it is given, and it is counted here. The program has to give the newest first: when the last one is from before those days, all the ones of those days have come, whatever `more` says. An answer is the `structuredContent` of the action, or the JSON of its only text. If it is a text for an agent, [the card says how it is laid out](#an-answer-in-prose).
+
+- **Who wrote it.** Anybody can choose their name in most programs. `by`, in `read`, says which one of the `fields` has the name of the author (`field`), where the program says who they are (`id`) and, if it has a way of saying it, how the ones that are not people begin (`bots`). The identifier is not given to the agent. When two accounts of the answer have the same name, `note` says it in each one, and when it is not a person too. **What stays open:** somebody who has the name of another person, and that person has not written there in those days.
 
 **An action with `por_cliente: false` is personal,** and that is all that a card has to say for three things, that until now were written in the portal with the name of the mail: it has no client, its `text` is the one of its person, who can correct it with the yes, and **it is never asked for twice.** `mail.reply@1` already said it, so its consents stay as they are.
 
 ### An answer in prose
 
-Some programs answer with a text that is written for an agent. Slack does. Then `list` is where that text is, and `prose`, in `find` or in `read`, says how its lines are. Each one is written as the program writes it, with a blank where each thing is: `{name}` is given with that name, and `{}` is passed over. `id`, `name`, `at` and `fields` are then names of blanks.
+Some programs answer with a text that is written for an agent. Slack does. Then `list` is where that text is, and `prose`, in `find` or in `read`, says how its lines are. Each one is written as the program writes it, with a blank where each thing is: `{name}` is given with that name, `{who:U}` too and only if it begins with `U`, and `{}` is passed over. `id`, `name`, `at`, `by.id` and `fields` are then names of blanks.
 
 ```json
 "find": { "action": "slack_list_user_channels", "say": { "types": "public_channel,private_channel" }, "list": "result",
   "prose": { "count": ["## My Channels (showing {count} of {total} total)", "## My Channels (showing {count}, {})"], "row": ["### #{name}"], "then": ["- **ID:** {id}"],
-    "more": "Pagination: More results available. Use cursor: \"{next}\"", "end": "Pagination: No more results" },
+    "more": "Pagination: More results available. Use cursor: \"{next}\"", "end": ["Pagination: No more results"], "none": "You are not a member of any channels" },
   "next": "cursor", "id": "id", "name": "name" },
 "read": { "action": "slack_read_channel", "say": { "channel_id": "{id}" }, "days": 7, "list": "messages",
-  "prose": { "before": ["Channel: #{} ({})"], "row": ["=== Message from {name} <{}> (U{}) at {} ===", "=== Message from {name} ({}) at {} ==="], "then": ["Message TS: {at}"], "quoted": "> ", "also": ["Files: "] },
-  "at": "at", "fields": { "name": "name", "text": "text" } }
+  "prose": { "before": ["Channel: #{} ({})"], "row": ["=== Message from {name} <{}> ({who:U}) at {} ===", "=== Message from {name} ({who}) at {} ==="], "then": ["Message TS: {at}"], "quoted": "> ", "also": ["Files: "],
+    "end": ["There are no more messages"] },
+  "more": "pagination_info", "at": "at", "by": { "field": "name", "id": "who", "bots": "B" }, "fields": { "name": "name", "text": "text" } }
 ```
 
 | Field | Rule |
@@ -118,10 +122,11 @@ Some programs answer with a text that is written for an agent. Slack does. Then 
 | `row` | From 1 to 4 ways of writing the line where a row begins, all with the same names |
 | `then` | From 1 to 4 lines that are always right under it |
 | `quoted` | The mark that the program puts before **every** line that somebody typed. What is behind it is `text` |
-| `before`, `also` | Only with `quoted`: the lines that may be above the first row, and how the other lines of the program begin, that are kept in `text` |
+| `before`, `also` | Only with `quoted`: the lines that may be above the first row, and how the other lines of the program begin, as the one of a file or a reaction. They are not in `text`, because anybody can type the same line: `note` says that there is something more |
 | `count` | Without `quoted`: the first line, that says how many rows there are, `{count}`, and if it says it how many there are in all, `{total}` |
 | `more` | Only with `count`: the last line when there are more places, with what the program gives to ask for them, `{next}`. Then `find` has `next`, the argument of the action where that is said |
-| `end` | Only with `count`: how the last line begins when these are all. A card needs this one, or a `{total}` |
+| `end` | From 1 to 4 ways in which the program begins to say that these are all: with `count`, in its last line, and a card needs this one or a `{total}`. With `quoted`, in the field `more` of `read`, that goes with it. Any other sentence there is that there may be more: `incomplete` |
+| `none` | Only with `count`: how the answer begins when there is no place at all, that is `no_match` |
 
 **A place is never taken for another one that is called almost the same.** «dirección» and «direccion» are read the same, because a person does not say the accents to their agent. So a name only says which one when all the places have come: the program is asked for the rest, up to 5 pages, and two that are read the same are `several`. If it still has more, or does not say that these are all, only the name as it is written says which one, with its accents and its signs, and anything else is `several`. **What stays open then:** two places with exactly the same name, of which only one came. Slack has them perhaps in several workspaces of one company, or in a channel shared with another one.
 
@@ -130,24 +135,26 @@ Some programs answer with a text that is written for an agent. Slack does. Then 
 - With `quoted`, a line without the mark that is not one of the known ones makes the whole answer `unreachable`. It is the same if the program stops putting the mark.
 - With `count`, one row more or less than the program says makes the whole answer `unreachable`. So does one line of `then` more than rows: a row that the program writes in another way is not found, and one that somebody typed would take its place in the count.
 
-A line is looked at from its end, because a name is at its beginning and what the program adds comes after it. So a name has to be in the first blank of a line, and the others never have `<`, `>`, `(` or `)`. A bot that is called «Marta Roble <marta@tejado.test>» does not pass for Marta: the first `row` of Slack needs an identifier that begins with `U`, and the one of a bot does not. Nothing is a regular expression, so a card cannot make the way out slow. What is not laid out like this is not read, and nobody guesses.
+A line is looked at from its end, because a name is at its beginning and what the program adds comes after it. So a name has to be in the first blank of a line, and the others never have `<`, `>`, `(` or `)`. A bot that is called «Marta Roble <marta@tejado.test>» does not pass for Marta: the first `row` of Slack needs an identifier that begins with `U`, and the one of a bot does not. A name that is blank is `null`, and never what comes after it. Nothing is a regular expression, so a card cannot make the way out slow. What is not laid out like this is not read, and nobody guesses.
 
 A text that comes alone, and is not JSON, is in the field `text`: `"list": "text"`.
 
 ### What the log says to whoever corrects the card
 
-A program may do something in another way than its card says. The log of the way out, `docker logs oiksys-app-<name>-1`, then says it in a line, once:
+A program may do something in another way than its card says. The log of the way out, `docker logs oiksys-app-<name>-1`, then says it in a line, the first time and once more each hour that it goes on:
 
 | Line | When |
 |---|---|
 | `{"offers": ["slack_read_channel", …], "missing": []}` | The first time that somebody enters, and when it changes. The names of all the actions that the program offers to that account, and the ones of the card that are not there |
-| `{"not_understood": "slack_read_channel", "fields": ["messages"], "layout": {"messages": ["=== Message by xxx xxxxx (x00xxx) ==="]}}` | The answer is not laid out as the card says. If its text is not in the field of the card, `layout` has the ones that there are |
-| `{"not_understood": "slack_read_channel", "time": "00 xxx, 00:00"}` | The time of a row is not understood |
+| `{"not_understood": "slack_read_channel", "fields": ["messages"], "layout": {"messages": ["=== Message by xxx xxxxx (x00xxx) ==="]}}` | The answer is not laid out as the card says. If its text is not in the field of the card, `layout` has the ones that there are. |
+| `{"not_understood": "slack_read_channel", "field": "at", "layout": {"at": ["00 xxx, 00:00"]}}` | The time of a row is not understood |
+| `{"not_understood": "slack_list_user_channels", "said": 3, "rows": 4, "under": [4], …}` | How many rows the program says that there are, how many were found, and how many of each line of `then`. With more than it says, somebody typed one, perhaps in a topic |
+| `{"more": "slack_read_channel", "layout": {"pagination_info": ["There are more messages …"]}}` | The sentence that made it `incomplete`, because it is none of `end` |
 | `{"not_understood": "keys", "fields": ["ok", "authed_user", "authed_user.access_token"]}` | The answer of the sign-in has the key or the account in another place |
 | `{"failed": "slack_read_channel", "status": 403, "code": -32000, "codes": ["missing_scope"], "layout": ["xxxxxxx_xxxxx: xxxx"]}` | The program says no to an action, to `initialize`, to `tools/list` or to the sign-in, `keys`. Only what there is: `codes` are the words of a closed list that were in the answer |
 | `{"not_confirmed": "slack_send_message", "fields": ["ok", "message", "message.ts"]}` | A message left, and the answer does not have the proof of the card, `sent` |
 
-**Nothing that somebody wrote is in it, nor a name of a person or a place, a key or an account.** A layout has the first twelve lines, and in them only the words that the card already has: the rest are `x` and `0`. Of the fields there are only the names. The refusal of a key that is over, a 401, is not said: it is of every day.
+**Nothing that somebody wrote is in it, nor a name of a person or a place, a key or an account.** A layout has the first twelve lines, and in them only the words that the card already has: the rest are `x` and `0`. Of the fields there are only the names, and in them only the words of the card and of a closed list. The refusal of a key that is over, a 401, is not said: it is of every day.
 
 When somebody comes back from the sign-in without the yes, the page of the program also shows the code that it gave, like `invalid_scope`, if it looks like one.
 
@@ -239,8 +246,8 @@ It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part,
 
 - `account` is how the person is called there, or null: «tu cuenta de Canales». `account` and `where` were written in the program: they are shown as such, isolated in their direction, and never as words of OikSys.
 - `adds` is there if the card has it: «Slack añade debajo una línea que dice que se ha enviado con OikSys.»
-- `everybody` is there to look for in the words **as they are being written:** if one is in them, the person reads before the yes that it calls everybody in that place.
-- The yes is `{id, decision: "approve", seen, text}`, and `everybody: true` too when the words call everybody. Without it, 409 `calls_everybody` and nothing happens. So a page that did not say it cannot send it.
+- `everybody` is there to look for in the words **as they are being written:** if one is in them, the person reads before the yes that it calls everybody in that place. `somebody`, that may be missing, is the same for the codes that call one person or a group, as «<@U02NORA002>»: they read that it calls somebody, and that nothing here says whom.
+- The yes is `{id, decision: "approve", seen, text}`, and `everybody: true` too when the words call everybody or somebody. Without it, 409 `calls_everybody` and nothing happens. So a page that did not say it cannot send it.
 - Six seconds to take it back, `begins_at`, `undo`, `discard` and `read`, as in every list.
 
 **What happens after the six seconds.** The way out enters, asks for the list of actions, finds the place again, also behind the first page, and compares: the same connection, the same place and the same name, sign by sign. Then it asks the portal once more whether the yes is still good, writes down `unknown` on the disk, and only then sends the message. Only an answer of the program without an error, and with the field that the card names in `sent`, changes that to `sent`.

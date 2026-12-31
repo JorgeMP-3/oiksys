@@ -44,7 +44,8 @@
             "row": ["### #{name}"],
             "then": ["- **ID:** {id}"],
             "more": "Pagination: More results available. Use cursor: \"{next}\"",
-            "end": "Pagination: No more results"
+            "end": ["Pagination: No more results"],
+            "none": "You are not a member of any channels"
           },
           "next": "cursor",
           "id": "id",
@@ -57,12 +58,15 @@
           "list": "messages",
           "prose": {
             "before": ["Channel: #{} ({})"],
-            "row": ["=== Message from {name} <{}> (U{}) at {} ===", "=== Message from {name} <{}> (W{}) at {} ===", "=== Message from {name} ({}) at {} ==="],
+            "row": ["=== Message from {name} <{}> ({who:U}) at {} ===", "=== Message from {name} <{}> ({who:W}) at {} ===", "=== Message from {name} ({who}) at {} ==="],
             "then": ["Message TS: {at}"],
             "quoted": "> ",
-            "also": ["Files: ", "Thread: ", "Reactions: "]
+            "also": ["Files: ", "Thread: ", "Reactions: "],
+            "end": ["There are no more messages", "End of results"]
           },
+          "more": "pagination_info",
           "at": "at",
+          "by": { "field": "name", "id": "who", "bots": "B" },
           "fields": { "name": "name", "text": "text" }
         }
       }
@@ -97,7 +101,8 @@
             "row": ["### #{name}"],
             "then": ["- **ID:** {id}"],
             "more": "Pagination: More results available. Use cursor: \"{next}\"",
-            "end": "Pagination: No more results"
+            "end": ["Pagination: No more results"],
+            "none": "You are not a member of any channels"
           },
           "next": "cursor",
           "id": "id",
@@ -117,6 +122,7 @@
       "programa": "Slack",
       "place": "Canal",
       "everybody": ["@channel", "@here", "@everyone", "@canal", "@aquí", "@todos", "<!channel", "<!here", "<!everyone"],
+      "somebody": ["<@", "<!subteam"],
       "adds": "Slack añade debajo una línea que dice que se ha enviado con OikSys.",
       "sign_in": {
         "authorize": "/oauth/v2_user/authorize",

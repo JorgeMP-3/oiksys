@@ -3,7 +3,7 @@ const day = (value) => new Date(value).toLocaleDateString("es-ES", { day: "numer
 const MONTH = 30 * 86400_000;
 
 export default {
-  cut: "El texto está cortado.",
+  cut: "El texto está cortado.", same_name: "Aquí escriben varias cuentas con este nombre.", bot: "Lo ha escrito un programa, no una persona.", added: "Lleva algo más, como un archivo o una reacción.",
   title: (program) => `Tu cuenta de ${program}`, loading: "Cargando tu cuenta…", unread: "No se ha podido mirar si tu cuenta está conectada.", forbidden: "No tienes acceso a esta página.", retry: "Reintentar",
   none: "No está conectada.",
   why: (program) => `Conéctala y tu agente de IA podrá leer lo que tú ves en ${program}. Entras allí con tu cuenta y vuelves aquí.`,

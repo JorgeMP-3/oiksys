@@ -22,19 +22,21 @@ const whoOf = (one) => ({ name: clean(one.name), id: words(one.id) ? one.id : nu
 const invalid = () => { throw Object.assign(new Error("proposals_invalid"), { status: 502 }); };
 
 const arrival = (iso, timeZone, dateStyle) => iso && new Intl.DateTimeFormat("es-ES", { timeZone, dateStyle, timeStyle: "short" }).format(new Date(iso));
-/** Where a message goes in a program of outside, and the words that call everybody there. What was written in that program is only a name. */
-function messageOf({ program, from, account, place, where, everybody, adds } = {}) {
-  if (![program, place, where].every(words) || account !== null && !words(account) || [from, adds].some((one) => one !== undefined && !words(one)) || !Array.isArray(everybody) || !everybody.every(words)) invalid();
+/** Where a message goes in a program of outside, and the words that call everybody there, or somebody. What was written in that program is only a name. */
+function messageOf({ program, from, account, place, where, everybody, somebody = [], adds } = {}) {
+  if (![program, place, where].every(words) || account !== null && !words(account) || [from, adds].some((one) => one !== undefined && !words(one)) || ![everybody, somebody].every((all) => Array.isArray(all) && all.every(words))) invalid();
   // `from`: it leaves by the bot of the company, with that name, for somebody who works here.
-  return { ...(from === undefined ? {} : { from: clean(from) }), program: clean(program), account: account && clean(account), place: clean(place), where: clean(where), everybody, ...(adds === undefined ? {} : { adds }) };
+  return { ...(from === undefined ? {} : { from: clean(from) }), program: clean(program), account: account && clean(account), place: clean(place), where: clean(where), everybody, ...(somebody.length ? { somebody } : {}), ...(adds === undefined ? {} : { adds }) };
 }
 /** The beginning of the words, for a list where many go to the same place. */
 const brief = (text, most = 48) => { const all = [...drawn((text ?? "").replace(/\s+/g, " "))]; return all.length > most ? all.slice(0, most - 1).join("").replace(/[\s,;:]+\S*$/, "").replace(/\.$/, "") + "…" : all.join(""); };
 /** A letter without the line of its greeting, «Hola, Inés:», that is the same in all the ones for that person. */
 const ungreeted = (text) => text.replace(/^[^\n]{1,40}[:,]\s*\n\s*(?=\S)/u, "");
 const folded = (text) => text.normalize("NFKC").toLowerCase();
-/** The words of a message that call everybody in its place, compared as the server does. */
-export const callsIn = ({ everybody }, text) => everybody.filter((one) => folded(text).includes(folded(one)));
+/** The words of a message that call everybody in its place, or somebody, compared as the server does. */
+export const callsIn = ({ everybody, somebody = [] }, text) => [...everybody, ...somebody].filter((one) => folded(text).includes(folded(one)));
+/** Whether it calls everybody: a person or a group is another thing. */
+export const callsAll = ({ everybody }, calls) => calls.some((one) => everybody.includes(one));
 /** What the provider of a mailbox asks before a letter leaves, in its words, and what it can be answered. */
 function questionOf({ id, from, title, text, choices } = {}) {
   if (!words(id) || !words(from) || typeof title !== "string" || typeof text !== "string" || !Array.isArray(choices) || !choices.length || !choices.every((one) => words(one?.id) && words(one.label))) invalid();
