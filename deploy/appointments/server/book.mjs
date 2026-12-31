@@ -44,7 +44,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   // The client page, its link and the agent use the same local minute. An unmarked slot is not proof of arrival.
   function clock() {
     const current = new Date(now()), today = day(current), time = current.toTimeString().slice(0, 5);
-    return { today, ahead: v => v.date > today || (v.date === today && v.time > time) };
+    return { today, time, ahead: v => v.date > today || (v.date === today && v.time > time) };
   }
   function schedule(client) {
     const { today, ahead } = clock(), visits = ofClient.all(client);
@@ -67,12 +67,12 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       db.prepare("DELETE FROM cancelled WHERE date < ?").run(last);
       return db.prepare("DELETE FROM visits WHERE date < ?").run(last).changes;
     },
-    /** `reads`: the clients whose appointments this person sees; `can`: the ones they change, by action. */
+    /** `reads`: the clients whose appointments this person sees; `can`: the ones they change, by action. `now`: the hour in the company. */
     list({ from, days = 7, reads, can, person }) {
       if (!real(from) || !Number.isInteger(days) || days < 1 || days > 31) throw new Refused(422, "invalid_request");
       const today = day();
-      return { today, from, days, items: between.all(from, addDays(from, days - 1)).filter(({ client }) => reads.has(client)).map((visit) => ({
-        id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by),
+      return { today, now: clock().time, from, days, items: between.all(from, addDays(from, days - 1)).filter(({ client }) => reads.has(client)).map((visit) => ({
+        id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by), by: visit.made_by,
         can: [...(can.arrive.has(visit.client) && visit.date === today && mayUndo(visit, person) ? ["llegada"] : []), ...(can.edit.has(visit.client) ? ["editar"] : [])] })) };
     },
     /** The browser names each new one, so asking twice for the same makes one, and none once somebody has cancelled it. */
