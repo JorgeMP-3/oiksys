@@ -21,7 +21,7 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
     await db.run("INSERT INTO oiksys_client_contacts (id, client_id, version, name, phone, created_at, person, at) VALUES ($1, $2, 1, $3, $4, $5, $6, $5)", [randomUUID(), client, MARA, PHONE, Date.now() - 4_000, OWNER]);
     const cookie = (await fetch(address + "/__entrar?quien=dueno", { redirect: "manual" })).headers.getSetCookie().map((line) => line.split(";")[0]).join("; "), { csrf_token: token } = await (await fetch(address + "/auth/session", { headers: { cookie } })).json();
     const call = async (method, body) => (await fetch(address + "/api/admin/permisos", { method, headers: { cookie, "content-type": "application/json", "x-csrf-token": token }, body: body && JSON.stringify(body) })).json();
-    permit = async (clients) => { const { version } = await call("GET"); assert.ok((await call("PUT", { version, changes: [{ kind: "persona", user_id: bea, app: "clientes", action: "leer", clients }] })).version); };
+    permit = async (clients, app = "clientes") => { const { version } = await call("GET"); assert.ok((await call("PUT", { version, changes: [{ kind: "persona", user_id: bea, app, action: "leer", clients }] })).version); };
     others = rows.map(({ id }) => id).filter((id) => id !== client);
   });
   after(async () => { await browser?.close(); await company?.close(); });
@@ -42,32 +42,47 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
     /** What of the client is on the screen, in its fields and in the tab. */
     const left = () => page.evaluate((all) => { const has = (text) => all.filter((one) => text.includes(one)); return [has(document.body.innerText), has([...document.querySelectorAll("input, textarea")].map(({ value }) => value).join("\n")), has(Object.values(sessionStorage).join("\n"))]; }, [CLIENT, POSTER, MARA, PHONE, NOTE, OWN]);
     const large = async (lead) => { await named("Verlo en grande", lead).first().click(); await layer.locator(".ok-layer-pics img").last().evaluate((img) => img.decode()); };
+    /** The poster, in the list of the search, over a page that has nothing of the client. */
+    const find = async () => {
+      await go("/next/ayuda/");
+      await page.keyboard.press("/");
+      await page.locator("[data-ok-search-input]").fill("cartel reyes");
+      const option = page.locator(".ok-search-option", { hasText: POSTER });
+      await option.waitFor();
+      return option;
+    };
     // A press on the one that is in front already opens it.
     const bring = async (row) => { if (await row.getAttribute("aria-current") !== "true") await row.click(); };
     await permit("*");
-    await use({ ...tools, named, layer, form, go, back, late, left, large, take: () => permit(others), home: async (piece = POSTER) => { await go("/next/"); await bring(page.locator(".ok-turn .ok-row-main", { hasText: piece }).first()); await page.locator(".ok-lead").getByRole("heading", { name: piece }).first().waitFor(); await large(page.locator(".ok-lead")); }, there: async () => { await go(`/next/clientes/?cliente=${client}`); await large(page.locator(".ok-cl-lead")); } });
+    await use({ ...tools, named, layer, form, go, back, late, left, large, find, take: () => permit(others), home: async (piece = POSTER) => { await go("/next/"); await bring(page.locator(".ok-turn .ok-row-main", { hasText: piece }).first()); await page.locator(".ok-lead").getByRole("heading", { name: piece }).first().waitFor(); await large(page.locator(".ok-lead")); }, there: async () => { await go(`/next/clientes/?cliente=${client}`); await large(page.locator(".ok-cl-lead")); } });
   }));
 
-  open("a piece in large closes, wherever it was opened, on coming back at once or after a while", async ({ page, layer, go, back, late, left, take, home, there }) => {
-    const search = async () => {
-      await go("/next/ayuda/");
-      await page.keyboard.press("/");
-      await page.locator("[data-ok-search-input]").fill(POSTER);
-      await page.locator(".ok-search-option", { hasText: POSTER }).first().click();
-      await layer.waitFor();
-    };
-    for (const [where, begin, comes] of [["Inicio", home, back], ["the page of the client", there, back], ["the search", search, back], ["Inicio, after a while", home, late]]) {
+  open("a piece in large closes, wherever it was opened, on coming back at once or after a while", async ({ page, layer, back, late, left, take, home, there, find }) => {
+    const search = async () => { await (await find()).click(); await layer.waitFor(); }, application = () => permit(others, "campaigns");
+    for (const [where, begin, comes, leave = take] of [["Inicio", home, back], ["the page of the client", there, back], ["the search", search, back], ["the search, and only the application", search, back, application], ["Inicio, after a while", home, late]]) {
       await permit("*");
       await begin();
       assert.ok((await left())[0].includes(POSTER), where);
       // With everything as it was, coming back changes nothing.
       if (comes === back) { await back(); await page.waitForTimeout(1_200); assert.equal(await layer.count(), 1, where); }
-      await take();
+      await leave();
       await comes();
       await layer.waitFor({ state: "detached" });
       // The page behind reads its own list at the same time.
       await page.waitForFunction((name) => !document.body.innerText.includes(name), POSTER);
       assert.deepEqual(await left(), [[], [], []], where);
+      if (leave === application) await permit("*", "campaigns");
+    }
+  });
+
+  open("what the search had found leaves the list on coming back, and does not open if it is pressed before", async ({ page, layer, back, left, take, find }) => {
+    for (const act of [back, (option) => option.click()]) {
+      await permit("*");
+      const option = await find();
+      await take();
+      await act(option);
+      await option.waitFor({ state: "detached" });
+      assert.deepEqual([await layer.count(), await page.locator("[data-ok-search-layer]").evaluate((one) => one.open), await left()], [0, true, [[], [], []]]);
     }
   });
 
