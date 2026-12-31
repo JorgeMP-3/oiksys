@@ -13,7 +13,7 @@ import { recordView } from "./agent-record-view.js";
 import D from "./es-agent-record.js";
 import { DEPARTMENT_OPTIONS, ROLE_OPTIONS, roleState, storedOf } from "./profile-model.js";
 import { connectHref, planeProjectCount } from "./plane-link.js";
-import { addressOf, IN_BAR, keysOf, orderOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
+import { addressOf, keysOf, orderOf, placesOf, postOf, roleMenu, untilOf } from "./profile-rows.js";
 import { longMoment, shortMoment } from "./work-dates.js";
 import { ask, askEnd, button, detailPanel, detailRow, doneLine, empty, focusRow, icon, linkButton, loading, menu as list, onNarrow, problemLine, walk } from "./work-controls.js";
 
@@ -21,8 +21,8 @@ const m = T.menu, c = T.can, k = T.keys, g = T.agent, d = g.door, r = T.post;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const labelOf = (options, id) => options.find(([key]) => key === id)?.[1] ?? id;
 
-/** @param {Element} place  @param {{ profile: object, about: object, data: object, who: () => string, inMenu: () => string[], role: string, source: Element | null }} o */
-export function mountProfile(place, { profile, about, data, who, inMenu, role, source, looksOf }) {
+/** @param {Element} place  @param {{ profile: object, about: object, data: object, who: () => string, role: string, source: Element | null }} o */
+export function mountProfile(place, { profile, about, data, who, role, source, looksOf }) {
   const seen = { open: null, focus: null }, ui = { post: null, role: null, copied: false, program: Object.keys(LINES)[0] }, { go } = profile;
   const at = (open) => addressOf(location.search, open) || location.pathname, asked = (text) => text.replace("{who}", who());
   const retry = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
@@ -40,7 +40,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     <span class="ok-modes" role="group" aria-label=${name}>${options.map(([id, text, sign_]) => html`<button type="button" aria-pressed=${String(id === now)} @click=${() => choose(id)}>${sign_ ? icon(sign_) : nothing}${text}</button>`)}</span></li>`;
   const group = (id, rows) => html`<section aria-labelledby="ok-g-${id}"><h2 class="ok-group" id="ok-g-${id}">${T.groups[id]}</h2><ul class="ok-rows">${rows}</ul></section>`;
 
-  function menuNow() { const names = inMenu(); return names.slice(0, 3).join(", ") + (names.length > 3 ? ` y ${names.length - 3} más` : ""); }
+  function menuNow({ menu }) { const names = menu.kind === "ready" ? orderOf(menu.entries, menu.saved, menu.saved).on.map(one => one.title) : []; return names.slice(0, 3).join(", ") + (names.length > 3 ? ` y ${names.length - 3} más` : ""); }
   function postNow({ session, profile: own }) {
     if (!session || session.down) return "";
     const { kind, role: post } = postOf(session.user, own);
@@ -72,7 +72,7 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       ${group("look", html`
         ${set(mode === "dark" ? "moon" : "sun", T.look.title, T.look.mode, [["light", T.look.light, "sun"], ["dark", T.look.dark, "moon"]], mode, (id) => theme.set({ mode: id }))}
         ${about.themes ? set("piece", T.look.theme, T.look.theme, about.themes.map((id) => [id, T.look.themes[id]]), look.theme, (id) => theme.set({ theme: id })) : nothing}
-        ${row({ key: "menu", sign: "all", title: m.title, now: menuNow() })}
+        ${row({ key: "menu", sign: "all", title: m.title, now: menuNow(state) })}
         ${prefs.map((one) => row({ key: `pref-${one.id}`, sign: one.icon, title: one.label, now: T.look.opens(one.name), href: one.href }))}`)}
       ${!ready ? loading() : html`
       ${session?.down ? problemLine(T.unreadLong, retry(profile.start)) : nothing}
@@ -124,7 +124,6 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
       ${from ? quiet(from) : nothing}
       ${own.mine && own.view.shared ? html`<p class="ok-note">${m.team}</p>` : nothing}
       <ol class="ok-order" aria-label=${m.order}>${repeat(on, (one) => one.id, (one, i) => html`
-        ${i === IN_BAR ? html`<li class="ok-order-line" aria-hidden="true">${m.bar}</li>` : nothing}
         <li data-menu=${one.id}><b>${one.title}</b>${one.id === "home" ? quiet(m.fixed) : html`<span>
           <button type="button" class="ok-btn is-icon is-quiet is-up" data-key="up" aria-label=${m.up(one.title)} ?disabled=${i < 2} @click=${(event) => step(one.id, -1, event)}>${icon("down")}</button>
           <button type="button" class="ok-btn is-icon is-quiet" data-key="down" aria-label=${m.lower(one.title)} ?disabled=${i === on.length - 1} @click=${(event) => step(one.id, 1, event)}>${icon("down")}</button>

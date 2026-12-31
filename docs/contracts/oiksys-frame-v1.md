@@ -185,12 +185,13 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 
 ## The bar at the top
 
-On a computer, from 60 rem, every page has the menu in a bar at the top. What is not in it is one press away: in «Aplicaciones», which ends in «Menú completo»,
-or under the face of the person, with Mi perfil, Ayuda and, for who administers, Administración. On a phone the menu is at the foot.
+From 60 rem the bar links Inicio, Clientes and Aplicaciones (`PAGES.all`), then Administración only for those who administer.
+An application has its own name lit after the links. The bar includes search where enabled, the company day and notices.
+On a phone the same three destinations and search stay in sight at the foot (at the side in landscape), independently of the saved menu.
+The top scrolls away. On both sizes the agent and the account open downwards. The face leads to Mi perfil, Contar un problema,
+Ayuda, Administración where allowed, light or dark and sign-out. Updates come only from what the page has already read.
 
-`workDocument({ ground, sheet })` of `src/render-layout.mjs` writes it, and `writeFrame` fills it for each person: Inicio and Clientes,
-«Aplicaciones» with each application and tool of theirs in their order, the search, the day of the company, their notices, their agent and their menu.
-**The page that is open has its own name lit.** One that is neither Inicio nor Clientes has it after «Aplicaciones». A page has one sheet under the bar,
+A page has one sheet under the bar,
 with its margins, and what moves is that sheet; with `sheet: false` it has columns of its own, up to the edges of the window, and the window moves.
 
 | What a page may set, on its `.ok-work` | What for |

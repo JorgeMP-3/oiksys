@@ -46,7 +46,7 @@ def test_what_is_found_comes_with_whose_it_is_where_it_opens_and_what_it_is_wort
     assert search.seen == [{'person_id': MARTA, 'agents_generation': FIRST, 'connection_id': search.connection, 'program': 'Claude Code', 'words': 'cartel reyes'}]
     fact = search('número pedido', {'found': [CALL, FACT], 'client_noun': {'singular': 'alumno', 'plural': 'alumnos', 'gender': 'm'}})
     assert [one['title'] for one in fact['found']] == ['Inés Marín', 'Facturas'] and fact['client_noun']['plural'] == 'alumnos'
-    assert 'read it whole with get_client_context' in fact['message'] and 'give it only if they ask' in fact['message'] and 'Use client_noun' in fact['message']
+    assert 'read it whole with get_client_context' in fact['message'] and 'give it only if they ask' in fact['message'] and 'prepare nothing yet: ask with the whole name and the client' in fact['message'] and 'Use client_noun' in fact['message']
 
 
 def test_nothing_found_is_not_that_there_is_nothing_and_what_was_not_looked_in_is_said(search):

@@ -8,7 +8,7 @@ const start = await companyWithMail({ after });
 const { changeRows } = await import("../public/_frame/v1/proposals-model.js");
 
 test("only the holder of both consents prepares one personal reply, and only its person sees it", async t => {
-  const { ask, mine, agentOf, member, owner, read, prepare, list, connect, mail } = await mailAgency(t, start);
+  const { ask, mine, agentOf, member, owner, read, prepare, list, connect, mail, send, db } = await mailAgency(t, start);
   assert.deepEqual((await ask(mine)).body.changes.map(one => one.id), [REPLY]);
   const key = mail.keys[mail.mail.marta];
   mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: new Date(), raw: `From: Avisos <avisos@correo.example>\r\nMessage-ID: <w1@correo.example>\r\nSubject: Bienvenida\r\nContent-Type: text/html; charset=utf-8\r\n\r\n<p>Tu clave es ${key.slice(0, 5)}<wbr>${key.slice(5)}</p>` });
@@ -16,7 +16,10 @@ test("only the holder of both consents prepares one personal reply, and only its
   const secret = [..."4.200 euros"].flatMap(one => [one.charCodeAt() >> 4, one.charCodeAt() & 15]).map(one => String.fromCodePoint(0xfe00 + one)).join("");
   for (const extra of [{ to: "other@example.test" }, { received_at: new Date().toISOString() }, { cc: [] }, { files: [] }, { text: "OK\u202e" }, { text: "\u2067" }, { text: "Hola" + secret }, { text: "Hola ❤️" + secret }, { text: "Hola\u034f" }, { text: " " }, { text: "\t" }, { text: "a".repeat(2049) }])
     assert.equal((await prepare(extra)).status, 400);
-  assert.deepEqual(await list(), []);
+  // With only the reading connected it could not leave: her agent is told it, and there is nothing in Inicio. It is not one more of what she did not want.
+  const early = await prepare();
+  assert.deepEqual([early.status, early.body.reason, await list(), await db.query("SELECT event FROM oiksys_proposal_log")], [409, "sending_off", [], []]);
+  assert.equal((await send()).status, 200);
   const answer = await prepare();
   assert.equal(answer.status, 200, JSON.stringify(answer.body));
   assert.deepEqual(answer.body.clients, []);
@@ -25,12 +28,12 @@ test("only the holder of both consents prepares one personal reply, and only its
   assert.equal(one.subject, "Re: Reunión del martes");
   const { received_at, ...reply } = part.reply;
   assert.equal(new Date(received_at).toISOString(), received_at);
-  assert.deepEqual(reply, { from: mail.mail.marta, name: "Mateo Lino", to: "luis@panaderia-sol.example", check: "unknown", answered: null, answered_at: null, ready: false });
+  assert.deepEqual(reply, { from: mail.mail.marta, name: "Mateo Lino", to: "luis@panaderia-sol.example", check: "unknown", answered: null, answered_at: null, ready: true });
   assert.equal(part.text, ANSWER);
   assert.equal(part.client, null);
   assert.deepEqual(mail.look(), before);
   const approval = { id: one.id, decision: "approve", seen: one.seen };
-  assert.equal((await member.api(LIST, "POST", approval)).status, 409);
+  assert.equal((await member.api(LIST, "POST", approval)).status, 400, "the yes is for the words that she read");
   assert.equal((await prepare({ ref: (await read())[0].id })).body.error.code, "already_proposed");
   assert.equal((await prepare({ ref: (await read("Iñigo"))[0].id })).body.reason, "cannot_reply");
   // One that has the key of the mailbox inside, as a page writes it, is not read and is not answered.
@@ -344,5 +347,5 @@ test("the agent of whoever reads their mail is told which letter each answer is 
   assert.deepEqual((await result(whole.id)).outcome, ["done"]);
   const last = await look();
   assert.deepEqual([by(last, low.id).says, by(last, low.id).wrote], [undefined, wrote(low.id)]);
-  assert.deepEqual(sorted(last.prepared.map(({ waiting, says, wrote: [{ text }], result }) => [waiting, says, text, result])), sorted([[undefined, "«Sí, el martes a las doce.»", "Re: Reunión del martes", "Tu servidor de correo ha aceptado la respuesta."], [undefined, undefined, "Re: Presupuesto", "Tu servidor de correo ha aceptado la respuesta."], [true, undefined, "Re: Presupuesto", "Aún no ha salido"]]));
+  assert.deepEqual(sorted(last.prepared.map(({ waiting, says, wrote: [{ text }], result }) => [waiting, says, text, result])), sorted([[undefined, "Enviada · «Sí, el martes a las doce.»", "Re: Reunión del martes", "Tu servidor de correo ha aceptado la respuesta."], [undefined, "Enviada", "Re: Presupuesto", "Tu servidor de correo ha aceptado la respuesta."], [true, undefined, "Re: Presupuesto", "Aún no ha salido"]]));
 });

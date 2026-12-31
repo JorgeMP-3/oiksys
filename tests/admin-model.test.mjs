@@ -333,3 +333,11 @@ test("the record says what the update wrote and what was done with the agents", 
   assert.equal(sentenceOf({ kind: "permiso", action: "permission_changed", actor: { id: "bff:clients-list", display_name: null }, target: null, scope: "rol", role: "studio", app: "clientes", operation: "leer", before: null, after: [NORTH] }, read), "La actualización del portal cambió Clientes (leer) del puesto studio: antes, nada; ahora, Norte");
   assert.equal(sentenceOf({ kind: "agente", action: "agent_ended", program: "Codex", actor: { id: ME, display_name: "Olga" }, target: { id: ANA, display_name: "Ana" } }, read), "Olga desconectó «Codex», el agente de Ana");
 });
+
+test("the program and agent tabs have their own addresses and keep old settings links", () => {
+  for (const [view, query, open] of [["programs", "aplicaciones", "programs"], ["agents", "agentes", "connected"], ["settings", "ajustes", "connected"]]) {
+    const url = "?ver=" + query + "&abre=" + open;
+    assert.deepEqual(placeOf(url), { view, open });
+    assert.equal(addressOf({ view, open }), url);
+  }
+});

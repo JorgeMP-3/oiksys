@@ -159,7 +159,7 @@ test("a mailbox of the company is read by whoever was given it, and by nobody el
   // Whoever left and came back is another one: it has to be given again.
   await world.ask(`${shared}/${box.id}/readers/${luis}`, { person: ada, method: "PUT" });
   world.team.get(luis).agents_generation = randomUUID();
-  assert.equal((await world.read("Luis", luis)).status, "not_connected");
+  assert.equal((await world.read("Luis", luis)).status, "reconnect", "and of their own, that they had, they are not told that they never connected it");
   const gone = (await world.ask(`${shared}/${box.id}`, { person: ada, method: "DELETE" })).body;
   assert.deepEqual([gone.mailboxes, gone.still_works, gone.left.map(({ address }) => address).sort()], [[], true, ["info@tejado.test", "luis@tejado.test"]]);
 });

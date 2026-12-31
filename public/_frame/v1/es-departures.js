@@ -24,6 +24,7 @@ export default {
   confirmPlane: "Confirmar a mano", confirmedOutside: "Ya no tiene acceso",
   verifyOutside: "Comprueba su cuenta en Plane antes de cerrar este aviso. Se guardarán tu nombre y la fecha.",
   confirmedProjects: "Proyectos revisados a mano",
+  personalKey: name => `OikSys ya no puede usar su clave. Si tiene cuenta en ${name}, ciérrala allí.`,
   manual: "Comprobación manual", recorded: "Accesos cerrados", confirmed: (who, when) => "Hecho por " + who + " · " + when,
   verified: when => "Lo confirmó Plane · " + when, change: "La lista ha cambiado. Vuelve a abrirla.",
   invalid: "Revisa el nombre, el responsable y los enlaces. Cada enlace empieza por https:// y no lleva usuario, «?» ni «#».",

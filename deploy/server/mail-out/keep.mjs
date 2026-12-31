@@ -36,6 +36,10 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     CREATE TABLE IF NOT EXISTS signed_as (connection TEXT PRIMARY KEY REFERENCES connections ON DELETE CASCADE, account TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS allowed (provider TEXT PRIMARY KEY, yes INTEGER NOT NULL CHECK (yes IN (0, 1)), person TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS gone (n INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT NOT NULL, address TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS lost (person TEXT PRIMARY KEY, address TEXT NOT NULL, provider TEXT NOT NULL, why TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS lasting (connection TEXT NOT NULL REFERENCES connections ON DELETE CASCADE, label TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (connection, label));
+    CREATE TABLE IF NOT EXISTS gone_by_others (n INTEGER PRIMARY KEY REFERENCES gone ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS outside_in (n INTEGER PRIMARY KEY REFERENCES outside ON DELETE CASCADE, provider TEXT NOT NULL, account TEXT, client TEXT);
     BEGIN IMMEDIATE;
     DROP VIEW IF EXISTS people;
     CREATE VIEW people AS SELECT m.address AS email, c.since AS since, c.state AS state FROM connections c JOIN mailboxes m ON m.id = c.mailbox WHERE c.does = 'read';
@@ -122,6 +126,7 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
         run("INSERT INTO connections VALUES (?, ?, 'read', ?, ?, ?, 'connected', ?, ?)", one.id, mailbox, person, generation, kind, now(), now() + YEAR);
         isOf(one.id, provider);
         isBy(one.id, signed);
+        run("DELETE FROM lost WHERE person = ?", person);
       });
       return this.connection(one.id);
     },
@@ -150,17 +155,28 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
       const send = this.sending(person);
       if (send) this.remove(send);
     },
-    /** Takes a connection away, with its key. A mailbox of a person goes with it: its address is free again. The ones who read a shared one stay. */
-    remove(one) {
+    /** Takes a connection away, with its key. A mailbox of a person goes with it: its address is free again. The ones who read a shared one stay. `why`, if it was not its person: they are told in Buzón until they connect one. */
+    remove(one, why = null) {
       if (!one.shared && one.does === "read") this.disable(one.person);
       rmSync(join(folder, one.id), { force: true });
       settle();
       if (one.shared || one.does === "send") return run("DELETE FROM connections WHERE id = ?", one.id);
       // What was prepared from it is in the portal, which hears of it afterwards (mail-out.mjs): both in one step, so that no cut leaves it there.
-      return together(() => { run("DELETE FROM mailboxes WHERE id = ?", one.mailbox); run("INSERT INTO gone (person, address, at) VALUES (?, ?, ?)", one.person, one.address, now()); });
+      return together(() => {
+        run("DELETE FROM mailboxes WHERE id = ?", one.mailbox);
+        const at = now(), { lastInsertRowid: n } = run("INSERT INTO gone (person, address, at) VALUES (?, ?, ?)", one.person, one.address, at);
+        run("DELETE FROM lost WHERE person = ?", one.person);
+        if (why) { run("INSERT INTO gone_by_others VALUES (?)", n); run("INSERT INTO lost VALUES (?, ?, ?, ?, ?)", one.person, one.address, one.provider, why, at); }
+      });
     },
-    /** The mailboxes of a person that are not connected any more, until the portal has deleted what was prepared from them (`told`). */
-    gone: () => all("SELECT * FROM gone ORDER BY n"),
+    /** An answer to a question of the provider that lasts, by the name that the provider gives it: Buzón says that it was given, and when. One that does not last is not written. */
+    lasts(one, { label, lasts = false }) { if (lasts) run("INSERT INTO lasting VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET at = excluded.at", one.id, label, now()); },
+    /** The ones that are still good in a provider that keeps them for so many days, the newest first. */
+    lasting: (one, days) => all("SELECT label, at FROM lasting WHERE connection = ? AND at > ? ORDER BY at DESC, label", one.id, now() - days * 86400_000),
+    /** The mailbox that this person had and that somebody or something else ended, `{ address, provider, why, at }`, or null: they have one, never had one or ended it themselves. */
+    lost: (person) => all("SELECT address, provider, why, at FROM lost WHERE person = ? AND NOT EXISTS (SELECT 1 FROM connections c JOIN mailboxes m ON m.id = c.mailbox WHERE c.person = lost.person AND c.does = 'read' AND m.shared = 0)", person)[0] ?? null,
+    /** The mailboxes of a person that are not connected any more, until the portal has deleted what was prepared from them (`told`). `by_others`: it was not that person who ended it. */
+    gone: () => all("SELECT g.*, o.n IS NOT NULL AS by_others FROM gone g LEFT JOIN gone_by_others o ON o.n = g.n ORDER BY g.n"),
     told: (n) => run("DELETE FROM gone WHERE n = ?", n),
     forget: (mailbox) => run("DELETE FROM mailboxes WHERE id = ?", mailbox),
     /** Whether the people may choose this provider: what whoever administers said last or, until then, whether it came with the installation. */
@@ -174,10 +190,19 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
       for (const name of readdirSync(folder)) if (WRITTEN.test(name) && !right.has(name) || name.startsWith(REGISTERED) && name.endsWith(".new")) rmSync(join(folder, name), { force: true });
     },
 
-    /** What may still work outside, until its owner changes it there, or its provider says that it ended (`unleave`, with what this gives). */
-    leave: ({ person, address: email }, reason) => run("INSERT INTO outside (person, email, reason, at) VALUES (?, ?, ?, ?)", person, email, reason, now()).lastInsertRowid,
-    unleave: (n) => run("DELETE FROM outside WHERE n = ?", n),
-    left: () => all("SELECT * FROM outside ORDER BY n"),
+    /** What may still work outside, until its owner changes it there, or its provider says that it ended (`unleave`, with what this gives). `client`, the registration of the company that it was given to. */
+    leave({ person, address: email, provider = null, signed = null }, reason, client = null) {
+      return together(() => {
+        const { lastInsertRowid: n } = run("INSERT INTO outside (person, email, reason, at) VALUES (?, ?, ?, ?)", person, email, reason, now());
+        if (provider) run("INSERT INTO outside_in VALUES (?, ?, ?, ?)", n, provider, signed, client);
+        return n;
+      });
+    },
+    /** A provider with a page of its own ends at once all that an account gave to one registration, so what was left of it before goes too. */
+    unleave: (n) => run("DELETE FROM outside WHERE n = ? OR n IN (SELECT a.n FROM outside_in a JOIN outside_in b ON b.n = ? AND a.provider = b.provider AND a.account = b.account AND a.client = b.client)", n, n),
+    left: () => all("SELECT o.*, i.provider FROM outside o LEFT JOIN outside_in i ON i.n = o.n ORDER BY o.n"),
+    /** Its owner has ended it there, and whoever administers says so: the lines of that address in that provider, until the one that they read. */
+    settled: (n) => run("DELETE FROM outside WHERE n IN (SELECT o.n FROM outside o LEFT JOIN outside_in i ON i.n = o.n WHERE o.n <= ? AND o.email = (SELECT email FROM outside WHERE n = ?) AND i.provider IS (SELECT provider FROM outside_in WHERE n = ?))", n, n, n),
     note: (actor, box, what, detail = null) => run("INSERT INTO record VALUES (?, ?, ?, ?, ?)", now(), actor, box, what, detail),
     record: () => all("SELECT * FROM record ORDER BY rowid"),
     rounded() {
@@ -185,6 +210,7 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
       run("DELETE FROM submissions WHERE at < ?", now() - RECORD);
       run("DELETE FROM record WHERE at < ?", now() - RECORD);
       run("DELETE FROM outside WHERE at < ?", now() - RECORD);
+      run("DELETE FROM lost WHERE at < ?", now() - RECORD);
     },
   };
 }

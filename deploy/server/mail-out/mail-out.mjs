@@ -5,7 +5,7 @@ import { createCipheriv, createDecipheriv, createHmac, createPublicKey, hkdfSync
 import { readFileSync } from "node:fs";
 import { Failure } from "./failure.mjs";
 import { holds } from "./letter.mjs";
-import { isSame, legible, ownPages, turnOf } from "./own-page.mjs";
+import { isSame, legible, ownPages, turnOf, unanswered } from "./own-page.mjs";
 import { OWN, stampOf } from "./providers.mjs";
 
 class Refused extends Error { constructor(status, code, more) { super(code); Object.assign(this, { status, code, more }); } }
@@ -102,6 +102,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
 
   // ---- How a connection ends
 
+  /** Writes down that a key may still work there, with the registration that it was given to. */
+  const leave = (one, reason) => { const provider = known.get(one.provider); return keep.leave(one, reason, provider?.page ? keep.registration(provider, "read")?.client : null); };
   /**
    * Takes a connection away. Gives whether its key may still work there: nobody has said that it is of no use, and only its owner can change it.
    * What a provider gave with its page is ended there too, right after what is being done with that mailbox: then it is a promise, that never fails. Whoever has the mailbox in turn does not wait for it inside.
@@ -110,8 +112,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   function end(one, reason, by = null, again = null) {
     const page = known.get(one.provider)?.page, ours = one.does === "read" && !(page && again && isSame(one, again)), key = ours && page ? keep.keyOf(one) : null;
     // One that was refused may go on there for something else: its provider is asked too.
-    const works = ours && (one.state === "connected" || key !== null), left = works ? keep.leave(one, reason) : null;
-    keep.remove(one);
+    const works = ours && (one.state === "connected" || key !== null), left = works ? leave(one, reason) : null;
+    keep.remove(one, reason === "disconnected" ? null : reason);
     keep.note(by, one.address, "disconnected", reason);
     return key ? endThere(one, key, left) : works;
   }
@@ -127,8 +129,10 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   let telling = Promise.resolve();
   /** The portal deletes what was prepared from each mailbox that is not connected any more, however it ended. What it cannot do now, or is leaving at this moment, is asked for again: in a while, and at each round. */
   const tell = () => telling = telling.then(async () => {
-    for (const { n, person: person_id, address, at } of keep.gone()) try {
-      const { left } = await portal("proposals/v1/mail-gone", { authorization }, { person_id, address, at });
+    for (const { n, person: person_id, address, at, by_others } of keep.gone()) try {
+      // Whoever did not do it finds in Inicio that a letter was waiting, without a word of it. The others have just read what goes with it.
+      // Until now and not until it ended, if they have not connected it again: an agent could still be preparing one at that moment.
+      const { left } = await portal("proposals/v1/mail-gone", { authorization }, { person_id, address, at: keep.own(person_id)?.address === address ? at : now(), ...(by_others ? { told: false } : {}) });
       if (left === 0) keep.told(n); else setTimeout(tell, wait.leaving).unref();
     } catch { /* it is still written down */ }
   }).catch(() => {});
@@ -188,6 +192,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const own = alive(id, generation);
     return [...own ? [own] : [], ...keep.shared(id).filter(({ given }) => given === generation)];
   }
+  /** What an agent hears of whoever has no mailbox: that they had one that ended, or that they have never connected it. */
+  const without = (id) => (keep.lost(id) ? "reconnect" : "not_connected");
   /** How the company is registered in a provider with a page of its own. The others have none. */
   const registrationOf = (provider, what) => { if (!provider.page) return undefined; const one = pages.registrationOf(provider, what); if (!one) throw new Failure("registration_expired"); return one; };
   /**
@@ -216,7 +222,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       pages.heard(one, null);
       return said;
     } catch (error) {
-      pages.heard(one, error.code, error.alone);
+      pages.heard(one, error.code, error.alone, error.asks);
       // One refusal and no more: insisting can lock the account of the person there.
       if (error.code === "reconnect" && same()) { keep.refused(one); keep.note(null, one.address, "refused"); }
       throw error instanceof Failure ? error : new Failure("unreachable");
@@ -242,7 +248,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const me = await live(pass), { who, since } = me.input ?? {}, from = since === undefined ? null : Object.hasOwn(SINCE, since) ? dayStarts(SINCE[since]) : no(403, "forbidden"), most = who === undefined ? LISTED : MOST;
     if (who === undefined ? from === null : typeof who !== "string" || !who.trim()) no(403, "forbidden");
     const boxes = readable(id, me.agents_generation);
-    if (!boxes.length) return { status: "not_connected", letters: [] };
+    if (!boxes.length) return { status: without(id), letters: [] };
     try { charge(id); } catch ({ code }) { return { status: code, letters: [] }; }
     const said = await Promise.all(boxes.map((one) => roomOf(id, () => inside(one, left(), closed, async ({ search, read, list }) => {
       const given = (letter) => { const { message, ...rest } = letter; return { ...rest, ref: referenceOf(id, one, letter.ref), mailbox: one.address, ...answerTo(id, one, letter) }; };
@@ -260,7 +266,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const after = await live(pass), still = new Set(readable(id, after.agents_generation).map((one) => one.id));
     const fine = said.filter(({ failure }, n) => !failure && still.has(boxes[n].id)), all = fine.flatMap(({ found }) => found).sort((a, b) => b.at.localeCompare(a.at));
     if (!fine.length) return { status: said.find(({ failure }) => failure)?.failure ?? "reconnect", letters: [] };
-    return { status: fine.length === said.length && all.length <= most && fine.every(({ whole }) => whole) ? "complete" : "incomplete", letters: all.slice(0, most) };
+    return { status: fine.length === said.length && !keep.lost(id) && all.length <= most && fine.every(({ whole }) => whole) ? "complete" : "incomplete", letters: all.slice(0, most) };
   }
 
   // ---- What a person sends. Neither an address nor the contents of a letter are ever inputs of the agent.
@@ -273,6 +279,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   const naming = ({ provider }) => (known.get(provider)?.names ? { own_name: true } : {});
   async function original(pass, generation, reference, closed, wrong = "cannot_reply") {
     const { id, ref } = refersTo(pass.sub, reference), one = alive(pass.sub, generation);
+    if (!one && keep.lost(pass.sub)) throw new Failure("reconnect");
     if (!one || id !== one.id) no(404, "not_found");
     const letter = await room(() => inside(one, wait.read, closed, box => box.read(ref, true)));
     if (letter.secret || !letter.thread || !mailAddress(letter.from.address) || !mailAddress(one.address)
@@ -292,7 +299,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       [one, to, from] = [box, preview.to, { name: letter.from.name || null, check: preview.check, received_at: preview.received_at }];
     } else {
       one = alive(pass.sub, generation);
-      if (!one) no(409, "not_connected");
+      if (!one) no(409, without(pass.sub));
       if (shown(one).state !== "connected") throw new Failure("reconnect");
       if (!mailAddress(to) || !mailAddress(one.address)) no(409, "cannot_write");
     }
@@ -300,7 +307,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     return { one, preview: { ...visible, ...naming(one), stamp: createHmac("sha256", hide).update(JSON.stringify(["first", one.id, visible])).digest("hex"), send: sendingFrom(pass.sub, one, generation)?.id ?? null } };
   }
   /** What a provider asked before sending a letter, until its person answers it: once, and for that letter from that connection. It is not on the disk: after a restart it is over. */
-  const questions = new Map();
+  const questions = unanswered({ most: MANY, now });
   // Once an outside submission is possible, an interrupted request can only look up its receipt.
   function result(pass) {
     const status = keep.outcome(pass.approved_part, pass.sub);
@@ -330,7 +337,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     };
     const outgoing = same(), { answer = null } = seal, before = questions.get(part);
     questions.delete(part);
-    if (answer && !(before?.id === answer.question && before.outgoing === outgoing.id && before.choices.includes(answer.choice))) no(409, "question_over");
+    if (answer && !(before?.id === answer.question && before.outgoing === outgoing.id && before.choices.some(({ id }) => id === answer.choice))) no(409, "question_over");
     // Neither the key to send nor the one to read: they are not the same one where the provider gives one for each thing.
     const key = keep.keyOf(outgoing), has = key && holds(key, [keep.keyOf(one), ...keep.secrets()].filter(Boolean)), messageId = "<" + part + "@" + one.address.split("@")[1] + ">";
     if (!key || has(seal.text) || subject && has(subject)) no(409, answers ? "cannot_reply" : "has_key");
@@ -369,11 +376,11 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
         const id = randomUUID(), { title, text, choices } = asked.question, read = legible(asked.question);
         // As in a letter: what opens something is not given to anybody.
         if (!read.choices.length || [title, text, ...choices.map(({ label }) => label)].some((one) => typeof one === "string" && has(one))) no(409, "unavailable");
-        if (questions.size >= MANY) questions.delete(questions.keys().next().value);
-        questions.set(part, { id, outgoing: outgoing.id, again: asked.again, choices: read.choices.map((each) => each.id) });
+        questions.set(part, { id, outgoing: outgoing.id, again: asked.again, choices: read.choices });
         return { done: false, items: ["none"], status: null, question: { id, from: provider.name, ...read } };
       }
       keep.accepted(part);
+      if (answer) keep.lasts(one, before.choices.find(({ id }) => id === answer.choice));
       pages.heard(outgoing, null);
     } catch (error) {
       if (error.code === "registration_expired") pages.heard(outgoing, error.code, error.alone);
@@ -427,13 +434,17 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const box = email && keep.named(email), one = box && keep.connections().find(({ mailbox, does }) => mailbox === box.id && does === "read");
     return one && one.person !== pass.sub && !keep.readers(box.id).some(({ person: who }) => who === pass.sub) ? { address: box.address, by: one.shared ? "company" : "person" } : null;
   }
+  /** The mailbox that they had, when it ended and why, if it was not them. */
+  const lostBy = (one) => one && { address: one.address, at: day(one.at), why: one.why, provider: known.get(one.provider)?.name ?? null, offered: known.has(one.provider) && choosable(known.get(one.provider)) };
+  /** The answers that they gave to its questions and that it keeps, for how many days and where they take them back. */
+  const savedOf = (one) => { const { saved } = known.get(one.provider), all = saved ? keep.lasting(one, saved.days) : []; return all.length ? { saved: { ...saved, answers: all.map(({ label, at }) => ({ label, at: day(at) })) } } : {}; };
   /** What a person reads of a provider before they give it a key: its name, the servers where the key goes and who makes sure that it only reads. */
   const named = (one) => ({ id: one.id, name: one.name, servers: one.servers, limit: one.limit, stamp: stampOf(one), ...(one.page ? { page: true, ...(one.page.apart ? { apart: true } : {}) } : {}) });
   /** Whether it can be sent from there now. Where the company is registered once for each thing, only with the one to send. */
   const canSend = (provider) => Boolean(provider?.send) && (!provider.page?.apart || keep.registration(provider, "send") !== null);
-  const about = (pass, { generation, sends, email }, administers, own = alive(pass.sub, generation)) => ({ schema_version: "oiksys.mail.v1", ...shown(own), suggested: email, program, steps, days: DAYS, administers, taken: takenFrom(pass, email),
+  const about = (pass, { generation, sends, email }, administers, own = alive(pass.sub, generation)) => ({ schema_version: "oiksys.mail.v1", ...shown(own), suggested: email, program, steps, days: DAYS, administers, taken: takenFrom(pass, email), lost: lostBy(own ? null : keep.lost(pass.sub)),
     // The one of a connection is said also when it is not among the ones that can be chosen now.
-    provider: own ? { id: own.provider, name: known.get(own.provider)?.name ?? null, ...(known.get(own.provider)?.page ? { page: true, ...(known.get(own.provider).page.apart ? { apart: true } : {}), asks: pages.asks(own), stopped: pages.stopped(own) } : {}) } : null, providers: providers.filter(choosable).map(named),
+    provider: own ? { id: own.provider, name: known.get(own.provider)?.name ?? null, ...(known.get(own.provider)?.page ? { page: true, ...(known.get(own.provider).page.apart ? { apart: true } : {}), asks: pages.asks(own), stopped: pages.stopped(own), ...savedOf(own) } : {}) } : null, providers: providers.filter(choosable).map(named),
     send: !(own ? canSend(open(own.provider)) : providers.some(({ send }) => send)) ? "unavailable" : !sends ? "not_allowed" : shown(keep.sending(pass.sub)).state,
     shared: keep.shared(pass.sub).filter(({ given }) => given === generation).map((one) => ({ address: one.address, state: shown(one).state })) });
 
@@ -490,7 +501,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const one = here?.provider === provider.id ? here : null, before = here ?? own, old = before && before.state === "connected" ? keep.keyOf(before) : null;
     if (one && old === key) return { works: false };
     // Of what a provider gave with its page, the new one takes the place of the one before of that account, that nobody else has, also if its address is another now. The one of another account is ended there.
-    const ends = Boolean(before && known.get(before.provider)?.page), left = old !== null && !(ends && isSame(before, account)) ? keep.leave(before, "replaced") : null;
+    const ends = Boolean(before && known.get(before.provider)?.page), left = old !== null && !(ends && isSame(before, account)) ? leave(before, "replaced") : null;
     if (before && !one) keep.remove(before);
     if (one) keep.replace(one, key, signed); else keep.connect({ address, provider: provider.id, shared, person: shared ? null : by, generation: shared ? null : generation, key, kind: provider.key, signed });
     keep.note(by, address, "connected", provider.id === OWN ? null : provider.id);
@@ -501,7 +512,14 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   async function shared(req, by, left, [id, what, whom, ...rest]) {
     const connected = (box) => keep.connections().find((one) => one.mailbox === box.id);
     const list = () => ({ mailboxes: keep.mailboxes().map((box) => ({ id: box.id, ...shown(connected(box)), address: box.address, provider: connected(box)?.provider ?? null, ...(connected(box) && pages.asks(connected(box)) ? { asks: true } : {}), readers: keep.readers(box.id).map((one) => one.person) })),
-      left: keep.left().map(({ person: whose, email, reason, at }) => ({ user_id: whose, address: email, reason, at: day(at) })) });
+      left: keep.left().map(({ n, person: whose, email, provider, reason, at }) => ({ id: n, user_id: whose, address: email, provider: known.get(provider)?.name ?? null, reason, at: day(at) })) });
+    if (id === "left") {
+      const one = whom === undefined && keep.left().find(({ n }) => String(n) === what) || no(404, "not_found");
+      if (req.method !== "DELETE") no(405, "method_not_allowed");
+      keep.settled(one.n);
+      keep.note(by, one.email, "settled");
+      return list();
+    }
     if (id === undefined) {
       if (req.method === "GET") return list();
       if (req.method !== "PUT") no(405, "method_not_allowed");
