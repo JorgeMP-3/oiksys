@@ -49,7 +49,7 @@ data, without names, emails or identifiers. They have `permisos: []` and `por_cl
 `acceso: persona` is an error.
 
 **One is in every company:** the portal adds [the clients of whoever looks](oiksys-bff-my-clients-v1.md), so that a tool always has
-something to begin with. If the file of the installation has it too, that one counts.
+something to begin with. If the file of the installation has it too, at this address or at another, that one counts.
 
 **Two of them, of the portal alone, give names of people:** [who is looking, and whom they may know of](oiksys-bff-my-team-v1.md).
 They say so with `datos_personales: true`, which no other capability of a tool may have. The portal adds them to the catalogue of

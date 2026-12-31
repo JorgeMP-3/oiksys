@@ -47,7 +47,9 @@ test('isolation of a change: only whoever reaches a row changes it or takes it a
     assert.deepEqual(await (await send('ana', 'PUT', id, { text: 'Second', before: now })).json(), { id, text: 'Second' });
     assert.equal((await send('ana', 'PUT', id, { text: 'Third', before: now })).status, 409);
     assert.deepEqual((await (await fetch(url + query, { headers: headers('ana') })).json()).notes, [{ id, text: 'Second' }]);
-    assert.equal((await send('bruno', 'DELETE', id)).status, scope === 'persona' ? 404 : 200);
+    assert.equal((await send('ana', 'DELETE', id, {})).status, 400);
+    assert.equal((await send('ana', 'DELETE', id, { before: now })).status, 409, 'what another has just written is not taken away either');
+    assert.equal((await send('bruno', 'DELETE', id, { before: 'Second' })).status, scope === 'persona' ? 404 : 200);
   } finally { await sim.close(); }
 });
 
@@ -79,6 +81,11 @@ test('isolation of the rows of all the clients together: each person gets those 
     await db.query(`INSERT INTO notes (id, owner, text) SELECT gen_random_uuid()::text, '${client}', repeat('"', 4000) FROM generate_series(1, 700)`);
     const large = await all();
     assert.equal(large.flatMap((page) => page.notes).length, 700); assert.ok(large.length > 1);
+    // A row that a migration left with spaces around is changed, and taken away, with what the page has read.
+    const send = async (id, method, body) => (await fetch(`http://127.0.0.1:${app.port}/api/m/${manifest.nombre}/notes/${id}?cliente=${client}`, { method, headers: { 'x-oiksys-identity': pass(), 'content-type': 'application/json' }, body: JSON.stringify(body) })).status;
+    const spaced = [randomUUID(), randomUUID()], before = ' {"a":1}\n';
+    for (const id of spaced) await db.query('INSERT INTO notes (id, owner, text) VALUES ($1, $2, $3)', [id, client, before]);
+    assert.deepEqual([await send(spaced[0], 'PUT', { text: '{"a":2}', before: before.trim() }), await send(spaced[0], 'PUT', { text: '{"a":2}', before }), await send(spaced[1], 'DELETE', { before })], [409, 200, 200]);
     // A client that the person stops seeing is out in the next read, also in the middle; and if it is not known, nothing.
     clients = [hidden];
     assert.deepEqual(await read(large[0].next), { status: 200, clients: [hidden], notes: [], next: null });
