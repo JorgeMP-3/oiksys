@@ -168,11 +168,11 @@ test("a provider that is taken off is off for whoever was half way, also if it i
   let back = await world.go(owner);
   there.signed = count;
   await offOn();
-  assert.deepEqual([code(await put(owner, back)), asked, there.calls.length], [over, 0, 0], "neither the secret of the company nor what she brought goes to Google");
+  assert.deepEqual([code(await put(owner, back)), asked, there.knocks], [over, 0, 0], "neither the secret of the company nor what she brought goes to Google");
   // While Google gives the key: it opens nothing, and it is given back.
   back = await world.go(owner);
   there.signed = async () => { there.signed = null; await offOn(); };
-  assert.deepEqual([code(await put(owner, back)), there.calls.length, there.grants.size, world.keep.connections()], [over, 0, 0, []]);
+  assert.deepEqual([code(await put(owner, back)), there.knocks, there.grants.size, world.keep.connections()], [over, 0, 0, []]);
   // Whoever waits for a place, with the eight of them taken.
   const backs = [];
   for (const person of [owner, luis]) for (let n = 0; n < 4; n++) backs.push([person, await world.go(person, { address: person === owner ? HERS : HIS })]);
@@ -187,19 +187,19 @@ test("a provider that is taken off is off for whoever was half way, also if it i
   await new Promise((resolve) => setTimeout(resolve, 50));
   await turn("DELETE");
   open();
-  assert.deepEqual([(await Promise.all([...those, ninth])).map((one) => code(one)[1]), asked, there.calls.length, world.keep.connections()], [Array(9).fill("sign_in_over"), 8, 0, []]);
+  assert.deepEqual([(await Promise.all([...those, ninth])).map((one) => code(one)[1]), asked, there.knocks, world.keep.connections()], [Array(9).fill("sign_in_over"), 8, 0, []]);
   await turn("PUT");
   // An agent that reads: the key for now does not leave either.
   there.signed = null;
   assert.equal((await world.sign(owner)).status, 200);
-  there.calls.length = 0;
+  there.knocks = 0;
   there.signed = async () => { there.signed = null; await offOn(); };
-  assert.deepEqual([(await world.read(owner))[1], there.calls.length, world.keep.connections()], [[], 0, []]);
+  assert.deepEqual([(await world.read(owner))[1], there.knocks, world.keep.connections()], [[], 0, []]);
   // And what Google wants to ask, that is looked at with the same key.
   assert.equal((await world.sign(owner)).status, 200);
-  there.calls.length = 0;
+  there.knocks = 0;
   there.signed = async () => { there.signed = null; await offOn(); };
-  assert.deepEqual([code(await world.key("question", owner)), there.calls.length], [[409, "not_connected"], 0]);
+  assert.deepEqual([code(await world.key("question", owner)), there.knocks], [[409, "not_connected"], 0]);
   // The sending, with the reading on again from before.
   assert.equal((await world.sign(owner)).status, 200);
   back = await world.go(owner, { use: "send" });

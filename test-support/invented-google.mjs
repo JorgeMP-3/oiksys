@@ -48,11 +48,11 @@ function finderOf(query, now, folds) {
 /**
  * @param {{ now?: () => number, domain?: string, host?: string, port?: number, origin?: string }} o `origin`, how it is reached, if it is not as it listens
  * @returns `places`, for the provider (google.mjs); `agree(go, …)`, what a person does in the page; `accounts`, what each one has; `policy`, what the company lets agents do, and `each`, whether it is also for what says nothing of a letter; `calls`, `sent`
- *   and `spent`, what was asked of it; `faults`, by the name of an action, what goes wrong; `events`, whether it answers with events; `onward`, where a browser is really sent back, if the company is not reached by its name
+ *   and `spent`, what was asked of it, and `knocks`, how many times somebody came to the door with any key; `faults`, by the name of an action, what goes wrong; `events`, whether it answers with events; `onward`, where a browser is really sent back, if the company is not reached by its name
  */
 export async function inventedGoogle({ now = Date.now, domain = "tejado.test", host = "127.0.0.1", port = 0, origin } = {}) {
   const mail = Object.fromEntries(["marta", "luis", "info"].map((who) => [who, `${who}@${domain}`])), grants = new Map(), codes = new Map(), access = new Map(), saved = new Set(), asks = new Map();
-  const google = { mail, registration: { ...REGISTRATION, back: null, agent: true, wrong: null }, grants, calls: [], sent: [], spent: 0, faults: {}, events: false, folds: true, tells: true,
+  const google = { mail, registration: { ...REGISTRATION, back: null, agent: true, wrong: null }, grants, calls: [], knocks: 0, sent: [], spent: 0, faults: {}, events: false, folds: true, tells: true,
     // `allow`, `ask`, `each` (with no answer that lasts) or `block`.
     policy: { read: "allow", send: "ask" }, each: false, pages: [], extra: [], omits: false, onward: (address) => address,
     accounts: { [mail.marta]: lettersOf(now(), mail.marta), [mail.luis]: [{ id: "m-l1", thread: "t-l1", at: now() - 5 * HOUR, from: { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, to: [mail.luis], subject: t.letters.other, plain: t.letters.otherText, labels: ["INBOX"], files: [] }],
@@ -152,6 +152,7 @@ export async function inventedGoogle({ now = Date.now, domain = "tejado.test", h
       ...(found.length > start + size ? { nextPageToken: String(start + size) } : {}), ...(google.omits ? { omittedContent: { omittedReasonCounts: [{ reason: "SUSPICIOUS_SENDER", omittedCount: 1 }] } } : {}) };
   }
   async function door(req, res, body) {
+    google.knocks++;
     const json = (status, value) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value)), one = access.get(req.headers.authorization?.slice(7)), { id, method, params = {} } = JSON.parse(body), { name, arguments: values = {}, _meta: meta = {} } = params;
     const wrong = (code, message) => json(200, { jsonrpc: "2.0", id, error: { code, message } });
     if (!one || !google.registration.agent) return json(401, { error: { message: "invalid token" } });
