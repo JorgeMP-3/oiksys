@@ -155,7 +155,8 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     // Ayuda is still the last option. The places to ask are never themselves search hits, even for Enter.
     const askHere = work && !unread && offer && isNothing(found) && !found.more.length && answered.directory;
     paint(ordered, alone && found.total ? fill(t.fewer, { word: alone }) : "", askHere);
-    say(line.text, line.quiet || Boolean(askHere));
+    // The title above the places to ask has already announced the empty result.
+    say(askHere ? "" : line.text, line.quiet);
     // Nothing else is on its way: what comes another time does not open by itself. And an offer is not what was looked for.
     if (eager && options[0] && !offer) go(options[0]);
     if (!late) eager = false;
