@@ -21,8 +21,10 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await page.setInputFiles(".co-file input", LOGO);
     await page.locator(".co-grounds img").first().waitFor();
     await page.getByLabel("¿Cómo llamáis a los clientes?").selectOption({ label: "Pacientes" });
-    const second = page.locator(".co-menus [data-entry]").nth(2), moved = await second.locator("b").innerText();
-    await second.getByRole("button", { name: `Subir ${moved}` }).click();
+    // The third one goes up a place. If the role does not have it among its own, it is put there first.
+    const third = page.locator(".co-menus [data-entry]").nth(2), moved = await third.locator("b").innerText(), put = third.getByRole("button", { name: `Poner: ${moved}` });
+    if (await put.count()) await put.click();
+    await page.getByRole("button", { name: `Subir ${moved}`, exact: true }).click();
     // Where the button was pressed the focus stays, on the same entry.
     await page.waitForFunction((label) => document.activeElement?.closest("[data-entry]")?.querySelector("b").textContent === label, moved);
     if (!wide) await page.getByRole("button", { name: "Ver cómo queda" }).click();
