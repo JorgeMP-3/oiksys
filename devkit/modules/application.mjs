@@ -138,9 +138,11 @@ function prose(how, at) {
     check(typeof how.quoted === "string" && /^[!-~]{1,4} ?$/.test(how.quoted) && unique(how.also ?? [], starts, 6), at);
     templates(how.before ?? [], 0, 4);
   } else {
-    fields(how, at, ["row", "then", "count"], ["more"]);
+    fields(how, at, ["row", "then", "count"], ["more", "end"]);
     templates(how.count, 1, 4);
-    check(how.count.every(one => names(one).join() === "count") && (!("more" in how) || starts(how.more)), at);
+    check(how.count.every(one => ["count", "count,total"].includes(names(one).join())) && (!("more" in how) || template(how.more) && names(how.more).join() === "next") && (!("end" in how) || starts(how.end)), at);
+    // Without a way of saying that these are all, no name would ever say which one.
+    check("end" in how || how.count.some(one => names(one).includes("total")), at);
   }
   templates(how.row, 1, 4);
   templates(how.then, 1, 4);
@@ -161,7 +163,9 @@ function recipe(m, op, fillers) {
   fields(op.mcp, at, ["find", reads ? "read" : "send"]);
   // In an answer in prose, each thing is one of its blanks.
   const known = (one, name, paths) => { const blanks = "prose" in one ? prose(one.prose, at + "." + name + ".prose") : null; return paths.every(path => inside(path) && (!blanks || blanks.includes(path))); };
-  step(op.mcp.find, "find", ["list", "id", "name"], ["prose"]);
+  step(op.mcp.find, "find", ["list", "id", "name"], ["prose", "next"]);
+  // What the program gives to ask for the rest, and where it is said to it: one without the other is of no use.
+  check("next" in op.mcp.find === Boolean(op.mcp.find.prose?.more) && (!("next" in op.mcp.find) || field(op.mcp.find.next) && !Object.hasOwn(op.mcp.find.say, op.mcp.find.next)), at + ".find.next");
   check(inside(op.mcp.find.list) && known(op.mcp.find, "find", [op.mcp.find.id, op.mcp.find.name]), at + ".find");
   // Without `sent` nobody knows that a message is there: the card is good, and each one ends as unknown.
   if (!reads) return check(["{id}", "{text}"].every(one => step(op.mcp.send, "send", [], ["sent"]).includes(one)) && (!("sent" in op.mcp.send) || inside(op.mcp.send.sent)), at + ".send");
