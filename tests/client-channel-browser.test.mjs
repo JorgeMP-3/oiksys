@@ -55,7 +55,10 @@ test("after a separate yes in Slack the client card shows the person's channel",
     const grant = page.getByRole("button", { name: /Permitir · Leer tus últimos 5 mensajes/ });
     await grant.waitFor();
     assert.match(await grant.innerText(), /compara los perfiles del canal/);
-    if (shots) await page.screenshot({ path: shots + "/chat-grant.png" });
+    if (shots) {
+      await grant.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: shots + "/chat-grant.png" });
+    }
     await grant.press("Enter");
     await page.getByRole("button", { name: /Quitar permiso · Leer tus últimos 5 mensajes/ }).waitFor();
     const response = await read(mine, undefined, { operation: "slack.recent@1", client: BAKERY });
