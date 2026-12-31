@@ -488,8 +488,9 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("whoever comes to look for one that was moved or cancelled reads who did it and when, in the agenda and in the page of the client", async (tools) => {
-      const { page, company, enter } = tools, one = await booked(tools, [TODAY, "09:00"], [TODAY, "10:00"], [TODAY, "11:00"], [TODAY, "12:00"]), press = (what, time) => page.getByRole("button", { name: `${what}: Coral del Puerto, ${time}` });
+      const { page, company, enter, put } = tools, one = await booked(tools, [TODAY, "09:00"], [TODAY, "10:00"], [TODAY, "11:00"], [TODAY, "12:00"]), press = (what, time) => page.getByRole("button", { name: `${what}: Coral del Puerto, ${time}` });
       const when = /, .+ a las \d\d:\d\d$/, off = page.locator(".cit-off");
+      await put([all("leer"), all("editar"), all("leer", "clientes")].map((one) => ({ ...one, role: "admin" })));
       await enter("empleado", "/citas/");
       for (const [time, at] of [["09:00", "17:00"], ["10:00", "18:00"]]) {
         await press("Mover", time).click();
