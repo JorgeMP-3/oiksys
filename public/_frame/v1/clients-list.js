@@ -8,7 +8,7 @@ import { shot } from "./wall.js";
 import { button, icon, linkButton, loading, plain, problemLine, doneLine } from "./work-controls.js";
 import { addressOf, notedBy } from "./home-model.js";
 import { leadOf, marked, says, wordsOf } from "./client-model.js";
-import { clientPageOf, directoryOf, FILTER_MAX, similarClients } from "./clients-model.js";
+import { besideFirst, clientPageOf, directoryOf, FILTER_MAX, similarClients } from "./clients-model.js";
 import { refsOf } from "./client-id.js";
 import { isCompany } from "./known-topics.js";
 import { dayIn, momentOf } from "./clients-context.js";
@@ -197,14 +197,14 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
         : answer?.kind === "down" ? problemLine(t.blockDown(L.office), button({ label: T.retry, click: clients.office })) : answer?.kind === "ready" ? html`<a href=${link()}>${L.officeEmpty}</a>` : nothing}
       ${linkButton({ label: L.officeOpen, href: link() })}</section>`;
   }
-  function card(entry, style, words) {
+  function card(entry, style, words, pair = false) {
     const { client: one, contact, people, latest, waits } = entry, first = main(entry), person = contact || people[0];
     const search = style === "match", big = search || style === "waiting", compact = style === "others";
-    const pieces = big ? pictures(entry).slice(0, search ? 3 : 1) : [];
+    const pieces = big ? pictures(entry).map(image) : [], shown = pair ? besideFirst(pieces) : pieces.slice(0, search ? 3 : 1);
     const detail = contact && !big ? html`${mark(contact.name, words)} ${contact.phone}` : first ? html`<span>${previewOf(first)}</span>${more(waits.length)}` : latest[0]?.name || one.line;
     return html`<li class="ok-client" data-client-row=${one.id} data-key=${one.id}>
       <a class="ok-row-main" href=${clients.href(one.id)} aria-current=${ui.current === one.id ? "true" : nothing} @click=${(e) => respond(e, one.id)}>
-        ${big ? html`<span class="ok-directory-picture">${pieces.length ? pieces.map((piece) => shot(image(piece))) : one.logo ? logo(one, "l") : html`<span class="ok-directory-initial">${[...one.name][0]}</span>`}</span>`
+        ${big ? html`<span class="ok-directory-picture">${shown.length ? shown.map((picture) => shot(picture)) : one.logo ? logo(one, "l") : html`<span class="ok-directory-initial">${[...one.name][0]}</span>`}</span>`
           : html`<span class="ok-directory-visual">${compact || words.length ? logo(one) : first ? visual(first) : latest[0]?.picture ? visual({ row: { shows: latest[0] } }) : logo(one)}</span>`}
         <span class="ok-directory-name">${big ? logo(one, "s") : nothing}<b>${mark(one.name, words)}${refOf(one.id)}</b></span>
         ${search && person ? html`<span class="ok-directory-tel">${mark(person.name, words)} <strong>${person.phone}</strong></span>` : nothing}
@@ -329,8 +329,13 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     const { waiting, active, others } = groups, showAll = ui.group === "all";
     const rows = query ? groups.results.filter((one) => showAll || one.group === ui.group) : showAll ? [...waiting, ...active, ...others] : groups[ui.group] ?? [];
     // Most rows only have a name, line and logo. The replies about work must not repaint hundreds of them.
-    const entries = (items, style) => html`<ul class="ok-directory-grid is-${style}" data-count=${Math.min(items.length, 5)}>${repeat(items, ({ client }) => client.id, (entry) =>
-      style === "others" ? guard([entry.client, ui.current === entry.client.id, location.search], () => card(entry, style, words)) : card(entry, style, words))}</ul>`;
+    const entries = (items, style) => {
+      const columns = style === "waiting" ? groups.waitingColumns : null;
+      return html`<ul class="ok-directory-grid is-${style}" data-count=${Math.min(items.length, 5)} data-few=${columns ?? nothing}>
+        ${repeat(items, ({ client }) => client.id, (entry) => style === "others"
+          ? guard([entry.client, ui.current === entry.client.id, location.search], () => card(entry, style, words))
+          : card(entry, style, words, columns === 2))}</ul>`;
+    };
     if (!rows.some((item) => item.client.id === ui.selected) && !archiveOn) ui.selected = null;
     const prior = ui.preview && all.find((item) => item.id === ui.preview.id);
     // Keep the last selection beside a search with no clients. Its work and permissions may have changed.
