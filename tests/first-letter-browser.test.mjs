@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { companyWithMail } from "../test-support/company-with-mail.mjs";
 import { BAKERY, writingAgency } from "../test-support/mail-agency.mjs";
-import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { browsers, openOn, wholeIn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS, SIZES = [[3440, 1409], [1440, 900], [1280, 720]];
 const chromium = browsers().find(({ name, wide }) => name.startsWith("chromium") && wide) ?? browsers()[0];
@@ -55,7 +55,32 @@ test("a new letter says the whole address and who it is, and leaves with the sub
     await subject.fill(LONG);
     for (const [width, height] of [...SIZES, [390, 844]]) { await page.setViewportSize({ width, height }); assert.ok(await whole(), `${width}: the end of the subject is out of sight`); }
     await picture("long");
+    // The same in a browser that does not make a box as high as its text, with a long letter too.
+    await openOn(t, { browser, context: chromium.context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]", old: true }, async ({ page: other }) => {
+      await other.goto(`${address}/next/?abre=changes%3A${first.id}`);
+      const boxes = [other.getByLabel("Asunto"), other.getByLabel("Tu correo")], check = async what => { for (const box of boxes) { const { whole, measured } = await wholeIn(box); assert.deepEqual([whole, measured], [true, true], what); } };
+      await boxes[0].waitFor();
+      await check("opened");
+      await boxes[0].fill(LONG); await boxes[1].fill("Una línea de la carta. ".repeat(80).trim());
+      for (const [width, height] of [...SIZES, [390, 844]]) { await other.setViewportSize({ width, height }); await other.waitForTimeout(100); await check(`${width}, without field-sizing`); if (shots) await other.screenshot({ path: `${shots}/letter-old-${width}.png` }); }
+    });
     await page.setViewportSize({ width: 1440, height: 900 });
+    // A letter of six lines is read whole over its yes. A longer one goes on under it, and its edge says so until its end is in sight.
+    const under = () => text.evaluate(box => Math.round(box.getBoundingClientRect().bottom - document.querySelector(".ok-change-foot").getBoundingClientRect().top)), shade = () => page.locator(".ok-change-foot").evaluate(foot => Number(getComputedStyle(foot, "::before").opacity));
+    await subject.fill("Las fotos del obrador");
+    await text.fill("Hola, Inés:\n\nLas fotos del obrador ya están reveladas. Te las enseñamos el jueves 7 de enero.\n\nAntes de subir nada a la web, dinos cuáles quieres que aparezcan.\n\nPerdona la confusión de ayer.\n\nUn saludo,\nAgencia Tejado");
+    await picture("six-lines");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    assert.ok(await under() <= 0, "the end of the letter is under its yes");
+    assert.equal(await shade(), 0);
+    await text.fill("Una línea de la carta. ".repeat(80).trim());
+    assert.ok(await under() > 0);
+    assert.equal(await shade(), 1, "nothing says that the letter goes on");
+    await picture("goes-on");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator(".ok-lead.is-whole").evaluate(lead => lead.scrollTo(0, lead.scrollHeight));
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".ok-change-foot"), "::before").opacity === "0");
+    assert.ok(await under() <= 0);
     await subject.press("Enter");
     await subject.fill("Fotos: viernes 8\na las diez");
     assert.deepEqual([await subject.inputValue(), smtp.received.length], ["Fotos: viernes 8 a las diez", 0]);

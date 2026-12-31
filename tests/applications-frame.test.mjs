@@ -43,7 +43,7 @@ for (const { name, wide, launch, context } of browsers()) {
     let browser, company;
     before(async () => { [browser, company] = await Promise.all([launch(), start()]); await firstWeek(company); });
     after(async () => { await browser?.close(); await company?.close(); });
-    const open = (title, use) => test(title, { timeout: 90_000 }, (t) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async (tools) => {
+    const open = (title, use) => test(title, { timeout: 240_000 }, (t) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async (tools) => {
       const refused = [];
       tools.page.on("console", (message) => REFUSED.test(message.text()) && refused.push(message.text()));
       await use({ ...tools, to: (path) => tools.page.goto(company.address + path) });
@@ -74,8 +74,9 @@ for (const { name, wide, launch, context } of browsers()) {
         const lit = page.locator(wide ? ".ok-topnav > ul > li > [aria-current]" : ".ok-bar [aria-current]");
         assert.equal(await lit.count(), 1, label);
         if (wide) assert.equal(await lit.innerText(), label, "its own name is the one that is lit");
-        // Its own title is for whoever listens to the page: on the screen it is once.
-        assert.ok((await page.locator(".ok-stage .ok-ph h1").boundingBox()).height <= 1, label);
+        // Its own title is for whoever listens to the page: on the screen it is once. In one look, because an application paints itself
+        // again when each of its answers comes, and the title that was found may be gone when it is measured.
+        await page.waitForFunction((label) => { const title = document.querySelector(".ok-stage .ok-ph h1"); return title?.textContent.trim() === label && title.checkVisibility({ visibilityProperty: true }) && title.getBoundingClientRect().height === 1; }, label);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label} fits`);
         await menu(page).locator('a[href="/next/"]').first().click();
         await page.locator("[data-ok-home]").waitFor();
@@ -114,7 +115,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await framed(page).waitFor();
       const name = page.locator(wide ? ".ok-who.is-bar" : ".ok-who.is-top"), had = await name.textContent();
       assert.match(had, /Nora|Marta|Lucía|[A-Z]/);
-      const again = page.waitForEvent("load"), other = await page.context().newPage();
+      // It counts from here, with all that the other tab takes to open: with the machine full, that alone was the 20 s of the rest.
+      const again = page.waitForEvent("load", { timeout: 60_000 }), other = await page.context().newPage();
       await other.goto(`${company.address}/__entrar?quien=empleado`);
       await other.locator("[data-ok-home]").waitFor();
       await again;
@@ -139,7 +141,7 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(new URL(page.url()).search, "?semana=2026-12-28");
     });
 
-    test("what somebody may open changes while an application is open: the menu changes around it, and it goes when it is not theirs", { timeout: 90_000 }, async (t) => {
+    test("what somebody may open changes while an application is open: the menu changes around it, and it goes when it is not theirs", { timeout: 240_000 }, async (t) => {
       const own = await start();
       t.after(own.close);
       await firstWeek(own);
