@@ -396,7 +396,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       if (account.state !== "connected") throw new Refused(409, "no_key");
       // Without knowing whether they may hand it over, or copy it, it is not offered.
       const [task, may, others, origin] = await Promise.all([reader.one({ account: account.account, ...one, ask: asker(who.token), short: true }), onProject(who.person, "pasar", one, AbortSignal.timeout(WHO)).catch(() => false), canCreate(who).catch(() => new Map()), originOf(one, who)]);
-      if (!task) throw gone(who.person, one);
+      if (!task) { reader.forget({ person: who.person, account: account.account }, one.project); throw gone(who.person, one); }
       const { step, short, ...rest } = named(task);
       return { ...rest, url: addressOf(rest.id, short), hand: Boolean(record) && may && task.open, copies: !step && [...others.keys()].some((client) => client !== one.client), origin, today: localDay(new Date(now())) };
     }

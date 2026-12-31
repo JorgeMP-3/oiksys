@@ -640,6 +640,27 @@ test("the search of an agent finds the same as its person, only in the clients t
   assert.deepEqual([world.portalAsked.length, world.plane.asked.length], before, "nobody is asked for what a pass does not open");
 });
 
+test("what was read of a project is of no use to anybody once Plane says that this person is no longer in it, or that their key no longer works", async (t) => {
+  const mine = { assignees: [olgaThere] }, pass = { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.search@1" };
+  const start = async () => {
+    const world = await company(t, { can: { [olga]: ["cl_a", "cl_b"] }, projects: { [mill]: project([task(1, { ...mine, name: "Cartel de enero" })]), [bakery]: project([task(20, { ...mine, name: "Cartel del pan" })]) } }), look = async (more) => (await world.ask("/api/tareas/v1/buscar?word=cartel", more)).body.found.map(({ title }) => title);
+    world.agentSees = ["cl_a", "cl_b"];
+    return { world, hers: () => look(), agent: () => look({ pass }), lists: () => world.plane.asked.filter(({ path }) => path.endsWith("/work-items/")).length, leave: () => { delete world.plane.projects[mill].members[olgaThere]; } };
+  };
+  const both = ["Cartel de enero", "Cartel del pan"];
+  // Her agent had read, and she looks: Plane is asked then, and says no.
+  { const { hers, agent, leave } = await start(); assert.deepEqual(await agent(), both); leave(); assert.deepEqual([await agent(), await hers(), await agent()], [both, ["Cartel del pan"], ["Cartel del pan"]]); }
+  // She had read, and opens it from what she finds: it is not there. Of the other project nothing is asked again.
+  { const { world, hers, agent, leave, lists } = await start(); assert.deepEqual(await hers(), both); leave(); const before = lists();
+    assert.equal((await world.ask(`/api/tareas/v1/tarea?item=${mill}.${uuid(7, 1)}`)).status, 404); assert.deepEqual([await hers(), await agent()], [["Cartel del pan"], ["Cartel del pan"]]); assert.equal(lists(), before + 2, "each of the two asks once more, and only of the one that she left"); }
+  // She had read, and opens her tasks a minute later.
+  { const { world, hers, agent, leave } = await start(); assert.deepEqual(await hers(), both); leave(); world.clock += 60_000; assert.deepEqual((await world.list(olga)).outside, ["cl_a"]); assert.deepEqual([await hers(), await agent()], [["Cartel del pan"], ["Cartel del pan"]]); }
+  // Her key, in a search that only had to read one of the two again: with it goes everything that had been read. Once it works again, both are read.
+  { const { world, hers, agent, lists } = await start(); assert.deepEqual(await hers(), both); await world.ask(`/api/tareas/v1/tarea?item=${mill}.${uuid(7, 99)}`);
+    world.plane.dead.add("key-olga"); world.accounts[olga].notices = true; assert.deepEqual([await hers(), await agent()], [[], []]);
+    world.plane.dead.delete("key-olga"); world.accounts[olga].state = "connected"; const before = lists(); assert.deepEqual([await hers(), lists() - before], [both, 2]); }
+});
+
 // ---- Creating a piece, and copying it to another client
 
 const KINDS = readKinds(JSON.stringify({ schema_version: "oiksys.plane-tasks.kinds.v1", kinds: [{ id: "image", name: "Imagen", steps: ["Diseño"] }, { id: "video", name: "Vídeo", labels: ["Vídeo"], steps: ["Diseño", "Montaje"] }],

@@ -15,6 +15,8 @@ export class WhatsAppBindings {
       FROM local_membership_mode m LEFT JOIN local_membership l ON l.user_id=$1 LEFT JOIN identities i ON i.user_id=$1 WHERE m.id=1`, [personId]);
     return row?.is_team === true;
   }
+  /** The lock of every change of role, before any row: who administers whom does not move until this ends. */
+  settle(tx) { return tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))"); }
   async status(personId) {
     const [row] = await this.db.query("SELECT binding_id,state,version,last_four FROM whatsapp_bindings WHERE person_id=$1 AND state <> 'revoked'", [personId]);
     return row ?? { state: 'none' };
@@ -22,6 +24,7 @@ export class WhatsAppBindings {
   async enroll(personId, actorId, sender, authorized) {
     const digest = this.senderDigest(sender);
     return this.db.tx(async tx => {
+      await this.settle(tx);
       const [person] = await tx.query('SELECT status FROM oiksys_users WHERE id=$1 FOR UPDATE', [personId]);
       if (person?.status !== 'active' || !await this.team(tx, personId) || !await authorized(tx)) return null;
       const [old] = await tx.query("SELECT binding_id FROM whatsapp_bindings WHERE person_id=$1 AND state <> 'revoked' FOR UPDATE", [personId]);
@@ -37,6 +40,7 @@ export class WhatsAppBindings {
   }
   async confirm(personId, actorId, bindingId, version, authorized) {
     return this.db.tx(async tx => {
+      await this.settle(tx);
       const [person] = await tx.query('SELECT status FROM oiksys_users WHERE id=$1 FOR UPDATE', [personId]);
       if (person?.status !== 'active' || !await this.team(tx, personId) || !await authorized(tx)) return false;
       const count = await tx.run("UPDATE whatsapp_bindings SET state='verified',version=version+1,updated_at=$4 WHERE person_id=$1 AND binding_id=$2 AND version=$3 AND state='unverified'", [personId,bindingId,version,this.now()]);
@@ -57,6 +61,7 @@ export class WhatsAppBindings {
   }
   async revoke(personId, actorId, authorized, recovery = false) {
     return this.db.tx(async tx => {
+      await this.settle(tx);
       const [person] = await tx.query('SELECT status FROM oiksys_users WHERE id=$1 FOR UPDATE', [personId]);
       if (!person || !await authorized(tx)) return false;
       const [row] = await tx.query("SELECT binding_id FROM whatsapp_bindings WHERE person_id=$1 AND state <> 'revoked' FOR UPDATE", [personId]);
