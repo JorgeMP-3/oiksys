@@ -2,7 +2,6 @@
 // who will have it, with their face, and its title and its text, that leave as they are left here.
 import { html } from "./lib/lit-html.js";
 import { face } from "./faces.js";
-import { wholeBox } from "./whole-box.js";
 
 export function ownWords(list, words, changes, disabled) {
   const [{ items: [{ who, notes }] }] = list.parts;
@@ -12,8 +11,8 @@ export function ownWords(list, words, changes, disabled) {
     <div class="ok-changes-words">
       ${notes.map((note) => html`<p class="ok-alert is-warn"><span>${note}</span></p>`)}
       <label class="ok-field">${words.title_}
-        <textarea class="ok-input is-line" rows="1" maxlength=${list.words.title} required ?disabled=${disabled} .value=${changes.subject(list)} @keydown=${oneLine} @input=${retitle} ${wholeBox()}></textarea></label>
+        <textarea class="ok-input is-line" rows="1" maxlength=${list.words.title} required ?disabled=${disabled} .value=${changes.subject(list)} @keydown=${oneLine} @input=${retitle}></textarea></label>
       <label class="ok-field">${words.text}
-        <textarea class="ok-input" rows="3" maxlength=${list.words.text} ?disabled=${disabled} .value=${changes.draft(list)} @input=${(event) => changes.edit(list, event.target.value)} ${wholeBox()}></textarea></label>
+        <textarea class="ok-input" rows="3" maxlength=${list.words.text} ?disabled=${disabled} .value=${changes.draft(list)} @input=${(event) => changes.edit(list, event.target.value)}></textarea></label>
     </div>`;
 }

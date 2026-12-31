@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { companyWithChat, talking } from "../test-support/company-with-chat.mjs";
-import { browsers, openOn, wholeIn } from "../test-support/work-browser.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithChat({ after });
 for (const { name, launch, context, wide } of browsers().filter((one) => one.name.startsWith("chromium"))) {
@@ -13,7 +13,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
     assert.equal((await prepare(mine, chat.channels[0].name, "El cartel está mañana")).status, 200);
     const before = said().length, browser = await launch();
     t.after(() => browser.close());
-    await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]", old: !wide }, async ({ page }) => {
+    await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page }) => {
       const panel = page.locator(".ok-panel.is-changes"), field = panel.getByRole("textbox", { name: "Tu mensaje" }), button = (label) => panel.getByRole("button", { name: label, exact: true });
       const open = async () => { const row = page.locator('[data-key^="changes:"] .ok-row-main').first(); await row.press("Enter"); await panel.waitFor(); };
       await open();
@@ -40,8 +40,6 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
         assert.ok(await under() <= 0, "in a low window the words are in sight with their yes, and not under it");
         await page.setViewportSize(context.viewport);
       }
-      await field.fill("El cartel está mañana. ".repeat(80).trim());
-      { const { whole, measured } = await wholeIn(field); assert.deepEqual([whole, measured], [true, !wide], "all of it is in sight, also in a browser without field-sizing"); }
       await field.fill("El cartel está mañana a las 10");
       // Straight from the text no key sends it (work-controls.js, goingOn). With Tab, or with the pointer, the button is the next thing.
       await field.press("Tab");

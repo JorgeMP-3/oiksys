@@ -13,7 +13,6 @@ import { button, goingOn, icon, inField, loading, plain, problemLine } from "./w
 import { momentOf } from "./clients-context.js";
 import { TITLES } from "./known-topics.js";
 import { doubtOf } from "./proposed-texts.js";
-import { wholeBox } from "./whole-box.js";
 
 /** Its letter, on the button that it presses. */
 const KEYS = { s: "keep", c: "correct", t: "discard" }, keyOf = (act) => Object.keys(KEYS).find((key) => KEYS[key] === act).toUpperCase();
@@ -70,7 +69,7 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
     // Intro keeps it, as its button says. With Mayús, another line.
     const keys = (event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) send(event); else if (event.key === "Escape") { event.preventDefault(); proposed.leave(client); } };
     return html`<form class="ok-pt-form" novalidate @submit=${send} @keydown=${keys}>
-      <textarea class="ok-pt-text" rows="2" maxlength="2000" enterkeyhint="done" aria-label=${P.form.text} .value=${own.text} aria-invalid=${bad("noText", "longText")} @input=${type("text")} ${wholeBox()}></textarea>
+      <textarea class="ok-pt-text" rows="2" maxlength="2000" enterkeyhint="done" aria-label=${P.form.text} .value=${own.text} aria-invalid=${bad("noText", "longText")} @input=${type("text")}></textarea>
       <div class="ok-pt-more">${field("title", html`<input type="text" maxlength="80" autocomplete="off" .value=${own.title} aria-invalid=${bad("noTitle", "longTitle")} @input=${type("title")}>`)}
         ${field("by", html`<input type="text" maxlength="80" autocomplete="off" .value=${own.by} aria-invalid=${bad("longBy")} @input=${type("by")}>`)}
         ${field("on", html`<input type="date" .value=${own.on} @input=${type("on")}>`)}</div>
