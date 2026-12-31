@@ -7,6 +7,8 @@ import { connector } from "./connected-agents.mjs";
 export const MOVE = "appointments.move@1", MAKE = "appointments.make@1", LIST = "/api/bff/v1/proposals", AGENTS = "/api/bff/v1/agents", APP = "/api/citas/v1/";
 export const TODAY = "2030-01-08", NEXT = "2030-01-15", NAME = "Obrador Lumbre", OTHER = "Cocinas Brizal", REASON = "Fotos del obrador";
 export const hidden = { status: 404, body: { error: { code: "not_found" } } };
+/** Only «Permitir» is missing: the same names as the list of the agent. */
+export const lineOff = (purpose) => ({ status: 404, body: { error: { code: "not_found" }, reason: "not_allowed", app: "Citas", purpose } });
 
 /** What opens a company each time, where the person has allowed `operation` to their agent and nothing else. They see and change `a`, and not `b`. `slot`: what the agent says if nothing else is given. */
 export async function agentOfAppointments({ after }, operation, slot) {
@@ -36,7 +38,7 @@ export async function agentOfAppointments({ after }, operation, slot) {
     assert.equal(choice.allowed, false);
     const consent = (method) => member(AGENTS + "/" + agent.id + "/proposals/" + choice.stamp, method);
     const prepare = (more = {}) => wire.ask(agent, "proposals/v1/prepare", { operation, input: { ...slot, ...more } });
-    assert.deepEqual(await prepare(), hidden);
+    assert.deepEqual(await prepare(), lineOff(choice.purpose));
     assert.equal((await consent("PUT")).status, 200);
     const lists = async (as = member) => (await as(LIST)).body.proposals;
     const yes = (one, as = member, csrf) => as(LIST, "POST", { id: one.id, decision: "approve", seen: one.seen }, csrf);

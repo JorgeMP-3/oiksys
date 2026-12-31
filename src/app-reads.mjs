@@ -30,6 +30,9 @@ export function mayPropose(who, op, one) {
   return one.areas.mcp === "write" && who?.permisos.mcp?.editar === "*" && (grant === "*" || Array.isArray(grant) && grant.length > 0);
 }
 
+/** Whether «Permitir» is all that is missing: its person may allow this to this connection, and has not. */
+const lacksLine = (who, op, one, granted) => permitted(who, op) && mayPropose(who, op, one) && !granted(op);
+
 // What each installed program offers to the agent of a person: what it reads (`reads`), the changes that it only prepares (`actions`) and, by its
 // application, where the search of the portal looks too (`searches`): that one has no line of its own in «Permitir». `unsearched`: the ones that a person
 // finds with that search and an agent does not, because the installed card is of before or nobody confirmed that when it was installed. `homes` and
@@ -242,6 +245,14 @@ export class AppReads {
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
   }
 
+  /** The first of these that only lacks «Permitir», as `list` names it in `not_allowed`: `{ app, purpose }`. Null when something else is missing too: that is not said. */
+  async lacking(tx, given, one, ops) {
+    const who = await this.holder(tx, given), grants = await tx.query(`SELECT operation, stamp FROM oiksys_app_read_grants
+      WHERE person_id=$1 AND connection_id=$2 AND generation=$3`, [given.person_id, given.connection_id, given.agents_generation]);
+    const granted = op => grants.some(g => g.operation === op.id && g.stamp === op.stamp), op = ops.find(own => !granted(own));
+    return op && lacksLine(who, op, one, granted) && (await programState(tx, op.dueno)).enabled ? { app: programs.get(op.dueno).label, purpose: op.purpose } : null;
+  }
+
   async list(given) {
     try {
       const one = await this.active({ given });
@@ -268,7 +279,7 @@ export class AppReads {
         }
         if (disabled.size) result.disabled = [...disabled];
         // What only lacks «Permitir», with the name that it has in Mi perfil. A name allows nothing: no operation and no input goes with it.
-        const waiting = may.filter(op => enabled.has(op.dueno) && !granted(op));
+        const waiting = may.filter(op => enabled.has(op.dueno) && lacksLine(who, op, one, granted));
         if (waiting.length) result.not_allowed = waiting.map(op => ({ app: programs.get(op.dueno).label, purpose: op.purpose }));
         // A missing personal permission is different from consent withheld on this connection.
         // Only give labels for a program the agent can already use. No targets or callable inputs.
