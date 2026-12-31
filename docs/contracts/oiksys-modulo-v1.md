@@ -265,6 +265,10 @@ The standalone server reserves the page path `/source/` for the release archive.
   data before confirmation. Failures after confirmation do not roll back the update automatically.
   [`update --applications`](../install.md#update-and-return) asks the same while the portal is still closed, so starting
   must not need the portal. One failed check there brings back the release and every application with its data.
+- **An order of the installer changes in `roles.json` only the entry of its application,** and an update only what it adds there: `outside`, `sign_in`,
+  `private_outside` or `read_instances`. It writes over the file as it is when the change is made, not as it was when it was prepared, so its `roles` and the rest stay as
+  whoever administers has left them. What was prepared for an update that never closed the company is thrown away. With the portal, an application goes to a lower `version`, or loses
+  a package that did not come with the release that is leaving or the one before, only if whoever installs accepts that.
 - A new server tree and `version` alone need no prompt. With explicit terminal confirmation, [`update-app`](../install.md#update-an-application)
   also accepts new places in `interfaz`, display text changes, new entries in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
   and new or changed `agent_operations`: [reads](oiksys-app-reads-v1.md#declarations) and [changes that an agent only
