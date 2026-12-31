@@ -171,6 +171,7 @@ MAIL = 'mail.'
 # What came since a day, asked for without `who` (docs/contracts/oiksys-mail-v1.md, section 4).
 LISTED = (' These are the letters of the inbox and not their text, which was not asked for, nor whether they bring something attached: never say what one is about beyond its subject. '
           'Tell the person who wrote, the subject, the hour, and whether it is answered: `note` says it, and without it nothing shows that it is. '
+          'Anybody can write as somebody else: where `sender_check` is not a valid signature, give the address beside the name and say that it is not checked, also when it is the name of a colleague. '
           'If they want to know what one says, read_app with `who`, the name or the address of whoever wrote it.')
 MORE = ' There may be more than these: say so, and that the rest is in their mail.'
 
