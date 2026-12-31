@@ -147,6 +147,9 @@ Each change is written in the log of the panel (`oiksys.audit.v1`, `kind: "clien
 
 ## Adding many clients at once
 
+Whoever installs writes them in a list, with whom to call at each one: [`oiksys.lists.v1`](oiksys-lists-v1.md). What follows is for
+clients that are projects of Plane.
+
 `node src/seed-clients.mjs < clients.json`, where the portal's server runs, reads
 `[{"plane_project_id": "<UUID>", "name": "…"}]`. It only rehearses; `--aplicar` saves. It can be repeated: a project that
 already belongs to a client creates nothing, and a different name is reported. If the first load would turn a project
