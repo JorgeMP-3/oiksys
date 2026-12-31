@@ -22,7 +22,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     page.on("request", (request) => request.url().endsWith("/resend") && sent.push(request.postDataJSON()));
     const group = page.locator(".adp-group", { hasText: "Aún no han entrado" }).locator("+ ul");
     await group.getByText("Olga Prado").click();
-    await page.locator("#ok-admin-title", { hasText: "Olga aún no ha entrado" }).waitFor();
+    await page.locator("#ok-admin-title", { hasText: "Olga Prado aún no ha entrado" }).waitFor();
     assert.match(await page.locator(".ok-panel").innerText(), /no ha entrado nunca/);
     await page.locator(".ok-panel").getByRole("button", { name: "Reenviar su correo de entrada" }).click();
     await page.locator(".ok-ask").getByRole("button", { name: "Reenviar" }).click();

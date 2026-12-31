@@ -36,7 +36,7 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
         await title(page).filter({ hasText: "Hugo sigue en Librería Papel de Río, en Plane" }).waitFor();
         const project = page.locator(".adp-lack").filter({ hasText: "Librería Papel de Río" });
         await project.getByText(/Se lo quitaste ahora mismo.*En su proyecto de Plane sigue dentro/).waitFor();
-        assert.match(await project.getByRole("link", { name: "Quitárselo en Plane" }).getAttribute("href"), new RegExp("^https://plane\\.example\\.test/demo/projects/" + bookshop));
+        assert.match(await project.getByRole("link", { name: "Quitárselo en Plane" }).getAttribute("href"), new RegExp("^https://plane\\.example\\.test/demo/settings/projects/" + bookshop + "/members$"));
         company.plane.projects[bookshop].left = [hugoThere];
         await project.getByRole("button", { name: /^Volver a mirar/ }).click();
         await project.getByText(/No se ha podido mirar en su proyecto de Plane/).waitFor();

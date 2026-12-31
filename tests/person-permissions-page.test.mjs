@@ -15,6 +15,7 @@ for (const { name, context, launch } of browsers()) test(`${name}: the switches 
   // To upload without seeing: strange, and the server keeps it like that.
   for (const [action, clients] of [["leer", "[]"], ["editar", '"*"']]) await db.run("INSERT INTO permisos_persona VALUES ($1,'campaigns',$2,$3,'test',0) ON CONFLICT (user_id,app,action) DO UPDATE SET clients=excluded.clients", [ANA, action, clients]);
   const before = await saved();
+  assert.deepEqual(before, { editar: '"*"', leer: "[]" });
   await openOn(t, { browser, context, origin: company.address, path: `/equipo/?abre=${ANA}`, ready: ".adp-opens" }, async ({ page }) => {
     const campaigns = page.locator('.adp-opens > li[data-key="campaigns"]'), one = (label) => campaigns.getByRole("switch", { name: label }), is = (label, on) => campaigns.locator(`[role="switch"][aria-checked="${on}"]:not([aria-busy])`).filter({ hasText: label }).waitFor();
     await campaigns.getByRole("button", { name: /^Cambiar/ }).click();
@@ -30,7 +31,8 @@ for (const { name, context, launch } of browsers()) test(`${name}: the switches 
     await one("Ver las piezas").click();
     await is("Ver las piezas", false);
     await is("Subir piezas y versiones", false);
-    assert.deepEqual(await saved(), { editar: "[]", leer: "[]" });
+    // Their role gives nothing of it, so nothing apart from it is kept.
+    assert.deepEqual(await saved(), {});
     assert.equal(await campaigns.getByText("Si quitas").count(), 0);
   });
 });
