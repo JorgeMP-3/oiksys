@@ -64,6 +64,12 @@ test("what is leaving at that moment ends first, a yes that has not begun does n
   await db.run("UPDATE oiksys_proposals SET result='approved', subject='x' WHERE id=$1", [held.id]);
   await db.run("UPDATE oiksys_proposal_parts SET tries=1, next=NULL, shown=$2 WHERE id=$1", [part, JSON.stringify({ reply: { from: mail.mail.marta } })]);
   assert.deepEqual(await tell(member.id, mail.mail.marta, at), { status: 200, body: { left: 1 } });
+  // And the way out keeps it written down, to ask for it again.
+  const { told } = keep, heard = [];
+  Object.assign(keep, { gone: () => [{ n: 7, person: member.id, address: mail.mail.marta, at }], told: (n) => heard.push(n) });
+  await round();
+  assert.deepEqual(heard, []);
+  Object.assign(keep, { gone, told });
   await db.run("UPDATE oiksys_proposals SET result='ended' WHERE id=$1", [held.id]);
   // Of another person, of another address and of what was prepared later, nothing.
   for (const [person, address, when] of [["11111111-1111-4111-8111-111111111111", mail.mail.marta, at], [member.id, mail.mail.luis, at], [member.id, mail.mail.marta, 1]]) assert.deepEqual((await tell(person, address, when)).body, { left: 0 });
