@@ -694,6 +694,7 @@ more than a minute away it is not: it starts empty.
 
 | Part | What is in it |
 |---|---|
+| Who else sees it | [The other current readers](oiksys-context-v1.md#on-a-client-page), between contacts and visits. The most recent activity already visible here comes first, then names in alphabetical order. A face or the compact line opens the full list and the last known action of each. If the read fails the group is absent |
 | Who they are | The logo or the initial, the name, the line and the contacts, with their telephone and their mail, of the [card](oiksys-client-card-v1.md); and the next three visits, or the last one. What can be done with the client is in its menu, `···` |
 | What waits | The first row that Inicio has for this person about it with a picture, or the first of all, in words. «Verlo en grande» opens the piece over the page, with the answers that its application takes ([`oiksys-frame-v1`](oiksys-frame-v1.md)). The other ones that wait are first in the work or, without a picture, in a line |
 | El trabajo | The pieces of [`work`](#the-pieces-of-a-client), 24 and «Ver más», in what is going on and what is finished |

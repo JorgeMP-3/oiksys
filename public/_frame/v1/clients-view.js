@@ -19,7 +19,7 @@ import { askingView } from "./requests-view.js";
 import P from "./es-proposed.js";
 import K from "./es-context.js";
 import Q from "./es-requests.js";
-import { asking } from "./admins-model.js";
+import { asking, namedSentence } from "./admins-model.js";
 import { addressOf, notedBy, pageOf } from "./home-model.js";
 import PAGES from "./pages.js";
 import { problemText, TOGETHER } from "./work-actions.js";
@@ -216,7 +216,11 @@ export function mountClients(place, { clients, first, context, proposed, card, p
     return [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }];
   }
   const starting = firstView({ first, clients, manages, known, asked, offered, proposed, card, context, people, data, admin, draw: () => draw() });
-  const client = clientView({ clients, starting, data, blocks, known, office: asked.office, companyLogo: place.dataset.companyLogo, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, asking: named, fits, acts, open, draw: () => draw() });
+  const readerAdmin = asking({ anyone: manages ? t.another : t.anyone, tell: () => draw(), names: async () => {
+    const names = await recipients();
+    return names.length === 1 ? names[0].split(/\s+/)[0] : namedSentence("{who}", names, t.admins);
+  } });
+  const client = clientView({ clients, starting, data, blocks, known, readerAdmin, questionsForReaders: asks.forReaders, office: asked.office, companyLogo: place.dataset.companyLogo, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, asking: named, fits, acts, open, draw: () => draw() });
   /** What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. */
   function page(one) {
     ui.whole ||= !clients.workReading() && !blocks.some((block) => fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");

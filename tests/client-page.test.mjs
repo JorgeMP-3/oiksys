@@ -29,6 +29,31 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, "nothing goes out at the side");
   }));
 
+  open("the other readers of a client open beside it, return focus and disappear on an incomplete read", "bea", async ({ page, go, quiet }) => {
+    const group = page.locator(".ok-readers"), list = group.getByRole("dialog"), line = group.locator(".ok-readers-line");
+    await line.click();
+    await list.waitFor();
+    assert.equal(await list.evaluate((one) => document.activeElement === one), true);
+    assert.equal(await list.locator("[data-chosen], button, a").count(), 0);
+    assert.doesNotMatch(await list.innerText(), /Bea Soto|@/);
+    await list.locator("li").filter({ hasText: "Nora Vidal" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => document.activeElement?.matches(".ok-readers-line"));
+    if (wide) {
+      await page.setViewportSize({ width: 3440, height: 1409 });
+      await group.getByRole("button", { name: "Nora Vidal" }).click();
+      const marked = list.locator("li[data-chosen]");
+      await marked.waitFor();
+      assert.equal(await marked.evaluate((one) => document.activeElement === one), true);
+      assert.match(await marked.innerText(), /Nora Vidal/);
+      await page.mouse.click(10, 100);
+      await list.waitFor({ state: "hidden" });
+    }
+    await page.route("**/colleagues", (route) => route.fulfill({ json: { schema_version: "oiksys.client-colleagues.v1", client_id: id, people: [] } }));
+    await go(); await quiet();
+    assert.equal(await group.count(), 0, "missing unnamed is not a complete list");
+  });
+
   open("an answer can be taken back with the piece already closed, and then the piece waits again with what was written", "bea", async ({ page, go, named, lead, wall, writes, calm }) => {
     const layer = page.locator(".ok-layer[open]"), title = lead.getByRole("heading", { name: `${PIECE}, para mañana` }), done = page.locator(".ok-done"), WORDS = "El precio, más grande", close = async () => { await page.keyboard.press("Escape"); await layer.waitFor({ state: "detached" }); };
     await title.waitFor();
