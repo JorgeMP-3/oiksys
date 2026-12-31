@@ -156,8 +156,9 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
     try { await navigator.clipboard.writeText(P.missing.sentence(nameOf(client))); copied = client; } catch { copied = null; }
     proposed.tell();
   }
-  function missing(client) {
+  function missing(client, extra) {
     const { kind, missing: ids = [], waiting = [], keeps } = proposed.of(client), names = ids.map((id) => TITLES.get(id)).filter(Boolean);
+    if (extra) names.push(extra);
     if (kind !== "ready" || !names.length) return nothing;
     return html`<section class="ok-pt-lacks" aria-labelledby="ok-pt-lacks">
       <h4 id="ok-pt-lacks">${P.missing.title}</h4>

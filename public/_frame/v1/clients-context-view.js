@@ -8,7 +8,7 @@ import C from "./es-client.js";
 import { firstTitle } from "./client-first.js";
 import { noteLinks } from "./note-links.js";
 import { isCompany } from "./known-topics.js";
-import { callsOf, marked, says, wordsOf } from "./client-model.js";
+import { callsOf, folderOf, marked, says, wordsOf } from "./client-model.js";
 import { face, glow } from "./faces.js";
 import { ask, askEnd, button, icon, linkButton, menu, problemLine } from "./work-controls.js";
 import { quoted } from "./agent-reads.js";
@@ -163,7 +163,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
       ${asked.own(client)}
       ${asks && !(office && words.length && !shown.length) ? html`<div class="ok-known-do">${asks}</div>` : nothing}
       ${firstWriter ? nothing : asked.alone(client)}
-      ${firstWriter ? nothing : offered.missing(client)}
+      ${firstWriter ? nothing : offered.missing(client, !office && !folderOf(texts) ? C.folder : null)}
       ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}
       ${agentLine(client, texts.length > 0)}`;
     if (office) {
