@@ -3,7 +3,7 @@
 //
 // Each read is a capability of the catalogue. The tool sees no tokens or credentials: it goes with the session of
 // whoever opens it, and the module that owns the capability checks their permissions again. Inside OikSys it asks the
-// shell through the frame's channel (./box.ts, oiksys-caja.v1); locally, against the simulator, by fetch.
+// shell through the frame's channel (./box.ts, oiksys-caja.v1), and also in `pnpm dev`; the tests of a tool, by fetch.
 import { CAPABILITIES, type CapabilityId, type CapabilityParams, type CapabilityAnswers } from "./capabilities";
 import { inBox, askBox } from "./box";
 import es from "./es";
@@ -62,6 +62,9 @@ export function capabilityPath<I extends CapabilityId>(id: I, params?: Capabilit
   return s ? `${route}?${s}` : route;
 }
 
+/** One that only the simulator answers. While the page is written it is tried in the frame like the others. */
+const unpublished = (id: CapabilityId) => (CAPABILITIES[id].published as boolean) === false && !import.meta.env?.DEV;
+
 /** Read a capability with the identity of whoever is looking. Throws `OikSysError` if OikSys answers with an error. */
 export async function readCapability<I extends CapabilityId>(
   id: I,
@@ -72,14 +75,14 @@ export async function readCapability<I extends CapabilityId>(
   if ((CAPABILITIES[id].kind as string) === "action") throw new OikSysError(403, "capacidad_no_es_lectura", id);
   // Inside a frame there is only its channel: neither a base nor configured headers open a way to fetch.
   if (inBox()) {
-    if ((CAPABILITIES[id].published as boolean) === false) throw new OikSysError(403, "capacidad_no_publicada", id);
+    if (unpublished(id)) throw new OikSysError(403, "capacidad_no_publicada", id);
     const flat: Record<string, string | number | boolean> = {};
     for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== null) flat[k] = v as string | number | boolean;
     const r = await askBox(id, flat, options.signal);
     if (!r.ok) throw new OikSysError(r.status, r.code, id);
     return r.datos as CapabilityAnswers[I];
   }
-  // Outside the frame only local development can use the HTTP transport.
+  // Outside the frame only the tests of a tool use the HTTP transport.
   if (import.meta.env?.PROD || (typeof window !== "undefined" && !import.meta.env?.DEV)) throw new OikSysError(503, "caja_no_disponible", id);
   const url = transport.base + route;
   let r: Response;
@@ -113,7 +116,7 @@ export async function proposeAction<I extends CapabilityId>(id: I, params: Capab
   const flat: Record<string, string | number | boolean> = {};
   for (const [k, v] of Object.entries(params ?? {})) if (v !== undefined && v !== null) flat[k] = v as string | number | boolean;
   if (inBox()) {
-    if ((CAPABILITIES[id].published as boolean) === false) throw new OikSysError(403, "capacidad_no_publicada", id);
+    if (unpublished(id)) throw new OikSysError(403, "capacidad_no_publicada", id);
     const response = await askBox(id, flat, undefined, undefined, { action: body });
     if (!response.ok) throw new OikSysError(response.status, response.code, id);
     return { summary: (response.datos as { resumen: string }).resumen };

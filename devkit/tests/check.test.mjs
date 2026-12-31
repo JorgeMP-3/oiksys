@@ -89,6 +89,17 @@ test('actions must be declared and tests must check cancellation and stale previ
   assert.doesNotMatch(errors, /cancelada_por_persona|vista_previa_desactualizada/);
 });
 
+test("what the frame stops is said while the page is written, with what to do instead, and it is not a failure", () => {
+  const warned = (code) => { copyExample(); appendFileSync(path.join(dir, "src", "data.ts"), `\n${code}\n`); const { errors, warnings } = checkReads(dir, { capacidades: [{ id: "bff.clientes" }] }); return [errors.length, warnings.join(" ")]; };
+  const [before, clean] = warned("");
+  for (const [code, says] of [["window.open('x')", /Dialog de @oiksys\/ui/], ['const a = <a target="_blank">x</a>;', /con un botón que la copie/], ["link.download = 'a.csv'", /separadas por tabuladores/],
+    ["localStorage.setItem('a', '1')", /callOwnApi\(\)/], ["if (confirm('x')) go()", /Dialog de @oiksys\/ui/], ["window.alert('x')", /Dialog/], ['const f = <iframe src="x" />;', /como texto/], ["navigator.clipboard.readText()", /evento paste/]]) {
+    const [errors, text] = warned(code);
+    assert.equal(errors, before, code); assert.match(text, says, code); assert.match(text, /data\.ts:\d+ /, code);
+  }
+  for (const code of ["onConfirm(1); dialog.confirm(2); function prompt() {}", "// localStorage", "navigator.clipboard.writeText('x'); window.print();"]) assert.equal(warned(code)[1], clean, code);
+});
+
 test("a comment that says fetch() does not count", async () => {
   copyExample();
   appendFileSync(path.join(dir, "src", "data.ts"), `\n// there was a fetch("/api/x") here before\n/* and a WebSocket */\n`);
