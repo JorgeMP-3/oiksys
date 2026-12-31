@@ -2,7 +2,6 @@
 // The portal says who asks and what they may do, on every request. Nothing of a request goes to the output.
 import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { setImmediate as nextTurn } from "node:timers/promises";
 import { cleanJpeg } from "./jpeg.mjs";
 import { Refused, plain } from "./pieces.mjs";
 
@@ -137,11 +136,13 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
       return [201, pieces.keep({ id: ask.get("id"), client, small: cleanJpeg(both.subarray(0, small), MOST.small), picture: cleanJpeg(both.subarray(small), MOST.picture) }, person)];
     } finally { arriving.splice(arriving.indexOf(person), 1); }
   }
-  /** One search at a time for each person, from any page or agent of theirs, and everybody else is answered in between. */
+  /** One search at a time for each person, from any page or agent of theirs. The next one waits as long as the last one took: everybody else is answered meanwhile. */
   async function inTurn(person, look) {
-    const before = searching.get(person), mine = (async () => { await before?.catch(() => {}); await nextTurn(); return look(); })();
-    searching.set(person, mine);
-    try { return await mine; } finally { if (searching.get(person) === mine) searching.delete(person); }
+    const before = searching.get(person), { promise: turn, resolve: over } = Promise.withResolvers();
+    searching.set(person, turn);
+    await before;
+    const began = performance.now();
+    try { return look(); } finally { setTimeout(() => { over(); if (searching.get(person) === turn) searching.delete(person); }, performance.now() - began); }
   }
   /** What is looked for: each word with the clients that are called so, which only the portal knows (docs/contracts/oiksys-work-v1.md, «What an application finds»). */
   function wordsOf(ask) {

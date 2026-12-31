@@ -306,7 +306,7 @@ an appointment of next month, a piece that was approved in autumn. A GET with th
   in another program does not ask that program for each search: it looks through what it already has, or does not declare this.
   Tareas reads Plane once and looks through that [for five minutes](oiksys-plane-tasks-v1.md#looking-for-one).
 - **Whoever searches does not leave the others waiting.** An application is one process with half a processor: while it looks, it answers nobody. So it asks its database only for what is of the clients
-  of that person, already folded, and no more rows than it shows; each word counts once; and it does one search at a time for each person, with everybody else in between.
+  of that person, already folded, and no more rows than it shows; each word counts once; and it does one search at a time for each person, and rests as long as it took before the next one.
   In Citas, with 20,000 appointments, a search holds the others back for less than a tenth of a second, and for about half a second with 50 words chosen to be the worst.
 - Without the permission, 403 or 404, and nothing is said. An application without `busqueda` is found by its rows of Inicio, as before.
 

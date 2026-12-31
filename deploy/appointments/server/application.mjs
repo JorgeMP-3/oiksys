@@ -2,7 +2,6 @@
 // The portal says who asks and what they may do, on every request. Nothing of a request goes to the output.
 import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { setImmediate as nextTurn } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import { Refused, plain } from "./book.mjs";
 import t from "./es.mjs";
@@ -107,11 +106,13 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     if (!clientes.includes(client)) throw new Refused(404, "not_found");
     if (permitido !== true) throw new Refused(403, "forbidden");
   }
-  /** One search at a time for each person, from any page or agent of theirs, and everybody else is answered in between. */
+  /** One search at a time for each person, from any page or agent of theirs. The next one waits as long as the last one took: everybody else is answered meanwhile. */
   async function inTurn(person, look) {
-    const before = searching.get(person), mine = (async () => { await before?.catch(() => {}); await nextTurn(); return look(); })();
-    searching.set(person, mine);
-    try { return await mine; } finally { if (searching.get(person) === mine) searching.delete(person); }
+    const before = searching.get(person), { promise: turn, resolve: over } = Promise.withResolvers();
+    searching.set(person, turn);
+    await before;
+    const began = performance.now();
+    try { return look(); } finally { setTimeout(() => { over(); if (searching.get(person) === turn) searching.delete(person); }, performance.now() - began); }
   }
   /** What is looked for: each word with the clients that are called so, which only the portal knows (docs/contracts/oiksys-work-v1.md, «What an application finds»). */
   function wordsOf(ask) {
