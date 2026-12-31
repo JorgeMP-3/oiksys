@@ -1,0 +1,20 @@
+
+/* ───────── The bar over a page that is being tried (bar.mjs). The rest of the width is for the page. ───────── */
+.sim-bar { box-sizing: border-box; display: flex; align-items: center; gap: 4px 24px; min-height: 36px; padding: 0 16px; background: var(--ox-fg); color: var(--ox-bg);
+  font: 400 13px/1.3 var(--ox-font); }
+.sim-bar p { margin: 0; white-space: nowrap; }
+.sim-bar strong { font-weight: 600; }
+.sim-bar nav { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.sim-bar nav span { opacity: 0.7; margin-right: 4px; }
+.sim-bar a, .sim-bar button { box-sizing: border-box; display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px; border: 0; border-radius: 2px; background: none; color: inherit;
+  font: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
+.sim-bar a:hover, .sim-bar button { background: color-mix(in srgb, var(--ox-bg) 18%, transparent); }
+.sim-bar :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.sim-bar-notice { margin-left: auto !important; opacity: 0.7; }
+.sim-bar-fresh[hidden] { display: none; }
+/* The frame takes what the bar leaves, and what stopped is said under it (../frame/caja.css). */
+.ox-main:has(> .caja-herramienta) { display: flex; flex-direction: column; height: 100dvh; }
+.ox-main > .caja-herramienta { flex: 1; min-height: 0; }
+.ox-main > .caja-herramienta iframe { min-height: 0; }
+@media (max-width: 860px) { .sim-bar { flex-wrap: wrap; padding: 6px 12px; } .sim-bar-notice { margin-left: 0 !important; } }
+@media print { .sim-bar { display: none; } }

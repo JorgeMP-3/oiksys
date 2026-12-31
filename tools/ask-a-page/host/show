@@ -1,0 +1,4 @@
+#!/bin/sh
+# ./show PAGE: tries the page, uses it and looks at it, all on a copy and, if it is not broken, puts it in the address.
+# ./show --back PAGE: the version before. ./show --look PAGE: only the pictures, of the version that is seen.
+exec incus exec CONTAINER --user 1000 --group 1001 --env HOME=/home/ubuntu --env PLACE_TIMES=$PLACE_TIMES --cwd /srv/app -- node show.mjs "$@" < /dev/null

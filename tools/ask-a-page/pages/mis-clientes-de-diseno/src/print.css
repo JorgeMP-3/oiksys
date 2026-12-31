@@ -1,0 +1,8 @@
+/* The sheet, on paper: alone, in its real size, and with nothing round it. */
+@page { size: A4 portrait; margin: 10mm; }
+@media print {
+  html, body, .ox-app, .ox-main { background: none; min-height: 0; }
+  .sheet { margin: 0; padding: 0; width: 190mm; break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  .sheet > li { break-inside: avoid; }
+}

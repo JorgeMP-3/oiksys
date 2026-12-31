@@ -1,5 +1,6 @@
 // The simulator's synthetic data. Everything is invented and comes from a seed: the same values for the same date, on
 // any machine. No name, ID or figure comes from OikSys, Meta, a CRM or a real client.
+import { COMPANY } from "./company.mjs";
 import es from "./es.mjs";
 
 const TZ = "Europe/Madrid";
@@ -17,18 +18,11 @@ export function random(seed) {
 const pick = (seed, list) => list[Math.floor(random(seed) * list.length)];
 
 const ACTIVITIES = es.data.activities;
-export const BRANDS = es.data.brands;
-
-const BASE_CLIENTS = [
-  { alias: "norte", mode: "ads", brands: ["marca-a", "marca-b"], cl: "01", sources: [{ complete: true }] },
-  { alias: "sur", mode: "ads", brands: ["marca-c"], cl: "02", sources: [{ complete: true }, { complete: false }] },
-  { alias: "levante", mode: "ads", brands: ["marca-d", "marca-e"], cl: null, sources: [], empty_totals: true },
-  { alias: "centro", mode: "shadow", brands: ["marca-f"], cl: "04", sources: [] },
-].map((c) => ({ ...c, name: es.data.clients[c.alias] }));
+export const BRANDS = COMPANY.brands;
 
 const uuid = (prefix, n) => `00000000-0000-4000-8000-${prefix}${String(n).padStart(12 - prefix.length, "0")}`;
 
-export const CLIENTS = BASE_CLIENTS.map((c, i) => {
+export const CLIENTS = COMPANY.clients.map((c, i) => {
   const account = {
     id: uuid("acc", i + 1), provider: "meta", external_account_id: `9000000000${i + 1}`,
     name: es.data.account(c.name.split(" (")[0]), currency: "EUR", timezone: TZ,
@@ -40,7 +34,7 @@ export const CLIENTS = BASE_CLIENTS.map((c, i) => {
     const state = j === 6 ? "PAUSED" : j === 7 ? "DISAPPROVED" : "ACTIVE";
     return {
       id: uuid("ad", (i + 1) * 100 + j), external_ad_id: `1202000000${i + 1}${String(j).padStart(2, "0")}`,
-      name: es.data.ad(ACTIVITIES[activity], pick(`${s}:modelo`, es.data.models), pick(`${s}:oferta`, es.data.offers)),
+      name: COMPANY.ad(ACTIVITIES[activity], pick(`${s}:modelo`, es.data.models), pick(`${s}:oferta`, es.data.offers)),
       account_id: account.id, campaign_id: `1201000000${i + 1}${j % 3}`, adset_id: `1203000000${i + 1}${j % 4}`,
       effective_status: state, age_days: 20 + Math.floor(random(`${s}:edad`) * 200),
       paused_days_ago: state === "PAUSED" ? 12 : null,
@@ -54,7 +48,7 @@ export const CLIENTS = BASE_CLIENTS.map((c, i) => {
     sources: c.sources.map((f, k) => ({ ...f, source_id: uuid("f", (i + 1) * 10 + k), provider: "crm-sintetico" })),
     work_items: c.cl ? Array.from({ length: 6 }, (_, k) => ({
       id: uuid("e", (i + 1) * 10 + k), sequence_id: 100 + k,
-      name: es.data.workItem(pick(`${c.alias}:e${k}`, Object.values(ACTIVITIES)), pick(`${c.alias}:m${k}`, es.data.offers)),
+      name: COMPANY.workItem(pick(`${c.alias}:e${k}`, Object.values(ACTIVITIES)), pick(`${c.alias}:m${k}`, es.data.offers)),
     })) : [],
   };
 });

@@ -1,0 +1,7 @@
+[
+  { "what": "Trípode", "who": "Nora", "from": -2, "until": 9, "back": null },
+  { "what": "Proyector", "who": "Luis", "from": -7, "until": -1, "back": null },
+  { "what": "Cámara", "who": "Nora", "from": -2, "until": 9, "back": null },
+  { "what": "Micrófono de solapa", "who": "Bea", "from": 0, "until": 1, "back": null },
+  { "what": "Foco de luz", "who": "Marta", "from": -12, "until": -8, "back": -8 }
+]

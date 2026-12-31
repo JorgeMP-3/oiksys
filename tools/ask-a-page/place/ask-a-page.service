@@ -1,0 +1,16 @@
+[Unit]
+Description=The address where the pages that somebody asked an agent for are seen
+After=network.target
+
+[Service]
+User=ubuntu
+RuntimeDirectory=ask-a-page
+Environment=PORT=4393 TZ=Europe/Madrid OIKSYS_SIM_DATABASE=/srv/place/cache/empty-database
+WorkingDirectory=/srv/app
+ExecStart=/usr/local/bin/node /srv/app/server.mjs
+Restart=always
+RestartSec=1
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

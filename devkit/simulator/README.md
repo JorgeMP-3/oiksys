@@ -22,9 +22,43 @@ What a tool touches of OikSys, on your computer and with **invented data**:
 | File | What it has |
 |---|---|
 | `people.json` | The test people and their permissions |
+| `company.mjs` | The company it plays: the one of the kit, or yours (below) |
 | `data.mjs` | The clients, ads and figures. They come from a seed: the same for the same date on any computer |
 | `es.mjs` | Everything it writes on the screen, and the names of the invented people and clients |
 | `ads.mjs`, `comment-action.mjs` | The answers |
+| `bar.mjs`, `shell/bar.js`, `shell/bar.css`, `shell/writing.js` | The bar over a page that somebody is trying (below), and what tells it from the frame that something is half written |
 | `page.mjs`, `page.js` | The page around a tool, and what it asks before each request |
 | `block-relay.mjs`, `blocks.js` | The page that shows a block, and which reads it lets through |
 | `real.mjs` | Reads with real data. **Not usable yet:** it needs a portal in service that gives personal keys ([AGENTS.md](../AGENTS.md), «Real data») |
+
+## Your own invented company
+
+Put a `company.json` beside `installation.json`, or name the file in `OIKSYS_SIM_COMPANY`:
+
+```json
+{
+  "name": "Taller Roldán",
+  "default": "sara",
+  "people": [
+    { "alias": "sara", "name": "Sara Roldán", "from": "Dirección", "role": "admin", "clients": "*" },
+    { "alias": "pablo", "name": "Pablo Gil", "from": "Taller", "clients": ["faro"] }
+  ],
+  "clients": [{ "alias": "duna", "name": "Bodega Duna" }, { "alias": "faro", "name": "Hotel Faro" }]
+}
+```
+
+Only invented names. Each alias is 2 to 20 lower case letters, and there are between 2 and 99 clients. A file that is wrong anywhere stops the start and says where. `ana`, `bruno`, `carla`, `ines` and `invitado` keep answering, because the tests of the tools use them, but no list shows them.
+
+## To show a page to somebody who does not program
+
+From code, `start({ bar: true, isolateServers: true })` serves the pages in their frame, with one thin bar on top: whom the page is seen as, the other people one press away, and that the data is invented. Each tab keeps its own person, in `?persona=`.
+
+`mount(folder, { version, dataDir, keepData, restoreData })` puts a page, or another version of it, without stopping:
+
+- What is asked meanwhile waits for the new one, and the open tabs change by themselves. If somebody has written something, the bar offers the new version instead.
+- With `dataDir` the data of a full module stays there. The server before stops first, so the folder has one owner at a time. `keepData` runs in between, to make a copy.
+- If the new version does not start, `restoreData` runs, the one before goes back and `mount` fails with the reason.
+
+`OIKSYS_SIM_DATABASE` names a folder with an empty database already made. The simulator copies it instead of making one each time, which takes several seconds.
+
+[`tools/ask-a-page`](../../tools/ask-a-page/README.md) is built with this.
