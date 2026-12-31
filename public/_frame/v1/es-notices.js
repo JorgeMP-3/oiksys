@@ -1,6 +1,6 @@
 // The Spanish text of where a person wants their notices, and of linking their Telegram (oiksys.telegram.v1, sections 3 and 4).
 export default {
-  name: "Tus avisos", mail: "Por correo", telegram: "Por Telegram", off: "No",
+  name: "Tus avisos", mail: "Correo", telegram: "Telegram", off: "Ninguno",
   mine: "Tu Telegram", loading: "Cargando…", unread: "No se ha podido mirar.", retry: "Reintentar", failed: "No se ha podido hacer.",
   link: "Enlazar", again: "Pedir otro código", unlink: "Desenlazar", open: "Abrir Telegram", put: "Poner el bot",
   not_ready: "La empresa aún no tiene su bot.", not_linked: "Sin enlazar.",

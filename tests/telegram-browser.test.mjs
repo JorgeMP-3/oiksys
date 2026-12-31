@@ -33,9 +33,9 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
 
     await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, seen(async ({ page, api }) => {
       await page.goto(address + "/next/perfil/");
-      const row = page.locator(".ok-telegram"), group = page.getByRole("group", { name: "Tus avisos" }), chosen = (label) => group.getByRole("button", { name: label, pressed: true }).waitFor();
+      const row = page.locator(".ok-telegram"), group = page.getByRole("group", { name: "Tus avisos" }), chosen = (label) => group.getByRole("button", { name: label, exact: true, pressed: true }).waitFor();
       await row.getByText("La empresa aún no tiene su bot.").waitFor();
-      await chosen("Por correo");
+      await chosen("Correo");
       assert.equal(await row.getByRole("link").count(), 0, "putting it is of whoever administers");
       await shoot(page, "profile-no-bot");
     }));
@@ -63,11 +63,11 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
 
     await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, seen(async ({ page, api }) => {
       await page.goto(address + "/next/perfil/");
-      const row = page.locator(".ok-telegram"), group = page.getByRole("group", { name: "Tus avisos" }), chosen = (label) => group.getByRole("button", { name: label, pressed: true }).waitFor(), press = (label) => row.getByRole("button", { name: label, exact: true }).press("Enter");
+      const row = page.locator(".ok-telegram"), group = page.getByRole("group", { name: "Tus avisos" }), chosen = (label) => group.getByRole("button", { name: label, exact: true, pressed: true }).waitFor(), press = (label) => row.getByRole("button", { name: label, exact: true }).press("Enter");
       await row.getByText("Sin enlazar.").waitFor();
       await shoot(page, "profile-not-linked");
       // Choosing it asks for the code, and nothing is chosen until there is a Telegram.
-      await group.getByRole("button", { name: "Por Telegram" }).press("Enter");
+      await group.getByRole("button", { name: "Telegram", exact: true }).press("Enter");
       const open = row.getByRole("link", { name: "Abrir Telegram" }), code = async () => (await row.locator("strong").innerText()).trim();
       await open.waitFor();
       const first = await code(), href = new URL(await open.getAttribute("href"));
@@ -78,12 +78,12 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       await shoot(page, "profile-code");
       phone.write(2, "/start " + first.replace("-", ""), "Mateo");
       await row.getByText("Mateo", { exact: true }).waitFor();
-      await chosen("Por Telegram");
+      await chosen("Telegram");
       assert.deepEqual((await api(NOTICES)).body, { enabled: true, way: "telegram", telegram: "on" });
       await shoot(page, "profile-linked");
       await page.reload();
       await row.getByText("Mateo", { exact: true }).waitFor();
-      await chosen("Por Telegram");
+      await chosen("Telegram");
       // Undone, the choice stays and it says where they arrive meanwhile.
       await press("Desenlazar");
       await row.getByText("Mientras, tus avisos llegan por correo.").waitFor();

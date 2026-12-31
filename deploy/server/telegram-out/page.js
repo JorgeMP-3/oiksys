@@ -56,7 +56,7 @@ function company(one) {
   const well = one.state === "on";
   return el("div", { class: "bot-two" },
     el("section", {}, !well && alert(t[one.state], "is-bad"), el("p", { class: "bot-state" }, el("b", {}, well ? t.on : one.bot), well && el("bdi", {}, one.bot)), el("p", { class: "ok-meta" }, t.since(one.since)),
-      well && el("div", { class: "bot-do" }, link(PROGRAMS, t.programs, "is-primary"), link(one.open, t.open)),
+      well && el("div", { class: "bot-do" }, link(PROFILE, t.mine, "is-primary"), link(one.open, t.open), link(PROGRAMS, t.programs, "is-quiet")),
       well ? el("details", {}, el("summary", {}, t.other), el("p", {}, t.warn), keyForm(""), takeOut()) : [el("p", {}, t.warn), keyForm("is-primary"), takeOut()]),
     !well && steps(one));
 }

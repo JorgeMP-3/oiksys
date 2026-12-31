@@ -656,7 +656,7 @@ both are others, with `--private-outside` and one line in `private-outside/teleg
 
 1. In **Administración**, give **Telegram → Enlazar mi Telegram y recibir ahí avisos y mensajes** to whoever is going to use it, also to whoever administers. To write too, **Telegram → Escribir por Telegram tras revisar cada mensaje** and writing through the connector.
 2. Whoever administers opens **Administración → Programas para agentes → Ver el bot**, makes the bot in Telegram with the steps that it shows, and pastes its key there.
-3. Each person opens **Mi perfil → Tus avisos → Por Telegram** and presses **Iniciar** in Telegram, or writes the code there from the phone. From then on their notices come there.
+3. Each person opens **Mi perfil → Tus avisos → Telegram** and presses **Iniciar** in Telegram, or writes the code there from the phone. From then on their notices come there.
 4. To send messages, they allow their agent in **Mi perfil → Tu agente**. It needs [the door for agents](#the-door-for-agents) open. The notices do not.
 
 **Turning it off** in «Programas para agentes» stops the messages, and the notices go by mail meanwhile. The links stay.
