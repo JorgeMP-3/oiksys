@@ -270,11 +270,12 @@ test("taking the key out, cutting the agents or leaving ends it at once, also in
 test("a round ends what is of nobody and what is a year old, and with a portal that does not answer it takes nothing away", async (t) => {
   const world = await installed(t);
   await world.ready();
-  writeFileSync(join(world.folder, "half.new"), "x");
+  const cut = randomUUID();
+  for (const name of [cut, cut + ".new", "registration-later"]) writeFileSync(join(world.folder, name), "x");
   world.portal = () => 503;
   await world.way.round();
   assert.ok(world.keep.own(owner), "nobody could be asked");
-  assert.equal(readdirSync(world.folder).length, 1, "a file that a cut left is taken away");
+  assert.deepEqual(readdirSync(world.folder).sort(), [world.keep.own(owner).id, "registration-later"].sort(), "a file that a cut left is taken away, and one that this version does not write stays");
   world.portal = null;
   world.clock += YEAR + 1000;
   assert.equal((await world.read()).status, "reconnect");
