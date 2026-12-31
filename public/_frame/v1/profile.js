@@ -20,9 +20,9 @@ if (meant) address.replace(addressOf(location.search, meant));
 const MENUS = ".ok-topnav, .ok-bar";
 /** Their names, as the bar has them: the pages, and what «Aplicaciones» opens but its last one, «Menú completo». */
 const inMenu = () => [...document.querySelectorAll(".ok-topnav > ul > li:not(.ok-topnav-here) > a, .ok-topnav-list li:not(:last-child) > a > span")].map((one) => one.textContent);
-/** The server writes the menu: when the person changes theirs, the one of this page is asked again and put in its place. */
+/** The server writes the menu: when the person changes theirs, the one of this page is asked again and put in its place. If it does not come whole, the one there was stays. */
 async function menuChanged() {
-  const text = await ask(location.pathname).then((response) => (response.ok ? response.text() : null), () => null);
+  const text = await ask(location.pathname).then((response) => (response.ok ? response.text() : null)).catch(() => null);
   if (!text) return;
   const fresh = new DOMParser().parseFromString(text, "text/html").querySelectorAll(MENUS), now = document.querySelectorAll(MENUS);
   if (fresh.length !== now.length) return;
