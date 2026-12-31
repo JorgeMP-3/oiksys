@@ -9,7 +9,7 @@ import { UUID } from "./roles.mjs";
 import { changeSource, fields, refuse } from "./private-source.mjs";
 import T from "./es.mjs";
 
-const HOUR = 3600000, IDLE = 7 * 24 * HOUR, MOST = 6, ATTEMPTS = 15;
+const HOUR = 3600000, MOST = 6, ATTEMPTS = 15;
 const valid = id => typeof id === "string" && UUID.test(id);
 export const draftPath = id => "/m/~draft-" + id + "/";
 const busy = { state: "busy", diagnostic: "The builder is busy or unavailable. Your source is saved. Retry later with write_page using only id and base=revision." };
@@ -47,15 +47,13 @@ export async function compile(files, socketPath = "/run/rebuild/build.sock") {
   return busy;
 }
 
-// Deletion runs even if the installation closes drafts. Opening the preview renews the lease.
-// Listing, polling, reading source, and editing do not.
+// The database derives expiry from the last opening and whether the author has ever
+// used their clients. Listing, polling, reading source and editing never extend it.
 export async function pruneDrafts(db, now) {
-  await db.run("DELETE FROM oiksys_private_pages WHERE opened <= $1", [now - IDLE]);
+  await db.run("DELETE FROM oiksys_private_pages WHERE expires <= $1", [now]);
   await db.run("DELETE FROM oiksys_private_builds WHERE at <= $1", [now - HOUR]);
 }
 
-export const liveAfter = now => now - IDLE;
-export const expiresAt = opened => opened + IDLE;
 export const createDraftService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 160000,
   routes: path => path === "/internal/app-reads/v1/pages" && (body => store ? store.ask(connected(body, "action", "input")) : hidden()) });
 
@@ -97,7 +95,7 @@ export class PrivatePages extends AgentLook {
       const available = data.catalogue.flatMap(group => group.items.map(({ label, href, about }) =>
         ({ kind: group.id, title: label, purpose: about, url: new URL(href, this.origin).href })));
       const drafts = await tx.query(`SELECT id, revision, state, displayed, source, diagnostic, first_opened FROM oiksys_private_pages
-        WHERE person_id=$1 AND opened>$2 ORDER BY first_opened DESC NULLS FIRST, id`, [person, liveAfter(this.now())]);
+        WHERE person_id=$1 AND expires>$2 ORDER BY first_opened DESC NULLS FIRST, id`, [person, this.now()]);
       if (data.partial?.some(part => ["tools", "links"].includes(part))) fail(503, "unavailable");
       await this.record(tx, given, [], []);
       return { available, drafts: drafts.map(row => this.describe(row)) };
@@ -107,7 +105,7 @@ export class PrivatePages extends AgentLook {
   async copy(tx, person, id) {
     if (!valid(id)) refuse("Use a draft id from list_pages.");
     const [row] = await tx.query(`SELECT id, revision, state, displayed, source, diagnostic, first_opened, source_revision, source_grant FROM oiksys_private_pages
-      WHERE person_id=$1 AND id=$2 AND opened>$3`, [person, id, liveAfter(this.now())]);
+      WHERE person_id=$1 AND id=$2 AND expires>$3`, [person, id, this.now()]);
     return row ?? refuse("Unknown or expired private draft. Call list_pages.");
   }
 
@@ -119,8 +117,8 @@ export class PrivatePages extends AgentLook {
     if ((input.base ?? null) !== (old?.revision ?? null))
       refuse("Version mismatch. Read the draft again and pass its revision as base. For a new page omit id and base.");
     const source = changeSource(input, old ? JSON.parse(old.source) : {});
-    const drafts = await tx.query("SELECT id, revision FROM oiksys_private_pages WHERE person_id=$1 AND opened>$2", [person, liveAfter(now)]);
-    if (!old && drafts.length >= MOST) refuse("Six drafts already. Edit an existing draft. Unopened drafts expire after seven days.");
+    const drafts = await tx.query("SELECT id, revision FROM oiksys_private_pages WHERE person_id=$1 AND expires>$2", [person, now]);
+    if (!old && drafts.length >= MOST) refuse("Six drafts already. Edit an existing draft. The author can remove one in Aplicaciones.");
     if (drafts.some(row => this.jobs.has(row.revision))) refuse("One build at a time. Check your drafts with list_pages.");
     const [{ n }] = await tx.query("SELECT count(*)::int AS n FROM oiksys_private_builds WHERE person_id=$1 AND at>$2", [person, now - HOUR]);
     if (n >= ATTEMPTS) refuse("Fifteen builds in the last hour. Wait before trying again.");
@@ -149,8 +147,8 @@ export class PrivatePages extends AgentLook {
       await this.held(given, async (tx, current) => {
         if (current.grant !== grant) hidden();
         this.reads.check({ given });
-        const key = [id, current.person, revision, liveAfter(this.now())];
-        const where = " WHERE id=$1 AND person_id=$2 AND revision=$3 AND opened>$4 AND state='building'";
+        const key = [id, current.person, revision, this.now()];
+        const where = " WHERE id=$1 AND person_id=$2 AND revision=$3 AND expires>$4 AND state='building'";
         if (result.state === "ready") await tx.run(`UPDATE oiksys_private_pages SET state='ready', displayed=revision, first_opened=NULL,
           title=$5, script=$6, style=$7, writer_revision=revision, writer_grant=source_grant` + where, [...key, title, result.script, result.style]);
         else await tx.run("UPDATE oiksys_private_pages SET state=$5, diagnostic=$6" + where, [...key, result.state, result.diagnostic]);

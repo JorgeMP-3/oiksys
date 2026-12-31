@@ -119,8 +119,8 @@ all permitted applications and tools, the creation guide where available and the
 The search still finds the page by «Menú completo». The server writes the catalogue links even without scripts.
 
 An author with `private_pages` also gets [their own pages](oiksys-private-pages-v1.md#finding-and-erasing-a-draft)
-from a separate authenticated read. This section shows the request, title and expiry without starting page
-code. It offers **Abrirla** for a ready preview and **Borrar la mía** with confirmation for all copies.
+from a separate authenticated read. This section shows the request and title without starting page code.
+The expiry date appears only in the final week. It offers **Abrirla** for a ready preview and **Borrar la mía** with confirmation for all copies.
 Nothing is added to the shared catalogue or search.
 
 Each application with `home` in the catalogue uses its own Inicio read below, except the adverts panel, which

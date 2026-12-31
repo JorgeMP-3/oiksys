@@ -63,15 +63,17 @@ per request, 32 KiB of UTF-8 per file and 64 KiB for the JSON object of files. T
 are `App.tsx` and `es.ts` (required), `logic.ts` and `data.ts`. No paths. Titles take 75 characters
 and descriptions 240, each on one line. The final JavaScript and CSS together take at most 1 MB.
 
-A draft expires seven days after creation or the last opening of the preview by the author.
-Listing, changing a draft and checking for updates do not extend this. Removing the person's
+A draft expires seven days after creation or the last opening by its author. Once the author chooses
+**Con mis clientes**, the page lasts 60 days from the last opening, even across revisions or loss of access
+to personal data. Only another top-level opening renews the term. Listing, editing, reading and polling
+do not. The same expiry governs viewing, editing, slot limits and removal. Removing the person's
 sign-in, disabling their account or removing team membership erases their drafts in the same
 transaction. The normal pruning pass runs even when private pages are closed.
 
 ## Finding and erasing a draft
 
 Aplicaciones shows the signed-in author's private pages, the expiry date and the option to erase one
-after a single confirmation. The bar above the page also shows the date, in the installation's time zone.
+after a single confirmation. The list and the bar show the date in the installation's time zone only in the final week.
 `GET /api/bff/v1/private-pages` returns the author's current working copies, including those still building,
 with their title, purpose, revision, state and expiry in Unix milliseconds. Only a displayed page has a link.
 No source or preview runs in this list. `DELETE /api/bff/v1/private-pages/<id>/<revision>` requires the
@@ -113,7 +115,7 @@ The relay reads `GET /api/bff/v1/private-pages/<id>/<version>/<alias>/<capabilit
 `bff.my-clients`, `bff.my-name` and `bff.my-team`. By default these are
 [the invented answers](oiksys-handed-in-v1.md#as-an-invented-person). Vera has nine directory entries
 and Leo has three different ones. The fixed names include long examples and have no testing suffix.
-The bar identifies them as invented. There is no automatic transition to personal data.
+The bar identifies them as invented. An address can request an invented view but cannot grant access to personal data.
 
 ## Con mis clientes
 
@@ -129,8 +131,16 @@ the top-level bar submits its single-use challenge by same-origin form POST to t
 Origin, Fetch Metadata (including `Sec-Fetch-User`), session, authorship, grant and displayed revision.
 The resulting view belongs to this document. Only the surrounding portal carries its new opaque value
 in `X-Private-Draft-View` for `mine` reads. Neither value reaches the frame, a URL, a cookie, local storage
-or an agent. Reloading, following a link or showing a new build starts with invented data.
-`GET /api/bff/v1/private-pages/<id>` returns `id`, `nombre` and displayed `version`. In an invented
+or an agent.
+
+Migration 74 remembers the displayed revision and original grant after that press. No client names,
+answers, session values or tickets are stored. On a plain top-level opening or reload by the author,
+the portal checks that exact pair and the current permissions again before issuing a fresh document
+ticket. Choosing Vera or Leo explicitly tries that invented view without changing the saved choice.
+A new displayed revision starts with invented data, including after a change of writer. A failed
+build leaves the existing display and choice intact. A replacement grant cannot restore the choice.
+A missing permission, an unavailable check or a disabled switch gives only an invented preview.
+`GET /api/bff/v1/private-pages/<id>` returns `id`, `nombre` and displayed `version`. In the last week it also returns the bar’s `expiry_notice`. In an invented
 preview the outer portal can send `X-Private-Draft-Offer` to recheck the button (`offered`).
 In a personal view it sends the view header to recheck access.
 
@@ -155,7 +165,7 @@ Both `read_page` and the draft entries of `list_pages` give exactly one of these
 - `browser: {"status":"opened","at":"…"}` with the UTC time when the portal first served that revision
   to its signed-in author as a top-level document. This does not mean the page rendered or was tested.
 
-A reload renews the seven-day lifetime without changing the first opening. A newly displayed revision
+A reload renews the current lifetime without changing the first opening. A newly displayed revision
 starts unopened. The personal choice, inner document, print sheet, polling and reads cannot mark
 a revision as opened. No mode, eligibility, read, result, client count, interaction or print reaches MCP. Migration 72 discards old frame reports and starts the opening record afresh. A compiler
 diagnostic is returned only for an unsuccessful attempt.

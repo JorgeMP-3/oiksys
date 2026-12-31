@@ -3,7 +3,6 @@
 import { version } from "./app-reads.mjs";
 import { MY_CLIENTS_SCHEMA } from "./my-clients.mjs";
 import { myName, MY_TEAM_SCHEMA } from "./my-team.mjs";
-import { liveAfter } from "./private-pages.mjs";
 import { randomToken } from "./session-store.mjs";
 
 export function privateView({ pages, origin, now }) {
@@ -30,7 +29,7 @@ export function privateView({ pages, origin, now }) {
 
   // This is the connection that supplied the displayed source, never the last one
   // to look at it or the one that submitted an unsuccessful replacement.
-  async function current(session, row, offerOnly = false) {
+  async function current(session, row, mode = "read") {
     const [given] = await db.query(`SELECT g.person_id, g.connection_id, g.generation AS agents_generation, g.id AS grant_id
       FROM oiksys_private_pages p JOIN oiksys_app_read_grants g ON p.writer_grant=g.id AND p.person_id=g.person_id
       WHERE p.person_id=$1 AND p.id=$2 AND p.displayed=$3 AND p.writer_revision=p.displayed
@@ -46,17 +45,24 @@ export function privateView({ pages, origin, now }) {
       // get_client_context admits only the intersection of the directory and context.
       // Even if the portal also knows a project, logo or extra card fields, omit them.
       await permissions.checkCatalogue(person, tx, ["context"]);
-      if (offerOnly) return true;
+      if (mode === "offer") return true;
       const clients = (await context.readable(tx, person))
         .map(({ id, name }) => ({ id, name, plane_project_id: null }))
         .sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id));
       // whoami reads identities, even if a linked program uses a different name.
       // No agent operation gives the roster with its ids.
-      const [live] = await tx.query(`SELECT (SELECT name FROM identities WHERE user_id=$1) AS name
-        FROM oiksys_private_pages WHERE person_id=$1 AND id=$2 AND displayed=$3
-        AND writer_grant=$4 AND writer_revision=displayed AND opened>$5
-        AND EXISTS (SELECT 1 FROM sessions WHERE id=$6 AND expires>$7)`,
-        [person, row.id, row.displayed, given.grant_id, liveAfter(now()), session.id, now()]);
+      const nameOf = "(SELECT name FROM identities WHERE user_id=$1) AS name";
+      const livePage = `WHERE person_id=$1 AND id=$2 AND displayed=$3
+        AND writer_grant=$4 AND writer_revision=displayed AND expires>$5
+        AND EXISTS (SELECT 1 FROM sessions WHERE id=$6 AND expires>$5)`;
+      // Only a verified press can record a choice. Reopening and each read require
+      // the original grant and display, and never write back a choice of their own.
+      const [live] = await tx.query(mode === "choose"
+        ? `UPDATE oiksys_private_pages SET personal_revision=displayed, personal_grant=writer_grant
+           ${livePage} RETURNING ${nameOf}`
+        : `SELECT ${nameOf} FROM oiksys_private_pages ${livePage}
+           AND personal_revision=displayed AND personal_grant=writer_grant`,
+        [person, row.id, row.displayed, given.grant_id, now(), session.id]);
       reads.check({ given });
       if (!live) return null;
       const name = myName({ id: person, display_name: live.name });
@@ -71,13 +77,17 @@ export function privateView({ pages, origin, now }) {
 
   return {
     async offer(session, row) {
-      return await current(session, row, true).catch(() => null) ? issue(session, row, false) : null;
+      return await current(session, row, "offer").catch(() => null) ? issue(session, row, false) : null;
     },
     async offered(session, row, key) {
-      return Boolean(ticket(session, row, key, false) && await current(session, row, true).catch(() => null));
+      return Boolean(ticket(session, row, key, false) && await current(session, row, "offer").catch(() => null));
     },
     async open(req, session, row) {
       const h = req.headers;
+      if (req.method === "GET" && h["sec-fetch-dest"] === "document" && row.remembered) {
+        const allowed = await current(session, row).catch(() => null);
+        return allowed && issue(session, row, true, allowed.mark);
+      }
       if (req.method !== "POST" || h.origin !== origin || h["sec-fetch-site"] !== "same-origin" ||
           h["sec-fetch-dest"] !== "document" ||
           h["sec-fetch-user"] !== "?1" || h["content-type"] !== "application/x-www-form-urlencoded") return null;
@@ -89,7 +99,7 @@ export function privateView({ pages, origin, now }) {
       const key = /^view=([\w-]{43})$/.exec(body)?.[1];
       if (!ticket(session, row, key, false)) return null;
       tickets.delete(key);
-      const allowed = await current(session, row).catch(() => null);
+      const allowed = await current(session, row, "choose").catch(() => null);
       return allowed && issue(session, row, true, allowed.mark);
     },
     async read(session, row, key) {

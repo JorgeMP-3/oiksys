@@ -33,7 +33,7 @@ if (document.querySelector("[data-private-draft]")) {
     button.form.append(field);
     button.form.requestSubmit();
   });
-  // A refresh, a new revision and a return through history always start with invented people.
+  // A refresh or a return through history must check the saved choice and permissions afresh.
   if (config.draftView) {
     history.replaceState(null, "", location.pathname);
     addEventListener("pageshow", event => { if (event.persisted) location.replace(location.pathname); });
@@ -50,6 +50,7 @@ if (document.querySelector("[data-private-draft]")) {
           location.replace(location.pathname + (config.draftView ? "" : location.search));
           return;
         }
+        if (answer) document.querySelector("[data-draft-until]").textContent = answer.expiry_notice ?? "";
         if (answer && answer.offered === false) {
           button?.remove();
           document.querySelector("[data-before-clients]")?.remove();

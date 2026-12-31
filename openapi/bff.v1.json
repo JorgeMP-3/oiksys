@@ -19636,7 +19636,7 @@
             "description": "The displayed version, including during an edit",
             "content": { "application/json": { "schema": {
               "type": "object", "required": ["id", "nombre", "version"],
-              "properties": { "offered": { "type": "boolean" }, "id": { "type": "string", "format": "uuid" }, "nombre": { "type": "string" }, "version": { "type": "string", "format": "uuid" } }
+              "properties": { "expiry_notice": { "type": "string", "description": "Expiry notice for the author during the final week only" }, "offered": { "type": "boolean" }, "id": { "type": "string", "format": "uuid" }, "nombre": { "type": "string" }, "version": { "type": "string", "format": "uuid" } }
             } } }
           },
           "401": { "description": "Sign in first" },

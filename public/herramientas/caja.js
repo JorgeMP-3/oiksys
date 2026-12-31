@@ -27,7 +27,8 @@ export function draftReader(config) {
     }
     document.querySelector("iframe[data-caja]")?.remove();
     document.querySelector(".caja-papel")?.remove();
-    location.replace(location.pathname);
+    // A changed scope must land on invented data, even for a remembered version.
+    location.replace(location.pathname + "?como=vera");
     throw new Error("draft_view_ended");
   };
 }

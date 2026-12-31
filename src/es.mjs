@@ -45,7 +45,7 @@ export default {
     waiting: "Tu página está en cola. Ya he guardado los cambios.",
     private: "Borrador privado.", invented: "Datos inventados.", as: "Probar como",
     mine: "Con mis clientes", personal: "Estás viendo tus clientes.",
-    explain: "Solo tu agente ha visto el código de esta página, que podrá leer tu nombre y los de los clientes que ambos veis.",
+    explain: "Solo tu agente ha visto el código y, si eliges tus clientes, esta versión podrá leer tu nombre y los de los clientes que ambos veis cada vez que la abras.",
     until: day => `Se borrará el ${day} si no vuelves a abrirla.`,
     unreadable: "Hay palabras que no se leen bien.", overflow: "Parte de la página se sale de la pantalla.",
     error: "Hay un error en la página.", tell: "Díselo a tu agente.",
