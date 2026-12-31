@@ -66,6 +66,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     const { kind, view } = state();
     if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
     if (kind !== "ready") return html`<section class="ok-list-area">${empty(kind === "denied" ? A.denied : A.down, kind === "denied" ? nothing : button({ label: T.retry, click: admin.start }))}</section>`;
+    if (view === "roles" && state().open && admin.one()) return nothing;
     if (!state().open && boards[view]) {
       return html`<section class=${view === "roles" ? "adm-board adm-roles" : "adm-board"} aria-label=${A.views[view]}>${boards[view]()}</section>`;
     }
@@ -129,13 +130,13 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   const shared = { admin, leads, onlyOwner, row, head, seesOf, lacks, admins, panel, permits };
   const settings = () => state().config?.settings.filter(one => one.group === "agent_programs") ?? [];
   const mark = (id, name = "") => {
-    const sign = state().sections.find(one => one.id === id)?.icon ?? ({ "oiksys-home": "home", oiksys: "search", profile: "profile", vault: "vault", correo: "mail", "plane-tasks": "task", plane: "plane", mcp: "connections" })[id];
+    const sign = state().sections.find(one => one.id === id)?.icon ?? ({ clientes: "clients", context: "guides", "oiksys-home": "home", oiksys: "search", profile: "profile", vault: "vault", correo: "mail", "plane-tasks": "task", plane: "plane", mcp: "connections" })[id];
     return html`<span class="adm-mark" aria-hidden="true">${programIcon(sign, name)}</span>`;
   };
   const controls = {
     change(topic, setting, value, label, options = {}) {
       const { config, form, stale } = state(), version = config.version;
-      const mine = form?.quiet && form.subject === options.role && Object.hasOwn(form.values, setting.key), problem = mine && form.problem;
+      const mine = form?.quiet && form.subject === options.role && Object.hasOwn(form.values ?? {}, setting.key), problem = mine && form.problem;
       const disabled = stale || options.locked || !config.can_edit || form?.saving || form?.problem?.kind === "unknown";
       const click = event => { if (event.detail < 2 && !disabled) admin.switchSetting(topic, setting.key, value, version, options.role); };
       return html`${options.on === undefined ? button({ label, variant: setting.value ? "" : "primary", disabled, click })
@@ -144,7 +145,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     },
   };
   const options = { ...shared, settings, looks, exits, send, redraw, mark, more, controls };
-  const roles = rolesView({ ...options, sections, data, about: JSON.parse(decodeURIComponent(place.dataset.about ?? "[]")) });
+  const roles = rolesView({ ...options, main, sections, data, lines, covers, limited, verb, noteOf, clientName, about: JSON.parse(decodeURIComponent(place.dataset.about ?? "[]")) });
   const boards = { programs: applicationsView(options), agents: agentPrograms(options), roles: roles.board };
   const people = peopleView({ ...shared, looks, redraw, read, verb, data, name, roleName, clientName, listLabel, exits, planeSilent });
 
@@ -157,7 +158,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     const rest = state().roles.filter((one) => one.id !== "client" && !admin.givable().includes(one)).map((one) => one.label);
     return rest.length ? html`<p class="ok-fill-note">${state().admins ? A.only.roles(rest, admin.owners()) : A.only.unread}</p>` : nothing;
   }
-  const noteOf = ({ id }) => (id === LIST && !admin.local ? A.notes.clientesPlane : id === "mcp" && state().permits.apps.some((one) => ["plane", "anuncios", "crm", "tableros"].includes(one.id)) ? `${A.notes.mcp} ${A.notes.opens}` : A.notes[id]);
+  function noteOf({ id }) { return id === LIST && !admin.local ? A.notes.clientesPlane : id === "mcp" && state().permits.apps.some((one) => ["plane", "anuncios", "crm", "tableros"].includes(one.id)) ? `${A.notes.mcp} ${A.notes.opens}` : A.notes[id]; }
   /** What the list «Clientes» makes of what is being chosen, said at that moment, and to whom the change does not reach. */
   function limits({ target, scope: chosen, give, clients, actions }, thing) {
     const all = state().permits, value = chosen === "all" ? "*" : chosen === "none" ? [] : give ? union(valueOf(all, target, thing, actions[0] ?? thing.actions[0]).value, clients) : clients;

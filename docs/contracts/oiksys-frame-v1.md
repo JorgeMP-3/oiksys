@@ -192,7 +192,9 @@ The top scrolls away. On both sizes the agent and the account open downwards. Th
 where Inicio is available, Contar un problema, Ayuda, Administración where allowed, light or dark and sign-out. Updates come only
 from what the page has already read. The agent links to Mi perfil (`?ver=agente`). Only opening this menu asks for the person's
 [own agent record](oiksys-agent-reads-v1.md) to show up to three recent activities. A read or request has the last time of its
-group, a proposal the time it was prepared. Closing the menu discards these rows.
+group, a proposal the time it was prepared. Closing the menu discards these rows. When a page already reads the person's
+connections, an empty list of active agents leaves the mark outlined and offers to connect one if allowed. An empty record
+does not say whether an agent is connected. The phone highlights Aplicaciones inside applications, never for a page of the face.
 
 A page has one sheet under the bar,
 with its margins, and what moves is that sheet; with `sheet: false` it has columns of its own, up to the edges of the window, and the window moves.

@@ -37,3 +37,46 @@ for (const { name, launch, context } of browsers()) test(name + " · a program g
       await plane.getByRole("button", { name: /^Parar/ }).waitFor();
     });
   });
+
+for (const { name, launch, context } of browsers()) test(name + " · a role changes in place, waits for the server and keeps personal exceptions",
+  { skip: launch ? false : "the engine is not installed" }, async t => {
+    const company = await start();
+    t.after(company.close);
+    await firstWeek(company);
+    const browser = await launch();
+    t.after(() => browser.close());
+    await openOn(t, { browser, context, origin: company.address, path: "/equipo/?ver=puestos&abre=member", ready: ".adm-grants" }, async ({ page, api }) => {
+      const current = async () => (await api("/api/admin/permisos")).body, before = await current();
+      const row = page.locator('[data-grant="campaigns"]'), first = row.getByRole("switch").first();
+      await row.getByRole("button", { name: "Cambiar Campañas" }).click();
+      await row.getByText(/Si quitas.*se quitan también las demás/).waitFor();
+      let release, arrived;
+      const held = new Promise(resolve => { release = resolve; }), sent = new Promise(resolve => { arrived = resolve; }), writes = [];
+      await page.route("**/api/admin/permisos", async route => {
+        if (route.request().method() !== "PUT") return route.fallback();
+        writes.push(route.request().postDataJSON());
+        arrived();
+        await held;
+        await route.continue();
+      });
+      await first.dblclick();
+      await sent;
+      assert.equal(await first.getAttribute("aria-checked"), "true");
+      assert.equal(await page.locator(".ok-done").count(), 0);
+      release();
+      await row.getByText("No la abren").waitFor();
+      assert.equal(writes.length, 1);
+      assert.deepEqual(writes[0].changes, ["leer", "editar"].map(action => ({ kind: "rol", role: "member", app: "campaigns", action, clients: null })));
+      const after = await current();
+      assert.deepEqual(after.exceptions, before.exceptions);
+      assert.deepEqual(after.templates.admin, before.templates.admin);
+      await page.getByRole("button", { name: "Deshacer" }).click();
+      await row.locator('[role="switch"][aria-checked=true]').nth(1).waitFor();
+      assert.deepEqual((await current()).templates.member, before.templates.member);
+      await row.getByRole("button", { name: "De algunos" }).click();
+      await page.locator("dialog[open]").getByRole("checkbox").first().waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator("dialog[open]").waitFor({ state: "hidden" });
+      assert.equal(writes.length, 2);
+    });
+  });
