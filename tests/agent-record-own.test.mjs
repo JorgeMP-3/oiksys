@@ -108,7 +108,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
       assert.deepEqual(await textsOf(rows.locator(".ok-rec-what b")), Array(5).fill("Enviar un mensaje"));
       assert.deepEqual(await textsOf(rows.locator(".ok-rec-of > span:last-child")), Array(5).fill("Canales Solo lo ves tú"));
       assert.deepEqual(await textsOf(rows.locator(".ok-rec-yes b")), ["Falta tu sí", "Dijiste que sí", "Dijiste que no", "Dijiste que sí", "Dijiste que sí"]);
-      assert.deepEqual(await textsOf(rows.locator(".ok-rec-end > b")), ["Aún no ha salido", "No se sabe si salió", "Sin enviar", "Sin enviar", "Enviado"]);
+      assert.deepEqual(await textsOf(rows.locator(".ok-rec-end > b")), ["Aún no ha salido", "No se sabe si salió", "No enviado", "No enviado", "Enviado"]);
       const read = part.locator(".ok-rec-read"), said = read.getByRole("status");
       assert.match(flat(await read.locator("header").innerText()), /Cada logo es un cliente, y quien administra también lo ve\. Cada icono es algo solo tuyo, y quien administra no lo ve\.$/);
       await read.getByRole("button", { name: /^Panadería Sol, / }).click();

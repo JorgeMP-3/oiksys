@@ -165,7 +165,7 @@ the hour of an agent is the one of what is of a client, and an agent that only d
 - **Of a change, who said yes goes apart from whether it was done.** A list has a mark for each thing: full, done; empty, not done; «?», nobody knows. Nobody answering is said
   as an answer. There are three filters and a search, in the lines that came.
 - **What is only of its person goes with the rest,** by its day: the drawing of its program where the others have the logo of a client. A reply or a message says
-  «Solo lo ves tú», and is called as in Inicio: «Enviar un mensaje», «Enviado», «Sin enviar», «No se sabe si salió». One of which nobody knows leads too, and it says where to look.
+  «Solo lo ves tú», and is called as in Inicio: «Enviar un mensaje», «Enviado», «No enviado», «No se sabe si salió». One of which nobody knows leads too, and it says where to look.
 - **Where a list has more than 100, the days before its last line are left out of all three,** so that no day looks empty when it is not. The page says so.
 - **An agent is called by its person,** «El agente de Bea». Its own name is there only when that person has more than one, under it, and between quotes that it cannot
   close, because a program can give itself a whole sentence as its name.
