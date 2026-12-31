@@ -184,7 +184,8 @@
 .ok-known-search .ok-cl-find { margin: 0; min-width: 0; }
 .ok-known-search .ok-cl-find:only-child { grid-column: 1 / -1; }
 .ok-cl-find input:placeholder-shown { text-overflow: ellipsis; }
-.ok-work .ok-cl .ok-known-search .ok-btn { padding-inline: 0.9375rem; color: var(--ok-accent); border-color: currentColor; font-size: 1rem; font-weight: 620; white-space: normal; }
+.ok-work .ok-cl :is(.ok-known-search, .ok-office-top[data-few]) > .ok-btn:not(.is-primary) { color: light-dark(var(--ok-accent), var(--ok-fg)); border-color: light-dark(currentColor, var(--ok-line-strong)); }
+.ok-work .ok-cl .ok-known-search .ok-btn { padding-inline: 0.9375rem; font-size: 1rem; font-weight: 620; white-space: normal; }
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
   .ok-work .ok-cl .ok-known-search .ok-btn { font-size: 1.125rem; padding-inline: 1.25rem; }
 }

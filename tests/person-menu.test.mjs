@@ -76,11 +76,11 @@ test("Plane, the mail and the passwords are in Menú completo for everybody of t
   }
 });
 
-test("each page lights its own name in the bar once: beside the others, or the menu itself on the page that is called as it is", () => {
+test("the bar lights its pages, and Ayuda stays in the face menu", () => {
   const bar = (current, title) => writeFrame(`<body data-ok-current="${current}"><h1 class="ok-band-title">${title}</h1><nav><!--ok:pages--></nav></body>`, { person: { name: "Ana", role: "Admin" }, menu: [], foot: [{ id: "all", href: "/next/todo/" }],
     data: { catalogue: [{ id: "pages", items: [{ id: "home", label: "Inicio", href: "/next/", icon: "home" }] }, { id: "applications", items: [{ id: "crm", label: "CRM", href: "/crm/", icon: "crm" }] }] } });
   const lit = (html) => Array.from(html.matchAll(/<(a|summary)[^>]* aria-current="page"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)/g), ([, tag, name]) => [tag, name]);
-  assert.deepEqual([lit(bar("home", "Inicio")), lit(bar("help", "Ayuda")), lit(bar("all", "Aplicaciones"))], [[["a", "Inicio"]], [["a", "Ayuda"]], [["a", "Aplicaciones"]]]);
+  assert.deepEqual([lit(bar("home", "Inicio")), lit(bar("help", "Ayuda")), lit(bar("all", "Aplicaciones"))], [[["a", "Inicio"]], [], [["a", "Aplicaciones"]]]);
 });
 
 test("Menú completo says which module does not answer and why the tools are not there, and the pages that hang from Ayuda leave it marked", () => {

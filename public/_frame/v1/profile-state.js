@@ -42,7 +42,8 @@ export function createProfile({ read, send, session, address, about, data = {} }
     await known;
     if (state.can.kind === "down") set({ can: waiting });
     const [clients, permissions, tools] = await Promise.all([quiet("/api/bff/v1/my-clients"),
-      quiet("/api/bff/v1/profile-permissions").then(answer => answer.status === 404 ? quiet("/api/bff/v1/my-permissions") : answer), quiet("/api/bff/v1/my-tools")]);
+      quiet("/api/bff/v1/profile-permissions").then(answer => answer.status === 404 ? quiet("/api/bff/v1/my-permissions") : answer),
+      state.session?.capabilities?.herramientas === false ? null : quiet("/api/bff/v1/my-tools")]);
     set({ clients: clients.status === 200 && Array.isArray(clients.body?.clients) ? { kind: "ready", items: clients.body.clients } : { kind: "down" },
       // Without Plane the answer still names the applications of the product: the ones this person cannot use are not said.
       can: permissionsView({ permissions, tools, clients, alone: about.local, agents: state.session?.capabilities?.agents === true || !about.local }) });

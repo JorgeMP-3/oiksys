@@ -142,6 +142,14 @@ test("in a company without Plane the person sees what they can do in its applica
   assert.deepEqual([can.kind, can.rows.map((row) => [row.id, row.cells.map((cell) => cell.scope)])], ["ready", [["visits", ["all", "none"]]]]);
 });
 
+test("the session already says the tools route is off, including on retry", async () => {
+  const { profile, reads } = page({ capabilities: { herramientas: false }, answers: { "/api/bff/v1/profile-permissions": APPS() } });
+  await profile.start();
+  await profile.readCan();
+  assert.equal(reads.includes("/api/bff/v1/my-tools"), false);
+  assert.equal(profile.state().can.tools, null);
+});
+
 test("tools that could not be read are said, and are there once they are read", async () => {
   const { profile, all } = page({ answers: { "/api/bff/v1/profile-permissions": APPS(), "/api/bff/v1/my-tools": 503 } });
   await profile.start();

@@ -120,3 +120,30 @@
   .ok-work .ok-office .ok-office-reply textarea { height: auto; }
   .ok-office kbd { display: none; }
 }
+
+/* One to six answers can be read together. A search already in progress keeps its field. */
+.ok-work .ok-office-top .ok-btn:not(.is-primary, :hover) { background: transparent; }
+.ok-work .ok-office .ok-cl-scroll[data-few] .ok-knowns > .ok-known { border-bottom: 0; align-self: start; }
+.ok-office .ok-cl-scroll { display: flex; flex-direction: column; }
+.ok-office .ok-cl-scroll > * { flex-shrink: 0; }
+.ok-office .ok-cl-scroll > .ok-known-read { margin-top: auto; padding-top: 1rem; }
+@media (min-width: 51.25rem) {
+  .ok-office-top[data-few] .ok-cl-h { flex: 1 1 auto; }
+  .ok-work .ok-office [data-few] .ok-known h4 { font-size: 1.5rem; letter-spacing: -0.024em; }
+  .ok-work .ok-office [data-few] .ok-known { gap: 0; }
+  .ok-office [data-few] .ok-known-text { margin-top: 0.5rem; font-size: 1.1875rem; line-height: 1.45; }
+  .ok-office [data-few] .ok-knowns:not(:has(> :nth-child(2))) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-office .ok-office-top[data-few] { padding-top: 2.125rem; }
+  .ok-work .ok-office-top[data-few] .ok-cl-h { font-size: 3.75rem; }
+  .ok-office [data-few] .ok-knowns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6rem; padding-top: 1.625rem; }
+  .ok-office [data-few] .ok-knowns:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ok-work .ok-office [data-few] .ok-known h4 { font-size: 2.75rem; font-weight: 820; font-stretch: 110%; letter-spacing: -0.034em; }
+  .ok-office [data-few] .ok-known-text { margin-top: 1.125rem; max-width: 38em; font-size: 1.8125rem; line-height: 1.44; }
+  .ok-office [data-few] .ok-known-by { padding-top: 1.625rem; font-size: 1.25rem; }
+  .ok-work .ok-office [data-few] .ok-known-by .ok-face { --s: 2.5rem; }
+}
+@media (max-width: 51.249rem) {
+  .ok-office-top[data-few] > .ok-btn { flex: 1 0 auto; }
+}
