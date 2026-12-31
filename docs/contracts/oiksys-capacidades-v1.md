@@ -101,5 +101,6 @@ Both routes are off by default (`OIKSYS_BFF_CAPACIDADES=0`, 404) and have no par
 ```
 
 Only reads with `visibilidad: equipo`. Permissions are intersected; a capability without any client left is not listed,
-and an own read is listed for everyone in the team. If permissions, clients or catalogue cannot be read together, 503
+and an own read is listed for everyone in the team. One permission that cannot be read is a no, as in
+[`oiksys.permisos.v1`](oiksys-permisos-v1.md). If the person's list `clientes`, the registry or the catalogue cannot be read, 503
 and no partial list. It is information: each API checks again.

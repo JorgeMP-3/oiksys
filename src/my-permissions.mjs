@@ -5,7 +5,7 @@ export const MY_PERMISSIONS_SCHEMA = 'oiksys.bff-my-permissions.v1';
 
 // «My permissions» (bff.my-permissions@1): the caller's effective grants per app and action of
 // oiksys.permisos.v1, with their active OikSys client scope. One snapshot; it fails closed (throws) if the person,
-// the role template, an exception or the client registry cannot be read. It never returns who the person is, their
+// their list of clients or the registry cannot be read. Any other grant that cannot be read is a no, as it is everywhere. It never returns who the person is, their
 // role, nor where each grant comes from: only what a tool needs to show or hide things.
 export async function myPermissions(permissions, userId) {
   return permissions.snapshot(async tx => {

@@ -157,6 +157,12 @@ test("permissions: an exception that cannot be read denies instead of falling ba
   assert.deepEqual((await put(owner, 2, [{ kind: "persona", user_id: PAID, app: "anuncios", action: "leer", clients: null }])).body, { version: 3 });
   assert.equal((await db.query("SELECT count(*)::int AS n FROM permisos_persona"))[0].n, 0, "null deletes it even when it cannot be read");
   assert.deepEqual(await store.check(PAID, "anuncios", "leer", C1), { permitido: true, fuente: "rol" });
+  // The one of a role is named too, and is taken away in the same way.
+  await db.run("UPDATE permisos_rol SET clients='[\"no-es-un-id\"]' WHERE role='paid' AND app='anuncios'");
+  assert.deepEqual((await store.read(owner)).body.invalid, [{ role: "paid", app: "anuncios", action: "leer" }]);
+  assert.equal((await store.check(PAID, "anuncios", "leer", C1)).permitido, false);
+  assert.deepEqual((await put(owner, 3, [{ kind: "rol", role: "paid", app: "anuncios", action: "leer", clients: null }])).body, { version: 4 });
+  assert.deepEqual([(await store.read(owner)).body.invalid, (await db.query("SELECT count(*)::int AS n FROM permisos_rol WHERE app='anuncios'"))[0].n], [[], 0]);
 });
 
 test("permissions: a «No» for one person in the MCP is saved and removes what the role gives", async t => {
