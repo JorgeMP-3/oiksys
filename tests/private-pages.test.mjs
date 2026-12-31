@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { DRAFT_CHECK } from "../devkit/modules/box.mjs";
 import { agencyWithAgents } from "../test-support/agency-agents.mjs";
 import { companyWithApplications } from "../test-support/company-with-applications.mjs";
 
@@ -51,7 +52,9 @@ test("only the connected author can build and see a read-only private draft", as
   const frame = await fetch(f.address + new URL(first.url).pathname + revision + "/index.html",
     { headers: { cookie, "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" } });
   assert.equal(frame.status, 200);
-  const css = /<style>([\s\S]*?)<\/style>/.exec(await frame.text())[1];
+  const html = await frame.text();
+  assert.ok(html.includes(`<script src="${DRAFT_CHECK}"></script>`));
+  const css = /<style>([\s\S]*?)<\/style>/.exec(html)[1];
   const font = await readFile(new URL("../public/_frame/v1/fonts/archivo-latin-standard-5.3.0.woff2", import.meta.url), "base64");
   assert.ok(css.includes('font-family:"OK Archivo"') && css.includes("data:font/woff2;base64," + font));
   const policy = frame.headers.get("content-security-policy");
