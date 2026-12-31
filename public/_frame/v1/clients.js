@@ -7,6 +7,7 @@ import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
 import { createProposed } from "./proposed-texts.js";
+import { createFirst } from "./client-first.js";
 import { createCard } from "./client-card.js";
 import { createPeople } from "./people.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
@@ -82,6 +83,7 @@ proposed.decisions.subscribe(() => { const last = proposed.decisions.last(); if 
 const asking = createAsking({ read, send, drafts, done: (...did) => { clients.tell(...did); clients.ended("requests"); }, told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
 
 let drawn = () => {};
+const first = createFirst({ read, send, manages, draw: () => drawn() });
 // What is decided here waits six seconds, one thing at a time: the answers that come from a note of the client, and the ones about a
 // piece in large (`action`), which can still be taken back once it is closed.
 const notes = createNoteAnswers({ read, tell: () => drawn() }), answer = sendAnswer(send), settled = new Set();
@@ -152,7 +154,7 @@ returned((sure) => { if (has("context")) proposed.again(clients.client()?.id); r
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
-drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, notes, decisions, pending, drafts, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
+drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, first, notes, decisions, pending, drafts, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
   recipients: async () => (await readAdministrators()).filter((name) => name !== data.person?.name),
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),

@@ -242,13 +242,50 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await page.getByText(/^(Cambiar logo|Añadir a alguien|Cambiar nombre|Archivar)/).count(), 0);
   });
 
+  open("the new client keeps the first drafts and goes to the ordinary page after the first save", "dueno", async ({ page, api, named, origin, writes, calm }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "Café de la Plazuela" })).body;
+    const at = "/api/bff/v1/clients/" + id;
+    await page.goto(origin + "/next/clientes/?cliente=" + id + "#sin-agente");
+    const start = page.locator(".ok-first"), call = start.locator(".ok-first-call"), write = start.locator(".ok-first-write"), quick = start.locator(".ok-first-quick");
+    await write.waitFor();
+    assert.equal(await start.getByText("Copiar el encargo").count(), 0);
+    const list = (await api(at + "/sharing")).body.people;
+    const person = list.find(row => row.editable), button = start.locator("button.ok-first-person").getByText(person.display_name.split(" ")[0], { exact: true });
+    const still = list.filter(row => row.all);
+    assert.equal(await start.locator("div.ok-first-person").getByText("Ve todos los clientes").count(), still.length);
+    await button.dblclick();
+    await named("Deshacer", page.locator(".ok-done")).waitFor();
+    assert.equal((await api(at + "/sharing")).body.people.find(row => row.id === person.id).sees, !person.sees);
+    await calm();
+    await named("Deshacer", page.locator(".ok-done")).click();
+    await page.locator(".ok-first-person[title='" + person.display_name + "'][aria-pressed='" + person.sees + "']").waitFor();
+    assert.equal(writes.filter(path => path === at + "/sharing").length, 2);
+    await call.getByLabel("Su nombre").fill("María Olmo");
+    await call.getByLabel("Su teléfono").fill("655 111 222");
+    await named("Cuándo llamar", start).click();
+    await quick.locator("textarea").fill("Antes de las diez.");
+    await page.reload();
+    assert.equal(await write.locator("textarea").inputValue(), "Antes de las diez.");
+    assert.equal(await call.getByLabel("Su nombre").inputValue(), "María Olmo");
+    await named("Guardar", write).dblclick();
+    const saved = page.locator(".ok-known");
+    await saved.getByText("Antes de las diez.").waitFor();
+    assert.equal(await saved.locator("h4").innerText(), "Cuándo llamar");
+    assert.equal((await api(at + "/context")).body.texts[0].confirmed, null);
+    await saved.getByRole("button", { name: /Confirmar/ }).waitFor();
+    assert.equal(await start.count(), 0);
+    await named("Más de este cliente").click();
+    await page.getByRole(wide ? "menuitem" : "button", { name: "Añadir a alguien", exact: true }).click();
+    assert.equal(await page.locator(".ok-ask").getByLabel("Nombre", { exact: true }).inputValue(), "María Olmo");
+  });
+
   open("whoever may see only who the client is reads it once, and who gives the rest; a client with nothing yet says another thing", "dueno", async ({ page, go, api, as }) => {
     const { users } = (await api("/api/admin/people")).body, reader = users.find((one) => one.display_name === "Nora Vidal").id, { version } = (await api("/api/admin/permisos")).body, only = page.locator(".ok-cl-do").getByText("solo puedes ver quién es");
     const none = [["context", "leer"], ["context", "editar"], ["campaigns", "leer"], ["campaigns", "editar"], ["appointments", "leer"], ["appointments", "editar"], ["plane-tasks", "leer"]].map(([app, action]) => ({ kind: "persona", user_id: reader, app, action, clients: [] }));
     assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: none })).status, 200);
     const { id: empty } = (await api("/api/admin/client-registry", "POST", { name: "Taller Sin Nada" })).body;
     await page.goto(`${company.address}/next/clientes/?cliente=${empty}`);
-    await page.getByText("Todavía no hay piezas de este cliente.").waitFor();
+    await page.getByText("Todavía no sabemos nada de ellos").waitFor();
     assert.equal(await only.count(), 0);
     await as("nora");
     await go();
