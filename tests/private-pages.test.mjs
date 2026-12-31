@@ -84,11 +84,28 @@ test("only the connected author can build and see a read-only private draft", as
   build = () => { started.resolve(); return promise; };
   const waiting = ask(agent, "write", { id, base: failed.revision, files: source.files });
   await started.promise;
+  assert.equal((await ask(agent, "write", source)).status, 400, "one job for this author");
+  assert.equal(f.ok(await ask(agent, "list")).drafts[0].state, "building");
   await f.consent(agent, line, "DELETE");
   resolve({ state: "ready", script: "stale", style: "empty" });
   assert.equal((await waiting).status, 404);
   assert.equal(f.ok(await f.api.nora(path)).version, second.displayed);
   await f.consent(agent, line);
+  const cut = await read(id);
+  assert.equal(cut.state, "busy");
+  assert.deepEqual(cut.files, source.files);
+  assert.equal(cut.displayed, second.displayed);
+  build = async files => { assert.deepEqual(files, source.files); return { state: "ready", script: "fixed", style: "p{}" }; };
+  const recovered = await write({ id, base: cut.revision });
+  assert.equal(recovered.state, "ready");
+  assert.equal(recovered.url, first.url);
+  // A stopped portal can leave a reserved copy with no running job.
+  await f.db.run("UPDATE oiksys_private_pages SET state='building' WHERE id=$1", [id]);
+  assert.equal((await read(id)).state, "busy");
+  assert.equal(f.ok(await ask(agent, "list")).drafts[0].state, "busy");
+  await f.db.run("INSERT INTO oiksys_private_builds (person_id, at) SELECT $1, $2 FROM generate_series(1,10)", [agent.person_id, Date.now()]);
+  assert.equal((await ask(agent, "write", { id, base: recovered.revision })).status, 400, "hourly budget");
+  assert.equal((await read(id)).revision, recovered.revision);
   await pruneDrafts(f.db, Date.now() + 8 * 86400000);
   assert.deepEqual(f.ok(await ask(agent, "list")).drafts, []);
   build = async () => ({ state: "busy" });
