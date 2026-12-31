@@ -159,7 +159,7 @@ export const givable = (roles, me, admins) => roles.filter((role) => role.id !==
 // ── People ──
 const OPEN = new Set(["preparada", "enviando", "desconocida", "no_aplicada", "rechazada", "verificar_bff", "reactivada"]);
 const BLOCKS = new Set(["preparada", "enviando", "desconocida", "no_aplicada", "rechazada"]);
-const WAITING = new Set(["pending", "sent", "resend_pending", "cancel_pending"]);
+const WAITING = new Set(["prepared", "pending", "sent", "resend_pending", "cancel_pending"]);
 export const accountOf = (rows, id) => {
   const own = list(rows).filter((row) => row?.id === id && ["active", "disabled"].includes(row.status));
   return own.length ? { status: own[0].status, seen: own.some((row) => row.last_seen), links: own.filter((row) => typeof row.issuer === "string" && typeof row.subject === "string").map(({ issuer, subject, generation }) => ({ issuer, subject, generation: isUuid(generation) ? generation : null })) } : null;
@@ -225,7 +225,7 @@ export function mayDo(person, me, { admins, invites, accounts, factor, membershi
   // The role and the permissions of somebody without access can be changed too: before letting them in again.
   return { role: free && team, permit: free && team,
     off: other && accounts && comes, on: free && accounts && person.status === "out" && Boolean(person.link || local) && (local || departures), change: free,
-    resend: free && invites && person.invite?.state === "sent" && person.status === "invited", retry: free && invites && person.invite?.retryable === true, cancel: free && invites && waits,
+    send: free && invites && person.invite?.state === "prepared", resend: free && invites && person.invite?.state === "sent" && person.status === "invited", retry: free && invites && person.invite?.retryable === true, cancel: free && invites && waits,
     // Whoever administers is always asked for it: there is nothing to require or to stop requiring.
     factor: free && factor && team && (linked || waits) && person.status !== "out" && !administers(person, admins), type: free && membership && (!person.owner || person.type !== "team"),
     link: free && accounts && !local && team && person.status === "plane", unlink: other && accounts && !local && Boolean(person.link?.generation) && comes,

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Rehearse file generation and the standalone build without a Docker daemon or an SMTP relay."""
+import base64
 from copy import deepcopy
 from contextlib import nullcontext, redirect_stderr, redirect_stdout
+import fcntl
 from io import BytesIO, StringIO
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -370,6 +372,107 @@ class Installation(unittest.TestCase):
         (self.state / "release/deploy/server/company.mjs").unlink()
         with self.assertRaisesRegex(self.ops["OperatorError"], "antes oiksys update"):
             self.ops["change_company"](args)
+
+    def filled(self, *answers):
+        """An open installation whose portal gives these answers, one after the other, and what it is asked."""
+        self.installation(existing=self.state.exists())
+        program = self.state / "release/deploy/server/fill.mjs"
+        program.parent.mkdir(parents=True, exist_ok=True)
+        program.touch()
+        for name, text in {"clientes.csv": "Cliente\nÓptica Sol\n", "personas.csv": "Nombre;Correo;Puesto\n"}.items():
+            (self.state.parent / name).write_text(text)
+        calls, left = [], list(answers)
+
+        def compose(*command, **options):
+            calls.append((command, json.loads(options["input"])))
+            answer = left.pop(0)
+            if isinstance(answer, int):
+                raise subprocess.CalledProcessError(answer, command)
+            return SimpleNamespace(stdout=json.dumps(answer).encode())
+        self.setup.__globals__["compose"] = compose
+        return calls
+
+    def order(self, written, **args):
+        """What `oiksys fill` says, and how it ends, when somebody writes that."""
+        def read(question):
+            print(question)
+            # Nobody else waits for whoever is reading.
+            with (self.state.parent / "lock").open("a") as other:
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if callable(written):
+                return written()
+            if written is None:
+                raise EOFError
+            return written
+        given = SimpleNamespace(**{"clients": self.state.parent / "clientes.csv", "people": None, **args})
+        with (self.state.parent / "lock").open("a") as lock, redirect_stdout(StringIO()) as said, \
+                patch.dict(self.setup.__globals__, {"input": read}), self.assertRaises(SystemExit) as end:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.ops["fill"](given, lock)
+        return said.getvalue(), end.exception.code
+
+    def test_a_list_is_kept_only_after_the_yes_and_it_is_the_one_that_was_read(self):
+        asks = {"text": "Se crea 1 cliente", "code": 0, "question": "¿Se crea? ", "answers": ["sí", "si"], "yes": "mark"}
+        for written in ("sí", " SI ", "si\u0301"):
+            with self.subTest(written=ascii(written)):
+                calls = self.filled(asks, {"text": "Creado 1 cliente.", "code": 0})
+
+                def change_and_say():
+                    # The file changes while somebody reads: what is kept is what they read.
+                    (self.state.parent / "clientes.csv").write_text("Cliente\nOtro\n")
+                    return written
+                said, code = self.order(change_and_say)
+                self.assertEqual(code, 0)
+                self.assertRegex(said, "(?s)Se crea 1 cliente.*¿Se crea\\?.*Creado 1 cliente")
+                (command, first), (_, second) = calls
+                self.assertEqual(command, ("exec", "-T", "portal", "node", "deploy/server/fill.mjs"))
+                self.assertEqual({**first, "yes": "mark"}, second)
+                self.assertEqual(base64.b64decode(first["files"]["clients"]["data"]).decode(), "Cliente\nÓptica Sol\n")
+                self.assertEqual((first["files"]["clients"]["name"], first["owner"]), ("clientes.csv", "owner@workshop.test"))
+        for written in ("", "no", "s", "yes", None):
+            with self.subTest(written=written):
+                calls = self.filled(asks)
+                self.assertEqual(self.order(written)[1], "No se ha hecho nada.")
+                self.assertEqual(len(calls), 1)
+
+    def test_a_list_with_something_wrong_or_nothing_new_asks_nothing(self):
+        for code in (0, 1):
+            calls = self.filled({"text": "Dicho", "code": code})
+            self.assertEqual(self.order("sí"), ("Dicho\n", code))
+            self.assertEqual(len(calls), 1)
+        self.assertRegex(self.order("sí", clients=None)[1], "--clients")
+        (self.state.parent / "larga.csv").write_bytes(b"a" * 1_000_001)
+        self.assertRegex(self.order("sí", clients=self.state.parent / "larga.csv")[1], "larga.csv es demasiado larga")
+
+    def test_a_list_that_cannot_be_read_or_whose_answer_is_lost_says_which(self):
+        asks = {"text": "", "code": 0, "question": "", "answers": ["sí"], "yes": "mark"}
+        for answers, said in (((1,), "no se ha cambiado nada"), ((asks, 137), "Repite la orden: lo que ya esté hecho no se hace otra vez")):
+            self.filled(*answers)
+            with self.assertRaisesRegex(self.ops["OperatorError"], said):
+                self.order("sí")
+
+        busy = (self.state.parent / "lock").open("a")
+        self.addCleanup(busy.close)
+
+        def other_operation(name):
+            def begin():
+                if name:
+                    (self.state / name).touch()
+                else:
+                    fcntl.flock(busy, fcntl.LOCK_EX)
+                return "sí"
+            return begin
+        for name in ("maintenance", "recovery", None):
+            calls = self.filled(asks)
+            with self.subTest(name=name):
+                self.assertRegex(self.order(other_operation(name))[1], "ha empezado otra operación")
+                self.assertEqual(len(calls), 1)
+            if name:
+                (self.state / name).unlink()
+        busy.close()
+        (self.state / "release/deploy/server/fill.mjs").unlink()
+        with self.assertRaisesRegex(self.ops["OperatorError"], "antes oiksys update"):
+            self.order("sí")
 
     def test_a_name_is_kept_as_the_portal_keeps_it(self):
         for name, kept in {"L'Olivera": "L’Olivera", "Panaderi\u0301a": "Panadería", "Uno (Dos)": "Uno (Dos)"}.items():

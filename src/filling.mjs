@@ -1,0 +1,182 @@
+// The clients and the people of a company, from the two lists that whoever installs writes (docs/contracts/oiksys-lists-v1.md). It first says what
+// would happen, line by line. The yes is for exactly that: it comes back with the mark of what was shown, and if anything of it is no longer so,
+// nothing is kept. What is already there is never touched. Nobody is written to: that is asked for apart, also here.
+import { createHash, randomUUID } from "node:crypto";
+import { legible, holdsAddress } from "./characters.mjs";
+import { ClientCards } from "./client-card.mjs";
+import { ClientRegistry, allowedClients } from "./clients.mjs";
+import { ContextStore } from "./context.mjs";
+import { SERVICES } from "./installation.mjs";
+import { EMAIL, Invitations } from "./invitations.mjs";
+import { readList } from "./list-file.mjs";
+import { sameLook } from "./same-look.mjs";
+import { BETWEEN, COLUMNS, EVERYONE, ROLE_WORDS } from "./filling.es.mjs";
+import { MOST, goodEmail, goodPhone } from "../public/_frame/v1/client-card-model.js";
+
+/** Who the record says that did it: whoever has the server, from a list. */
+export const LISTED = "bff:list";
+const NEEDED = { clients: ["name"], people: ["name", "email", "role"] }, NAME = { clients: 200, people: 150 };
+const yes = async () => true;
+/** Two names that somebody would take for the same one: also with another hyphen, dot or comma. */
+const look = (name) => { const seen = sameLook(name); return seen.replace(/[^\p{L}\p{N}]/gu, "") || seen; };
+const goodName = (name, most) => name.length <= most && legible(name) && !holdsAddress(name);
+const digits = (phone) => (phone ?? "").replace(/[^0-9+]/g, "");
+const sameContact = (a, b) => a.name === b.name && digits(a.phone) === digits(b.phone) && (a.email ?? "").toLowerCase() === (b.email ?? "").toLowerCase();
+const markOf = (what) => createHash("sha256").update(JSON.stringify(what)).digest("hex");
+
+export class Filling {
+  /** `firstAdmin`: the address of the first owner, which only the installer knows until they come in. */
+  constructor({ db, roles, permissions, gateway, issuer, outbox = false, firstAdmin = null, now = Date.now }) {
+    Object.assign(this, { db, roles, permissions, gateway, issuer, outbox, firstAdmin, now });
+  }
+  invitations(db) { return new Invitations({ db, gateway: this.gateway, roles: this.roles, issuer: this.issuer, now: this.now }); }
+
+  clients(rows, registry, contacts, wrong) {
+    const plan = [], seen = new Map();
+    for (const { line, values: { name, contact, phone, email } } of rows) {
+      const before = wrong.length, bad = (code, word, more) => wrong.push({ list: "clients", line, code, word, ...more });
+      if (!name) bad("name_missing");
+      else if (!goodName(name, NAME.clients)) bad("name", name);
+      else {
+        const first = seen.get(look(name)), near = registry.filter((one) => look(one.name) === look(name)), taken = near.length > 0 && !near.some((one) => one.name === name);
+        if (first) bad(first.name === name ? "twice" : "twice_looks", name, { of: first.line, other: first.name });
+        else if (taken) bad("looks", name, { other: near[0].name });
+        if (!first) seen.set(look(name), { line, name, taken });
+      }
+      if ((phone || email) && !contact) bad("contact_missing");
+      if (contact && (contact.length > MOST.name || !legible(contact))) bad("name", contact);
+      if (phone && !goodPhone(phone)) bad(/^\d[.,]\d+E\+?\d+$/i.test(phone) ? "phone_number" : "phone", phone);
+      if (email && !goodEmail(email)) bad("email", email);
+      if (wrong.length > before) continue;
+      const same = registry.filter((one) => one.name === name), given = contact ? { name: contact, phone: phone || null, email: email || null } : null;
+      plan.push({ line, name, contact: given, there: same.length ? { ids: same.map((one) => one.id), archived: same.every((one) => one.state !== "active"),
+        differs: Boolean(given) && !contacts.some((one) => same.some(({ id }) => id === one.client_id) && sameContact(one, given)) } : null });
+    }
+    // Also the ones of a line that has something else wrong: whoever corrects it is not told that nobody has that client.
+    return { plan, listed: [...seen.values()].filter((one) => !one.taken) };
+  }
+
+  /** Which clients the words of a person are: `"*"`, or for each one its identifier, or the line of the one that comes in the list. */
+  scope(text, registry, listed, bad) {
+    const words = [...new Set(text.split(BETWEEN).map((word) => word.trim()).filter(Boolean))], found = [];
+    if (words.length === 1 && look(words[0]) === EVERYONE) {
+      const called = [...registry, ...listed].find((one) => look(one.name) === EVERYONE);
+      if (!called) return "*";
+      bad("client_everyone", called.name);
+      return [];
+    }
+    for (const word of words) {
+      const same = registry.filter((one) => one.name === word), active = same.filter((one) => one.state === "active"), fresh = listed.find((one) => one.name === word);
+      if (active.length > 1) bad("client_twice", word);
+      else if (active.length) found.push({ id: active[0].id, name: word });
+      else if (same.length) bad("client_archived", word);
+      else if (fresh) found.push({ line: fresh.line, name: word });
+      else bad("client", word, { other: [...registry, ...listed].find((one) => look(one.name) === look(word))?.name });
+    }
+    return found;
+  }
+
+  /** What somebody who is already there has now, in the words of the list. */
+  async person(tx, id, registry) {
+    const [row] = await tx.query("SELECT i.name, u.status FROM oiksys_users u LEFT JOIN identities i ON i.user_id=u.id WHERE u.id=$1", [id]);
+    const guest = await this.roles.membership.resolve(id, null, tx) === true, { role, is_owner: owner } = await this.roles.effective({ id, is_guest: guest }, tx);
+    const { todos, clientes } = allowedClients((await this.permissions.person(id, tx))?.permisos.clientes?.leer, registry.map((one) => ({ ...one, plane_history: [] })));
+    return { id, name: row?.name ?? "", out: row?.status === "disabled", role, owner, scope: todos ? "*" : clientes };
+  }
+
+  async people(tx, rows, registry, listed, wrong) {
+    const allowed = ["member", ...(SERVICES.plane ? [] : ["client"])], admins = await this.roles.adminRoles(tx), templates = await this.permissions.templates(tx, "member");
+    const roles = this.roles.matrix.roles.filter((role) => allowed.includes(role.id) && !admins.includes(role.id)), byRole = templates.member?.clientes?.leer;
+    const roleOf = (word) => roles.find((role) => [role.label, ...ROLE_WORDS[role.id]].some((name) => look(name) === look(word)))?.id;
+    // The last invitation of each address says how that person is. Whoever has signed in may use another one.
+    const invited = new Map((await tx.query(`SELECT DISTINCT ON (lower(email)) lower(email) AS email, user_id, state FROM invitations
+      ORDER BY lower(email), created DESC, id`)).map((row) => [row.email, row])), linked = new Map((await tx.query("SELECT lower(email) AS email, user_id FROM oiksys_identities WHERE email IS NOT NULL")).map((row) => [row.email, row.user_id]));
+    const names = (await tx.query(`SELECT i.name, v.email FROM identities i JOIN oiksys_users u ON u.id=i.user_id AND u.status='active'
+      LEFT JOIN invitations v ON v.user_id=i.user_id ORDER BY i.user_id`)), plan = [], seen = new Map();
+    for (const { line, values: { name, email: written, role: word, clients } } of rows) {
+      const before = wrong.length, bad = (code, given, more) => wrong.push({ list: "people", line, code, word: given, ...more }), email = written.toLowerCase();
+      if (!name) bad("name_missing"); else if (!goodName(name, NAME.people)) bad("name", name);
+      if (!email) bad("email_missing");
+      else if (email.length > 254 || !EMAIL.test(email)) bad("email", written);
+      else if (seen.has(email)) bad("twice", email, { of: seen.get(email).line });
+      const role = roleOf(word);
+      if (!word) bad("role_missing"); else if (!role) bad("role", word);
+      const scope = this.scope(clients, registry, listed, bad);
+      if (role === "client" && clients) bad("guest_clients");
+      if (email && !seen.has(email)) seen.set(email, { line, name });
+      if (wrong.length > before) continue;
+      const last = invited.get(email), again = last?.state === "cancelled", id = linked.get(email) ?? (email === this.firstAdmin?.toLowerCase() ? [...this.roles.owners][0] : again ? null : last?.user_id), now = id ? await this.person(tx, id, registry) : null;
+      const others = now ? [] : [...names, ...[...seen].filter(([, one]) => one.line !== line).map(([mail, one]) => ({ name: one.name, email: mail }))].filter((one) => one.name && look(one.name) === look(name));
+      plan.push({ line, name, email, role, scope, ...(role === "member" && !clients ? { byRole: byRole === "*" ? "*" : registry.filter((one) => byRole?.includes(one.id)).map((one) => one.name) } : {}),
+        ...(again && !now ? { again } : {}), ...(others.length ? { sameName: others.map((one) => one.email ?? "") } : {}),
+        there: now && { ...now, state: linked.has(email) ? "in" : last?.state ?? "in" } });
+    }
+    return plan;
+  }
+
+  /** What the lists would do now. `lists`: the bytes of each one that there is. */
+  async plan(tx, lists) {
+    const wrong = [], read = (list) => {
+      if (!lists[list]) return [];
+      const { rows, wrong: found } = readList(lists[list], COLUMNS[list], NEEDED[list]);
+      wrong.push(...found.map((one) => ({ list, ...one })));
+      return rows;
+    };
+    const registry = await tx.query("SELECT id, name, state FROM oiksys_clients ORDER BY id"), contacts = await tx.query("SELECT client_id, name, phone, email FROM oiksys_client_contacts ORDER BY created_at, id");
+    const { plan: clients, listed } = this.clients(read("clients"), registry, contacts, wrong), people = await this.people(tx, read("people"), registry, listed, wrong);
+    const named = new Map(registry.map((one) => [one.id, one.name]));
+    for (const { there } of people) if (there && there.scope !== "*") there.scope = there.scope.map((id) => ({ id, name: named.get(id) }));
+    return { given: Object.keys(COLUMNS).filter((list) => lists[list]), clients, people, wrong };
+  }
+  async check(lists) {
+    const plan = await this.permissions.snapshot((tx) => this.plan(tx, lists));
+    return { plan, mark: markOf(plan) };
+  }
+
+  /** `mark`: the one of what somebody has read and said yes to. All of it is kept, or nothing. */
+  async load(lists, mark) {
+    return this.db.tx(async (tx) => {
+      // The lock of every change of people, roles and permissions: nothing moves from here until it is all kept.
+      await this.permissions.lock(tx);
+      const plan = await this.plan(tx, lists), at = this.now(), created = new Map();
+      if (plan.wrong.length || markOf(plan) !== mark) return { plan, saved: false };
+      const clients = plan.clients.filter((one) => !one.there), people = plan.people.filter((one) => !one.there);
+      const registry = new ClientRegistry(tx, this.now, this.outbox, this.permissions), cards = new ClientCards(new ContextStore(tx, this.permissions, this.now)), invitations = this.invitations(tx);
+      for (const { line, name, contact } of clients) {
+        const { id } = await registry.create(LISTED, { name }, yes);
+        created.set(line, id);
+        if (contact) await cards.keepContact(tx, LISTED, at, id, randomUUID(), { version: 0, role: null, ...contact });
+      }
+      for (const { name, email, role, scope } of people) {
+        const { user_id } = await invitations.create({ id: LISTED }, { nombre: name, correo: email, role }, yes, { later: true });
+        // As their page does in Administración. With no clients in the list they have what their role gives, and nothing is written.
+        if (scope.length) await this.permissions.write(tx, LISTED, [{ kind: "persona", subject: user_id, app: "clientes", action: "leer",
+          clients: scope === "*" ? scope : scope.map((one) => one.id ?? created.get(one.line)).sort() }], {}, {}, []);
+      }
+      if (clients.length || people.length) await tx.run("INSERT INTO oiksys_list_loads (at, actor, clients, people) VALUES ($1, $2, $3, $4)", [at, LISTED, clients.length, people.length]);
+      return { plan, saved: true };
+    });
+  }
+
+  /** Who is there and has not been written to: all of them, or the one of that address. */
+  async waiting(email = null, handle = this.db) {
+    return handle.query(`SELECT v.id, v.name, v.email FROM invitations v JOIN oiksys_users u ON u.id=v.user_id
+      WHERE v.state='prepared' AND u.status='active' AND ($1::text IS NULL OR lower(v.email)=lower($1)) ORDER BY v.created, lower(v.email)`, [email]);
+  }
+  /**
+   * The first mail of those that somebody has read (`ids`) and who are still waiting for it at this moment: whoever was taken away in between gets nothing, and neither
+   * does whoever came later. What is cut half way goes on in the portal, which sends what is pending.
+   */
+  async invite(ids) {
+    const invitations = this.invitations(this.db);
+    const rows = await this.db.tx(async (tx) => {
+      await this.permissions.lock(tx);
+      const now = (await this.waiting(null, tx)).filter((row) => ids.includes(row.id));
+      for (const { id } of now) await invitations.release(tx, { id: LISTED }, id);
+      return now;
+    });
+    for (const { id } of rows) await invitations.process(id, { due: true });
+    const states = new Map((await this.db.query("SELECT id, state FROM invitations WHERE id = ANY($1)", [rows.map((row) => row.id)])).map((row) => [row.id, row.state]));
+    return rows.map((row) => ({ ...row, state: states.get(row.id) }));
+  }
+}

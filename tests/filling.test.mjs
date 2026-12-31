@@ -1,0 +1,265 @@
+// The clients and the people of a new company, from two lists (docs/contracts/oiksys-lists-v1.md): what is said, what is kept, and who is written to.
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import test, { after } from "node:test";
+import { writeSite } from "../test-support/just-installed.mjs";
+import { testDb } from "../test-support/pg.mjs";
+import { tempDir } from "../test-support/tmp.mjs";
+
+// The roles of a company that has just been installed: only «Equipo» and guests, besides whoever administers.
+const dir = await tempDir({ after }, "filling-");
+await writeSite(dir);
+process.env.OIKSYS_INSTALLATION_DIR = join(dir);
+const { MATRIX } = await import("../src/installation-roles.mjs"), { SettingsStore } = await import("../src/admin-settings.mjs"), { RoleStore } = await import("../src/roles.mjs");
+const { Membership } = await import("../src/membership.mjs"), { MfaSync } = await import("../src/mfa-sync.mjs"), { PermissionsStore } = await import("../src/permissions.mjs");
+const { Filling } = await import("../src/filling.mjs"), { reporter } = await import("../src/filling-report.mjs"), { ClientRegistry } = await import("../src/clients.mjs");
+const { Invitations } = await import("../src/invitations.mjs"), { installOwner } = await import("../src/auth-oidc/first-owner.mjs"), { auditLog } = await import("../src/audit-log.mjs");
+const { seenClients } = await import("../src/my-clients.mjs"), { GatewayError } = await import("../src/auth-oidc/accounts-gateway.mjs");
+
+const OWNER = "00000000-0000-4000-8000-000000000001", ISSUER = "https://login.example/application/o/oiksys-app/", FIRST = "olga@taller.test";
+const owner = { id: OWNER, can_manage_roles: true, is_owner: true }, yes = async () => true;
+const files = { clients: "clientes.csv", people: "personas.csv" };
+const CLIENTS = "Cliente;Contacto;Teléfono;Correo\n", PEOPLE = "Nombre;Correo;Puesto;Clientes\n";
+const lists = (clients, people) => Object.fromEntries(Object.entries({ clients: clients && Buffer.from(CLIENTS + clients), people: people && Buffer.from(PEOPLE + people) }).filter(([, bytes]) => bytes));
+
+/** A company with its owner in it, and the accounts service, that writes down who it is asked to write to. */
+async function company(t, { answers = () => null } = {}) {
+  const db = await testDb(t), asked = [];
+  let subject = 0, clock = 1_798_000_000_000;
+  const now = () => clock++, gateway = { namesInviter: true, async send(order, data) {
+    asked.push([order, data]);
+    const said = answers(order, data);
+    if (said) throw new GatewayError(...said);
+    return order === "invitar" ? { subject: `00000000-0000-4000-9000-${String(++subject).padStart(12, "0")}` } : { ok: true };
+  } };
+  await installOwner(db, ISSUER, "owner-subject", OWNER);
+  await db.run("INSERT INTO identities (user_id, name, is_guest) VALUES ($1, 'Olga Ejemplo', false)", [OWNER]);
+  await db.run("UPDATE local_membership_mode SET mode='1'");
+  const settings = new SettingsStore(db, MATRIX, now), roles = new RoleStore(db, MATRIX, [OWNER], now, settings);
+  roles.membership = new Membership(db, "1", undefined, [OWNER]);
+  const permissions = roles.permissions = new PermissionsStore(db, MATRIX, roles, now);
+  settings.mfa = roles.mfa = new MfaSync({ db, gateway, roles, issuer: ISSUER, now });
+  const filling = new Filling({ db, roles, permissions, gateway, issuer: ISSUER, firstAdmin: FIRST, now }), says = reporter({ roles: MATRIX.roles, files });
+  const invitations = new Invitations({ db, gateway, roles, issuer: ISSUER, now }), registry = new ClientRegistry(db, now, false, permissions);
+  const person = async (email) => (await db.query("SELECT v.*, u.status FROM invitations v JOIN oiksys_users u ON u.id=v.user_id WHERE v.email=$1 ORDER BY v.created DESC", [email]))[0];
+  return { db, asked, filling, says, roles, permissions, invitations, registry, person,
+    told: async (given) => says.plan((await filling.check(given)).plan),
+    fill: async (given) => filling.load(given, (await filling.check(given)).mark),
+    sees: async (email) => { const { user_id: id } = await person(email); return db.tx(async (tx) => (await seenClients(permissions, { id }, false, tx)).map((one) => one.name).sort()); },
+    /** Everything that is kept, to see that nothing has changed. */
+    all: async () => { const out = {}; for (const { name } of await db.query("SELECT tablename AS name FROM pg_tables WHERE schemaname='public' ORDER BY 1")) out[name] = (await db.query(`SELECT t::text AS row FROM ${name} t ORDER BY 1`)).map((one) => one.row); return out; } };
+}
+const TWO = "Óptica Sol;Rosa Vega;600 111 222;rosa@sol.test\nRuiz e Hijos, S.L.;;;\n", ANA = "Ana López;ana@taller.test;Equipo;Óptica Sol\n";
+
+test("it first says everything and keeps nothing; the yes is for that, and the same list again changes nothing", async (t) => {
+  const one = await company(t), given = lists(TWO, ANA + "Bea Gil;BEA@taller.test;Equipo;Óptica Sol | Ruiz e Hijos, S.L.\nCarla Mora;carla@fuera.test;Invitado;\nDani Paz;dani@taller.test;equipo;todos\nEva Rey;eva@taller.test;Equipo;\n");
+  const empty = await one.all(), { plan, mark } = await one.filling.check(given);
+  assert.deepEqual(await one.all(), empty, "saying what would happen writes nothing");
+  assert.equal(one.says.plan(plan), `CLIENTES · clientes.csv
+Se crean 2 clientes:
+  línea 2    Óptica Sol · Rosa Vega, 600 111 222, rosa@sol.test
+  línea 3    Ruiz e Hijos, S.L.
+
+PERSONAS · personas.csv
+Se crean 5 personas, sin escribirles todavía:
+  línea 2    Ana López · ana@taller.test · Equipo · ve a Óptica Sol
+  línea 3    Bea Gil · bea@taller.test · Equipo · ve 2 clientes: Óptica Sol | Ruiz e Hijos, S.L.
+  línea 4    Carla Mora · carla@fuera.test · Invitado · no ve la lista de clientes
+  línea 5    Dani Paz · dani@taller.test · Equipo · ve todos los clientes, y cada cliente nuevo
+  línea 6    Eva Rey · eva@taller.test · Equipo · no ve ningún cliente todavía`);
+  assert.equal((await one.filling.load(given, mark)).saved, true);
+  assert.deepEqual([await one.sees("ana@taller.test"), await one.sees("bea@taller.test"), await one.sees("dani@taller.test"), await one.sees("eva@taller.test")],
+    [["Óptica Sol"], ["Ruiz e Hijos, S.L.", "Óptica Sol"], ["Ruiz e Hijos, S.L.", "Óptica Sol"], []]);
+  assert.deepEqual(await one.permissions.person((await one.person("carla@fuera.test")).user_id), { member_type: "client", role: "client", permisos: {}, sources: {} });
+  assert.deepEqual(await one.db.query("SELECT c.name AS client, o.name, o.role, o.phone, o.email, o.person FROM oiksys_client_contacts o JOIN oiksys_clients c ON c.id=o.client_id"),
+    [{ client: "Óptica Sol", name: "Rosa Vega", role: null, phone: "600 111 222", email: "rosa@sol.test", person: "bff:list" }]);
+  assert.equal((await one.roles.effective({ id: (await one.person("ana@taller.test")).user_id, is_guest: false })).can_manage_roles, false);
+  // Whoever has a client by name does not get the ones that come later. Whoever has them all does.
+  await one.registry.create(OWNER, { name: "Bar Luna" }, yes);
+  assert.deepEqual([(await one.sees("bea@taller.test")).length, (await one.sees("dani@taller.test")).length], [2, 3]);
+
+  // Nobody has been written to, and the portal, that sends by itself what is pending, has nothing to send.
+  await one.invitations.drain();
+  assert.deepEqual(one.asked, []);
+
+  const kept = await one.all(), again = await one.filling.check(given);
+  assert.deepEqual(one.says.counts(again.plan), [0, 0]);
+  assert.match(one.says.plan(again.plan), /Ningún cliente nuevo\.\nYa están 2, y no se tocan:\n  línea 2    Óptica Sol\n/);
+  assert.doesNotMatch(one.says.plan(again.plan), /en la lista,|se cambia/, "nothing is different");
+  await one.filling.load(given, again.mark);
+  assert.deepEqual(await one.all(), kept);
+});
+
+test("each wrong thing says its line and its word, and while there is one nothing is kept", async (t) => {
+  const one = await company(t);
+  await one.registry.create(OWNER, { name: "Bar Luna" }, yes);
+  const old = await one.registry.create(OWNER, { name: "Casa Vieja" }, yes);
+  await one.registry.update(OWNER, old.id, { version: 1, state: "archived" }, yes);
+  const given = lists("Óptica Sol;Rosa;6OO 111;rosa@\nOptica-Sol;;;\nbar luna;;;\n;Rosa;;\nTalleres Mar;;600 111 222;\nTalleres Mar;;;\nAna@casa;;;\nLibrería;Leo;3,46E+10;\n",
+    "Ana López;ana@taller;Equipo;Óptica Sol\n;;;\n;bea@taller.test;Jefa;Óptica Sol, Bar Luna\nBea;bea@taller.test;Administrador;bar luna\nCarla;carla@fuera.test;Invitado;Bar Luna\nDani;;;Casa Vieja\n");
+  const { plan, mark } = await one.filling.check(given), text = one.says.plan(plan);
+  assert.deepEqual(plan.wrong.map(({ list, line, code }) => [list, line, code]), [
+    ["clients", 2, "phone"], ["clients", 2, "email"], ["clients", 3, "twice_looks"], ["clients", 4, "looks"], ["clients", 5, "name_missing"], ["clients", 6, "contact_missing"],
+    ["clients", 7, "twice"], ["clients", 8, "name"], ["clients", 9, "phone_number"],
+    ["people", 2, "email"], ["people", 4, "name_missing"], ["people", 4, "role"], ["people", 4, "client"], ["people", 5, "twice"], ["people", 5, "role"], ["people", 5, "client"],
+    ["people", 6, "guest_clients"], ["people", 7, "email_missing"], ["people", 7, "role_missing"], ["people", 7, "client_archived"]]);
+  for (const said of ["clientes.csv, línea 2: «6OO 111» no es un teléfono", "clientes.csv, línea 3: «Optica-Sol» se confunde con «Óptica Sol», de la línea 2", "clientes.csv, línea 4: «bar luna» se confunde con «Bar Luna», que ya está en OikSys",
+    "personas.csv, línea 4: «Jefa» no vale como puesto. De una lista salen Equipo e Invitado", "personas.csv, línea 4: no hay ningún cliente que se llame «Óptica Sol, Bar Luna». Escríbelo como en su lista y, si son varios, sepáralos con |",
+    "personas.csv, línea 5: no hay ningún cliente que se llame «bar luna». ¿Es «Bar Luna»?", "personas.csv, línea 5: «bea@taller.test» ya está en la línea 4", "clientes.csv, línea 9: la hoja de cálculo ha convertido el teléfono en «3,46E+10»"])
+    assert.ok(text.includes(said), `${said}\n\n${text}`);
+  // What is right in a line that has something wrong is still known: «Óptica Sol» is not told as a client that nobody has.
+  assert.ok(!plan.wrong.some((bad) => bad.word === "Óptica Sol" && bad.list === "people"));
+  const before = await one.all();
+  assert.equal((await one.filling.load(given, mark)).saved, false);
+  assert.deepEqual(await one.all(), before);
+});
+
+test("a file cannot write anything of its own in the terminal of whoever installs", async (t) => {
+  const one = await company(t), text = await one.told(lists("\u001b[2JBar;;;\nSol\u202eluS;;;\n", null));
+  assert.doesNotMatch(text, /[\u001b\u202e]/);
+  assert.match(text, /línea 2: «�\[2JBar» no vale como nombre/);
+  assert.match(text, /línea 3: «Sol�luS» no vale como nombre/);
+});
+
+test("nobody administers because of a list: neither with that word nor when «Equipo» administers", async (t) => {
+  const one = await company(t);
+  for (const word of ["Administrador", "admin", "Propietario"]) assert.deepEqual((await one.filling.check(lists(null, `Ana;ana@taller.test;${word};\n`))).plan.wrong.map((bad) => bad.code), ["role"], word);
+  await one.db.run("INSERT INTO settings (key, value, updated_by, updated_at) VALUES ('administran.roles', '[\"admin\",\"member\"]', $1, 1)", [OWNER]);
+  assert.deepEqual((await one.filling.check(lists(null, ANA.replace("Óptica Sol", "")))).plan.wrong.map((bad) => bad.code), ["role"]);
+});
+
+test("whoever is there keeps what they have: the list says what is different, and gives and takes nothing", async (t) => {
+  const one = await company(t);
+  await one.fill(lists(TWO, ANA + "Bea Gil;bea@taller.test;Equipo;Ruiz e Hijos, S.L.\n"));
+  const ana = await one.person("ana@taller.test");
+  await one.roles.confirm(owner, ana.user_id, "admin");
+  const before = await one.all(), given = lists("Óptica Sol;Rosa Vega;600 999 999;rosa@sol.test\nRuiz e Hijos, S.L.;;;\n",
+    "Ana L.;ana@taller.test;Equipo;todos\nBea Gil;bea@taller.test;Equipo;Óptica Sol\nOlga;olga@taller.test;Equipo;\n");
+  const { plan, mark } = await one.filling.check(given), text = one.says.plan(plan);
+  for (const said of ["Óptica Sol · en su ficha no está Rosa Vega, 600 999 999, rosa@sol.test, y la lista no la cambia", "Ana L. · ana@taller.test · nombre: en la lista, Ana L.; en OikSys, Ana López · puesto: en la lista, Equipo; en OikSys, Administrador",
+    "Bea Gil · bea@taller.test · clientes: en la lista, Óptica Sol; en OikSys, Ruiz e Hijos, S.L.", "olga@taller.test · nombre: en la lista, Olga; en OikSys, Olga Ejemplo · puesto: en la lista, Equipo; en OikSys, propietario", "se cambia, si hace falta, en Administración"])
+    assert.ok(text.includes(said), `${said}\n\n${text}`);
+  assert.deepEqual(one.says.counts(plan), [0, 0], "the owner is known by the address of the installation, before they have come in");
+  await one.filling.load(given, mark);
+  assert.deepEqual(await one.all(), before);
+
+  // Somebody whose access was taken away, and a client that was archived, do not come back by themselves.
+  await one.db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [ana.user_id]);
+  const [{ id }] = await one.db.query("SELECT id FROM oiksys_clients WHERE name='Óptica Sol'");
+  await one.registry.update(OWNER, id, { version: 1, state: "archived" }, yes);
+  const later = await one.told(lists(TWO, "Ana López;ana@taller.test;Equipo;\n"));
+  assert.match(later, /Óptica Sol · está archivado, y la lista no lo recupera/);
+  assert.match(later, /ana@taller\.test · no tiene acceso, y la lista no se lo devuelve/);
+});
+
+test("the yes is only for what was read: if something of it changes in between, nothing is kept", async (t) => {
+  const one = await company(t), changes = {
+    "a client with that name appears": () => one.registry.create(OWNER, { name: "Óptica Sol" }, yes),
+    "somebody invites that person by hand": () => one.invitations.create(owner, { nombre: "Ana", correo: "ana@taller.test", role: "member" }, yes),
+    "«Equipo» starts to give clients": () => one.permissions.write(one.db, OWNER, [{ kind: "rol", subject: "member", app: "clientes", action: "leer", clients: "*" }], {}, {}, []),
+  };
+  for (const [what, change] of Object.entries(changes)) {
+    const given = lists(what.startsWith("a client") ? TWO : null, what.startsWith("somebody") ? "Ana;ana@taller.test;Equipo;\n" : "Eva Rey;eva@taller.test;Equipo;\n"), { mark } = await one.filling.check(given);
+    await change();
+    const before = await one.all(), { saved, plan } = await one.filling.load(given, mark);
+    assert.equal(saved, false, what);
+    assert.notDeepEqual(plan, (await one.filling.check(lists(null, "Otra;otra@taller.test;Equipo;\n"))).plan);
+    assert.deepEqual(await one.all(), before, what);
+  }
+  // Now it says it: with an empty cell they have what their role gives.
+  assert.match(await one.told(lists(null, "Eva Rey;eva@taller.test;Equipo;\n")), /ve lo que da su puesto: todos los clientes/);
+});
+
+test("cut half way, nothing is there by half, and asking again does it whole", async (t) => {
+  const one = await company(t), given = lists(TWO, ANA + "Bea Gil;bea@taller.test;Equipo;Óptica Sol\n"), before = await one.all(), { mark } = await one.filling.check(given);
+  // The last thing that is written, once everything else is.
+  await one.db.run("ALTER TABLE oiksys_list_loads ADD CONSTRAINT cut CHECK (people < 0)");
+  await assert.rejects(one.filling.load(given, mark));
+  await one.db.run("ALTER TABLE oiksys_list_loads DROP CONSTRAINT cut");
+  assert.deepEqual(await one.all(), before);
+  assert.equal((await one.filling.load(given, mark)).saved, true);
+  assert.deepEqual(one.says.counts((await one.filling.check(given)).plan), [0, 0], "and if what was lost is the answer, it says that it is there");
+});
+
+test("the record says who loaded a list, when and how many", async (t) => {
+  const one = await company(t);
+  await one.fill(lists(TWO, ANA));
+  const { entries } = await auditLog(one.db, { limit: 50, before: null }), [entry] = entries.filter((row) => row.kind === "lista");
+  assert.deepEqual({ ...entry, at: typeof entry.at }, { at: "number", kind: "lista", action: "list_loaded", actor: { id: "bff:list", display_name: "" }, target: null, clients: 2, people: 1 });
+  assert.ok(entries.some((row) => row.kind === "invitacion" && row.action === "prepared"));
+  assert.ok(!entries.some((row) => ["created", "sent"].includes(row.action)), "nobody has been invited yet");
+  assert.doesNotMatch(JSON.stringify(entries), /@|600 111/, "no address and no telephone");
+  // A list with only one new row adds only that.
+  await one.fill(lists(TWO + "Bar Luna;;;\n", null));
+  assert.deepEqual((await one.db.query("SELECT clients, people FROM oiksys_list_loads ORDER BY id")), [{ clients: 2, people: 1 }, { clients: 1, people: 0 }]);
+});
+
+test("the mail is asked for apart, goes to whom was read and is still there, and names the company and no person", async (t) => {
+  const one = await company(t);
+  await one.fill(lists(TWO, ANA + "Bea Gil;bea@taller.test;Equipo;\nCarla Mora;carla@fuera.test;Invitado;\nDani Paz;dani@taller.test;Equipo;\n"));
+  const read = await one.filling.waiting();
+  assert.deepEqual(read.map((row) => row.email), ["ana@taller.test", "bea@taller.test", "carla@fuera.test", "dani@taller.test"]);
+  assert.match(one.says.waiting(read), /^Quedan 4 personas sin invitar:\n  Ana López · ana@taller\.test\n/);
+  // Only one of them.
+  const [dani] = await one.filling.waiting("DANI@taller.test");
+  assert.deepEqual((await one.filling.invite([dani.id])).map((row) => [row.email, row.state]), [["dani@taller.test", "sent"]]);
+  assert.deepEqual(await one.filling.waiting("dani@taller.test"), []);
+  // While somebody reads, one is taken away, one is invited by an administrator and one more comes in.
+  const bea = await one.person("bea@taller.test"), carla = await one.person("carla@fuera.test");
+  await one.invitations.cancel(owner, bea.id, yes);
+  await one.invitations.resend(owner, carla.id, yes);
+  await one.fill(lists(null, "Eva Rey;eva@taller.test;Equipo;\n"));
+  const sent = await one.filling.invite(read.map((row) => row.id));
+  assert.deepEqual(sent.map((row) => row.email), ["ana@taller.test"]);
+  assert.match(one.says.invited(sent, 4), /^Enviada 1 invitación\.\nMientras lo leías han dejado de esperarla 3 personas, y no se les ha escrito\./);
+  assert.deepEqual(one.asked.map(([order, { correo, invita }]) => [order, correo, invita]), [["invitar", "dani@taller.test", undefined], ["invitar", "carla@fuera.test", "Olga Ejemplo"], ["invitar", "ana@taller.test", undefined]]);
+  // Once more: only whoever came later is left.
+  assert.deepEqual((await one.filling.waiting()).map((row) => row.email), ["eva@taller.test"]);
+  await one.invitations.drain();
+  assert.equal(one.asked.length, 3);
+});
+
+test("what the accounts service does not take is said, and the portal goes on with what is pending", async (t) => {
+  let down = true;
+  const one = await company(t, { answers: (order, { correo }) => correo === "bea@taller.test" ? [409, "iam_rejected"] : down && correo === "ana@taller.test" ? [503, "iam_unavailable"] : null });
+  await one.fill(lists(TWO, ANA + "Bea Gil;bea@taller.test;Equipo;\nDani Paz;dani@taller.test;Equipo;\n"));
+  const sent = await one.filling.invite((await one.filling.waiting()).map((row) => row.id));
+  assert.equal(one.says.invited(sent, 3), `Enviada 1 invitación de 3.
+Sin enviar:
+  Ana López · ana@taller.test · el servicio de cuentas no responde. OikSys lo vuelve a intentar solo
+  Bea Gil · bea@taller.test · el servicio de cuentas no ha aceptado ese correo
+En Administración, en «Aún no han entrado», se ve quién falta.`);
+  down = false;
+  await one.db.run("UPDATE invitations SET next_attempt=0 WHERE state='pending'");
+  await one.invitations.drain();
+  assert.equal((await one.person("ana@taller.test")).state, "sent");
+  // The refused address is there, without access: the same list does not try again by itself.
+  assert.match(await one.told(lists(null, "Bea Gil;bea@taller.test;Equipo;\n")), /el servicio de cuentas no aceptó ese correo/);
+});
+
+test("whoever is only prepared is taken away here, without the accounts service, and comes back with their line corrected", async (t) => {
+  const one = await company(t);
+  await one.fill(lists(TWO, ANA + "Bea Gil;bea@taller.test;Equipo;Óptica Sol\n"));
+  const ana = await one.person("ana@taller.test"), bea = await one.person("bea@taller.test");
+  await one.invitations.cancel(owner, ana.id, yes);
+  await one.db.tx(async (tx) => { await tx.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [bea.user_id]); assert.equal(await one.invitations.suspend(tx, bea.user_id, OWNER), undefined); });
+  for (const email of ["ana@taller.test", "bea@taller.test"]) { const row = await one.person(email); assert.deepEqual([row.state, row.status], ["cancelled", "disabled"], email); }
+  await one.invitations.drain();
+  assert.deepEqual([one.asked, await one.filling.waiting()], [[], []]);
+  const given = lists(null, ANA.replace("Óptica Sol", "Ruiz e Hijos, S.L."));
+  assert.match(await one.told(given), /Se crea 1 persona, sin escribirles todavía:\n.*ve a Ruiz e Hijos, S\.L\. · se le quitó antes, y vuelve a crearse/);
+  await one.fill(given);
+  assert.deepEqual([(await one.person("ana@taller.test")).state, await one.sees("ana@taller.test")], ["prepared", ["Ruiz e Hijos, S.L."]]);
+  assert.notEqual((await one.person("ana@taller.test")).user_id, ana.user_id);
+});
+
+test("two people with the same name are two, and it is said before the yes", async (t) => {
+  const one = await company(t);
+  await one.fill(lists(TWO, ANA));
+  assert.match(await one.told(lists(null, "Ana Lopez;ana.lopez@taller.test;Equipo;\n")), /ana\.lopez@taller\.test · Equipo · no ve ningún cliente todavía · hay otra persona con ese nombre: ana@taller\.test/);
+  // Two clients with the same name were registered by hand: nobody guesses which one it is.
+  await one.registry.create(OWNER, { name: "Óptica Sol" }, yes);
+  assert.deepEqual((await one.filling.check(lists(null, "Eva;eva@taller.test;Equipo;Óptica Sol\n"))).plan.wrong.map((bad) => bad.code), ["client_twice"]);
+  await one.registry.create(OWNER, { name: "Todos" }, yes);
+  assert.deepEqual((await one.filling.check(lists(null, "Eva;eva@taller.test;Equipo;todos\n"))).plan.wrong.map((bad) => bad.code), ["client_everyone"]);
+});
