@@ -154,7 +154,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     if (find.client !== client || find.hash !== hash) { find = { client, hash, words: new URLSearchParams(hash.slice(1)).get("q") ?? "" }; order = null; }
     const { texts, writes, deleted: [gone] } = answer, noted = context.noted(client), halves = context.halves(client), loose = [...halves].filter(([id]) => !texts.some((one) => one.id === id) && id !== noted?.id), first = !texts.length && !loose.length && !asked.waits(client) && !offered.waits(client);
     const query = find.words.trim(), words = wordsOf(query), answers = new Map(texts.map((one) => [one.id, answersUnder(one, client)])),
-      all = office ? [...texts].reverse() : inOrder(client, texts, answers), shown = words.length ? all.filter((one) => says(one, words)) : all, asks = asked.button(client, first && !writes, query);
+      all = office ? [...texts].reverse() : inOrder(client, texts, answers), shown = words.length ? all.filter((one) => says(one, words)) : all, asks = asked.button(client, first && !writes && !office && !query, query);
     const list = html`<ul class="ok-knowns">${repeat(shown, ({ id }) => id, (text) => textOf(text, client, halves.get(text.id), words, answers.get(text.id)))}</ul>`;
     const search = html`<label class="ok-cl-find">${icon("search")}<input type="search" aria-label=${office ? C.office.find : C.known.find} placeholder=${office ? C.office.example : C.known.example} autocomplete="off" spellcheck="false" .value=${find.words} @input=${(event) => { find.words = event.target.value; draw(); }}></label>`;
     const beside = html`<div class="ok-known-search">${search}${office && words.length && !shown.length ? nothing : asks}</div>`;
