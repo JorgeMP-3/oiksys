@@ -24,6 +24,9 @@ test("only the exact visible document, its text and whether it was cut", async t
   assert.equal((await read(await agentOf(owner), title)).body.status, "no_match");
   const fault = (what, data) => { chat.faults[what] = { result: { structuredContent: data } }; };
   const doc = fileContent => fault("read_file_content", { title, fileContent });
+  fault("search_files", { files: [{ id: "brief", title }, { id: "2", title: "Familia 👨‍👩‍👧" }, { id: "3", title: "x".repeat(201) }, { id: "4" }] });
+  assert.deepEqual(await get(), answer);
+  delete chat.faults.search_files;
   doc("a".repeat(4095) + "🚀");
   const cut = await get();
   assert.equal(cut.status, "incomplete");

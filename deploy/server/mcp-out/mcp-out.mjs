@@ -267,7 +267,15 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       const { rows, more, next } = exact ? structuredPlaces(said, find) : rowsOf(said, find, quiet);
       for (const row of rows) {
         const key = pick(row, find.id), original = pick(row, find.name), called = cleaned(original, 200)?.text;
-        if (exact && (typeof key !== "string" || !key.trim() || key.length > 200 || !called || called !== original || original.length > 200)) throw new Failure("unreachable");
+        if (exact) {
+          if (typeof key !== "string" || !key.trim() || key.length > 200 || original != null && typeof original !== "string") throw new Failure("unreachable");
+          // An unrelated untitled or unrepresentable result cannot be chosen. Never hide a lookalike of the requested name.
+          if (!called) continue;
+          if (called !== original) {
+            if (exactName(called) === exactName(where)) throw new Failure("unreachable");
+            continue;
+          }
+        }
         // A place may move from one page to the next one while they are asked for.
         if (["string", "number"].includes(typeof key) && String(key).length <= 200 && called) all.set(JSON.stringify([key, called]), { id: key, name: called });
       }
