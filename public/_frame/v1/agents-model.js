@@ -71,9 +71,9 @@ export function endedNow(read, id) {
 /**
  * What an agent may do, in a sentence. The areas are what its person allowed: only the ones allowed are named, so a company
  * is not told about an application it does not have, and none goes beyond `mcp`, which the connector asks for on every call.
- * `may`: the person may use agents now.
+ * `may`: the person may use agents now. `reads`: what is allowed apart, that the page writes under it.
  */
-export function mayDo({ areas, deletes }, may = true) {
+export function mayDo({ areas, deletes, reads }, may = true) {
   const rank = (area) => LEVELS.indexOf(areas[area] ?? "none"), top = rank("mcp");
   if (!may) return t.nothing;
   if (top === 0) return t.notAllowed;
@@ -82,7 +82,7 @@ export function mayDo({ areas, deletes }, may = true) {
   if (!apps.length) return t.alone[level("mcp")];
   const says = (area) => area === "context" && level(area) !== "read" ? t.asks : t.levels[level(area)], changes = apps.filter((area) => level(area) !== "read");
   const end = !changes.length ? t.onlyReads : changes.every((area) => area === "context") ? t.neverApproves : t.asYou;
-  return `${apps.map((area) => `${(area === "context" ? t.known : P.can.apps[area]) ?? area}: ${says(area)}`).join(" · ")}. ${end}`;
+  return `${apps.map((area) => `${(area === "context" ? t.known : P.can.apps[area]) ?? area}: ${says(area)}`).join(" · ")}. ${reads ? t.rest + " " : ""}${end}`;
 }
 
 /** When, as a person says it. The contract gives whole seconds. */

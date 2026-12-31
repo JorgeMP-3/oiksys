@@ -27,8 +27,8 @@ async function offer(page, given, refused = new Set()) {
   await page.route(/\/api\/bff\/v1\/agents\/[^/]+\/(?:reads|proposals)\//, (route) => {
     const { purpose } = lines().find((read) => route.request().url().endsWith("/" + read.stamp));
     if (refused.has(purpose)) return route.fulfill({ status: 404, json: { error: { code: "not_found" } } });
-    given.add(purpose);
-    return route.fulfill({ json: { allowed: true } });
+    if (route.request().method() === "DELETE") given.delete(purpose); else given.add(purpose);
+    return route.fulfill({ json: { allowed: given.has(purpose) } });
   });
 }
 
@@ -92,7 +92,7 @@ for (const { name, launch, context } of browsers()) {
       const theirs = await wire.connect(db, ANA, { program: "De otra persona" });
       await go();
       const text = await part.innerText();
-      for (const said of [/Claude Code/, /Nombre sin comprobar/, /ayer, \d{1,2}:\d{2}/, /Lo que sabemos: ver\. No puede cambiar ni borrar nada\./, /un dispositivo/]) assert.match(text, said);
+      for (const said of [/Claude Code/, /Nombre sin comprobar/, /ayer, \d{1,2}:\d{2}/, /Lo que sabemos de tus clientes: ver\. Para lo demás necesita tu permiso\. No puede cambiar ni borrar nada\./, /un dispositivo/]) assert.match(text, said);
       assert.doesNotMatch(text, /De otra persona/);
       await look("two");
       await button(/^Desconectar Claude Code/).click();
@@ -120,7 +120,7 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(await part.locator("code").isVisible(), true);
     });
 
-    open("what it may do is one line with its button for each thing, all in one column, and ending it is out of that list", async ({ page, go, look, part, button, sent }) => {
+    open("what it may do is one line with its button for each thing, all in one column, and ending it is out of that list", async ({ page, go, look, part, done, button, sent }) => {
       const old = await wire.connect(db, OWNER, { program: "Codex", created_at: now - DAY }), mine = await wire.connect(db, OWNER, { created_at: now - 60 }), given = new Set([READS[1]]);
       await offer(page, given);
       await go();
@@ -130,11 +130,16 @@ for (const { name, launch, context } of browsers()) {
       assert.equal((await column()).length, 1, "one column of buttons");
       assert.equal(await first.locator(".ok-let").getByRole("button", { name: /^Desconectar/ }).count(), 0);
       await first.getByText(`Le has dado 1 de ${ALL} permisos.`).waitFor();
+      // Beside one that is given, the ones that are not say so. In a group with none given there is nothing to tell apart.
+      const lacking = async (name) => await group(name).getByText("Sin permitir", { exact: true }).count();
+      assert.deepEqual([await lacking("Leer"), await lacking("Preparar cambios")], [READS.length - 1, 0]);
       await look("permissions");
       await button("Permitir · " + PROPOSALS[2]).first().press("Enter");
       await first.getByText(`Le has dado 2 de ${ALL} permisos.`).waitFor();
       await page.waitForFunction((label) => document.activeElement?.getAttribute("aria-label") === label, "Quitar permiso · " + PROPOSALS[2]);
       assert.deepEqual([sent(), await group("Preparar cambios").getByText("Permitido", { exact: true }).count(), (await column()).length], [[`/api/bff/v1/agents/${mine.id}/proposals/${"6".repeat(64)}`], 1, 1]);
+      assert.equal(await lacking("Preparar cambios"), PROPOSALS.length - 1);
+      await done.filter({ hasText: `Permiso concedido` }).filter({ hasText: `«${PROPOSALS[2]}»` }).waitFor();
       // Of another one, only how many until somebody asks for them.
       const other = part.locator(`[data-key="${old.id}"]`);
       const shown = () => other.getByRole("group", { name: "Leer", exact: true }).count();
@@ -154,7 +159,7 @@ for (const { name, launch, context } of browsers()) {
       assert.match(await group("Leer").getByRole("listitem").last().innerText(), /^Leer en tu correo[^]*Se decide aparte, porque es tu correo\./);
       await look("nothing-given");
       await whole("Leer").press("Enter");
-      await done.filter({ hasText: "Permisos concedidos" }).waitFor();
+      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `«${READS[0]}» y «${READS[1]}»` }).waitFor();
       assert.deepEqual([[...given], sent().length, await whole("Leer").count(), await group("Leer").getByRole("button", { name: /^Permitir · Leer en tu correo/ }).count()], [READS.slice(0, 2), 2, 0, 1]);
       await page.waitForFunction(() => document.activeElement?.matches("h4") && document.activeElement.textContent === "Leer");
       await whole("Preparar cambios").click();
@@ -164,7 +169,7 @@ for (const { name, launch, context } of browsers()) {
       await look("one-refused");
       refused.clear();
       await whole("Preparar cambios").click();
-      await done.filter({ hasText: "Permiso concedido" }).waitFor();
+      await done.filter({ hasText: "Permiso concedido" }).filter({ hasText: `«${PROPOSALS[1]}»` }).waitFor();
       assert.deepEqual([given.size, await whole("Preparar cambios").count(), await part.getByRole("alert").count()], [ALL - 1, 0, 0]);
       // The answer to a letter is given and does not work yet: its line says what it lacks, until that is given too.
       const answer = group("Preparar cambios").getByRole("listitem").filter({ hasText: "Preparar una respuesta" }), lacks = "Para contestar, también tiene que poder leer tu correo.";
@@ -174,12 +179,37 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(await part.getByText(lacks).count(), 0);
     });
 
+    open("whoever gives many at once stays where they were, and reads how many and which: by their names up to three", async ({ page, go, look, part, done, button }) => {
+      await wire.connect(db, OWNER, { created_at: now - 60 });
+      const given = new Set(READS.slice(0, 2)), group = part.getByRole("group", { name: "Preparar cambios", exact: true }), top = () => group.evaluate((one) => Math.round(one.getBoundingClientRect().top));
+      await offer(page, given);
+      await go();
+      await group.evaluate((one) => one.scrollIntoView({ block: "start" }));
+      const before = await top();
+      await button(`Permitir los ${PROPOSALS.length} que faltan`).click();
+      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `Los ${PROPOSALS.length} que faltaban en «Preparar cambios»` }).waitFor();
+      assert.equal(await top(), before);
+      // Three that were taken away and are given back: each one by its name, also the longest ones.
+      const back = PROPOSALS.slice(4);
+      for (const purpose of back) {
+        await button("Quitar permiso · " + purpose).click();
+        await done.filter({ hasText: "Permiso quitado" }).filter({ hasText: `«${purpose}»` }).waitFor();
+      }
+      assert.equal(await group.getByText("Sin permitir", { exact: true }).count(), back.length);
+      await group.evaluate((one) => one.scrollIntoView({ block: "start" }));
+      const again = await top();
+      await button(`Permitir los ${back.length} que faltan`).click();
+      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `«${back[0]}», «${back[1]}» y «${back[2]}»` }).waitFor();
+      assert.equal(await top(), again);
+      await look("three-given");
+    });
+
     open("the two that any company has are kept by the server with one press, and each one is taken away alone", async ({ go, part, done, button }) => {
       const mine = await wire.connect(db, OWNER, { created_at: now - 60 }), kept = async () => (await db.query("SELECT operation FROM oiksys_app_read_grants WHERE connection_id=$1", [mine.id])).map((one) => one.operation.split("@")[0]).sort();
       await go();
       await button("Permitir los 2 que faltan · Leer").click();
       await part.getByText("Le has dado los 2 permisos.").waitFor();
-      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: "Claude Code" }).waitFor();
+      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: /«Leer lo que me espera en Inicio[^»]*» y «Buscar en OikSys[^»]*»/ }).waitFor();
       assert.deepEqual(await kept(), ["oiksys-home.read", "oiksys.search"]);
       await button(/^Quitar permiso · Buscar en OikSys/).click();
       await part.getByText("Le has dado 1 de 2 permisos.").waitFor();
