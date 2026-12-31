@@ -5,7 +5,9 @@ import { agree, catalogue, clientText, phrase } from "./client-words.js";
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} ${/^h?i(?![aeou])/i.test(names.at(-1)) ? "e" : "y"} ${names.at(-1)}`);
 const WORDS = ["ninguna", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
 const small = (text) => text.charAt(0).toLowerCase() + text.slice(1);
-const theClients = (n) => (n === 1 ? agree("el único", "la única") + clientText(" cliente") : `${agree("los", "las")} ${n}${clientText(" clientes")}`);
+/** Up to ten, a number is said in words. */
+const said = (n) => WORDS[n] ?? n;
+const theClients = (n) => (n === 1 ? agree("el único", "la única") + clientText(" cliente") : `${agree("los", "las")} ${said(n)}${clientText(" clientes")}`);
 const thisClient = agree("este", "esta") + clientText(" cliente"), it = agree("lo", "la"), aNew = agree("uno nuevo", "una nueva");
 
 /** An application names what it does for whoever uses it, «Ver mis tareas»: said of somebody else, they are theirs. */
@@ -18,7 +20,7 @@ export default catalogue({
   groups: { asks: (n) => (n > 1 ? "Te esperan" : "Te espera"), team: "Equipo", invited: "Aún no han entrado", guests: "De fuera del equipo", agents: "Agentes de la empresa", out: "Ya no están" },
   waits: { out: (names) => `Falta quitarle ${list(names)}`, unknown: "¿Es del equipo o de fuera?", role: "Falta darle un puesto", failed: "Su invitación no ha salido", departure: "Falta cerrar su acceso en Plane", invalid: "Tiene un permiso que no se entiende",
     plane: (name) => `Sigue en ${name}, en Plane`, maybe: (name) => `Puede que siga en ${name}, en Plane`, hidden: "Puede que siga en un proyecto de Plane" },
-  line: { out: "No puede entrar", unsure: "no se sabe si ha entrado", guest: "Solo ve lo suyo", sent: (when) => `Invitación enviada ${when}`, can: (what) => `y puede ${what}`, canMany: (n) => `y ${n} permisos más`, without: (what) => `sin ${what}`, withoutMany: (n) => `sin ${n}${clientText(" clientes")}`, less: (n) => `menos en ${n} aplicaciones`, in: (what, app) => `${small(what)} en ${app}` },
+  line: { out: "No puede entrar", unsure: "no se sabe si ha entrado", guest: "Solo ve lo suyo", sent: (when) => `Invitación enviada ${when}`, can: (what) => `y puede ${what}`, canMany: (n) => `y ${said(n)} permisos más`, without: (what) => `sin ${what}`, withoutMany: (n) => `sin ${said(n)}${clientText(" clientes")}`, less: (n) => `menos en ${said(n)} aplicaciones`, in: (what, app) => `${small(what)} en ${app}` },
   cancel: "Anular", ofInvite: (name) => `la invitación de ${name}`,
 
   // ── Somebody who does not come in any more ──
@@ -40,9 +42,9 @@ export default catalogue({
   },
 
   // ── One person ──
-  sees: { all: (first, n) => `${first} ve ${theClients(n)}`, youAll: (n) => `Ves ${theClients(n)}`, lacks: (first, name) => `${first} no ve ${name}`, youLack: (name) => `No ves ${name}`, many: (first, n) => `${first} no ve ${n}${clientText(" clientes")}`, youMany: (n) => `No ves ${n}${clientText(" clientes")}`,
+  sees: { all: (first, n) => `${first} ve ${theClients(n)}`, youAll: (n) => `Ves ${theClients(n)}`, lacks: (first, name) => `${first} no ve ${name}`, youLack: (name) => `No ves ${name}`, many: (first, n) => `${first} no ve ${said(n)}${clientText(" clientes")}`, youMany: (n) => `No ves ${said(n)}${clientText(" clientes")}`,
     none: (first) => `${first} no ve ${agree("ningún", "ninguna")}${clientText(" cliente")}`, youNone: `No ves ${agree("ningún", "ninguna")}${clientText(" cliente")}`, plane: (first, name) => `${first} sigue en ${name}, en Plane`, noRole: (first) => `${first} es del equipo y no tiene puesto`,
-    rest: (n) => (n === 1 ? `Ve ${agree("el otro", "la otra")}.` : `Ve ${agree("los otros", "las otras")} ${n}.`), guest: (first) => `${first} solo ve lo suyo`, guestAbout: "Es de fuera del equipo.", waiting: (first) => `${first} aún no ha entrado`, sent: (when, until) => `Su invitación salió ${when}${until ? ` y caduca ${until}` : ""}.` },
+    rest: (n) => (n === 1 ? `Ve ${agree("el otro", "la otra")}.` : `Ve ${agree("los otros", "las otras")} ${said(n)}.`), guest: (first) => `${first} solo ve lo suyo`, guestAbout: "Es de fuera del equipo.", waiting: (first) => `${first} aún no ha entrado`, sent: (when, until) => `Su invitación salió ${when}${until ? ` y caduca ${until}` : ""}.` },
   acts: { role: "Cambiar su puesto", ownRole: "Cambiar tu puesto", giveRole: "Darle un puesto", leaves: "Se va de la empresa", takeGuest: "Quitarle el acceso", team: "Pasar al equipo", again: "Enviarla otra vez", cancel: "Anularla", send: "Enviar la invitación", retry: "Volver a intentar", unlist: "Quitar de la lista", more: (first) => `Más de ${first}` },
   clients: {
     his: agree("Los que ve", "Las que ve"), all: clientText("Sus clientes"), yours: clientText("Tus clientes"), chosen: `${agree("Los", "Las")} eliges tú: ${aNew} no le sale hasta que se ${it} des`, chosenBy: `${agree("Elegidos", "Elegidas")} para esta persona: ${aNew} no le sale hasta que se ${it} den`, byRole: `${agree("Todos", "Todas")}, y cada${clientText(" cliente")} ${agree("nuevo", "nueva")}, por su puesto`, byYours: `${agree("Todos", "Todas")}, y cada${clientText(" cliente")} ${agree("nuevo", "nueva")}, por tu puesto`,
@@ -67,12 +69,12 @@ export default catalogue({
   // ── The record, about one person ──
   did: {
     role: (who, role) => `${who} le dio el puesto de ${role}`, type: { team: (who) => `${who} dijo que es del equipo`, client: (who) => `${who} dijo que es de fuera del equipo` }, gave: (who, what) => `${who} le dio ${what}`, took: (who, what) => `${who} le quitó ${what}`, list: (who) => `${who} cambió${clientText(" los clientes que ve").replace(/^ los/, agree(" los", " las"))}`, changed: (who, what) => `${who} cambió ${what}`,
-    asRole: (who, what) => `${who} dejó ${what} como en su puesto`, clients: (names) => (names.length > 2 ? `${names.length}${clientText(" clientes")}` : list(names)), acts: (verbs, app) => `${list(verbs.map(small))} en ${app}`,
+    asRole: (who, what) => `${who} dejó ${what} como en su puesto`, clients: (names) => (names.length > 2 ? `${said(names.length)}${clientText(" clientes")}` : list(names)), acts: (verbs, app) => `${list(verbs.map(small))} en ${app}`,
   },
 
   // ── Whoever has come in and nobody knows ──
   which1: {
     title: (name) => `¿${name} es del equipo?`, came: (when) => `Entró ${when}.`, nothing: "Hasta que lo digas no ve nada.", nothingOther: "Hasta que alguien lo diga no ve nada.", team: "Es del equipo", out: "Es de fuera", outAbout: "Un cliente o un proveedor. Solo ve lo suyo, y nada de esto.",
-    with: (role, n, apps) => `Entra con el puesto de ${role}: ve ${n === 0 ? `${agree("ningún", "ninguna")}${clientText(" cliente")}` : theClients(n)} y abre ${apps === 1 ? "una aplicación" : `${WORDS[apps] ?? apps} aplicaciones`}.`, noRole: "Después hay que darle un puesto: hasta entonces no ve nada.", pick: "Con qué puesto entra", saving: "Guardando…",
+    with: (role, n, apps) => `Entra con el puesto de ${role}: ve ${n === 0 ? `${agree("ningún", "ninguna")}${clientText(" cliente")}` : theClients(n)} y abre ${apps === 1 ? "una aplicación" : `${said(apps)} aplicaciones`}.`, noRole: "Después hay que darle un puesto: hasta entonces no ve nada.", pick: "Con qué puesto entra", saving: "Guardando…",
   },
 });

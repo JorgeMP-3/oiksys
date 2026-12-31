@@ -53,6 +53,8 @@
 /* ── The signs: an application, OikSys, an agent and a face, of the size of where they are ── */
 .ok-work :is(.adp-open, .adp-side) :is(.ok-face, .ok-agent, .ok-logo, .adp-mark, .adp-oiksys) { --s: var(--adp-s, 2.75rem); }
 .adp-mark { display: grid; flex: none; place-items: center; width: var(--s); height: var(--s); background: var(--ok-accent); color: var(--ok-on-accent); font: 760 calc(var(--s) * 0.5) / 1 var(--ok-font-head); }
+/* A circle without a photo is still seen over a card. */
+[data-ok-mode="dark"] .ok-work :is(.adp-door, .adp-closes, .adp-lack, .adp-mini) .ok-face { background: var(--ok-line); }
 [data-ok-mode="dark"] .adp-mark { background: var(--ok-raised); color: var(--ok-accent); }
 .ok-work .adp-mark > .ok-ic { width: 56%; height: 56%; }
 .adp-oiksys { display: grid; flex: none; width: var(--s); height: var(--s); }
@@ -80,6 +82,7 @@
 .ok-work .adp-row .ok-row-main > span { overflow: visible; color: inherit; font-size: inherit; line-height: 1.28; white-space: normal; }
 .ok-work .adp-row .ok-row-main > :is(.ok-face, .adp-agent) { --s: 3.25rem; --adp-s: 3.25rem; }
 .ok-work .adp-row .ok-row-main > .ok-face { overflow: hidden; font: 700 calc(var(--s) * 0.38) / 1 var(--ok-font); color: var(--ok-on-accent-soft); }
+[data-ok-mode="dark"] .ok-work .adp-row .ok-row-main > .ok-face { color: var(--ok-fg); }
 .ok-work .adp-row .ok-agent { --s: 3.25rem; }
 .ok-work .adp-row b { display: block; overflow-wrap: anywhere; font-size: 1.0625rem; font-weight: 660; line-height: 1.2; }
 .adp-you { font-weight: 500; opacity: 0.8; }
