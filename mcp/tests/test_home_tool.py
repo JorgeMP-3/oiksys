@@ -67,7 +67,7 @@ def test_what_is_over_is_told_as_over_and_only_what_waits_as_waiting(home):
 
 def test_what_was_not_read_is_named_and_never_nothing(home):
     told = home({'count': 61, 'waits': [POSTER], 'more': 60, 'failed': ['Tareas'], 'partial': ['Citas'], 'disabled': ['Buzón'], 'not_allowed': ['Campañas', 'Lo que sabemos'], 'not_offered': ['Anuncios']})['message']
-    for said in ('60 more that did not fit', 'Could not read «Tareas»', 'Only a part of «Citas» came', 'turned off «Buzón»', 'has not allowed you to see «Campañas», «Lo que sabemos»', 'No agent can read «Anuncios» yet'):
+    for said in ('60 more that did not fit', 'Could not read «Tareas»', 'Only a part of «Citas» came', 'turned off «Buzón»', 'has not allowed you to see «Campañas», «Lo que sabemos»', 'never say that there is none', 'No agent can read «Anuncios» yet'):
         assert said in told, told
     for closed in ('failed', 'partial', 'disabled', 'not_allowed', 'not_offered'):
         assert 'Nothing waits' not in home({closed: ['Tareas']})['message']

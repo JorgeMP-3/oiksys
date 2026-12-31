@@ -33,8 +33,9 @@ MORE = 'There are {count} more that did not fit: say how many wait in all, `coun
 MORE_PREPARED = 'There are {count} more changes before these. '
 FAILED = 'Could not read {names}: say so, and never that there is nothing there. '
 PARTIAL = 'Only a part of {names} came: say that there may be more. '
-OFF_THERE = 'The company has turned off {names} for agents, so what is there is not here: say so. '
-CLOSED = f'The person has not allowed you to see {{names}}. There may be something there: say that you cannot see it, and that they allow it in «Mi perfil», «Tu agente», at {PROFILE}. '
+OFF_THERE = 'The company has turned off {names} for agents. There may be something there and it is not here: say so, and never that there is none. '
+CLOSED = (f'The person has not allowed you to see {{names}}. There may be something there, also changes that were prepared, and it is not here: never say that there is none. '
+          f'Say first that you cannot see it, and that they allow it in «Mi perfil», «Tu agente», at {PROFILE}. ')
 NOT_YET = 'No agent can read {names} yet, and their page may have something of it: say so. '
 
 ROW = ('title', 'says', 'asks', 'from', 'for_day', 'text', 'since', 'by_agent', 'why')
