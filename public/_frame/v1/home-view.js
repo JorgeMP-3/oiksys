@@ -24,7 +24,7 @@ import { firstDay } from "./first-day-view.js";
 import { together } from "./together.js";
 
 const t = T.home, a = T.actions;
-const SOURCE_ICON = { tasks: "task", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", agents: "agent", clients: "clients", ready: "piece", problems: "issues" };
+const SOURCE_ICON = { tasks: "task", reception: "chat", ads: "ads", offers: "signal", notifications: "notice", clients: "clients", ready: "piece", problems: "issues" };
 // Of what nobody has confirmed, the oldest: some old answers do not bury the rest, and no button is there to show only one more.
 const FEW = 5;
 // After a decision the buttons do nothing for a moment: the second of two quick presses is not for what has come under it.
@@ -75,7 +75,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (!late()) set({ registered });
   }
   const words = homeWords({ data }), named = (ids) => new Intl.ListFormat("es").format(words.sourceNames(ids));
-  const iconOf = (row) => icon(row.icon ?? SOURCE_ICON[row.source]);
+  const iconOf = (row) => row.source === "agents" ? agentFace(data.person) : icon(row.icon ?? SOURCE_ICON[row.source]);
   const pageOfClient = (client) => clientPageOf(client?.id, PAGES.clients);
   const key = (name) => html`<kbd aria-hidden="true">${name}</kbd>`;
 
@@ -91,7 +91,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (whose.length > 1) return html`<span class="ok-turn-see is-many">${whose.slice(0, whose.length > MARKS ? MARKS - 1 : MARKS).map(mark)}${whose.length > MARKS ? html`<span class="ok-client-mark">+${whose.length - MARKS + 1}</span>` : nothing}</span>`;
     if (picture) return html`<span class="ok-turn-see">${shot({ ...picture, alt: "" })}${person?.name ? face(person, "s") : nothing}</span>`;
     if (row.left) return html`<span class="ok-turn-see">${iconOf(row)}${agentFace(data.person, "s")}</span>`;
-    if (row.proposal || row.prepared) return html`<span class="ok-turn-see">${agentFace(data.person, "l")}</span>`;
+    if (row.proposal || row.prepared || row.source === "agents") return html`<span class="ok-turn-see">${agentFace(data.person, "l")}</span>`;
     if (row.due && !isGone(row)) return html`<span class="ok-turn-see">${leaf(row)}</span>`;
     return html`<span class="ok-turn-see">${person?.name ? face(person, "l") : row.face || row.author || row.sender ? signOf(row) : iconOf(row)}</span>`;
   }
@@ -258,7 +258,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (row.left) return leftPaper(row, data.person);
     if (isGone(row)) return html`<div class="ok-lead-sign">${iconOf(row)}</div>`;
     const { any, all } = known(row);
-    return any && !(row.due && !row.body && !row.ads?.length) ? html`<div class="ok-lead-paper"><div class="ok-panel">${all}</div></div>` : row.due ? day(row) : html`<div class="ok-lead-sign">${iconOf(row)}</div>`;
+    return any && !(row.due && !row.body && !row.ads?.length) ? html`<div class="ok-lead-paper" ?data-notice=${row.kind === "notice"}><div class="ok-panel">${all}</div></div>` : row.due ? day(row) : html`<div class="ok-lead-sign">${iconOf(row)}</div>`;
   }
   const mainButton = (label, click, does = false, disabled = false, about = "") => html`<button type="button" class="ok-btn is-primary" data-ok-main=${does ? "does" : ""} title=${about || nothing} ?disabled=${disabled} @click=${(event) => { if (!resting(event)) click(event); }}>${label}${key(I.enter)}</button>`;
   const mainLink = (label, href, out = false) => html`<a class="ok-btn is-primary" data-ok-main href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener" : nothing}>${label}${key(I.enter)}</a>`;

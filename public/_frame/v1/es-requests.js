@@ -6,8 +6,12 @@ const letters = (n) => (n === 1 ? "sobra 1 letra" : `sobran ${n} letras`);
 const people = (n) => (n === 1 ? "1 persona" : `${n} personas`);
 const someone = "alguien del equipo";
 // Whoever has never signed in may have no name, and two people may have the same one: each name is said once and the rest are counted.
+export const shownNames = (all) => {
+  const known = [...new Set(all.filter(Boolean))];
+  return known.length === all.length && all.length <= 3 ? known : known.slice(0, 2);
+};
 const names = (all, nobody = someone) => {
-  const known = [...new Set(all.filter(Boolean))], shown = known.length === all.length && all.length <= 3 ? known : known.slice(0, 2), rest = all.length - shown.length;
+  const shown = shownNames(all), rest = all.length - shown.length;
   return !shown.length ? nobody : rest ? `${shown.join(", ")} y ${rest} más` : new Intl.ListFormat("es", { type: "disjunction" }).format(shown);
 };
 

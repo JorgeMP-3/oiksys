@@ -5,6 +5,7 @@ import T from "./es-work.js";
 import Q from "./es-requests.js";
 import PAGES from "./pages.js";
 import { ask, askEnd, button, closeButton, facts, icon, loading, problemLine } from "./work-controls.js";
+import { face } from "./faces.js";
 import { clientPageOf } from "./client-id.js";
 import { momentOf } from "./clients-context.js";
 import { lineOf } from "./requests.js";
@@ -13,10 +14,10 @@ import { dialog, namesOf, questionForm, quiet, retry } from "./requests-view.js"
 
 const P = Q.prepared;
 /**
- * @param {{ sending: ReturnType<typeof import("./requests-send.js").createSending>, timeZone?: string, close: () => void }} o
+ * @param {{ sending: ReturnType<typeof import("./requests-send.js").createSending>, timeZone?: string, people?: object, close: () => void }} o
  * @returns {{ panel: (row: object) => unknown, follow: () => void }}  `follow`, after drawing the page
  */
-export function sendingView({ sending, timeZone, close }) {
+export function sendingView({ sending, timeZone, people, close }) {
   const throwing = (question) => ask({ title: P.throwing.title, text: P.throwing.text, body: (shut) => html`<div class="ok-known-before"><span class="ok-known-text">${question}</span></div>
     ${askEnd(shut, button({ label: P.throwing.yes, variant: "primary", click: () => { shut(); sending.discard(); } }))}` });
   function ready({ id, question, area, can_be_answered: can }, { busy, problem, back }, { mine, area: elsewhere }) {
@@ -42,6 +43,6 @@ export function sendingView({ sending, timeZone, close }) {
     </article>`;
   }
   const form = dialog({ form: () => sending.state()?.form ?? null, title: () => P.title, closed: sending.close,
-    fields: questionForm(sending, { problems: { ...Q.ask.problems, ...P.problems }, send: P.send, sending: P.sending }) });
+    fields: questionForm(sending, { problems: { ...Q.ask.problems, ...P.problems }, send: P.send, sending: P.sending }, { portrait: people && ((person) => face(people.of(person))) }) });
   return { panel, follow: form };
 }

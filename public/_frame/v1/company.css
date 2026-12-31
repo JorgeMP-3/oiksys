@@ -50,7 +50,6 @@
 .co-examples figure { display: flex; flex-direction: column; min-width: 0; margin: 0; grid-column: span 5; }
 .co-examples figcaption { margin-bottom: 0.625rem; font-weight: 700; }
 .co-examples .co-invitation, .co-examples .co-reads { grid-column: 1 / -1; }
-.co-examples figure:has(.co-top) { grid-column: span 7; }
 .co-door { container-type: inline-size; display: grid; grid-template-columns: minmax(0,1.45fr) minmax(0,1fr); min-height: 22.25rem; box-shadow: 0 0 0 1px var(--ok-line); }
 .co-welcome { display: flex; flex-direction: column; padding: 2.4cqi 3cqi 3cqi; background: var(--ok-hero); color: var(--ok-on-hero); --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); }
 [data-ok-mode="dark"] .co-welcome { box-shadow: inset -2px 0 var(--ok-accent); }
@@ -68,12 +67,33 @@
 .co-logo { --co-height: clamp(2.75rem, 5cqi, 6rem); width: 30cqi; margin-bottom: 0.25rem; }
 .co-logo[data-seen="light"] { margin-bottom: 0.75rem; }
 .co-enter { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: 0.375rem; padding: 0.5rem 1rem; background: var(--ok-action); color: var(--ok-on-action); font-weight: 620; }
-.co-top { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem; border: 1px solid var(--ok-line); }
-.co-top ul { display: flex; gap: 1rem; flex-wrap: wrap; font-weight: 620; }
-.co-top li:first-child { border-bottom: 2px solid var(--ok-accent); }
-.co-reads li, .is-company .co-mail { padding: 0.625rem 0; border-top: 1px solid var(--ok-line); overflow-wrap: anywhere; }
+/* Both modes of the same bar are visible together, even on the opposite ground. */
+.co-examples .co-bars { grid-column: span 7; }
+.co-examples:not(:has(.co-mail)) .co-bars { grid-column: 1 / -1; }
+@container adm-main (max-width: 46rem) {
+  .co-examples figure, .co-examples .co-bars { grid-column: 1 / -1; }
+}
+.co-top { display: flex; align-items: center; gap: 1.625rem; min-width: 0; height: 4.5rem; padding: 0 1.25rem; box-shadow: inset 0 0 0 1px var(--ok-line); color: var(--ok-wordmark); }
+.co-top + .co-top { margin-top: 0.5rem; }
+.co-top[data-ground="light"] { --ok-piece-people: #80a3ff; --ok-piece-agents: #4277ff; --ok-piece-apps: #0047ff; --ok-wordmark: #0b0b0f; --ok-line: #d9dce3; }
+.co-top[data-ground="dark"] { --ok-piece-people: #0e8f99; --ok-piece-agents: #14b9c4; --ok-piece-apps: #19e3f0; --ok-wordmark: #eef3f6; --ok-line: #2a2d35; }
+.ok-work .co-top .ok-brandset { flex: 0 1 auto; min-width: 6.875rem; }
+.ok-work .co-top .ok-brand-company, .co-top li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: inherit; }
+.co-examples .co-top ul { display: flex; flex: 0 0 auto; max-width: calc(100% - 8.5rem); gap: 1.25rem; min-width: 0; margin-left: auto; font-weight: 620; }
+.co-top li { padding-block: 0.5rem; }
+.co-top li:not(:nth-child(2)) { flex-shrink: 0; }
+.co-top li:first-child { box-shadow: inset 0 -3px var(--ok-piece-apps); }
+.co-mail { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.875rem; padding: 1rem 1.125rem; background: var(--ok-surface-2); line-height: 1.35; overflow-wrap: anywhere; }
+.co-mail .ok-ic { width: 1.75rem; height: 1.75rem; }
+.co-mail b { display: block; }
+.co-mail time { align-self: start; font: 600 0.875rem / 1.5 var(--ok-font-num); color: var(--ok-fg-2); }
+.co-reads ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.co-reads li { padding: 0.875rem 1rem; background: var(--ok-surface-2); color: var(--ok-fg-2); line-height: 1.3; overflow-wrap: anywhere; }
+.co-reads b { color: var(--ok-fg); font-weight: 720; }
 
 @media (min-width: 60rem) and (max-width: 85rem) {
+  .co-top { gap: 0.875rem; padding-inline: 0.875rem; }
+  .co-examples .co-top ul { gap: 0.8125rem; font-size: 0.9375rem; }
   .co-pending { min-height: 7rem; }
   .co-grounds > span { height: 4.75rem; }
   .is-company .ok-fill .co-fields { gap: 1.125rem; }
@@ -107,7 +127,8 @@
   .ok-work .is-company .co-pending .ok-btn:not(.is-icon) { padding-inline: 1.625rem; font-size: 1.25rem; }
   .ok-work .is-company .co-look > h2 { margin: 0.875rem 0 2.5rem; }
   .co-examples { flex: 1; grid-template-columns: minmax(0, 1.86fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 2.5rem 2.75rem; }
-  .co-examples figure, .co-examples figure:has(.co-top), .co-examples .co-reads { grid-column: 2; }
+  .co-examples figure, .co-examples .co-bars, .co-examples .co-reads, .co-examples:not(:has(.co-mail)) .co-bars { grid-column: 2; }
+  .co-examples:not(:has(.co-mail)) { grid-template-rows: auto 1fr; }
   .co-examples .co-invitation { grid-column: 1; grid-row: 1 / -1; }
   .co-examples figcaption { margin-bottom: 1rem; font-size: 1.375rem; }
   .co-door { flex: 1; }
@@ -118,6 +139,17 @@
   .co-welcome .ok-face.is-l { --s: 4.25rem; }
   .co-account { gap: 1.375rem; font-size: 1.375rem; }
   .co-enter { min-height: 3.875rem; padding-inline: 1.75rem; font-size: 1.3125rem; margin-top: 0.875rem; }
+  .co-top { height: 6.25rem; padding: 0 2rem; }
+  .co-top + .co-top { margin-top: 0.75rem; }
+  .ok-work .co-top .ok-brandset { min-width: 9.5rem; font-size: 1.4375rem; }
+  .ok-work .co-top .ok-brand-mark { width: 2.625rem; height: 2.625rem; }
+  .ok-work .co-top .ok-brand-company { font-size: 1.0625rem; }
+  .co-examples .co-top ul { max-width: calc(100% - 11.125rem); gap: 2rem; font-size: 1.25rem; }
+  .co-mail { flex: none; padding: 1.625rem 1.875rem; gap: 1.375rem; font-size: 1.3125rem; }
+  .co-mail .ok-ic { width: 2.375rem; height: 2.375rem; }
+  .co-mail time { font-size: 1.125rem; }
+  .co-reads ul { flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; grid-auto-rows: 1fr; }
+  .co-reads li { display: grid; align-content: center; padding: 1.625rem 1.875rem; font-size: 1.6875rem; }
 }
 @media (max-width: 59.99rem) {
   .is-company .adm-rail, .is-company .ok-fill { overflow: visible; }
@@ -138,5 +170,8 @@
   .co-welcome > div { margin-top: 1rem; }
   .co-account { padding: 1.375rem 1.125rem 1.5rem; }
   .co-account > b { max-width: none; font-size: 7cqi; }
+  .co-top { padding-inline: 1.125rem; }
+  .co-examples .co-top ul { display: none; }
+  .co-reads ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .is-company .co-history .ok-btn.is-icon { width: 2.75rem; min-height: 2.75rem; }
 }
