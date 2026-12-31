@@ -46,19 +46,20 @@ export function goneView({ admin, exits, looks, name, firstOf, portrait, mark, o
     return { at, says: !at ? A.statusAbout.out : !entry?.actor ? G.since(when(at)) : entry.actor.id === admin.me.id ? G.you(when(at)) : G.who(whoDid(entry), when(at)) };
   }
   function gone(one) {
-    const exit = d.exitOf(one), first = firstOf(one), locked = admin.locked(one), left = d.left(one), apps = exit?.programs.filter(outside) ?? [], found = locked ? null : alone(one), { says } = cut(one, exit), next = left.length ? null : waiting().find(({ id }) => id !== one.id), key = d.ownKey();
+    const exit = d.exitOf(one), first = firstOf(one), locked = admin.locked(one), left = d.left(one), apps = exit?.programs.filter(outside) ?? [], { says } = cut(one, exit), next = left.length ? null : waiting().find(({ id }) => id !== one.id), key = d.ownKey();
     return html`<div class="adp-who">${portrait(one, "l")}<p><b>${G.name(name(one))}</b><small>${says}</small></p></div>
       <h2 class="ok-panel-title adp-big" id="ok-admin-title" tabindex="-1">${!exit ? G.unread(first) : left.length ? G.left(first, left.map(d.label)) : G.clear(first)}</h2>
-      ${found ? nobody(one, found) : nothing}${onlyOwner(one)}${older(one)}${d.problem()}${key ? problemLine(D.ownKey, html`<a href=${key}>${D.key}</a>`) : nothing}
+      ${onlyOwner(one)}${older(one)}${d.problem()}${key ? problemLine(D.ownKey, html`<a href=${key}>${D.key}</a>`) : nothing}
       ${apps.length ? html`<ul class="adp-doors" ?data-clear=${!left.length}>${repeat(apps, ({ id }) => id, (app) => door(app, exit, locked))}</ul>` : nothing}
       ${trouble(state().form)}
       ${next ? html`<div class="adp-do is-next">${button({ label: G.next(name(next)), variant: "primary", click: () => open(next) })}</div>` : nothing}`;
   }
   const shut = (sign, label) => html`<li>${sign}<b>${label}</b>${icon("check")}<span class="ok-sr">${G.yes}</span></li>`;
   function side(one) {
-    const exit = d.exitOf(one), { at } = cut(one, exit), may = admin.may(one);
+    const exit = d.exitOf(one), { at } = cut(one, exit), may = admin.may(one), found = admin.locked(one) ? null : alone(one);
     return html`<h3 class="adp-h2">${at ? G.closed(when(at)) : G.yes}</h3>
       <ul class="adp-shut">${shut(oiksys(), "OikSys")}${(exit?.programs ?? []).filter((app) => !outside(app)).map((app) => shut(mark(app.id, d.label(app)), d.label(app)))}${admin.agentsDoor ? shut(agentMark(one, false), G.agent) : nothing}</ul>
+      ${found ? nobody(one, found) : nothing}
       <div class="adp-note"><h3>${G.stays[0]}</h3><p>${G.stays[1]}</p>${admin.agents().length ? html`<p>${D.company}</p>` : nothing}</div>
       <div class="adp-note"><h3>${G.back}</h3><p>${back()}</p>${may.on ? html`<div class="adp-do">${button({ label: G.give, click: () => admin.ask("on", { person: one }) })}</div>` : nothing}</div>
       ${parts.later(one)}`;
@@ -78,8 +79,7 @@ export function goneView({ admin, exits, looks, name, firstOf, portrait, mark, o
     const give = (who) => { admin.ask("lend", { people: [who], changes: adding(found, [who]), title: W.offer(firstOf(who), found.names), did: [W.did(firstOf(who), found.names), ""], quiet: true }); settle(admin.save()); };
     const mark = (who) => admin.change({ chosen: pressed.includes(who.id) ? pressed.filter((id) => id !== who.id) : [...pressed, who.id] });
     return html`<section class="adp-alone" aria-labelledby="adp-alone"><p class="adp-alone-of">${found.clients.slice(0, SEEN).map((each) => client(each, "l"))}${n > SEEN ? html`<b>${W.more(n - SEEN)}</b>` : nothing}</p>
-      <h3 id="adp-alone">${W.title(found.names)}</h3><p>${pressed ? W.before(firstOf(one), n, found.admins) : W.after(n, found.admins)}${found.people.length ? " " + W.whom(n) : ""}</p>
-      ${n > 1 ? html`<p class="adp-small">${P.list(found.names)}</p>` : nothing}
+      <h3 id="adp-alone">${W.title(found.names)}</h3><p>${n > 1 ? P.list(found.names) + ". " : ""}${pressed ? W.before(firstOf(one), n, found.admins) : W.after(n, found.admins)}${found.people.length ? " " + W.whom(n) : ""}</p>
       ${found.people.length ? html`<div class="adp-faces" role="group" aria-label=${W.faces}>${repeat(found.people, ({ id }) => id, (who) => html`<button type="button" data-key=${who.id} aria-pressed=${pressed ? String(pressed.includes(who.id)) : nothing} ?disabled=${off} @click=${() => (pressed ? mark(who) : give(who))}>${portrait(who, "l")}<small>${firstOf(who)}</small></button>`)}</div>` : nothing}</section>`;
   }
   /** Taking the access away never waits for the other. What was chosen goes behind it, and each thing is said only when the server has said it. */

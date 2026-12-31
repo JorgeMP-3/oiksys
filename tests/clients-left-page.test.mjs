@@ -32,6 +32,8 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     await page.locator(".adp-shut").waitFor({ state: "attached" });
     await alone.getByText("Solo lo ves tú, que administras. ¿A quién se lo das?").waitFor();
     assert.equal(given(), before);
+    // What the title asks for stays first: the clients are beside it, with what has been closed.
+    assert.equal(await page.locator(".adp-open .adp-alone").count(), 0);
     await face(sample.people.nora).dblclick();
     await done.getByText(`Nora ya ve ${CAFE}`).waitFor();
     await alone.waitFor({ state: "detached" });
