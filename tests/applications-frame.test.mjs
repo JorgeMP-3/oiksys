@@ -182,11 +182,11 @@ for (const { name, wide, launch, context } of browsers()) {
       await framed(page).evaluate((host) => { host.dataset.same = "1"; });
       const applications = menu(page).getByRole("link", { name: "Aplicaciones" });
       assert.equal(await applications.getAttribute("href"), "/next/todo/");
-      const hasCitas = (expected) => page.waitForFunction((wanted) =>
+      const hasAppointments = (expected) => page.waitForFunction((wanted) =>
         JSON.parse(document.querySelector("#ok-data").textContent).catalogue.some(group => group.items.some(item => item.href === "/citas/")) === wanted, expected);
-      await hasCitas(true);
+      await hasAppointments(true);
       await take("appointments", ["leer", "editar", "llegada"]);
-      await hasCitas(false);
+      await hasAppointments(false);
       assert.equal(await applications.getAttribute("href"), "/next/todo/");
       assert.equal(await framed(page).getAttribute("data-same"), "1", "the content is the one that was there");
       await take("campaigns", ["leer", "editar"]);
