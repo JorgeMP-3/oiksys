@@ -13,7 +13,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 
 const BESIDE = "appointments", start = await companyWithTasks({ after }, { beside: BESIDE }), APP = "plane-tasks", KEY = "clave:plane-tasks";
 // What only lacks «Permitir», and a name of no client of theirs, once the read is allowed.
-const LOOKS = [{ app: "Inicio", purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó" }, { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }], OPEN = { app: "Plane", purpose: "Ver mis tareas abiertas con cliente, estado y fecha" };
+const LOOKS = [{ app: "Inicio", purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó" }, { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }], OPEN = { app: "Plane", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", id: "plane-tasks.mine@1", kind: "read" };
 const nobody = { status: 404, body: { error: { code: "not_found" }, reason: "no_client" } };
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_marked" }];
 const grant = (user_id, clients, action = "leer") => ({ kind: "persona", user_id, app: APP, action, clients });
@@ -631,7 +631,7 @@ test("the agent can explain a missing permission only for a program this person 
   await switchProgram(owner, true);
   await set([grant(member.id, [], "crear")]);
   // They may prepare changes by now, and these two they have not allowed.
-  const waits = ["Preparar tareas mías para darlas por terminadas", "Preparar tareas mías para pasarlas a otra persona"].map(purpose => ({ app: "Plane", purpose }));
+  const waits = [["plane-tasks.finish@2", "Preparar tareas mías para darlas por terminadas"], ["plane-tasks.handover@2", "Preparar tareas mías para pasarlas a otra persona"]].map(([id, purpose]) => ({ app: "Plane", purpose, id, kind: "change" }));
   assert.deepEqual(await list(mine), { ...known, not_allowed: [...LOOKS, ...waits] });
   assert.equal((await prepare(mine, { item: bookshop + "." + randomUUID(), copies: [{ client: b }] })).status, 404);
   await switchProgram(owner, false);

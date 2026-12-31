@@ -132,6 +132,10 @@ test("Inicio says something of Buzón only to whoever administers and while ther
   // It is of the company and not of the mailbox: without the line that reads the mail, Inicio is the same.
   for (const [who, agent] of [[owner, hers], [member, his]]) assert.equal((await who.api(agent.consent, "DELETE")).status, 200);
   assert.deepEqual([await said(hers), await said(his)], [[[ends], [], [], [], [], []], nothing]);
+  // Turned off for the agents, it is said to whoever could have something there, and to nobody else.
+  const { version } = (await owner.api("/api/admin/config")).body;
+  assert.equal((await owner.api("/api/admin/config", "PUT", { version, values: { "agent_program.mail": false } })).status, 200);
+  assert.deepEqual([await said(hers), await said(his)], [[[], [], [], ["Correo"], [], []], nothing]);
 });
 
 test("only an application of the mail reads for a person without a client", () => {
