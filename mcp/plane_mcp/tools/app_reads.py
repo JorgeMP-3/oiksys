@@ -19,7 +19,8 @@ NONE = f'Not available for this connection: it may read no application. For thos
 NOTHING_YET = 'The person has not allowed you to use any application yet.'
 NOT_ALLOWED = (' What is in not_allowed exists here, but the person has not allowed you to use it yet. If it is what they ask for, never say that it does not exist, '
                'nor that it is not available, and prepare nothing: tell them its name, exactly as it is, and that they allow it in «Mi perfil», «Tu agente», '
-               f'at {PROFILE}. Once they say that they did, call list_app_reads again.')
+               f'at {PROFILE}. If more than one is missing, say too that the button beside «Leer», or beside «Preparar cambios», allows at once all that is missing in that list. '
+               'Reading their mail is never in it: that one has its own «Permitir». Once they say that they did, call list_app_reads again.')
 # The person may read this there, so what failed is only the name. Of nobody, of several or of a client that is not theirs is one answer.
 NO_CLIENT = ('Nothing was read. Among the clients of this person there, none is found by that name: it may be another name, fit more than one, or not be theirs, and nobody can tell you which. '
              'Tell the person that you do not find it among their clients. Do not send them to look at permissions. '

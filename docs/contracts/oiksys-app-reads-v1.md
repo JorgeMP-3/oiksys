@@ -75,7 +75,9 @@ While a company switch is off, the displayed choices for a program the person ca
 `disabled`. Client-scoped programs also require a readable active client. This is independent of `allowed`. Turning the program on again
 preserves the person's last choice, including a withdrawal made while it was off.
 `PUT /api/bff/v1/agents/<id>/reads/<stamp>` and `DELETE` there take the person's session, Origin and CSRF.
-They return `{allowed}`. Old and new connections start off. No ten-minute grant carries over.
+They return `{allowed}`. There is no address that allows several. The button beside «Leer», and the one beside «Preparar cambios», send one `PUT` for
+each line of that list that was not allowed on that screen, one after another, and each one is looked at as if it had been pressed alone: with one refused, the
+others stay. A line that came later is not among them, and reading one's mail never is. It has its own button only. Old and new connections start off. No ten-minute grant carries over.
 Signing out of the portal does not disconnect the agent. Withdraw the read or disconnect the agent to stop it.
 The portal keeps the choice across restarts in `oiksys_app_read_grants` for that person, connection, generation,
 operation and stamp. The stamp covers installation identity, exact declaration and outside address.

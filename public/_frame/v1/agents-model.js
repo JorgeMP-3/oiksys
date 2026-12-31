@@ -33,6 +33,23 @@ export function agentOf(value) {
 }
 
 /**
+ * What is allowed apart, and never among other things: reading one's mail. An operation starts with the name of its application, and one
+ * without a name does not go among others either.
+ */
+export const apart = ({ id, proposal }) => !proposal && (typeof id !== "string" || id.startsWith("mail."));
+const given = (reads, name) => reads.some((read) => read.allowed && read.id?.startsWith(name + "@"));
+/** An answer to a letter that is allowed, by whoever has not let their agent read the mail: it is not offered to the agent until then (`list` in app-reads.mjs). */
+export const lacksMail = ({ id, allowed, disabled }, reads) => allowed && !disabled && id?.startsWith("mail.reply@") === true && !given(reads, "mail.written-by");
+/**
+ * What the button of a group gives, of what is written in it: what is not allowed yet and does not go apart. With only one thing in the group
+ * there is nothing to give at once, and its own button is that one press.
+ */
+export function missing(rows) {
+  const together = rows.filter((read) => !apart(read));
+  return together.length > 1 ? together.filter((read) => !read.allowed) : [];
+}
+
+/**
  * What the page shows for a read, { status, body } with status 0 when there was no answer: "hidden" (the door is closed, or
  * a guest), "down" (it is not known) or "ready", with the ones connected apart from the ones that ended.
  */

@@ -2,7 +2,7 @@
 // what each agent may do in words, the line that connects one, and the companies that have nothing of it.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LINES, agentOf, agentsView, endedNow, mayDo, serverName } from "../public/_frame/v1/agents-model.js";
+import { LINES, agentOf, agentsView, endedNow, lacksMail, mayDo, missing, serverName } from "../public/_frame/v1/agents-model.js";
 import T from "../public/_frame/v1/es-profile.js";
 import { profilePage } from "../src/render-profile.mjs";
 
@@ -57,6 +57,29 @@ test("what an agent may do names only what its person allowed, and never more th
   assert.equal(may({ plane: "write" }, true), "Plane: ver. No puede cambiar ni borrar nada.");
   assert.equal(may({ plane: "write", mcp: "none" }), T.agent.door.notAllowed);
   assert.equal(may({ plane: "write", mcp: "write" }, true, false), T.agent.door.nothing);
+});
+
+test("one press gives what is not allowed yet in its group, and reading one's mail never goes among other things", () => {
+  const line = (id, own = {}) => ({ id, purpose: id, allowed: false, ...own }), of = (...rows) => missing(rows).map((read) => read.id);
+  const tasks = line("plane-tasks.mine@1"), next = line("appointments.next@1"), mail = line("mail.written-by@1");
+  assert.deepEqual(of(tasks, mail, next), ["plane-tasks.mine@1", "appointments.next@1"]);
+  assert.deepEqual(of({ ...tasks, allowed: true }, mail, next), ["appointments.next@1"]);
+  assert.deepEqual(of({ ...tasks, allowed: true }, mail, { ...next, allowed: true }), []);
+  // Another version of that reading, or another one of the mail, goes apart too, and so does one that nobody can name.
+  assert.deepEqual(of(tasks, next, line("mail.written-by@2"), line("mail.search@1"), line(undefined)), ["plane-tasks.mine@1", "appointments.next@1"]);
+  // An answer or a new letter are only prepared, and wait for a yes of their own.
+  assert.deepEqual(of(line("mail.reply@1", { proposal: true }), line("mail.write@1", { proposal: true })), ["mail.reply@1", "mail.write@1"]);
+  // With one thing in the group, its own button is already one press.
+  assert.deepEqual([of(tasks), of(tasks, mail), of(mail), of()], [[], [], [], []]);
+  assert.deepEqual([1, 5].map(T.agent.door.allowAll), ["Permitir el que falta", "Permitir los 5 que faltan"]);
+});
+
+test("an answer to a letter is of no use until its person lets the agent read the mail, and its line says so", () => {
+  const line = (id, own = {}) => ({ id, purpose: id, allowed: true, ...own }), reply = line("mail.reply@1", { proposal: true }), mail = line("mail.written-by@1");
+  const lacks = (read, ...others) => lacksMail(read, [read, ...others]);
+  assert.deepEqual([lacks(reply, { ...mail, allowed: false }), lacks(reply), lacks(reply, mail)], [true, true, false]);
+  // Not while it is not allowed, nor when the company has turned the mail off. A new letter does not need it, nor anything else.
+  assert.deepEqual([lacks({ ...reply, allowed: false }), lacks({ ...reply, disabled: "Buzón" }), lacks(line("mail.write@1", { proposal: true })), lacks(line("plane-tasks.finish@2", { proposal: true })), lacks(line(undefined))], [false, false, false, false, false]);
 });
 
 test("the line to paste has nothing that a terminal reads as something else", () => {
