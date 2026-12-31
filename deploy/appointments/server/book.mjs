@@ -14,6 +14,20 @@ export const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g,
 /** How many appointments a search gets. */
 export const FOUND = 10;
 
+/**
+ * The clients of `reads`, together the ones with the same words left to look for in what is written: everything of a client that is called as a
+ * word has that word already. Each word once.
+ */
+function byWords(reads, words) {
+  const groups = new Map();
+  for (const client of reads) {
+    const left = [...new Set(words.filter(({ clients }) => !clients.has(client)).map(({ word }) => word))], key = JSON.stringify(left);
+    if (!groups.has(key)) groups.set(key, { left, clients: [] });
+    groups.get(key).clients.push(client);
+  }
+  return [...groups.values()];
+}
+
 /** What somebody asked for is not right (422), is no longer there (404), has changed meanwhile (409) or was cancelled (410). */
 export class Refused extends Error {
   constructor(status, code) { super(code); this.status = status; this.code = code; }
@@ -26,10 +40,17 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     CREATE INDEX IF NOT EXISTS visits_by_day ON visits (date, time);
     CREATE TABLE IF NOT EXISTS cancelled (id TEXT PRIMARY KEY, date TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS approved_moves (part TEXT PRIMARY KEY, person TEXT NOT NULL, visit TEXT NOT NULL, at INTEGER NOT NULL)`);
+  // `folded`: the reason as it is looked for. A version of before 1.7.1 opens this file, and what it notes has none until this one is back.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('visits') WHERE name = 'folded'").get()) db.exec("ALTER TABLE visits ADD COLUMN folded TEXT");
+  db.exec(`CREATE INDEX IF NOT EXISTS visits_by_client ON visits (client, date, time);
+    CREATE INDEX IF NOT EXISTS visits_to_fold ON visits (id) WHERE folded IS NULL`);
+  db.function("plain", { deterministic: true }, plain);
+  const toFold = db.prepare("SELECT 1 FROM visits WHERE folded IS NULL LIMIT 1"), fold = db.prepare("UPDATE visits SET folded = plain(reason) WHERE folded IS NULL");
+  const foldAll = () => { if (toFold.get()) fold.run(); };
+  foldAll();
   const one = db.prepare("SELECT * FROM visits WHERE id = ?"), wasCancelled = db.prepare("SELECT 1 FROM cancelled WHERE id = ?");
   const between = db.prepare("SELECT * FROM visits WHERE date >= ? AND date <= ? ORDER BY date, time, id");
   const ofClient = db.prepare("SELECT * FROM visits WHERE client = ? ORDER BY date, time, id");
-  const every = db.prepare("SELECT * FROM visits ORDER BY date, time, id");
   const occupied = db.prepare("SELECT 1 FROM visits WHERE date = ? AND time = ? LIMIT 1");
   const receipt = db.prepare("SELECT 1 FROM approved_moves WHERE part = ? AND person = ?");
   const moved = (part, person) => Boolean(receipt.get(part, person));
@@ -82,7 +103,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       if (wasCancelled.get(id)) throw new Refused(410, "cancelled");
       const before = one.get(id);
       if (before && (before.made_by !== person || before.client !== client || before.date !== date || before.time !== time || before.reason !== text)) throw new Refused(409, "version_conflict");
-      if (!before) db.prepare("INSERT INTO visits (id, client, date, time, reason, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id, client, date, time, text, person, now());
+      if (!before) db.prepare("INSERT INTO visits (id, client, date, time, reason, made_by, made_at, folded) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(id, client, date, time, text, person, now(), plain(text));
       return { id };
     },
     /** Its name stays, without the client or the reason: whoever noted it may still be asking again. */
@@ -153,10 +174,17 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     home: ({ reads, can }) => work(between.all(day(), day()).filter((visit) => reads.has(visit.client) && !visit.arrived_by).map((visit) => ({
       ...seen(visit), client: { id: visit.client },
       ...(can.arrive.has(visit.client) && { completion: { label: t.arrived, past: t.registered }, revision: visit.revision }) }))),
-    /** What somebody looks for, of any day: `words`, each one with the clients that are called so. First what is to come, and then the last ones. */
+    /**
+     * What somebody looks for, of any day: `words`, each one with the clients that are called so. First what is to come, and then the last ones.
+     * SQLite reads only what is of their clients, and gives one more than what is shown: everybody else waits while it looks.
+     */
     found({ reads, words }) {
-      const today = day(), all = every.all().filter((visit) => reads.has(visit.client) && words.every(({ word, clients }) => clients.has(visit.client) || plain(`${t.found.kind} ${visit.reason} ${visit.time}`).includes(word)));
-      const hits = [...all.filter(({ date }) => date >= today), ...all.filter(({ date }) => date < today).reverse()];
+      foldAll();
+      const today = day(), groups = byWords(reads, words.filter(({ word }) => !plain(t.found.kind).includes(word))), when = ({ date, time, id }) => date + time + id;
+      const look = (side, order) => groups.flatMap(({ left, clients }) => db.prepare(`SELECT * FROM visits INDEXED BY visits_by_client WHERE client IN (SELECT value FROM json_each(?)) AND date ${side} ?
+        ${left.map(() => "AND (instr(folded, ?) OR instr(time, ?))").join(" ")} ORDER BY date ${order}, time ${order}, id ${order} LIMIT ?`)
+        .all(JSON.stringify(clients), today, ...left.flatMap((word) => [word, word]), FOUND + 1)).sort((a, b) => (when(a) < when(b) ? -1 : 1));
+      const ahead = look(">=", "ASC"), hits = ahead.length > FOUND ? ahead : [...ahead, ...look("<", "DESC").reverse()];
       return { schema_version: "oiksys-work.v1", more: hits.length > FOUND, found: hits.slice(0, FOUND).map((visit) => ({ ...seen(visit), client: { id: visit.client },
         ...(visit.arrived_by ? { state: t.found.came, done: true } : visit.date < today && { state: t.found.unmarked, done: true }) })) };
     },

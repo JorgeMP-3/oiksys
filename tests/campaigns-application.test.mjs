@@ -258,10 +258,16 @@ test("nobody else withdraws a piece, nor whoever uploaded it once it has been ap
 test("a database of before opens with what it had, and one with something withdrawn opens in the version of before", async (t) => {
   const file = join(await tempDir(t, "campanas-"), "campaigns.db"), db = new DatabaseSync(file), app = pieces(db, { retention: 730, day: () => TODAY });
   first(app); first(app, { id: id(2), picture: id(102), name: "Carta" });
-  db.exec("DROP TABLE withdrawn"); db.close();
+  db.exec("DROP TABLE withdrawn; DROP INDEX pieces_to_fold; ALTER TABLE pieces DROP COLUMN folded"); db.close();
   const again = new DatabaseSync(file), now = pieces(again, { retention: 730, day: () => TODAY });
   t.after(() => again.close());
   assert.equal(now.list({ reads: all, can: both, person: uploader }).items.length, 2);
+  // The search finds what was kept before, and what the version of before keeps while it is back, which writes nothing in `folded`.
+  const found = (word) => now.found({ reads: all, words: [{ word, clients: new Set() }], can: both, person: uploader }).found.map((one) => one.id);
+  assert.deepEqual([found("reyes"), found("carta")], [[id(1)], [id(2)]]);
+  const back = new DatabaseSync(file); back.prepare("UPDATE pieces SET name = 'Cartón', folded = NULL WHERE id = ?").run(id(2)); back.close();
+  assert.deepEqual([found("carton"), found("carta")], [[id(2)], []]);
+  again.prepare("UPDATE pieces SET name = 'Carta', folded = NULL WHERE id = ?").run(id(2));
   now.withdraw({ id: id(1), n: 1 }, uploader);
   // What the version of before reads: the tables that it knows, whole.
   assert.deepEqual([again.prepare("PRAGMA foreign_key_check").all(), again.prepare("PRAGMA user_version").get().user_version, now.list({ reads: all, can: both, person: uploader }).items.map(({ name }) => name)], [[], 1, ["Carta"]]);
@@ -670,6 +676,15 @@ test("whoever loses the client loses the picture too, with the address from befo
   const after = [await call(approver, "inicio"), await call(approver, "cliente?client=cl_bakery"), await call(approver, "buscar?word=cartel"), await call(approver, "buscar?word=x+cl_bakery")];
   assert.deepEqual([after[0].body.items, after[1].status, ...after.slice(2).map(({ status, body }) => [status, body.found])], [[], 404, [200, []], [200, []]]);
   assert.equal(after.some(({ bytes }) => bytes.includes(picture.src.slice(-36))), false, "nor is its address in any answer");
+});
+
+test("one search at a time for each person, and somebody else is answered in between", async (t) => {
+  const { app, call, up } = await serverWith(t, story()), { found } = app, looked = [];
+  await up(uploader, 101); await call(uploader, "pieza", poster);
+  let turn = 0;
+  app.found = (asked) => { looked.push(turn); setImmediate(() => turn++); if (looked.length === 2) throw Error("one that fails"); return found(asked); };
+  const told = await Promise.all(Array.from({ length: 12 }, async () => { const { status, body } = await call(approver, "buscar?word=cartel"); return [status, body.found?.length]; }));
+  assert.deepEqual([told.filter(([status, n]) => status === 200 && n === 1).length, told.filter(([status]) => status === 503).length, new Set(looked).size], [11, 1, 12], "one that fails holds nobody back, and no two in the same turn");
 });
 
 test("a client with many pieces shows the ones that wait and the last ones approved, and says how many more there are", () => {

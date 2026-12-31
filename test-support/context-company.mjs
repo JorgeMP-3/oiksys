@@ -13,9 +13,9 @@ export const DAY = 86_400_000, READ = "/internal/context/v1/read";
 const PAYS = { title: "Cómo paga", text: "A 30 días, por transferencia." };
 
 /** `names`: `{ <uuid>: name }`, the first one the owner. `guests` are not of the team, and `roles` says the role of each. `matrix` is the one of
- * the installation unless another comes. `wire`: the connector, with the agents that people connected (connected-agents.mjs). Nobody has a permission, and
- * there is no client. */
-export async function company(t, { names, guests = [], roles = {}, matrix = MATRIX, accountsGateway, signer = {}, fetchImpl, search = false, wire = null, whatsappBinding = null, dist, setTimer }) {
+ * the installation unless another comes. `wire`: the connector, with the agents that people connected (connected-agents.mjs). `tools`: the folder of the
+ * published ones. Nobody has a permission, and there is no client. */
+export async function company(t, { names, guests = [], roles = {}, matrix = MATRIX, accountsGateway, signer = {}, fetchImpl, search = false, wire = null, tools = null, whatsappBinding = null, dist, setTimer }) {
   const db = await testDb(t), issuer = INSTALLATION.loginIssuer, connector = randomBytes(32).toString("hex"), other = randomBytes(32).toString("hex");
   const clock = { now: Date.parse("2026-11-12T10:00:00Z") }, map = new IdentityMap({ db }), sessions = new Map();
   const [OWNER] = Object.keys(names);
@@ -30,7 +30,7 @@ export async function company(t, { names, guests = [], roles = {}, matrix = MATR
     if (roles[id]) await db.run("INSERT INTO role_assignments VALUES ($1,$2,$3,0)", [id, roles[id], OWNER]);
   }
   const server = createBffServer({ key: randomBytes(32), dist: dist ?? await tempDir(t, "context-"), ownerIds: [OWNER], matrix, membershipMode: "1", clientsPanel: "1", agents: wire && AGENTS,
-    accountsGateway, search, whatsappBinding, oidc: { signIn: true, client: { issuer } }, identity: { signer, isInternalRequest: async (req, peer) => peer === "proxy" && req.headers["x-peer"] === "proxy" },
+    accountsGateway, search, tools: tools && { dir: tools }, whatsappBinding, oidc: { signIn: true, client: { issuer } }, identity: { signer, isInternalRequest: async (req, peer) => peer === "proxy" && req.headers["x-peer"] === "proxy" },
     permissions: { services: parseServices(JSON.stringify({ mcp: { token_sha256: tokenHash(connector), apps: ["*"], scopes: ["context:read", "context:propose", "requests:agent", "apps:read"] }, crm: { token_sha256: tokenHash(other), apps: ["*"] } })) } },
   { db, setTimer, now: () => clock.now, fetchImpl: fetchImpl ?? wire?.fetch ?? (async () => { throw new Error("external request"); }) });
   assert.ok(await server.membershipReady);
