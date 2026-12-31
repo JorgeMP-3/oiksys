@@ -27,6 +27,13 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
       await page.locator(`[data-part="${href}"]`).first().click();
       await title(page).waitFor();
       const said = await title(page).innerText();
+      assert.equal(await panel(page).locator("nav [aria-current=page]").innerText(), said);
+      assert.equal(await panel(page).locator(".ok-panel-kind, .ok-panel-close").count(), 0);
+      if (href === "permisos") {
+        assert.equal(said, "Qué puedes ver y por qué");
+        await panel(page).locator(".ok-my-clients a b").first().waitFor();
+        await panel(page).locator(".ok-my-programs li").first().waitFor();
+      }
       await page.reload();
       await title(page).filter({ hasText: said }).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${href}: no sideways scroll`);
@@ -70,7 +77,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     // The key is shown first, and the list is read again after it.
     await panel(page).getByRole("button", { name: "Retirar", exact: true }).waitFor();
     // It is not said again: neither when the part is closed and opened, nor when the page is loaded.
-    if (wide) await press(panel(page), "Cerrar"); else await page.goBack();
+    if (wide) await panel(page).getByRole("link", { name: "Mi perfil", exact: true }).click(); else await page.goBack();
     await row.click();
     await panel(page).getByRole("button", { name: "Retirar", exact: true }).waitFor();
     assert.equal(await secret.count(), 0);

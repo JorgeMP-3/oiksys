@@ -8,7 +8,6 @@ const list = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -
 
 export default catalogue({
   title: "Mi perfil", anyone: "quien administra", unread: "No se ha podido leer", unreadLong: "No se ha podido leer ahora.", list, many,
-  groups: { look: "Cómo lo ves", can: "Tu acceso", connected: "Conexiones", more: "Tu cuenta" },
   notices: { name: "Avisos por correo", on: "Sí", off: "No", saving: "Guardando…", failed: "No se sabe si se ha guardado.", check: "Comprobar" },
   unknown: ["Eso no está en tu perfil", "Elige otra cosa de la lista."],
   look: { title: "Aspecto", mode: "Claro u oscuro", light: "Claro", dark: "Oscuro", opens: (name) => `Se abre en ${name}` },
@@ -25,6 +24,8 @@ export default catalogue({
       return by ? `Te ${what} dio ${by} ${day}` : `Te ${what} dieron a ti ${day}`;
     },
     fewer: (n, total) => phrase`en ${n === 1 ? agree("uno", "una") : small[n] ?? n} de tus ${small[total] ?? total} clientes`,
+    programs: n => n === 1 ? "Y abres un programa" : `Y abres ${small[n] ?? n} programas`,
+    missing: names => `No abres ${names.join(" ni ")}.`,
     use: names => `Puedes ${list(names)}`,
     does: {
       "plane-tasks": { leer: "ves tus tareas", crear: "creas y copias tareas", terminar: "terminas tus tareas", pasar: "pasas tus tareas a otra persona" },
