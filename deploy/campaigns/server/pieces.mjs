@@ -311,8 +311,12 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
      */
     home({ reads, can, person }) {
       const all = readable(reads), yesterday = addDays(day(), -1);
-      const recent = all.filter((piece) => piece.what === "approve" && localDay(new Date(piece.decided_at)) >= yesterday).sort((a, b) => b.decided_at - a.decided_at).slice(0, RECENT);
-      return { ...work(all.map((piece) => rowOf(piece, person, can)).filter(Boolean)), recent: recent.map((piece) => ({ id: piece.id, title: piece.name, client: { id: piece.client }, picture: pictureOf(piece), person: { id: piece.person }, state: t.state.approved, at: iso(piece.decided_at) })), withdrawn: takenFrom({ reads, can, person }) };
+      const approved = all.filter((piece) => piece.what === "approve").sort((a, b) => b.decided_at - a.decided_at);
+      const recent = approved.slice(0, RECENT).filter((piece) => localDay(new Date(piece.decided_at)) >= yesterday);
+      const items = all.map((piece) => rowOf(piece, person, can)).filter(Boolean);
+      // Only a finished version can stand in for the empty queue. No draft or answer text.
+      const preview = (piece) => ({ id: piece.id, title: piece.name, client: { id: piece.client }, picture: pictureOf(piece), person: { id: piece.person }, state: t.state.approved, at: iso(piece.decided_at) });
+      return { ...work(items), recent: recent.map(preview), ...(!items.length && { latest: approved.slice(0, 3).map(preview) }), withdrawn: takenFrom({ reads, can, person }) };
     },
     /**
      * What somebody looks for, approved or not: `words`, each one with the clients that are called so. First what waits, by day, and then

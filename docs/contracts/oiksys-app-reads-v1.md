@@ -90,6 +90,8 @@ grant ID, connection, person, generation and time. No missing grant is created.
 Withdrawal cancels all earlier grants for this person, connection and declaration still waiting in the portal,
 including those still waiting for the first session lookup, even if there was no saved choice. It deletes the grant under the same lock used for granting. Live calls check the same grant ID at each use of the pass and before delivery,
 so allowing again cannot revive an earlier call. A disconnected agent never regains access through an old grant.
+A page that was open while an application changed its declaration shows the stamp of before. `DELETE` with it takes that grant off too, and `PUT` with it is 404 (T, `tests/reworded.test.mjs`).
+What an agent had prepared with a declaration that changed ends, and [Inicio says why](oiksys-proposals-v1.md#when-a-permission-has-new-words).
 Restoring a company backup ends every connection in the copy before the portal opens. The connector and the database
 may still hold their old records. A person connects again and chooses each read afresh. Tareas returns `no_key`
 until the person's [Plane account and key](oiksys-way-out-v1.md#6-how-a-key-ends) have also been set up again.
