@@ -3219,6 +3219,8 @@ class Installation(unittest.TestCase):
         services, networks = overlay["services"], overlay["networks"]
         app, out = services["app-plane-tasks"], services["way-out-plane-tasks"]
         self.assertEqual((app["networks"], app["environment"]["OIKSYS_OUTSIDE"]), (["app-plane-tasks"], args.outside))
+        # Compose stops it before its way out: what it has in hand finishes with both.
+        self.assertEqual((app["depends_on"], "depends_on" in out), (["way-out-plane-tasks"], False))
         self.assertFalse([mount for mount in app["volumes"] if "/keys" in mount or "way-out" in mount])
         self.assertEqual(out["networks"], {"app-plane-tasks": {"aliases": ["way-out"]}, "out-plane-tasks": {}})
         self.assertIs(networks["app-plane-tasks"]["internal"], True)

@@ -14,7 +14,7 @@ const answer = mcpOut({ manifest, issuer, jwk: JSON.parse(readFileSync("/run/ide
 
 // While an update is tried nothing is looked at by itself.
 const round = () => { if (!existsSync("/keep/.trial")) answer.round().catch(() => {}); };
-setInterval(round, HOUR);
+setInterval(round, HOUR).unref();
 // Only in the network of the application, and not in the one to go out.
 const { address } = await lookup("way-out");
 createServer(answer).listen(8080, address);
