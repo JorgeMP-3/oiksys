@@ -91,7 +91,7 @@
 .adm-expiry b { display: block; padding: 0.375rem 0.875rem; font-size: 1.375rem; }
 @media (min-width: 60rem) {
   .ok-frame:has(.adm-board) .ok-stage { overflow: visible; }
-  .ok-frame:has(.adm-board) .ok-views { margin-left: var(--adm-left); padding-left: calc(var(--ok-topbar-pad) - 0.875rem); }
+  .ok-frame:has(.adm-board) .ok-views { margin-left: var(--adm-left); padding-left: calc(var(--ok-topbar-pad) - var(--adm-tab-pad)); }
   .ok-frame:has(.adm-board) .ok-page { background: var(--adm-ground); }
   .adm-board { display: grid; grid-template-columns: var(--adm-left) minmax(0,1fr); height: calc(100dvh - var(--ok-topbar-h) - var(--ok-views-h) - var(--ok-strip, 0px)); }
   .adm-rail { margin-top: calc(-1 * var(--ok-views-h)); }

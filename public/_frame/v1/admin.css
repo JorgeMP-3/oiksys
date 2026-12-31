@@ -85,21 +85,20 @@
 }
 
 /* The first tab starts over the open detail, leaving the full left column for the list. */
-.ok-work[data-ok-current="administration"] { --adm-ground: var(--ok-surface); --adm-left: 20rem; --ok-views-h: 3.75rem; }
+.ok-work[data-ok-current="administration"] { --adm-ground: var(--ok-surface); --adm-left: 20rem; --adm-tab-pad: 0.875rem; --ok-views-h: 3.75rem; }
 [data-ok-mode="dark"] .ok-work[data-ok-current="administration"] { --adm-ground: var(--ok-bg); }
 [data-ok-current="administration"] .ok-frame .ok-topbar { background: var(--adm-ground); --ok-topbar-field: var(--ok-surface-2); }
 [data-ok-current="administration"] .ok-frame .ok-views { align-items: center; gap: 0.125rem; padding-inline: 1.25rem; border: 0; background: var(--adm-ground); }
-[data-ok-current="administration"] .ok-views a { margin: 0; min-height: 2.75rem; padding: 0.625rem 0.875rem; color: var(--ok-fg-2); font-size: 1.0625rem; font-weight: 620; }
+[data-ok-current="administration"] .ok-views a { margin: 0; min-height: 2.75rem; padding: 0.625rem var(--adm-tab-pad); color: var(--ok-fg-2); font-size: 1.0625rem; font-weight: 620; }
 [data-ok-current="administration"] .ok-views a:hover { background: var(--ok-surface-2); }
 [data-ok-current="administration"] .ok-views a[aria-current] { background: var(--ok-fg); color: var(--adm-ground); }
 [data-ok-current="administration"] .ok-views a[aria-current]::after { display: none; }
 @media (min-width: 60rem) {
-  [data-ok-current="administration"] .ok-frame .ok-views { padding-inline: max(var(--ok-topbar-pad), min(calc(100vw - 52rem), calc(var(--adm-left) + var(--ok-topbar-pad) - 0.875rem))) var(--ok-topbar-pad); }
+  [data-ok-current="administration"] .ok-frame .ok-views { padding-inline: max(var(--ok-topbar-pad), min(calc(100vw - 52rem), calc(var(--adm-left) + var(--ok-topbar-pad) - var(--adm-tab-pad)))) var(--ok-topbar-pad); }
 }
 @media (max-width: 85rem) { .ok-work[data-ok-current="administration"] { --adm-left: 17.75rem; } }
 @media (min-width: 105rem) { .ok-work[data-ok-current="administration"] { --adm-left: 24.5rem; } }
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
-  .ok-work[data-ok-current="administration"] { --adm-left: clamp(25rem, 13vw, 28.75rem); --ok-views-h: 4.5rem; }
-  [data-ok-current="administration"] .ok-frame .ok-views { padding-left: calc(var(--adm-left) + var(--ok-topbar-pad) - 1.125rem); }
-  [data-ok-current="administration"] .ok-views a { font-size: 1.25rem; padding: 0.75rem 1.125rem; }
+  .ok-work[data-ok-current="administration"] { --adm-left: clamp(25rem, 13vw, 28.75rem); --adm-tab-pad: 1.125rem; --ok-views-h: 4.5rem; }
+  [data-ok-current="administration"] .ok-views a { font-size: 1.25rem; padding-block: 0.75rem; }
 }
