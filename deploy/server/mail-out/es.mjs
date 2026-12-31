@@ -28,7 +28,7 @@ export default {
   taken: ({ address, by }) => (by === "company" ? `Tu dirección, ${address}, está conectada como buzón de la empresa. Quien administra elige quién la lee.`
     : `Otra persona de la empresa ha conectado ${address} en OikSys. Conéctalo tú y dejará de tenerlo. Si no le diste la clave, cambia antes la contraseña de tu correo.`),
   lost: "Tu correo se ha desconectado. Conéctalo otra vez.",
-  ask: "Pregúntale a tu agente", example: "«¿Qué me ha escrito Luis?»",
+  ask: "Pregúntale a tu agente", example: "«¿Qué me han escrito hoy?»",
   allow: "La primera vez, dale permiso en Mi perfil → Tu agente.", agent: "Ir a Tu agente",
   steps: "Consigue una clave para OikSys", address: "Tu dirección de correo", key: "Pega aquí la clave", connect: "Conectar", change: (several) => (several ? "Cambiar la clave o el correo" : "Cambiar la clave"), disconnect: "Desconectar", cancel: "Cancelar",
   done: "Clave guardada.", gone: "Desconectado. OikSys ya no tiene tu clave.", still: "La clave de antes sigue valiendo en tu correo. Bórrala también allí.",
