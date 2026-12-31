@@ -28,6 +28,7 @@ COPY deploy/server/build-site.mjs deploy/server/application.mjs deploy/server/co
 COPY deploy/server/way-out deploy/server/way-out
 COPY deploy/server/mail-out deploy/server/mail-out
 COPY deploy/server/mcp-out deploy/server/mcp-out
+COPY deploy/server/telegram-out deploy/server/telegram-out
 COPY deploy/server/iam/es.json .
 ENV OIKSYS_INSTALLATION_DIR=/site
 USER node

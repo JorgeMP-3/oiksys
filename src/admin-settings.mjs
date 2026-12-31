@@ -23,8 +23,8 @@ export function descriptor(matrix, noun = CLIENT_NOUN) {
     // Clients apart. With false, a guest does not see their data in OikSys; Plane does not change.
     { key: "clientes.pueden_entrar", type: "boolean", label: person("Los clientes pueden entrar", "Las personas invitadas pueden entrar"), default: true, group: "clientes",
       help: SERVICES.plane ? person("Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.", "Si las personas invitadas ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.") : T.local.guestSetting },
-    ...[...programs.values()].map(({ key, label, actions }) => ({ key, label, type: "boolean", default: false,
-      group: "agent_programs", help: A.settings.programs[1], ...(actions ? { actions } : {}) })),
+    ...[...programs.values()].map(({ key, label, actions, bot }) => ({ key, label, type: "boolean", default: false,
+      group: "agent_programs", help: A.settings.programs[1], ...(actions ? { actions } : {}), ...(bot ? { bot } : {}) })),
     ...(!SERVICES.plane ? [] : [
     // A single button: it is switched on in the release that opens the own sign-in and switched off from
     // here without deploying. With the own sign-in closed it does nothing: the front page goes on with «Entrar con

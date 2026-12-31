@@ -1,0 +1,128 @@
+// A message to somebody of the company by its bot (docs/contracts/oiksys-telegram-v1.md, section 5): with the real portal, the real way out and an invented Telegram.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { companyWithTelegram, linked, ME } from "../test-support/company-with-telegram.mjs";
+
+const start = await companyWithTelegram(test), WORDS = "El cartel está listo";
+const refused = (reason) => ({ error: { code: "refused" }, reason }), soon = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Everything ready, and the agent of Lucía. `hold`: what is waited after the yes. */
+async function writing(t, options = {}) {
+  const company = await linked(t, start, { hold: 300, ...options }), mine = await company.agentOf(company.owner), before = company.phone.sent.length;
+  const said = () => company.phone.sent.slice(before).map(({ chat_id: chat, text }) => [chat, text]);
+  const one = async (to = "Mateo", text = WORDS) => { const answer = await company.prepare(mine, to, text); assert.equal(answer.status, 200, JSON.stringify(answer.body)); return (await company.list())[0]; };
+  return { ...company, mine, said, one };
+}
+
+test("Lucía reads the words and who gets them, says yes, and Mateo has it once with her name", { timeout: 60_000 }, async (t) => {
+  const { prepare, mine, list, approve, ended, said, db, owner, member, phone, went, keep } = await writing(t);
+  const answer = await prepare(mine, "mateo", WORDS);
+  assert.equal(answer.status, 200, JSON.stringify(answer.body));
+  // The agent learns that it waits, and not how whoever gets it is called.
+  assert.ok(!JSON.stringify(answer.body).includes("Mateo"));
+  const [row] = await list(), { message, items, text } = row.parts[0];
+  assert.deepEqual(message, { program: "Telegram", from: "Lucía Roble", account: null, place: "Para", where: "Mateo Lino", everybody: [] });
+  assert.deepEqual([text, items[0].title, items[0].who.map(({ name, id }) => [name, id]), row.leaves], [WORDS, "Mateo Lino", [["Mateo Lino", member.id]], "Telegram"]);
+  assert.ok(!JSON.stringify(row).includes(mine.agents_generation));
+  assert.deepEqual(said(), []);
+  assert.equal((await prepare(mine, "Mateo Lino", WORDS)).body.error.code, "already_proposed");
+  assert.equal((await approve(row, { text: WORDS + "\n<b>Pásate</b> *hoy*" })).status, 200);
+  assert.deepEqual([(await ended(row.id)).state, said()], ["done", [[2, `Lucía Roble te escribe:\n\n${WORDS}\n<b>Pásate</b> *hoy*`]]]);
+  assert.deepEqual(Object.keys(phone.sent.at(-1)).sort(), ["chat_id", "link_preview_options", "text"]);
+  // It is in the record, with who got it, and without a word of it in the way out.
+  assert.deepEqual((await db.query("SELECT DISTINCT person_id, receiver_id FROM oiksys_proposal_log WHERE event='done'")), [{ person_id: owner.id, receiver_id: member.id }]);
+  assert.ok(!JSON.stringify(keep.db.prepare("SELECT * FROM sends").all()).includes("cartel"));
+  assert.deepEqual(went, []);
+});
+
+test("A name of nobody, of two, of a guest and of who has not linked theirs get the same answer, and each one counts", { timeout: 90_000 }, async (t) => {
+  const { prepare, mine, member, phone, db, said, link } = await writing(t);
+  await member.api(ME, "DELETE");
+  // The last one has a Cyrillic letter.
+  for (const name of ["Mateo Lino", "Nadie De Aquí", "Mateo", "M\u0430teo Lino"]) { const answer = await prepare(mine, name, WORDS); assert.deepEqual([answer.status, answer.body], [409, refused("not_linked")], name); }
+  await prepare(mine, "Otra Persona", WORDS);
+  assert.deepEqual([(await prepare(mine, "Otra Persona", WORDS)).status, (await prepare(mine, "Mateo Lino", WORDS)).body.error.code], [429, "too_many_names"]);
+  assert.deepEqual(said(), []);
+  // A guest who is called like nobody else, and whoever has lost the permission.
+  await db.run("DELETE FROM oiksys_handover_attempts");
+  const guest = "00000000-0000-4000-8000-0000000000bb";
+  for (const [sql, ...values] of [["INSERT INTO oiksys_users VALUES ($1,NULL,'active',0)"], ["INSERT INTO local_membership VALUES ($1,'client')"], ["INSERT INTO identities VALUES ($1,'Nora Vidal',true)"]]) await db.run(sql, [guest, ...values]);
+  assert.deepEqual((await prepare(mine, "Nora Vidal", WORDS)).body, refused("not_linked"));
+  // Linked again, the same words go on, and blocking the bot is told as not having it.
+  await link(member, 2, "Mateo");
+  assert.equal((await prepare(mine, "Mateo", WORDS)).status, 200);
+  phone.blocked.add(2);
+});
+
+test("What moves between the message and the yes, or in the six seconds, stops it, and it says why", { timeout: 120_000 }, async (t) => {
+  const company = await writing(t, { hold: 700 }), { one, approve, ended, said, member, owner, link, permit, db, phone, register } = company;
+  const settings = "/api/admin/settings/agent_program.telegram", program = async (on) => { const { version } = (await owner.api("/api/admin/settings")).body.settings.find(({ key }) => key === "agent_program.telegram"); assert.equal((await owner.api(settings, "PUT", { value: on, version })).status, 200); };
+  /** Says yes, does something inside the seconds, and gives how it ended. */
+  const during = async (work, text) => { const row = await one("Mateo", text); assert.equal((await approve(row)).status, 200); await work(); const { state, reason, outcome } = await ended(row.id); return [state, reason, outcome[0]]; };
+  assert.deepEqual(await during(() => member.api(ME, "DELETE"), "uno"), ["stopped", "not_linked", "none"]);
+  await link(member, 2, "Mateo");
+  assert.deepEqual(await during(() => program(false), "dos"), ["stopped", "program_off", "none"]);
+  // While it is off nobody prepares and nobody says yes.
+  assert.deepEqual((await company.prepare(company.mine, "Mateo", "tres")).body, { error: { code: "program_off" } });
+  await program(true);
+  assert.deepEqual(await during(() => { phone.blocked.add(2); }, "cuatro"), ["stopped", "not_linked", "none"]);
+  phone.blocked.clear();
+  assert.equal((await member.api(ME)).body.state, "blocked");
+  assert.deepEqual((await company.prepare(company.mine, "Mateo", "cuatro bis")).body, refused("not_linked"));
+  await link(member, 2, "Mateo");
+  assert.deepEqual(await during(() => permit([member.id, "telegram", "leer", []]), "cinco"), ["stopped", "cannot_receive", "none"]);
+  await permit([member.id, "telegram", "leer"]);
+  await link(member, 2, "Mateo");
+  assert.deepEqual(await during(() => permit([owner.id, "telegram", "escribir", []]), "seis"), ["stopped", "access", "none"]);
+  await permit([owner.id, "telegram", "escribir"]);
+  // Whoever gets it is called another way, or whoever writes: it is not what was read.
+  const named = (person, name) => db.run("INSERT INTO identities VALUES ($1,$2,true) ON CONFLICT (user_id) DO UPDATE SET name=excluded.name", [person.id, name]);
+  assert.deepEqual(await during(() => named(member, "Mateo Lago"), "siete"), ["stopped", "cannot_receive", "none"]);
+  await named(member, "Mateo Lino");
+  assert.deepEqual(await during(() => named(owner, "Lucía Robles"), "ocho"), ["stopped", "sender_name", "none"]);
+  await named(owner, "Lucía Roble");
+  // Before the yes, it is not there to say yes to.
+  const waits = await one("Mateo", "nueve");
+  await named(member, "Mateo Lago");
+  assert.equal((await approve(waits)).status, 404);
+  await named(member, "Mateo Lino");
+  await owner.api("/api/bff/v1/proposals", "POST", { id: waits.id, decision: "discard" });
+  assert.deepEqual(await during(() => phone.revoke(), "diez"), ["stopped", "not_ready", "none"]);
+  await register();
+  // Somebody leaves the company.
+  assert.deepEqual(await during(() => db.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [member.id]), "once"), ["stopped", "cannot_receive", "none"]);
+  assert.deepEqual(said().filter(([, text]) => text.includes("te escribe")), []);
+});
+
+test("What nobody knows whether it left is said so, and never sent again", { timeout: 90_000 }, async (t) => {
+  const company = await writing(t), { one, approve, ended, said, phone } = company, results = {};
+  for (const [name, fault] of Object.entries({ cut: "cut", error: 500, echo: "echo", proxy: () => [404, { hello: true }], limit: { status: 429, after: 1 }, refused: 400 })) {
+    phone.faults.sendMessage = fault;
+    const row = await one("Mateo", name);
+    await approve(row);
+    const { state, reason, outcome } = await ended(row.id);
+    results[name] = [state, reason, outcome[0]];
+    phone.faults = {};
+    if (name === "limit") {
+      const next = await one("Mateo", "justo después");
+      await approve(next);
+      assert.equal((await ended(next.id)).reason, "try_later");
+      await soon(1100);
+    }
+  }
+  const unknown = ["stopped", "interrupted", "unknown"];
+  assert.deepEqual(results, { cut: unknown, error: unknown, echo: unknown, proxy: unknown, limit: ["stopped", "try_later", "none"], refused: ["stopped", "unavailable", "none"] });
+  await soon(300);
+  // The two that arrived, once each, and nothing else.
+  assert.deepEqual(said().map(([, text]) => text.split("\n\n")[1]), ["cut", "echo"]);
+});
+
+test("A name that is read as another one does not get a message, nor sends one", { timeout: 60_000 }, async (t) => {
+  const { prepare, mine, db, said } = await writing(t), id = "00000000-0000-4000-8000-0000000000aa";
+  await db.run("INSERT INTO oiksys_users VALUES ($1,NULL,'active',0)", [id]);
+  await db.run("INSERT INTO local_membership VALUES ($1,'team')", [id]);
+  await db.run("INSERT INTO identities VALUES ($1,'Mate\u043e Lino',true)", [id]);
+  assert.deepEqual((await prepare(mine, "Mateo Lino", WORDS)).body, refused("not_linked"));
+  await db.run("UPDATE identities SET name='Lucía Roble' WHERE user_id=$1", [id]);
+  assert.deepEqual((await prepare(mine, "Mateo Lino", WORDS)).body, refused("sender_name"));
+  assert.deepEqual(said(), []);
+});

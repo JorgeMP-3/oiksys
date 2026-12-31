@@ -91,3 +91,11 @@
 @container ok-list (min-width: 56.25rem) {
   .ok-row.is-set { grid-template-columns: 1.125rem calc(min(35rem, 0.55 * (100% - 15.875rem)) + 0.75rem) minmax(0, 1fr); }
 }
+
+/* The Telegram of a person (profile-notices.js): how it is, and one thing to do. While a code waits, the code leads. */
+.ok-row.is-set.ok-telegram { align-items: start; }
+.ok-telegram-now { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-width: 0; grid-column: 3 / -1; overflow-wrap: anywhere; }
+.ok-telegram-now .ok-btn { min-height: 2.75rem; }
+.ok-telegram-code { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.ok-telegram-code strong { font: 700 1.75rem/1.2 var(--ok-font-num); letter-spacing: 0.06em; }
+.ok-telegram-code > span { flex: 1 0 100%; color: var(--ok-fg-2); }
