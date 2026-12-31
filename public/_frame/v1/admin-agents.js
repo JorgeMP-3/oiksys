@@ -31,7 +31,7 @@ export function agentPrograms({ admin, looks, leads, mark, settings, more, row, 
   const live = () => state().connected?.agents.filter(one => one.connected) ?? [];
   function rail() {
     const { connected } = state(), k = A.connected;
-    const people = live(), past = connected?.agents.filter(one => !one.connected) ?? [];
+    const people = live(), past = connected?.agents.filter(one => !one.connected).sort((a, b) => b.ended - a.ended) ?? [];
     const entry = one => {
       const whose = one.person.name || A.unnamed;
       return html`<div class="adm-who" data-ended=${String(!one.connected)}>
@@ -43,7 +43,8 @@ export function agentPrograms({ admin, looks, leads, mark, settings, more, row, 
         ${!admin.agentsDoor ? html`<p>${P.noDoor}</p>` : !connected ? loading() : connected.kind !== "ready" ? problemLine(k.down, button({ label: T.retry, click: admin.readConnected })) : html`
           <p>${people.length ? P.connections(people.length) : k.none}<small>${P.grants}</small></p>
           ${people.map(entry)}
-          ${past.length ? html`<h3>${P.ended}</h3>${past.map(entry)}` : nothing}`}
+          ${past.length ? html`<h3>${P.ended}</h3>${past.slice(0, 3).map(entry)}` : nothing}
+          ${past.length > 3 ? html`<details class="adm-ended"><summary>${P.showEnded(past.length)}</summary>${past.slice(3).map(entry)}</details>` : nothing}`}
         ${more.topics(row, admin.topics().filter(one => one.id !== "connected"))}
       </div>
       ${admin.agentsDoor ? html`<div class="adm-connections">${leads({ id: "connected" }, "agents", P.details)}</div>` : nothing}
@@ -68,7 +69,7 @@ export function agentPrograms({ admin, looks, leads, mark, settings, more, row, 
           ${!stopped ? nothing : html` · ${person?.mine ? P.mineStop(longMoment(stopped.at)) : person?.name ? P.stoppedBy(person.name, longMoment(stopped.at)) : P.stoppedAt(longMoment(stopped.at))}`}</p>`}
       </div></header>
       ${controls.change("programs", setting, !on, on ? P.stop(label) : P.resume(label))}
-      ${more.programs({ settings: [setting] })}
+      ${more.programs({ settings: [setting], compact: true })}
     </section>`;
   }
   return () => {
