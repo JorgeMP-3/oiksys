@@ -324,3 +324,12 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   const { stderr } = await restart();
   assert.ok(stderr.includes(join(dir, "modules/cita/oiksys-modulo.json") + " field ENOENT"));
 });
+
+test("an application says where the search of an agent looks, only at the address where a person already searches in it", async () => {
+  const campaigns = JSON.parse(await readFile("deploy/campaigns/oiksys-modulo.json")), change = (work) => { const card = structuredClone(campaigns); work(card.agent_operations[0], card); return card; };
+  assert.equal(application(campaigns).manifest.agent_operations.length, 1);
+  for (const wrong of [(op) => { op.id = "campaigns.look"; }, (op) => { op.path = "/api/campanas/v1/lista"; }, (op) => { op.path = "/api/citas/v1/buscar"; }, (op) => { op.method = "POST"; }, (op) => { op.permisos = ["campaigns:editar"]; },
+    (op) => { op.por_cliente = false; }, (op) => { op.input = {}; }, (op) => { op.output = {}; }, (op) => { op.tipo = "buscar"; }, (op) => { delete op.datos_personales; }, (op, card) => { card.agent_operations.push({ ...op, version: "2" }); },
+    (op, card) => { delete card.interfaz.busqueda; }, (op, card) => { card.interfaz.busqueda = ["aprobar"]; }])
+    assert.throws(() => application(change(wrong)), /agent_operations|interfaz/, String(wrong));
+});
