@@ -138,8 +138,10 @@ const personKind = ({ program, where, they = where ?? "Esa persona", them = wher
 /** A message for a program of outside. Its names come from the card of that program and, `account` and `where`, from what others wrote there: always between «». Neither is in what became of it. */
 export const messageKind = ({ program, from, account, where }) => (from ? personKind({ program, where }) : {
   app: program, icon: "chat", label: "Mensaje preparado", title: () => `Mensaje para ${quoted(where)}`,
-  program: account ? `En ${program}, con tu cuenta` : `En ${program}, con tu cuenta de allí`, words: "Tu mensaje",
-  yes: (_, calls, everybody) => (everybody ? "Enviar y avisar a todo el mundo" : calls ? "Enviar y avisar" : "Enviar mensaje"), will: () => "Saldrá una sola vez, con tu nombre. OikSys no puede borrarlo después.",
+  // Without a name, OikSys does not know whose account it is: somebody may have come in where a colleague had left theirs open.
+  program: account ? `En ${program}, con tu cuenta` : `En ${program}`, words: "Tu mensaje",
+  yes: (_, calls, everybody) => (everybody ? "Enviar y avisar a todo el mundo" : calls ? "Enviar y avisar" : "Enviar mensaje"),
+  will: () => `Saldrá una sola vez, con ${account ? "tu nombre" : `el nombre de la cuenta con la que entraste en ${program}`}. OikSys no puede borrarlo después.`,
   // The words that call one person or a group are codes of the program, and nothing here says whose they are.
   calls: (words, everybody) => `${list(words.map(quoted))} ${words.length === 1 ? "avisa" : "avisan"} ${everybody ? `a todas las personas de ${quoted(where)}` : `a una persona o a un grupo de ${program}. Aquí no se ve a quién`}.`,
   // In the list: the words, because two messages for the same place are told apart by them.
