@@ -134,6 +134,11 @@ test("only somebody of the team with a session, only reading, and only whoever a
   // The connector, with the credential that lets it read for an agent.
   for (const path of [OWN, ALL]) assert.equal((await f.agent(BEA, null, { method: "GET", path })).status, 401, "no service");
   assert.equal((await f.as(BEA, "GET", OWN)).stored, "private, no-store");
+  const card = "/api/bff/v1/proposal-card?id=" + randomUUID();
+  assert.deepEqual(await code(GUEST, "GET", card), [403, "forbidden"]);
+  assert.equal((await fetch(f.base + card)).status, 401);
+  assert.equal((await f.agent(BEA, null, { method: "GET", path: card })).status, 401);
+  assert.equal((await f.as(BEA, "GET", card)).stored, "private, no-store");
 });
 
 test("whoever stops administering while the answer is prepared does not get it", async t => {
