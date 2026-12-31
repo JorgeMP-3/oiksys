@@ -186,7 +186,7 @@ In `items`, each one of `who` has `name`, as it was read, and `id` and `photo` w
 the page draws the initials. Whoever sees the list is of the team, which already sees those photos.
 
 **Taking it back.** The yes is kept at once and nothing begins until six seconds later. The list says both moments: `yes_at` and `begins_at`. Until then `undo`,
-from any page of that person, leaves the list as it was, waiting for a yes. It is the server that waits, so closing the page changes nothing. From
+from any page of that person, leaves the list as it was, waiting for a yes. If the yes had other words than the ones that there were, the list has the ones that there were again, and theirs are over them, [not sent](oiksys-unsent-v1.md). It is the server that waits, so closing the page changes nothing. From
 `begins_at` on it is 409 `begun`, and nothing is undone, also while a part waits for something else: a program that is off, an answer that was lost.
 An `undo` and the first part cannot both win (T, `tests/proposals-tasks.test.mjs`).
 What is not done 24 hours after `yes_at` stops.
@@ -214,6 +214,8 @@ Nothing else in the card says so, so a portal from before reads the same card. W
   Any other change with one of the two is 400.
 - They are saved in the transaction of the yes, in the subject, in what is shown and in the `seal`, whose `title` and `text` have to be the ones that were read when it was prepared: a program that puts others there prepares nothing.
   So what is done is what its person left written, and the way out compares it with that.
+- **What they have corrected and not sent is there when they come back,** in any page of theirs, and the card says whose the words are: [`oiksys-unsent-v1`](oiksys-unsent-v1.md). It is so for [a personal change](#a-personal-change) too. While it is there, a yes with
+  the words of the agent is 409 `changed` and nothing is done (T, `tests/unsent.test.mjs`, `tests/unsent-browser.test.mjs`).
 - For whom, for which client and by when are not corrected here: they are of the agent's input, and to change one its person says no and asks again.
 - If one of the two changed, [its agent](oiksys-agent-home-v1.md#which-one-it-is) hears that it is done and for whom, and not the words (T, `tests/give-a-task.test.mjs`, `tests/agent-home.test.mjs`).
 
@@ -251,7 +253,7 @@ was lost meanwhile (T, `tests/appointment-proposals.test.mjs`).
 - If whoever said yes is no longer in that project of Plane, or only looks at it, a copy or a task for somebody that has not begun stops with `outside`: to wait would not mend it (T,
   `tests/give-a-task.test.mjs`, `tests/proposals-put-back.test.mjs`).
 - If the person loses a client that a part needs, that part stops with `client`. If they lose the permission, the consent or the agent, all that is left stops with
-  `access` (T).
+  `access` (T). If only the words of a permission of their agent changed, with [`words_changed`](#when-a-permission-has-new-words).
 
 The pass has `canal: "approved"`, the operation, the list and the part. It only exists while that part is being
 asked for, and every request asks `/me` again. There the portal gives `approval`: `id`, `part`, `operation`, `client`, `project`, `seal`, what
@@ -275,6 +277,19 @@ Inicio says, in the same sheets, which things are done, which are not, and which
 OikSys does not ask again by itself for what is missing. The page gives the person a text to copy for their agent, with what is not there by client. The list
 that the agent prepares from it needs a yes of its own.
 Of a client that they no longer have it only says how many things there were and what became of them (T).
+
+### When a permission has new words
+
+An application that changes the declaration of a line has to be [allowed again](oiksys-app-reads-v1.md), whichever line it is: the one of the change, or the one of [the letters](oiksys-mail-v1.md#preparing-a-reply) that it answers. What an agent had
+prepared before that can never be done, and its person is told so instead of finding that it is not there:
+
+- What waited for a yes ends with `words_changed` in every part, nothing of it done. It stays in Inicio with its words, so that they can copy them, until it is read or a week later. The list says `waited: true`: `yes_at` is then only when it ended.
+- What had its yes and had not begun, or was half done, stops with the same reason.
+- Each part has `lines`: what those permissions say now, as Mi perfil shows them. Inicio names them and leads there.
+
+It is said only if that is all that is missing. What its person took off, or lost with a client, a permission or the agent, goes without a word, as before. Nothing leaves because of it, and a yes from an Inicio that was open is the same 404. It is looked at when
+Inicio is asked for and just before the new words are allowed, so whoever allows them first is told too. In the log it is `expired`, or `stopped` if it had its yes, with that reason. Installing an application again gives its lines another identity, and says the same
+(T, `tests/reworded.test.mjs`, `tests/reworded-tasks.test.mjs`).
 
 ### The same copy again
 
@@ -404,7 +419,7 @@ Whoever receives it is in the same request that creates it, and Plane tells nobo
 
 ## 5. What is kept
 
-The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. After that, only who, with which connection, which change, in which
+The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. If the yes had other words, the ones that there were go with it, for whoever takes it back. After that, only who, with which connection, which change, in which
 clients, how many things, who received it and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T). Of its words there is only a digest, that says whether [a new letter](oiksys-mail-v1.md#writing-first) is the same as one that left, and cannot be read back. There is also each one that a program refused to prepare, with its reason.
 Its person and whoever administers [read it](oiksys-agent-reads-v1.md#the-changes-that-it-proposed), of the clients that they see. A personal change, only its person.
 What was prepared from a mailbox goes before that, [when it is disconnected](oiksys-mail-v1.md#disconnecting) (T, `tests/mail-gone.test.mjs`). If its person did not do it, what waited says so until they read it, with the reason `mailbox_gone` and without a word of what it was.
