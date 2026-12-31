@@ -9,8 +9,8 @@ export const nameOf = (value) => (typeof value === "string" && value.trim() && !
 export const same = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a ?? null) === JSON.stringify(Array.isArray(b) ? [...b].sort() : b ?? null);
 
 // ── Where the page is ──
-export const VIEWS = ["people", "roles", "record", "settings", "company"];
-const ASKED = { people: null, roles: "puestos", record: "registro", settings: "ajustes", company: "empresa" };
+export const VIEWS = ["people", "programs", "agents", "roles", "record", "company", "settings"];
+const ASKED = { people: null, programs: "aplicaciones", agents: "agentes", roles: "puestos", record: "registro", settings: "ajustes", company: "empresa" };
 /** The part of the record with what the agents read, as `open`: it is a list of its own, and no panel. */
 export const READS = "agentes";
 /** Of the open thing of the record: null, it is not the list of the agents; "", it is of every one; or the identifier of the one that is alone. */
