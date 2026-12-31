@@ -119,8 +119,10 @@ With the session of whoever administers (`can_manage_roles`; otherwise 403). The
 The two writes answer with the client and `schema_version: "oiksys.client-registry.cliente.v1"`. `reason` is optional
 text, up to 500 characters, kept with the link. OikSys does not ask Plane whether the project exists.
 
-The first link of a project already granted to a company agent can give that agent a client. On both `POST` and
-`PATCH`, [the same grant rule](oiksys-permisos-v1.md#administration) applies before linking.
+The first link of a project already granted to a company agent can give that agent a client. The first link of a
+project to a client that an agent already has gives it that project. On both `POST` and `PATCH`,
+[the same grant rule](oiksys-permisos-v1.md#administration) applies before linking, as if either were given by hand: a
+project of no client is given only by an owner, or by whoever reads all, or that project, in that application.
 
 ```json
 { "schema_version": "oiksys.client-registry.links.v1", "client_id": "cl_…", "links": [
@@ -133,7 +135,7 @@ Errors are `{"error": {"code": "…"}}`, plus the fields named here:
 | Answer | When |
 |---|---|
 | 400 `invalid_client` | A name, state, project or reason that is not valid; an unknown field; a `PATCH` that changes nothing |
-| 403 `agent_grant_out_of_scope` | The link would give an agent a new client that the administrator cannot read in that application. An owner can make the link |
+| 403 `agent_grant_out_of_scope` | The link would give an agent a client or a project that the administrator cannot read in that application. An owner can make the link |
 | 404 `not_found` | No client with that ID |
 | 409 `version_conflict` (with `version`) | Somebody changed the client after it was read. Read it again |
 | 409 `plane_project_taken` (with `client_id`) | That project is, or has been, another client's |
