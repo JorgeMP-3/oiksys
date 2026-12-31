@@ -13,6 +13,7 @@ import { refsOf } from "./client-id.js";
 import { isCompany } from "./known-topics.js";
 import { dayIn, momentOf } from "./clients-context.js";
 import { namedDay, shortDay, todayParts } from "./work-dates.js";
+import { createLater } from "./later.js";
 import { clean } from "./typed.js";
 import { LIMITS } from "./problems-model.js";
 import { together } from "./together.js";
@@ -33,6 +34,8 @@ const more = (n) => n > 1 ? html`, <span>${L.more(n - 1)}</span>` : nothing;
 
 export function directoryView({ place, clients, blocks, data, manages, people, decided, open, named, refOf, formProblem, draw, pending, drafts, recipients }) {
   const me = data.person ?? {}, day = (at) => dayIn(at, Date.now(), data.time_zone);
+  const later = createLater({ person: me.id ?? "" });
+  addEventListener("storage", (event) => { if (later.changed(event.key) && clients.state().chosen.kind === "list") draw(); });
   const when = (at) => html`<time datetime=${at} title=${momentOf(at, Date.now(), data.time_zone)}>${day(at)}</time>`;
   const ui = { group: "all", selected: null, preview: null, rows: [], focused: null };
   const field = () => place.querySelector(".ok-directory-search input");
@@ -184,10 +187,10 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
       ${linkButton({ label: L.officeOpen, href: link() })}</section>`;
   }
   function card(entry, style, words) {
-    const { client: one, contact, people, latest, rows } = entry, first = main(entry), person = contact || people[0];
+    const { client: one, contact, people, latest, waits } = entry, first = main(entry), person = contact || people[0];
     const search = style === "match", big = search || style === "waiting", compact = style === "others";
     const pieces = big ? pictures(entry).slice(0, search ? 3 : 1) : [];
-    const detail = contact && !big ? html`${mark(contact.name, words)} ${contact.phone}` : first ? html`<span>${titleOf(first)}</span>${more(rows.length)}` : latest[0]?.name || one.line;
+    const detail = contact && !big ? html`${mark(contact.name, words)} ${contact.phone}` : first ? html`<span>${titleOf(first)}</span>${more(waits.length)}` : latest[0]?.name || one.line;
     return html`<li class="ok-client" data-client-row=${one.id} data-key=${one.id}>
       <a class="ok-row-main" href=${clients.href(one.id)} aria-current=${ui.current === one.id ? "true" : nothing} @click=${(e) => respond(e, one.id)}>
         ${big ? html`<span class="ok-directory-picture">${pieces.length ? pieces.map((piece) => shot(image(piece))) : one.logo ? logo(one, "l") : html`<span class="ok-directory-initial">${[...one.name][0]}</span>`}</span>`
@@ -303,7 +306,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     const all = list.clients.filter((one) => !isCompany(one.name));
     if (!all.length && !manages && !list.missing && !list.old) return empty(strip, notices);
     const rowsOf = (id) => {
-      const rows = clients.rowsOf(id).filter((row) => !decided(row.key)).sort(byVisit);
+      const rows = clients.rowsOf(id).filter((one) => !decided(one.key) && !(one.pending && later.is(one.row))).sort(byVisit);
       const visit = state.coming?.of?.get(id);
       if (visit && !rows.some((row) => row.key === visit.key)) rows.push(visit);
       return rows;
@@ -365,7 +368,10 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     if (input && input !== ui.focused && !matchMedia(phone).matches && !form?.of && !place.contains(document.activeElement)) input.focus({ preventScroll: true });
     ui.focused = input;
     clearTimeout(minute);
-    if (list && !form && ui.preview && clients.rowsOf(ui.preview.id).some(visiting)) minute = setTimeout(draw, 60_000 - Date.now() % 60_000);
+    if (list && !form) {
+      const wake = later.next(), clock = ui.preview && clients.rowsOf(ui.preview.id).some(visiting);
+      if (wake || clock) minute = setTimeout(draw, Math.min(wake ? wake - Date.now() : Infinity, clock ? 60_000 - Date.now() % 60_000 : Infinity));
+    }
     const one = list && !form && gallery && ui.preview;
     if (last !== one) {
       last = one;

@@ -1,6 +1,7 @@
 // OikSys frame v1 · the decisions of the search box, kept apart from the DOM so tests/ can run them
 // (docs/contracts/oiksys-busqueda-v1.md is what the BFF answers; search.js is the box).
-import { clientPageOf } from "./client-id.js";
+import { clientPageOf, refsOf } from "./client-id.js";
+import { isCompany } from "./known-topics.js";
 import { clean } from "./typed.js";
 import { fold, formsOf, seen, wordsOf, writtenOf } from "./search-words.js";
 
@@ -40,13 +41,20 @@ const inside = (url) => typeof url === "string" && /^\/(?![/\\])/.test(url);
 
 // What each result says of itself, in the words of es.js (`search.said`): its name, one line with what it is and of whom, and what it looks like.
 const written = (value) => (typeof value === "string" ? value.trim() : "");
+const officeFirst = (a, b) => Number(isCompany(b.look.client?.nombre)) - Number(isCompany(a.look.client?.nombre));
+function aboutAnswer(one, t) {
+  if (!one.cliente) return written(one.contexto);
+  if (isCompany(one.cliente.nombre)) return one.anterior === true ? t.said.officeConfirmed : t.said.office;
+  return fill(one.anterior === true ? t.said.confirmed : t.said.known, { client: written(one.cliente.nombre) });
+}
 const SAID = {
-  clientes: (one, t) => ({ title: written(one.titulo), context: sentences(t.said.client, written(one.contexto)), look: { client: one.cliente ?? { nombre: written(one.titulo) } } }),
+  clientes: (one, t) => ({ title: written(one.titulo), context: sentences(isCompany(one.titulo) ? t.said.office : t.said.client, written(one.contexto)), look: { client: one.cliente ?? { nombre: written(one.titulo) } } }),
   contactos: (one, t) => { const client = written(one.cliente?.nombre), role = written(one.contexto);
     return { title: written(one.titulo), context: sentences(written(one.telefono), fill(role ? t.said.role : t.said.contact, { role, client })), look: { client: one.cliente } }; },
   // Its name is only a part of what is read large.
   respuestas: (one, t) => ({ ...(one.cliente ? { name: written(one.asunto) } : {}), title: one.cliente ? sentences(written(one.asunto).replace(/\.$/, ""), written(one.contexto)) : written(one.titulo),
-    context: one.cliente ? fill(one.anterior === true ? t.said.confirmed : t.said.known, { client: written(one.cliente.nombre) }) : written(one.contexto), look: one.cliente ? { client: one.cliente } : { icon: "source" } }),
+    context: aboutAnswer(one, t),
+    look: one.cliente ? { client: one.cliente } : { icon: "source" } }),
   herramientas: (one, t) => ({ title: written(one.titulo), context: t.said.tool, look: { icon: "tool" } }),
   personas: (one, t) => ({ title: written(one.titulo), context: one.fuera === true ? t.said.out : one.administra === true ? t.said.admin : written(one.contexto), look: { person: { name: written(one.titulo), photo: inside(one.foto) ? one.foto : null } } }),
 };
@@ -69,13 +77,27 @@ export function resultsOf(body, { clients } = {}, t, order = null) {
     if (section?.estado === "sin_permiso") continue;
     if (!section || !["ok", "parcial"].includes(section.estado) || !Array.isArray(section.resultados)) { failed.push(id); continue; }
     const items = section.resultados.filter((result) => written(result?.titulo)).map((result) => ({ ...SAID[id](result, t), url: (id === "clientes" && clientPageOf(result.id, clients)) || result.url })).filter(({ url }) => inside(url));
-    if (items.length) groups.push({ id, items: (order ? inOrder(items, order) : items).slice(0, MOST) });
+    if (items.length) {
+      const shown = order ? inOrder(items, order) : items;
+      if (id === "clientes" || id === "respuestas") shown.sort(officeFirst);
+      groups.push({ id, items: shown.slice(0, MOST) });
+    }
     if (section.estado === "parcial" || items.length > MOST) more.push(id);
   }
   return { groups, failed, more, total: count(groups), down: failed.length === sources.length, ...(typeof body.permisos === "string" ? { mark: body.permisos } : {}) };
 }
 /** The clients of `bff.my-clients.v1` as the search says them, for whoever has not written anything yet. */
-export const clientsOf = (body, page, t) => (Array.isArray(body?.clients) ? body.clients : []).map(({ id, name, line, logo, colour }) => ({ ...SAID.clientes({ titulo: name, contexto: line, cliente: { nombre: name, logo, colour } }, t), url: clientPageOf(id, page) })).filter(({ title, url }) => title && url);
+export const clientsOf = (body, page, t) => (Array.isArray(body?.clients) ? body.clients : []).map(({ id, name, line, logo, colour }) => ({ ...SAID.clientes({ titulo: name, contexto: line, cliente: { nombre: name, logo, colour } }, t), url: clientPageOf(id, page) })).filter(({ title, url }) => title && url).sort(officeFirst);
+
+/** Only the clients in a fresh directory can be offered for a question. Equal names keep their distinct references. */
+export function placesOf(body, page) {
+  if (body?.schema_version !== "oiksys.bff-my-clients.v1" || !Array.isArray(body.clients)) return null;
+  const clients = body.clients.filter((one) => written(one?.name) && clientPageOf(one.id, page));
+  if (clients.length !== body.clients.length) return null;
+  const refs = refsOf(clients);
+  return clients.map(({ id, name, logo, colour }) => ({ id, name, office: isCompany(name), ref: refs.get(id), url: clientPageOf(id, page),
+    look: { client: { nombre: name, logo, colour } } })).sort(officeFirst);
+}
 export const count = (groups) => groups.reduce((sum, group) => sum + group.items.length, 0);
 
 /**

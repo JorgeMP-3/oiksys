@@ -222,7 +222,7 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
 
 export const namesOf = (people, nobody) => Q.ask.names(people.map(({ display_name: name }) => name), nobody);
 /** What is asked and to whom, to send it. `acts`: whoever keeps it (`type`, `areas`, `submit`). `words`: its problems and its button. */
-export const questionForm = (acts, words) => ({ question, areas, area, busy, problem }, shut) => {
+export const questionForm = (acts, words, actions = null) => ({ question, areas, area, busy, problem }, shut) => {
   const none = areas.kind === "ready" && !areas.list.length, away = areas.kind === "away";
   function whom() {
     if (areas.kind === "loading") return html`<p class="ok-quiet" role="status">${Q.ask.reading}</p>`;
@@ -230,12 +230,15 @@ export const questionForm = (acts, words) => ({ question, areas, area, busy, pro
     if (none) return quiet(Q.ask.none);
     return areas.list.map((one) => html`<label class="ok-pick"><input type="radio" name="ok-whom" .checked=${one.id === area} ?disabled=${busy} @change=${() => acts.type({ area: one.id })}><span>${namesOf(one.people ?? [], one.name)}${one.people?.some(({ display_name: name }) => name) ? html`<small>${one.name}</small>` : nothing}</span></label>`);
   }
-  return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); acts.submit(); }}>
-    <label><span>${Q.ask.question}</span><textarea rows="4" autofocus ?readonly=${busy} .value=${question} placeholder=${Q.ask.example} aria-invalid=${["noQuestion", "longQuestion"].includes(problem?.kind) ? "true" : nothing} aria-describedby=${problem ? "ok-said" : nothing} @input=${(event) => acts.type({ question: event.target.value })}></textarea></label>
-    ${away ? nothing : html`<fieldset><legend>${Q.ask.whom}</legend>${whom()}</fieldset>`}
+  // Inside the search the one recipient already chosen is named in the heading. A choice lost since a draft still needs a press.
+  const choosing = areas.kind !== "ready" || areas.list.length > 1 || (areas.list.length === 1 && !area);
+  const send = away ? nothing : button({ label: busy ? words.sending : words.send, type: "submit", variant: "primary", disabled: busy || none });
+  return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); if (!none) acts.submit(); }}>
+    <label><span class=${actions ? "ok-sr" : nothing}>${Q.ask.question}</span><textarea rows=${actions ? 3 : 4} autofocus ?readonly=${busy} .value=${question} placeholder=${Q.ask.example} aria-invalid=${["noQuestion", "longQuestion"].includes(problem?.kind) ? "true" : nothing} aria-describedby=${problem ? "ok-said" : nothing} @input=${(event) => acts.type({ question: event.target.value })}></textarea></label>
+    ${away || (actions && !choosing) ? nothing : html`<fieldset><legend>${Q.ask.whom}</legend>${whom()}</fieldset>`}
     ${problem ? saidIn(wordsOf(words.problems[problem.kind] ?? words.problems.down, problem.over)) : nothing}
-    ${away ? nothing : html`<p class="ok-quiet">${Q.ask.about}</p>`}
-    <div class="ok-ask-end">${button({ label: T.close, click: shut })}${away ? nothing : button({ label: busy ? words.sending : words.send, type: "submit", variant: "primary", disabled: busy || none })}</div>
+    ${away || actions ? nothing : html`<p class="ok-quiet">${Q.ask.about}</p>`}
+    ${actions ? actions(send, busy, none) : html`<div class="ok-ask-end">${button({ label: T.close, click: shut })}${send}</div>`}
   </form>`;
 };
 
