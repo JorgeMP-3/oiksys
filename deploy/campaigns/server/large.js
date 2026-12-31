@@ -38,7 +38,7 @@ function history(s) {
     line(person(by), t.did.sent(own, person(by).name, n), { file, at, when: moment(at), extra: !one && n < piece.n ? t.noDecision : "" })])}</ol>`;
 }
 /** What was asked for in the version before, for whoever is uploading the next one. */
-export const asked = ({ decision: one }, { person, moment }) => html`<ul class="ok-layer-hist cam-asked" tabindex="0">${line(person(one.by), t.did[one.what](one.own, person(one.by).name), { words: one.text, at: one.at, when: moment(one.at) })}</ul>`;
+export const asked = ({ decision: one }, { person, moment }) => html`<ul class="ok-layer-hist cam-request" tabindex="0">${line(person(one.by), t.did[one.what](one.own, person(one.by).name), { words: one.text, at: one.at, when: moment(one.at) })}</ul>`;
 /** Which one is good, or which one goes on being it meanwhile: what whoever has to print it opens this for. */
 function goodOne({ piece, person, moment }) {
   const { state, good, decision, n } = piece, file = (name) => html`<strong class="cam-file">${name}</strong>`;
