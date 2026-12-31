@@ -8,7 +8,7 @@ export default catalogue({
   waits: (n) => (!n ? "No te espera nada" : n === 1 ? "Te espera una cosa" : `Te esperan ${some(n)} cosas`), reading: "Leyendo lo que te espera…", waitsName: "Lo que te espera", replies: "Te han contestado",
   // Something could not be read, or there is more in another place: that nothing waits is not known. `apart`: all of it was left for later.
   unsure: "No se ve todo lo que te espera", apart: "Por ahora, nada más",
-  arrived: (n) => (!n ? "Avisos" : n === 1 ? "Un aviso sin leer" : `${n} avisos sin leer`), back: "Volver a lo que te espera",
+  arrived: (n) => (!n ? "Avisos" : n === 1 ? "Un aviso sin leer" : `${first(some(n))} avisos sin leer`), back: "Volver a lo que te espera",
   choose: "Elige uno para leerlo",
   walk: "para pasar de una a otra",
   // The line under each thing.

@@ -190,10 +190,13 @@ test("a table that scrolls leaves room for the focus ring of the links of its ou
   assert.doesNotMatch(css, /\.ok-table-wrap \{[^}]*margin: /);
 });
 
+// Search and the shared components have separate rules at the same width.
+const phoneRule = /@media \(max-width: 30rem\) \{([\s\S]*?\n)\}/g;
+const phone = Array.from(css.matchAll(phoneRule), ([, body]) => body).join("\n");
+
 // The phone (390 px): Clientes, «Tus clientes» of Inicio and the permissions of Mi perfil
 // scrolled sideways with their last column cut at the edge, and the label of the filter of Clientes wrapped beside it.
 test("on the phone a table fits before scrolling and the text box has its label above", () => {
-  const [, phone] = css.match(/@media \(max-width: 30rem\) \{([\s\S]*?\n)\}/);
   // On one line, «Leads frente al periodo anterior» made its column 182 px of a 350 px sheet.
   assert.match(phone, /\.ok \.ok-table thead th \{ white-space: normal;/);
   assert.match(phone, /\.ok \.ok-table th, \.ok \.ok-table td \{ padding-right: var\(--ok-sp-2\); \}/);
@@ -205,17 +208,16 @@ test("on the phone a table fits before scrolling and the text box has its label 
   assert.match(phone, /\.ok \.ok-field\.is-inline:has\(> \.ok-input\) \{ display: grid; width: 100%; \}/);
   assert.doesNotMatch(phone, /\.ok \.ok-field\.is-inline \{/);
   // Nothing of it reaches a wide screen or the paper (A4 is wider than 30rem).
-  const outside = css.replace(/@media \(max-width: 30rem\) \{[\s\S]*?\n\}/, "");
+  const outside = css.replace(phoneRule, "");
   assert.doesNotMatch(outside, /thead th \{ white-space: normal|td \.ok-badge \{ white-space: normal|is-inline:has\(> \.ok-input\)/);
 });
 
 test("on the phone the action of a notice goes under the text when they do not fit on one line", () => {
-  const [, phone] = css.match(/@media \(max-width: 30rem\) \{([\s\S]*?\n)\}/);
   assert.match(phone, /\.ok \.ok-alert \{ flex-wrap: wrap; \}/);
   // Under the text it starts at the left, not pushed to the end as beside it.
   assert.match(css, /\.ok \.ok-alert > :last-child:not\(:first-child\) \{ margin-left: auto; \}/);
   assert.match(phone, /\.ok \.ok-alert > :last-child:not\(:first-child\) \{ margin-left: 0; \}/);
-  assert.doesNotMatch(css.replace(/@media \(max-width: 30rem\) \{[\s\S]*?\n\}/, ""), /\.ok-alert \{[^}]*flex-wrap/);
+  assert.doesNotMatch(css.replace(phoneRule, ""), /\.ok-alert \{[^}]*flex-wrap/);
 });
 
 test("the native box is drawn for the mode in use: its color-scheme comes from a token that changes in dark", () => {
@@ -529,7 +531,6 @@ test("with the finger, a segment of a filter, the title of a row and the links o
 });
 
 test("on the phone a button with long text wraps inside the button instead of widening the page", () => {
-  const [, phone] = css.match(/@media \(max-width: 30rem\) \{([\s\S]*?\n)\}/);
   assert.match(phone, /\.ok \.ok-btn \{ max-width: 100%; white-space: normal;[^}]*\}/);
   // Wider than a phone the label keeps its line.
   assert.match(css, /\.ok \.ok-btn \{[^}]*white-space: nowrap;/);
