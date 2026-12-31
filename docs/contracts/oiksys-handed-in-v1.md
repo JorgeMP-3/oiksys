@@ -365,6 +365,11 @@ everything and changes its name, and that name is the decision:
 - **A release from before this looks only for `tools`,** and so do the timers that it leaves on the server. It finds nothing, so it serves neither.
 - **The key and the application stay in the folder,** for `oiksys tools` to use them again. GitHub is not told. The order names
   each application that `connection.json` and `pending.json` know of, and the organisation of the token. It never shows what else is in those files.
+  The same goes for a folder that is not used: put aside, or left by a release from before that enabled them again.
+- **The collector writes those two files, and the folders belong to the programs that use them.** Whatever is left there, or whatever mode a folder has,
+  the portal opens: a file that cannot be read is one application «that could not be read», and each start makes the folders private again.
+- **A copy brings back the folder that it has.** `restore` says before the portal opens that the pages open with it, and with `--close-pages` it
+  comes back as `tools-closed`.
 
 Backup, restore, update and rollback keep the same files, database grants and key. A release without the necessary
 services cannot replace one using them. [Rehearse the full path](../install.md#rehearse-tools-on-a-disposable-host).

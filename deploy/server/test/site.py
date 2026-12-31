@@ -3245,14 +3245,15 @@ class Installation(unittest.TestCase):
                 record.parent.mkdir(parents=True)
                 self.leave_record(record, kind)
                 before = record.lstat()
-                with patch.object(way, "SECONDS", 0.2), patch("subprocess.run"), redirect_stdout(StringIO()) as output:
+                with patch.object(way, "SECONDS", 0.2), redirect_stdout(StringIO()) as output:
                     way.warn_restored(state)
                     self.assertEqual(output.getvalue(), way.TEXT["unreadRestored"].format(name="plane-tasks") + "\n")
                     module.prepare(state, "test", SimpleNamespace(action="remove-app", id="plane-tasks"))
                     # The portal is closed here, and `start` comes back to the same step.
-                    with patch.object(way, "erase", side_effect=InterruptedError()), self.assertRaises(InterruptedError):
+                    with patch("subprocess.run"):
+                        with patch.object(way, "erase", side_effect=InterruptedError()), self.assertRaises(InterruptedError):
+                            module.apply(state, lambda *cmd: None)
                         module.apply(state, lambda *cmd: None)
-                    module.apply(state, lambda *cmd: None)
                 [folder] = (state / "retired").glob("plane-tasks-*-keys")
                 said = way.TEXT["unreadLeft"].format(name="plane-tasks", folder=folder / "unread")
                 self.assertIn(said, output.getvalue())
