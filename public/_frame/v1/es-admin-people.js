@@ -8,8 +8,11 @@ const small = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 const theClients = (n) => (n === 1 ? agree("el único", "la única") + clientText(" cliente") : `${agree("los", "las")} ${n}${clientText(" clientes")}`);
 const thisClient = agree("este", "esta") + clientText(" cliente"), it = agree("lo", "la"), aNew = agree("uno nuevo", "una nueva");
 
+/** An application names what it does for whoever uses it, «Ver mis tareas»: said of somebody else, they are theirs. */
+const theirs = (text) => text.replace(/\bmis\b/g, "sus").replace(/\bmi\b/g, "su");
+
 export default catalogue({
-  list, small,
+  list, small, theirs,
   title: "Personas", only: { all: "Todas", team: "Equipo", outside: "Fuera" }, which: "A quién se ve", find: "Busca a alguien, su puesto o lo que espera", example: (words) => `${words.join(", ")}…`,
   none: "Nadie con eso.", mail: "Un correo", invite: "Invitar", you: "tú",
   groups: { asks: (n) => (n > 1 ? "Te esperan" : "Te espera"), team: "Equipo", invited: "Aún no han entrado", guests: "De fuera del equipo", agents: "Agentes de la empresa", out: "Ya no están" },

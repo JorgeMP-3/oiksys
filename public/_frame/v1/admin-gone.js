@@ -45,7 +45,7 @@ export function goneView({ admin, exits, name, firstOf, portrait, mark, oiksys, 
   function gone(one) {
     const exit = d.exitOf(one), first = firstOf(one), locked = admin.locked(one), left = d.left(one), apps = exit?.programs.filter(outside) ?? [], { says } = cut(one, exit), next = left.length ? null : waiting().find(({ id }) => id !== one.id), key = d.ownKey();
     return html`<div class="adp-who">${portrait(one, "l")}<p><b>${G.name(name(one))}</b><small>${says}</small></p></div>
-      <h2 class="adp-big" id="ok-admin-title" tabindex="-1">${!exit ? G.unread(first) : left.length ? G.left(first, left.map(d.label)) : G.clear(first)}</h2>
+      <h2 class="ok-panel-title adp-big" id="ok-admin-title" tabindex="-1">${!exit ? G.unread(first) : left.length ? G.left(first, left.map(d.label)) : G.clear(first)}</h2>
       ${onlyOwner(one)}${older(one)}${d.problem()}${key ? problemLine(D.ownKey, html`<a href=${key}>${D.key}</a>`) : nothing}
       ${apps.length ? html`<ul class="adp-doors" ?data-clear=${!left.length}>${repeat(apps, ({ id }) => id, (app) => door(app, exit, locked))}</ul>` : nothing}
       ${trouble(state().form)}
@@ -67,7 +67,7 @@ export function goneView({ admin, exits, name, firstOf, portrait, mark, oiksys, 
   function leaves(one) {
     const { form } = state(), first = firstOf(one), programs = d.data()?.programs, own = d.leavingOf(one), closed = (programs ?? []).filter((app) => !outside(app)), open = [...(programs ?? []).filter(outside), ...(own ?? [])];
     return html`<div class="adp-leaves" @keydown=${(event) => { if (event.key === "Escape" && !form.saving) { event.preventDefault(); settle(admin.closeForm()); } }}>
-      <div class="adp-leaves-who">${portrait(one, "xl")}<h2 class="adp-big" id="ok-admin-title" tabindex="-1">${L.title(first)}</h2>
+      <div class="adp-leaves-who">${portrait(one, "xl")}<h2 class="ok-panel-title adp-big" id="ok-admin-title" tabindex="-1">${L.title(first)}</h2>
         ${trouble(form)}
         <div class="adp-do">${button({ label: L.yes, variant: "primary", disabled: form.saving || form.problem?.kind === "unknown", click: () => settle(admin.save()) })}${button({ label: L.no, disabled: form.saving, click: () => settle(admin.closeForm()) })}</div>
         <p class="adp-foot">${G.back}, ${P.small(back())}</p></div>

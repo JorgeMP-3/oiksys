@@ -10,7 +10,7 @@
 .ok-work .is-admin[data-view="people"] > .ok-list-area { display: flex; flex-direction: column; min-height: 0; padding: 1.25rem 0 0; background: var(--adp-side); --ok-around: var(--adp-side); }
 .ok-work .is-admin[data-view="people"] > .adp-open { display: block; min-width: 0; padding: 1.5rem var(--adp-pad) 1.875rem; background: var(--adm-ground); box-shadow: none; }
 .ok-work .is-admin[data-view="people"] > .adp-open > * { max-width: none; }
-.adp-open { container: adp-open / inline-size; }
+.ok-panel.is-admin.adp-open { container: adp-open ok-client / inline-size; }
 .adp-side { display: flex; flex-direction: column; gap: 1.625rem; min-width: 0; padding: 1.5rem 1.75rem 1.75rem; background: var(--adp-side); --ok-around: var(--adp-side); }
 @media (min-width: 45rem) {
   .ok-work .ok-split.is-admin[data-view="people"] { grid-template-columns: minmax(15rem, var(--adm-left)) minmax(0, 1fr); align-items: start; }
@@ -41,7 +41,7 @@
 .ok-work .adp-text:disabled { opacity: 0.45; cursor: default; }
 [data-ok-mode="dark"] .ok-work .adp-text { color: var(--ok-fg); }
 .ok-work :is(.adp-open, .adp-side, .adp-put) .ok-btn:not(.is-icon) { min-height: 2.875rem; padding: 0.5rem 1.125rem; font-size: 1.0625rem; font-weight: 640; line-height: 1.2; white-space: normal; text-align: center; }
-.ok-work :is(.adp-open, .adp-side) .ok-btn:not(.is-primary, .is-icon) { border: 1.5px solid var(--ok-action); background: transparent; color: var(--ok-action); }
+.ok-work :is(.adp-open, .adp-side) .ok-btn:not(.is-primary) { border: 1.5px solid var(--ok-action); background: transparent; color: var(--ok-action); }
 .ok-work :is(.adp-open, .adp-side) .ok-btn:not(.is-primary, .is-icon):hover:not(:disabled) { background: var(--ok-accent-soft); }
 .ok-work :is(.adp-open, .adp-side) .ok-btn.is-icon { min-width: 2.875rem; min-height: 2.875rem; }
 .ok-work .adp-open .ok-btn .ok-ic { width: 1.125rem; height: 1.125rem; flex: none; }
@@ -140,7 +140,9 @@
 .adp-closes { background: var(--adp-card); --ok-around: var(--adp-card); }
 .adp-stays { box-shadow: inset 4px 0 0 var(--ok-accent); }
 .ok-work .adp-open .adp-leaves h3 { margin-bottom: 1.25rem; font-size: 1.5rem; font-weight: 780; font-stretch: 110%; letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance; }
-.adp-leaves ul { display: grid; gap: 1.125rem; }
+.adp-leaves ul { display: grid; flex: 1; grid-auto-rows: minmax(0, 1fr); gap: 1.125rem; max-height: 56.25rem; }
+/* One or two are not left alone in the middle of the height. */
+.adp-leaves ul:not(:has(> :nth-child(3))) { max-height: 24rem; }
 .adp-leaves li { --adp-s: 4rem; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1rem; line-height: 1.25; }
 .adp-leaves li b { display: block; font-size: 1.1875rem; font-weight: 690; overflow-wrap: anywhere; }
 .adp-leaves li small { display: block; margin-top: 0.125rem; }
@@ -175,7 +177,7 @@
 .adp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.5rem; margin-top: 1.125rem; }
 .adp-tiles > li { display: grid; min-width: 0; }
 .ok-work .adp-tile { --adp-s: 3.25rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; width: 100%; min-width: 0; padding: 0.625rem; border: 0; border-radius: 0; background: var(--adp-card); color: var(--ok-fg); font: inherit; text-align: left; cursor: pointer; }
-.adp-tile b { max-width: 100%; font-size: 0.90625rem; font-weight: 620; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
+.adp-tile b { max-width: 100%; font-size: 0.90625rem; font-weight: 620; line-height: 1.2; overflow-wrap: break-word; }
 .adp-tile:not(:disabled):hover { box-shadow: inset 0 0 0 2px var(--ok-accent); }
 .ok-work .adp-tile:disabled { opacity: 1; cursor: default; }
 .adp-tile[data-none] { background: none; box-shadow: inset 0 0 0 1.5px var(--ok-line); }
@@ -290,7 +292,7 @@
   .adp-leaves > div { padding: 3.25rem 3.75rem; }
   .ok-work .adp-leaves .adp-big { margin: 2.5rem 0; font-size: 6.5rem; }
   .ok-work .adp-open .adp-leaves h3 { margin-bottom: 2.25rem; font-size: 2.25rem; }
-  .adp-leaves ul { flex: 1; grid-auto-rows: minmax(0, 1fr); gap: 0; max-height: 56.25rem; }
+  .adp-leaves ul { gap: 0; }
   .adp-leaves li { --adp-s: 6.75rem; gap: 1.75rem; }
   .adp-leaves li b { font-size: 1.6875rem; }
   .is-admin[data-view="people"] .adp-leaves li small { font-size: 1.1875rem; }

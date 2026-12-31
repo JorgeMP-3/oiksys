@@ -5,7 +5,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { button, facts, icon, linkButton, menu, problemLine } from "./work-controls.js";
 import { departureOf } from "./admin-actions.js";
-import { LIST, admits, levelOf, listOf, permitChange, reasons, same, seen, thingOf, union, valueOf } from "./admin-model.js";
+import { LIST, admits, clientNamed, levelOf, listOf, permitChange, reasons, same, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { logo } from "./faces.js";
 import { shortDay } from "./work-dates.js";
 import A from "./es-admin.js";
@@ -32,7 +32,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
   const client = (one, size) => logo(looks.client(one), size);
 
   // ── Their name, and what is done with them ──
-  const hero = (one, { title, about, acts = nothing, more = nothing }) => html`<div class="adp-one">${one.kind === "agent" ? agentMark(one, false) : portrait(one, "xl")}<div><h2 class="adp-big" id="ok-admin-title" tabindex="-1">${title}</h2>${about ? html`<p class="adp-lin">${about}</p>` : nothing}${more}${acts === nothing ? nothing : html`<div class="adp-do">${acts}</div>`}</div></div>`;
+  const hero = (one, { title, about, acts = nothing, more = nothing }) => html`<div class="adp-one">${one.kind === "agent" ? agentMark(one, false) : portrait(one, "xl")}<div><h2 class="ok-panel-title adp-big" id="ok-admin-title" tabindex="-1">${title}</h2>${about ? html`<p class="adp-lin">${about}</p>` : nothing}${more}${acts === nothing ? nothing : html`<div class="adp-do">${acts}</div>`}</div></div>`;
   /** What was left half done in Plane by the service before this one. */
   function older(one) {
     const may = admin.may(one);
@@ -115,7 +115,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     return html`<section class="adp-its">
       ${bands.length || hidden.length ? html`<ul class="adp-lacks">${repeat(bands, ({ id }) => id, (each) => band(one, each, rows.get(each.id), may))}${hidden.map((row) => (row.manage ? band(one, { id: row.client, name: row.name ?? D.hidden, logo: null }, row, false) : html`<li class="adp-lack"><div><b>${row.name ?? D.hidden}</b><small>${D.needsTasks(row.who)}</small></div></li>`))}</ul>` : nothing}
       ${key ? problemLine(D.ownKey, html`<a href=${key}>${D.key}</a>`) : nothing}${open.length ? d.problem() : nothing}
-      <div class="adp-bar"><h3 class="adp-h2">${list.lacks.length ? C.his : one.mine ? C.yours : C.all}</h3><span>${clients.length ? note : C.empty} ${may && clients.length ? html`<button type="button" class="adp-text" @click=${() => admin.pick(LIST, { target: one, give: false, actions: ["leer"] })}>${C.change}</button>` : nothing}</span></div>
+      <div class="adp-bar"><h3 class="adp-h2">${list.lacks.length ? C.his : one.mine ? C.yours : C.all}</h3><span>${clients.length ? note : C.empty} ${may ? html`<button type="button" class="adp-text" @click=${() => admin.pick(LIST, { target: one, give: false, actions: ["leer"] })}>${C.change}</button>` : nothing}</span></div>
       ${asked && !(asked.saving && !asked.taking && bands.some(({ id }) => id === asked.client)) ? mini(one, asked, list.value) : nothing}
       <ul class="adp-tiles">${repeat(list.sees, ({ id }) => id, (each) => tile(each, true))}${repeat(rest, ({ id }) => id, (each) => tile(each, false))}</ul>
       ${list.old ? html`<p class="adp-small">${C.archived(list.old)}</p>` : nothing}
@@ -133,8 +133,9 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     const why = one.mine ? O.whyYours : O.why, apart = lines.filter((line) => !line.same);
     return !apart.length ? why.role : apart.every((line) => line.more) ? why.more : apart.every((line) => line.less) ? why.less : why.other;
   }
-  const named = (ids) => namedList(ids.map(clientName));
-  const actionName = (one, thing, action) => (thing.id === "mcp" ? (one.mine ? O.agentYours[action] : typeof O.agentActs[action] === "function" ? O.agentActs[action](firstOf(one)) : O.agentActs[action]) ?? verb(thing, action) : verb(thing, action));
+  /** Without the names of the clients it says how many they are, and never their references. */
+  const named = (ids) => (state().has.clients === "ready" || ids.some((id) => clientNamed(state(), id)[0] !== "unread") ? namedList(ids.map(clientName)) : A.permits.count(ids.length).replace(/^de /, ""));
+  const actionName = (one, thing, action) => (thing.id === "mcp" ? (one.mine ? O.agentYours[action] : typeof O.agentActs[action] === "function" ? O.agentActs[action](firstOf(one)) : O.agentActs[action]) ?? verb(thing, action) : one.mine ? verb(thing, action) : P.theirs(verb(thing, action)));
   /** When this person was given it or it was taken from them, and by whom, if it is what holds now. */
   function since(one, thing, action, on) {
     const entry = history(one)?.find((each) => each.kind === "permiso" && each.scope === "persona" && each.app === thing.id && each.operation === action);
@@ -162,18 +163,24 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     return html`<li data-key=${thing.id} ?data-open=${here}>${agent ? agentMark(one) : mark(thing.id, title)}<span><b>${title}</b>
         ${!open ? html`<small>${agent ? O.noAgent : one.mine ? O.noOwn : O.no}</small>` : agent ? html`<small>${one.mine ? O.readsYou : O.reads(first)}</small>` : usual.length ? html`<small>${sentence(usual.map((line) => actionName(one, thing, line.action)))}</small>` : nothing}
         ${part ? html`<small>${O.some} ${named(part.value)}</small>` : nothing}
-        ${(open ? apart : apart.slice(0, 1)).map((line) => { const what = actionName(one, thing, line.action), since1 = since(one, thing, line.action, line.on); return html`${open ? html`<em>${line.on ? (usual.length ? O.also(what) : what) : O.not(what)}</em>` : nothing}${line.on && line.value !== "*" ? html`<small>${O.some} ${named(line.value)}</small>` : nothing}${line.invalid ? html`<small data-late>${A.permits.invalid}</small>` : since1 ? html`<small>${since1}</small>` : nothing}`; })}
+        ${(open ? apart : apart.slice(0, 1)).map((line) => { const what = actionName(one, thing, line.action), since1 = since(one, thing, line.action, line.on); return html`${open ? html`<em>${line.on ? (usual.length ? O.also(what) : what) : O.not(what)}</em>` : nothing}${line.on && line.value !== "*" ? html`<small>${O.some} ${named(line.value)}</small>` : nothing}${line.invalid ? html`<small>${unread(one, thing, line.action)}</small>` : since1 ? html`<small>${since1}</small>` : nothing}`; })}
         ${gone ? html`<small>${gone}</small>` : nothing}</span>
       <i><span>${whyOf(one, lines)}</span>${may && !gone ? html`<button type="button" class="adp-text" aria-expanded=${String(here)} aria-label="${here ? O.close : O.change}: ${title}" @click=${() => { adjusting = here ? null : { id: one.id, thing: thing.id }; redraw(); }}>${here ? O.close : O.change}</button>` : nothing}</i>
       ${here ? switches(one, thing, lines) : nothing}</li>`;
   }
+  /** What is stored and cannot be read gives nothing: it is said, and taken away, so that they have what their role gives. */
+  const unread = (one, thing, action) => html`<span data-late>${A.permits.invalid}</span>${admin.locked(one) ? nothing : html` <button type="button" class="adp-text" aria-label="${A.permits.take}: ${thing.label}, ${verb(thing, action)}" @click=${() => clean(one, thing, action)}>${A.permits.take}</button>`}`;
+  function clean(one, thing, action) {
+    const { permits } = state(), { role } = valueOf(permits, one, thing, action);
+    admin.ask("permit", { target: one, thing: thing.id, actions: [action], taking: true, changes: [permitChange(permits, one, thing, action, null)], title: A.forms.take.title(thing.label, name(one)), text: some(role) ? A.forms.take.role(roleName(one.role), verb(thing, action)) : A.permits.takeIdle });
+  }
   const sentence = (verbs) => { const text = P.list(verbs.map(P.small)); return text.charAt(0).toUpperCase() + text.slice(1); };
   function canOpen(one) {
     const { permits, stale } = state(), agent = (thing) => thing.id === "mcp", things = [...permits.apps.filter((app) => app.id !== LIST && admits(app, one)), ...permits.tools.filter((tool) => tool.state === "published" || linesOf(one, tool).some((line) => line.own !== undefined))].sort((a, b) => agent(a) - agent(b));
-    const has = (thing) => linesOf(one, thing).some((line) => line.on || line.invalid || (line.own !== undefined && some(line.role))), open = things.filter(has), rest = things.filter((thing) => !has(thing)), idle = reasons(permits, one).idle, left = permits.apps.filter((app) => !admits(app, one)).map((app) => app.label);
-    return html`${stale ? nothing : html`<ul class="adp-opens">${repeat(open, ({ id }) => id, (thing) => opens(one, thing))}</ul>`}
+    const has = (thing) => linesOf(one, thing).some((line) => line.on || line.invalid || (line.own !== undefined && some(line.role))), open = things.filter(has), rest = things.filter((thing) => !has(thing)), { idle, taken } = reasons(permits, one), broken = taken.filter((line) => line.invalid && (line.thing.id === LIST || !things.includes(line.thing))), left = permits.apps.filter((app) => !admits(app, one)).map((app) => app.label);
+    return html`${broken.map((line) => html`<p class="adp-small"><b>${line.thing.label}.</b> ${unread(one, line.thing, line.action)}</p>`)}${stale ? nothing : html`<ul class="adp-opens">${repeat(open, ({ id }) => id, (thing) => opens(one, thing))}</ul>`}
       ${rest.length || left.length || idle.length ? html`<details class="adp-rest" ?open=${adjusting?.id === one.id && rest.some(({ id }) => id === adjusting.thing)}><summary>${(one.mine ? O.restYours : O.rest)(rest.length + left.length)}</summary><ul class="adp-opens">${repeat(rest, ({ id }) => id, (thing) => opens(one, thing))}</ul>
-        ${idle.map((line) => html`<p class="adp-small">${line.thing.label}: ${O.idle}. ${admin.locked(one) ? nothing : html`<button type="button" class="adp-text" @click=${() => admin.ask("permit", { target: one, thing: line.thing.id, actions: [line.action], taking: true, changes: [permitChange(permits, one, line.thing, line.action, null)], title: A.forms.take.title(line.thing.label, name(one)), text: A.permits.takeIdle })}>${O.idleTake}</button>`}</p>`)}
+        ${idle.map((line) => html`<p class="adp-small">${line.thing.label}: ${O.idle}. ${admin.locked(one) ? nothing : html`<button type="button" class="adp-text" @click=${() => clean(one, line.thing, line.action)}>${O.idleTake}</button>`}</p>`)}
         ${left.length ? html`<p class="adp-small">${(one.role ? A.permits.notFor : A.permits.noRoleYet)(left)}</p>` : nothing}</details>` : nothing}`;
   }
 
