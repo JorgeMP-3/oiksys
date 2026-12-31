@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { askedOf } from "../public/_frame/v1/search-asked.js";
 import { createWaiting, FRESH, KEPT } from "../public/_frame/v1/search-waiting.js";
-import { shareOf } from "../public/_frame/v1/search-words.js";
+import { namesOf, shareOf } from "../public/_frame/v1/search-words.js";
 import { MOST, byTurns, inPlace, noteOf, resultsOf, together, withoutPages } from "../public/_frame/v1/search-model.js";
 import ES from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -270,6 +270,20 @@ test("a slow application does not hold the others back, what it says of another 
   await settled();
   const { groups, partial, failed } = half.find("cartel", "m1");
   assert.deepEqual([titles({ groups }), partial, failed], [[["tasks", ["Cartel de otoño"]]], ["Campañas", "Citas"], []]);
+});
+
+test("of what comes together, what is called as they wrote goes before what only speaks of it, and this waits for who has not answered", () => {
+  const group = (id, ...items) => ({ id, items: items.map((item) => ({ context: "", url: "/x", ...item })) }), ids = (groups) => groups.map(({ id }) => id), named = namesOf("cartel de reyes");
+  const sent = group("app:telegram", { title: "Mensaje para «Obrador Lumbre»", context: "Cartel de Reyes. Enviado" }), piece = group("app:campaigns", { title: "Cartel" }, { title: "Cartel de Reyes" }), client = group("clientes", { title: "Obrador Lumbre" });
+  // Of an answer, its name is not all that is read large.
+  const known = group("respuestas", { name: "Colores", title: "Colores. Los del cartel de Reyes" }), all = [client, sent, piece, known];
+  assert.deepEqual(ids(inPlace(all, [], named)), ["clientes", "app:campaigns", "app:telegram", "respuestas"]);
+  // Canales answers first: what it has is left for later, and Campañas is not behind it. The client waits for nobody.
+  assert.deepEqual(ids(inPlace([client, sent, known], [], named, false)), ["clientes"]);
+  assert.deepEqual(ids(inPlace(all, ["clientes"], named, false)), ["clientes", "app:campaigns"]);
+  // Campañas took too long: what is on screen stays where it is, and stays.
+  assert.deepEqual(ids(inPlace(all, ["clientes", "app:telegram"], named)), ["clientes", "app:telegram", "app:campaigns", "respuestas"]);
+  assert.deepEqual(ids(inPlace(all, ["app:telegram"], named, false)), ["app:telegram", "clientes", "app:campaigns"]);
 });
 
 test("the second look has one order for everything, and what comes later is ordered after it", () => {
