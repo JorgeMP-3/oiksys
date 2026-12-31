@@ -142,6 +142,9 @@ The card can only name a field and an argument. Neither a template nor a query f
   [calendar list](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_calendars)
   gives the ID. [Events](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_events)
   have either two timestamps with offsets or two real calendar dates. The end is exclusive.
+  Equal timestamps denote an instant, included at the start of the week and excluded at its end.
+  Optional `read.cancelled` is the exact value of the mapped `fields.status` for cancellation.
+  A cancellation without any date or time is skipped. A partial interval is still invalid.
   Whole days retain their dates and have null times and a note. Timed events use local dates and
   hours. Only events overlapping this week are returned, in provider order, with the name of the
   calendar and the mapped text fields in `written_outside`. An invalid interval rejects the whole

@@ -52,16 +52,18 @@ function timestamp(value) {
   requireShape(Number.isFinite(ms));
   return ms;
 }
-function eventOf(row, week, range) {
+function eventOf(row, week, range, cancelled) {
   const date = pick(row, week.date), endDate = pick(row, week.endDate), time = pick(row, week.time), endTime = pick(row, week.endTime);
+  if (cancelled && [date, endDate, time, endTime].every(value => value === undefined)) return null;
   if (date !== undefined || endDate !== undefined) {
     requireShape(day(date) && day(endDate) && date < endDate && time === undefined && endTime === undefined);
     if (date >= range.weekEnd.slice(0, 10) || endDate <= range.weekStart.slice(0, 10)) return null;
     return { date, time: null, endDate, endTime: null };
   }
   const start = timestamp(time), end = timestamp(endTime);
-  requireShape(start < end);
-  if (start >= Date.parse(range.weekEnd) || end <= Date.parse(range.weekStart)) return null;
+  requireShape(start <= end);
+  const first = Date.parse(range.weekStart);
+  if (start >= Date.parse(range.weekEnd) || (start === end ? start < first : end <= first)) return null;
   return { ...when(start), endDate: when(end).date, endTime: when(end).time };
 }
 
@@ -100,7 +102,9 @@ export function structured(said, { mcp: { read }, output: { fields, maxItems } }
       items.push(item);
       continue;
     }
-    const event = eventOf(row, read.week, range), outside = {};
+    const cancelled = read.cancelled && pick(row, read.fields.status) === read.cancelled;
+    const event = eventOf(row, read.week, range, cancelled), outside = {};
+    if (cancelled && !event) continue;
     let cut = false;
     for (const [key, path] of Object.entries(read.fields)) {
       const value = pick(row, path), spec = fields[key];

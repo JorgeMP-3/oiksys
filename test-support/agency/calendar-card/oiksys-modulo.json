@@ -33,7 +33,7 @@
         "say": { "calendarId": "{id}", "startTime": "{weekStart}", "endTime": "{weekEnd}", "timeZone": "{timeZone}", "orderBy": "startTime" },
         "list": "events", "more": "nextPageToken",
         "week": { "time": "start.dateTime", "date": "start.date", "endTime": "end.dateTime", "endDate": "end.date" },
-        "fields": { "name": "summary", "status": "status" } }
+        "fields": { "name": "summary", "status": "status" }, "cancelled": "cancelled" }
     }
   }],
   "datos_propios": null,

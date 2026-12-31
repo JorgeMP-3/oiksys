@@ -233,7 +233,7 @@ function recipe(m, op, fillers) {
       check(op.output.maxItems === 1 && row.text.type === "string" && row.text.outside && row.text.nullable, at + ".read.document");
       return;
     }
-    const args = step(read, "read", ["week", "list", "fields"], ["more"]);
+    const args = step(read, "read", ["week", "list", "fields"], ["more", "cancelled"]);
     check(["{id}", "{weekStart}", "{weekEnd}", "{timeZone}"].every(key => args.includes(key))
       && inside(read.list) && (!("more" in read) || inside(read.more)), at + ".read.week");
     fields(read.week, at + ".read.week", ["date", "time", "endDate", "endTime"]);
@@ -243,6 +243,7 @@ function recipe(m, op, fillers) {
     const given = Object.keys(row).filter(name => !["note", "where", ...Object.keys(read.week)].includes(name));
     check(object(read.fields) && given.length && given.length === Object.keys(read.fields).length
       && given.every(name => Object.hasOwn(read.fields, name) && inside(read.fields[name]) && row[name].type === "string" && row[name].outside), at + ".read.fields");
+    check(!("cancelled" in read) || read.fields.status && plain(read.cancelled, row.status.maxLength), at + ".read.cancelled");
     return;
   }
   check(step(read, "read", ["days", "list", "at", "fields"], ["more", "prose", "by"]).includes("{id}"), at + ".read.say");
