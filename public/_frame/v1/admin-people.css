@@ -356,7 +356,7 @@
 @media (pointer: coarse) { .ok-work .adp-only button, .ok-work .adp-text { min-height: 2.75rem; } }
 .adp-all .adm-outside { padding: 1.25rem 1.25rem 1.25rem var(--adp-pad); }
 /* Among words, what is pressed is as tall as a finger without parting the lines. */
-@media (max-width: 44.99rem), (pointer: coarse) { .ok-work .adp-switches small > .adp-text { margin-block: -0.625rem; } .ok-work .adp-all .adm-outside > summary { min-height: 2.75rem; } }
+@media (max-width: 44.99rem), (pointer: coarse) { .ok-work :is(.adp-switches small, .adp-bar > span) > .adp-text { margin-block: -0.625rem; } .ok-work .adp-all .adm-outside > summary { min-height: 2.75rem; } }
 @media print {
   .is-admin[data-view="people"] > .ok-list-area { display: none !important; }
   .ok-work .is-admin[data-view="people"] > :is(.adp-open, .adp-side) { height: auto; margin: 0; overflow: visible; }

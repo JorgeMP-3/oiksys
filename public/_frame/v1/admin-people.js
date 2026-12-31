@@ -144,8 +144,9 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
       const row = document.querySelector(`.adp-all [data-key="${CSS.escape(id)}"]`), box = row?.closest(".adp-all");
       if (!row) return;
       placed = now;
-      const at = row.getBoundingClientRect(), within = box.getBoundingClientRect();
-      if (box.scrollHeight > box.clientHeight) box.scrollTop += Math.min(0, at.top - within.top) || Math.max(0, at.bottom - within.bottom);
+      // With the first of a group, also the title of the group.
+      const top = (row.previousElementSibling ? row : row.parentElement.previousElementSibling ?? row).getBoundingClientRect().top, at = row.getBoundingClientRect(), within = box.getBoundingClientRect();
+      if (box.scrollHeight > box.clientHeight) box.scrollTop += Math.min(0, top - within.top) || Math.max(0, at.bottom - within.bottom);
     });
   }
   function people() {
