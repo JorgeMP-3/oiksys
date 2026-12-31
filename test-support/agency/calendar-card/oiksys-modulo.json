@@ -28,10 +28,11 @@
       }
     },
     "mcp": {
-      "find": { "action": "list_calendars", "say": {}, "list": "calendars", "id": "id", "name": "summary", "more": "nextPageToken", "next": "pageToken" },
+      "find": { "action": "list_calendars", "say": {}, "list": "calendars", "id": "id", "name": "summary", "more": "nextPageToken", "next": "pageToken",
+        "incomplete": ["hasMore", "next_page_token"] },
       "read": { "action": "list_events",
         "say": { "calendarId": "{id}", "startTime": "{weekStart}", "endTime": "{weekEnd}", "timeZone": "{timeZone}", "orderBy": "startTime" },
-        "list": "events", "more": "nextPageToken",
+        "list": "events", "more": "nextPageToken", "incomplete": ["hasMore", "next_page_token"],
         "week": { "time": "start.dateTime", "date": "start.date", "endTime": "end.dateTime", "endDate": "end.date" },
         "fields": { "name": "summary", "status": "status" }, "cancelled": "cancelled" }
     }

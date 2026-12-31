@@ -115,12 +115,21 @@ The [Drive](../../test-support/agency/drive-card/oiksys-modulo.json) and
 They use published schemas against invented programs, with no route to the internet.
 
 Both use `where` and a structured `find`. The name must match **in full**, ignoring case and
-normalizing Unicode to NFC. No word, punctuation or accent is dropped. A card can pair `more`
+normalizing Unicode to NFC. No word, punctuation or accent is dropped. The card must pair `more`
 (response path to the next page token) with `next` (argument for that token). A repeated token or a
 sixth page means `several`, even with one match so far. The same ID and name repeated on two pages
 count once. A missing list, invalid ID or non-text name fails the read. An absent, null or blank
 name cannot match. A name that would change when cleaned or shortened is skipped unless the
 result would match the requested name. That collision refuses the read, even with a clean match.
+
+All structured lists (including both searches, calendar events and column lists) require a
+`more` path. A search cursor must be a string when present. For events and rows a boolean is
+also allowed. An optional `incomplete` array names one to four additional paths, for example
+`["incompleteSearch", "next_page_token"]`. True or a nonempty string at any of these paths
+prevents choosing a document or calendar (`several`) or gives `incomplete` for events and rows.
+Only the primary search cursor can be followed. Invalid markers, a top-level `error` field or
+`ok: false` reject the answer, including an error alongside document text. Missing markers mean
+the end. The card must cover the provider's actual signals. Silent omissions cannot be detected.
 
 For a program with a query language, `find.equals: {"argument":"query","field":"title"}` sends
 one equality with the name as a single-quoted literal. Backslashes and single quotes are escaped.

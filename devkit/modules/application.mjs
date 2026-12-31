@@ -165,12 +165,15 @@ function prose(how, at) {
   check(how.row.every(one => names(one).join() === names(how.row[0]).join()) && new Set(all).size === all.length && !all.includes("text") && !all.includes("added"), at);
   return "quoted" in how ? [...all, "text"] : all;
 }
+const pagination = step => inside(step.more) && (!("incomplete" in step)
+  || unique(step.incomplete, inside, 4) && step.incomplete.length && !step.incomplete.includes(step.more));
+
 /** A list without a place. Nobody may supply an argument. Dates and amounts are checked before being returned as outside text. */
 function columnsOf(op, step, at) {
   const { read } = op.mcp, row = op.output.fields;
   fields(op.mcp, at, ["read"]);
-  const args = step(read, "read", ["list", "columns"], ["more"]);
-  check(args.every(value => !/[{}]/.test(value)) && inside(read.list) && (!("more" in read) || inside(read.more)), at + ".read");
+  const args = step(read, "read", ["list", "columns", "more"], ["incomplete"]);
+  check(args.every(value => !/[{}]/.test(value)) && inside(read.list) && pagination(read), at + ".read");
   check(object(read.columns) && Object.keys(read.columns).length > 0 && row.note?.type === "string"
     && row.note.nullable && !row.note.outside && row.note.maxLength >= 200, at + ".read.columns");
   fields(row, at + ".read.fields", ["note", ...Object.keys(read.columns)]);
@@ -210,14 +213,14 @@ function recipe(m, op, fillers) {
   const known = (one, name, paths) => { const blanks = "prose" in one ? prose(one.prose, at + "." + name + ".prose") : null; return paths.every(path => inside(path) && (!blanks || blanks.includes(path))); };
   const { find, read } = op.mcp;
   const document = reads && object(read) && "document" in read;
-  step(find, "find", ["list", "id", "name"], document || week ? ["more", "next", "equals"] : ["prose", "next"]);
+  step(find, "find", ["list", "id", "name"], document || week ? ["more", "next", "equals", "incomplete"] : ["prose", "next"]);
   if ("equals" in find) {
     fields(find.equals, at + ".find.equals", ["argument", "field"]);
     check(field(find.equals.argument) && field(find.equals.field) && !Object.hasOwn(find.say, find.equals.argument)
       && find.next !== find.equals.argument && !Object.values(find.say).includes("{where}"), at + ".find.equals");
   }
   // What the program gives to ask for the rest, and where it is said to it: one without the other is of no use.
-  check(!("more" in find) || inside(find.more), at + ".find.more");
+  if (document || week) check(pagination(find), at + ".find.more");
   check("next" in find === Boolean(find.prose?.more || find.more) && (!("next" in find) || field(find.next) && !Object.hasOwn(find.say, find.next)), at + ".find.next");
   check(inside(op.mcp.find.list) && known(op.mcp.find, "find", [op.mcp.find.id, op.mcp.find.name]), at + ".find");
   // Without `sent` nobody knows that a message is there: the card is good, and each one ends as unknown.
@@ -233,9 +236,9 @@ function recipe(m, op, fillers) {
       check(op.output.maxItems === 1 && row.text.type === "string" && row.text.outside && row.text.nullable, at + ".read.document");
       return;
     }
-    const args = step(read, "read", ["week", "list", "fields"], ["more", "cancelled"]);
+    const args = step(read, "read", ["week", "list", "fields", "more"], ["incomplete", "cancelled"]);
     check(["{id}", "{weekStart}", "{weekEnd}", "{timeZone}"].every(key => args.includes(key))
-      && inside(read.list) && (!("more" in read) || inside(read.more)), at + ".read.week");
+      && inside(read.list) && pagination(read), at + ".read.week");
     fields(read.week, at + ".read.week", ["date", "time", "endDate", "endTime"]);
     check(Object.values(read.week).every(inside) && new Set(Object.values(read.week)).size === 4
       && ["date", "endDate"].every(key => row[key]?.type === "date" && !row[key].nullable)

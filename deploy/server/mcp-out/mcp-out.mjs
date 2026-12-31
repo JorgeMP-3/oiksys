@@ -11,7 +11,7 @@ import { conversation, textOf } from "./client.mjs";
 import { Failure } from "./failure.mjs";
 import { covered, layoutOf, proseReader } from "./prose.mjs";
 import t from "./es.mjs";
-import { cleaned, exactName, findArgs, pick, structured, weekOf, when } from "./structured.mjs";
+import { cleaned, exactName, findArgs, pick, structured, structuredList, weekOf, when } from "./structured.mjs";
 export { cleaned };
 
 class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
@@ -272,7 +272,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     const all = new Map();
     for (let page = 0, from = null; page < PAGES; page++) {
       const said = await call(find.action, { ...filled(find.say, { where }), ...findArgs(find, where), ...(from === null ? {} : { [find.next]: from }) });
-      const { rows, more, next } = exact ? structuredPlaces(said, find) : rowsOf(said, find, quiet);
+      const { rows, more, next } = exact ? structuredList(said, find) : rowsOf(said, find, quiet);
       for (const row of rows) {
         const key = pick(row, find.id), original = pick(row, find.name), called = cleaned(original, 200)?.text;
         if (exact) {
@@ -294,11 +294,6 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     return { more: true, all: [...all.values()] };
   }
   /** The place that a person means: the one with that whole name, or the only one that has those words. If some have not come, one of them may be called almost the same: only the name as it is written says which one. */
-  function structuredPlaces(said, find) {
-    const rows = pick(said, find.list), next = find.more ? pick(said, find.more) : undefined;
-    if (!Array.isArray(rows) || next !== undefined && (typeof next !== "string" || next.length > 4096)) throw new Failure("unreachable");
-    return { rows, more: Boolean(next), next: next || null };
-  }
   async function placeOf(call, find, where, exact = false) {
     const { all, more } = await placesOf(call, find, where, { exact });
     if (exact) {

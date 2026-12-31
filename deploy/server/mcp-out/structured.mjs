@@ -35,7 +35,24 @@ export function weekOf(now) {
   return { weekStart: when(first).date + "T00:00:00", weekEnd: when(next).date + "T00:00:00", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
 }
 
+function checkAnswer(said) {
+  requireShape(said && typeof said === "object" && !Array.isArray(said) && !Object.hasOwn(said, "error") && said.ok !== false);
+}
+
+/** Only the primary search cursor can be followed. Other signs of a partial result rule out an exact choice. */
+export function structuredList(said, how) {
+  checkAnswer(said);
+  const rows = pick(said, how.list), cursor = pick(said, how.more);
+  requireShape(Array.isArray(rows));
+  if (how.next) requireShape(cursor === undefined || typeof cursor === "string" && cursor.length <= 4096);
+  const marks = [cursor, ...(how.incomplete ?? []).map(path => pick(said, path))];
+  requireShape(marks.every(value => value === undefined || typeof value === "boolean" || typeof value === "string"));
+  const next = how.next && cursor && !marks.slice(1).some(Boolean) ? cursor : null;
+  return { rows, more: marks.some(Boolean), next };
+}
+
 function documentOf(said, how, fields, name) {
+  checkAnswer(said);
   const value = pick(said, how.document), title = how.title && pick(said, how.title);
   requireShape(typeof value === "string" && (!how.title || title === name));
   if (how.unsupported) requireShape([false, undefined].includes(pick(said, how.unsupported)));
@@ -91,8 +108,7 @@ function columnsOf(row, columns, fields) {
 /** Validate every row before applying a limit. Nobody receives a plausible partial answer to a malformed list. */
 export function structured(said, { mcp: { read }, output: { fields, maxItems } }, name, range) {
   if (read.document) return documentOf(said, read, fields, name);
-  const rows = pick(said, read.list), more = read.more && pick(said, read.more);
-  requireShape(Array.isArray(rows) && (more === undefined || typeof more === "boolean" || typeof more === "string"));
+  const { rows, more } = structuredList(said, read);
   const items = [];
   let partial = false;
   for (const row of rows) {

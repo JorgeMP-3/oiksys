@@ -44,6 +44,8 @@ test("one local week includes whole days and timed events, and reports the rest"
   const partial = await get();
   assert.equal(partial.status, "incomplete");
   assert.equal(partial.items[0].written_outside.name, event.summary);
+  events([event], { hasMore: true });
+  assert.equal((await get()).status, "incomplete");
   events(Array(41).fill(event));
   assert.equal((await get()).items.length, 40);
   events([{ ...event, start: { date: weekEnd.slice(0, 10) }, end: { date: "2099-12-01" } }]);
@@ -72,6 +74,7 @@ test("calendar weeks cross changes of clocks and years, with no fabricated hour"
   assert.deepEqual(weekOf(Date.parse("2026-03-29T19:00Z")), { weekStart: "2026-03-23T00:00:00", weekEnd: "2026-03-30T00:00:00", timeZone: "Europe/Madrid" });
   assert.equal(weekOf(Date.parse("2027-01-03T23:00Z")).weekStart, "2027-01-04T00:00:00");
   for (const change of [
+    op => { delete op.mcp.find.next; delete op.mcp.find.more; }, op => delete op.mcp.read.more,
     op => delete op.output.fields.time.nullable, op => delete op.output.fields.name.outside, op => op.mcp.read.cancelled = true,
     op => op.mcp.read.say.startTime = "yesterday", op => op.mcp.read.week.time = "start.date",
     op => op.mcp.read.say.endTime = "{where}x", op => op.mcp.read.days = 7,

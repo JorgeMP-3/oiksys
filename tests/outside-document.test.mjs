@@ -36,7 +36,9 @@ test("only the exact visible document, its text and whether it was cut", async t
   assert.match(cut.items[0].note, /cortado/);
   doc("");
   assert.equal((await get()).items[0].written_outside.text, null);
-  for (const bad of [{ title, fileContent: ["unreadable"] }, { title: title + "!", fileContent: "private" }, { title, fileContent: "", textFormattingNotSupported: true }, { title }]) {
+  fault("read_file_content", { title, fileContent: "part", truncated: true });
+  assert.equal((await get()).status, "incomplete");
+  for (const bad of [{ title, fileContent: "part", error: "failed" }, { title, fileContent: ["unreadable"] }, { title: title + "!", fileContent: "private" }, { title, fileContent: "", textFormattingNotSupported: true }, { title }]) {
     fault("read_file_content", bad);
     assert.equal((await get()).status, "unreachable");
   }
@@ -44,6 +46,12 @@ test("only the exact visible document, its text and whether it was cut", async t
   const attempts = [];
   chat.before = name => attempts.push(name);
   const file = { id: "1", title };
+  for (const extra of [{ incompleteSearch: true }, { next_page_token: "more" }, { nextPageToken: "2", hasMore: true }]) {
+    fault("search_files", { files: [file], ...extra });
+    assert.equal((await get()).status, "several");
+  }
+  fault("search_files", { files: [file], ok: false });
+  assert.equal((await get()).status, "unreachable");
   fault("search_files", { files: [{ ...file, title: title + " extra" }] });
   assert.equal((await get()).status, "no_match");
   fault("search_files", { files: [file, { ...file, id: "2" }] });
@@ -100,6 +108,7 @@ test("an unidentified account is flagged until renewal and cannot take over anot
 test("fixed sign-in words, exact matching and the outside text cannot be redefined", () => {
   for (const change of [
     (sign) => { delete sign.answer.account; delete sign.optional_account; }, (sign) => sign.optional_account = "yes",
+    (_, op) => { delete op.mcp.find.more; delete op.mcp.find.next; }, (_, op) => op.mcp.find.incomplete = ["files[0]"],
     (sign) => sign.fixed.state = "override", (sign) => sign.fixed.redirect_uri = "override", (sign) => sign.fixed.access_type = "online",
     (_, op) => op.mcp.find.equals.field = "not a field", (_, op) => op.mcp.find.equals.argument = "pageToken",
     (_, op) => op.mcp.read.document = "file[0]", (_, op) => op.mcp.read.say = {}, (_, op) => delete op.output.fields.text.outside,

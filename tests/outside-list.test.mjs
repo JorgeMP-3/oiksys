@@ -34,6 +34,12 @@ test("only the list on the card, in one call, with all columns outside", async t
   assert.equal(partial.items[0].written_outside.customer, item.customer.name);
   rows([], { nextPageToken: "more" });
   assert.equal((await get()).status, "incomplete");
+  rows([item], { next_page_token: "more" });
+  assert.equal((await get()).status, "incomplete");
+  for (const extra of [{ ok: false }, { error: "failed" }, { hasMore: 1 }, { next_page_token: null }]) {
+    rows([], extra);
+    assert.equal((await get()).status, "unreachable");
+  }
   rows(Array(41).fill(item));
   const limited = await get();
   assert.equal(limited.status, "incomplete");
@@ -53,6 +59,7 @@ test("no place, free arguments, writes or unmarked fields in a list", () => {
   const original = JSON.parse(readFileSync(INVOICES.PACKAGE + "/oiksys-modulo.json"));
   application(original);
   for (const change of [
+    op => delete op.mcp.read.more, op => op.mcp.read.incomplete = ["hasMore", "hasMore"],
     op => op.input.where = { type: "string", maxLength: 200, help: "Free input" },
     op => op.mcp.find = {}, op => op.mcp.read.say.status = "{where}", op => op.mcp.read.say.id = "{id}",
     op => delete op.output.fields.due.outside, op => delete op.mcp.read.columns.customer,
