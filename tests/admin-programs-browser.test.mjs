@@ -33,6 +33,16 @@ for (const { name, launch, context } of browsers().filter((one) => one.name.star
       await button("Aceptar el cambio").press("Enter");
       await button("Desactivar").waitFor();
       assert.equal(await why(), null, "it goes through for everybody again");
+      // The program changes it and puts it back: it is still closed, and there is no difference to look for.
+      const accepted = chat.tools[2].description;
+      await change("Something else");
+      await change(accepted);
+      await page.reload();
+      await row.getByText("Canales la cambió y después la dejó como estaba cuando se aceptó. Sigue cerrada hasta que alguien la active.").waitFor();
+      assert.deepEqual([await row.locator(".adm-sides").count(), await row.locator(".adm-said p").first().textContent()], [0, accepted]);
+      await button("Activar").press("Enter");
+      await button("Desactivar").waitFor();
+      assert.equal(await why(), null);
       assert.ok(await button("Desactivar").evaluate((node) => node === document.activeElement), "the focus stays with its action");
       await button("Desactivar").press("Enter");
       await button("Activar").waitFor();
