@@ -31,6 +31,11 @@ test("Lucía reads the words and who gets them, says yes, and Mateo has it once 
   // It is in the record, with who got it, and without a word of it in the way out.
   assert.deepEqual((await db.query("SELECT DISTINCT person_id, receiver_id FROM oiksys_proposal_log WHERE event='done'")), [{ person_id: owner.id, receiver_id: member.id }]);
   assert.ok(!JSON.stringify(keep.db.prepare("SELECT * FROM sends").all()).includes("cartel"));
+  // She finds it in what her agent has done, without for whom. Whoever administers, as she does too, does not find it in everybody's.
+  const own = (await owner.api("/api/bff/v1/agent-reads")).body, { change, state } = own.personal.changes.lines[0];
+  assert.deepEqual([own.personal.changes.total, change, state], [1, "telegram.say@1", "done"]);
+  for (const text of [JSON.stringify(own.personal), (await owner.api("/api/admin/agent-reads")).text]) assert.doesNotMatch(text, /Mateo|cartel/);
+  assert.doesNotMatch((await owner.api("/api/admin/agent-reads")).text, /telegram/);
   assert.deepEqual(went, []);
 });
 
