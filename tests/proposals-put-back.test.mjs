@@ -42,6 +42,16 @@ test("Tareas put back from an older copy, and a piece that has changed since: wh
   assert.deepEqual([outcomes(await copy(C, (n) => { if (n === 4) back("Cartel de primavera"); })), made(workshop).length], [[["done", null, ["done", "done", "differs", "done"]]], 4]);
 });
 
+test("whoever says yes to a copy and is out of that project in Plane is told, and nothing is made when they come back", limit, async (t) => {
+  const { company, member, lists, prepare, decide, until, made } = await open(t), { plane } = company, one = await prepare(B);
+  plane.projects[cafe].left = [memberThere];
+  assert.equal((await decide(member, one, "approve")).status, 200);
+  assert.deepEqual(outcomes(await until(({ state }) => state === "ended")), [["stopped", "outside", Array(4).fill("none")]]);
+  plane.projects[cafe].left = [];
+  await new Promise((go) => setTimeout(go, 1200));
+  assert.deepEqual([made(cafe), (await lists()).length], [[], 1]);
+});
+
 test("the way out put back from an older copy goes on with what this part had created, and with nothing else", limit, async (t) => {
   const { company, copy, made, read } = await open(t), forget = () => company.keep.db.exec("DELETE FROM created");
   assert.deepEqual(outcomes(await copy(B, (n) => { if (n === 2) forget(); })), [["done", null, Array(4).fill("done")]]);

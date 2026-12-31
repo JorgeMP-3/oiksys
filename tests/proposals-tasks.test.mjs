@@ -109,7 +109,7 @@ test("what is refused of a task, or because there is no room, is the same for an
   }
   // With the task right, a name of nobody is said as before.
   assert.equal(await counted(), 0);
-  assert.match(await said(at(bookshop, 70), "Rosa"), /^404 not_found  [1-9]$/);
+  assert.match(await said(at(bookshop, 70), "Rosa"), /^404 not_found no_person [1-9]$/);
   assert.equal(await counted(), 1);
   for (const item of [at(bookshop, 70), at(bookshop, 71), at(cafe, 80)]) assert.equal((await company.prepare(agent, { tasks: [{ item }] }, FINISH)).status, 200);
   // Until ten wait: seven more as the last one.
@@ -133,8 +133,8 @@ test("each name of nobody counts, also several in one call, and a right one neve
   assert.equal(await counted(), 1);
   // One that is right for a client that she sees, and not for the other one, is of nobody there.
   await set([grant(owner.id, [a])]);
-  assert.deepEqual([await said([at(cafe, 80), "Lucía"]), await counted()], ["404 not_found", 2]);
-  assert.deepEqual([await said([at(bookshop, 70), "Olga"], [at(bookshop, 71), "Rita"], [at(cafe, 80), "Paz"]), await counted()], ["404 not_found", 5]);
+  assert.deepEqual([await said([at(cafe, 80), "Lucía"]), await counted()], ["404 not_found no_person", 2]);
+  assert.deepEqual([await said([at(bookshop, 70), "Olga"], [at(bookshop, 71), "Rita"], [at(cafe, 80), "Paz"]), await counted()], ["404 not_found no_person", 5]);
   assert.equal(await said([at(bookshop, 70), "Lucía"]), "429 too_many_names");
   await company.db.run("UPDATE oiksys_handover_attempts SET at=at-600001");
   assert.equal(await said([at(bookshop, 70), "Lucía"]), "200");
