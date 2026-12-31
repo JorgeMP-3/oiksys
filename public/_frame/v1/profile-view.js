@@ -206,7 +206,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     const scope = open.find(one => one.id === "clientes");
     const down = [["clients", clients], ["can", can], ["tools", can.tools]].filter(([, one]) => one?.kind === "down").map(([id]) => c.parts[id]);
     const line = one => {
-      const text = one.href ? canDo(one, list.length) || one.text || one.about : one.text;
+      const text = (clients.kind === "ready" && canDo(one, list.length)) || one.text || one.about;
       const label = html`<b>${one.label}</b>${text ? html`<small>${text}</small>` : nothing}`;
       const names = one.clients && [...one.clients.names, ...(one.clients.unnamed ? [c.unnamed(one.clients.unnamed)] : [])];
       return html`<li>${programSign(one.id, one.label, one.icon)}
