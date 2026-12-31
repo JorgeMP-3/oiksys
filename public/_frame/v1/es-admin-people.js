@@ -56,6 +56,9 @@ export default catalogue({
     offer: (first, names) => `Dar ${names.length === 1 ? names[0] : theClients(names.length)} a ${first}`, did: (first, names) => `${first} ya ve ${names.length === 1 ? names[0] : theClients(names.length)}`,
   },
 
+  /** Under the list: who has in an application a client that is not in their list. */
+  outside: (roles, people) => { const all = [roles && (roles === 1 ? "un puesto" : `${said(roles)} puestos`), people && (people === 1 ? "una persona" : `${said(people)} personas`)].filter(Boolean).join(" y "), several = roles + people > 1; return `${all.charAt(0).toUpperCase() + all.slice(1)} ${several ? "tienen" : "tiene"} permisos de${clientText(" clientes")} que no ${several ? "ven" : "ve"}`; },
+
   // ── One person ──
   sees: { all: (first, n) => `${first} ve ${theClients(n)}`, youAll: (n) => `Ves ${theClients(n)}`, lacks: (first, name) => `${first} no ve ${name}`, youLack: (name) => `No ves ${name}`, many: (first, n) => `${first} no ve ${said(n)}${clientText(" clientes")}`, youMany: (n) => `No ves ${said(n)}${clientText(" clientes")}`,
     none: (first) => `${first} no ve ${agree("ningún", "ninguna")}${clientText(" cliente")}`, youNone: `No ves ${agree("ningún", "ninguna")}${clientText(" cliente")}`, plane: (first, name) => `${first} sigue en ${name}, en Plane`, noRole: (first) => `${first} es del equipo y no tiene puesto`,

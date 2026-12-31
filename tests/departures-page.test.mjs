@@ -47,6 +47,7 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
         await title(page).filter({ hasText: "Falta sacar a Hugo de Plane, Slack y Contraseñas" }).waitFor();
         await door(page, "Plane").getByText("Sigue dentro").waitFor();
         await door(page, "Contraseñas").getByText("Se lo quita " + sample.people.luis).waitFor();
+        await page.locator(".adp-lately li").first().getByText(/^\S+(?: \S+)? quitó el acceso a Hugo$/).waitFor({ state: "attached" });
         assert.match(await page.locator(".adp-shut").innerText(), /OikSys[\s\S]*Citas[\s\S]*Campañas[\s\S]*Panel de anuncios/);
         assert.equal(await door(page, "Plane").getByRole("link").getAttribute("href"), "https://plane.example.test/demo/settings/members");
         await row(page, "Hugo").getByText("Falta quitarle Plane, Slack y Contraseñas").waitFor({ state: "attached" });

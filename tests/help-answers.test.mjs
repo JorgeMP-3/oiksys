@@ -172,6 +172,7 @@ const FOLLOW = {
     await s.see("Aplicaciones", s.page.locator(".ok-views").getByRole("link", { name: "Aplicaciones" }));
     // Somebody else of the team who can be taken out: nobody takes themselves out, nor an owner (mayDo, admin-model.js).
     // Each one is opened at their own address, because on a phone the open one takes the whole page.
+    await s.page.locator(".adp-row").first().waitFor();
     const others = await s.page.locator(".adp-group", { hasText: "Equipo" }).locator("+ ul > li").filter({ hasNotText: /\btú\b/ }).locator(".ok-row-main").evaluateAll((all) => all.map((one) => new URL(one.href).search));
     const role = s.page.getByRole("button", { name: "Cambiar su puesto" }), off = s.page.getByRole("button", { name: "Se va de la empresa" });
     let offered = false;
@@ -200,7 +201,8 @@ const FOLLOW = {
       await ask.getByRole("button", { name: "Cancelar" }).click();
     } else { await s.page.waitForLoadState("networkidle"); assert.equal(await invite.count(), 0); }
     await s.person();
-    await s.see("Cambiar su puesto", s.page.getByRole("button", { name: "Cambiar su puesto" }));
+    // In a company of one person, it is their own page.
+    await s.see("Cambiar su puesto", s.page.getByRole("button", { name: /^Cambiar (?:su|tu) puesto$/ }));
   },
   // Of the applications, the one whose steps name a button of its own page here.
 };
