@@ -33,7 +33,7 @@ export function reporter({ roles, files }) {
       ...(role === "member" && there.role === "member" && !sameScope(scope, there.scope) ? [["clients", inOrder(scope, calledOf), inOrder(there.scope, (one) => nowOf(one, scope))]] : [])].filter(([, listed, has]) => listed !== has);
     return [there.out && there.state === "rejected" ? T.refused : there.out && T.out, ...different.map(([field, listed, has]) => T.differs(T.fields[field], listed, has))].filter(Boolean);
   }
-  const lineOf = { clients: (one) => [plain(one.name), one.contact && wordsOf(one.contact), one.project && T.linked], people: (one) => [plain(one.name), one.email, roleOf(one.role), sees(one), one.again && T.again, one.sameName && T.sameName(and(one.sameName.filter(Boolean)))] };
+  const lineOf = { clients: (one) => [plain(one.name), one.contact && wordsOf(one.contact), one.address && T.linked(plain(one.address)), one.holders && T.holders(and([...one.holders.people, ...one.holders.roles.map(T.byRole)].map(plain)))], people: (one) => [plain(one.name), one.email, roleOf(one.role), sees(one), one.again && T.again, one.sameName && T.sameName(and(one.sameName.filter(Boolean)))] };
   const differs = { clients: clientDiffers, people: personDiffers }, thereOf = (list, one) => [plain(one.name), one.email, ...differs[list](one)].filter(Boolean).join(" · ");
   const counts = (plan) => ["clients", "people"].map((list) => plan[list].filter((one) => !one.there).length);
   const toDecide = (plan) => ["clients", "people"].some((list) => plan[list].some((one) => one.there && differs[list](one).length));

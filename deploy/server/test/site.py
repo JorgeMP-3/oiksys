@@ -523,7 +523,21 @@ class Installation(unittest.TestCase):
                 written()
             self.assertNotIn(key, str(wrong.exception))
             self.assertFalse(path.exists())
-        for address in ("http://plane.example.test/demo", "https://plane.example.test", "https://plane.example.test/demo/projects/x", "https://ana@plane.example.test/demo", "plane.example.test/demo"):
+        # A name with half a sign is written with another one in its place, and the list is whole.
+        answers[:] = [{"results": [{"id": first, "name": "Uno \ud83d"}], "next_page_results": False}]
+        written()
+        self.assertIn("Uno ?;;;;", path.read_text())
+        path.unlink()
+        # Without a terminal that hides it, it does not ask. And cut, it ends in one sentence.
+        for ending, said in ((None, "no se ha pedido"), (KeyboardInterrupt(), "Cortado"), (EOFError(), "Cortado")):
+            asks = {"side_effect": ending} if ending else {"new": self.setup.__globals__["getpass"].fallback_getpass}
+            with self.subTest(said=said), (self.state.parent / "lock").open("a") as lock, redirect_stderr(StringIO()) as shown, patch.object(self.setup.__globals__["getpass"], "getpass", **asks), \
+                    self.assertRaisesRegex(self.ops["OperatorError"], said):
+                self.ops["list_from_plane"]("https://plane.example.test/demo", path, lock)
+            self.assertEqual(shown.getvalue(), "")
+            self.assertFalse(path.exists())
+        for address in ("http://plane.example.test/demo", "https://plane.example.test", "https://plane.example.test/demo/projects/x", "https://ana@plane.example.test/demo", "plane.example.test/demo",
+                        "https://plane.example.test:abc/demo", "https://[plane/demo"):
             with self.subTest(address=address), self.assertRaisesRegex(self.ops["OperatorError"], "no es la dirección"):
                 written(address)
             self.assertEqual(asked, [])

@@ -290,7 +290,15 @@ test("of the company itself nothing is missing, for its page and for an agent, a
     return [(await f.look(KEEPER, client)).body.missing, (await f.propose(KEEPER, [PHOTOS], client)).body.missing, (await f.onPage(KEEPER, client)).body.missing];
   };
   assert.deepEqual(await said(office), [[], [], []]);
+  assert.equal((await f.onPage(KEEPER, office)).body.whole_team, false);
+  assert.deepEqual(told(await f.onPage(STRANGER, office)), NOBODY);
+  for (const id of [OWNER, WRITER, STRANGER]) await f.give(id, office, ...READS);
+  assert.equal((await f.onPage(WRITER, office)).body.whole_team, true, "a guest is not a team member");
+  assert.equal((await f.onPage(KEEPER, office)).body.readers, 4);
+  await f.give(STRANGER, office, "clientes.leer");
+  assert.equal((await f.onPage(WRITER, office)).body.whole_team, false, "seeing the entry is not enough");
   assert.deepEqual(await said(bar), [TOPICS, TOPICS, TOPICS], "a bar with that name is a client");
+  assert.equal((await f.onPage(KEEPER, bar)).body.whole_team, undefined);
   // With another name it is one more client from then on, and nothing of what was written changes.
   await f.db.run("UPDATE oiksys_clients SET name='Obrador Lumbre 2' WHERE id=$1", [office]);
   assert.deepEqual(await said(office), [TOPICS, TOPICS, TOPICS]);
