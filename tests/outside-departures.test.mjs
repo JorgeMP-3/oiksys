@@ -15,8 +15,8 @@ async function open(t) {
   const company = await start({ team: { second: { id: other, name: "Nora Vidal" } } });
   t.after(company.close);
   const { owner, member } = company;
-  const order = async (user_id, orden = "desactivar") => {
-    const { status, body } = await owner.api("/api/admin/identities", "POST", { orden, user_id });
+  const order = async (user_id, command = "desactivar") => {
+    const { status, body } = await owner.api("/api/admin/identities", "POST", { orden: command, user_id });
     assert.equal(status, 200);
     return body.resultado;
   };
