@@ -69,10 +69,11 @@ function lastOf(value) {
  */
 export function shownOf(item, from) {
   const title = line(item.title, LONG.title), hour = HOUR.test(item.time ?? "") ? item.time : "";
+  const last = lastOf(item.last);
   // Somebody asks for something and there is nothing to answer: their words are what has to be done, as in a piece that comes back with a change.
   const back = !hour && line(item.asks, LONG.asks) && item.answers == null && item.completion == null ? lines(item.text, LONG.words) : "";
   return { name: (hour && title.startsWith(hour + " · ") && title.slice(hour.length + 3).trim()) || title, hour, picture: pictureOf(item.picture, from),
-    person: personOf(item.person), asks: line(item.asks, LONG.asks), since: instant(item.since), before: beforeOf(item.before, from), last: lastOf(item.last), ...(back ? { back } : {}) };
+    person: personOf(item.person), asks: line(item.asks, LONG.asks), since: instant(item.since), before: beforeOf(item.before, from), ...(last ? { last } : {}), ...(back ? { back } : {}) };
 }
 
 /**
