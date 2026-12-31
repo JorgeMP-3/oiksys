@@ -7,6 +7,7 @@ export default {
   cut: "El texto está cortado.", same_name: "Aquí escriben varias cuentas con este nombre.", bot: "Lo ha escrito un programa, no una persona.", added: "Lleva algo más, como un archivo o una reacción.",
   title: (program) => `Tu cuenta de ${program}`, loading: "Cargando tu cuenta…", unread: "No se ha podido mirar si tu cuenta está conectada.", forbidden: "No tienes acceso a esta página.", retry: "Reintentar",
   none: "No está conectada.",
+  unverified: (program) => `Comprueba en ${program} que has entrado con tu cuenta. OikSys no puede saber si otra persona ya la ha conectado.`,
   why: (program) => `Conéctala y tu agente de IA podrá leer lo que tú ves en ${program}. Entras allí con tu cuenta y vuelves aquí.`,
   wait: (program) => `Quien administra tiene que registrar antes OikSys en ${program}.`, register: "Registra antes OikSys, aquí debajo.",
   connect: (program) => `Conectar con ${program}`, disconnect: "Desconectar",
@@ -18,7 +19,7 @@ export default {
   lost: (program) => `${program} ya no deja entrar a OikSys con tu cuenta. Conéctala otra vez.`,
   allow: "La primera vez, dale permiso en Mi perfil → Tu agente.", agent: "Ir a Tu agente",
   done: "Cuenta conectada.", not_connected: "No has terminado de entrar. No se ha conectado nada.", said: (code) => `El programa dice por qué: «${code}».`, gone: (program) => `Desconectada. OikSys ya no tiene tu clave. Para quitarle también el permiso allí, mira los ajustes de tu cuenta de ${program}.`,
-  reads: { title: "Qué puede hacer tu agente", lines: (program, readOnly) => [`Leer solo donde tú puedes leer en ${program}.`, ...(readOnly ? [] : ["Preparar mensajes. Los lees en Inicio y solo salen si dices que sí."]), "Nadie más usa tu cuenta. Tampoco quien administra.", "Tu clave se guarda cifrada. Tu agente nunca la ve."] },
+  reads: { title: "Qué puede hacer tu agente", lines: (program, readOnly) => [`Leer solo donde tú puedes leer en ${program}.`, ...(readOnly ? [] : ["Preparar mensajes. Los lees en Inicio y solo salen si dices que sí."]), "Solo tú puedes usar esta conexión en OikSys.", "Tu clave se guarda cifrada. Tu agente nunca la ve."] },
   company: {
     title: (program) => `Registrar OikSys en ${program}`, back: "Cuando te pida la dirección de vuelta, copia esta:", client: "Identificador de la aplicación", secret: "Secreto de la aplicación",
     keep: "Guardar", kept: "Guardado. Conecta ahora tu cuenta y elige las acciones en Administración.", registered: (at) => `Registrada desde el ${day(at)}.`, actions: "Elegir qué acciones pueden usar los agentes",

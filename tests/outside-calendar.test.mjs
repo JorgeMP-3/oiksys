@@ -10,7 +10,9 @@ process.env.TZ = "Europe/Madrid";
 const start = await companyWithChat({ after }, {}, CALENDAR);
 
 test("one local week includes whole days and timed events, and reports the rest", async t => {
-  const { mine, read, chat, member, permit } = await reading(t, start);
+  const { mine, read, chat, member, permit, owner, connect } = await reading(t, start);
+  const duplicate = await connect(owner, "marta");
+  assert.deepEqual([duplicate.status, duplicate.body.error.code], [409, "account_taken"]);
   const get = async () => (await read(mine, "rodajes")).body;
   const { status, items } = await get();
   assert.equal(status, "complete");

@@ -20,6 +20,8 @@ test("only the exact visible document, its text and whether it was cut", async t
   assert.match(answer.items[0].written_outside.text, /lino crudo.*\nAgente/);
   assert.doesNotMatch(JSON.stringify([operations, answer]), /Invented description|search_files|read_file_content/);
   assert.deepEqual(chat.calls.map(one => one[2]), [{ excludeContentSnippets: true, query: "title = '" + title + "'" }, { fileId: "brief" }]);
+  const duplicate = await connect(owner, "marta");
+  assert.deepEqual([duplicate.status, duplicate.body.error.code], [409, "account_taken"]);
   assert.equal((await connect(owner, "nora")).status, 200);
   assert.equal((await read(await agentOf(owner), title)).body.status, "no_match");
   const fault = (what, data) => { chat.faults[what] = { result: { structuredContent: data } }; };
@@ -67,8 +69,37 @@ test("only the exact visible document, its text and whether it was cut", async t
   assert.equal((await get()).status, "action_closed");
 });
 
+test("an unidentified account is flagged until renewal and cannot take over another connection", async t => {
+  const { chat, owner, connect, agentOf, read } = await reading(t, start);
+  const me = async () => (await owner.api("/api/filing/_key/me")).body;
+  const renew = async () => {
+    const one = [...chat.grants.values()].findLast(one => one.person === "nora");
+    chat.grants.delete(one.access);
+    chat.grants.set("old", { ...one, access: "old" });
+    return (await read(await agentOf(owner), title)).body.status;
+  };
+  chat.signed = given => { given.user_id = "marta\u200b"; };
+  assert.equal((await connect(owner, "nora")).status, 422);
+  chat.signed = given => { delete given.user_id; };
+  const signed = await connect(owner, "nora");
+  assert.deepEqual([signed.status, signed.body.unverified_account], [200, true]);
+  assert.equal((await me()).unverified_account, true);
+  chat.signed = null;
+  assert.equal(await renew(), "no_match");
+  assert.equal((await me()).unverified_account, undefined);
+  chat.signed = given => { given.user_id = "marta"; };
+  assert.equal(await renew(), "reconnect");
+  assert.equal((await me()).state, "reconnect");
+  // Only the renewal identifies the account, and somebody else already has it.
+  chat.signed = given => { delete given.user_id; };
+  assert.equal((await connect(owner, "nora")).body.unverified_account, true);
+  chat.signed = given => { given.user_id = "marta"; };
+  assert.equal(await renew(), "reconnect");
+});
+
 test("fixed sign-in words, exact matching and the outside text cannot be redefined", () => {
   for (const change of [
+    (sign) => { delete sign.answer.account; delete sign.optional_account; }, (sign) => sign.optional_account = "yes",
     (sign) => sign.fixed.state = "override", (sign) => sign.fixed.redirect_uri = "override", (sign) => sign.fixed.access_type = "online",
     (_, op) => op.mcp.find.equals.field = "not a field", (_, op) => op.mcp.find.equals.argument = "pageToken",
     (_, op) => op.mcp.read.document = "file[0]", (_, op) => op.mcp.read.say = {}, (_, op) => delete op.output.fields.text.outside,

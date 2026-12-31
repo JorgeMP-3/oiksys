@@ -48,6 +48,7 @@ The agent never speaks with the MCP of the program, and never reads what that MC
 | `sign_in.fixed` | Optional. Only `{"access_type":"offline"}` is accepted, to ask for a refresh token at authorization. The installer shows it. No card may override the client, return address, state, scope, resource or PKCE |
 | `sign_in.resource` | Only `"name"`, and only if the program calls itself by its name without the rest of the address. Then the keys are asked for `https://mcp.example`, and not for `https://mcp.example/mcp` ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) |
 | `sign_in.answer` | Where each thing is in what `token` answers, with dots if it is inside another one: `user.name`. `access` is needed. Without `refresh` and `expires` the key does not change. `account` says whose it is, and `name` how they are called there, or null |
+| `sign_in.optional_account` | Only `true`, with an `answer.account` path. Allows an absent or null identifier at sign-in and warns the person. Never allowed for `slack.recent` |
 | `actions` | From 1 to 12, with the exact name that the program gives them. `words` is what whoever administers reads, and `writes` whether it changes something. **An action that is not here cannot be called,** whatever is accepted |
 | `steps` | From 1 to 6 sentences for whoever registers OikSys in the program |
 
@@ -147,8 +148,9 @@ The card can only name a field and an argument. Neither a template nor a query f
   answer. A further page or more than `maxItems` matching events means `incomplete`.
 
 The examples use the [Workspace endpoints for clients without form elicitation](https://developers.google.com/workspace/guides/configure-mcp-servers).
-No real sign-in, scope grant, account identity or policy-dependent result was tested. When the token
-response has no stable account identifier, the way out cannot detect two people connecting the same outside account.
+Document, week and column-list cards must name a stable account identifier in `sign_in.answer.account`.
+All three examples use the invented provider's `user_id`. The document and week examples allow it to
+be omitted. No real sign-in, scope grant, account identity or policy-dependent result was tested.
 
 ### A list without a place
 
@@ -254,7 +256,8 @@ Then each person opens `/<path>/_key/` and presses «Conectar»:
 
 So a return that somebody else began, that was begun in another browser, or that is opened twice, gives nothing. A return with an error, or without a `code`, says that nothing was connected.
 
-- **Each person connects their own.** An account that somebody else of OikSys has connected is `account_taken`. Nobody connects one for another person, and neither does whoever administers. If the card says where the account comes (`account`) and the answer does not have it, it is `refused`: two people could have the same one.
+- **Each person connects their own.** An identified account already connected by somebody else gives `account_taken`. A malformed identifier or a missing required one gives `refused`. A missing optional identifier or an older conversation card without a path (such as Canva) still allows connection. The page warns that OikSys cannot check whether somebody else connected that same account. A display name is never used for this check.
+- Renewal may omit the identifier. When it first supplies one, the way out checks and keeps it. If the identifier changes or belongs to another connection, the new key is never used and the person must reconnect.
 - **If OikSys is registered again meanwhile,** the return is `sign_in_over`, and a key that was being renewed is not kept. With another `client_id` nobody is connected any more.
 - **The keys are in the way out,** in `/var/lib/oiksys-keys/<application>`, that no copy takes, with AES-256-GCM. Each file is tied to the accepted addresses, the connection and the person. They are in no answer, log, database or page, and neither the portal nor an agent ever has them.
 - A key that ends is renewed when it is needed, one request at a time for each person, and the new one is on the disk before it is used. The renewal has 8 seconds of its own: if the question that needed it gives up before, the new key is kept all the same. If the program refuses to renew it, it is `reconnect`, and it is not insisted on. A program that says that it cannot now (429, 5xx, or a passing error inside a 200, as `ratelimited` or `internal_error`) has not refused: the connection stays and it is `unreachable`.
@@ -357,7 +360,7 @@ The return address has a code in it. The gateway of the application writes no lo
 |---|---|---|
 | `/<path>/_key/`, `/<path>/_key/return` | Whoever has `leer` | The page |
 | `/<path>/_key/open` | The same | Goes to the program: the root of the first address that whoever installed accepted to sign in |
-| `GET /api/<path>/_key/me` | The same | `{program, state, account, since, until, administers}`, plus `read_only: true` if no change can be prepared. `state` is `not_ready`, `not_connected`, `connected` or `reconnect` |
+| `GET /api/<path>/_key/me` | The same | `{program, state, account, since, until, administers}`, plus `read_only: true` if no change can be prepared and `unverified_account: true` for a connection without an identifier or a card without an identifier path. `account` is the display name. `state` is `not_ready`, `not_connected`, `connected` or `reconnect` |
 | `POST …/me` `{mark}` | The same | Begins to connect. Gives `{go}`, the address to open |
 | `PUT …/me` `{code, state, secret}` | The same | Ends it. `sign_in_over` (409), `account_taken` (409), `refused` (422), `outside_unavailable` (503): nothing was kept |
 | `DELETE …/me` | The same | Disconnects |

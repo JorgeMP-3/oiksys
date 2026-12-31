@@ -41,7 +41,8 @@
       "sign_in": {
         "authorize": "/o/oauth2/v2/auth", "token": "/token", "fixed": { "access_type": "offline" },
         "scope": "https://www.googleapis.com/auth/drive.readonly",
-        "answer": { "access": "access_token", "refresh": "refresh_token", "expires": "expires_in" }
+        "optional_account": true,
+        "answer": { "access": "access_token", "refresh": "refresh_token", "expires": "expires_in", "account": "user_id" }
       },
       "actions": {
         "search_files": { "words": "Buscar un documento por su título exacto", "writes": false },
