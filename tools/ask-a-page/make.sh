@@ -89,7 +89,7 @@ as sh -c 'at=/srv/kit/herramientas/.warm-tests; rm -rf $at; cp -r /srv/kit/templ
 
 say "the address"
 root sh -c 'install -m 644 /srv/app/ask-a-page*.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable -q ask-a-page ask-a-page-browser && systemctl restart ask-a-page ask-a-page-browser'
-tailscale serve status | grep -q ":$port " || sudo -n tailscale serve --bg --https="$port" "http://127.0.0.1:$inner" > /dev/null
+tailscale serve status | grep ":$port " > /dev/null || sudo -n tailscale serve --bg --https="$port" "http://127.0.0.1:$inner" > /dev/null
 for _ in $(seq 40); do curl -sf -o /dev/null "http://127.0.0.1:$inner/salud" && break; sleep 0.5; done
 curl -sf -o /dev/null "http://127.0.0.1:$inner/salud" || { root journalctl -u ask-a-page -n 30 --no-pager; exit 1; }
 

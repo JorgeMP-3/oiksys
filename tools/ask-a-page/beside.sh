@@ -46,7 +46,7 @@ case "${1:-}" in
     cp "$here/guide/agent.md" "$folder/CLAUDE.md"; cp "$here/guide/page-guide.md" "$folder/"
     ASK_FOLDER=$folder ASK_PORT=$port "$here/make.sh"
     well "$new"; put "$new"
-    ! tailscale serve status | grep -q ":$beside " || sudo -n tailscale serve --https="$beside" off > /dev/null
+    sudo -n tailscale serve --https="$beside" off > /dev/null 2>&1 || true
     echo "· the address has the new one. To go back: tools/ask-a-page/beside.sh back" ;;
   back)
     old=$(boxes | tail -2 | head -1)
