@@ -109,6 +109,8 @@ test("each wrong thing says its line and its word, and while there is one nothin
     "personas.csv, línea 4: «Jefa» no vale como puesto. De una lista salen Equipo e Invitado", "personas.csv, línea 4: no hay ningún cliente que se llame «Óptica Sol, Bar Luna». Escríbelo como en su lista y, si son varios, sepáralos con |",
     "personas.csv, línea 5: no hay ningún cliente que se llame «bar luna». ¿Es «Bar Luna»?", "personas.csv, línea 5: «bea@taller.test» ya está en la línea 4", "clientes.csv, línea 9: la hoja de cálculo ha convertido el teléfono en «3,46E+10»"])
     assert.ok(text.includes(said), `${said}\n\n${text}`);
+  // It is said together and last, and a list with nothing else has no title of its own.
+  assert.match(text, /^Hay que corregir 20 cosas:(\n  \S+\.csv, línea \d+: .+[.?])+$/);
   // What is right in a line that has something wrong is still known: «Óptica Sol» is not told as a client that nobody has.
   assert.ok(!plan.wrong.some((bad) => bad.word === "Óptica Sol" && bad.list === "people"));
   const before = await one.all();
@@ -259,6 +261,10 @@ test("two people with the same name are two, and it is said before the yes", asy
   const one = await company(t);
   await one.fill(lists(TWO, ANA));
   assert.match(await one.told(lists(null, "Ana Lopez;ana.lopez@taller.test;Equipo;\n")), /ana\.lopez@taller\.test · Equipo · no ve ningún cliente todavía · hay otra persona con ese nombre: ana@taller\.test/);
+  // The first owner was not invited by the portal: their address is the one they came in with, and until then nobody knows it.
+  assert.match(await one.told(lists(null, "Olga Ejemplo;otra.olga@taller.test;Equipo;\n")), /hay otra persona con ese nombre$/);
+  await one.db.run("UPDATE oiksys_identities SET email='olga@taller.test', email_verified_at=1 WHERE user_id=$1", [OWNER]);
+  assert.match(await one.told(lists(null, "Olga Ejemplo;otra.olga@taller.test;Equipo;\n")), /hay otra persona con ese nombre: olga@taller\.test$/);
   // Two clients with the same name were registered by hand: nobody guesses which one it is.
   await one.registry.create(OWNER, { name: "Óptica Sol" }, yes);
   assert.deepEqual((await one.filling.check(lists(null, "Eva;eva@taller.test;Equipo;Óptica Sol\n"))).plan.wrong.map((bad) => bad.code), ["client_twice"]);

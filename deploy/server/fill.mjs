@@ -29,7 +29,7 @@ async function fill(filling, { files, yes }) {
   const says = reporter({ roles: MATRIX.roles, files: Object.fromEntries(Object.entries(files).map(([list, { name }]) => [list, name])) });
   if (yes) {
     const { plan, saved } = await filling.load(lists, yes);
-    return saved ? { text: says.done(plan, (await filling.waiting()).length), code: 0 } : { text: [says.plan(plan), T.moved].join("\n\n"), code: 1 };
+    return saved ? { text: says.done(plan, (await filling.waiting()).length), code: 0 } : { text: [says.plan(plan), plan.wrong.length ? T.movedWrong : T.moved].join("\n\n"), code: 1 };
   }
   const { plan, mark } = await filling.check(lists), counts = says.counts(plan), told = says.plan(plan);
   if (plan.wrong.length) return { text: [told, T.fix].join("\n\n"), code: 1 };

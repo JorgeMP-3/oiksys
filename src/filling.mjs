@@ -91,8 +91,8 @@ export class Filling {
     // The last invitation of each address says how that person is. Whoever has signed in may use another one.
     const invited = new Map((await tx.query(`SELECT DISTINCT ON (lower(email)) lower(email) AS email, user_id, state FROM invitations
       ORDER BY lower(email), created DESC, id`)).map((row) => [row.email, row])), linked = new Map((await tx.query("SELECT lower(email) AS email, user_id FROM oiksys_identities WHERE email IS NOT NULL")).map((row) => [row.email, row.user_id]));
-    const names = (await tx.query(`SELECT i.name, v.email FROM identities i JOIN oiksys_users u ON u.id=i.user_id AND u.status='active'
-      LEFT JOIN invitations v ON v.user_id=i.user_id ORDER BY i.user_id`)), plan = [], seen = new Map();
+    const names = (await tx.query(`SELECT i.name, coalesce((SELECT max(o.email) FROM oiksys_identities o WHERE o.user_id=i.user_id),
+      (SELECT max(v.email) FROM invitations v WHERE v.user_id=i.user_id)) AS email FROM identities i JOIN oiksys_users u ON u.id=i.user_id AND u.status='active' ORDER BY i.user_id`)), plan = [], seen = new Map();
     for (const { line, values: { name, email: written, role: word, clients } } of rows) {
       const before = wrong.length, bad = (code, given, more) => wrong.push({ list: "people", line, code, word: given, ...more }), email = written.toLowerCase();
       if (!name) bad("name_missing"); else if (!goodName(name, NAME.people)) bad("name", name);

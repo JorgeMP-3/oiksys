@@ -40,8 +40,8 @@ export function reporter({ roles, files }) {
       const parts = plan.given.map((list) => {
         const fresh = plan[list].filter((one) => !one.there), there = plan[list].filter((one) => one.there), bad = plan.wrong.some((one) => one.list === list);
         const lines = [...block(fresh.length && T.creates[list](fresh.length), fresh.map((one) => at(one.line, lineOf[list](one).filter(Boolean).join(" · ")))), ...block(T.there(there.length), there.map((one) => at(one.line, thereOf(list, one))))];
-        return [`${T.titles[list]} · ${plain(files[list])}`, ...(fresh.length || bad ? [] : [T.none[list]]), ...lines].join("\n");
-      });
+        return !lines.length && bad ? "" : [`${T.titles[list]} · ${plain(files[list])}`, ...(fresh.length || bad ? [] : [T.none[list]]), ...lines].join("\n");
+      }).filter(Boolean);
       // What is wrong goes together and last: it is what has to be read, and a long list would leave it above.
       return [...parts, ...(toDecide(plan) ? [T.decide] : []), ...(plan.wrong.length ? [[T.wrong(plan.wrong.length), ...plan.wrong.map(wrong)].join("\n")] : [])].join("\n\n");
     },
