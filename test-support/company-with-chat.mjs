@@ -95,7 +95,7 @@ export async function companyWithChat(t, options = {}, program = CHAT) {
     };
     const list = async (who = member) => (await who.api(LIST)).body.proposals;
     return { ...company, app: APP, lines, chat, wire, keep, went, owner, member, permit, register, begin, connect, actions, accept, agentOf, list, keys: () => readdirSync(folder), folder, round: () => way.round(),
-      offered: (one) => post("/internal/app-reads/v1/list", one), home: (one) => post("/internal/app-reads/v1/home", one), read: (one, where, input = {}) => post("/internal/app-reads/v1/read", one, { operation: READ, where, ...input }),
+      offered: (one) => post("/internal/app-reads/v1/list", one), home: (one) => post("/internal/app-reads/v1/home", one), leave: (one, waiting, answered = []) => post("/internal/app-reads/v1/leave", one, { waiting, answered }), read: (one, where, input = {}) => post("/internal/app-reads/v1/read", one, { operation: READ, where, ...input }),
       prepare: (one, where, text, input = {}) => post("/internal/proposals/v1/prepare", one, { operation: SAY, input: { where, text, ...input } }),
       approve: (one, text = one.parts[0].text, given = {}, who = member) => who.api(LIST, "POST", { id: one.id, decision: "approve", seen: one.seen, text, ...given }),
       ended: async (id, who = member) => { for (let n = 0; n < 160; n++) { const row = (await list(who)).find((one) => one.id === id); if (row?.state === "ended") return row.parts[0]; await new Promise((resolve) => setTimeout(resolve, 100)); } throw Error("It did not end"); },

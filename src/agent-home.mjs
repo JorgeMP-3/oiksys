@@ -4,6 +4,7 @@ import { AgentLook, hidden } from "./agent-look.mjs";
 import { HOME, programs, programState, requireProgram } from "./agent-programs.mjs";
 import { answerOf } from "./app-read-schema.mjs";
 import { permitted, version } from "./app-reads.mjs";
+import { isWritten, LEFT } from "./left-waiting.mjs";
 import { endingFor } from "./change-ending.mjs";
 import { fail } from "./context.mjs";
 import T from "./es.mjs";
@@ -94,7 +95,7 @@ export class AgentHome extends AgentLook {
     }
     // Its page sends rows to Inicio, and nobody has told this agent how to ask for them: that is said, or it would be taken for nothing.
     for (const one of this.reads.unhomed) if (permitted(allowed.who, one) && (one.por_cliente === false || (await this.clients(tx, person, one.dueno)).length)) closed.not_offered.push(one.label);
-    for (const app of new Set([...this.reads.actions.values()].map(({ dueno }) => dueno))) prepared[app] = await this.#opens(tx, allowed, app);
+    for (const app of new Set([...this.reads.actions.values(), ...[...this.reads.reads.values()].filter(isWritten)].map(({ dueno }) => dueno))) prepared[app] = await this.#opens(tx, allowed, app);
     const owns = await this.#owns(tx, allowed), had = [...new Set([...this.reads.reads.values(), ...this.reads.actions.values()].filter(allowed.has).map(({ dueno }) => dueno))].sort();
     return { identity: { id: person, is_guest: false, ...effective }, clients, known, apps, prepared, owns, had, closed,
       mark: version([allowed.who.role, allowed.who.permisos, effective, allowed.grants, program, known, clients, prepared, owns, had, closed, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
@@ -161,6 +162,8 @@ export class AgentHome extends AgentLook {
     const read = async url => {
       if (apps.has(url)) return this.#ask(given, apps.get(url));
       const { pathname, searchParams } = new URL(url, "http://portal"), own = this.portal[pathname] ?? fail(404, "not_found"), body = sentIn(await this.turn(() => own(scope.identity, searchParams)), scope.clients);
+      // What another agent left from a program that is closed for this one: only that there is something.
+      if (pathname === LEFT) return { ...body, waiting: body.waiting.filter(({ app }) => scope.prepared[app.id] === "open" || void closed[scope.prepared[app.id]]?.push(app.name)) };
       if (pathname !== PROPOSALS) return body;
       // The page is not told which connection prepared each one.
       const mine = new Set((await this.reads.context.db.query("SELECT id FROM oiksys_proposals WHERE person_id=$1 AND connection_id=$2", [given.person_id, given.connection_id])).map(({ id }) => id));
@@ -193,8 +196,8 @@ export class AgentHome extends AgentLook {
     const letterTo = list => contactOf(list, before.known), which = one => (!one ? {} : one.told ? { about: one.told.title, says: one.told.says, wrote: one.told.wrote } : { about: ofNobody(one) ? "" : one.subject });
     const line = (one, view) => {
       const letter = one.list?.parts[0].letter, own = Boolean(one.list) && ofNobody(one.list), { told, purpose } = names.get(one.id) ?? {}, says = own ? told?.says : words.toldOf(one), said = words.talkOf(one);
-      return only({ title: own ? told?.title || purpose || labelOf(one) : nameOf(one), says, asks: isGone(one) ? "" : said.filter(({ text, quote }) => text && !quote && text !== says).map(({ text }) => text).join(" · "), from: labelOf(one), client: clientOf(one), for_day: one.due, late: one.urgency === "late", urgent: one.urgent, withdrawn: isGone(one),
-        wrote: [...said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), ...(told?.wrote ?? [])], text: one.shows?.picture ? "" : cut(one.body, MOST.text), since: words.since(one.shows?.since ?? one.at), by_agent: names.get(one.id)?.program ?? one.proposal?.program,
+      return only({ title: own ? told?.title || purpose || labelOf(one) : nameOf(one), says, asks: isGone(one) || one.left ? "" : said.filter(({ text, quote }) => text && !quote && text !== says).map(({ text }) => text).join(" · "), from: labelOf(one), client: clientOf(one), for_day: one.due, late: one.urgency === "late", urgent: one.urgent, withdrawn: isGone(one),
+        wrote: [...said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), ...(told?.wrote ?? [])], text: one.shows?.picture ? "" : cut(one.body, MOST.text), since: words.since(one.shows?.since ?? one.at), by_agent: names.get(one.id)?.program ?? one.proposal?.program ?? one.left?.program,
         // A letter that can only be discarded says so while it waits, and names nobody.
         ...(one.list ? { why: letter?.why ? whyIn(kindOf(one.list.operation), letter.why) : "", ...this.#ending({ operation: one.list.operation, personal: ofNobody(one.list), program: one.list.leaves, parts: one.list.parts }) } : {}), url: at(one, view) });
     };

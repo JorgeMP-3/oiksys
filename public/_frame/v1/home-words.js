@@ -4,6 +4,7 @@
 import T from "./es-work.js";
 import I from "./es-home.js";
 import { notedBy } from "./home-model.js";
+import { lineOfLeft, talkOfLeft } from "./left-home.js";
 import { agoMoment, forDay, namedDay } from "./work-dates.js";
 
 const t = T.home;
@@ -38,6 +39,7 @@ export function homeWords({ data, timeZone, now = () => new Date() }) {
    */
   function lineOf(row) {
     if (isGone(row)) return plain(withdrew(row, row.shows.person?.name && I.given(row.shows.person.name)));
+    if (row.left) return [{ text: lineOfLeft(row) }, ...(row.urgency === "late" ? [{ text: " · " }, { text: dayOf(row), mark: "late" }] : [])];
     const { person, asks, hour, back } = row.shows ?? {}, day = dayOf(row), late = row.urgency === "late", app = row.out ? t.sources.notifications : "";
     if (hour && day) return plain([hourOf(row, row.urgency === "past"), noted(row)].filter(Boolean).join(" · "));
     // What has to be changed, and not only that something has.
@@ -51,7 +53,7 @@ export function homeWords({ data, timeZone, now = () => new Date() }) {
   const toldOf = (row) => lineOf(row).filter(({ quote }) => !quote).map(({ text }) => text).join("");
   /**
    * Who has said what of it, as a person would tell it: the words of the time before, the change that somebody asks for, and since when.
-   * @returns {{ person: object | null, quote?: string, text?: string, small: string }[]}  `quote`: what that person wrote, as they did
+   * @returns {{ person: object | null, quote?: string, text?: string, small: string, paper?: true }[]}  `quote`: what that person wrote, as they did. `paper`: the page has it on its paper
    */
   function talkOf(row) {
     const { person, asks, since, before, back } = row.shows ?? {}, out = [];
@@ -59,6 +61,7 @@ export function homeWords({ data, timeZone, now = () => new Date() }) {
     if (before) out.push({ person: before.person ?? null, quote: before.text, small: before.person?.id === data.person?.id ? I.yourWords(ago(before.at)) : I.theirWords(before.person?.name, ago(before.at)) });
     if (back) out.push({ person, quote: back, small: [I.asks(person?.name ?? "", asks), ago(since)].filter(Boolean).join(" · ") });
     else if (person?.name && asks) out.push({ person, text: I.asks(person.name, asks), small: since ? I.since(ago(since)) : "" });
+    if (row.left) out.push(...talkOfLeft(row, ago));
     if (noted(row)) out.push({ person, text: I.noted(person.name), small: "" });
     return out;
   }

@@ -55,6 +55,7 @@ import { myPieces } from "./my-pieces.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
 import { AgentHome } from "./agent-home.mjs";
+import { LeftWaiting, handleLeft, leftRoute } from "./left-waiting.mjs";
 import { AgentSearch } from "./agent-search.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { homePortal } from "./home-portal.mjs";
@@ -248,15 +249,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
   if (appReads && config.search) appReads.search = new AgentSearch(appReads, { now, waits: config.searchWaits, adapters: () => searchAdapters({ permissions, context, tools: publishedTools, toolPermission }) });
+  if (appReads) appReads.left = new LeftWaiting(appReads, { key: config.key, timeZone: TIME_ZONE, now });
   // What each read of Inicio is answered to an agent: the same as to the page, for the same person. Nothing of a session is here, and nothing that writes.
   if (appReads) appReads.home = new AgentHome(appReads, { now, timeZone: TIME_ZONE, did: agentReads,
     page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }),
-    portal: homePortal({ db, membership, permissions, context, requests, proposedTexts, problems, changes: () => changes, handedIn: () => handedIn }) });
+    portal: homePortal({ db, membership, permissions, context, requests, proposedTexts, problems, changes: () => changes, left: () => appReads.left, handedIn: () => handedIn }) });
   // A list of changes of any program that declares them (oiksys.proposals.v1).
   const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold }) : null;
   const listService = createListService({ store: changes, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
-  const mailGoneService = createMailGoneService({ store: changes, services: config.permissions?.services ?? null,
+  const mailGoneService = createMailGoneService({ store: changes, left: appReads?.left, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   // Finish the upgrades to membership, client lists and read consent before answering anyone.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open())
@@ -1477,11 +1479,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             throw error;
           }
         }
-        if (contextRoute(path) || requestsRoute(path) || proposedTextsRoute(path)) {
+        if (contextRoute(path) || requestsRoute(path) || proposedTextsRoute(path) || leftRoute(path)) {
           if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : [handleContext, context];
+            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : leftRoute(path) ? [handleLeft, appReads?.left] : [handleContext, context];
             const result = await handle(store, { path, search: url.search, method: req.method, identity, personId: () => ownId(session), body: () => requestBody(req),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) });
             if (store === requests && result.request && req.method === "GET") await notices?.opened(identity.id, result.request);
@@ -2261,7 +2263,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // The pruning of the notices of Eventos goes here, without looking at the flag: when it is off, what was received
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
-    notices?.drain().catch(() => {}); proposedTexts.prune().catch(() => {});
+    notices?.drain().catch(() => {}); proposedTexts.prune().catch(() => {}); appReads?.left.prune().catch(() => {});
     changes?.prune().catch(() => {}); changes?.follow().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
   // What somebody had said yes to goes on when the portal opens again.
