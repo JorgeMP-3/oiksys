@@ -11,9 +11,9 @@ names do not count. A cell that is empty is «nothing», never a zero.
 
 | File | Column | What it takes |
 |---|---|---|
-| Clients | `Cliente` | The name. 1 to 200 characters |
+| Clients | `Cliente` | The name. 1 to 200 characters, and no vertical bar <code>&#124;</code> |
 | | `Contacto`, `Teléfono`, `Correo` | Optional. Whom to call there. With a telephone or an address there has to be a name |
-| | `Proyecto de Plane` | Optional. The address of its project, as the browser shows it in Plane, or only its identifier |
+| | `Proyecto de Plane` | Optional. The address of its project, as the browser shows it in Plane, or only its identifier. All the addresses of a list are of one Plane and one workspace |
 | People | `Nombre` | 1 to 150 characters |
 | | `Correo` | The address they will sign in with |
 | | `Puesto` | **Equipo**, or **Invitado** where there is no Plane, by the name that the role has in the company |
@@ -25,6 +25,8 @@ names do not count. A cell that is empty is «nothing», never a zero.
   it is,** by its project of Plane if it has one, also when another client of OikSys has the same name. If that client is archived, or
   is not linked with that project, the line of the person is refused. A name that is in no line is the client of OikSys with that
   name, and the plan says so. If it looks like a line that is another client, it is refused.
+- **A client with a vertical bar in its name is not two.** A new one is refused. One that OikSys already has cannot be written in
+  `Clientes`: whoever writes «Pan | Vino» gets an error that says so, and not the clients «Pan» and «Vino».
 - **A role that administers does not come out of a list,** whatever it is called: `Equipo` is refused too if the company
   has made it one. Administración gives the rest.
 - `todos` is every client, also the ones that come later. Empty is what the role gives, which in a new company is none.
@@ -34,15 +36,19 @@ names do not count. A cell that is empty is «nothing», never a zero.
 - **First it only says.** Each line is created, is already there, or is wrong, with the name of the file, its line and its word.
 - **While one line is wrong, nothing can be saved.** Nobody has to know which half went in.
 - **The yes is for what was read.** It goes back with a mark of the whole plan, and the portal makes the plan again with
-  the people, roles and permissions locked. If a name, a role or a permission has changed in between, it keeps nothing, says
-  what would happen now and ends. The file is read once: what is changed in it later does not count.
+  the people, roles and permissions locked. If a name, a role or a permission has changed in between, also something else that
+  the role gives to whoever is new, it keeps nothing, says what would happen now and ends. The file is read once: what is
+  changed in it later does not count.
 - **All or nothing.** One transaction. If the answer is lost, repeating the order is safe.
 - **Twice is the same as once.** A client is the one with that exact name, and a person the one with that address. New
-  rows are added. Nothing is taken away, and nobody who is there gets less or more: the difference is said, for whoever
-  administers to decide.
+  rows are added. Nothing is taken away, and nobody who is there gets less or more, except by a new link (below): the difference
+  is said, for whoever administers to decide.
 - **A project of Plane says which client it is,** whatever it is called in OikSys, because it is of one client for ever. A new client
-  comes already linked to it. One that is there without that project is not linked from a list: the difference is said. A project
-  that an agent of the company already has is refused, because the agent would get a client that nobody gave it.
+  comes already linked to it, and the plan says with which address. One that is there without that project is not linked from a list:
+  the difference is said. A project that an agent of the company already has is refused, because the agent would get a client that
+  nobody gave it.
+- **Somebody can already have that project by itself in their permissions, or their role.** With the link it is that client, which each
+  one opens or not by the clients that they have. The plan names those people and roles before the yes.
 - **Two that look the same are not both created.** A client whose name differs from another only in a capital, an accent, a
   hyphen, a dot or a letter of another alphabet is refused, with the one it looks like. Two people may have the same name:
   the line says so before the yes.
@@ -69,8 +75,9 @@ names do not count. A cell that is empty is «nothing», never a zero.
 `oiksys list-from-plane ADDRESS FILE` writes the list of clients from the projects of a Plane, one row for each, with its address.
 Whoever installs takes away the rows that are not clients and loads it like any other.
 
-- It asks for a personal key of Plane, which goes in a header to that address and nowhere else. It is not kept, and it does not
-  follow a Plane that sends to another place. It only reads `GET /api/v1/workspaces/<workspace>/projects/`.
+- It asks for a personal key of Plane, which goes in a header to that address and nowhere else. Where the terminal cannot hide it, it
+  ends without asking. The key is not kept, and it does not follow a Plane that sends to another place. It only reads
+  `GET /api/v1/workspaces/<workspace>/projects/`.
 - It gives the projects that whoever made the key sees, up to 2,000, without the archived ones. Read in the source of Plane 1.5.1.
 - The file is only for its owner, and is never written over another. A name that a spreadsheet would run, such as one that
   begins with `=`, has a space before it, which the load takes away.

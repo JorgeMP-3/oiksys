@@ -5,10 +5,16 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 import { catalogue, agree, phrase } from "./client-words.js";
 
 export default catalogue({
+  programSigns: { chat: "Slack", vault: "Contraseñas" },
   frame: {
     nav: "Principal", more: "Más", tabs: "Secciones", crown: "OikSys y tu cuenta", skip: "Saltar al contenido", home: (name) => (name ? `OikSys, ${name}. Ir a Inicio` : "OikSys. Ir a Inicio"),
     all: "Aplicaciones", allShort: "Aplicaciones", applications: "Aplicaciones", agent: "Tu agente", agentAbout: "Lee lo que tú puedes ver y te propone. No aprueba ni envía nada: decides tú.", search: "Buscar", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Claro u oscuro", person: "Tu cuenta",
     departure: (who, n) => `Falta sacar a ${who} de ${plural(n, "programa", "programas")}`,
+    notices: (n) => n === 1 ? "Uno nuevo" : `${["", "", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez"][n] ?? n} nuevos`,
+    agentMore: "Lo que ha hecho y lo que le dejas",
+    agentRead: (client, known, questions) => `Ha consultado ${known && questions ? "información y preguntas" : known ? "lo que sabemos" : "preguntas"} de ${client}.`,
+    agentAsked: (app, clients) => clients.length ? `Ha preguntado en ${app} por ${clients.length > 2 ? plural(clients.length, "cliente", "clientes") : clients.join(" y ")}.` : `Ha pedido información a ${app}.`,
+    agentProposed: (what) => `Ha propuesto ${what.replace(/^./, letter => letter.toLowerCase())}.`,
     problemNews: (n) => plural(n, "problema con novedades", "problemas con novedades"),
     offline: "Necesitas conexión para abrir esta página.",
     unread: "No se ha podido volver a leer esta pantalla.", back: (page) => `Volver a ${page}`, views: "Vistas", entryDown: "No disponible",

@@ -68,6 +68,32 @@ test("an agent without «Lo que sabemos» finds only the name of a client, and i
   assert.deepEqual((await f.find(agent, "optica")).body.not_allowed, []);
 });
 
+test("where the company keeps how it works is said to the agent of whoever may read it there, and to nobody else that there is one", async t => {
+  const f = await office(t), hers = await f.connect(OWNER), his = await f.connect(READER), before = await f.find(his, "vacaciones"), where = async (agent, words = "vacaciones") => (await f.find(agent, words)).body.office;
+  const id = await f.client("La oficina"), closed = await f.connect(OWNER, { areas: { plane: "none", anuncios: "none", crm: "none", tableros: "none", context: "none", mcp: "read" } });
+  await f.give(OWNER, [f.here, f.there, id], ...ALL);
+  assert.deepEqual([await where(hers), await where(his), await where(closed)], [{ id, name: "La oficina" }, undefined, undefined]);
+  // Also with something written there that has those words: nothing else of the answer changes for him.
+  await f.write(OWNER, id, randomUUID(), 0, { title: "Vacaciones", text: "Se piden a Marta con dos semanas." });
+  assert.deepEqual([names(await f.find(hers, "vacaciones")), await f.find(his, "vacaciones")], [["known: Vacaciones"], before]);
+  // To see the client is not to read what is written of it.
+  await f.give(READER, [f.here, id], "clientes.leer");
+  assert.equal(await where(his), undefined);
+  await f.give(READER, [f.here, id], ...ALL);
+  assert.deepEqual(await where(his), { id, name: "La oficina" });
+  // Taken away while it looks, nothing is given, and the next one says nothing of it.
+  let looks = 0;
+  f.wire.meanwhile = async () => { if (++looks === 2) await f.give(READER, [f.here, id], "clientes.leer"); };
+  const middle = await f.find(his, "vacaciones");
+  f.wire.meanwhile = null;
+  assert.deepEqual([middle, await where(his)], [{ status: 503, body: { error: { code: "unavailable" } } }, undefined]);
+  await f.give(READER, [f.here, id], ...ALL);
+  // Of two that are called so nobody can tell which one is, unless they have only one.
+  const other = await f.client("La oficina");
+  await f.give(OWNER, [f.here, f.there, id, other], ...ALL);
+  assert.deepEqual([await where(hers), await where(his)], [undefined, { id, name: "La oficina" }]);
+});
+
 /** What the agent is answered with something given once it has been seen what its person may do, and taken away before that is looked at again. */
 async function amid({ db, wire, server: { permisosStore: store }, find }, agent, words, give, take) {
   const { tx } = db, { share } = store;

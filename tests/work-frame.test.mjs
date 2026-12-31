@@ -41,6 +41,41 @@ for (const { name, launch, context } of browsers(["computer"])) {
       }
     });
 
+    open("the bar starts at the tabs and only opening the agent asks for its last three activities", "/next/todo/", async ({ page, origin }) => {
+      const agent = { id: "a", program: "Assistant" }, day = "2026-12-30";
+      const lines = ["Uno", "Dos", "Tres", "Cuatro"].map((name, i) => ({
+        day, agent, client: { id: name, name }, known: 1, questions: 0, last_at: day + "T0" + i + ":00:00Z",
+      }));
+      let asked = 0;
+      await page.route("**/api/bff/v1/agent-reads", route => {
+        asked++;
+        return route.fulfill({ json: { schema_version: "oiksys.agent-reads.v1", lines, total: lines.length } });
+      });
+      for (const width of [1280, 1440, 3440]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await page.goto(origin + "/equipo/?rol=admin");
+        const start = node => Math.round(node.getBoundingClientRect().x + parseFloat(getComputedStyle(node).paddingLeft));
+        assert.equal(await page.locator(".ok-topnav a").first().evaluate(start), await page.locator(".ok-views a").first().evaluate(start));
+      }
+      await page.locator(".ok-topbar-own[data-ok-view=arrived]").click();
+      await page.waitForURL(origin + "/next/?ver=llegado");
+      await page.goto(origin + "/next/todo/");
+      const menu = page.locator(".ok-topbar .ok-agent-menu"), row = menu.locator("li"), mark = menu.locator(".is-agent");
+      const colour = () => mark.evaluate(el => getComputedStyle(el).backgroundColor);
+      const before = await colour();
+      await mark.hover();
+      assert.equal(await colour(), before);
+      assert.equal(asked, 0);
+      await mark.click();
+      await row.nth(2).waitFor();
+      assert.equal(asked, 1);
+      assert.deepEqual((await row.allTextContents()).map(text => text.split(" ").at(-1)), ["Cuatro.", "Tres.", "Dos."]);
+      assert.equal(await colour(), before);
+      assert.equal(await menu.getByRole("link", { name: "Lo que ha hecho y lo que le dejas" }).getAttribute("href"), "/next/perfil/?ver=agente");
+      await page.keyboard.press("Escape");
+      await row.first().waitFor({ state: "detached" });
+    });
+
     open("where you are is marked once in the menu, and the title says the same", "/next/", async ({ page, origin }) => {
       for (const path of PAGES) {
         await page.goto(origin + path);
