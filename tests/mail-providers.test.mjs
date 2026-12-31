@@ -4,12 +4,14 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { createServer as createTls } from "node:tls";
 import { openKeep } from "../deploy/server/mail-out/keep.mjs";
 import { mailOut, READS } from "../deploy/server/mail-out/mail-out.mjs";
-import { LIST, providersOf } from "../deploy/server/mail-out/providers.mjs";
+import { LIST, providersOf, stampOf } from "../deploy/server/mail-out/providers.mjs";
 import { inventedMail } from "../test-support/invented-mailbox.mjs";
 import { listening, uuid } from "../test-support/invented-plane.mjs";
 import { providersFor } from "../test-support/invented-providers.mjs";
@@ -54,7 +56,9 @@ async function installed(t) {
     return { status: response.status, body: await response.json() };
   };
   world.allow = (id = world.at, method = "PUT", who = ada) => world.ask(API + "providers/" + id, who, method);
-  world.connect = (person, provider, address, key) => world.ask(API + "me", person, "PUT", { provider, address, key });
+  /** `stamp`: the one of what the page showed. By default, the one of now. */
+  world.stamp = (id) => { const one = world.providers.find((each) => each.id === id); return one && stampOf(one); };
+  world.connect = (person, provider, address, key, stamp = world.stamp(provider)) => world.ask(API + "me", person, "PUT", { provider, stamp, address, key });
   world.read = async (person) => { const { body } = await world.ask("/letters", person); return [body.status, [...new Set(body.letters.map(({ mailbox }) => mailbox))]]; };
   return world;
 }
@@ -64,7 +68,7 @@ const keyOf = (one, who) => one.keys[one.mail[who]];
 test("whoever administers allows a provider by its name, and each person chooses theirs", async (t) => {
   const world = await installed(t), { house, mill } = world;
   const me = async (person) => (await world.ask(API + "me", person)).body;
-  assert.deepEqual((await me(owner)).providers, [{ id: "own", name: "localhost", servers: ["localhost"], limit: "oiksys" }], "the one that the company had, and nothing new until somebody says so");
+  assert.deepEqual((await me(owner)).providers, [{ id: "own", name: "localhost", servers: ["localhost"], limit: "oiksys", stamp: world.stamp("own") }], "the one that the company had, and nothing new until somebody says so");
   assert.deepEqual(code(await world.connect(luis, world.at, mill.mail.luis, keyOf(mill, "luis"))), [409, "choose_provider"]);
   for (const id of ["own", "", "gmail", "imaps://evil.example.test", undefined]) assert.equal((await world.ask(API + "providers/" + (id ?? ""), owner, "PUT")).status, 403, "nobody else decides it");
   for (const id of ["gmail", "imaps:", "", world.at + "/x"]) assert.equal((await world.allow(id)).status, 404, id);
@@ -102,10 +106,147 @@ test("a key opens for the servers it was given for and for no others, and changi
   assert.deepEqual(code(await world.connect(owner, "own", HOUSE, "wrong")), [422, "key_refused"]);
   assert.deepEqual([world.keep.own(owner).id, await world.read(owner)], [now.id, ["complete", [HOUSE]]]);
   // A mailbox of the company goes to another provider with whoever reads it.
-  const shared = (provider, from) => world.ask(API + "shared", ada, "PUT", { provider, address: from.mail.info, key: keyOf(from, "info") }), { body: { mailboxes: [box] } } = await shared("own", house);
+  const shared = (provider, from) => world.ask(API + "shared", ada, "PUT", { provider, stamp: world.stamp(provider), address: from.mail.info, key: keyOf(from, "info") }), { body: { mailboxes: [box] } } = await shared("own", house);
   await world.ask(`${API}shared/${box.id}/readers/${luis}`, ada, "PUT");
   assert.deepEqual((await shared(world.at, mill)).body.mailboxes.map(({ id, provider, readers }) => [id, provider, readers]), [[box.id, world.at, [luis]]]);
   assert.deepEqual(await world.read(luis), ["complete", ["info@tejado.test"]]);
+});
+
+test("no two addresses are the same provider, and what was connected with the id of before goes on", async (t) => {
+  const world = await installed(t), { house, mill, out, post } = world, ids = (...reads) => providersOf({ more: reads.map((read, n) => ({ name: "N" + n, read })), list: [], sends: true }).map(({ id }) => id);
+  const all = ids("imaps://a.test:1993", "imaps://a.test-1993", "imaps://a.test", "imaps://a.test:993", "imaps://a.test-1993:1993", "imaps://a.test-1993-1993");
+  assert.throws(() => ids("imaps://a.test", "imaps://a.test"), /one id/, "and with two that are the same it does not start");
+  assert.deepEqual([new Set(all).size, all.every((id) => !["own", ...LIST.map((one) => one.id)].includes(id))], [6, true], all.join());
+  // With the hyphen of before: Luis is connected, and may send.
+  const [own, now] = world.providers, before = { ...now, id: now.was, was: null };
+  assert.notEqual(now.id, now.was);
+  await world.start([own, before]);
+  await world.allow(before.id);
+  await world.connect(luis, before.id, mill.mail.luis, keyOf(mill, "luis"));
+  await world.ask(API + "send", luis, "PUT");
+  const files = readdirSync(world.folder), { since } = world.keep.own(luis);
+  await world.start();
+  const { body } = await world.ask(API + "me", luis);
+  assert.deepEqual([body.state, body.send, body.provider, world.keep.own(luis).since, readdirSync(world.folder)], ["connected", "connected", { id: now.id, name: MILL }, since, files]);
+  assert.deepEqual(await world.read(luis), ["complete", ["luis@tejado.test"]]);
+  // If another one has that id by right, nobody knows of which it was, and its key does not go to it.
+  world.db.prepare("UPDATE connected_with SET provider = ?").run(now.was);
+  const other = providersFor(house, { send: out.send, more: [{ name: "Otro", read: house.address, send: `smtps://localhost:${out.port}` }] })[1], came = [house, mill].map((_, n) => world.sent[n ? "mill" : "house"].length), logins = [out.logins, post.logins];
+  await world.start([own, now, { ...other, id: now.was }]);
+  await world.allow(now.was);
+  assert.deepEqual([await world.read(luis), (await world.ask(API + "me", luis)).body.state], [["reconnect", []], "reconnect"]);
+  assert.deepEqual([[world.sent.house.length, world.sent.mill.length], [out.logins, post.logins]], [came, logins]);
+});
+
+test("a page left open sends no key to servers that it did not show", async (t) => {
+  const world = await installed(t), { house, mill, out } = world, key = keyOf(mill, "luis"), read = world.stamp(world.at), [own, now] = world.providers;
+  await world.allow();
+  // The same id, and other servers, another port or another name since the page was painted. Also without the stamp, as the page of before.
+  const [elsewhere] = providersFor(house, { send: out.send, more: [{ name: MILL, read: house.address, send: `smtps://localhost:${out.port}` }] }).slice(1);
+  for (const [what, one, stamp] of [["servers", { ...elsewhere, id: world.at }, read], ["port", { ...now, tie: now.tie + "1" }, read], ["name", { ...now, name: "Otro" }, read], ["none", now, null], ["a list", now, [read]]]) {
+    await world.start([own, one]);
+    const came = [world.sent.house.length, world.sent.mill.length];
+    assert.deepEqual(code(await world.connect(luis, world.at, mill.mail.luis, key, stamp)), [409, "choose_provider"], what);
+    assert.deepEqual([[world.sent.house.length, world.sent.mill.length], world.keep.connections(), readdirSync(world.folder)], [came, [], []], what);
+  }
+  await world.start();
+  assert.equal((await world.connect(luis, world.at, mill.mail.luis, key, read)).status, 200, "and with the ones that it showed, it goes on");
+});
+
+/** A server that says that it is there and takes its time before it asks for the key. `asks`: when it does. `lines`: what came. */
+async function slow(t, ca) {
+  const key = readFileSync(join(createRequire(import.meta.url).resolve("imapkit/package.json"), "../cert/server.key")), state = { lines: [], waits: null };
+  const sockets = new Set(), server = createTls({ cert: ca, key }, (socket) => {
+    sockets.add(socket.on("error", () => {}));
+    socket.write("* OK [CAPABILITY IMAP4rev1 AUTH=PLAIN] ready\r\n");
+    socket.on("data", (data) => { for (const line of String(data).split("\r\n").filter(Boolean)) {
+      state.lines.push(line);
+      if (/AUTHENTICATE/i.test(line)) state.waits?.(() => socket.write("+ \r\n")); else if (/CAPABILITY/i.test(line)) socket.write(`* CAPABILITY IMAP4rev1 AUTH=PLAIN\r\n${line.split(" ")[0]} OK\r\n`);
+    } });
+  });
+  await new Promise((go) => { server.listen(0, "127.0.0.1", go); });
+  t.after(() => { for (const socket of sockets) socket.destroy(); server.close(); });
+  state.address = `imaps://localhost:${server.address().port}`;
+  state.asked = () => new Promise((go) => { state.waits = go; });
+  return state;
+}
+test("from the moment that it is taken off no key leaves for it, wherever it was waiting", async (t) => {
+  const world = await installed(t), { house, mill, post } = world, pause = (time) => new Promise((go) => { setTimeout(go, time); }), off = () => world.allow(world.at, "DELETE");
+  const slowly = (server, times) => server.rule({ on: "response", command: ["LOGIN", "AUTHENTICATE"], times, delay: 700 }), mine = (key = keyOf(mill, "luis")) => world.connect(luis, world.at, mill.mail.luis, key);
+  // Behind another one of the same address.
+  await world.allow();
+  slowly(mill, 1);
+  const first = mine(), second = pause(200).then(() => mine("la-segunda"));
+  await pause(400);
+  assert.equal((await off()).status, 200);
+  assert.deepEqual([code(await first), code(await second), world.sent.mill.length], [[409, "choose_provider"], [409, "choose_provider"], 1]);
+  // Behind eight of other people, that fill the program: to connect, to read and to connect the sending.
+  const full = async () => { slowly(house, 8); const eight = Array.from({ length: 8 }, (_, n) => world.connect(owner, "own", `nadie${n}@tejado.test`, "x" + n)); await pause(250); return Promise.all(eight); };
+  await world.allow();
+  let eight = full(), asked = pause(300).then(() => mine());
+  await pause(450);
+  await off();
+  assert.deepEqual([code(await asked), world.sent.mill.length], [[409, "choose_provider"], 1]);
+  await eight;
+  for (const ask of [() => world.read(luis), async () => code(await world.ask(API + "send", luis, "PUT"))]) {
+    await world.allow();
+    assert.equal((await mine()).status, 200);
+    const came = [world.sent.mill.length, post.logins];
+    eight = full(); asked = pause(300).then(ask);
+    await pause(450);
+    await off();
+    assert.ok(["reconnect", 409].includes((await asked)[0]));
+    assert.deepEqual([world.sent.mill.length, post.logins], came);
+    await eight;
+  }
+  // And with the server already open, which has not asked for the key yet.
+  const late = await slow(t, house.ca), [own] = world.providers, [one] = providersFor(house, { more: [{ name: "Lento", read: late.address }] }).slice(1);
+  await world.start([own, one]);
+  for (const taken of [true, false]) {
+    await world.allow(one.id);
+    const asks = late.asked(), said = world.connect(luis, one.id, mill.mail.luis, "la-clave-de-luis"), go = await asks;
+    late.lines.length = 0;
+    if (taken) await world.allow(one.id, "DELETE");
+    go();
+    if (taken) assert.deepEqual([code(await said), late.lines], [[409, "choose_provider"], []]);
+    else { await pause(200); assert.match(Buffer.from(late.lines[0], "base64").toString(), /la-clave-de-luis$/, "it would have left there"); await said; }
+  }
+});
+
+test("taken off and on again, what was connected before ends", async (t) => {
+  const world = await installed(t), { mill } = world, mine = () => world.connect(luis, world.at, mill.mail.luis, keyOf(mill, "luis"));
+  await world.allow();
+  await mine();
+  mill.rule({ on: "response", command: ["LOGIN", "AUTHENTICATE"], times: 1, delay: 600 });
+  const again = world.connect(luis, world.at, mill.mail.luis, "mala"), off = new Promise((go) => { setTimeout(go, 200); }).then(() => world.allow(world.at, "DELETE"));
+  await new Promise((go) => { setTimeout(go, 350); });
+  await world.allow();
+  await Promise.all([again, off]);
+  assert.deepEqual([world.keep.connections(), readdirSync(world.folder)], [[], []]);
+  assert.equal((await mine()).status, 200);
+});
+
+test("an address goes back to its person, also if another provider let somebody else in with it", async (t) => {
+  const world = await installed(t), { house, mill } = world, proved = (who, email) => { world.team.get(who).email = email; }, mine = (key = keyOf(house, "marta")) => world.connect(owner, "own", HOUSE, key);
+  await world.allow();
+  assert.equal((await world.connect(luis, world.at, HOUSE, keyOf(mill, "marta"))).status, 200, "this one lets him");
+  assert.equal((await world.ask(API + "send", luis, "PUT")).body.send, "connected");
+  // Only with the address that she proved to the portal, and with a key that opens it.
+  for (const [email, key, said] of [[null, undefined, [409, "account_taken"]], ["otra@tejado.test", undefined, [409, "account_taken"]], [HOUSE, "mala", [422, "key_refused"]]]) {
+    proved(owner, email);
+    assert.deepEqual(code(await mine(key)), said);
+  }
+  assert.equal(world.keep.own(luis).address, HOUSE);
+  assert.deepEqual((await world.ask(API + "me", owner)).body.taken, { address: HOUSE, by: "person" });
+  const { status, body } = await mine();
+  assert.deepEqual([status, body.state, body.taken, body.still_works], [200, "connected", null, false]);
+  assert.deepEqual([await world.read(owner), await world.read(luis)], [["complete", [HOUSE]], ["not_connected", []]]);
+  assert.deepEqual([world.keep.connections().map(({ person }) => person), readdirSync(world.folder), world.keep.left().map(({ person, email, reason }) => [person, email, reason])], [[owner], [world.keep.own(owner).id], [[luis, HOUSE, "taken_back"]]], "nothing of his is left, and his key may still work there");
+  assert.deepEqual(code(await world.connect(luis, world.at, HOUSE, keyOf(mill, "marta"))), [409, "account_taken"]);
+  // One of the company is of the company.
+  await world.ask(API + "shared", ada, "PUT", { provider: "own", stamp: world.stamp("own"), address: house.mail.info, key: keyOf(house, "info") });
+  proved(luis, house.mail.info);
+  assert.deepEqual(code(await world.connect(luis, world.at, house.mail.info, keyOf(mill, "info"))), [409, "account_taken"]);
 });
 
 test("taking a provider off ends what was connected with it, also in the middle, and nothing of the others", async (t) => {
@@ -187,6 +328,6 @@ test("the list of the release: names and not numbers, encrypted from the first b
     ["ionos", "IONOS", "imaps://imap.ionos.es", "smtps://smtp.ionos.es", null], ["gmail", "Gmail", "imaps://imap.gmail.com", "smtps://smtp.gmail.com", null]]);
   const made = providersOf({ outside: "imaps://mail.example.test", more: [{ name: MILL, read: "imaps://imap.example.test:1993" }], sends: false });
   assert.deepEqual(made.map(({ id, accepted, servers, tie, send }) => [id, accepted, servers, tie, send]), [
-    ["own", true, ["mail.example.test"], "imaps://mail.example.test", null], ["at-imap.example.test-1993", false, ["imap.example.test"], "imaps://imap.example.test:1993 smtps://imap.example.test", null],
+    ["own", true, ["mail.example.test"], "imaps://mail.example.test", null], ["at-imap.example.test_1993", false, ["imap.example.test"], "imaps://imap.example.test:1993 smtps://imap.example.test", null],
     ["ionos", false, ["imap.ionos.es", "smtp.ionos.es"], "imaps://imap.ionos.es smtps://smtp.ionos.es", null], ["gmail", false, ["imap.gmail.com", "smtp.gmail.com"], "imaps://imap.gmail.com smtps://smtp.gmail.com", null]]);
 });

@@ -41,9 +41,9 @@ async function response(reader) {
   unavailable();
 }
 
-/** Without a message, test the key by signing in. There are no retries, redirects or unencrypted sessions. */
+/** Without a message, test the key by signing in. There are no retries, redirects or unencrypted sessions. `may`: whether the key may still leave, asked right before it does. */
 export function smtp({ host, port = 465, tls = {} }) {
-  return async ({ account, key, time, signal, message, beforeData }) => {
+  return async ({ account, key, time, signal, message, beforeData, may = () => true }) => {
     const timeout = AbortSignal.timeout(time), stop = signal ? AbortSignal.any([timeout, signal]) : timeout;
     const socket = connect({ host, port, servername: host, ...tls, minVersion: "TLSv1.2", rejectUnauthorized: true, signal: stop });
     const reader = socket[Symbol.asyncIterator]();
@@ -61,6 +61,7 @@ export function smtp({ host, port = 465, tls = {} }) {
       await say(null, 220);
       const features = await say("EHLO [127.0.0.1]", 250);
       if (!features.some(line => /^250[ -]AUTH .*?\bPLAIN\b/i.test(line))) throw new Failure("not_allowed");
+      if (!may()) unavailable();
       await say("AUTH PLAIN " + encoded("\0" + account + "\0" + key), 235);
       if (!message) return;
       const data = messageOf(message);

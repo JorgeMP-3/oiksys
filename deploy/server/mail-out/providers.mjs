@@ -1,5 +1,6 @@
 // Which providers of mail there are, and what each one is (docs/contracts/oiksys-mail-v1.md, section 3). **Where a key may go is decided here:**
 // by the list that comes with the release and by what whoever installed accepted. Nothing that a person, a letter or an agent writes is an address here.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { imap } from "./imap.mjs";
 import { smtp } from "./smtp.mjs";
@@ -13,14 +14,18 @@ export const OWN = "own";
  */
 export const LIST = JSON.parse(readFileSync(new URL("providers.json", import.meta.url), "utf8"));
 
-const nameOf = (address) => new URL(address).hostname, placeOf = (address) => new URL(address).host.replace(":", "-");
+/** What a person reads of a provider and where its keys go, ports included, in one word. The page gives back the one that it showed: with another name or another server it is another. */
+export const stampOf = ({ name, tie }) => createHash("sha256").update(JSON.stringify([name, tie])).digest("hex").slice(0, 32);
+
+// No name of a server has «_», so two addresses never give the same id. Until 6d4c1899 it was a hyphen, that they can have (`was`, keep.mjs).
+const nameOf = (address) => new URL(address).hostname, placeOf = (address, sign = "_") => "at-" + new URL(address).host.replace(":", sign);
 /**
  * One that is reached by IMAP and SMTP. Another way of signing in, with its own page and its own keys, is another function that gives the same.
  * `tie`: what its keys are tied to (keep.mjs), so that one does not open for any other server.
  */
-function byPassword({ id, name, read, send, signs, spaces = true, accepted = false }, { tie = `${read} ${send}`, sends, tls }) {
+function byPassword({ id, was = null, name, read, send, signs, spaces = true, accepted = false }, { tie = `${read} ${send}`, sends, tls }) {
   const { hostname: host, port } = new URL(send);
-  return { id, name, accepted, tie, servers: [...new Set([nameOf(read), host])], tidy: (key) => (spaces ? key : key.replace(/\s+/gu, "")),
+  return { id, was, name, accepted, tie, servers: [...new Set([nameOf(read), host])], tidy: (key) => (spaces ? key : key.replace(/\s+/gu, "")),
     ...imap({ address: read, receiver: signs, tls }), send: sends ? smtp({ host, port: Number(port) || 465, tls }) : null };
 }
 /**
@@ -30,7 +35,10 @@ function byPassword({ id, name, read, send, signs, spaces = true, accepted = fal
 export function providersOf({ outside = null, more = [], list = LIST, sends, tls }) {
   // It submits with the name that it reads from, and its keys are tied as they were when it was the only one.
   const alone = (read) => "smtps://" + nameOf(read);
-  return [...outside ? [byPassword({ id: OWN, name: nameOf(outside), read: outside, send: alone(outside), signs: nameOf(outside), accepted: true }, { tie: outside, sends, tls })] : [],
-    ...more.map(({ name, read, send }) => byPassword({ id: "at-" + placeOf(read), name, read, send: send ?? alone(read), signs: send ? null : nameOf(read) }, { sends, tls })),
+  const all = [...outside ? [byPassword({ id: OWN, name: nameOf(outside), read: outside, send: alone(outside), signs: nameOf(outside), accepted: true }, { tie: outside, sends, tls })] : [],
+    ...more.map(({ name, read, send }) => byPassword({ id: placeOf(read), was: placeOf(read, "-"), name, read, send: send ?? alone(read), signs: null }, { sends, tls })),
     ...list.map((one) => byPassword(one, { sends }))];
+  // Each one is asked for by its id, and a key would go to the last of two. It does not start, before it asks anybody for one.
+  if (new Set(all.map(({ id }) => id)).size !== all.length) throw Error("two providers of mail with one id");
+  return all;
 }

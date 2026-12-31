@@ -14,9 +14,10 @@ export function serverOf(address) {
 
 /**
  * Opens a session and gives it to `work`, which only sees somebody who is already inside. It always ends closed, and a refusal is not tried again.
- * @param {{ address: string, tls?: object, account: string, key: string, time: number, signal?: AbortSignal }} o
+ * `may`: whether the key may still leave. It is asked before each line until it is inside, because the key goes in one of them, and a server can take long to ask for it.
+ * @param {{ address: string, tls?: object, account: string, key: string, time: number, signal?: AbortSignal, may?: () => boolean }} o
  */
-export async function session({ address, tls = {}, account, key, time, signal }, work) {
+export async function session({ address, tls = {}, account, key, time, signal, may = () => true }, work) {
   const client = new ImapFlow({
     ...serverOf(address), auth: { user: account, pass: key }, doSTARTTLS: false, tls: { minVersion: "TLSv1.2", ...tls, rejectUnauthorized: true },
     // Nothing of a mailbox, of a key or of an error of the server is written anywhere.
@@ -27,14 +28,16 @@ export async function session({ address, tls = {}, account, key, time, signal },
     maxLineLength: 2 * 1024 * 1024, maxLiteralSize: 1024 * 1024, maxResponseSize: 4 * 1024 * 1024, maxResponseTokens: 100_000,
   });
   client.on("error", () => {});
-  let stop;
+  let stop, inside = false;
+  const write = client.write.bind(client);
+  client.write = (line) => (inside || may() ? write(line) : stop());
   const end = new Promise((_, no) => { stop = () => { no(new Failure("unreachable")); client.close(); }; });
   end.catch(() => {});
   const late = setTimeout(stop, time);
   signal?.addEventListener("abort", stop, { once: true });
   try {
     if (signal?.aborted) stop();
-    return await Promise.race([end, (async () => { await client.connect(); return work(client); })()]);
+    return await Promise.race([end, (async () => { await client.connect(); inside = true; return work(client); })()]);
   } catch (error) {
     if (error instanceof Failure) throw error;
     if (!error.authenticationFailed) throw new Failure("unreachable");

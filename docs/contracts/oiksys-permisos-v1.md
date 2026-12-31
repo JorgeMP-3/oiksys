@@ -260,6 +260,9 @@ GET /internal/permisos/v1/personas/<user_id>
 - **An application that [keeps personal keys](oiksys-way-out-v1.md), and [the bot of the company](oiksys-telegram-v1.md), also gets `agents_generation`,** the UUID that changes when the access of this person ends,
   or `null` if nobody has that `<user_id>`. The keys it keeps are good for one generation.
   And `name`, the one that person has in OikSys, or `null` for whoever is not of the team now. No other service gets either.
+- **The one that [keeps the mailboxes](oiksys-mail-v1.md) also gets `email`,** the address that this person of the team proved in the company's own
+  sign-in ([when it is valid](oiksys-directorio-v1.md#when-an-address-is-valid)). It is `null` if there is none, or if two active people proved the
+  same one. No other service gets it here.
 
 `member_type` is `client` for a guest and `null` for somebody unknown, removed or not classified, both with empty
 `permisos`.

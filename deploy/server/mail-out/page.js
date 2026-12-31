@@ -34,7 +34,10 @@ const button = (label, press, look = "") => el("button", { type: press ? "button
 /** Does something once, with every button waiting, and paints how it is left. `whom`: the provider that answers, by its name. `row`: the provider beside which it is said, and not above. */
 async function press(url, method, body, done, whom = t.mail, row = null) {
   for (const control of host.querySelectorAll("button, input")) control.disabled = true;
-  const { said, code } = await change(API + url, method, body), wrong = Object.hasOwn(t.errors, code ?? "") ? t.errors[code] : t.errors.other;
+  const { said, code } = await change(API + url, method, body);
+  // What it showed is not what there is now: they choose again, with what there is in sight.
+  if (code === "choose_provider") for (const one of tried.values()) one.provider = "";
+  const wrong = Object.hasOwn(t.errors, code ?? "") ? t.errors[code] : t.errors.other;
   await load(code ? alert(typeof wrong === "string" ? wrong : wrong(whom), "is-bad") : said.still_works ? alert(`${done} ${t.still}`) : done && alert(done, "is-good"), row);
   return !code;
 }
@@ -62,7 +65,7 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
   if (now) choose(now); else if (more) rest.replaceChildren(el("div", { class: "mail-do" }, more));
   return el("form", { async onsubmit(event) {
     event.preventDefault();
-    const body = { provider: to?.id, address: box.value.trim(), key: key.value.trim() };
+    const body = { provider: to?.id, stamp: to?.stamp, address: box.value.trim(), key: key.value.trim() };
     key.value = "";
     if (!to || !body.key) return;
     tried.set(id, { provider: body.provider, address: body.address });
