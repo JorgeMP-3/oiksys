@@ -57,6 +57,20 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.deepEqual(await order(), first);
   });
 
+  open("the menu of the page that is cut half way leaves the one there was, without an error", "/next/perfil/?rol=paid&ver=menu", ".ok-order li", async ({ page }) => {
+    const menu = () => page.locator("nav.ok-bar a").allTextContents(), before = await menu(), second = await page.locator(".ok-order").first().locator("li[data-menu] b").nth(1).innerText();
+    // The page answers and its text does not finish coming, as when it is left or the network goes. `route` can only cut it before it answers.
+    await page.evaluate(() => { const { text } = Response.prototype; Response.prototype.text = function () { if (new URL(this.url).pathname !== location.pathname) return text.call(this); document.documentElement.dataset.cut = ""; return Promise.reject(new TypeError("Load failed")); }; });
+    await press(panel(page), `Quitar ${second} del menú`);
+    await press(panel(page), "Guardar");
+    await page.getByText("Tu menú, guardado").waitFor();
+    await page.locator("html[data-cut]").waitFor({ state: "attached" });
+    assert.deepEqual(await menu(), before);
+    await page.reload();
+    await page.locator(".ok-order li").first().waitFor();
+    assert.ok(!(await menu()).includes(second), "it was saved");
+  });
+
   open("a saved menu is shared, another person follows it or takes a copy, and only its owner deletes it", "/next/perfil/?rol=accounts&ver=menu", ".ok-order li", async ({ page, origin }) => {
     const others = page.locator("details", { hasText: "Menús guardados" }), of = (text) => others.locator("li", { hasText: text }), what = wide ? "menuitem" : "button";
     // The row first comes into sight: a list of things to do closes if the page moves under it.
