@@ -51,12 +51,24 @@ export function App() {
   </Page>;
 }
 
-Example for paper (the same beginning):
+Example for paper:
+// es.ts
+export default {
+  wait: "Un momento…", error: "No se han podido leer los clientes", nobody: "Todavía no tienes clientes",
   title: "Una pegatina para cada cliente", copies: "Copias de cada una", one: "Una", two: "Dos", print: "Imprimir",
   say: (labels: number, sheets: number) => `${labels} ${labels === 1 ? "pegatina" : "pegatinas"} en ${sheets === 1 ? "una hoja" : sheets + " hojas"}`,
-
+};
+// App.tsx
+import { useState } from "react";
+import { useCapability } from "@oiksys/client";
+import { Action, Choice, Fit, Page, Sheets } from "./page";
+import es from "./es";
+export function App() {
+  const read = useCapability("bff.my-clients", {});
   const [copies, setCopies] = useState(1);
-  const labels = clients.flatMap(x => Array.from({ length: copies }, () => x.name));
+  if (read.status !== "ready") return <Page title={read.status === "error" ? es.error : es.wait} />;
+  const labels = read.data.clients.flatMap(x => Array.from({ length: copies }, () => x.name));
+  if (!labels.length) return <Page title={es.nobody} />;
   return <Page title={es.title} say={es.say(labels.length, Math.ceil(labels.length / 10))} actions={<>
       <Action primary onClick={() => window.print()}>{es.print}</Action>
       <Choice label={es.copies} value={copies} options={[[1, es.one], [2, es.two]]} onChange={setCopies} />
@@ -65,6 +77,7 @@ Example for paper (the same beginning):
       {name => <Fit className="p-6 text-4xl font-bold">{name}</Fit>}
     </Sheets>
   </Page>;
+}
 
 Printing needs nothing else. With Sheets, only they are printed. Without them, the title and the Rows or Groups, in ink on white.
 WORDS. Short, as said aloud to whoever opens the page, who is not technical. The title says what the page is for, in two to six words. Never write on it about paper sizes, margins, scale, invented data, privacy, how it was made or how to use it. The frame supplies the private demo notice.

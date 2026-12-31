@@ -6,45 +6,75 @@ import { Children, useLayoutEffect, useRef, type CSSProperties, type ReactNode }
 import { cn } from "@oiksys/ui";
 import "./page.css";
 
-// A sheet that is only for the printer has no size on the screen. Just before the page is copied for printing, it is given one.
-const measured = new Set<() => void>();
-addEventListener("beforeprint", () => {
-  const hidden = [...document.querySelectorAll<HTMLElement>(".pg-work, .pg-work *")].filter(one => getComputedStyle(one).display === "none"), before = hidden.map(one => one.style.display);
-  hidden.forEach(one => one.style.setProperty("display", "block", "important"));
-  measured.forEach(fit => fit());
-  hidden.forEach((one, i) => { one.style.display = before[i] ?? ""; });
-});
-
-/** As large as its class says, and smaller only when it does not fit its box. */
-export function Fit({ className, children }: { className?: string; children: ReactNode }) {
-  const box = useRef<HTMLSpanElement>(null);
+// What is inside takes its largest size, from a quarter to the whole, at which it fits. The letters go first and then the places
+// of a sheet, because a smaller letter can be enough.
+const letters = new Set<() => void>(), places = new Set<() => void>();
+function useSize(all: Set<() => void>, measure: () => ((size: number) => boolean) | undefined, box: { current: HTMLElement | null }) {
   useLayoutEffect(() => {
-    const outer = box.current, inner = outer?.firstElementChild;
-    if (!outer || !(inner instanceof HTMLElement)) return;
-    const text = document.createRange();
-    text.selectNodeContents(inner);
-    const fits = (size: number) => {
-      inner.style.fontSize = size === 1 ? "" : size + "em";
-      const b = outer.getBoundingClientRect();
-      return text.getBoundingClientRect().width <= b.width + 1 && inner.getBoundingClientRect().height <= b.height + 1;
-    };
     const fit = () => {
-      if (!outer.getClientRects().length || fits(1)) return;
+      const fits = measure();
+      if (!fits || fits(1)) return;
       let small = 0.25, large = 1;
       for (let i = 0; i < 7; i++) {
         const half = (small + large) / 2;
         if (fits(half)) small = half; else large = half;
       }
-      fits(small);
+      // A little less, because the printer breaks a line a hair before the screen does.
+      fits(small * 0.98);
     };
     fit();
-    measured.add(fit);
+    all.add(fit);
     const seen = new ResizeObserver(fit);
-    seen.observe(outer);
+    if (box.current) seen.observe(box.current);
     document.fonts.addEventListener("loadingdone", fit);
-    return () => { measured.delete(fit); seen.disconnect(); document.fonts.removeEventListener("loadingdone", fit); };
+    return () => { all.delete(fit); seen.disconnect(); document.fonts.removeEventListener("loadingdone", fit); };
   });
+}
+// What is only for the printer has no size on the screen, and a line can break elsewhere on a sheet that is drawn smaller. Just
+// before the page is copied for printing, everything is laid out for a moment as on paper, and measured.
+addEventListener("beforeprint", () => {
+  const sheets = [...document.querySelectorAll<HTMLElement>(".pg-sheet")];
+  const paper = [...document.querySelectorAll<HTMLElement>('.pg [class*="print:"]')].flatMap(one => {
+    const how = /(?:^|\s)print:(hidden|block|flex|grid|inline(?:-block|-flex)?)(?=\s|$)/.exec(one.className)?.[1];
+    return how ? [{ one, how: how === "hidden" ? "none" : how, before: one.style.display }] : [];
+  });
+  sheets.forEach(one => { one.style.zoom = "1"; });
+  paper.forEach(({ one, how }) => one.style.setProperty("display", how, "important"));
+  letters.forEach(fit => fit());
+  places.forEach(fit => fit());
+  paper.forEach(({ one, before }) => { one.style.display = before; });
+  sheets.forEach(one => { one.style.zoom = ""; });
+});
+
+/** As large as its class says, and smaller only when it does not fit its box. */
+export function Fit({ className, children }: { className?: string; children: ReactNode }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useSize(letters, () => {
+    const outer = box.current, inner = outer?.firstElementChild, place = outer?.closest(".pg-place");
+    if (!outer?.getClientRects().length || !(inner instanceof HTMLElement)) return;
+    const text = document.createRange();
+    text.selectNodeContents(inner);
+    return size => {
+      inner.style.fontSize = size === 1 ? "" : size + "em";
+      const room = outer.getBoundingClientRect(), most = place ? place.getBoundingClientRect().height * 0.92 : Infinity;
+      return text.getBoundingClientRect().width <= room.width + 1 && inner.getBoundingClientRect().height <= Math.min(room.height, most) + 1;
+    };
+  }, box);
   return <span className={cn("pg-fit", className)}><span className="pg-fit-box" ref={box}><span className="pg-fit-text">{children}</span></span></span>;
+}
+
+/** A place of the sheet. Nothing in it is cut: when it is too much, all of it is drawn smaller. */
+function Place({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useSize(places, () => {
+    const outer = box.current, inner = outer?.firstElementChild;
+    if (!outer?.getClientRects().length || !(inner instanceof HTMLElement)) return;
+    return size => {
+      inner.style.zoom = size === 1 ? "" : String(size);
+      return outer.scrollHeight <= outer.clientHeight + 1 && outer.scrollWidth <= outer.clientWidth + 1;
+    };
+  }, box);
+  return <div className="pg-place" ref={box}><div>{children}</div></div>;
 }
 
 /** The whole page. What leads it goes at the left of a computer and on top of a phone, and the work beside it. */
@@ -153,7 +183,7 @@ export function Sheets<T>({ items, cols = 2, rows = 5, lines, head, children }: 
         <section className="pg-sheet" key={page}>
           {head && <header>{head}</header>}
           <div style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
-            {some.map((item, i) => <div className="pg-place" key={i}>{children(item, page * each + i)}</div>)}
+            {some.map((item, i) => <Place key={i}>{children(item, page * each + i)}</Place>)}
           </div>
         </section>
       ))}
