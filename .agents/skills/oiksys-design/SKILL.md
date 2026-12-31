@@ -57,7 +57,7 @@ Nothing is built here that another program already does (the owner, 30 December 
 - **It looks like OikSys** (the owner, 30 December 2026: «que se mantenga el estilo original»). The ground of the lead is `--ok-hero`: in light the brand blue, large and once; in dark the night, where every ground is neutral and cyan is only a thin line or a small mark. None in a form or Administración.
 - **The colour of a client stays in its logo and its pieces,** never in a ground. A client with none is neutral grey.
 - **Little colour besides.** The links of a row have the colour of the text, and in dark so do the words of a button. Green, amber and red only say how something is, with the word beside. Icons, only where there is no picture, face or figure.
-- **Square corners, and no colour, font or shadow by hand.** They come from the tokens, which a page never defines. Changing them is for the owner.
+- **Square corners, and no colour, font or shadow by hand.** They come from the tokens. Changing them is for the owner.
 
 ## 5. People and agents
 
