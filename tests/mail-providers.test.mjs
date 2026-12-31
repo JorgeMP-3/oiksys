@@ -241,7 +241,7 @@ test("an address goes back to its person, also if another provider let somebody 
   assert.deepEqual((await world.ask(API + "me", owner)).body.taken, { address: HOUSE, by: "person" });
   const { status, body } = await mine();
   assert.deepEqual([status, body.state, body.taken, body.still_works], [200, "connected", null, false]);
-  assert.deepEqual([await world.read(owner), await world.read(luis)], [["complete", [HOUSE]], ["not_connected", []]]);
+  assert.deepEqual([await world.read(owner), await world.read(luis)], [["complete", [HOUSE]], ["reconnect", []]], "whoever lost it is not told that they never had one");
   assert.deepEqual([world.keep.connections().map(({ person }) => person), readdirSync(world.folder), world.keep.left().map(({ person, email, reason }) => [person, email, reason])], [[owner], [world.keep.own(owner).id], [[luis, HOUSE, "taken_back"]]], "nothing of his is left, and his key may still work there");
   assert.deepEqual(code(await world.connect(luis, world.at, HOUSE, keyOf(mill, "marta"))), [409, "account_taken"]);
   // One of the company is of the company.
@@ -264,9 +264,12 @@ test("taking a provider off ends what was connected with it, also in the middle,
   assert.deepEqual((await off).body.providers.map(({ allowed, connected }) => [allowed, connected]), [[true, 1], [false, 0]]);
   assert.deepEqual([world.keep.connections().map(({ person }) => person), readdirSync(world.folder)], [[owner], [world.keep.own(owner).id]], "no key of it is left here");
   assert.deepEqual(world.keep.left().map(({ email, reason }) => [email, reason]), [["luis@tejado.test", "provider_off"]], "and it is told that it may still work there");
-  assert.deepEqual([await world.read(owner), await world.read(luis)], [["complete", [HOUSE]], ["not_connected", []]]);
+  assert.deepEqual([await world.read(owner), await world.read(luis)], [["complete", [HOUSE]], ["reconnect", []]]);
+  const lostBy = async (person) => { const { lost } = (await world.ask(API + "me", person)).body; return lost && [lost.address, lost.provider, lost.why, lost.offered]; };
+  assert.deepEqual([await lostBy(owner), await lostBy(luis)], [null, [mill.mail.luis, MILL, "provider_off", false]]);
   // While somebody is connecting with it.
   await world.allow();
+  assert.equal((await lostBy(luis))[3], true, "and they can connect it again");
   let once = null;
   mill.rule({ on: "command", command: ["LOGIN", "AUTHENTICATE"], when: () => { once ??= world.allow(world.at, "DELETE"); return false; }, delay: 0 });
   mill.rule({ on: "response", command: ["LOGIN", "AUTHENTICATE"], times: 1, delay: 300 });

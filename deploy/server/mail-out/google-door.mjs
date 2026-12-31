@@ -10,23 +10,32 @@ const MOST = 2 * 1024 * 1024, ABOUT = "io.modelcontextprotocol/", FIELD = "appro
 export const DENY = "DENY_ONCE", CHOICES = ["ALLOW_ONCE", "ALLOW_RESOURCE_ALWAYS", "ALLOW_OWNER_ALWAYS", "ALLOW_AUDIENCE_ALWAYS", "ALLOW_TOOL_ALWAYS", DENY];
 
 const no = (code, more) => { throw new Failure(code, more); };
-/** Why the door refused a call that it understood. `undone`: Google says that it did nothing with it. Without its own words for programs, only two of its sentences are known. */
+/** The two sentences with which Google refuses when what it says for programs does not come, as its guide writes them. */
+const SAYS = new Map([["Action could not be completed. Your administrator has blocked third-party agents from performing this action.", "not_allowed"], ["Action canceled. The user declined the confirmation request.", "needs_confirmation"]]);
+/**
+ * Why the door refused a call that it understood. `undone`: Google says that it did nothing with it. What it says for programs goes first. Only without any of that are its sentences
+ * looked at, and whole: another one may have inside the words of the letter.
+ */
 function refused({ content, _meta }) {
   const said = _meta?.["google.com/error"], why = (Array.isArray(said?.details) ? said.details : []).map((one) => one?.reason), text = (Array.isArray(content) ? content : []).map((one) => one?.text ?? "").join("\n");
-  if (why.includes("AdminPolicyBlock") || /administrator has blocked/i.test(text)) no("not_allowed", { undone: true });
-  if (why.includes("UserDeniedAction") || /user declined/i.test(text)) no("needs_confirmation", { undone: true });
+  if (why.includes("AdminPolicyBlock")) no("not_allowed", { undone: true });
+  if (why.includes("UserDeniedAction")) no("needs_confirmation", { undone: true });
+  if (!said && SAYS.has(text.trim())) no(SAYS.get(text.trim()), { undone: true });
   if (said?.status === "NOT_FOUND") no("gone", { undone: true });
   if (said?.status === "RESOURCE_EXHAUSTED") no("try_later", { undone: true });
   if (["PERMISSION_DENIED", "UNAUTHENTICATED"].includes(said?.status)) no("not_allowed", { undone: true });
   if (["INVALID_ARGUMENT", "FAILED_PRECONDITION"].includes(said?.status)) no("unreachable", { undone: true });
   if (/\bnot found\b/i.test(text)) no("gone");
-  no("unreachable");
+  no("unreachable", { refused: true });
 }
-/** What Google asks: its words, whole, the answers that it takes, which of them `lasts` for the next times, and what has to go back with one. */
+/**
+ * What Google asks: its words, whole, the answers that it takes, which of them `lasts` for the next times, and what has to go back with one. A choice that came without its name is `unnamed`.
+ * It asks before it does anything: whatever comes in a question that is not understood, nothing was done.
+ */
 function questionOf({ inputRequests, requestState }) {
   const { message, requestedSchema } = inputRequests?.[FIELD]?.params ?? {}, { title, enum: ids, enumNames: names } = requestedSchema?.properties?.[FIELD] ?? {};
-  const choices = (Array.isArray(ids) ? ids : []).map((id, n) => ({ id, label: lineOf(names?.[n], Infinity) ?? id, lasts: id.endsWith("_ALWAYS") })).filter(({ id }) => CHOICES.includes(id));
-  if (typeof requestState !== "string" || !choices.length) no("unreachable");
+  const choices = (Array.isArray(ids) ? ids : []).map((id, n) => ({ id, label: lineOf(names?.[n], Infinity) ?? id, lasts: String(id).endsWith("_ALWAYS"), ...(lineOf(names?.[n], Infinity) ? {} : { unnamed: true }) })).filter(({ id }) => CHOICES.includes(id));
+  if (typeof requestState !== "string" || !choices.length) no("unreachable", { undone: true });
   return { text: typeof message === "string" ? message : "", title: lineOf(title, Infinity) ?? "", choices, state: requestState };
 }
 

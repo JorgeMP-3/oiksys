@@ -112,7 +112,8 @@ test("each person chooses their provider by its name, and reads where the key go
     assert.deepEqual([await box.isChecked(), keep.connections()], [false, []]);
   });
   await on("empleado", async page => {
-    await page.getByText("No está conectado.").waitFor();
+    await page.getByText(`${mill.mail.luis} se desconectó el`, { exact: false }).waitFor();
+    await page.getByText(`Tu empresa ha quitado ${MILL} de los correos que se pueden conectar. No has sido tú. Si lo necesitas, díselo a quien administra.`).waitFor();
     assert.equal(await page.getByRole("radio", { name: MILL }).count(), 0);
   });
 });
