@@ -21,7 +21,7 @@ export function ordered(value) {
 
 // What is of a person and of no client, such as their mailbox, does not depend on the clients that they have. The search of the portal
 // asks for no permission of its own: it finds what each one has.
-export const permitted = (who, op) => who?.role && (op.dueno === PORTAL || who.permisos[op.dueno]?.leer && (op.por_cliente === false || who.permisos.clientes?.leer));
+export const permitted = (who, op) => op.dueno === PORTAL ? who?.member_type === "team" : who?.role && who.permisos[op.dueno]?.leer && (op.por_cliente === false || who.permisos.clientes?.leer);
 /** Whether this person may leave this change prepared with this connection: the permission for it, and a connection that can write. A read needs neither. */
 export function mayPropose(who, op, one) {
   if (op.tipo !== "accion") return true;
