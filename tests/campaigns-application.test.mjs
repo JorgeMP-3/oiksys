@@ -228,6 +228,13 @@ test("whoever uploaded a piece by mistake withdraws it, and it is seen nowhere: 
   assert.deepEqual([app.withdraw({ id: id(1), n: 2 }, uploader), app.withdrawals()[0].made_at], [{ id: id(1) }, made_at]);
   for (const late of [() => say(app, 2, 202), () => say(app, 1, 201, "changes", "Es de otro cliente"), () => app.add({ id: id(1), after: 2, picture: id(102), file: "v3.psd" }, uploader), () => first(app), () => app.withdraw({ id: id(1), n: 2 }, outsider)]) assert.throws(late, refused(409, "withdrawn"));
   assert.equal(app.find(id(1)), null);
+  // Whoever names a client of theirs, and not its own, reads the same as of a piece that is there: with a picture that waits, and without.
+  first(app, { id: id(2), picture: id(103) });
+  const upload = (n) => () => app.make({ ...poster, id: id(n), picture: id(301), client: "cl_choir" }, outsider);
+  for (const n of [1, 2]) assert.throws(upload(n), refused(410, "upload_again"));
+  waiting(app, 301, outsider, "cl_choir");
+  for (const n of [1, 2]) assert.throws(upload(n), refused(409, "version_conflict"));
+  assert.throws(() => app.make({ ...poster, picture: id(301) }, outsider), refused(409, "withdrawn"));
   // The record lasts as long as a piece does.
   now += 729 * 86400_000; app.forget(); assert.equal(count("withdrawn"), 1);
   now += 2 * 86400_000; app.forget(); assert.equal(count("withdrawn"), 0);
@@ -278,8 +285,10 @@ test("root takes one piece away with the application open, after reading which o
   assert.deepEqual([left(), app.find(id(1)), app.find(id(2)).name], [[1, 1, 0, 1], null, "Carta"]);
   // What somebody withdrew is read there, and root takes its record away too.
   assert.match(remove("--withdrawn")[1], /Nothing has been withdrawn/);
-  app.withdraw({ id: id(2), n: 1 }, uploader);
-  for (const args of [["--withdrawn"], [id(2)]]) assert.match(remove(...args)[1], new RegExp(`${id(2)} {2}withdrawn 20.* by ${uploader} {2}cl_bakery {2}Carta {2}cartel-reyes-v1.psd`));
+  app.decide({ id: id(2), n: 1, key: id(202), decision: "changes", text: "El precio.\nY «el» \"roscón\"" }, approver); waiting(app, 103); app.add({ id: id(2), after: 1, picture: id(103), file: "carta-v2.psd" }, uploader);
+  app.withdraw({ id: id(2), n: 2 }, uploader);
+  // All that the guide says is there: its client, its name, its day, its files, what was said of it, who withdrew it and when.
+  for (const args of [["--withdrawn"], [id(2)]]) assert.match(remove(...args)[1], new RegExp(`${id(2)} {2}withdrawn 20\\S+ by ${uploader} {2}cl_bakery {2}Carta {2}for 2027-01-03\n {4}version 2 {2}carta-v2.psd\n {4}version 1 {2}cartel-reyes-v1.psd {2}changes by ${approver} 20\\S+: "El precio.\\\\nY «el» \\\\"roscón\\\\""\n`));
   assert.equal(app.withdrawals().length, 1);
   assert.equal(remove(id(2), "--yes")[0], 0);
   assert.deepEqual(app.withdrawals(), []);

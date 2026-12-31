@@ -231,6 +231,8 @@ await openWork(row, { changed });           // one alone, also one that waits fo
   It also asks the application of each one for its small picture, because the client may still be theirs and the application not. A piece whose client is not there any more, or whose application
   answers 403 or 404, closes, and leaves the series if it was not in front. After more than a minute out of sight, so does one that nobody can say is still there:
   the page says it (`reread`), or without a page of its own, the list of clients. One that somebody else has decided, with the client still theirs, stays until they close it.
+- **It goes when it is withdrawn.** When the application answers `409` `withdrawn`, its picture, the version before, what was said of it and what they had written go at once. Its name stays, with
+  the reason, and the next one that waits is a button. A 403 or 404 for a picture is only of that piece: the others of its client are asked for before they go.
 - **Keys:** ← and → pass through the series, the space bar shows the version before while it is held, Intro sends what is written, Ctrl Z takes back, and Esc leaves the words first and then the layer.
 
 ## What an application may use

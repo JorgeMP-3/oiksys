@@ -105,6 +105,25 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
     }
   });
 
+  open("of one that was withdrawn nothing stays in front once its application has said so, and the others of its client do", async ({ page, layer, home, back }) => {
+    const db = company.pieces, { id: poster } = company.gallery.prepare("SELECT id FROM pieces WHERE name = ?").get(POSTER), { made_by: uploader, picture } = db.find(poster), [{ width, height }] = db.detail(poster, uploader, { edit: new Set(), approve: new Set() }).versions;
+    const upload = (name, due) => { const one = { id: randomUUID(), picture: randomUUID() }; db.keep({ id: one.picture, client, small: { bytes: db.small(picture) }, picture: { bytes: db.picture(picture), width, height } }, uploader); db.make({ ...one, client, name, due, file: name + ".psd" }, uploader); return one.id; };
+    const today = company.visits.today(), sign = upload("Rótulo", today), last = upload("Tarjeta", "2027-03-01"), title = layer.getByRole("heading", { name: "Rótulo" }), pictures = layer.locator(".ok-layer-pics img");
+    await home("Rótulo");
+    db.withdraw({ id: last, n: 1 }, uploader);
+    await back();
+    await page.waitForTimeout(1_200);
+    assert.deepEqual([await title.count(), await pictures.count()], [1, 1]);
+    await layer.getByRole("button", { name: "Aprobar" }).first().click();
+    db.withdraw({ id: sign, n: 1 }, uploader);
+    await layer.getByText("Quien subió la pieza la ha retirado. No se ha enviado nada.").first().waitFor();
+    assert.deepEqual([await title.count(), await pictures.count(), await layer.getByRole("button", { name: "Aprobar" }).count(), await layer.getByRole("link", { name: "Abrir en Campañas" }).count()], [1, 0, 0, 0]);
+    // The next one is a press away.
+    await layer.locator(".ok-layer-next").click();
+    await title.waitFor({ state: "detached" });
+    await pictures.last().evaluate((img) => img.decode());
+  });
+
   open("a form closes with the client, and only what they were writing stays in the tab", async ({ page, form, go, back, left, named, take }) => {
     const at = `/next/clientes/?cliente=${client}`, correct = async () => { await page.locator(".ok-cl-person", { hasText: MARA }).hover(); await named(`Cambiar los datos de ${MARA}`).click(); await form.waitFor(); };
     await go(at);

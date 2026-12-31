@@ -180,11 +180,13 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
       const name = clean(asked.name, 120);
       if (!named(asked) || !clientId(asked.client) || !name || !real(asked.due ?? "")) throw new Refused(422, "invalid_request");
       return together(() => {
-        mustStay(asked.id);
+        // Their permission is for the client that they name. That it was withdrawn is only for whoever names its own; for the rest it is one more that is there.
+        const withdrawn = withdrawal.get(String(asked.id));
+        if (withdrawn?.client === asked.client) mustStay(asked.id);
         const before = madeBefore(asked, person);
         if (before) return before;
         mustWait(asked.picture, asked.client, person);
-        if (one.get(asked.id)) throw new Refused(409, "version_conflict");
+        if (withdrawn || one.get(asked.id)) throw new Refused(409, "version_conflict");
         db.prepare("INSERT INTO pieces (id, client, name, due, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?)").run(asked.id, asked.client, name, asked.due, person, now());
         return write(asked, 1, person);
       });
