@@ -169,6 +169,7 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
     const closes = ended && !over && document.activeElement === document.body, opens = Boolean(place) && seen !== drawn;
     over = ended;
     seen = place ? drawn : null;
+    proposed.drawn(large?.dataset.proposed);
     // On a phone who the client is goes before it: whoever comes to decide begins at what they decide.
     if (opens && place.getBoundingClientRect().top > innerHeight / 4) return scrollBy({ top: place.getBoundingClientRect().top - 56 });
     if (!now || !(closes || (id && large.dataset.proposed === id))) return;
