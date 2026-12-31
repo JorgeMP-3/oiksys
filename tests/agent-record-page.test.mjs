@@ -174,6 +174,8 @@ test("who answered and what became of it are said apart, and what is not known i
   assert.deepEqual(says("waiting"), ["Falta tu sí", "Aún no se ha hecho"]);
   assert.deepEqual(says("waiting", null, "Bea"), ["Falta el sí de Bea", "Aún no se ha hecho"]);
   assert.deepEqual(says("waiting", AT, "Bea"), ["Falta otro sí de Bea", "No se hizo: Tareas no estaba activado para los agentes"]);
+  // It waits, and it is not in Inicio: whoever looks cannot answer it now, also if they had said yes before.
+  assert.deepEqual([null, AT].map((yes) => D.yes[told({ state: "waiting", closed: true, prepared: AT, yes, at: AT }).yes.what](null)), ["Ahora no puedes contestar", "Ahora no puedes contestar"]);
   assert.deepEqual(says("expired"), ["Nadie contestó", "No se hizo"]);
   assert.deepEqual(says("expired", AT), ["Dijiste que sí", "No se hizo: Tareas no estaba activado para los agentes"]);
   assert.deepEqual(says("withdrawn"), ["Nadie contestó", "No se hizo"]);

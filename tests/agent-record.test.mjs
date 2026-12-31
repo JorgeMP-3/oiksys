@@ -185,6 +185,12 @@ test("a list with one yes is one line, with how many things of each client are t
   const waiting = await only();
   assert.deepEqual([waiting.change, waiting.purpose, waiting.href, waiting.state, waiting.yes_at], [COPY, "Preparar copias de una pieza para otros clientes", null, "waiting", null]);
   assert.deepEqual(counts(waiting), names.map(name => [name, 4, 0, 0]));
+  // Without one of the clients it is not in Inicio, so nobody can say yes: its person is told that, and not of whom it was. With it back, it waits for them.
+  await set([inTasks(member.id, [a, b])]);
+  const closed = await only();
+  assert.deepEqual([await lists(), closed.state, closed.closed, counts(closed), JSON.stringify(closed).includes("Cierzo")], [[], "waiting", true, [[names[0], 4, 0, 0]], false]);
+  await set([inTasks(member.id, "*")]);
+  assert.deepEqual(await only(), waiting);
   assert.equal((await decide(member, (await lists())[0], "approve")).status, 200);
   await until(({ state }) => state === "ended");
   const done = await only();
