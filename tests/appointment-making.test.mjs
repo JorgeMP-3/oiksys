@@ -5,7 +5,7 @@ import { after, test } from "node:test";
 import { agentOfAppointments, AGENTS, APP, hidden, LIST, MAKE, MOVE, NAME, NEXT, OTHER, REASON, TODAY } from "../test-support/appointments-agent.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
-const DAY = "2030-01-14", WHY = "Cerrar el presupuesto", SAID = "el lunes 14 de enero a las 11:00", CLASH = "Coincidirá con otra cita a las 11:00.";
+const DAY = "2030-01-14", WHY = "Cerrar el presupuesto", SAID = "el lunes 14 de enero a las 11:00", CLASH = "Coincidirá con otra cita a las 11:00.", UNSEEN = "Coincidirá con otra cita a las 11:00, que no puedes ver en Citas.";
 const slot = { client: NAME, date: DAY, time: "11:00", reason: WHY }, { open, grant, ANA, OWNER } = await agentOfAppointments({ after }, MAKE, slot);
 /** What there is of what the agent prepared for that client, whoever sees it. */
 const noted = (visits, client) => visits.list({ from: TODAY, days: 7, reads: new Set([client]), can: { edit: new Set(), arrive: new Set() }, person: ANA }).items.filter(({ reason }) => reason === WHY);
@@ -64,7 +64,7 @@ test("the agent says that the hour has another one before preparing, and only of
   const [taken, free] = [await prepare({ time: "12:00" }), await prepare({ time: "13:00" })];
   assert.deepEqual({ ...taken.body, until: null, subject: taken.body.subject.replace("12:00", "13:00") }, { ...free.body, until: null });
   const [warned, clean] = await lists();
-  assert.deepEqual([warned.parts[0].items[0].notes, clean.parts[0].items[0].notes], [["Coincidirá con otra cita a las 12:00."], undefined]);
+  assert.deepEqual([warned.parts[0].items[0].notes, clean.parts[0].items[0].notes], [["Coincidirá con otra cita a las 12:00, que no puedes ver en Citas."], undefined]);
   for (const what of ["Privada", OTHER, b, secret]) assert.equal(JSON.stringify([taken, warned]).includes(what), false);
   await member(LIST, "POST", { id: warned.id, decision: "discard" });
   assert.deepEqual({ ...(await prepare({ time: "12:00", both_at: "12:00" })).body, until: null }, { ...taken.body, until: null });
@@ -78,7 +78,7 @@ test("two that wait for a time that a hidden client already has make one: the se
   visits.make({ id: randomUUID(), client: b, date: DAY, time: "11:00", reason: "Privada" }, OWNER);
   assert.deepEqual([(await prepare()).status, (await prepare({ both_at: "11:00" })).status], [200, 200]);
   const [one, two] = await lists();
-  assert.deepEqual([one, two].map(({ parts }) => parts[0].items[0].notes), [[CLASH], [CLASH]]);
+  assert.deepEqual([one, two].map(({ parts }) => parts[0].items[0].notes), [[UNSEEN], [UNSEEN]]);
   // Which ones were there is only for Citas.
   assert.doesNotMatch(JSON.stringify([one, two]), /others|seal/);
   const outcomes = [];
@@ -196,7 +196,7 @@ for (const { name, launch, context } of browsers(["computer"]).filter(one => one
       const text = await panel.innerText();
       // Two that wait are told apart in the list: the hour is not cut.
       assert.deepEqual(await row.locator("b").first().evaluate((one) => [one.textContent.trim(), one.scrollHeight <= one.clientHeight + 1]), ["Cita " + SAID, true]);
-      for (const what of [NAME, WHY, SAID, CLASH, "a tu nombre"]) assert.ok(text.includes(what), text);
+      for (const what of [NAME, WHY, SAID, UNSEEN, "a tu nombre"]) assert.ok(text.includes(what), text);
       assert.doesNotMatch(text, /Sin nadie|Sin fecha|Plane|Privada|Brizal|undefined|null/);
       await shot("read");
       await press(panel.getByRole("button", { name: "Apuntar la cita", exact: true }));

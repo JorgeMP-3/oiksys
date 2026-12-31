@@ -235,7 +235,7 @@ test("a newly occupied time stops the move, and only the person sees the clash o
   const result = await prepare(), [another] = await lists();
   assert.equal(result.body.subject, one.subject);
   assert.doesNotMatch(JSON.stringify(result), /otra cita|Privada|Brizal/);
-  assert.match(another.parts[0].items[0].title, /otra cita a las 12:00/);
+  assert.match(another.parts[0].items[0].title, /otra cita a las 12:00, que no puedes ver en Citas\.$/);
   assert.doesNotMatch(JSON.stringify(another), /Privada|Brizal/);
   for (const hidden of [other, b]) assert.equal(JSON.stringify(another).includes(hidden), false);
   assert.equal((await yes(another)).status, 200);
@@ -286,7 +286,7 @@ test("a lost answer followed by another move never writes again, even if the per
   };
   assert.equal((await yes(await ready())).status, 200);
   const part = await ended();
-  assert.deepEqual([times, part.state, part.reason, part.outcome, part.items, part.client], [1, "stopped", "access", ["done"], null, null]);
+  assert.deepEqual([times, part.state, part.reason, part.outcome, part.items, part.client], [1, "done", null, ["done"], null, null], "it was made, and nothing was left undone");
   assert.deepEqual([visits.find(id).time, visits.find(id).revision], ["17:15", 2]);
 });
 

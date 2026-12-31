@@ -14,7 +14,9 @@ export default {
     : `del ${dayOf(from.date, to.date)} a las ${from.time} al ${dayOf(to.date)} a las ${to.time}`,
   // The month always, and the year only when it is not this one.
   on: ({ date, time }, today) => `el ${dayOf(date, today.slice(0, 4))} a las ${time}`, clash: (time) => `Coincidirá con otra cita a las ${time}.`,
-  overlap: (reason, time) => `«${reason}» coincidirá con otra cita a las ${time}.`,
+  // Of a client that this person does not see, or that was archived: nobody looks for one that is not in their week.
+  clashUnseen: (time) => `Coincidirá con otra cita a las ${time}, que no puedes ver en Citas.`,
+  overlap: (reason, time) => `«${reason}» coincidirá con otra cita a las ${time}.`, overlapUnseen: (reason, time) => `«${reason}» coincidirá con otra cita a las ${time}, que no puedes ver en Citas.`,
   last: "Última cita", unmarked: "Última sin marcar", coming: "Próxima cita", off: "Anulada",
   // Who did the last thing with one, and when. `didMove` and `didCancel` go before a name that the portal writes.
   didMove: "La movió", didCancel: "La anuló", did: (what, name, when) => `${what} ${name}, ${when}`, moment: { today: (time) => `hoy a las ${time}`, yesterday: (time) => `ayer a las ${time}`, day: (day, time) => `el ${day} a las ${time}` }, hidden: "Sin nombre",

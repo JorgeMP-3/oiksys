@@ -45,8 +45,8 @@ test("nothing is believed of an answer that is not one, and a character that is 
     { proposals: [waiting({ parts: [part("a", "B", { client: null })] })] }, { proposals: [over(done, { ...done, outcome: ["yes", "done"] })] },
     { proposals: [waiting({ parts: [part("a", "B", { items: [item("one", ["Mateo"]), item("two")] })] })] }, { proposals: [{ ...over(done, done), yes_at: undefined }] }, { proposals: [{ ...over(done, done), begins_at: "soon" }] }]) assert.throws(() => changeRows(wrong), { message: "proposals_invalid" });
   const [row] = rowsOf(waiting({ subject: "Car\u202Etel\nx", parts: [part("a", "Benimar", { text: "uno\ndos\u200B\u0007", items: [item("a\u2066b", [person("Ma\u200Dteo", "p1", { src: "/photo", version: 2 })]), item("c")] })] }));
-  assert.equal(row.title, "Car tel x, para Benimar");
-  assert.deepEqual([row.list.parts[0].text, row.list.parts[0].items[0].title, row.list.parts[0].items[0].who], ["uno\ndos", "a b", [{ name: "Ma teo", id: "p1", photo: { src: "/photo", version: 2 } }]]);
+  assert.equal(row.title, "Cartel x, para Benimar");
+  assert.deepEqual([row.list.parts[0].text, row.list.parts[0].items[0].title, row.list.parts[0].items[0].who], ["uno\ndos", "ab", [{ name: "Ma teo", id: "p1", photo: { src: "/photo", version: 2 } }]]);
 });
 
 const talk = (text, own = {}, more = {}) => waiting({ operation: "canales.say@1", leaves: "Canales", subject: "Obrador Lumbre", parts: [{ client: null, things: 1, text, message: { program: "Canales", account: "marta", place: "Canal", where: "Obrador Lumbre", everybody: ["@canal", "@todos"], ...own }, items: [item("Obrador Lumbre", [])], without: [], ...more }] });
@@ -138,8 +138,9 @@ test("emojis joined in one stay one in a title, nobody has corrected it for that
   assert.deepEqual([changes.subject(list), list.parts[0].items[0].title, title], [FAMILY, FAMILY, `Una tarea para Luis: «${FAMILY}»`]);
   await changes.decide(row(), "approve");
   assert.equal(sent[0][1].subject, FAMILY);
-  // What joins nothing, and what could make it say something else, as always.
-  assert.deepEqual(["a\u200db", "👨\u200d y", "a\u202eb", "a\u200bb\n"].map((title) => rowsOf(of(title))[0].list.subject), ["a b", "👨  y", "a b", "a b"]);
+  // What draws nothing is not read, nor does it part a word: it is what the program will draw.
+  assert.equal(rowsOf(of("Cer\u200brar el pre\u00adsupuesto"))[0].list.subject, "Cerrar el presupuesto");
+  assert.deepEqual(["a\u200db", "👨\u200d y", "a\u202eb", "a\u200bb\n"].map((title) => rowsOf(of(title))[0].list.subject), ["ab", "👨 y", "ab", "ab"]);
 });
 
 test("whoever is out of the project is told so, by the name of its program or without it", () => {

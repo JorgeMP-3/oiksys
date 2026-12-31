@@ -169,15 +169,22 @@ test("what became of what it prepared: it waits, it was refused or it was done, 
   assert.ok(done.prepared[0].result && done.prepared[0].about, JSON.stringify(done.prepared[0]));
   assert.ok(!JSON.stringify(done).match(/appointments\.move|slot_|"ended"|"stopped"/), "words, and not codes");
   assert.deepEqual(done.notices.filter(({ by_agent }) => by_agent), [], "it is said once, in `prepared`");
-  // Closed for this agent, only that there is something there.
-  await f.consent(agent, LINES.next, "DELETE");
+  // Without a line to read there, what it prepared itself is told while it may still prepare it, and of another agent only that there is something.
+  await f.consent(agent, LINES.next, "DELETE"); await f.consent(other, LINES.next, "DELETE");
   const shut = await answer(agent);
-  assert.deepEqual([shut.prepared, shut.not_allowed], [[], ["Citas"]]);
+  assert.deepEqual([shut.prepared, shut.not_allowed, shut.day], [done.prepared, ["Citas"], []]);
   // When it is Marta who has nothing there, there is nothing for her to allow.
   await f.give("marta", [], "appointments.leer");
-  const none = await answer(agent);
+  const nothing = await answer(agent);
   await f.give("marta", "*", "appointments.leer");
-  assert.deepEqual([none.prepared, none.not_allowed], [[], []]);
+  assert.deepEqual([nothing.prepared, nothing.not_allowed], [[], []]);
+  await prepare("16:00");
+  const again_ = await answer(agent), theirs = await answer(other);
+  assert.deepEqual([again_.waits.filter(({ by_agent }) => by_agent).length, again_.prepared[0].waiting], [1, true]);
+  assert.deepEqual([theirs.prepared, theirs.waits.filter(({ by_agent }) => by_agent), theirs.not_allowed], [[], [], ["Citas"]]);
+  await f.consent(agent, MOVE, "DELETE");
+  const none = await answer(agent);
+  assert.deepEqual([none.prepared, none.waits.filter(({ by_agent }) => by_agent), none.not_allowed], [[], [], ["Citas"]]);
 });
 
 test("a new appointment that it prepared is told with its own words, and that it coincides with one of somebody else's client is only for its person", async () => {
@@ -190,7 +197,7 @@ test("a new appointment that it prepared is told with its own words, and that it
   const waiting = await answer(agent), row = waiting.waits.find(({ by_agent }) => by_agent), { proposals: [one] } = await own();
   assert.match(row.title, /^Cita el .* a las 17:00$/);
   assert.deepEqual([waiting.prepared[0].what, waiting.prepared[0].waiting, "Cita " + waiting.prepared[0].about], ["Apuntar una cita", true, row.title]);
-  assert.deepEqual(one.parts[0].items[0].notes, ["Coincidirá con otra cita a las 17:00."]);
+  assert.deepEqual(one.parts[0].items[0].notes, ["Coincidirá con otra cita a las 17:00, que no puedes ver en Citas."]);
   assert.doesNotMatch(JSON.stringify(waiting), /coincid|otra cita|horno|Lumbre|Elegir los coches/i);
   await own({ id: one.id, decision: "approve", seen: one.seen });
   for (const end = Date.now() + 15_000; (await own()).proposals.some(({ state }) => state !== "ended");) { assert.ok(Date.now() < end); await new Promise(done => setTimeout(done, 100)); }

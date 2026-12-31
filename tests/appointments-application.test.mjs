@@ -364,6 +364,21 @@ test("what does not make sense is refused, and what is older than the declared t
   assert.equal(localDay(new Date(2027, 0, 5, 23, 59)), "2027-01-05");
 });
 
+test("an hour that the clock skips is not given, by hand or by an agent, and the ones around it are", (t) => {
+  const zone = process.env.TZ;
+  process.env.TZ = "Europe/Madrid";
+  t.after(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; });
+  const app = visits(() => "2027-03-01"), good = { id: id(1), client: "cl_a", date: "2027-03-28", time: "09:00", reason: "Clase" }, at = (time) => ({ client: "cl_a", date: "2027-03-28", time, reason: "Clase" });
+  app.make(good, ana);
+  for (const time of ["02:00", "02:30", "02:59"]) {
+    assert.throws(() => app.make({ ...good, id: id(2), time }, ana), refused(422));
+    assert.throws(() => app.move({ id: id(1), revision: 0, date: "2027-03-28", time }, ana), refused(422));
+    assert.throws(() => app.prepareMake(at(time), all), (error) => error.code === "invalid_slot");
+    assert.throws(() => app.prepareMove(at(time)), (error) => error.code === "invalid_slot");
+  }
+  for (const [n, [date, time]] of [["2027-03-28", "01:59"], ["2027-03-28", "03:00"], ["2027-10-31", "02:30"]].entries()) app.make({ ...good, id: id(3 + n), date, time }, ana);
+});
+
 test("the portal takes the package as it is, and offers it in Inicio and beside a client", async (t) => {
   const dir = await tempDir(t, "citas-"), site = new URL("../deploy/workshop/", import.meta.url).pathname, app = join(dir, "modules/appointments");
   await cp(site, dir, { recursive: true });
