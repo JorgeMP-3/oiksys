@@ -158,9 +158,12 @@
 .ok-directory-empty aside small { display: block; }
 .ok-directory-empty .ok-directory-office { display: block; margin-top: 1.25rem; }
 
+/* Keep the count on one line as late work arrives on a phone. */
+@media (max-width: 85rem) {
+  .ok-directory-head h2 { font-size: 1.4375rem; }
+}
 @media (max-width: 85rem) and (min-width: 51.3125rem) {
   .ok-work[data-ok-current="clients"] { --directory-width: min(36.25rem, 46vw); }
-  .ok-directory-head h2 { font-size: 1.4375rem; }
   .ok-directory-say .ok-directory-title { font-size: 2.875rem; }
   .ok-directory-side, .ok-directory-new { padding-inline: 1.375rem; }
   .ok-directory-grid.is-waiting[data-count] { grid-template-columns: repeat(2, minmax(0, 1fr)); }

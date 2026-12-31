@@ -352,6 +352,8 @@ for (const { name, wide, launch, context } of browsers()) {
         // Its cross is at the end of the first line.
         const [all, did, cross] = await Promise.all([line, line.getByText("Archivado"), line.getByRole("button", { name: "Cerrar" })].map((one) => one.boundingBox()));
         assert.ok(all.x + all.width - cross.x - cross.width < 40 && Math.abs(cross.y + cross.height / 2 - did.y - did.height / 2) < 12, `${where}: the cross, ${JSON.stringify(cross)}, beside ${JSON.stringify(did)}`);
+        // On a small phone Undo can be under the finger that just confirmed Archive. Wait out the double tap.
+        if (!wide) await page.waitForTimeout(600);
         await line.getByRole("button", { name: "Deshacer" }).click();
         await line.getByText("No se sabe si se ha guardado.").waitFor();
         assert.deepEqual(await clear(`${where}, two sentences`), []);
