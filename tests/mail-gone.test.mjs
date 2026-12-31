@@ -1,6 +1,7 @@
 // When a mailbox is disconnected, nothing of what an agent prepared from it is kept in the portal (docs/contracts/oiksys-mail-v1.md, «Disconnecting»): neither what waits nor what is over.
 // The log stays: its person still sees that a letter went out, and when.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { after, test } from "node:test";
 import { companyWithMail } from "../test-support/company-with-mail.mjs";
 import { mailAgency, writingAgency } from "../test-support/mail-agency.mjs";
@@ -78,4 +79,16 @@ test("what is leaving at that moment ends first, a yes that has not begun does n
   assert.doesNotMatch(await keptOf(db, [held.id]), said);
   // Only the application that keeps the mailboxes says it.
   assert.deepEqual([(await tell(member.id, mail.mail.marta, at, "x")).status, (await tell(member.id, mail.mail.marta, at, "mcp")).status], [401, 403]);
+});
+
+// In an installed company what keeps the mailboxes has no other way to the portal. The rest of these tests speak to the portal without them.
+test("the two gateways of an installed company let through what the way out of the mail asks the portal, and only so", async () => {
+  const at = (path) => readFile(new URL("../deploy/server/" + path, import.meta.url), "utf8"), program = await at("mail-out/mail-out.mjs");
+  const asked = [...program.matchAll(/portal\("([\w/-]+)"( \+ id)?, \{[^}]*\}(, \{)?/g)].map(([, path, one, body]) => [body ? "POST" : "GET", "/internal/" + path + (one ? "x" : "")]);
+  assert.deepEqual([...new Set(asked.map(String))].sort(), ["GET,/internal/identity/v1/me", "GET,/internal/permisos/v1/personas/x", "POST,/internal/proposals/v1/mail-gone"]);
+  assert.equal(asked.length, program.match(/await portal\(|\[portal\(/g).length, "one that is written another way is not read here");
+  for (const file of ["Gatewayfile", "Caddyfile"]) {
+    const inside = (await at(file)).split(/^:8081 \{$/m)[1], open = [...inside.matchAll(/method (\w+)\n\s*path (.+)/g)].map(([, method, paths]) => [method, paths.split(" ")]);
+    for (const [method, path] of asked) assert.ok(open.some(([one, paths]) => one === method && paths.some((each) => each === path || each.endsWith("*") && path.startsWith(each.slice(0, -1)))), `${file}: ${method} ${path}`);
+  }
 });

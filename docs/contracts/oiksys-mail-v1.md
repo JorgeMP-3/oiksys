@@ -233,7 +233,7 @@ Before transmitting the message bytes, after the SMTP server invites DATA, the w
 
 - The address, the subject, the text and what was sealed go, of the letters that wait, of the ones with a yes that has not begun, and of the ones that already ended. A letter that is leaving at that moment ends first.
 - `oiksys_proposal_log` stays, because it has no address and no subject: its person still sees that a letter went out, and when.
-- The way out writes down that it ended in the same step in which it ends (`gone`), and tells the portal with `POST /internal/proposals/v1/mail-gone` `{person_id, address, at}`, before it answers whoever pressed. What the portal does not hear, or is leaving, is told again in 20 seconds and at each round, every hour. What was prepared after `at` stays.
+- The way out writes down that it ended in the same step in which it ends (`gone`), and tells the portal with `POST /internal/proposals/v1/mail-gone` `{person_id, address, at}`, before it answers whoever pressed. It goes through the gateway of the application (`Gatewayfile`), which lets this `POST` through and no other. What the portal does not hear, or is leaving, is told again in 20 seconds and at each round, every hour. What was prepared after `at` stays.
 - What was already sent stays in the mailbox, and only its person deletes it there.
 
 ## 5. Why it was not read
