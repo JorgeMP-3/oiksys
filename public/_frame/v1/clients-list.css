@@ -186,6 +186,8 @@
   .ok-work:has(.is-directory):not(:has(.ok-directory-empty)) .ok-topbar-main { grid-column: 1 / 3; background: linear-gradient(to right, var(--ok-hero) var(--directory-width), var(--side, var(--ok-surface)) 0); }
   /* The administrator has one more tab, which can run past the end of the blue column. */
   .ok-work:has(.is-directory) .ok-topbar-main > .ok-topnav { align-self: stretch; align-content: center; background: var(--ok-hero); }
+  .ok-work:has(.is-directory) .ok-topnav > ul > li:nth-child(4) > a { padding-right: 1.75rem; }
+  .ok-work:has(.is-directory) .ok-topnav > ul > li:nth-child(4) > a::after { right: 1.75rem; }
   .ok-work:has(.is-directory):not(:has(.ok-directory-empty)) .ok-topbar .ok-band { padding-left: 1.75rem; }
   .ok-work:has(.ok-directory) .ok-band .ok-search-box { flex-basis: 18.75rem; }
   .ok-work:has(.ok-directory) .ok-band .ok-search-open { background: var(--ok-surface-2); color: var(--ok-fg); }
