@@ -149,8 +149,9 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.locator("[data-ok-search-input]").waitFor();
   }, { width: 390, height: 844 });
 
-  open("a form is seen from its beginning, though Safari moves it while the keyboard comes up", ...DIALOGS["a new client"].slice(0, 2), async ({ page }) => {
-    await DIALOGS["a new client"][2](page);
+  const [problemPage, problemReady, openProblem] = DIALOGS["a problem"];
+  open("a form is seen from its beginning, though Safari moves it while the keyboard comes up", problemPage, problemReady, async ({ page }) => {
+    await openProblem(page);
     const { own } = form(page);
     await own.locator("input").first().focus();
     // Safari moves it before the keyboard says that it is open, and again just after.

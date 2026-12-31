@@ -10,6 +10,7 @@ import { readUnconfirmed } from "./context-unconfirmed.js";
 import { handedRows } from "./handed-in-home.js";
 import { changeRows, PROPOSALS, rowsWithOwn } from "./proposals-model.js";
 import { readProposed } from "./proposed-home.js";
+import { readLeft } from "./left-home.js";
 
 /**
  * @param {{ data: object, read: (url: string, options?: { timeout?: number }) => Promise<any>, pages: Record<string, string>, held?: () => string | null, store?: Storage | null, unsent?: { load: () => Promise<void>, get: (key: string) => string | null } }} o  `held`: the question where this person has just said something, and that is still open. `store`: where this browser keeps what they have already read, and null where there is no browser
@@ -38,6 +39,7 @@ export function homeReads({ data, read, pages, held, store, unsent = null }) {
     context: () => readChanges(read, { seen: changesSeen(data.person?.id ?? "", store).has }),
     unconfirmed: () => readUnconfirmed(read, { me: data.person?.id ?? "", page: pages.clients }),
     proposed: () => readProposed(read, { page: pages.clients }),
+    left: () => readLeft(read),
     handed: async () => handedRows(await read("/api/bff/v1/handed-in")),
   };
   // The applications of the installation that send rows: the server says which ones, and where each is asked (oiksys-work-v1.md).

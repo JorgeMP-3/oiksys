@@ -4,6 +4,7 @@
 import pages from "./pages.js";
 import { band, data, read, send, session, startFrame } from "./work-frame.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
+import { createPeople } from "./people.js";
 import { createLooks } from "./agent-record-looks.js";
 import { createProfile } from "./profile-state.js";
 import { addressOf, meantBy } from "./profile-rows.js";
@@ -41,7 +42,9 @@ document.addEventListener("visibilitychange", () => {
 });
 addEventListener("pagehide", profile.closeCard);
 addEventListener("hashchange", () => { const again = meantBy(location.hash), to = moved(again); if (to) location.replace(to); else if (again) profile.go(again, { replace: true }); });
-const view = mountProfile(place, { profile, about, data, who: () => who, contact: () => contact, role: data.role ?? "", source, looksOf: (redraw) => createLooks({ read, redraw }) });
+const people = createPeople({ read });
+const view = mountProfile(place, { profile, about, data, people, who: () => who, contact: () => contact, role: data.role ?? "", source, looksOf: (redraw) => createLooks({ read, redraw }) });
+people.subscribe(view.draw);
 // Who else administers, by name: until it is known, the sentence without names.
 readAdministrators().then((names) => {
   const others = names.filter(name => name !== data.person?.name), named = namedSentence("{who}", others, WORDS);

@@ -39,10 +39,10 @@ async function press(url, method, body, done) {
   const { code } = await change(url, method, body);
   await load(code ? failed(code) : alert(done, "is-good"));
 }
-async function connect() {
+async function connect(messages = false) {
   hold();
   const secret = B64(crypto.getRandomValues(new Uint8Array(32))), mark = B64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret))));
-  const { said, code } = await change("me", "POST", { mark });
+  const { said, code } = await change(messages ? "messages" : "me", "POST", { mark });
   if (code) return load(failed(code));
   sessionStorage.setItem(KEPT, secret);
   location.assign(said.go);
@@ -60,13 +60,16 @@ async function comingBack() {
 }
 
 function mine(me) {
-  const cut = () => button(t.disconnect, () => press("me", "DELETE", null, t.gone(me.program)), "is-quiet"), join = () => button(t.connect(me.program), connect, "is-primary");
+  const cut = () => button(t.disconnect, () => press("me", "DELETE", null, t.gone(me.program)), "is-quiet"), join = () => button(t.connect(me.program), () => connect(), "is-primary");
   if (me.state === "not_ready") return el("section", {}, el("p", { class: "account-state" }, el("b", {}, t.none)), el("p", {}, me.administers ? t.register : t.wait(me.program)));
   if (me.state !== "connected") return el("section", {}, me.state === "reconnect" ? alert(t.lost(me.program)) : el("p", { class: "account-state" }, el("b", {}, t.none)), el("p", {}, t.why(me.program)), el("div", { class: "account-do" }, join(), me.state === "reconnect" && cut()));
   return el("section", {}, el("p", { class: "account-state" }, el("b", {}, t.connected(me.program)), me.account && el("bdi", {}, me.account)), el("p", { class: "ok-meta" }, t.until(me.until)),
-    el("p", {}, t.allow), el("div", { class: "account-do" }, el("a", { class: "ok-btn is-primary", href: AGENT }, t.agent), cut()));
+    el("p", {}, t.allow), el("div", { class: "account-do" }, el("a", { class: "ok-btn is-primary", href: AGENT }, t.agent), cut()),
+    me.messages === true && el("p", {}, t.enabled),
+    me.messages === false && el("p", {}, t.profiles),
+    me.messages === false && el("div", { class: "account-do" }, button(t.messages, () => connect(true))));
 }
-const side = (me) => el("aside", { class: "account-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, t.reads.lines(me.program).map((line) => el("li", {}, line))));
+const side = (me) => el("aside", { class: "account-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, t.reads.lines(me.program, me.read_only).map((line) => el("li", {}, line))));
 
 function company(registration, program) {
   const c = t.company, field = (id, label, more = {}) => { const box = el("input", { class: "ok-input", id, type: "text", autocomplete: "off", autocapitalize: "none", spellcheck: "false", required: true, maxlength: 512, ...more }); return { box, node: el("div", { class: "ok-field" }, el("label", { for: id }, label), box) }; };

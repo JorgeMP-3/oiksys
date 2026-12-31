@@ -74,7 +74,7 @@ def test_the_whole_way_without_naming_what_the_company_does_not_have(client, com
     hello = company.rpc(token, 'initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name': 'x', 'version': '1'})
     assert 'whoami' in hello['instructions'] and installation.COMPANY in hello['instructions']
     listed = company.rpc(token, 'tools/list')
-    assert sorted(tool['name'] for tool in listed['tools']) == ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
+    assert sorted(tool['name'] for tool in listed['tools']) == ['ask_area', 'draft_answer', 'get_client_context', 'leave_in_home', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
     answers = [hello, listed, company.rpc(token, 'resources/list'), company.rpc(token, 'resources/templates/list'), company.rpc(token, 'prompts/list')]
     who = company.rpc(token, 'tools/call', name='whoami', arguments={})
     assert (who['isError'], who['structuredContent']['display_name']) == (False, 'Marta')

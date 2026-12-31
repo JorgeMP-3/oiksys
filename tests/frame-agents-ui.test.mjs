@@ -61,6 +61,16 @@ for (const { name, launch, context } of browsers()) {
       });
     });
 
+    open("a proposed answer shows the initials of the person who asked when no picture is available", async ({ page, go, part }) => {
+      await wire.connect(db, OWNER);
+      const request = { id: "one", question: "¿Cuándo abren?", client: { id: "one", name: "Calamiga" },
+        asked_at: new Date().toISOString(), asked_by: { id: ANA, display_name: "Ana Alonso" },
+        your_turn: true, drafted_program: "Codex", drafted_by: { id: OWNER }, state: "drafted" };
+      await page.route("**/api/bff/v1/requests", route => route.fulfill({ json: { schema_version: "oiksys.requests.v1", mine: [], to_send: [], to_answer: [request] } }));
+      await go();
+      assert.equal(await part.locator(".ok-agent-now .ok-face").textContent(), "AA");
+    });
+
     open("with none, it says how to connect one, and finds it as soon as the person comes back", async ({ page, origin, go, look, part, done, button, back }) => {
       await page.goto(origin + "/next/perfil/");
       await part.getByText("¿Qué programa usas?", { exact: true }).waitFor();
@@ -76,6 +86,10 @@ for (const { name, launch, context } of browsers()) {
       await part.getByRole("link", { name: "Descargar para Claude", exact: true }).click();
       assert.equal((await download).suggestedFilename(), "claude.mcpb");
       await part.getByText(/Ábrelo con doble clic/).waitFor();
+      const manual = part.locator(".ok-connect-steps details");
+      assert.equal(await manual.evaluate(el => el.open), false);
+      await manual.getByText("¿No se abre claude.mcpb con doble clic?").click();
+      assert.match(await manual.innerText(), /Extension Developer.+Install Extension.+claude\.mcpb/);
       await button("Ver la línea").click();
       const line = part.locator(".ok-secret code");
       assert.equal(await line.innerText(), `claude mcp add --scope user --transport http gestoria-alameda ${AGENTS.address}; claude mcp logout gestoria-alameda; claude mcp login gestoria-alameda`);
@@ -175,6 +189,25 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(await shown(), 1);
     });
 
+    open("the reason for an individual grant belongs to the kind of reading", async ({ page, go, part }) => {
+      await wire.connect(db, OWNER, { created_at: now - 60 });
+      const reads = [
+        ["mail.written-by@1", "Buzón", "Ver en tu correo", "Se decide aparte, porque es tu correo."],
+        ["slack.recent@1", "Slack", "Ver mensajes de un canal", "Se decide aparte, porque compara los perfiles del canal con los contactos del cliente."],
+        ["oiksys-pages.draft@1", "Páginas", "Ver el borrador", "Este permiso se da por separado."],
+      ];
+      await page.route("**/api/bff/v1/agents", async route => {
+        const response = await route.fetch(), body = await response.json();
+        for (const agent of body.agents) agent.reads = reads.map(([id, app, purpose], i) => ({ id, app, purpose, stamp: String(i + 1).repeat(64), allowed: false }));
+        await route.fulfill({ response, json: body });
+      });
+      await go();
+      for (const [, , purpose, why] of reads) {
+        const button = part.getByRole("button", { name: "Permitir · " + purpose, exact: true });
+        assert.equal(await button.getAttribute("aria-description"), why);
+      }
+    });
+
     open("one press gives a group whole, and says what was refused; reading one's mail goes apart", async ({ page, go, look, part, done, sent }) => {
       await wire.connect(db, OWNER, { created_at: now - 60 });
       const given = new Set(), refused = new Set([PROPOSALS[1]]), group = (name) => part.getByRole("group", { name, exact: true }), whole = (name) => group(name).getByRole("button", { name: /^Permitir (?:los|el) / });
@@ -233,16 +266,16 @@ for (const { name, launch, context } of browsers()) {
       await look("three-given");
     });
 
-    open("the two that any company has are kept by the server with one press, and each one is taken away alone", async ({ go, part, done, button }) => {
+    open("the three that any company has are kept by the server with one press, and each one is taken away alone", async ({ go, part, done, button }) => {
       const mine = await wire.connect(db, OWNER, { created_at: now - 60 }), kept = async () => (await db.query("SELECT operation FROM oiksys_app_read_grants WHERE connection_id=$1", [mine.id])).map((one) => one.operation.split("@")[0]).sort();
       await go();
-      await button("Permitir los dos que faltan · Leer").click();
-      await part.getByText("Le has dado los 2 permisos.").waitFor();
-      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: /«Leer lo que me espera en Inicio[^»]*» y «Buscar en OikSys[^»]*»/ }).waitFor();
-      assert.deepEqual(await kept(), ["oiksys-home.read", "oiksys.search"]);
+      await button("Permitir los 3 que faltan · Leer").click();
+      await part.getByText("Le has dado los 3 permisos.").waitFor();
+      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: /«Leer lo que me espera en Inicio[^»]*», «Dejar en mi Inicio[^»]*» y «Buscar en OikSys[^»]*»/ }).waitFor();
+      assert.deepEqual(await kept(), ["oiksys-home.leave", "oiksys-home.read", "oiksys.search"]);
       await button(/^Quitar permiso · Buscar en OikSys/).click();
-      await part.getByText("Le has dado 1 de 2 permisos.").waitFor();
-      assert.deepEqual([await kept(), await button("Permitir el que falta · Leer").count()], [["oiksys-home.read"], 1]);
+      await part.getByText("Le has dado 2 de 3 permisos.").waitFor();
+      assert.deepEqual([await kept(), await button("Permitir el que falta · Leer").count()], [["oiksys-home.leave", "oiksys-home.read"], 1]);
     });
 
     open("it is said that it ended also when the list cannot be read after it", async ({ go, part, done, button, confirm }) => {
@@ -312,7 +345,7 @@ for (const { name, launch, context } of browsers()) {
 
     open("nothing of it for who may not connect one, for a guest, nor with the door closed", async ({ page, origin, go, part, button }) => {
       const answers = (url, change) => page.route(url, async (route) => { const answer = await route.fetch(), body = await answer.json(); change(body); await route.fulfill({ response: answer, json: body }); });
-      const row = page.locator(".ok-profile-agent"), permits = async () => { await page.goto(origin + "/next/perfil/?ver=permisos"); await part.getByText("Lo que puedes abrir").waitFor(); await page.waitForFunction(() => !document.querySelector(".ok-panel .ok-block-wait")); };
+      const row = page.locator(".ok-profile-agent"), permits = async () => { await page.goto(origin + "/next/perfil/?ver=permisos"); await part.getByText("Y dentro de OikSys").waitFor(); await page.waitForFunction(() => !document.querySelector(".ok-panel .ok-block-wait")); };
       await wire.connect(db, OWNER);
       await answers("**/api/bff/v1/agents", (body) => { body.may_connect = false; });
       await go();

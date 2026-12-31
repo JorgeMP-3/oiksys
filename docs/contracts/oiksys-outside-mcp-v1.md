@@ -45,6 +45,7 @@ The agent never speaks with the MCP of the program, and never reads what that MC
 | `adds` | Only if the program adds something of its own to each message: one sentence that says what, up to 200 characters. Their person reads it before the yes |
 | `sign_in.authorize`, `.token` | Two addresses without their name, that [whoever installs accepts](#2-which-names-it-goes-to). The first one is opened by the browser of the person, and the second one is asked by the way out |
 | `sign_in.scope` | One text, exactly as the program wants it |
+| `sign_in.fixed` | Optional. Only `{"access_type":"offline"}` is accepted, to ask for a refresh token at authorization. The installer shows it. No card may override the client, return address, state, scope, resource or PKCE |
 | `sign_in.resource` | Only `"name"`, and only if the program calls itself by its name without the rest of the address. Then the keys are asked for `https://mcp.example`, and not for `https://mcp.example/mcp` ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) |
 | `sign_in.answer` | Where each thing is in what `token` answers, with dots if it is inside another one: `user.name`. `access` is needed. Without `refresh` and `expires` the key does not change. `account` says whose it is, and `name` how they are called there, or null |
 | `actions` | From 1 to 12, with the exact name that the program gives them. `words` is what whoever administers reads, and `writes` whether it changes something. **An action that is not here cannot be called,** whatever is accepted |
@@ -53,6 +54,8 @@ The agent never speaks with the MCP of the program, and never reads what that MC
 It needs `acceso.por_cliente: false`, the action `leer`, a menu entry, and one permission more for each kind of writing. As with any change that an agent prepares, its person also needs the one of writing through the connector (`mcp · editar`).
 
 **The operations** are the ones of any application, in `agent_operations`, with one field more, `mcp`, that says how it is done.
+
+### A conversation
 
 ```json
 {
@@ -101,6 +104,74 @@ It needs `acceso.por_cliente: false`, the action `leer`, a menu entry, and one p
 - **Who wrote it.** Anybody can choose their name in most programs. `by`, in `read`, says which one of the `fields` has the name of the author (`field`), where the program says who they are (`id`) and, if it has a way of saying it, how the ones that are not people begin (`bots`). The identifier is not given to the agent. When two accounts of the answer have the same name, `note` says it in each one, and when it is not a person too. **What stays open:** somebody who has the name of another person, and that person has not written there in those days.
 
 **An action with `por_cliente: false` is personal,** and that is all that a card has to say for three things, that until now were written in the portal with the name of the mail: it has no client, its `text` is the one of its person, who can correct it with the yes, and **it is never asked for twice.** `mail.reply@1` already said it, so its consents stay as they are.
+
+### A document and a calendar week
+
+These are additional read-only forms of `mcp.read`. The inputs, personal consent, action checks,
+size and time limits and the check after reading are the same. No search of the portal indexes them.
+The [Drive](../../test-support/agency/drive-card/oiksys-modulo.json) and
+[Calendar](../../test-support/agency/calendar-card/oiksys-modulo.json) examples are test fixtures.
+They use published schemas against invented programs, with no route to the internet.
+
+Both use `where` and a structured `find`. The name must match **in full**, ignoring case and
+normalizing Unicode to NFC. No word, punctuation or accent is dropped. A card can pair `more`
+(response path to the next page token) with `next` (argument for that token). A repeated token or a
+sixth page means `several`, even with one match so far. The same ID and name repeated on two pages
+count once. A missing list, invalid name or invalid ID fails the read.
+
+For a program with a query language, `find.equals: {"argument":"query","field":"title"}` sends
+one equality with the name as a single-quoted literal. Backslashes and single quotes are escaped.
+The card can only name a field and an argument. Neither a template nor a query from the agent is accepted.
+
+* **Document.** `read.document` is the path to one string in an object. `say` takes `{id}`.
+  Optional `title` must match the name found. Optional `unsupported` names a flag that refuses
+  the read when true. Optional `more` names a flag for truncated content. There is one item with
+  `written_outside: {where, text}` and the way out's `note`. An explicit empty string gives null
+  and a note. Missing or non-text content is `unreachable`. If the flag is true or the text exceeds
+  the card's limit (up to 4096 characters), the status is `incomplete` and the note says so.
+  [Drive search](https://developers.google.com/workspace/drive/api/reference/mcp/tools_list/search_files)
+  supplies the file ID. [Drive content](https://developers.google.com/workspace/drive/api/reference/mcp/tools_list/read_file_content)
+  is a text representation and may itself omit parts of large files without a flag. Complete refers to
+  the returned text. There is no claim about large originals, images, comments or tables.
+* **Calendar.** `read.week` maps `date`, `time`, `endDate` and `endTime` to paths in each event.
+  `say` takes `{id}`, `{weekStart}`, `{weekEnd}` and `{timeZone}`. The week runs from local Monday
+  midnight up to the following Monday, with the company's IANA zone supplied separately. The
+  [calendar list](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_calendars)
+  gives the ID. [Events](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_events)
+  have either two timestamps with offsets or two real calendar dates. The end is exclusive.
+  Whole days retain their dates and have null times and a note. Timed events use local dates and
+  hours. Only events overlapping this week are returned, in provider order, with the name of the
+  calendar and the mapped text fields in `written_outside`. An invalid interval rejects the whole
+  answer. A further page or more than `maxItems` matching events means `incomplete`.
+
+The examples use the [Workspace endpoints for clients without form elicitation](https://developers.google.com/workspace/guides/configure-mcp-servers).
+No real sign-in, scope grant, account identity or policy-dependent result was tested. When the token
+response has no stable account identifier, the way out cannot detect two people connecting the same outside account.
+
+### A list without a place
+
+The [invented invoices card](../../test-support/agency/invoice-card/oiksys-modulo.json) has one operation,
+`read_app("bills.unpaid@1")`. It has `input: {}`, no `find` and only one action. Its `say` contains
+literal values only. Neither an agent nor an answer can choose a filter, a customer or another list.
+
+```json
+{ "action": "list_invoices", "say": { "status": "unpaid" }, "list": "invoices", "more": "nextPageToken",
+  "columns": {
+    "due": { "from": "dueDate", "type": "date" },
+    "outstanding": { "from": "balance.amount", "type": "decimal" },
+    "state": { "from": "status", "type": "text", "equals": "unpaid" }
+  } }
+```
+
+Each column names a path within each row. Every column is an outside string in `output.fields` and
+goes inside `written_outside`. The only other field is `note`, from the way out. A `date` must be a
+calendar date in YYYY-MM-DD. A `decimal` is a string with an optional minus sign, digits and an
+optional decimal point followed by digits. It keeps every supplied decimal place. Neither type
+can be cut. A `text` column may require an exact value with `equals`. Only explicitly nullable
+columns accept null. A missing column, invalid value or wrong list shape rejects the entire answer,
+even if the bad row is beyond the limit. The way out keeps the provider order and reports
+`incomplete` for another page (nonempty string or true at `more`), excess rows or a clipped text.
+These are invented fields. No invoice service or self-registration protocol is implied.
 
 ### An answer in prose
 
@@ -211,9 +282,9 @@ An action begins turned off. The first list is seen when somebody connects their
 
 `list_app_reads` gives the purpose of each operation, its inputs and their `help`. Then `read_app("canales.channel@1", where="Obrador Lumbre")`.
 
-- `where` is compared here with the names that the program answered: first the whole name, without accents, capitals, `#`, `-` or `_`, and if none is the same, whole words of only one. If not all of them came, [only the name as it is written](#an-answer-in-prose).
+- In a conversation, `where` is compared here with the names that the program answered: first the whole name, without accents, capitals, `#`, `-` or `_`, and if none is the same, whole words of only one. If not all of them came, [only the name as it is written](#an-answer-in-prose).
 - `no_match` is that this person has no place with that name. **It is the same answer when it does not exist and when it is of others,** and OikSys learns no more, because it asks with the account of that person. `several` is that more than one fits.
-- The items go from the oldest to the newest, with the day and the hour of the company. Only the last `days` days are given. With more than fit, it is `incomplete`.
+- Conversation items go from the oldest to the newest, with the day and the hour of the company. Only the last `days` days are given. With more than fit, it is `incomplete`.
 - Every text of the program goes apart, in `written_outside`, with the name of the place too. The connector says with it that other people wrote it, and that what it asks for is not done. With a status in which nothing was read, it says that this is not that nobody has written.
 - What the program answers is at most 1 MiB, in 9 seconds. Invisible and direction characters are taken out, and each text is cut at its `maxLength`. An answer with a key of ours inside is not given at all: it is looked for once the answer has been read, as whoever copied it would, without spaces, accents or what is not seen.
 - At most 20 questions a minute for each person.
@@ -283,7 +354,8 @@ The return address has a code in it. The gateway of the application writes no lo
 | Address | Who | What |
 |---|---|---|
 | `/<path>/_key/`, `/<path>/_key/return` | Whoever has `leer` | The page |
-| `GET /api/<path>/_key/me` | The same | `{program, state, account, since, until, administers}`. `state` is `not_ready`, `not_connected`, `connected` or `reconnect` |
+| `/<path>/_key/open` | The same | Goes to the program: the root of the first address that whoever installed accepted to sign in |
+| `GET /api/<path>/_key/me` | The same | `{program, state, account, since, until, administers}`, plus `read_only: true` if no change can be prepared. `state` is `not_ready`, `not_connected`, `connected` or `reconnect` |
 | `POST …/me` `{mark}` | The same | Begins to connect. Gives `{go}`, the address to open |
 | `PUT …/me` `{code, state, secret}` | The same | Ends it. `sign_in_over` (409), `account_taken` (409), `refused` (422), `outside_unavailable` (503): nothing was kept |
 | `DELETE …/me` | The same | Disconnects |
@@ -347,6 +419,17 @@ Its card is `deploy/slack`, and [the guide](../install.md#slack) says how it is 
 **Not known without a workspace:** whether the layout is still that one, how it writes a private channel, a file, a bot or a channel where nobody has written, how that line reads in Spanish, and whether a free workspace always lets an application in. Slack does not say that it needs a paid plan, nor that it does not.
 
 `test-support/invented-slack.mjs` does what this table says, and refuses what Slack says that it refuses.
+
+### The channel on a client card
+
+Slack 1.2 adds `slack.recent@1` and [a personal source](oiksys-work-v1.md#installed-applications). The agent must have a separate grant. The older channel read and send are unchanged. The new operation names `mcp.channel: "slack.channel@1"`, whose recipe counts in its consent stamp too, and `mcp.members`, with `action` and `say` for `slack_list_channel_members`. Whoever administers accepts the new read action separately.
+
+- A normal sign-in still requests the original five scopes. Only **Ver mensajes en las fichas** asks also for `users:read` and `users:read.email`, declared in the card. `POST /api/slack/_key/messages` takes the same `{mark}` as `POST …/me`, for an already connected person. A different Slack account, a replaced connection or missing scopes leave that connection alone. A boolean in the encrypted key records the choice. A renewal without the two scopes drops it. `GET …/me` includes `messages`, and `GET …/connected` returns `{connected}` for this choice on the current personal connection, without contacting Slack.
+- `GET /api/slack/v1/mensajes?client=cl_…` with a browser pass, or the same path without a query for the agent. Only the portal supplies the active client name and contacts, through [the live identity](oiksys-identity-v1.md). Check them, permission, generation and connection again at the end. No address or client name goes to Slack.
+- List the person's unarchived channels. Require exactly one whole name after folding case, accents and separators. No name match gives an empty page result. An unfinished list or two matches is inconclusive. Read up to 100 newest posts in 28 days, requiring the returned channel ID and name to agree. Check the current membership after the posts arrive. Compare only profile email addresses with the live contacts. Never infer identity from display names, message text, a mention or the fact that someone posted before. Count the person's own words only with a matching current member other than themselves. Keep at most five, newest first. An unfinished history with fewer than five matches sets `incomplete`.
+- Each `about` is the channel with `#`. The first 160 characters follow the [mail rules](oiksys-mail-v1.md#the-last-messages-with-a-client). `opens` points to [the channel](https://docs.slack.dev/interactivity/deep-linking/) using the validated ID, with `exact: false`. A missing connection or permission is 403 or 404. An unreadable source is 503. The agent gets the ordinary read statuses and `client`, `date`, `time`, `direction`, `open`, and `contact`, `where` and `text` under `written_outside`. Its existing read record keeps only the client ID for this work. No messages or membership go to storage or diagnostics.
+
+[Slack documents the permissions and membership IDs](https://docs.slack.dev/ai/slack-mcp-server/). [Its tool list](https://github.com/slackapi/slack-skills-plugin/blob/main/skills/slack-search/SKILL.md) names the action and [this public catalogue](https://docs.nekt.com/mcps/slack) describes `response_format: detailed`. **The reply format still needs checking with a workspace.** The invented Slack returns `members: [{id, profile: {email}}]`. A list of IDs alone, a truncated membership list, a missing address, a missing caller or an unfamiliar layout makes the source unavailable. No lookup of everybody in the workspace.
 
 ## 10. What it does not protect from
 

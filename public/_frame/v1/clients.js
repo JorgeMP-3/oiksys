@@ -7,6 +7,7 @@ import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
 import { createProposed } from "./proposed-texts.js";
+import { createFirst } from "./client-first.js";
 import { createCard } from "./client-card.js";
 import { createPeople } from "./people.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
@@ -86,6 +87,7 @@ proposed.decisions.subscribe(() => { const last = proposed.decisions.last(); if 
 const asking = createAsking({ read, send, drafts, unsent, done: (...did) => { clients.tell(...did); clients.ended("requests"); }, told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
 
 let drawn = () => {};
+const first = createFirst({ read, send, session, manages, draw: () => drawn() });
 unsent.subscribe(() => drawn());
 // What is decided here waits six seconds, one thing at a time: the answers that come from a note of the client, and the ones about a
 // piece in large (`action`), which can still be taken back once it is closed.
@@ -122,7 +124,6 @@ let fresh = null;
 
 const top = band({ onBack: () => clients.open(null) });
 const backName = document.querySelector(".ok-band-back span");
-const current = document.querySelectorAll('.ok-topnav [aria-current="page"], .ok-bar [aria-current="page"]');
 const show = () => {
   const { list, chosen, registered } = clients.state(), one = clients.client();
   // A zero says that there is none: whoever registers them sees it when the registry says so.
@@ -134,8 +135,7 @@ const show = () => {
   top.open(chosen.kind !== "list");
   const office = isCompany(one?.name);
   if (backName) backName.textContent = office ? T.close : T.titles.clients;
-  for (const link of current) office ? link.removeAttribute("aria-current") : link.setAttribute("aria-current", "page");
-  document.title = office ? `${one.name} · OikSys` : one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
+  document.title = one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
 };
 clients.subscribe(show);
 // With the list read, a page that has been loaded again goes back to what was being written, without waiting for the rest.
@@ -153,11 +153,11 @@ top.offer(false);
 addEventListener("popstate", clients.moved);
 // In the bar at the top, «Clientes» goes back to the list without loading the page again.
 document.querySelector('.ok-topnav [aria-current="page"]')?.addEventListener("click", (event) => { if (plain(event) && clients.state().chosen.kind !== "list") { event.preventDefault(); clients.open(null); } });
-returned((sure) => { if (has("context")) proposed.again(clients.client()?.id); return fresh = clients.fresh(sure); });
+returned((sure) => { first.refresh(); if (has("context")) proposed.again(clients.client()?.id); return fresh = clients.fresh(sure); });
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
-drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, notes, decisions, pending, drafts, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
+drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, read, first, notes, decisions, pending, drafts, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
   recipients: async () => (await readAdministrators()).filter((name) => name !== data.person?.name),
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),

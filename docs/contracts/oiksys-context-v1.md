@@ -147,7 +147,8 @@ thing confirmed. `GET /api/bff/v1/context-changes` gives what the line needs:
 - `at` is when the change took the place of the other. For an approved request that is its approval, and not `written_at`.
 - Those of the last 30 days, and 50 at most.
 - **Nothing is kept for this.** Which ones a person has seen is in their browser, each one with its version: a later change of that
-  text is new again. In another browser they have not been seen.
+  text is new again. In another browser they have not been seen. In «Avisos» the newest unread notice leads
+  automatically. Showing or opening a change leaves it unread until the person presses «Visto» on that version.
 - The agent of a person is not told: the route is only of the portal.
 
 It answers 400 to parameters, 401, 403 to a guest, 405 and 503, as the others.

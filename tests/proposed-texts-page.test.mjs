@@ -49,7 +49,7 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     assert.match(await here(page).innerText(), /^Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+Propuesta\. Solo la ves tú$/);
     assert.deepEqual([await marks(page), await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)], [["open", "", "", ""], true], "nothing goes out at the side");
     // What nobody has written, of the things that are worth knowing of anybody. The others wait already.
-    assert.deepEqual(await lacks(page).locator("li b").allInnerTexts(), ["Cómo paga"]);
+    assert.deepEqual(await lacks(page).locator("li b").allInnerTexts(), ["Cómo paga", "Su carpeta"]);
     assert.deepEqual([(await api(`/api/bff/v1/clients/${HOTEL}/context`)).body.texts, writes], [[], []], "nothing is known yet");
     // It is the way to write it, at the foot of what is known. Half written, it waits for the end.
     await button(lacks(page), "Escribirlo: Cómo paga").click();

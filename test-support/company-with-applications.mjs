@@ -46,7 +46,7 @@ export async function companyWithApplications(t, options = {}) {
   const start = await justInstalled(t, { ...options, own: { name: "Agencia Tejado", ...options.own }, applications: APPS, outside: { [TASKS]: ADDRESS, adverts: "https://graph.example.test" } });
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs");
   const { TIME_ZONE } = await import("../src/installation.mjs");
-  return async ({ day = () => new Intl.DateTimeFormat("sv-SE", { timeZone: TIME_ZONE }).format(new Date()), now = Date.now, wire, hold, ...more } = {}) => {
+  return async ({ day = () => new Intl.DateTimeFormat("sv-SE", { timeZone: TIME_ZONE }).format(new Date()), now = Date.now, wire, hold, pageDrafts, ...more } = {}) => {
     const people = [{ id: ownerThere, name: "Marta", email: "marta@example.test", key: "plane_api_marta" }, { id: memberThere, name: "Luis", email: "luis@example.test", key: "plane_api_luis" }];
     people.push({ id: hugoThere, name: "Hugo", email: "hugo@example.test", key: randomBytes(36).toString("hex") });
     const projects = someTasks();
@@ -106,7 +106,7 @@ export async function companyWithApplications(t, options = {}) {
       if (url !== "http://gateway-plane-tasks:8080/api/tareas/_key/membership") throw Error("Unexpected address");
       return fetch(at(KEY) + new URL(url).pathname, options);
     };
-    const company = await start({ fetchImpl, now, ...more, team, serve, config: { ...(wire ? { agents: AGENTS, mcpPerson: true, ...(hold === undefined ? {} : { proposalHold: hold }) } : {}), identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
+    const company = await start({ fetchImpl, now, ...more, team, serve, config: { pageDrafts, ...(wire ? { agents: AGENTS, mcpPerson: true, ...(hold === undefined ? {} : { proposalHold: hold }) } : {}), identity: { signer, isInternalRequest: async () => true }, permissions: { services } } });
     // `received`: what has come for the applications, also what was refused, which no browser tells of a page that has gone.
     return { ...company, received, plane, pieces: own, visits, gallery, calendar, close: async () => {
       await company.close();
@@ -169,6 +169,27 @@ export async function firstWeek(company, { day = company.visits.today() } = {}) 
     if (saved.status !== 200) throw Error("Setting up programs " + saved.status);
   }
   return giveDay(company, { day });
+}
+
+/**
+ * Somebody who comes in today for the first time, after the first week of the company: Marta invited them a while ago and gave them the four clients,
+ * and what the company knows of itself.
+ * They open it with `/__entrar?quien=pendiente`. `at`: when the mail left.
+ */
+export async function newcomer({ db, address }, { name = "Nuria Vega", at = Date.now() - 2 * 3_600_000 } = {}) {
+  const { OWNER, BEA: ID } = await import("./tools.mjs"), { COMPANY } = await import("../public/_frame/v1/es-known-topics.js"), id = uuid(9, 1), subject = "pendiente";
+  await db.run("UPDATE identities SET name=$2 WHERE user_id=$1", [ID, name]);
+  await db.run("INSERT INTO local_membership VALUES ($1,'team')", [ID]);
+  await db.run("INSERT INTO role_assignments VALUES ($1,'member',$2,0)", [ID, OWNER]);
+  await db.run(`INSERT INTO invitations (id,user_id,name,email,role,actor,state,operation_id,next_attempt,created,updated,subject,plane_requested)
+    VALUES ($1,$2,$3,'nuria@example.test','member',$4,'sent',$5,0,$6,$6,$7,false)`, [id, ID, name, OWNER, uuid(9, 2), at, subject]);
+  await db.run("INSERT INTO invitation_audit (at,actor,invitation_id,action) VALUES ($1,$2,$3,'sent')", [at, OWNER, id]);
+  const cookie = (await fetch(`${address}/__entrar?quien=dueno`, { redirect: "manual" })).headers.getSetCookie().map((line) => line.split(";")[0]).join("; "), { csrf_token: token } = await (await fetch(address + "/auth/session", { headers: { cookie } })).json();
+  const ask = async (url, method, body) => { const answer = await fetch(address + url, { method, headers: { cookie, "content-type": "application/json", "x-csrf-token": token }, ...(body ? { body: JSON.stringify(body) } : {}) }); if (!answer.ok) throw new Error(`${url}: ${answer.status}`); return answer.json(); };
+  const { id: office } = await ask("/api/admin/client-registry", "POST", { name: COMPANY });
+  const clients = (await db.query("SELECT id FROM oiksys_clients WHERE name = ANY($1)", [Object.values(sample.clients)])).map((one) => one.id), { version } = await ask("/api/admin/permisos", "GET");
+  await ask("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: ID, app: "clientes", action: "leer", clients: [...clients, office] }] });
+  return { id: ID, clients, office };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

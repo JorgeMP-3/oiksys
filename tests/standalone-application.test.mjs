@@ -67,9 +67,10 @@ test("a standalone owner can grant an application without a menu its first clien
   await employee.goto("/next/perfil/?ver=permisos");
   const own = employee.locator(".ok-panel"), place = own.locator(".is-places li").filter({ hasText: "Citas" });
   await place.waitFor();
-  assert.match(await place.textContent(), /Leer/);
-  assert.doesNotMatch(await place.textContent(), /Confirmar/);
-  assert.ok((await place.locator("details").textContent()).includes(initial[0].name));
+  assert.match(await place.textContent(), /Puedes leer/);
+  assert.doesNotMatch(await place.textContent(), /confirmar/i);
+  assert.equal(await place.locator(".ok-my-scope").count(), 0, "the only client is already beside the permission");
+  await own.locator(".ok-my-clients").getByRole("link", { name: initial[0].name, exact: true }).waitFor();
   assert.doesNotMatch(await own.textContent(), /Plane|Anuncios|CRM|Tableros|MCP/);
 
   // There are no keys nor Plane to speak of.

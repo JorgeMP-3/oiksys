@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 export const CLIENT = { client_id: "oiksys-of-the-test", client_secret: "a-secret-of-the-test-0123456789" };
 const token = () => randomBytes(24).toString("base64url"), OBJECT = (...names) => ({ type: "object", properties: Object.fromEntries(names.map((name) => [name, { type: "string" }])), required: names, additionalProperties: false });
 
-export async function inventedChat({ now = Date.now } = {}) {
+export async function inventedChat({ now = Date.now, client = CLIENT, tokenPath = "/api/oauth.v2.user.access", mcpPath = "/mcp" } = {}) {
   const channels = [{ id: "C01", name: "Obrador Lumbre", who: ["marta", "nora"] }, { id: "C02", name: "Café de la Plazuela", who: ["marta"] }, { id: "C03", name: "Librería Papel de Río", who: ["marta"] }, { id: "C04", name: "Librería Papel de Agua", who: ["marta"] }];
   const messages = [], codes = new Map(), grants = new Map(), calls = [], asked = [];
   const tools = [
@@ -30,7 +30,7 @@ export async function inventedChat({ now = Date.now } = {}) {
   };
   const refused = [400, { error: "invalid_grant" }];
   function sign(form) {
-    if (form.get("client_id") !== CLIENT.client_id || form.get("client_secret") !== CLIENT.client_secret) return [401, { error: "invalid_client" }];
+    if (form.get("client_id") !== client.client_id || form.get("client_secret") !== client.client_secret) return [401, { error: "invalid_client" }];
     let person;
     if (form.get("grant_type") === "authorization_code") {
       const one = codes.get(form.get("code"));
@@ -49,6 +49,7 @@ export async function inventedChat({ now = Date.now } = {}) {
   }
   function use(person, name, given) {
     calls.push([person, name, given]);
+    if (chat.use) return chat.use(person, name, given);
     const mine = channels.filter(({ who }) => who.includes(person)), channel = mine.find(({ id }) => id === given.channel_id);
     if (name === "slack_search_channels") return { channels: mine.map(({ id, name }) => ({ id, name })) };
     if (!channel) return { error: "channel_not_found" };
@@ -60,14 +61,14 @@ export async function inventedChat({ now = Date.now } = {}) {
     for await (const chunk of req) chunks.push(chunk);
     const body = Buffer.concat(chunks).toString(), json = (status, value, headers = {}) => res.writeHead(status, { "content-type": "application/json", ...headers }).end(value === undefined ? "" : JSON.stringify(value));
     asked.push(req.url);
-    if (req.url === "/api/oauth.v2.user.access") {
+    if (req.url === tokenPath) {
       if (chat.faults.sign) return json(chat.faults.sign, {});
       const [status, given] = sign(new URLSearchParams(body));
       await chat.signed?.(given);
       return json(status, given);
     }
     const one = grants.get(req.headers.authorization?.slice(7));
-    if (req.url !== "/mcp" || !one) return json(req.url === "/mcp" ? 401 : 404, undefined, { "www-authenticate": 'Bearer resource_metadata="https://other.example/"' });
+    if (req.url !== mcpPath || !one) return json(req.url === mcpPath ? 401 : 404, undefined, { "www-authenticate": 'Bearer resource_metadata="https://other.example/"' });
     const { id, method, params } = JSON.parse(body), answer = (result) => {
       const text = JSON.stringify({ jsonrpc: "2.0", id, result });
       if (!chat.events) return json(200, JSON.parse(text));

@@ -135,11 +135,11 @@ sudo deploy/server/forward --remove 8473        # inside the container
 - With more than a few clients or people, [load them from a list](#fill-the-company-from-a-list).
 - In Inicio, press **Añade tu primer cliente**. The first owner of a new company sees that client in **Clientes** and **Inicio**. Open it and under **Lo que sabemos** press **Escribir**, save the text and confirm it.
 - The installer records [four personal permissions](contracts/oiksys-permisos-v1.md#the-first-owner-of-a-new-company) for all current and future clients. Find them under the owner's name in **Administración** and their history in **Registro**. An owner can change or withdraw them. An update, a restore or a restart preserves the company's choices. A later owner receives no automatic access. When changing owners, review the former owner's personal permissions too, because those remain. With them, somebody who stays as an administrator can still give an agent of the company every client.
-- The rest of the team starts without access to any client. To share the list, open **Administración**, choose a person, or a role in **Puestos**, press **Dar un permiso** and give **Clientes**, for all the clients or some of them. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, press **Cambiar** beside **Clientes**, choose **Solo estos clientes** and untick it. From then on, a client that is registered later has to be ticked for them.
-- Open **Administración** at `/equipo/` and press **Invitar**. Enter a name, address and the least privileged role needed: the page calls it **puesto**. The person receives their own invitation, which stops working when they finish. The same second factor is required for every role. Confirm delivery in the list, under **Aún no han entrado**. In the page of that person you can resend or cancel an unfinished invitation.
+- The rest of the team starts without access to any client. To share the list, open **Administración**, choose a person and press each client they are to see, or **Cambiar la lista** for all of them. For a whole role, open it in **Puestos**, press **Dar un permiso** and give **Clientes**. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, press it in their page: it says from where it disappears before you confirm. From then on, a client that is registered later has to be ticked for them.
+- Open **Administración** at `/equipo/` and write the address at the foot of the list and press **Invitar** (on a phone, also **+** at the top). Enter a name and the least privileged role needed: the page calls it **puesto**. The person receives their own invitation, which stops working when they finish. The same second factor is required for every role. Confirm delivery in the list, under **Aún no han entrado**. In the page of that person you can resend or cancel an unfinished invitation.
 - Only an owner can appoint, invite or remove an administrator, change their permissions or choose which roles administer. Existing administrators and grants stay in place after an update.
-- Choose **De fuera del equipo** directly for a guest. In the page of a person, **Cambiar si es del equipo o de fuera**, under **Más acciones**, changes an existing account on its next request.
-- Use **Quitar el acceso**, under **Más acciones**, and confirm. The portal closes the person's sessions and asks Authentik to sign them out and invalidate any unfinished enrolment. If Authentik is unavailable, the portal keeps the person disabled and retries. Reactivation waits for confirmation. It requires a fresh sign-in or, for an unfinished enrolment, a new invitation link. The account and audit history remain.
+- Choose **De fuera del equipo** directly for a guest. In the page of a person, **Cambiar si es del equipo o de fuera**, under the three dots, changes an existing account on its next request.
+- In the page of a person, press **Se va de la empresa**. It says what closes at once and what stays open until somebody closes it there. **Quitarle el acceso** does it. The portal closes the person's sessions and asks Authentik to sign them out and invalidate any unfinished enrolment. If Authentik is unavailable, the portal keeps the person disabled and retries. Reactivation waits for confirmation. It requires a fresh sign-in or, for an unfinished enrolment, a new invitation link. The account and audit history remain.
 - Nobody can disable or unlink the owner or their own account through administration. The server checks this on every order.
 - In **Mi perfil**, **Código fuente de esta versión** downloads the committed source. Guests have the same link on their page. The archive excludes the installation directory and Git history.
 - Use **Salir** on shared computers. A successful sign-out ends both the portal and Authentik sessions in that browser. If the portal reports a failure, retry before leaving.
@@ -649,6 +649,9 @@ An installation that already has Tareas gets the one of a new release in this or
 
 The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me han escrito hoy?», «¿Qué me ha escrito Luis?», «Dile que sí» and «Escribe a Inés que las fotos son el viernes».
 IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Buzón needs [the door for agents](#the-door-for-agents) open.
+
+From 1.8 each person can see the [last five exchanges](contracts/oiksys-mail-v1.md#the-last-messages-with-a-client) with contacts on a client card.
+IMAP needs the special-use flag `\Sent` to find sent mail. Shared mailboxes are excluded. Grant `mail.recent@1` separately in **Mi perfil → Tu agente** to let that agent see both directions. Existing inbox grants keep their scope.
 **It has been tested with invented mail servers and never with a real account.** Without a password, see [Google](#the-mail-of-google-without-a-password) and [Microsoft 365](#the-mail-of-microsoft-365).
 
 It reads through IMAP and sends through SMTP on port 465, both with TLS from the first byte, with the address and one password of each person. This is separate from the invitation relay.
@@ -767,15 +770,17 @@ Then, in this order:
    ```json
    { "display_information": { "name": "OikSys" },
      "oauth_config": { "redirect_urls": ["https://PORTAL/slack/_key/return"],
-       "scopes": { "user": ["channels:read", "groups:read", "channels:history", "groups:history", "chat:write"] } },
+       "scopes": { "user": ["channels:read", "groups:read", "channels:history", "groups:history", "chat:write", "users:read", "users:read.email"] } },
      "settings": { "is_mcp_enabled": true, "token_rotation_enabled": true } }
    ```
 
    The name is what everybody reads under each message that leaves by OikSys. In **Agents**, look that **Slack Model Context Protocol (MCP) Server** is on. In **Basic Information** are the **Client ID** and the **Client Secret**. If the workspace approves its applications one by one, somebody has to approve this one too.
 3. They open **Slack** in **Aplicaciones**, in the portal, paste the two and press **Guardar**.
 4. **Conectar con Slack**, there too. Slack shows the five permissions, and the person says yes.
-5. In **Administración → Ajustes → Programas para agentes** they turn on the three actions.
+5. In **Administración → Ajustes → Programas para agentes** they turn on listing channels, reading and sending as needed.
 6. Each person connects their own account in the same page, and allows their agent in **Mi perfil → Tu agente**.
+
+**Optional, for client cards.** Only this feature needs the last two scopes in the manifest. On an existing Slack registration add those two before enabling it. Whoever administers turns on the membership action too. Each person chooses **Ver mensajes en las fichas** on their Slack page and signs in again with that same account. Their agent needs a separate permission for `slack.recent@1`. Ordinary channel reads and sending keep working without this choice. [What a client card needs from Slack](contracts/oiksys-outside-mcp-v1.md#the-channel-on-a-client-card) includes profile addresses. Where Slack gives only member IDs, this source reports that it could not be read.
 
 | What is seen | What it is |
 |---|---|
@@ -983,6 +988,17 @@ grants. Repeat any later removals before opening the restored host to the team.
 
 ## The door for agents
 
+**Private page drafts are off by default.** With the agent door open, run `sudo deploy/server/oiksys open-drafts`.
+Check `sudo deploy/server/oiksys status` for «Borradores privados activados» and a running rebuilder.
+In Mi perfil → Tu agente each person selects their connection and enables **Borradores** individually.
+The networkless compiler runs alone. Published tools, collector and publisher stay off unless enabled separately.
+In a five-application lab a cold start took 167 s and 1.37 GiB of disk including build cache. Allow a brief portal restart (about 4 s here).
+The services used 642 MiB before, 679 MiB idle with drafts and 1,215 MiB at peak during two successive 20 s builds.
+These working sets exclude about 0.9 GiB already in swap. The compiler alone used 16 MiB idle and peaked at 503 MiB (1 GiB limit).
+Run `sudo deploy/server/oiksys close-drafts` to hide previews and agent operations and stop the drafts-only compiler.
+Repeating either command preserves the setting. Closing and a normal update keep grants and saved drafts, including the previous preview.
+The [seven-day expiry and removal on departure](contracts/oiksys-private-pages-v1.md) still apply. An interrupted build can be retried.
+
 People connect their own agent, such as Claude Code or Codex, to the company. The agent enters as that person and does
 nothing that they cannot do. **The door has an address of its own and is closed until you give it one.** While it is closed
 nothing of it runs, no address answers and no page speaks of it. It needs no application and no Plane.
@@ -1049,6 +1065,9 @@ from 1.6.0 of each on, and the open tasks of the person from Tareas 1.14.0. Unti
 Ask «¿Qué tengo hoy?», «¿Qué citas tengo hoy?» or «¿Qué ha pasado con lo que me preparaste?». It answers with [what that person has in Inicio](contracts/oiksys-agent-home-v1.md), in the same order and words, and changes nothing there.
 The rows of Citas and Campañas are read from 1.8.0 of each on, and those of Tareas from 1.15.0: until you update one of them, the agent says that it cannot read it. Citas and Tareas need one of their own lines allowed too.
 **Administración → Ajustes → Programas para agentes** starts with «Inicio» on. Without it no agent reads it.
+
+**What waits outside.** On the same page choose «Permitir» beside «Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta», and beside the line that reads your mail or the channels.
+Ask «¿Cómo está todo?». What the agent finds there that waits for your answer is [in your Inicio](contracts/oiksys-left-waiting-v1.md) too, five things at most, until you press «Hecho» or seven days go by. Nobody else sees it.
 
 **Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.2 or later. Give the person **Agentes → Editar**
 and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora

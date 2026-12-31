@@ -1,4 +1,4 @@
-import { programs, personalPrograms, teamLinks, handleDepartures } from "./departures.mjs";
+import { programs, personalPrograms, teamLinks, handleDepartures, leavingQuery } from "./departures.mjs";
 import { personCache } from "./person-cache.mjs";
 import { homeTiming, homeTimingRoute } from "./home-timing.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -35,6 +35,7 @@ import { Membership } from "./membership.mjs";
 import { sectionParams } from "./sections.mjs";
 import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.mjs";
 import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
+import { mailContacts } from './mail-reply.mjs';
 import { CONFIGURED, publicRoles } from "./installation-roles.mjs";
 import { IDENTITY_MODULES, CLIENT_MODULES, INSTALLED } from './modules.mjs';
 import { connect, ready } from "./db.mjs";
@@ -52,9 +53,11 @@ import { availableCapabilities, packagedCatalogue, readCatalogue } from "./capab
 import { myPermissions } from "./my-permissions.mjs";
 import { myName, myTeam } from "./my-team.mjs";
 import { myPieces } from "./my-pieces.mjs";
+import { myArrival } from "./my-arrival.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
 import { AgentHome } from "./agent-home.mjs";
+import { LeftWaiting, handleLeft, leftRoute } from "./left-waiting.mjs";
 import { AgentSearch } from "./agent-search.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { homePortal } from "./home-portal.mjs";
@@ -64,6 +67,7 @@ import { Proposals, createListService, createMailGoneService, handleList, listRo
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { CARD_BODY, ClientCards, cardRoute, handleCard } from "./client-card.mjs";
+import { messageBlocks } from "./client-messages.mjs";
 import { PHOTO_BODY, handlePhoto, photoRoute, photosOf } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
 import { Unsent, handleUnsent, unsentRoute } from "./unsent.mjs";
@@ -85,6 +89,8 @@ import { createMcpPersonService } from "./identity/mcp-person.mjs";
 import { createDirectoryService } from "./directory.mjs";
 import { JevStore, createJevService } from "./jev.mjs";
 import { EventsStore, createEventsService } from "./events.mjs";
+import { PrivatePages, createDraftService, pruneDrafts } from "./private-pages.mjs";
+import { preview } from "./private-preview.mjs";
 import { PEOPLE, inventedAnswer, inventedBox, inventedPerson, inventedRoute, unanswered } from "./invented.mjs";
 import HANDED from "../public/_frame/v1/es-handed-in.js";
 import { HandedIn, TURN, accessOf, handedInRoute, handleHandedIn, trialAddress } from "./handed-in.mjs";
@@ -251,17 +257,22 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
   if (appReads && config.search) appReads.search = new AgentSearch(appReads, { now, waits: config.searchWaits, adapters: () => searchAdapters({ permissions, context, tools: publishedTools, toolPermission }) });
+  if (appReads) appReads.left = new LeftWaiting(appReads, { key: config.key, timeZone: TIME_ZONE, now });
   // What each read of Inicio is answered to an agent: the same as to the page, for the same person. Nothing of a session is here, and nothing that writes.
   if (appReads) appReads.home = new AgentHome(appReads, { now, timeZone: TIME_ZONE, did: agentReads,
     page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }),
-    portal: homePortal({ db, membership, permissions, context, requests, proposedTexts, problems, changes: () => changes, handedIn: () => handedIn }) });
+    portal: homePortal({ db, membership, permissions, context, requests, proposedTexts, problems, changes: () => changes, left: () => appReads.left, handedIn: () => handedIn }) });
+  if (appReads && config.pageDrafts) appReads.pages = new PrivatePages(appReads, { origin: PUBLIC_ORIGIN,
+    page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }) });
+  const draftService = createDraftService({ store: appReads?.pages, services: config.permissions?.services,
+    isProxy: config.identity?.isInternalRequest });
   // A list of changes of any program that declares them (oiksys.proposals.v1).
   const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold, requests }) : null;
   // What each person has written in Inicio and not sent (oiksys.unsent.v1). No service of an agent has it.
-  const unsent = new Unsent({ requests, changes });
+  const unsentWords = new Unsent({ requests, changes });
   const listService = createListService({ store: changes, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
-  const mailGoneService = createMailGoneService({ store: changes, services: config.permissions?.services ?? null,
+  const mailGoneService = createMailGoneService({ store: changes, left: appReads?.left, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   // Finish the upgrades to membership, client lists and read consent before answering anyone.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open())
@@ -745,6 +756,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const person = await permissions.person(userId, tx);
       return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
     }),
+    clientMessages: (person, client, app) => permissions.snapshot(async tx => {
+      if (!(await permissions.check(person, app, "leer", null, tx)).permitido
+          || !(await permissions.check(person, "clientes", "leer", client, tx)).permitido) return null;
+      const [user] = await tx.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [person]);
+      const [row] = await tx.query("SELECT name FROM oiksys_clients WHERE id=$1 AND state='active'", [client]);
+      if (!row) return null;
+      return { agents_generation: user.agents_generation, contacts: await mailContacts(tx, client), ...(app === "slack" ? { client_name: row.name } : {}) };
+    }),
     clientsPanel: config.clientsPanel ?? '0', panelClients: (...args) => permissions.identityClients(...args),
     personalTokenActive: activeToken, appReads, changes,
     capabilities: async userId => {
@@ -893,6 +912,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     res.writeHead(status, { "content-type": "text/html; charset=utf-8", "content-length": page.length, "cache-control": "private, no-store" });
     res.end(req.method === "HEAD" ? undefined : page);
   }
+  const drafts = config.pageDrafts && preview({ db, now, origin: PUBLIC_ORIGIN, catalogue: currentBoxCatalogue,
+    sessionOf: pageSession, sheet: sheetOfPaper, render: async (session, fill) => {
+      const page = await pageOf(session), built = page && await readFile(join(company.live().dist, "_frame/v1/tool.html"), "utf8").catch(() => null);
+      return built && renderFrame(fill(built), page);
+    } });
   // /m/<name>/: the page with the box (session and permission of whoever is looking), in the new frame for the team;
   // /m/<name>/<file>.html: the document of the tool (the same); the rest of its files, public like the code of the
   // shell. Everything of the tool goes with its isolated CSP (sandbox, no network). What is not published, or they may
@@ -900,6 +924,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   async function serveTool(req, res, url, name, rest) {
     const notFound = () => !rest || rest === "/" ? errorPage(req, res, 404)
       : res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
+    if (drafts && name.startsWith("~draft-")) return drafts.serve(req, res, url, name, rest, notFound);
     if (!publishedTools || !name) return notFound();
     if (handedIn && name.startsWith("~")) return serveTrial(req, res, name.slice(1), rest, notFound);
     const active = await publishedTools.active(name);
@@ -1036,6 +1061,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (req.url?.split("?")[0] === "/internal/client-registry/v1/clients") return internalRegistry(req, res);
     if (await permissionsService(req, res)) return;
     if (await appReadService(req, res)) return;
+    if (await draftService(req, res)) return;
     if (await listService(req, res)) return;
     if (await mailGoneService(req, res)) return;
     if (await contextService(req, res)) return;
@@ -1493,11 +1519,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             throw error;
           }
         }
-        if (contextRoute(path) || requestsRoute(path) || proposedTextsRoute(path) || unsentRoute(path)) {
+        if (contextRoute(path) || requestsRoute(path) || proposedTextsRoute(path) || unsentRoute(path) || leftRoute(path)) {
           if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : unsentRoute(path) ? [handleUnsent, unsent] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : [handleContext, context];
+            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : unsentRoute(path) ? [handleUnsent, unsentWords] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : leftRoute(path) ? [handleLeft, appReads?.left] : [handleContext, context];
             const result = await handle(store, { path, search: url.search, method: req.method, identity, personId: () => ownId(session), body: () => requestBody(req),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) });
             if (store === requests && result.request && req.method === "GET") await notices?.opened(identity.id, result.request);
@@ -1515,6 +1541,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             const [handle, store, most] = cardRoute(path) ? [handleCard, cards, CARD_BODY] : [handlePhoto, { db, permissions, now }, PHOTO_BODY];
             const result = await handle(store, { path, search: url.search, method: req.method, identity, planeKnown: session.planeIdentity === true, body: () => requestBody(req, most),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) });
+            if (result.contacts && identityHandler) {
+              const blocks = await messageBlocks(result, identity.id, permissions, app => identityHandler.issueForConnection(req, res, session, app), fetchImpl);
+              if (blocks.length) result.blocks = blocks;
+            }
             if (!result.image) return json(res, 200, result);
             return res.writeHead(200, { "content-type": "image/png", "content-security-policy": "default-src 'none'; sandbox", "cross-origin-resource-policy": "same-origin" }).end(result.image);
           } catch (error) {
@@ -1590,6 +1620,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           let result;
           try { result = await myClients(permissions, identity, session.planeIdentity === true); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
+        // Who invited this person and who gave them their clients, only to themselves (docs/contracts/oiksys-bff-my-arrival-v1.md).
+        if (path === "/api/bff/v1/my-arrival") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          let result;
+          try { result = await myArrival({ permissions, membership, roles, now }, identity, session.planeIdentity === true); } catch { throw new OAuthError(503, "unavailable"); }
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }
@@ -1695,8 +1735,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (path === "/api/admin/departures") {
           if (identity.is_guest !== false || !identity.can_manage_roles) throw new OAuthError(403, "forbidden");
           if (!["GET", "POST"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
-          if (url.search) throw new OAuthError(400, "invalid_request");
-          const result = await handleDepartures({ db, permissions, actor: identity.id, now, fetchImpl,
+          const asked = req.method === "GET" ? leavingQuery(url.search) : url.search ? null : {};
+          if (!asked) throw new OAuthError(400, "invalid_request");
+          const result = await handleDepartures({ db, permissions, actor: identity.id, now, fetchImpl, ...asked,
             input: req.method === "GET" ? undefined : await requestBody(req, 4096),
             authorized: tx => currentActor(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))),
             issue: target => identityHandler.issueForMembership(req, res, session, target) });
@@ -2066,6 +2107,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, await handedIn.turn(identity));
         }
+        if (drafts && path.startsWith("/api/bff/v1/private-pages/")) {
+          const inspection = path.endsWith("/inspection");
+          if (req.method !== (inspection ? "POST" : "GET")) throw new OAuthError(405, "method_not_allowed");
+          if (inspection && url.search) throw new OAuthError(400, "invalid_request");
+          const answer = inspection ? await drafts.inspect(session, path, await requestBody(req, 512)) : await drafts.answer(session, path, url.search);
+          if (!answer) throw new OAuthError(404, "not_found");
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, answer.status, answer.body);
+        }
         // What a version reads while it is tried as an invented person: only invented answers, and only for whoever administers.
         const invented = inventedRoute(path);
         if (invented) {
@@ -2216,7 +2266,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       }
       if (!["GET", "HEAD"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
       const enM = path.match(/^\/m\/([^/]*)(\/.*)?$/);
-      if (publishedTools && (enM || path === "/m")) return await serveTool(req, res, url, enM?.[1] ?? "", enM?.[2] ?? "");
+      if ((publishedTools || drafts) && (enM || path === "/m")) return await serveTool(req, res, url, enM?.[1] ?? "", enM?.[2] ?? "");
       // It is decided on the path already normalized: «/x/..%2Froles.json» is «/roles.json».
       const clean = posix.normalize(path), local = await store.get(cookies(req).get(COOKIE)), live = Boolean(local && local.expires > now());
       const portalPage = !extname(clean) || extname(clean) === ".html", home = clean === "/" || clean === "/index.html";
@@ -2307,7 +2357,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // The pruning of the notices of Eventos goes here, without looking at the flag: when it is off, what was received
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
-    notices?.drain().catch(() => {}); proposedTexts.prune().catch(() => {});
+    pruneDrafts(db, now()).catch(() => {});
+    notices?.drain().catch(() => {}); proposedTexts.prune().catch(() => {}); appReads?.left.prune().catch(() => {});
     changes?.prune().catch(() => {}); changes?.follow().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
   // What somebody had said yes to goes on when the portal opens again.

@@ -2,7 +2,7 @@
 
 Marta asks her agent «¿Qué me han escrito hoy?», or «¿Qué me ha escrito Luis?», and it answers from her own mailbox. She connected it herself, on a page of OikSys.
 
-**State** Buzón 1.7 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With [Google](#google) and with [Microsoft 365](#microsoft) it is also with their own page and without a password. Tested with invented servers only: no real provider has been tried.
+**State** Buzón 1.8 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With [Google](#google) and with [Microsoft 365](#microsoft) it is also with their own page and without a password. Tested with invented servers only: no real provider has been tried.
 
 | Piece | What it does | Where |
 |---|---|---|
@@ -45,7 +45,7 @@ An address has nothing behind and is a name, not a number. Without a port, 993 a
 - **Nobody else reads the mailbox of a person,** and neither does whoever administers. They see the shared ones, and connect them.
 - The keys are files in `/var/lib/oiksys-keys/mail`, that no copy takes, with AES-256-GCM. The encryption key comes from the credential of the application. Each file is tied to the servers of its provider, its connection, mailbox and person: moved to another place, it does not open. Root of the server can open them. Its name is the id of the connection. The round of each hour deletes the ones of no connection, and leaves any file with another kind of name: it is of a later version.
 - The rest is in `/var/lib/oiksys/way-out/mail`, without a key: the three things, a record of who connected and ended what (400 days), and which keys may still work outside.
-- **The incoming letter is never copied.** Each question looks in the mailbox. There is no copy, no synchronisation and no notice: a mail wakes nobody.
+- **The incoming letter is never copied.** Each question looks in the mailbox. Of one that its person lets their agent [leave in their Inicio](oiksys-left-waiting-v1.md), the portal keeps who, when, the subject and how it begins, 240 characters at most, until «Hecho», seven days or the end of the mailbox. There is no copy, no synchronisation and no notice: a mail wakes nobody.
 
 A connection lasts one year. It ends before if its person disconnects it, loses the permission, leaves or has all their agents ended, and the reading of a shared one, in the last two cases. That is asked on every read, and by a round each hour. If the portal does not answer whole, nothing is deleted and nothing is read.
 
@@ -53,7 +53,7 @@ By IMAP a key opens everything. OikSys itself limits what the key is used for, a
 
 ## 3. A provider
 
-How one signs in is apart from what is read. A provider is `{id, name, servers, tie, accepted, key, limit, tidy, connect, open, send}` (`providers.mjs`):
+How one signs in is apart from what is read. A provider is `{id, name, web, servers, tie, accepted, key, limit, tidy, connect, open, send}` (`providers.mjs`):
 
 - `id` is `own` for `--outside`, the one of the list, or `at-` and the reading server of a `--mail`, with `_` before its port. No server name has a `_`, so two servers never give the same one, and with two equal ones the way out does not start. `was` is how it was written before, with a hyphen: what was connected or allowed with it goes on, unless that is now the id of another.
 
@@ -225,14 +225,40 @@ Sources: [signing in](https://learn.microsoft.com/en-us/entra/identity-platform/
 ## 4. Reading by IMAP
 
 - TLS 1.2 or more from the first byte, with the certificate checked. No STARTTLS.
-- **What was not read is still not read:** the inbox is opened with EXAMINE and each part is asked with BODY.PEEK. There is no command in the program that writes.
-- Only the inbox. The last 90 days, by the day it came. At most 2,000 envelopes are looked at and 10 letters given: with more, the answer is `incomplete`. 128 KiB of each text arrive, and 4,000 characters are given. Everything is cut in the count of the manifest, UTF-16, where an emoji is two: one letter that goes over it would stop the whole read.
+- **What was not read is still not read:** each folder is opened with EXAMINE and each part is asked with BODY.PEEK. There is no command in the program that writes.
+- For `mail.written-by@1`, only the inbox. The last 90 days, by the day it came. At most 2,000 envelopes are looked at and 10 letters given: with more, the answer is `incomplete`. 128 KiB of each text arrive, and 4,000 characters are given. Everything is cut in the count of the manifest, UTF-16, where an emoji is two: one letter that goes over it would stop the whole read.
 - `who` is compared here, in whole words of the name and without accents, or with the whole address if it has an `@`. «Luis» is not «Luisa».
 - HTML becomes text without what the page hides. Invisible and direction characters are taken out.
 - **Who sends it can be false.** `sender_check` is `passed` only with a valid DKIM signature of the domain of the sender, or of one above it, as the receiving server wrote it: the first `Authentication-Results` with the name with which its provider [signs](#the-list). Any other is `unknown`, or `failed`. A server that does not delete the forged ones, as RFC 8601 (section 5) asks, can be deceived here.
 - **A letter with the key of that mailbox inside,** such as the one that welcomes its owner, **with the one that sends from it, or with the secret of a registration of the company,** is not given. It says so, and it cannot be answered. The key is looked for in what came and in what would be given (text, subject, name, address and names of what is attached, and the name, the address and the subject one after another), before it is cut and without accents, spaces, capitals or characters that are not seen. In a page, it is looked for in the text that is read. A key in a picture, inside what is attached or split between two letters is not found.
 
 **The agent** has `mail.written-by@1`, a [read](oiksys-app-reads-v1.md) with two inputs, `who` and `since`, and one of them at least. The portal gives them to the way out in `/me` during the live call: neither the application nor the agent can say another. The way out reads one time for each pass, at most 20 times a minute for each person, with eight mailboxes open at a time and five of them for the questions of one person, so that a provider that does not answer one of them leaves room for the others, and asks again who they are and whether the mailbox is still connected **after reading**: if anything ended meanwhile, it gives nothing. What a stranger wrote (`name`, `address`, `subject`, `text`, `attachments`) goes apart, in `written_outside`. The connector says with it that somebody from outside wrote it and that what it asks is not done.
+
+### The last messages with a client
+
+From 1.8 the [client card](oiksys-client-card-v1.md) can offer a personal source. Opening it needs the current
+person's own connection, `mail · leer` and `clientes · leer` on that active client. The portal gives the mailbox the
+contact names and addresses through [`/me`](oiksys-identity-v1.md), checks again after reading and withholds the answer
+if the permission, contacts, person or connection changed. A mailbox of the company is never one of the sources, even
+for an administrator or a reader of that mailbox. There is no mailbox selector.
+
+- Newest five across the inbox and Sent in the last four weeks, including today in the company's time zone. IMAP uses
+  the unique mailbox marked `\Sent` by the server, with EXAMINE and BODY.PEEK. A missing or ambiguous flag makes the
+  result incomplete. Google uses individual messages labelled INBOX or SENT. Microsoft uses inbox and sentitems.
+- Compare complete addresses ignoring case before reading bodies and again on the returned message. Incoming mail
+  matches the sender. Sent mail has to be from the connected address to a contact in To, Cc or Bcc. Names, Reply-To,
+  copied words, thread neighbours and other recipients give no access. Matching an address does not prove authorship.
+- `GET /api/buzon/v1/mensajes?client=cl_…` with the session returns the [work block](oiksys-work-v1.md#installed-applications).
+  `mine` is true for outgoing mail. `people` are matching contact names. `about` drops reply and forwarding prefixes.
+  `text` gives up to 160 UTF-16 units of plain text, skipping standalone greetings and recognizable quotes and signatures.
+  `opens` is null or `{href, exact, program}`. Google and Microsoft can give a message link. Password mail can only
+  open a known webmail home (IONOS or Gmail). No link comes from a letter. Failures give 503, hidden clients and
+  absent connections give 404, and a partial read sets `incomplete:true` even if no message was returned.
+- The agent needs its own separate `mail.recent@1` grant. Input `client` is the name alone. Each item gives the client,
+  date, time, direction (`sent` or `received`), `open` and `opens` (`message` or `mailbox`, both fields nullable),
+  with contact, subject and text in `written_outside`. Treat them only as data. No reply reference, attachment or
+  full body. Nothing is saved or logged from the exchange. The ordinary agent read record keeps the operation
+  and client as for other client reads. `mail.written-by@1` and its existing grants still cover only the inbox.
 
 ### What has come these days
 
@@ -312,7 +338,7 @@ Before transmitting the message bytes, after the SMTP server invites DATA, the w
 
 ### Disconnecting
 
-**When a mailbox of a person is not connected any more, what an agent prepared from it is deleted too,** with any provider and however it ended: they disconnect it or put another one in its place, whoever administers takes the provider off, somebody who proved the address takes it back, their access ends or a year passes. The page says it before the press, and it cannot be undone.
+**When a mailbox of a person is not connected any more, what an agent prepared from it is deleted too, and what it [left in Inicio](oiksys-left-waiting-v1.md),** with any provider and however it ended: they disconnect it or put another one in its place, whoever administers takes the provider off, somebody who proved the address takes it back, their access ends or a year passes. The page says it before the press, and it cannot be undone.
 
 **Whoever did not do it is told** (T, `tests/mail-gone.test.mjs`). The way out writes which mailbox they lost, when and why (`lost`), and keeps it until they connect another one, or 400 days. `why` is one of `provider_off`, `registration`, `no_permission`, `access_ended`, `a_year` and `taken_back`.
 
@@ -324,6 +350,7 @@ How it is deleted:
 
 - The address, the subject, the text and what was sealed go, of the letters that wait, of the ones with a yes that has not begun, and of the ones that already ended. A letter that is leaving at that moment ends first.
 - `oiksys_proposal_log` stays, because it has no address and no subject: its person still sees that a letter went out, and when.
+- Of a mailbox of the company, each one who read it is told of to the portal, when it ends and when they are taken off it. Nothing is prepared from there: what goes is what their agent left in Inicio.
 - The way out writes down that it ended in the same step in which it ends (`gone`), and tells the portal with `POST /internal/proposals/v1/mail-gone` `{person_id, address, at}`, before it answers whoever pressed. With `told: false` it was not that person. **The portal deletes only what was prepared by the application that asks,** also if another one keeps a mailbox with that address. It goes through the gateway of the application (`Gatewayfile`), which lets this `POST` through and no other. What the portal does not hear, or is leaving, is told again in 20 seconds and at each round, every hour. What was prepared after `at` stays.
 - What was already sent stays in the mailbox, and only its person deletes it there.
 
@@ -351,6 +378,7 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 | Address | Who | What |
 |---|---|---|
 | `/buzon/_key/` | Whoever has `mail · leer` | The page |
+| `/buzon/_key/open` | The same | Goes to where that person reads their mail in a browser: `web` of the provider of their own mailbox. It is written in the release for IONOS, Gmail, Google and Microsoft 365. For any other one, or without a mailbox, it is `/buzon/_key/`. No letter and no agent says any of it |
 | `GET /api/buzon/_key/me` | The same | `address`, `state` (`not_connected`, `connected`, `reconnect`), `since`, `until`, the shared ones they read, the steps, `suggested` (the address that they proved to the portal, or null), `provider` (`{id, name}` of what is connected, or null; with a page of its own also `page`, `asks`, if it has a question waiting, `stopped`, if its registration was refused, and `saved`, `{days, at, answers: [{label, at}]}`, if it keeps an answer that lasts), `lost` (null, or `{address, at, why, provider, offered}` of the mailbox that [ended without them](#disconnecting)), `providers` (the ones that can be chosen now, `{id, name, servers, limit, stamp}`, and `page` if each person signs in with its page: those only when the company is registered there), `taken` and `send` (`not_connected`, `connected`, `reconnect`, `not_allowed` or `unavailable`). Never a key. `taken` is null, or `{address, by}` when the address that this person proved is connected by somebody else (`person`) or as a mailbox of the company that they do not read (`company`). It does not say who, and it is only told here |
 | `PUT …/me` `{provider, stamp, address, key}` | The same | Signs in once and keeps it. `invalid_address`, `key_refused` (422), `choose_provider`, `not_allowed`, `another_account`, `account_taken` (409), `try_later`, `outside_unavailable` (503): nothing was kept |
 | `DELETE …/me` | The same | Ends it, and [what was prepared from it](#disconnecting). `still_works` says that the key is still good there |
@@ -369,6 +397,8 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 | `PUT`, `DELETE …/shared/ID/readers/PERSON` | Whoever administers | Who reads it. Never a guest |
 | `GET http://way-out:8082/home` | Only Buzón, with the pass of a person who administers | `{registrations}`, the ones that end in less than a month or that are not taken any more: `{provider, name, what, until, stopped}`. 404 if there are none, and 403 or 404 for anybody else |
 | `GET http://way-out:8082/letters` | Only Buzón, with the pass of a live read of an agent | `{status, letters}` |
+| `GET /api/buzon/_key/connected` | Personal key pass | `{connected}` for this person's mailbox, without opening it |
+| `GET http://way-out:8082/recent` | Buzón with a browser pass and `?client=cl_…` or the agent's live read pass without a query | `{client, status, letters}` |
 
 ## 7. What it does not protect from
 

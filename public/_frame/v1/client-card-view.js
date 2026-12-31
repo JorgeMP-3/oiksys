@@ -46,5 +46,5 @@ export function cardView({ card, nameOf }) {
       ${end(own, shut, there ? html`<span class="ok-ask-far">${button({ label: k.remove, variant: "quiet", disabled: own.saving || !card.can(), click: () => { card.remove(own.client, there); } })}</span>` : nothing)}`);
   }
   const titleOf = (own) => (own.kind === "card" ? c.title(nameOf(own.client)) : own.version ? k.edit(own.was.name) : k.new(nameOf(own.client)));
-  return { follow: dialog({ form: card.form, title: titleOf, fields: (own, shut) => (own.kind === "card" ? look(own, shut) : person(own, shut)), closed: card.close }) };
+  return { follow: dialog({ form: () => card.form()?.inline ? null : card.form(), title: titleOf, fields: (own, shut) => (own.kind === "card" ? look(own, shut) : person(own, shut)), closed: card.close }) };
 }

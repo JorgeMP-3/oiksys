@@ -1,7 +1,7 @@
 // What each thing of Mi perfil means, without a screen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canDo, grantText, keysOf, meantBy, placesOf, postOf } from "../public/_frame/v1/profile-rows.js";
+import { canDo, directoryOf, grantText, keysOf, meantBy, placesOf, postOf, readSummary, usesOf } from "../public/_frame/v1/profile-rows.js";
 import { roleMenu } from "../public/_frame/v1/profile-rows.js";
 import { rolesOf } from "../src/render-profile.mjs";
 
@@ -68,6 +68,16 @@ test("a role that could not be read is not «none»: they may have asked for one
 });
 
 
+test("the office stays within reach but never adds a client to the profile or its application counts", () => {
+  const office = { name: "La oficina" }, similar = { name: "La oficina azul" };
+  assert.deepEqual(directoryOf({ items: [office] }), { list: [], offices: [office] });
+  assert.deepEqual(directoryOf({ items: [office, similar] }), { list: [similar], offices: [office] });
+  const see = names => ({ id: "appointments", cells: [{ action: "leer", scope: "some", names, count: names.length, unnamed: 0 }] });
+  assert.equal(canDo(see([office.name]), 0), "Ves citas en La oficina");
+  assert.equal(canDo(see([office.name, similar.name]), 2), "Ves citas en uno de tus dos clientes y en La oficina");
+  assert.equal(canDo(see([similar.name]), 1), "Ves citas");
+});
+
 test("the summary names what the person does, with counts only for a smaller scope", () => {
   const see = some("leer", 4), edit = some("editar", 4);
   assert.equal(canDo({ id: "plane-tasks", cells: [see] }, 4), "Ves tus tareas");
@@ -75,4 +85,25 @@ test("the summary names what the person does, with counts only for a smaller sco
   assert.equal(canDo({ id: "appointments", cells: [see, edit, some("llegada", 4)] }, 4), "Ves, apuntas y anulas citas");
   assert.equal(canDo({ id: "appointments", cells: [see, some("editar", 2)] }, 4), "Ves citas. Apuntas y anulas citas en dos de tus cuatro clientes");
   assert.equal(canDo({ id: "other", cells: [{ action: "leer", label: "Ver pedidos", scope: "yes" }] }, 0), "Puedes ver pedidos");
+});
+
+test("the names behind a partial scope belong to that action and a full scope has nothing to unfold", () => {
+  const cell = (action, name) => ({ action, scope: "some", count: 1, names: [name], unnamed: 0 });
+  const row = { id: "appointments", cells: [cell("leer", "Lumbre"), cell("editar", "Brizal")] };
+  assert.deepEqual(usesOf(row, 4).map(({ names, subset }) => [names, subset]), [
+    [["Lumbre"], "uno de tus cuatro clientes"], [["Brizal"], "uno de tus cuatro clientes"]]);
+  assert.deepEqual(usesOf({ ...row, cells: row.cells.slice(0, 1) }, 1), [{ line: "Ves citas" }]);
+  assert.equal(canDo({ id: "context", cells: ["leer", "editar", "confirmar"].map(action => cell(action, "Lumbre")) }, 1), "Lees, escribes y confirmas");
+  assert.equal(canDo({ id: "mcp", cells: ["leer", "editar"].map(action => ({ action, scope: "yes" })) }, 0), "Ves y cambias tus agentes");
+});
+
+test("the agent heading counts distinct clients across days and never counts a personal program or the office as a client", () => {
+  const one = { id: "a", name: "Sol" }, two = { id: "b", name: "Sol" }, office = { id: "o", name: "La oficina" }, mail = { id: "mail", program: "mail" };
+  const row = (...days) => ({ days: new Map(days.map((day, i) => [i, day.map(client => ({ client }))])) });
+  assert.equal(readSummary({ rows: [] }), "Tu agente no ha consultado nada");
+  assert.equal(readSummary({ rows: [row([one, office], [one, mail])] }), "Tu agente ha consultado un cliente");
+  assert.equal(readSummary({ rows: [row([one, office]), row([one, two])] }), "Tus agentes han consultado dos clientes");
+  assert.equal(readSummary({ rows: [row([mail])] }), "Tu agente ha consultado tus programas");
+  assert.equal(readSummary({ rows: [row([office])] }), "Tu agente ha consultado La oficina");
+  assert.equal(readSummary({ rows: [row([two])], cut: true }), "Tu agente ha consultado al menos un cliente");
 });

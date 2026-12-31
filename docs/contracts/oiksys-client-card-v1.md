@@ -55,6 +55,7 @@ fields shown.
 | `version` | The last one. `0` in a card that nobody has written |
 | `changed` | Who left it as it is, and when. The name can be empty, and is never an address |
 | `contacts` | In the order in which they were first written. Only `name` is always there; the others are `null` when nobody wrote them |
+| `blocks` | Optional on GET only. Sources of [personal messages](oiksys-work-v1.md#installed-applications) available to the current person for this client. Only the connection is checked. No message goes into the card or the directory. |
 | `may_write` | What this person may do now, to show a button or not. The server checks it again on each write |
 
 **The directory** answers `{"schema_version":"oiksys.my-contacts.v1","may_write":["cl_…"],"contacts":[{"client_id":"cl_…","name":"Rosa Calamiga","role":null,"phone":"600 000 000","email":null}]}`.
@@ -89,6 +90,37 @@ Writing answers 200 with `{"schema_version", "card"}` or `{"schema_version", "co
 | 405, 413, 415 | Another method, a body that is too large, a body that is not JSON |
 | 409 `version_conflict`, with `version` | There is a later version. Read it again before writing |
 | 503 | It cannot be read or kept. It never means that there is nothing |
+
+## Giving a person this client from its page
+
+The first steps of a client use the ordinary card and context writes above. A separate read and write let a person who already
+administers permissions and sees that client change one assignment in [the permission store](oiksys-permisos-v1.md). Both use
+the portal session and accept no query. The write requires the same origin and CSRF header as the card.
+
+`GET /api/bff/v1/clients/<client>/sharing` returns the current permission version, the client and the other active people of
+the team. It excludes guests and disabled people. `created_by_me_at` is the creation time only if this person created the client,
+otherwise `null`. The page omits this entire section when the read is unavailable.
+
+```json
+{"schema_version":"oiksys.client-sharing.v1","client":{"id":"cl_…","name":"Panadería Calamiga"},
+ "created_by_me_at":null,"version":19,
+ "people":[{"id":"<uuid>","display_name":"Marta Gil","role":null,"inherited":true,"sees":false,"all":false,"editable":true}]}
+```
+
+- `sees` is the person's effective `clientes · leer` for this client. Each application and the texts still have their own permissions.
+- `all` means every client including future ones. Such a person is always read-only here. `inherited` means no personal exception for this action.
+- `editable` also requires a usable display name, a readable assignment and the same authority over that person as in Administración.
+
+`PUT /api/bff/v1/clients/<client>/sharing` takes exactly
+`{"version","user_id","display_name","role","client_name","give","inherit"}`. Send the version and names just read.
+`give` is a boolean, the new value of `sees`. The server derives the personal exception by adding or removing only this client.
+When undoing a change to an inherited assignment, set `inherit: true` to restore the role only if its current list exactly matches
+the result. Otherwise send `false`. A success returns `{"schema_version":"oiksys.client-sharing.v1","version":20}`.
+The check under the permission lock, audit, version and removal record are those of Administración.
+
+A malformed request gives 400, an unauthorized change 403, a hidden or archived client 404. A change to the names, version,
+assignment or role, including an already applied change, gives 409. Read again before another decision. A change to a grant
+for all clients is available only in Administración.
 
 ## For the agent of a person
 

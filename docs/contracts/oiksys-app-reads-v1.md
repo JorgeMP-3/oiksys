@@ -6,7 +6,7 @@ Call `list_app_reads()` each time. It returns `operations`, each with only `id`,
 The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
 and stop on refusal. A chat may remember earlier answers.
 [Preparing a change](oiksys-proposals-v1.md) needs separate consent. No change travels on a read pass.
-[The search of a person](oiksys-agent-search-v1.md) and [their Inicio](oiksys-agent-home-v1.md) are two more reads, each one with a tool and an address of its own.
+[The search of a person](oiksys-agent-search-v1.md) and [their Inicio](oiksys-agent-home-v1.md) are two more reads, each one with a tool and an address of its own. [What an agent leaves in Inicio](oiksys-left-waiting-v1.md) because it waits for its person is one more line of the same kind: with it, what somebody wrote comes with `item` or `in_home`.
 
 When a person lacks an application permission for a change, discovery may add `missing_permissions`.
 Each entry contains only the application's display name `app`, the change's `purpose` and the exact
@@ -45,9 +45,10 @@ An installation application's optional `agent_operations` contains at most 16 cl
 
 - `id` starts with the application's name and a dot. Together with a positive string `version` it is unique.
   `dueno` is the same application. `tipo` is `lectura` (with `accion` it is [a change that an agent prepares](oiksys-proposals-v1.md#1-the-card), with `busqueda`, [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares), and with `inicio`, [what an agent reads in Inicio](oiksys-agent-home-v1.md#what-an-application-declares)), `purpose` is a short plain description for the person.
-  `por_cliente` is the one of the application's permissions and `datos_personales` is boolean. With `false` it is a read [of a person and of no client](#of-a-person-and-of-no-client). `permisos` names exactly the owner's declared `leer` action.
+  `por_cliente` follows the application's permissions and `datos_personales` is boolean. The exceptions are [`mail.recent@1`](oiksys-mail-v1.md#the-last-messages-with-a-client) and [`slack.recent@1`](oiksys-outside-mcp-v1.md#the-channel-on-a-client-card), personal reads restricted to one client. Each needs its own grant and is excluded from group consent.
+  With `por_cliente: false` it is a read [of a person and of no client](#of-a-person-and-of-no-client). `permisos` names exactly the owner's declared `leer` action.
 - `method` is GET. The fixed `path` belongs to the application's API. The portal selects its installed gateway.
-  `input` is empty or requires one string of at most 200 characters: `client`, or `who` in a read of no client. The one of the mail may have `who` and `since`, a `choice` of `today`, `yesterday` and `week`, each with `optional` and its `help`: [one of them at least](oiksys-mail-v1.md#4-reading-by-imap) is asked for. In a [program with an MCP](oiksys-outside-mcp-v1.md#1-the-card) it is always `where`, with its `help`. No other input is accepted.
+  `input` is empty or requires one string of at most 200 characters: `client`, or `who` in a read of no client. The one of the mail may have `who` and `since`, a `choice` of `today`, `yesterday` and `week`, each with `optional` and its `help`: [one of them at least](oiksys-mail-v1.md#4-reading-by-imap) is asked for. A [program with an MCP](oiksys-outside-mcp-v1.md#1-the-card) uses `where` with its `help` for a channel, or `client` with its `help` for `slack.recent@1`. No other input is accepted.
 - `output` bounds `maxItems` to 1–200 and lists admitted `statuses` including `complete`.
   Each item must have `client: {id}` within the allowed set and exactly the listed `fields`.
   Field types are `date` (YYYY-MM-DD), `time` (HH:mm), `project-item` (linked project UUID and item UUID joined
@@ -70,6 +71,9 @@ A missing identifier leaves the read off.
 
 ## Consent
 
+Where the operator has opened [private page drafts](oiksys-private-pages-v1.md), each connection has a separate line here for them. It is the only permission to create, read or change the author’s private working copies.
+
+
 In Mi perfil → Tu agente the person can allow each read separately on each connection. The own connection list
 includes `reads` with `id`, `app` (program name as in `not_allowed`), `purpose`, `stamp` and `allowed` for each choice. A stamp identifies that installed
 declaration. It is public and grants no access. A stale page cannot allow a different declaration.
@@ -79,7 +83,7 @@ preserves the person's last choice, including a withdrawal made while it was off
 `PUT /api/bff/v1/agents/<id>/reads/<stamp>` and `DELETE` there take the person's session, Origin and CSRF.
 They return `{allowed}`. There is no address that allows several. The button beside «Leer», and the one beside «Preparar cambios», send one `PUT` for
 each line of that list that was not allowed on that screen, one after another, and each one is looked at as if it had been pressed alone: with one refused, the
-others stay. A line that came later is not among them, and reading one's mail never is. It has its own button only. Old and new connections start off. No ten-minute grant carries over.
+others stay. A line that came later is not among them. Reading mail and writing private drafts each need their own button. Old and new connections start off. No ten-minute grant carries over.
 Signing out of the portal does not disconnect the agent. Withdraw the read or disconnect the agent to stop it.
 The portal keeps the choice across restarts in `oiksys_app_read_grants` for that person, connection, generation,
 operation and stamp. The stamp covers installation identity, exact declaration and outside address.

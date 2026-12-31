@@ -9,7 +9,9 @@ import { count, delta, money } from "../../inicio-anuncios.js";
 import { CLIENT_PERIODS, ofAnyClient } from "./clients-model.js";
 import { directoryView } from "./clients-list.js";
 import { isCompany } from "./known-topics.js";
+import { firstView } from "./client-first-view.js";
 import { clientView } from "./client-view.js";
+import { clientMessages } from "./client-messages.js";
 import { cardView } from "./client-card-view.js";
 import C from "./es-client.js";
 import { contextView } from "./clients-context-view.js";
@@ -78,7 +80,7 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
  * @param {{ clients: object, context: ReturnType<typeof import("./clients-context.js").createContext>, blocks: object[], data: object, costs: Function, manages: boolean, connect?: () => Promise<string | null>, administrators?: () => Promise<string | null> }} o
  *   connect: where this person connects their account with Plane, or null when only who administers can. administrators: their names, in words
  */
-export function mountClients(place, { clients, context, proposed, card, people, notes, decisions, pending, drafts, recipients, decided = () => false, asks, open, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
+export function mountClients(place, { clients, read, first, context, proposed, card, people, notes, decisions, pending, drafts, recipients, decided = () => false, asks, open, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
   // What is only of this screen: whether the blocks of the open client are out, and the question that is open.
   const ui = { whole: false, connect: undefined }, seen = { open: null, focus: null, problem: null, waits: "" }, at = heights(() => true), left = settling(place, ".is-own");
   let question = null;
@@ -95,7 +97,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
   /** What nobody has written is written at the foot of the column, with its name already there. What was half written goes before it. */
   function write(client, title) {
     if (!context.noted(client)) context.note(client, { title });
-    document.querySelector(".ok-known-new textarea")?.focus();
+    document.querySelector(".ok-known-new textarea, .ok-first-quick textarea")?.focus();
   }
   const offered = proposedView({ proposed, me: data.person ?? {}, people, nameOf, timeZone: data.time_zone, draw: () => draw(), textOf: (client, id) => clients.said(client, "context")?.texts?.find((one) => one.id === id),
     note: { of: context.noted, type: context.note, save: context.noteSave, confirms, write,
@@ -105,6 +107,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     denied: () => named(owns ? K.denied.own : K.denied.other), permissions: pageOf(data, "permissions") });
 
   const written = cardView({ card, nameOf });
+  const messages = clientMessages({ read, data, draw: () => draw() });
 
   /** Two clients with the same name are told apart wherever their name is. */
   /** Which of the ones of the same name: after it, or in a line of its own. */
@@ -160,7 +163,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     const kind = !manages || all.kind !== "ready" || visible.length ? all.kind : registered === null ? "loading" : registered === "down" ? "down" : "ready";
     const problem = () => empty(kind === "denied" ? t.denied.map(named) : t.down, kind === "denied" ? nothing : button({ label: T.retry, click: clients.start }));
     if (state.form?.kind === "create") return html`<section class="ok-list-area is-directory">${directory.newClient(state.form, ["down", "denied"].includes(kind) ? problem() : nothing)}</section>`;
-    if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
+    if (kind === "loading") return html`<section class=${state.chosen.kind === "list" ? "ok-list-area is-directory" : "ok-list-area"} aria-busy="true">${loading()}</section>`;
     if (kind !== "ready") return html`<section class="ok-list-area">${problem()}</section>`;
     // Everything that could not be read is one notice, with one button that asks for all of it.
     const lacks = [all.old && t.old, all.missing === "down" && t.missing.down, known.kind === "down" && t.figuresDown, clients.workDown() && t.workDown(namesOf(clients.workLacks()))].filter(Boolean);
@@ -214,11 +217,12 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     const link = location.origin + location.pathname + clients.link(one.id), copy = (what, did) => navigator.clipboard.writeText(what).then(() => clients.tell(did, one.name), () => clients.tell(did === "link" ? "notCopied" : "notCopiedReference", what));
     return [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }];
   }
+  const starting = firstView({ first, clients, manages, known, asked, offered, proposed, card, context, people, data, admin, draw: () => draw() });
   const readerAdmin = asking({ anyone: manages ? t.another : t.anyone, tell: () => draw(), names: async () => {
     const names = await recipients();
     return names.length === 1 ? names[0].split(/\s+/)[0] : namedSentence("{who}", names, t.admins);
   } });
-  const client = clientView({ clients, data, blocks, known, readerAdmin, questionsForReaders: asks.forReaders, office: asked.office, companyLogo: place.dataset.companyLogo, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, asking: named, fits, acts, open, draw: () => draw() });
+  const client = clientView({ clients, starting, lastSaid: messages.view, data, blocks, known, readerAdmin, questionsForReaders: asks.forReaders, office: asked.office, companyLogo: place.dataset.companyLogo, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, asking: named, fits, acts, open, draw: () => draw() });
   /** What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. */
   function page(one) {
     ui.whole ||= !clients.workReading() && !blocks.some((block) => fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
@@ -270,18 +274,20 @@ export function mountClients(place, { clients, context, proposed, card, people, 
   const draw = unmoved(place, () => {
     const state = clients.state(), { list: all, chosen, done, focus } = state, one = clients.client(), side = chosen.kind !== "list" && all.kind === "ready", open = one && side ? one.id : null, opened = open !== seen.open;
     if (opened) {
+      first.seen(null);
       ui.whole = false;
       client.opened();
       known.opened();
       clearTimeout(ui.limit);
       if (open) ui.limit = setTimeout(() => { if (!ui.whole) { ui.whole = true; draw(); } }, TOGETHER);
     }
+    messages.see(open, open && clients.answer("card"));
     if (!state.form && question) { question.close(); question = null; }
     const leaving = open && card.leaving(open), shown = open && !opened && place.querySelector(".ok-cl"), hold = shown ? inHand(shown, ".ok-cl-who, .ok-cl-lead, .ok-cl-part, .ok-known, .ok-known-new") : () => {};
     render(html`<div class="ok-split is-clients" ?data-side=${side}>
       ${side ? nothing : list()}
       ${keyed(open, !side ? nothing : one ? page(one) : html`<article class="ok-panel">${empty(t.unknown, button({ label: t.list, click: () => clients.open(null) }))}</article>`)}
-      ${leaving ? doneLine({ done: { title: "" }, name: C.removed(leaving.name), undo: card.undo, dismiss: card.flush }) : directory.sending() ?? sending() ?? proposing() ?? doneLine({ done, name: done && (done.past ?? t.did[done.action] ?? K.did[done.action] ?? C.did[done.action]), problem: done?.problem?.kind === "unseen" ? lacking(1) : undefined, undo: done?.undo && clients.undo, dismiss: clients.dismiss })}
+      ${leaving ? doneLine({ done: { title: "" }, name: C.removed(leaving.name), undo: card.undo, dismiss: card.flush }) : directory.sending() ?? sending() ?? proposing() ?? starting.notice() ?? doneLine({ done, name: done && (done.past ?? t.did[done.action] ?? K.did[done.action] ?? C.did[done.action]), problem: done?.problem?.kind === "unseen" ? lacking(1) : undefined, undo: done?.undo && clients.undo, dismiss: clients.dismiss })}
     </div>`, place);
     hold();
     // What waits changes with each source that answers: nothing comes up under the finger.

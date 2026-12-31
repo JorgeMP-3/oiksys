@@ -7,6 +7,7 @@ import { AHEAD, headed, isFrom, lineOf, readable, threadOf } from "./letter.mjs"
 import { doorOf } from "./microsoft-door.mjs";
 import { pageOf } from "./sign-in.mjs";
 import { messageOf } from "./smtp.mjs";
+import { preview, recentOf } from "./recent.mjs";
 
 const DAY = 86400_000, HOUR = 3600_000, GRAPH = "https://graph.microsoft.com/";
 /** Where it goes, from the pages of Microsoft, and nowhere else. Behind the first one goes which company it is. */
@@ -103,7 +104,7 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
 
   return {
     // `names`: it writes the name of who sends by itself, and nobody here knows which one.
-    id, name, accepted, page, key: "replaced", limit: "provider", names: true, tie: [places.login, new URL(places.door).origin].join(" "), servers: [...new Set([places.login, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
+    id, name, web: "https://outlook.office.com/", accepted, page, key: "replaced", limit: "provider", names: true, tie: [places.login, new URL(places.door).origin].join(" "), servers: [...new Set([places.login, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
     /** Whether a key that has just come opens the mailbox, before it is kept. Whose it is was said by the page. `key`: the one to keep, that is already another. */
     async connect({ account, key, time, registration, may }) {
       const { key: next } = await enter({ account, key, registration, signal: until(time), may });
@@ -128,14 +129,14 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
         return { said, files };
       }
       /** The envelopes that came since that moment and are `wanted`, the newest first, until there are more than `most`. `whole`: there are no more. */
-      async function came(since, most_, wanted) {
+      async function came(since, most_, wanted, { folder = "inbox", select = LISTED, date = "receivedDateTime", pick = one => one.id } = {}) {
         const found = [];
-        let next = "/me/mailFolders/inbox/messages" + query({ select: LISTED, filter: "receivedDateTime ge " + new Date(since).toISOString().replace(/\.\d+Z$/, "Z"), orderby: "receivedDateTime desc", top: String(Math.min(most, envelopes)) }), looked = 0;
+        let next = "/me/mailFolders/" + folder + "/messages" + query({ select, filter: date + " ge " + new Date(since).toISOString().replace(/\.\d+Z$/, "Z"), orderby: date + " desc", top: String(Math.min(most, envelopes)) }), looked = 0;
         while (next && looked < envelopes && found.length <= most_) {
           const said = await use(next), some = listOf(said.value);
           // One page after another with nothing in them would never end.
           looked += Math.max(some.length, 50);
-          found.push(...some.filter((one) => typeof one.id === "string" && wanted(one)).map((one) => ({ message: one.id, at: atOf(one) })));
+          found.push(...some.filter((one) => typeof one.id === "string" && wanted(one)).map((one) => ({ message: pick(one), at: Date.parse(one[date]) })));
           next = typeof said["@odata.nextLink"] === "string" ? said["@odata.nextLink"] : null;
         }
         return { found: found.sort((a, b) => b.at - a.at).slice(0, most_).map(({ message }) => message), whole: !next && found.length <= most_ };
@@ -145,6 +146,33 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
       const headOf = (said, from) => ({ from: { name: lineOf(from.name, 200), address: lineOf(from.address, 254) }, sender_check: "unknown", signed_by: null, subject: lineOf(said.subject, 300), message: text(said.internetMessageId) || null,
         answered: listOf(said.singleValueExtendedProperties).some((one) => text(one.id).toLowerCase() === VERB.toLowerCase() && ANSWERED.has(String(one.value))) });
       return work({
+        async recent(options) {
+          const sent = await use("/me/mailFolders/sentitems" + query({ select: "id" }));
+          if (!sent.id || sent.id === inbox) throw new Failure("unreachable");
+          const fields = LISTED + ",sentDateTime,parentFolderId,toRecipients,ccRecipients,bccRecipients,isDraft";
+          const envelope = one => ({
+            id: one.id, sent: one.parentFolderId === sent.id, from: senderOf(one).address,
+            at: one.parentFolderId === sent.id ? Date.parse(one.sentDateTime) : atOf(one),
+            to: ["toRecipients", "ccRecipients", "bccRecipients"].flatMap(key => listOf(one[key]).map(to => to.emailAddress?.address)),
+          });
+          const candidates = [];
+          let complete = true;
+          for (const folder of ["inbox", "sentitems"]) {
+            const here = one => !one.isDraft && one.parentFolderId === (folder === "inbox" ? inbox : sent.id);
+            const { found, whole } = await came(options.since, envelopes, here,
+              { folder, select: fields, date: folder === "inbox" ? "receivedDateTime" : "sentDateTime", pick: envelope });
+            candidates.push(...found);
+            if (!whole) complete = false;
+          }
+          return recentOf({ ...options, account, has }, candidates, complete, async ({ id, sent: mine }) => {
+            const get = extra => use(routeOf(id, query({ select: fields + ",subject,webLink," + extra })));
+            const one = await get("body").catch(async error => { if (!error.large) throw error; return { ...await get("bodyPreview"), cut: true }; });
+            if (one.id !== id || one.isDraft || one.parentFolderId !== (mine ? sent.id : inbox)) throw new Failure("gone");
+            const html = !one.cut && text(one.body?.contentType).toLowerCase() === "html", content = text(one.cut ? one.bodyPreview : one.body?.content);
+            const open = typeof one.webLink === "string" && one.webLink.length <= 2048 && /^https:\/\/outlook\.office(?:365)?\.com\/(?:owa|mail)\//.test(one.webLink) ? one.webLink : null;
+            return { ...envelope(one), ...preview({ content, html, cut: one.cut, subject: one.subject, open }, bytes, has) };
+          });
+        },
         /** Which letters are from `who` in these days, the newest first. `complete`: there are no more. Nothing of who is asked for goes to Microsoft: it is compared here. */
         async search({ who, days, most: wanted }) {
           const { found, whole } = await came(now() - days * DAY, wanted, (one) => isFrom(who, senderOf(one)));

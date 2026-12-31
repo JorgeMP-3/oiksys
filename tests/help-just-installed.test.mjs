@@ -40,14 +40,14 @@ for (const { name, launch, context } of browsers()) {
       assert.doesNotMatch(said["Tu primer día"], /Guía completa/);
       assert.match(said["Falta algo que deberías ver"], /puede que no tengas permiso para verlo\. Dátelo en Administración\./);
       assert.match(said["Añadir una ficha en Clientes"], /Quien tiene permiso para ver todas las fichas también verá la nueva/);
-      assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregúntaselo|\{|null|undefined/);
+      assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregunta a|\{|null|undefined/);
       assert.match(said["Contar un problema y seguirlo"], /Los que cuenta tu equipo están en Inicio hasta que alguien los contesta/);
       // Each one opens what it says, and what it names is there.
       const follow = async (title, link) => { await go(HELP); await page.locator(".ok-row-main", { hasText: title }).click(); await page.locator(".ok-panel").getByRole("link", { name: link }).click(); };
       await follow("Añadir una ficha en Clientes", "Abrir Clientes");
       await page.getByRole("button", { name: "Nuevo cliente" }).waitFor();
       await follow("Dejar entrar a otra persona", "Abrir Administración");
-      await page.getByRole("button", { name: "Invitar", exact: true }).waitFor();
+      await page.locator(".adp-put").getByRole("button", { name: "Invitar", exact: true }).waitFor();
       await page.locator(".adm-row", { hasText: "Lucía Roble" }).waitFor();
       await follow("Consultar tus permisos", "Abrir Mi perfil");
       await page.locator("[data-part=permisos]").first().waitFor();
@@ -55,7 +55,7 @@ for (const { name, launch, context } of browsers()) {
 
     open("whoever does not administer is told whom to ask, by name", "empleado", async ({ page, go, answers }) => {
       await go(HELP);
-      await page.locator(".ok-help-end").getByText("Pregúntaselo a Lucía Roble.").waitFor();
+      await page.locator(".ok-help-end").getByText("Pregunta a Lucía Roble.").waitFor({ state: "attached" });
       const said = await answers();
       assert.match(said["Falta algo que deberías ver"], /Pídeselo a Lucía Roble\./);
       // Nobody shares a problem there: whoever tells it reads it, and what they are answered.

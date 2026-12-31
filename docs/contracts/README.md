@@ -52,6 +52,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-bff-my-pieces-v1`](oiksys-bff-my-pieces-v1.md) | My pieces of design work | Needs Plane |
 | [`oiksys-bff-my-tools-v1`](oiksys-bff-my-tools-v1.md) | The tools I may open | In force |
 | [`oiksys-bff-administrators-v1`](oiksys-bff-administrators-v1.md) | Whom to ask for access | In force |
+| [`oiksys-bff-my-arrival-v1`](oiksys-bff-my-arrival-v1.md) | In somebody's first days: who invited them and who gave them each client | In force |
 | [`oiksys-bff-my-team-v1`](oiksys-bff-my-team-v1.md) | Who is looking, and whom of the team they may know of, for a tool | In force |
 | [`oiksys-bff-people-v1`](oiksys-bff-people-v1.md) | The name of a person that an application knows only by their identifier | In force |
 | [`oiksys-capacidades-v1`](oiksys-capacidades-v1.md) | The catalogue of what can be read or done | Off: `OIKSYS_BFF_CAPACIDADES` |
@@ -70,6 +71,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-shell-v1`](oiksys-shell-v1.md) | The menu and the look that the pages of tools and modules load | In force |
 | [`oiksys-modulo-v1`](oiksys-modulo-v1.md) | The file that describes a tool or application | In force |
 | [`oiksys-caja-v1`](oiksys-caja-v1.md) | The box where a tool runs | Off: `OIKSYS_BFF_HERRAMIENTAS` |
+| [`oiksys-private-pages-v1`](oiksys-private-pages-v1.md) | A connected agent finds existing pages and prepares a private preview for its author as Vera and Leo | Off by default. `oiksys open-drafts` and a separate grant for each connection |
 | [`oiksys-handed-in-v1`](oiksys-handed-in-v1.md) | How a tool goes from its repository to the portal: looking, trying it, publishing it, returning it, withdrawing it, and connecting GitHub | Off by default. `oiksys tools` for invented data only, and `oiksys tools-off` |
 | [`oiksys-way-out-v1`](oiksys-way-out-v1.md) | Accepted outside programs, personal keys and company reads | Built |
 | [`oiksys-mail-v1`](oiksys-mail-v1.md) | A person connects their mailbox. Their agent reads what somebody wrote to them, and prepares answers and new letters that they send | With an invented mail server. Not installed yet |
@@ -86,6 +88,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-app-reads-v1`](oiksys-app-reads-v1.md) | An agent reads installed applications for its person | Off until allowed per connection and declaration |
 | [`oiksys-agent-search-v1`](oiksys-agent-search-v1.md) | An agent finds what its person finds with the search | Off until allowed per connection |
 | [`oiksys-agent-home-v1`](oiksys-agent-home-v1.md) | An agent reads what its person has in Inicio, and what became of what it prepared | Off until allowed per connection |
+| [`oiksys-left-waiting-v1`](oiksys-left-waiting-v1.md) | An agent leaves in the Inicio of its person what it read in their mail or in a channel and waits for their answer | Off until allowed per connection |
 | [`oiksys-proposal-card-v1`](oiksys-proposal-card-v1.md) | The retained words of a change, only for the person whose agent proposed it | In force |
 | [`oiksys-proposals-v1`](oiksys-proposals-v1.md) | An agent prepares a change in any program that declares it, and one yes of its person does all of it | Off until allowed per connection and change. Copying a piece, finishing tasks and handing them over in Tareas, and moving an appointment in Citas |
 | [`oiksys-agent-connections-v1`](oiksys-agent-connections-v1.md) | Which agents are connected, and how they are cut off | Off: `OIKSYS_AGENTS_ORIGIN` |

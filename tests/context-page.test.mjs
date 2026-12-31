@@ -23,13 +23,13 @@ after(async () => { over = true; await turn.catch(() => {}); await stop(); });
 
 const block = (page) => page.locator('[data-block="context"]'), form = (page) => page.locator(".ok-ask"), words = (page) => form(page).locator("textarea"), texts = (page) => block(page).locator(".ok-known");
 // Something new is written under what there is, where it is read: its name is asked for with the first letter.
-const fresh = (page) => block(page).locator(".ok-known-new"), said = (page) => fresh(page).locator("textarea"), named = (page) => fresh(page).locator("input");
+const fresh = (page) => block(page).locator(".ok-known-new, .ok-first-quick"), said = (page) => fresh(page).locator("textarea"), named = (page) => fresh(page).locator("input");
 const button = (at, name, exact = true) => at.getByRole("button", { name, exact });
 /** The page of a client, once its block says something. */
 async function client(page, name) {
   const link = name === "La oficina" ? ".ok-directory-office-title" : ".ok-client a";
   await page.locator(link, { hasText: name }).press("Enter");
-  await block(page).locator(".ok-known, .ok-known-half, .ok-known-first, .ok-office-empty, .ok-problem").first().waitFor();
+  await block(page).locator(".ok-known, .ok-known-half, .ok-known-first, .ok-office-empty, .ok-first-cues, .ok-problem").first().waitFor();
 }
 const closed = (page) => form(page).waitFor({ state: "detached" });
 const noted = async (page, text, title) => { await said(page).fill(text); await named(page).fill(title); };
@@ -101,11 +101,14 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
   open("what is half written stays: the page loaded again, no network, going back and Escape", "admin", async ({ page }) => {
     await client(page, OPTICIAN);
     const half = async () => { await named(page).waitFor(); return [await said(page).inputValue(), await named(page).inputValue()]; };
+    // The gym has no work or notes. Its first note gets a title from a cue and is confirmed separately.
+    const first = await block(page).locator(".ok-first-quick").count();
+    if (first) await button(block(page), "Cómo pagan").click();
     await noted(page, "A 45 días", "Cómo paga");
     await page.reload();
     assert.deepEqual(await half(), ["A 45 días", "Cómo paga"]);
     await page.context().setOffline(true);
-    await button(fresh(page), BOTH).click();
+    await button(fresh(page), first ? "Guardar" : BOTH).click();
     await fresh(page).getByText(/no se sabe si se ha guardado/).waitFor();
     assert.deepEqual(await half(), ["A 45 días", "Cómo paga"]);
     await page.context().setOffline(false);
@@ -116,7 +119,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await page.goBack();
     await client(page, OPTICIAN);
     assert.deepEqual(await half(), ["A 45 días", "Cómo paga"]);
-    await keep(page);
+    await keep(page, first ? "Guardar" : LATER);
     assert.deepEqual([await texts(page).count(), await said(page).inputValue()], [1, ""]);
     // A change of a text that there is already is written over the page, and Escape leaves it half written.
     await change(page, "Cómo paga", "A 50 días");

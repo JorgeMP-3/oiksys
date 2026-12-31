@@ -1,29 +1,56 @@
 // The log of the Administration panel (oiksys.audit.v1): it reads, without writing anything, the audit
 // tables kept by the BFF (also that of the access by role×section). With no addresses or subject of the
 // login: who, when, what and about whom.
-import { holdsAddress } from "./characters.mjs";
+import { claimed, holdsAddress } from "./characters.mjs";
+import { UUID } from "./roles.mjs";
 
 export const AUDIT_LIMIT = 50, AUDIT_MAX = 200;
-const CURSOR = /^(\d{1,16}):(acceso|adopted_resend|agente|ajuste|cliente|github|identidad|invitacion|lista|membresia|mfa|permiso|problema|rol):(\d{1,19})$/;
+const CURSOR = /^(\d{1,16}):(acceso|adopted_resend|agente|ajuste|aplicacion|cliente|github|identidad|invitacion|lista|membresia|mfa|permiso|problema|rol):(\d{1,19})$/;
 
-// `?limit=N&before=<cursor>`; anything else is a 400.
+// `?limit=N&before=<cursor>&about=<person>`; anything else is a 400.
 export function auditQuery(search) {
   const params = new URLSearchParams(search), keys = [...params.keys()];
-  if (keys.some(key => !["limit", "before"].includes(key)) || new Set(keys).size !== keys.length) return null;
+  if (keys.some(key => !["limit", "before", "about"].includes(key)) || new Set(keys).size !== keys.length) return null;
   const limit = params.has("limit") ? Number(params.get("limit")) : AUDIT_LIMIT;
   if (!Number.isInteger(limit) || limit < 1 || limit > AUDIT_MAX) return null;
-  if (!params.has("before")) return { limit, before: null };
+  const about = params.has("about") ? { about: params.get("about").toLowerCase() } : {};
+  if (params.has("about") && !UUID.test(about.about)) return null;
+  if (!params.has("before")) return { limit, before: null, ...about };
   const match = CURSOR.exec(params.get("before"));
   // Outside the range of bigint it would be a 503 of the database: it is a cursor we did not give, 400.
   if (!match || Number(match[1]) > Number.MAX_SAFE_INTEGER || BigInt(match[3]) > 9223372036854775807n) return null;
-  return { limit, before: [Number(match[1]), match[2], match[3]] };
+  return { limit, before: [Number(match[1]), match[2], match[3]], ...about };
 }
 
 const name = value => typeof value === "string" && !holdsAddress(value) ? value : "";
 const parse = text => { try { return JSON.parse(text); } catch { return null; } };
 
-export async function auditLog(db, { limit, before }) {
-  const where = before ? "WHERE (at, kind, id) < ($2::bigint, $3::text, $4::bigint)" : "";
+// Each save changes one program. Compare the two versions only for this page, even across a
+// cursor or a gap in the sequence. Neither the lists nor the management details leave here.
+async function applicationChanges(db, page) {
+  const versions = page.filter(row => row.kind === "aplicacion").map(row => row.id);
+  if (!versions.length) return new Map();
+  const rows = await db.query(`SELECT p.version, p.programs,
+    (SELECT programs FROM departure_programs WHERE version < p.version ORDER BY version DESC LIMIT 1) AS previous
+    FROM departure_programs p WHERE p.version = ANY($1)`, [versions]);
+  const changes = new Map();
+  for (const row of rows) {
+    const before = row.previous === null ? [] : parse(row.previous), after = parse(row.programs);
+    if (!Array.isArray(before) || !Array.isArray(after)) continue;
+    const added = after.length > before.length, [larger, smaller] = added ? [after, before] : [before, after];
+    if (larger.length !== smaller.length + 1) continue;
+    const link = larger.find(one => one.custom && !smaller.some(old => old.id === one.id));
+    if (!link) continue;
+    const program = claimed(link.name);
+    changes.set(String(row.version), { action: added ? "link_added" : "link_removed", program: program && !program.includes("://") ? program : "" });
+  }
+  return changes;
+}
+
+/** `about`: only what was done to that person. */
+export async function auditLog(db, { limit, before, about }) {
+  const asked = [...(before ?? []), ...(about ? [about] : [])];
+  const where = [before && "(at, kind, id) < ($2::bigint, $3::text, $4::bigint)", about && `target = $${asked.length + 1}`].filter(Boolean).join(" AND ");
   const rows = await db.query(`SELECT * FROM (
       SELECT confirmed_at AS at, 'rol' AS kind, id, actor_id AS actor, target_id AS target, 'role_confirmed' AS action,
         NULL AS key, previous_role AS before, new_role AS after, NULL AS role, NULL AS alias, NULL AS scope, NULL AS operation FROM role_audit
@@ -49,7 +76,8 @@ export async function auditLog(db, { limit, before }) {
       UNION ALL SELECT r.at, 'github', r.id, r.actor_id, NULL, r.action || '_requested', r.organisation, NULL, NULL, NULL, NULL, NULL, NULL
         FROM tool_connection_audit r WHERE r.request_id IS NULL AND NOT EXISTS (SELECT 1 FROM tool_connection_audit done WHERE done.request_id = r.id)
       UNION ALL SELECT at, 'lista', id, actor, NULL, 'list_loaded', NULL, clients::text, people::text, NULL, NULL, NULL, NULL FROM oiksys_list_loads
-    ) e ${where} ORDER BY at DESC, kind DESC, id DESC LIMIT $1`, before ? [limit + 1, ...before] : [limit + 1]);
+      UNION ALL SELECT at, 'aplicacion', version, actor, NULL, 'application_saved', NULL, NULL, NULL, NULL, NULL, NULL, NULL FROM departure_programs
+    ) e ${where && "WHERE " + where} ORDER BY at DESC, kind DESC, id DESC LIMIT $1`, [limit + 1, ...asked]);
   // The subject is the id that was audited: linking with Plane later does not change it. Its name is looked up by that
   // id and, if it is not there, by its Plane UUID.
   const page = rows.slice(0, limit), ids = [...new Set(page.flatMap(row => [row.actor, row.target, row.alias]).filter(Boolean))];
@@ -60,7 +88,7 @@ export async function auditLog(db, { limit, before }) {
   const clientIds = [...new Set(page.filter(row => row.kind === "cliente").map(row => row.key))];
   const clients = new Map(clientIds.length
     ? (await db.query("SELECT id, name FROM oiksys_clients WHERE id = ANY($1)", [clientIds])).map(row => [row.id, row.name]) : []);
-  const last = page.at(-1);
+  const applications = await applicationChanges(db, page), last = page.at(-1);
   return {
     schema_version: "oiksys.audit.v1",
     entries: page.map(row => ({
@@ -71,6 +99,7 @@ export async function auditLog(db, { limit, before }) {
       ...(row.kind === "permiso" ? { scope: row.scope, ...(row.role ? { role: row.role } : {}), app: row.key,
         operation: row.operation, before: parse(row.before), after: parse(row.after) } : {}),
       ...(row.kind === "agente" ? { program: row.key } : {}),
+      ...(row.kind === "aplicacion" ? applications.get(String(row.id)) : {}),
       // Only how many: the clients and the people are each in their own entry.
       ...(row.kind === "lista" ? { clients: Number(row.before), people: Number(row.after) } : {}),
       ...(row.kind === "github" ? { organisation: row.key } : {}),

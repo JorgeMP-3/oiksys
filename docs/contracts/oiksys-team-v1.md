@@ -84,7 +84,8 @@ A name that contains `@` comes out empty.
 
 ### The log: `GET /api/admin/audit` (`oiksys.audit.v1`)
 
-`limit`, from 1 to 200, 50 by default, and `before`, the `next` of the previous page. Anything else is 400.
+`limit`, from 1 to 200, 50 by default; `before`, the `next` of the previous page; and `about`, the ID of a person, for
+only what was done to them: the entries that have that person as `target`. Anything else is 400.
 
 ```json
 {"schema_version": "oiksys.audit.v1", "next": "1761900000000:rol:12", "entries": [
@@ -105,6 +106,7 @@ Filters and word search apply to the pages loaded so far, including the actor's 
 | `ajuste` | `setting_changed` | `key`, `before`, `after` |
 | `acceso` | `access_changed` | `role`, `section`, `before`, `after` |
 | `permiso` | `permission_changed` | `scope`, `role?`, `app`, `operation`, `before`, `after` |
+| `aplicacion` | `link_added`, `link_removed` or `application_saved` for other program settings | For a link added or removed, `program` is its name at that time or empty when unsafe to display. No URLs, contact details or previous lists. One entry per saved version. |
 | `cliente` | `client_created`, `client_renamed`, `client_archived`, `client_restored`, `plane_linked`, `plane_unlinked` | `client: {id, name}`, `before`, `after` |
 | `lista` | `list_loaded`: the clients and people that came in [from a list](oiksys-lists-v1.md) | `clients`, `people`: how many |
 | `membresia` | `membership_changed` | `before`, `after` |
@@ -167,6 +169,8 @@ the account. The card supplies no membership management address, so the reminder
   the page credits Plane. The list shows open work first and keeps closed rows in the person's detail.
   An open Plane line has `due`: whether the page may look at it by itself now. It is true for whoever may take that person
   out, when nobody has looked in the last five minutes, or in the last one if that look could not tell.
+* GET `?leaving=<person>` returns `{schema_version, leaving}`: the reminders with `personalKey` that taking that person out now
+  would leave, which `programs` does not name. The page asks for them before anybody presses. It reads and writes nothing.
 * POST `{action:"save",version,name,url,manage,responsible,responsible_id?,id?}` adds or edits one link. HTTPS only, no credentials,
   query or fragment. The installation's own links only allow changing the responsible person and the manual management
   address. `{action:"remove",version,id}` drops a custom link for future departures. Limits are 50 entries, 60 characters

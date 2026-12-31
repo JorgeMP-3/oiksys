@@ -1,7 +1,7 @@
 // A list of changes with one yes, in Inicio: what its row says, what is sent, and what is said when an answer does not come.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { listsOf } from "../public/_frame/v1/home-model.js";
+import { byClient, listsOf } from "../public/_frame/v1/home-model.js";
 import { apartIn, callsIn, changeRows, createChanges, PROPOSALS, toldOf, whyOf } from "../public/_frame/v1/proposals-model.js";
 
 const person = (name, id = null, photo = null) => ({ name, id, photo });
@@ -38,6 +38,22 @@ test("a list waits in «Te toca» while there is something to say or to do, and 
   assert.deepEqual(each("plane-tasks.finish@2"), ["Tareas para terminar", "Terminar dos tareas", "2 tareas · Benimar"]);
   assert.deepEqual(each("plane-tasks.handover@2"), ["Tareas para pasar", "Pasar dos tareas a Mateo", "2 tareas · Benimar"]);
   assert.deepEqual(said(waiting({ operation: "otra.cosa@1", parts: [part("a", "Benimar")] }))[1].slice(0, 3), ["Cambios preparados", "Cartel, en Benimar", "2 cambios · Benimar"]);
+});
+
+test("«Inicio» and the client name the appointment change while the date still lies ahead", () => {
+  const name = "Librería Papel de Río";
+  for (const [operation, label, subject, prefix] of [
+    ["appointments.make@1", "Cita apuntada", "el lunes 4 de enero de 2027 a las 10:00", "Cita "],
+    ["appointments.move@1", "Cita movida", "del lunes 4 a las 10:00 al martes 5 de enero de 2027 a las 11:00", "Mover la cita "],
+  ]) {
+    const title = prefix + subject;
+    const visit = part("a", name, { things: 1, items: [item("Escaparate de rebajas", [])], without: [] });
+    const ended = (result) => waiting({ operation, subject, leaves: null, ...begun, state: "ended", parts: [{ ...visit, ...result }] });
+    const lists = listsOf(rowsOf(ended({ ...done, made: 1, outcome: ["done"] })));
+    const [home] = lists.arrived, [client] = byClient(lists, [{ id: "a", name }]).get("a");
+    assert.deepEqual([home.title, home.label, client.title, client.label], [title, label, title, label]);
+    assert.equal(rowsOf(ended({ state: "stopped", made: 0, outcome: ["unknown"], reason: null }))[0].label, "Sin terminar");
+  }
 });
 
 test("nothing is believed of an answer that is not one, and a character that is not seen does not reach the page", () => {

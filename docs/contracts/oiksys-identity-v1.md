@@ -118,6 +118,14 @@ their session. It lets the portal finish it, or find out how it ended.
 `GET http://proxy:8081/internal/identity/v1/me`, with the pass in `X-Oiksys-Identity`. It needs no other credential: only
 a server that is a peer of the module of `aud` gets an answer.
 
+For the [recent exchange](oiksys-mail-v1.md#the-last-messages-with-a-client) only, an installed mailbox or
+[Slack](oiksys-outside-mcp-v1.md#the-channel-on-a-client-card) with this endpoint accepts `?client=cl_…` on a browser pass.
+The portal checks both the application's `leer` and `clientes · leer` for the active client.
+It gives just that entry in `clientes`, `agents_generation` and `contacts: [{name, email}]` for contacts with an address.
+Only Slack gets `client_name` to match the channel.
+An inaccessible client and an unknown one give 404. The corresponding agent pass accepts no query.
+The same contacts come from its authorized live call. Both paths check again before delivering anything.
+
 ```json
 {"schema_version": "oiksys.identity.v1",
  "user": {"id": "<uuid>", "member_type": "team", "email": null, "email_verified": false, "language": "es"},

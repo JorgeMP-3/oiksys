@@ -20,7 +20,7 @@ const unique = (values, valid, max = 50) => Array.isArray(values) && values.leng
 // A root path also owns /api/<path>/. Never let an application take an existing
 // route, an identity purpose or a built-in permission even when it has no page.
 const reserved = new Set([...RESERVED, ...BUILT_INS.flatMap(m => [m.id, m.path]),
-  "bff", "proxy", "oiksys", "oiksys-home", "oiksys-sonda", "oiksys-mcp-connect", "oiksys-plane-mcp-credential", "herramienta",
+  "bff", "proxy", "oiksys", "oiksys-home", "oiksys-pages", "oiksys-sonda", "oiksys-mcp-connect", "oiksys-plane-mcp-credential", "herramienta",
   "capacidades", "whatsapp-binding", "kit", "inicio", "movil", "bienvenida", "art", "ads", "boards",
   "next", "apps", "clients", "clientes", "sections", "views", "company", "conectar", "conexiones", "brand", "vendor", "webs", "app-webs", "guia-webs",
   "login", "logout", "healthz", "herramientas", "shell", "aplicaciones", "guias", "noticias", "incidencias", "tu-proyecto",
@@ -104,7 +104,12 @@ function outsideMcp(out) {
   check(plain(out.place, 30), at + ".place");
   check(!("adds" in out) || plain(out.adds, 200), at + ".adds");
   for (const name of ["everybody", "somebody"]) check(!(name in out) || unique(out[name], word => plain(word, 40) && word === word.trim(), 12), at + "." + name);
-  fields(out.sign_in, at + ".sign_in", ["authorize", "token", "scope", "answer"], ["resource"]);
+  fields(out.sign_in, at + ".sign_in", ["authorize", "token", "scope", "answer"], ["resource", "fixed"]);
+  // Only these literal additions to the authorization request. A card cannot override the return, state, PKCE or client.
+  if ("fixed" in out.sign_in) {
+    fields(out.sign_in.fixed, at + ".sign_in.fixed", ["access_type"]);
+    check(out.sign_in.fixed.access_type === "offline", at + ".sign_in.fixed.access_type");
+  }
   check(!("resource" in out.sign_in) || out.sign_in.resource === "name", at + ".sign_in.resource");
   check([out.sign_in.authorize, out.sign_in.token].every(path => typeof path === "string" && path.length <= 200 && /^(?:\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)+\/?$/.test(path)), at + ".sign_in");
   check(typeof out.sign_in.scope === "string" && /^[\x21-\x7e](?:[\x20-\x7e]{0,1998}[\x21-\x7e])?$/.test(out.sign_in.scope), at + ".sign_in.scope");
@@ -159,26 +164,84 @@ function prose(how, at) {
   check(how.row.every(one => names(one).join() === names(how.row[0]).join()) && new Set(all).size === all.length && !all.includes("text") && !all.includes("added"), at);
   return "quoted" in how ? [...all, "text"] : all;
 }
-/** How one operation is done: `find` turns the words of a person into a place, and then it is read or written there. */
+/** A list without a place. Nobody may supply an argument. Dates and amounts are checked before being returned as outside text. */
+function columnsOf(op, step, at) {
+  const { read } = op.mcp, row = op.output.fields;
+  fields(op.mcp, at, ["read"]);
+  const args = step(read, "read", ["list", "columns"], ["more"]);
+  check(args.every(value => !/[{}]/.test(value)) && inside(read.list) && (!("more" in read) || inside(read.more)), at + ".read");
+  check(object(read.columns) && Object.keys(read.columns).length > 0 && row.note?.type === "string"
+    && row.note.nullable && !row.note.outside && row.note.maxLength >= 200, at + ".read.columns");
+  fields(row, at + ".read.fields", ["note", ...Object.keys(read.columns)]);
+  for (const [name, column] of Object.entries(read.columns)) {
+    fields(column, at + ".read.columns", ["from", "type"], ["equals"]);
+    check(row[name].type === "string" && row[name].outside && inside(column.from) && ["text", "date", "decimal"].includes(column.type)
+      && (!("equals" in column) || column.type === "text" && plain(column.equals, row[name].maxLength) && !row[name].nullable), at + ".read.columns");
+  }
+}
+
+/** Unless the operation lists rows directly, `find` turns the words of a person into a place. */
 function recipe(m, op, fillers) {
   const at = "agent_operations.mcp", reads = op.tipo === "lectura", step = (one, name, required, optional) => {
     fields(one, at + "." + name, ["action", "say", ...required], optional);
     const action = m.servidor.mcp.actions[one.action];
     check(toolName(one.action) && action && action.writes === (name === "send"), at + "." + name + ".action");
     check(object(one.say) && Object.keys(one.say).length <= 12 && Object.entries(one.say).every(([key, value]) => field(key) && (Number.isSafeInteger(value) || typeof value === "boolean"
-      || typeof value === "string" && value.length <= 200 && (!/[{}]/.test(value) || fillers[name].includes(value)))), at + "." + name + ".say");
+      || typeof value === "string" && value.length <= 200 && (!/[{}]/.test(value) || fillers[name].includes(value)
+        || name === "read" && week && ["{weekStart}", "{weekEnd}", "{timeZone}"].includes(value)))), at + "." + name + ".say");
     return Object.values(one.say);
   };
+  const week = reads && object(op.mcp?.read) && "week" in op.mcp.read;
+  if (op.id === "slack.recent") {
+    fields(op.mcp, at, ["channel", "members"]);
+    const channel = m.agent_operations.find(one => one.id === "slack.channel" && one.version === "1");
+    check(op.version === "1" && op.por_cliente && op.mcp.channel === "slack.channel@1" && channel?.tipo === "lectura" && channel.mcp?.read?.by && m.servidor.mcp.sign_in.answer.account
+      && ["users:read", "users:read.email"].every(scope => m.servidor.mcp.sign_in.scope.split(" ").includes(scope))
+      && channel.mcp.find?.action === "slack_list_user_channels" && channel.mcp.read.action === "slack_read_channel"
+      && op.mcp.members?.action === "slack_list_channel_members" && step(op.mcp.members, "members", []).includes("{id}"), at);
+    return;
+  }
+  if (reads && object(op.mcp?.read) && "columns" in op.mcp.read) return columnsOf(op, step, at);
   fields(op.mcp, at, ["find", reads ? "read" : "send"]);
   // In an answer in prose, each thing is one of its blanks.
   const known = (one, name, paths) => { const blanks = "prose" in one ? prose(one.prose, at + "." + name + ".prose") : null; return paths.every(path => inside(path) && (!blanks || blanks.includes(path))); };
-  step(op.mcp.find, "find", ["list", "id", "name"], ["prose", "next"]);
+  const { find, read } = op.mcp;
+  const document = reads && object(read) && "document" in read;
+  step(find, "find", ["list", "id", "name"], document || week ? ["more", "next", "equals"] : ["prose", "next"]);
+  if ("equals" in find) {
+    fields(find.equals, at + ".find.equals", ["argument", "field"]);
+    check(field(find.equals.argument) && field(find.equals.field) && !Object.hasOwn(find.say, find.equals.argument)
+      && find.next !== find.equals.argument && !Object.values(find.say).includes("{where}"), at + ".find.equals");
+  }
   // What the program gives to ask for the rest, and where it is said to it: one without the other is of no use.
-  check("next" in op.mcp.find === Boolean(op.mcp.find.prose?.more) && (!("next" in op.mcp.find) || field(op.mcp.find.next) && !Object.hasOwn(op.mcp.find.say, op.mcp.find.next)), at + ".find.next");
+  check(!("more" in find) || inside(find.more), at + ".find.more");
+  check("next" in find === Boolean(find.prose?.more || find.more) && (!("next" in find) || field(find.next) && !Object.hasOwn(find.say, find.next)), at + ".find.next");
   check(inside(op.mcp.find.list) && known(op.mcp.find, "find", [op.mcp.find.id, op.mcp.find.name]), at + ".find");
   // Without `sent` nobody knows that a message is there: the card is good, and each one ends as unknown.
   if (!reads) return check(["{id}", "{text}"].every(one => step(op.mcp.send, "send", [], ["sent"]).includes(one)) && (!("sent" in op.mcp.send) || inside(op.mcp.send.sent)), at + ".send");
-  const { read } = op.mcp, row = op.output.fields;
+  const row = op.output.fields;
+  if (document || week) {
+    check(row.where?.type === "string" && row.where.maxLength === 200 && row.where.outside && !row.where.nullable
+      && row.note?.type === "string" && row.note.nullable && !row.note.outside && row.note.maxLength >= 200, at + ".read.fields");
+    if (document) {
+      check(step(read, "read", ["document"], ["title", "unsupported", "more"]).includes("{id}")
+        && ["document", "title", "unsupported", "more"].every(key => !(key in read) || inside(read[key])), at + ".read.document");
+      fields(row, at + ".read.fields", ["where", "note", "text"]);
+      check(op.output.maxItems === 1 && row.text.type === "string" && row.text.outside && row.text.nullable, at + ".read.document");
+      return;
+    }
+    const args = step(read, "read", ["week", "list", "fields"], ["more"]);
+    check(["{id}", "{weekStart}", "{weekEnd}", "{timeZone}"].every(key => args.includes(key))
+      && inside(read.list) && (!("more" in read) || inside(read.more)), at + ".read.week");
+    fields(read.week, at + ".read.week", ["date", "time", "endDate", "endTime"]);
+    check(Object.values(read.week).every(inside) && new Set(Object.values(read.week)).size === 4
+      && ["date", "endDate"].every(key => row[key]?.type === "date" && !row[key].nullable)
+      && ["time", "endTime"].every(key => row[key]?.type === "time" && row[key].nullable), at + ".read.week");
+    const given = Object.keys(row).filter(name => !["note", "where", ...Object.keys(read.week)].includes(name));
+    check(object(read.fields) && given.length && given.length === Object.keys(read.fields).length
+      && given.every(name => Object.hasOwn(read.fields, name) && inside(read.fields[name]) && row[name].type === "string" && row[name].outside), at + ".read.fields");
+    return;
+  }
   check(step(read, "read", ["days", "list", "at", "fields"], ["more", "prose", "by"]).includes("{id}"), at + ".read.say");
   check(Number.isInteger(read.days) && read.days >= 1 && read.days <= 90 && inside(read.list) && known(read, "read", [read.at]) && (!("more" in read) || inside(read.more)), at + ".read");
   // Beside a text, a sentence says whether this is all: the card has how it begins.
@@ -195,7 +258,7 @@ function recipe(m, op, fillers) {
   check(object(read.fields) && given.length >= 1 && given.length === Object.keys(read.fields).length && given.every(name => Object.hasOwn(read.fields, name) && inside(read.fields[name])
     && row[name].type === "string" && row[name].outside && row[name].nullable), at + ".read.fields");
 }
-const FILLERS = { find: ["{where}"], read: ["{where}", "{id}"], send: ["{where}", "{id}", "{text}"] };
+const FILLERS = { find: ["{where}"], read: ["{where}", "{id}"], members: ["{id}"], send: ["{where}", "{id}", "{text}"] };
 /** The address of the MCP, whole, and the names where people sign in: where the browser goes, and where the keys are asked for if it is another one. */
 const mcpAddress = value => typeof value === "string" && value.length <= 200 && /^https?:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*(?::[1-9]\d{0,4})?(?:\/[A-Za-z0-9_-]+)*\/?$/.test(value)
   && URL.canParse(value) && !/(?:^|\.)\d+$/.test(new URL(value).hostname);
@@ -257,7 +320,10 @@ function operation(m, op, keys) {
   check(!keys.has(key), at + ".id");
   keys.add(key);
   // A personal change is a reply to one letter or a new letter in a personal mailbox, what a person writes in a program with an MCP, or to somebody of the company by its bot.
-  check(plain(op.purpose, 160) && op.por_cliente === m.acceso.por_cliente && (op.por_cliente || ["lectura", "inicio"].includes(op.tipo) || m.servidor.mcp || m.servidor.bot || ["mail.reply@1", "mail.write@1"].includes(key) && m.servidor.correo) && typeof op.datos_personales === "boolean", at);
+  // The account is personal. Its recent exchange with one client additionally needs access to that client.
+  const recent = key === "mail.recent@1" || key === "slack.recent@1";
+  if (recent) check((m.nombre === "slack" ? m.servidor.mcp : m.servidor.correo) && op.tipo === "lectura" && op.datos_personales && op.path === m.interfaz.cliente && op.input?.client, at);
+  check(plain(op.purpose, 160) && op.por_cliente === (recent || m.acceso.por_cliente) && (op.por_cliente || ["lectura", "inicio"].includes(op.tipo) || m.servidor.mcp || m.servidor.bot || ["mail.reply@1", "mail.write@1"].includes(key) && m.servidor.correo) && typeof op.datos_personales === "boolean", at);
   check(Object.hasOwn(m.acceso.acciones, "leer") && Array.isArray(op.permisos) && op.permisos.length === 1, at + ".permisos");
   return key;
 }
@@ -280,8 +346,9 @@ function agentRead(m, op, keys, endpoint) {
   check(op.tipo === "lectura" && !m.servidor.bot, at);
   check(op.permisos[0] === m.nombre + ":leer", at + ".permisos");
   check(op.method === "GET" && endpoint(op.path) && op.path !== m.servidor.salud, at + ".path");
-  const says = m.servidor.mcp ? "where" : op.por_cliente ? "client" : "who";
-  if ("correo" in m.servidor && object(op.input) && "since" in op.input) mailInput(op.input, at + ".input");
+  const says = op.por_cliente ? "client" : m.servidor.mcp ? "where" : "who";
+  if (m.servidor.mcp && object(op.mcp?.read) && "columns" in op.mcp.read) fields(op.input, at + ".input", []);
+  else if ("correo" in m.servidor && object(op.input) && "since" in op.input) mailInput(op.input, at + ".input");
   else {
     fields(op.input, at + ".input", m.servidor.mcp ? [says] : [], [says]);
     if (says in op.input) {
@@ -480,7 +547,8 @@ export function application(m) {
   fields(ui, "interfaz", ["menu"], ["inicio", "cliente", "busqueda"]);
   check(typeof ui.menu === "boolean", "interfaz.menu");
   if ("inicio" in ui) check(endpoint(ui.inicio), "interfaz.inicio");
-  if ("cliente" in ui) check(m.acceso.por_cliente && endpoint(ui.cliente), "interfaz.cliente");
+  if ("cliente" in ui) check((m.acceso.por_cliente || (m.nombre === "mail" && server.correo || m.nombre === "slack" && server.mcp)
+    && m.agent_operations?.some(op => op.id === m.nombre + ".recent" && op.version === "1")) && endpoint(ui.cliente), "interfaz.cliente");
   if ("busqueda" in ui) check(unique(ui.busqueda, a => actions.includes(a)), "interfaz.busqueda");
   return { id: m.nombre, label: m.titulo, path, page: ui.menu, perClient: m.acceso.por_cliente,
     actions, labels, health: server.salud, protected: server.protegida, timeout: server.timeout_s, wayOut: server.salida ?? null, mail: server.correo ?? null, mcp: server.mcp ?? null, bot: server.bot ?? null,

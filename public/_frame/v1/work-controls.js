@@ -20,7 +20,7 @@ export function programIcon(sign, label) {
   if (sign !== "apps" && Object.hasOwn(ICONS, sign)) return icon(sign);
   const name = String(label ?? "").trim(), word = name.toLocaleLowerCase("es");
   for (const [key, title] of Object.entries(T.programSigns)) if (title.toLocaleLowerCase("es") === word) return icon(key);
-  return name ? [...name][0].toLocaleUpperCase("es") : icon("apps");
+  return name ? html`<span class="ok-program-letter" aria-hidden="true">${[...name][0].toLocaleUpperCase("es")}</span>` : icon("apps");
 }
 /** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, type?: string, disabled?: boolean, popup?: string, about?: string, name?: string, keys?: string }} o  `only`: the icon alone, with the label for who cannot see it; `about`: which row it is of, for who hears the button without its row; `keys`: the letter that also presses it, which is drawn in the label, and then `name` is the label without it */
 export const button = ({ label: name, click, variant, icon: sign, only = false, type = "button", disabled = false, popup, about, name: heard = name, keys }) => html`<button
@@ -151,9 +151,9 @@ const TYPED = ':is(textarea, input:is(:not([type]), [type="text"], [type="search
  * Only a touch that starts and ends on the dark ground closes it: neither its own empty space nor a selection that is let
  * go outside. With something written, the cross, Escape and the ground ask before losing it; «Cancelar» does not. A form
  * that keeps what is written in it says so with [data-ok-kept], and what is shown only once with [data-ok-once].
- * @param {{ title: string | (() => string), text?: string, body: (close: () => void) => unknown, giveBack?: () => boolean, closed?: () => void }} o
+ * @param {{ title: string | (() => string), text?: string | (() => string), portrait?: () => unknown, body: (close: () => void) => unknown, giveBack?: () => boolean, closed?: () => void }} o
  */
-export function ask({ title, text = "", body, giveBack = () => true, closed }) {
+export function ask({ title, text = "", portrait, body, giveBack = () => true, closed }) {
   const box = document.createElement("dialog"), id = `ok-ask-${++asked}`, close = () => box.close();
   const typed = new Map(), written = (kept = false) => [...typed].some(([field, before]) => field.isConnected && field.value !== before && (kept || !field.closest("[data-ok-kept]")));
   const outside = ({ target, clientX: x, clientY: y }) => { const { left, right, top, bottom } = box.getBoundingClientRect(); return target === box && (x < left || x > right || y < top || y > bottom); };
@@ -179,7 +179,11 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
     if (giveBack() && document.activeElement === document.body) (document.querySelector(".ok-panel-title") ?? document.querySelector(".ok-band-title"))?.focus({ preventScroll: true });
   });
   const draw = () => {
-    render(html`<h2 class="ok-ask-title" id=${id}>${typeof title === "function" ? title() : title}</h2>${text ? html`<p class="ok-ask-text" id="${id}-text">${text}</p>` : nothing}${leaving ? problemLine(T.leave.lost, html`<button type="button" @click=${close}>${T.leave.yes}</button>`) : nothing}${body(close)}
+    render(html`<header class="ok-ask-heading">${portrait?.()}<div>
+      <h2 class="ok-ask-title" id=${id}>${typeof title === "function" ? title() : title}</h2>
+      ${text ? html`<p class="ok-ask-text" id="${id}-text">${typeof text === "function" ? text() : text}</p>` : nothing}
+    </div></header>
+      ${leaving ? problemLine(T.leave.lost, html`<button type="button" @click=${close}>${T.leave.yes}</button>`) : nothing}${body(close)}
       <span class="ok-ask-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: leave })}</span>`, box);
     // It stays so: while it is being saved, its fields are only to be read.
     if (box.querySelector(TYPED)) box.classList.add("ok-writes");
