@@ -7,6 +7,7 @@ import { bare, UNSEEN } from "../mail-out/letter.mjs";
 import { repeated } from "../way-out/way-out.mjs";
 import { conversation, textOf } from "./client.mjs";
 import { Failure } from "./failure.mjs";
+import { layoutOf, proseReader } from "./prose.mjs";
 import t from "./es.mjs";
 
 class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
@@ -18,6 +19,8 @@ const TIMES = { portal: 3000, sign: 8000, work: 9000 };
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
 const FILES = ["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name, TYPES[name.split(".").at(-1)], readFileSync(new URL(name, import.meta.url), "utf8")]);
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+/** What the place that gives the keys says when it has not looked at what was asked: asking again later is of use. Some say it inside a 200. */
+const LATER = ["temporarily_unavailable", "server_error", "ratelimited", "rate_limited", "internal_error", "fatal_error", "service_unavailable", "request_timeout"];
 const part = (text) => JSON.parse(Buffer.from(text, "base64url")), sha = (text) => createHash("sha256").update(text).digest("base64url"), day = (at) => (at ? new Date(at).toISOString() : null);
 
 // ---- What the program wrote, for whoever reads it
@@ -42,17 +45,20 @@ const when = (ms) => { const at = new Date(ms), two = (n) => String(n).padStart(
 const filled = (say, values) => Object.fromEntries(Object.entries(say).map(([name, value]) => [name, typeof value === "string" && /^\{(?:where|id|text)\}$/.test(value) ? values[value.slice(1, -1)] : value]));
 
 /**
- * @param {{ manifest: object, issuer: string, jwk: object, credential: string, outside: string, signIn: string[], keep: object, base?: string, times?: object, fetchImpl?: Function }} o
+ * @param {{ manifest: object, issuer: string, jwk: object, credential: string, outside: string, signIn: string[], keep: object, base?: string, times?: object, fetchImpl?: Function, tell?: (line: string) => void }} o
  *   `outside` and `signIn`, the accepted addresses; `credential`, the one of the application, to ask the portal
  * @returns the function that answers each request, with `round()`, which looks at every connection
  */
-export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, keep, base = "http://proxy:8081/internal/", times = {}, fetchImpl = fetch }) {
+export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, keep, base = "http://proxy:8081/internal/", times = {}, fetchImpl = fetch, tell = console.log }) {
   const application = manifest.nombre, path = manifest.ruta.slice(1, -1), card = manifest.servidor.mcp, names = Object.keys(card.actions);
   const operations = new Map(manifest.agent_operations.map((one) => [one.id + "@" + one.version, one]));
   const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), authorization = "Bearer " + credential, wait = { ...TIMES, ...times };
+  const readers = new Map(manifest.agent_operations.flatMap(({ mcp }) => Object.values(mcp)).flatMap(({ prose }) => (prose ? [[prose, proseReader(prose)]] : [])));
+  // What the keys are asked for: the whole address, or its name alone if that is what the program calls itself.
+  const resource = card.sign_in.resource === "name" ? new URL(outside).origin : outside;
   const authorize = signIn[0] + card.sign_in.authorize, exchange = signIn.at(-1) + card.sign_in.token, back = `${issuer}/${path}/_key/return`;
   const files = new Map(FILES.map(([name, type, body]) => [name === "page.html" ? "" : name, { type, body: body.replaceAll("{{application}}", application).replaceAll("{{path}}", path) }]));
-  const used = new Map(), spent = new Map(), last = new Map(), signing = new Map(), hide = Buffer.from(hkdfSync("sha256", credential, Buffer.alloc(0), "oiksys.outside-mcp.v1 target", 32));
+  const used = new Map(), spent = new Map(), last = new Map(), signing = new Map(), told = new Map(), hide = Buffer.from(hkdfSync("sha256", credential, Buffer.alloc(0), "oiksys.outside-mcp.v1 target", 32));
   /** What is done with one thing goes one after another. */
   function inTurn(what, work) {
     const mine = (last.get(what) ?? Promise.resolve()).then(work, work), done = mine.catch(() => {});
@@ -155,9 +161,10 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     let said;
     try {
       const response = await fetchImpl(exchange, { method: "POST", redirect: "manual", signal, headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ ...form, client_id: known.client, client_secret: secret, resource: outside }).toString() });
+        body: new URLSearchParams({ ...form, client_id: known.client, client_secret: secret, resource }).toString() });
       if (response.status === 429 || response.status >= 500 || response.status >= 300 && response.status < 400 || response.status < 200) { await response.body?.cancel(); throw Error(); }
       said = JSON.parse(await textOf(response));
+      if (LATER.includes(said?.error)) throw Error();
       if (!response.ok) return { refused: true };
     } catch { throw new Failure("unreachable"); }
     const { access, refresh, expires, account, name } = card.sign_in.answer, key = pick(said, access), again = refresh && pick(said, refresh), seconds = Number(expires && pick(said, expires));
@@ -210,18 +217,29 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
   }
   /** Keeps what the program says of its actions. What changed closes for everybody. */
   function look(found) { for (const name of keep.saw(found, names)) keep.note(null, "action_changed", name); }
-  const rowsOf = (said, list) => { const rows = pick(said, list); if (!Array.isArray(rows) || !rows.every((row) => row && typeof row === "object")) throw new Failure("unreachable"); return rows; };
-  /** The places of this person, as the program calls them, among which `find` looks. */
-  async function placesOf(call, { action, say, list, id, name }, where) {
-    return rowsOf(await call(action, filled(say, { where })), list).flatMap((row) => {
-      const key = pick(row, id), called = cleaned(pick(row, name), 200)?.text;
-      return ["string", "number"].includes(typeof key) && String(key).length <= 200 && called ? [{ id: key, name: called }] : [];
-    });
+  /** The rows of an answer, and whether the program says that it has more. They are in a list, or in a text that the card says how to read. */
+  function rowsOf(said, { action, list, prose, more }) {
+    const found = pick(said, list), { rows, more: left } = prose ? readers.get(prose)(found) ?? {} : { rows: found, more: more ? Boolean(pick(said, more)) : false };
+    if (prose && !rows) {
+      const line = JSON.stringify({ not_understood: action, fields: Object.keys(said ?? {}).filter((name) => /^[a-z_]{1,40}$/.test(name)).slice(0, 12), layout: typeof found === "string" ? layoutOf(found, prose) : null });
+      if (told.get(action) !== line) { told.set(action, line); tell(line); }
+    }
+    if (!Array.isArray(rows) || !rows.every((row) => row && typeof row === "object")) throw new Failure("unreachable");
+    return { rows, more: left };
   }
-  /** The place that a person means: the one with that whole name, or the only one that has those words. */
+  /** The places of this person, as the program calls them, among which `find` looks. */
+  async function placesOf(call, find, where) {
+    const { rows, more } = rowsOf(await call(find.action, filled(find.say, { where })), find);
+    return { more, all: rows.flatMap((row) => {
+      const key = pick(row, find.id), called = cleaned(pick(row, find.name), 200)?.text;
+      return ["string", "number"].includes(typeof key) && String(key).length <= 200 && called ? [{ id: key, name: called }] : [];
+    }) };
+  }
+  /** The place that a person means: the one with that whole name, or the only one that has those words. With places that have not come, only the whole name says which one. */
   async function placeOf(call, find, where) {
-    const all = await placesOf(call, find, where), asked = plain(where), whole = all.filter((one) => plain(one.name) === asked);
+    const { all, more } = await placesOf(call, find, where), asked = plain(where), whole = all.filter((one) => plain(one.name) === asked);
     const fit = !asked ? [] : whole.length ? whole : all.filter((one) => ` ${plain(one.name)} `.includes(` ${asked} `));
+    if (asked && more && !whole.length) throw new Failure("several");
     if (fit.length !== 1) throw new Failure(fit.length ? "several" : "no_match");
     return fit[0];
   }
@@ -246,7 +264,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       charge(pass.sub);
       ({ place, rows, more } = await inside(one, actionsOf(op), within(closed, wait.work), async (call) => {
         const place = await placeOf(call, find, where), said = await call(how.action, filled(how.say, { where, id: place.id }));
-        return { place, rows: rowsOf(said, how.list), more: how.more ? Boolean(pick(said, how.more)) : false };
+        return { place, ...rowsOf(said, how) };
       }));
       if (rows.some((row) => momentOf(pick(row, how.at)) === null)) throw new Failure("unreachable");
     } catch (error) { return none(failureOf(error).code); }
@@ -303,7 +321,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     try {
       await inside(one, actionsOf(op), within(closed, wait.work), async (call) => {
         // Their yes was for a place with that name. If it is called another way or is not theirs any more, it is not what they read.
-        if (!(await placesOf(call, op.mcp.find, place.name)).some((now_) => now_.id === place.id && now_.name === place.name)) no(409, "changed");
+        if (!(await placesOf(call, op.mcp.find, place.name)).all.some((now_) => now_.id === place.id && now_.name === place.name)) no(409, "changed");
         const fresh = await live(pass);
         if (fresh.agents_generation !== generation || JSON.stringify(fresh.approval) !== JSON.stringify(approval) || closed.aborted) no(403, "forbidden");
         if (!same(one)) no(409, "changed");
@@ -315,7 +333,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       });
     } catch (error) {
       const known = keep.outcome(id, pass.sub);
-      // The program did not let the request in (HTTP 401, 403 or 429), so it did nothing with it.
+      // The program did not let the request in (HTTP 401 or 403), so it did nothing with it.
       if (known === "unknown" && error instanceof Failure && error.undone) keep.settled(id, "none");
       else if (known) return receipt(pass);
       if (error instanceof Refused) throw error;
@@ -358,7 +376,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (own.length >= BEGUN) signing.delete(own[0][0]);
     const state = randomBytes(32).toString("base64url"), verifier = randomBytes(32).toString("base64url");
     signing.set(state, { who, generation, mark, verifier, client: known.id, until: now() + SIGNING_IN });
-    return { go: authorize + "?" + new URLSearchParams({ response_type: "code", client_id: known.client, redirect_uri: back, scope: card.sign_in.scope, state, code_challenge: sha(verifier), code_challenge_method: "S256", resource: outside }) };
+    return { go: authorize + "?" + new URLSearchParams({ response_type: "code", client_id: known.client, redirect_uri: back, scope: card.sign_in.scope, state, code_challenge: sha(verifier), code_challenge_method: "S256", resource }) };
   }
   async function finish(who, generation, { code, state, secret }) {
     const begun = typeof state === "string" ? signing.get(state) : null;

@@ -33,8 +33,8 @@ const message = {
   prepared(body, { text }, op) {
     if (!exact(body, ["account", "where", "target"]) || body.account !== null && !line(body.account, 200) || !line(body.where, 200)
       || typeof body.target !== "string" || !/^[A-Za-z0-9_-]{1,2000}$/.test(body.target)) fail(503, "unavailable");
-    const { account, where } = body, { place, everybody } = op.outsideMcp;
-    return { subject: where, parts: [{ client: { id: null }, do: {}, text, without: [], message: { program: op.app, account, place, where, everybody },
+    const { account, where } = body, { place, everybody, adds } = op.outsideMcp;
+    return { subject: where, parts: [{ client: { id: null }, do: {}, text, without: [], message: { program: op.app, account, place, where, everybody, ...(adds ? { adds } : {}) },
       items: [{ title: where, who: [], due: null, labels: [], seal: body }] }] };
   },
   digest: (op, part, { text }) => version([op.id, part.message.where, text]),
