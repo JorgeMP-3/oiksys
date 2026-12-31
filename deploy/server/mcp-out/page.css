@@ -1,0 +1,19 @@
+/* The page where an account is connected (oiksys.outside-mcp.v1, section 3). Colours, type and controls are those of the frame. */
+.account-two { display: grid; grid-template-columns: minmax(0, 38rem) minmax(0, 26rem); gap: var(--ok-sp-6) 4rem; align-items: start; }
+.account p, .account li, .account-address { overflow-wrap: anywhere; }
+.account .ok-h2 { margin: 0 0 var(--ok-sp-3); }
+.account .ok-alert { max-width: 38rem; margin: 0 0 var(--ok-sp-4); }
+.account ol { margin: 0 0 var(--ok-sp-5); padding-inline-start: 1.25rem; }
+.account li { margin: var(--ok-sp-2) 0; }
+.account form { display: grid; gap: var(--ok-sp-4); margin-top: var(--ok-sp-4); }
+.account-state { margin: 0 0 var(--ok-sp-2); font-size: var(--ok-t-lead); }
+.account-state bdi { display: block; }
+.account-do { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2); margin-top: var(--ok-sp-4); }
+.account-do .ok-btn { min-height: 2.75rem; }
+.account-side ul { margin: 0; padding: 0; list-style: none; }
+/* It is not a password field: the browser would offer to keep it. */
+.account-key { -webkit-text-security: disc; }
+.account-company { max-width: 38rem; margin-top: 3rem; }
+.account-company summary { min-height: 2.75rem; align-content: center; }
+@media (max-width: 60rem) { .account-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 37.5rem) { .account-do .ok-btn { width: 100%; } }

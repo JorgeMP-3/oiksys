@@ -1,0 +1,22 @@
+[Unit]
+Description=Canales (invented agency)
+After=docker.service
+Wants=docker.service
+
+[Service]
+WorkingDirectory=/srv/agency-chat
+ExecStart=/usr/bin/python3 -EsB server.py
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/agency-chat/data
+InaccessiblePaths=/srv/agency-chat/data/root.key
+CapabilityBoundingSet=
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target
