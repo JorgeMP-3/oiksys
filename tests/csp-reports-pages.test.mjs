@@ -21,6 +21,8 @@ test("a report of a page of the frame is counted on that page; never with an ide
   assert.equal(reportPage("/next/clientes/ana.ruiz@example.test"), "/next/clientes/");
   // Something under /next/ that is no page: one bucket, with nothing of the address in it.
   for (const path of ["/next/usuario-privado/", "/next/planificadorx/", "/next/x/planificador/", "/next//"]) assert.equal(reportPage(path), "/next/[otra]/", path);
+  // A tool, and a version of it that is being tried: all as one, without its name.
+  assert.deepEqual(["/m/resumen/", "/m/resumen/index.html", "/m/~0a1b/index.html", "/m/"].map(reportPage), Array(4).fill("/m/"));
   // The addresses of the previous interface, by their own name too.
   assert.deepEqual(["/", "/aplicaciones/usuario-privado", "/guias/", "/usuario-privado/x", "/nextx/planificador/", "/anuncios/app/clientes/7"].map(reportPage),
     ["/", "/aplicaciones/", "/guias/", "/[otra]/", "/[otra]/", "/anuncios/"]);

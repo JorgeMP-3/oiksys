@@ -258,7 +258,7 @@ test("box: whoever has no permission neither sees it in the menu nor opens it; o
   }
   const svg = await ana.page.goto(PUBLIC_ORIGIN + "/m/prueba/assets/fuga.svg");
   assert.equal(svg.status(), 200);
-  assert.equal(svg.headers()["content-security-policy"], "default-src 'none'; sandbox; report-uri /api/bff/v1/csp-informes");
+  assert.equal(svg.headers()["content-security-policy"], "default-src 'none'; sandbox; report-uri /api/bff/v1/csp-informes?m");
   await ana.page.waitForTimeout(800);
   assert.equal(ana.page.url(), PUBLIC_ORIGIN + "/m/prueba/assets/fuga.svg", "the SVG did not navigate");
   assert.deepEqual(ana.registro.anuncios, []);
