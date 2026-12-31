@@ -7,6 +7,7 @@ const DAY = 86_400_000, at = (one) => Date.parse(one.at), last = (a, b) => (at(a
 /**
  * What the agents read and what they asked for, together: `{ days, rows: [{ agent, person, at, days: Map(day → [{ client, at, parts }]) }], cut }`. In a day,
  * each client is there once, with the last time. `parts`: `{ kind: "texts", known, questions, at }`, or `{ kind: "asked", app, times, at }`.
+ * What is only of the person has the program in the place of the client, and `read` and `purpose`: which read it was, and what its card calls it.
  * `cut`: there is more in those thirty days. Where one of the two lists ends the other ends too: a day would look as if nothing else had been read.
  */
 export function consulted({ lines, total, asked }) {
@@ -15,14 +16,14 @@ export function consulted({ lines, total, asked }) {
   const put = (one, client, part) => {
     const row = rows.get(one.agent.id) ?? rows.set(one.agent.id, { agent: one.agent, person: one.person, at: one.at, days: new Map() }).get(one.agent.id);
     const cell = row.days.get(one.day) ?? row.days.set(one.day, new Map()).get(one.day), own = cell.get(client.id) ?? cell.set(client.id, { client, at: one.at, parts: [] }).get(client.id);
-    const same = part.app && own.parts.find((other) => other.app?.id === part.app.id);
+    const same = part.app && own.parts.find((other) => other.app?.id === part.app.id && other.read === part.read);
     days.add(one.day);
     row.at = last(row, one); own.at = last(own, one);
     // «My tasks» of one client and of all of them are two lines of the same thing.
     if (same) Object.assign(same, { times: same.times + part.times, at: last(same, part) }); else own.parts.push(part);
   };
   for (const one of lines) if (at(one) >= from) put(one, one.client, { kind: "texts", known: one.known, questions: one.questions, at: one.at });
-  for (const one of asked.lines) if (at(one) >= from) for (const client of one.clients) put(one, client, { kind: "asked", app: one.app, times: one.times, at: one.at });
+  for (const one of asked.lines) if (at(one) >= from) for (const client of one.clients) put(one, client, { kind: "asked", app: one.app, ...(client.program ? { read: one.read, purpose: one.purpose } : {}), times: one.times, at: one.at });
   const sorted = [...rows.values()].map((row) => ({ ...row, days: new Map([...row.days].map(([day, cell]) => [day, [...cell.values()].sort((a, b) => at(b) - at(a))])) })).sort((a, b) => at(b) - at(a));
   return { days: [...days].sort(), rows: sorted, cut: short.length > 0 };
 }

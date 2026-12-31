@@ -44,7 +44,7 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     page.on("pageerror", (error) => / due to access control checks\.$/.test(error.message) || errors.push(error.message));
     await page.addLocatorHandler(page.locator(".is-late button"), (late) => late.click());
     await page.goto(`${demo.address}${HOME}?rol=${role}`);
-    await page.locator(".ok-list-area .ok-row").first().waitFor();
+    await page.locator(".ok-list-area[aria-busy=false] .ok-row").first().waitFor(); // While it is still reading, a press on a row can be lost.
     return { page, errors, api: apiOf(page), wide: (at ? ANSWERERS : ASKERS).wide,
       home: async () => { await page.goto(demo.address + HOME); await page.locator(".ok-list-area[aria-busy=false]").waitFor(); },
       opens: async (words) => { await row(page, words).locator(".ok-row-main").click(); await panel(page).locator(".ok-talk, .ok-panel-do").first().waitFor(); await calm(page); } };

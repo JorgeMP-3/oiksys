@@ -10,9 +10,10 @@ const HIDDEN = new Set(["script", "style", "template", "iframe", "noscript", "te
 const PICTURES = new Set(["img", "image-component"]);
 const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0", sol: "/", bsol: "\\", period: ".", colon: ":", num: "#", percnt: "%", lowbar: "_", hyphen: "-", dash: "-", shy: "\u00ad", iexcl: "¡", iquest: "¿", euro: "€", hellip: "…", ndash: "–", mdash: "—", laquo: "«", raquo: "»", middot: "·", ordf: "ª", ordm: "º", deg: "°",
   aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", uuml: "ü", ccedil: "ç", Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", Ntilde: "Ñ", Uuml: "Ü", Ccedil: "Ç" };
-// What nobody sees on a screen is not written again either: what draws nothing or turns the line round. An emoji keeps the one that gives it its colours.
-const UNSEEN = /[^\P{Cc}\n]|\p{Cf}|(?![\ufe0e\ufe0f])\p{Default_Ignorable_Code_Point}|\u2800|(?<!\p{Emoji})[\ufe0e\ufe0f]/gu;
-export const seen = (text) => text.toWellFormed().replace(/\r\n?/g, "\n").replace(/[\t\u2028\u2029]/g, " ").replace(UNSEEN, "");
+// What nobody sees on a screen is not written again either: what draws nothing or turns the line round, and nothing that src/characters.mjs refuses stays. An
+// emoji keeps the one that gives it its colours. A space of another width is a space, and only the one that does not part a line stays: a price has it.
+const UNSEEN = /[^\P{Cc}\n]|[\p{Cf}\u2800\ufffc]|(?![\ufe0e\ufe0f])\p{Default_Ignorable_Code_Point}|(?<!(?![\d#*])\p{Emoji})(?<![\d#*](?=\ufe0f\u20e3))[\ufe0e\ufe0f]/gu;
+export const seen = (text) => text.toWellFormed().replace(/\r\n?/g, "\n").replace(/(?!\u00a0)[\t\u2028\u2029\p{Zs}]/gu, " ").replace(UNSEEN, "");
 /** A name, in one line. */
 export const lineOf = (text) => seen(text).replace(/\s+/g, " ").trim();
 const read = (text) => seen(text.replace(/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|([a-zA-Z]{2,8}));?/g, (all, ten, sixteen, name) => {
@@ -99,7 +100,8 @@ export function textFor(html, { outside, people, swap = (one) => one, tally = {}
       else if (from[at + 1] === "!" || from[at + 1] === "?") { const end = from.indexOf(">", at); at = end < 0 ? from.length : end + 1; }
       else { tag = tagAt(from, at); if (tag) at = tag.end; else { text += "<"; at++; } }
     }
-    if (text) out.push(written(swap(words(read(text), is, tally))));
+    // Several spaces are drawn as one, so they are one. Where they are drawn as they are, they stay.
+    if (text) { const said = swap(words(read(text), is, tally)); out.push(written(open.includes("pre") ? said : said.replace(/ {2,}/g, " "))); }
     if (!tag) continue;
     const { name, closes, has } = tag;
     if (closes) { if (PLAIN.has(name) || name === "a") close(name); }
@@ -121,7 +123,7 @@ export function textFor(html, { outside, people, swap = (one) => one, tally = {}
 /** What somebody reads of a text of here, with its lines and without tags. A box to tick is «☐», and a mention, «@…». */
 export function readable(html) {
   const lines = html.replace(/<li[^>]*>/g, "\n• ").replace(/<input[^>]*>/g, "☐ ").replace(/<mention-component[^>]*>/g, "@…").replace(/<(?:br|hr|p|div|h[1-6]|tr|blockquote|pre|ul|ol)(?: [^>]*)?>/g, "\n").replace(/<\/t[dh]>/g, "  ").replace(/<[^>]*>/g, "");
-  return read(lines).replace(/\n• \n+/g, "\n• ").replace(/[^\S\n]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return read(lines).replace(/\n• \n+/g, "\n• ").replace(/[^\S\n]+\n/g, "\n").replace(/(?<=[^ \n]) {2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 }
 // What a tag of here may say without being read: that a list has boxes, that they start again and the number of its first line.
 const QUIET = /^<\/?[a-z0-9-]+(?: (?:data-type="task(?:List|Item)"|data-checked="false"|start="\d{1,6}"|type="checkbox"))*>$/;
