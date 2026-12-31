@@ -3758,7 +3758,7 @@
   },
   {
     "name": "list_app_reads",
-    "description": "Find what I allow now: `operations` to read, and `changes` to prepare for my approval. Call again for each live question.",
+    "description": "Find what I allow now: `operations` to read, and `changes` to prepare for my approval, also a message to send by Telegram or in another program. Call again for each live question.",
     "inputSchema": {
       "properties": {},
       "title": "list_app_readsArguments",
@@ -4164,7 +4164,7 @@
   },
   {
     "name": "prepare_message",
-    "description": "Prepare what this person will say about a question between areas: what is missing before it can be answered, or the reply to what they were asked back. It sends nothing. Only the person sends it, in «Inicio» of the portal. Read my_requests with that `id` first. Write one short thing, in the language of the person and in their name, only from what they told you or what is known of this client. Never prepare one only to thank or to say that it is understood: they have the button «Visto». The answer that is kept is not a message: that is draft_answer. After preparing one, stop: never wait for a reply or prepare the next one. `message_id` is that of a prepared message to replace, and only when the person says so.",
+    "description": "Prepare what this person will say about a question between areas: what is missing before it can be answered, or the reply to what they were asked back. Not for a message to somebody by Telegram, by mail or in another program: that is prepare_change. It sends nothing. Only the person sends it, in «Inicio» of the portal. Read my_requests with that `id` first. Write one short thing, in the language of the person and in their name, only from what they told you or what is known of this client. Never prepare one only to thank or to say that it is understood: they have the button «Visto». The answer that is kept is not a message: that is draft_answer. After preparing one, stop: never wait for a reply or prepare the next one. `message_id` is that of a prepared message to replace, and only when the person says so.",
     "inputSchema": {
       "properties": {
         "id": {

@@ -48,7 +48,8 @@ the default. The PUT takes exactly that object, with the usual Origin and CSRF c
 with their own login only. No person identifier, query, address or message is accepted.
 
 In a company with [Telegram](oiksys-telegram-v1.md#4-where-a-person-wants-their-notices) there is also `way`, `mail` or
-`telegram`. Only the last step below changes for whoever chose it. What waits, the ten minutes, the marks and the attempts are the same.
+`telegram`. Only the last step below changes for whoever chose it. What waits, the ten minutes, the marks and the attempts are the same,
+and if the last attempt surely did not leave, it goes by mail.
 
 ## Delivery
 

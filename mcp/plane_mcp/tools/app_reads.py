@@ -153,7 +153,7 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=READ)
     async def list_app_reads() -> dict[str, Any]:
-        """Find what I allow now: `operations` to read, and `changes` to prepare for my approval. Call again for each live question."""
+        """Find what I allow now: `operations` to read, and `changes` to prepare for my approval, also a message to send by Telegram or in another program. Call again for each live question."""
         return await request('list')
 
     @server.tool(structured_output=True, annotations=READ)
@@ -190,7 +190,8 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=WRITE)
     async def prepare_change(operation: str, input: dict[str, Any]) -> dict[str, Any]:
-        """Only on the person's explicit request, prepare one of the listed `changes` for their approval. It changes nothing.
+        """Send a message by Telegram or in a channel of another program, answer a letter, finish or hand over tasks, move an appointment, copy a piece: prepare it here for the person's approval.
+        Only on their explicit request, and only what `list_app_reads` gives now in `changes`: call it first. This sends and changes nothing.
         `input` has the fields that `list_app_reads` gives for it, and `help` explains some. A `project-item` is the id of a task from a fresh read, or
         PROJECT.ITEM with the two identifiers of a Plane address that the person gives. A `client` or a `person` is the name that they used. A `date` is YYYY-MM-DD.
         For mail.reply@1 use the id of one letter the person chose as ref and only the text they asked for. For a message in another program, `where` is the place as the person calls it.

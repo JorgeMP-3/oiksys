@@ -20170,7 +20170,8 @@
         "type": "object", "additionalProperties": false, "required": ["enabled"],
         "properties": { "enabled": { "type": "boolean", "default": true },
           "way": { "type": "string", "enum": ["mail", "telegram"], "description": "Only with Telegram installed, and for whoever may use it" },
-          "telegram": { "type": "string", "enum": ["on", "off"], "description": "Whether whoever administers has it turned on. While it is off the notices go by mail" } }
+          "telegram": { "type": "string", "enum": ["on", "off"], "description": "Whether whoever administers has it turned on. While it is off the notices go by mail" },
+          "mail": { "type": "boolean", "description": "Together with the two before: whether this person has a verified address. Without one, what does not reach their Telegram goes nowhere" } }
       },
       "WorkNoticesChoice": {
         "type": "object", "additionalProperties": false, "required": ["enabled"],
