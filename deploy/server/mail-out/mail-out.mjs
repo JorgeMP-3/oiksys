@@ -19,6 +19,8 @@ const line = value => typeof value === "string" && value.trim() !== "" && value.
 export const READS = "mail.written-by@1", REPLY = "mail.reply@1", WRITE = "mail.write@1";
 /** How far back an agent reads, and how many letters each time. The person is told both. */
 export const DAYS = 90, MOST = 10;
+/** The list of what came these days, from anybody and without its text: since the beginning of today, of yesterday, or of six days ago, and how many letters. */
+export const SINCE = { today: 0, yesterday: 1, week: 6 }, LISTED = 20;
 /** `whole`, what somebody does in the page of the key, all of it together: the gateway stops waiting after 25 s, and they would read that it failed when it did not. */
 const TIMES = { portal: 3000, connect: 10_000, read: 9000, leaving: 20_000, whole: 21_000 }, MINUTE = 60_000, PER_MINUTE = 20, AT_ONCE = 8, OF_ONE = 5, WAITING = 32, MANY = 200;
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
@@ -170,8 +172,11 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   const markOf = (one, { at, message, from }) => createHmac("sha256", hide).update(JSON.stringify(["answered", one.address, at, message, from.address])).digest("hex");
   function answerTo(who, one, letter) {
     const sent = letter.message ? keep.answered(who, markOf(one, letter)) : null;
-    return sent ? { answered: sent.result === "accepted" ? "sent" : "maybe", answered_at: day(sent.at) } : { answered: letter.answered ? "outside" : null, answered_at: null };
+    // Null, of a letter in a list: its provider did not say enough to know.
+    return sent ? { answered: sent.result === "accepted" ? "sent" : "maybe", answered_at: day(sent.at) } : { answered: letter.answered ? "outside" : letter.answered === null ? "unknown" : null, answered_at: null };
   }
+  /** When a day began, so many days ago, in the time zone of the company, which the installer gives to this container. */
+  const dayStarts = (ago) => { const at = new Date(now()); return new Date(at.getFullYear(), at.getMonth(), at.getDate() - ago).getTime(); };
   /** Who asks and what, from the portal and while the call goes on: neither the application nor the agent can say another thing. */
   async function live(pass) {
     const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
@@ -233,18 +238,21 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (pass.canal !== "agent" || pass.operation !== READS || !UUID.test(pass.connection_id) || !UUID.test(pass.jti) || pass.herramienta !== undefined || pass.intento !== undefined) no(403, "forbidden");
     // One pass reads once.
     once(pass);
-    const me = await live(pass), who = me.input?.who;
-    if (typeof who !== "string" || !who.trim()) no(403, "forbidden");
+    // With `who`, what somebody wrote, with its text. Without it, what came since a day, from anybody. With the two, what that one wrote since then.
+    const me = await live(pass), { who, since } = me.input ?? {}, from = since === undefined ? null : Object.hasOwn(SINCE, since) ? dayStarts(SINCE[since]) : no(403, "forbidden"), most = who === undefined ? LISTED : MOST;
+    if (who === undefined ? from === null : typeof who !== "string" || !who.trim()) no(403, "forbidden");
     const boxes = readable(id, me.agents_generation);
     if (!boxes.length) return { status: "not_connected", letters: [] };
     try { charge(id); } catch ({ code }) { return { status: code, letters: [] }; }
-    const said = await Promise.all(boxes.map((one) => roomOf(id, () => inside(one, left(), closed, async ({ search, read }) => {
-      const { refs, complete } = await search({ who, days: DAYS, most: MOST }), found = [];
+    const said = await Promise.all(boxes.map((one) => roomOf(id, () => inside(one, left(), closed, async ({ search, read, list }) => {
+      const given = (letter) => { const { message, ...rest } = letter; return { ...rest, ref: referenceOf(id, one, letter.ref), mailbox: one.address, ...answerTo(id, one, letter) }; };
+      if (who === undefined) { const { letters: all, complete } = await list({ since: from, most }); return { found: all.map(given), whole: complete }; }
+      const { refs, complete } = await search({ who, days: from === null ? DAYS : Math.ceil((now() - from) / 86400_000) + 1, most }), found = [];
       let whole = complete;
       for (const ref of refs) {
         // Somebody took it away meanwhile: it is no longer there to be read, and the rest is.
         const letter = await read(ref).catch((error) => { if (error.code !== "gone") throw error; whole = false; return null; });
-        if (letter) { const { message, ...given } = letter; found.push({ ...given, ref: referenceOf(id, one, letter.ref), mailbox: one.address, ...answerTo(id, one, letter) }); }
+        if (letter && (from === null || Date.parse(letter.at) >= from)) found.push(given(letter));
       }
       return { found, whole };
     })).catch((error) => ({ failure: error instanceof Failure ? error.code : "unreachable" }))));
@@ -252,7 +260,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const after = await live(pass), still = new Set(readable(id, after.agents_generation).map((one) => one.id));
     const fine = said.filter(({ failure }, n) => !failure && still.has(boxes[n].id)), all = fine.flatMap(({ found }) => found).sort((a, b) => b.at.localeCompare(a.at));
     if (!fine.length) return { status: said.find(({ failure }) => failure)?.failure ?? "reconnect", letters: [] };
-    return { status: fine.length === said.length && all.length <= MOST && fine.every(({ whole }) => whole) ? "complete" : "incomplete", letters: all.slice(0, MOST) };
+    return { status: fine.length === said.length && all.length <= most && fine.every(({ whole }) => whole) ? "complete" : "incomplete", letters: all.slice(0, most) };
   }
 
   // ---- What a person sends. Neither an address nor the contents of a letter are ever inputs of the agent.
