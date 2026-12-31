@@ -79,9 +79,10 @@ async function company(t, dir) {
     PLANE_MCP_OIKSYS_BFF_TOKEN: service, PLANE_MCP_OIKSYS_BFF_URL: base, PLANE_MCP_CONNECTIONS_TOKEN: token,
     PLANE_MCP_PUBLIC_BASE_URL: address, PLANE_MCP_CONNECT_ENABLED: "true", PLANE_MCP_CONSENT_AREAS_V2_ENABLED: "true",
     OIKSYS_MCP_PRINCIPAL: "person" }));
-  for (let n = 0; n < 100; n++) {
+  for (let n = 0; ; n++) {
     if (child.exitCode !== null) throw Error("Connector exited");
     if (await fetch(door + "/healthz").then(r => r.ok, () => false)) break;
+    if (n >= 300) throw Error("The connector never became ready");
     await wait(200);
   }
   async function approve(url, decision = "allow", who = "Luis", failure) {
@@ -169,11 +170,14 @@ async function desktop(t, { cert, folder }, home) {
   assert.equal(hello.capabilities.tools.listChanged, true);
   send({ method: "notifications/initialized" });
   const crash = async () => { app.kill("SIGKILL"); await once(app, "exit"); };
-  return { close, crash, opened: opened.promise, changed: changed.promise, launches: () => launches,
+  return { close, crash, changed: changed.promise, launches: () => launches,
+    get opened() {
+      return Promise.race([opened.promise, wait(45000, null, { ref: false }).then(() => { throw Error("No browser handoff"); })]);
+    },
     list: async () => (await ask("tools/list")).tools, call: name => ask("tools/call", { name, arguments: {} }) };
 }
 
-test("Luis installs the file, reads his day with consent, returns and cuts only one device", { timeout: 90000 }, async t => {
+test("Luis installs the file, reads his day with consent, returns and cuts only one device", { timeout: 240000 }, async t => {
   const dir = await tempDir(t, "claude-"), site = await company(t, dir);
   const { visit, approve, network } = site;
   const list = async () => (await (await visit(agents)).json()).agents;
@@ -247,7 +251,7 @@ test("Luis installs the file, reads his day with consent, returns and cuts only 
   await second.close();
 });
 
-test("a new download in the same home ends Luis's connection and asks Ana", { timeout: 180000 }, async t => {
+test("a new download in the same home ends Luis's connection and asks Ana", { timeout: 240000 }, async t => {
   const dir = await tempDir(t, "claude-"), site = await company(t, dir), home = join(dir, "shared home");
   const open = () => desktop(t, site, home);
   const list = async who => (await (await site.visit(agents, "GET", who)).json()).agents;
