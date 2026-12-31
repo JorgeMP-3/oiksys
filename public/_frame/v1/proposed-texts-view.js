@@ -11,7 +11,7 @@ import { programName } from "./agents-model.js";
 import { agentFace, face } from "./faces.js";
 import { button, goingOn, icon, inField, loading, plain, problemLine } from "./work-controls.js";
 import { momentOf } from "./clients-context.js";
-import { TITLES } from "./known-topics.js";
+import { isCompany, TITLES } from "./known-topics.js";
 import { doubtOf } from "./proposed-texts.js";
 import { wholeBox } from "./whole-box.js";
 
@@ -83,13 +83,13 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
   // ── One at a time ──
   function one(client, now, state) {
     const n = proposed.all(client).length, own = proposed.edit(client), mine = own?.id === now.id, doing = proposed.doing(now.id), problem = doing?.kind === "refused" ? doing.problem.kind : null, doubt = doubtOf(mine ? own : now), there = thereOf(client, now);
-    return html`<header>${agentFace(me, "l")}<p><b id="ok-pt-title" tabindex="-1">${P.title(n)}</b><small>${P.from(programName(now.program, 60), momentOf(now.at, Date.now(), timeZone), n)}</small></p>${button({ label: P.later, variant: "quiet", click: () => go(false) })}</header>
+    return html`<header>${agentFace(me, "l")}<p><b id="ok-pt-title" tabindex="-1">${isCompany(nameOf(client)) ? P.row.title(n, nameOf(client)) : P.title(n)}</b><small>${P.from(programName(now.program, 60), momentOf(now.at, Date.now(), timeZone), n)}</small></p>${button({ label: P.later, variant: "quiet", click: () => go(false) })}</header>
       ${keyed(now.id, html`<div class="ok-pt-large ${now.over ? "is-over" : ""}" data-proposed=${now.id} data-long=${longOf(now.text)}>
         <h3 id="ok-pt-now" tabindex="-1">${now.title}</h3>
         ${now.over ? html`<div class="ok-pt-over"><small>${P.over.now}</small><p class="ok-pt-text">${now.over.title === now.title ? nothing : html`<b>${now.over.title}.</b> `}<s>${now.over.text}</s></p>${there.said ? html`<p class="ok-pt-said">${face(people.of(there.by), "l")}<span>${there.said}</span></p>` : nothing}</div>` : nothing}
         <div class="ok-pt-new">${now.over ? html`<small>${P.over.would}</small>` : nothing}${mine ? form(client, own) : html`<p class="ok-pt-text">${now.text}</p>${said(now)}`}</div>
         ${there.newer ? html`<p class="ok-pt-doubt">${there.newer}</p>` : nothing}
-        ${doubt ? html`<p class="ok-pt-doubt">${P.doubt[doubt]}</p>` : nothing}
+        ${doubt ? html`<p class="ok-pt-doubt">${doubt === "reach" && isCompany(nameOf(client)) ? P.office.reach : P.doubt[doubt]}</p>` : nothing}
         ${problem ? problemLine(P.problems[problem] ?? P.problems.down) : nothing}</div>
       ${mine ? nothing : html`<p class="ok-pt-do is-new">${state.keeps ? html`${answer(client, now, "keep", now.over ? P.acts.change : P.acts.keep, !there.newer)}${answer(client, now, "correct", P.acts.correct)}` : nothing}
         ${answer(client, now, "discard", now.over ? P.acts.stay : P.acts.discard, Boolean(there.newer))}</p>`}`)}
@@ -111,7 +111,7 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
   }
   function end(client, state) {
     const all = proposed.all(client), n = (is) => all.filter((each) => each.is === is).length, gone = all.filter(({ is }) => is === "thrown"), first = state.keeps && state.missing.map((id) => ({ id, title: TITLES.get(id) })).find(({ title }) => title);
-    return html`<header>${agentFace(me, "l")}<p role="status"><b id="ok-pt-title" tabindex="-1">${n("going") ? P.end.going : P.end.done(n("kept") + n("corrected"), n("corrected"), n("thrown"))}</b>${n("kept") + n("corrected") ? html`<small>${P.end.where}</small>` : nothing}</p>${button({ label: P.end.close, variant: first ? "quiet" : "primary", click: () => go(false) })}</header>
+    return html`<header>${agentFace(me, "l")}<p role="status"><b id="ok-pt-title" tabindex="-1">${n("going") ? P.end.going : P.end.done(n("kept") + n("corrected"), n("corrected"), n("thrown"))}</b>${n("kept") + n("corrected") ? html`<small>${P.end.where}</small>` : nothing}</p>${button({ label: isCompany(nameOf(client)) ? P.office.close : P.end.close, variant: first ? "quiet" : "primary", click: () => go(false) })}</header>
       ${first ? keyed(first.id, lacking(client, first)) : html`<div class="ok-pt-large"><h3 id="ok-pt-now" tabindex="-1">${P.end.nothing}</h3></div>`}
       ${gone.length ? html`<ul class="ok-pt-thrown">${gone.map((each) => html`<li><span>${P.end.thrown(each.text)}</span>${state.keeps && free(client, each.title) ? button({ label: P.end.back, about: each.title, variant: "quiet", click: () => back(client, each) }) : nothing}</li>`)}</ul>` : nothing}`;
   }
@@ -206,5 +206,5 @@ export function proposedView({ proposed, me, people = { of: (one) => one }, name
     event.preventDefault();
     go(true);
   });
-  return { stage, list, here, going, missing, follow, deciding, waits: (client) => Boolean(proposed.of(client).waiting?.length) };
+  return { wholeTeam: (client) => proposed.of(client).wholeTeam === true, stage, list, here, going, missing, follow, deciding, waits: (client) => Boolean(proposed.of(client).waiting?.length) };
 }

@@ -39,9 +39,13 @@ export class ProposedTexts {
     return this.permissions.snapshot(async tx => {
       const access = await this.context.access(tx, me.id, clientId), texts = await this.context.texts(tx, clientId), rows = await this.waiting(tx, me.person, [clientId]);
       const now = new Map(texts.map(({ view }) => [view.id, view]));
+      // Only the office says whether the whole team can read it. Never send the list of people or their permissions.
+      const office = isCompany(access.client.name);
+      const team = office ? await this.permissions.among(await this.requests.known(tx), clientId, tx) : null;
+      const readers = team?.filter(one => one.may("clientes", "leer") && one.may("context", "leer"));
       return { schema_version: PROPOSED_SCHEMA, client: access.client, may_keep: access.edit, confirms: mayConfirm(access, me.id, me.id),
-        // Who would read it. Counting them asks for the permissions of everybody, so it is only done when there is something to say yes to.
-        readers: rows.length ? (await this.requests.crowd(tx, clientId)).length : null,
+        ...(office ? { whole_team: team.length > 0 && readers.length === team.length } : {}),
+        readers: rows.length ? (readers ?? await this.requests.crowd(tx, clientId)).length : null,
         waiting: rows.map(row => { const over = now.get(row.over_id); return { id: row.id, title: row.title, text: row.body, said: asSaid(row), program: row.program, at: iso(row.at),
           over: over ? { id: over.id, version: over.version, title: over.title, text: over.text } : null }; }),
         missing: this.missing(access.client, texts, await this.hasContacts(tx, clientId), rows) };

@@ -514,6 +514,45 @@ function page(store, tab = new Map()) {
   return { asking, tab, done, told, known, fill: async (question = ASKED, area = "admin") => { asking.ask(HOTEL.id); await tick(); asking.type({ question }); if (area) asking.type({ area }); } };
 }
 
+test("the office opens a question to answer, never one prepared by the person's own agent", async () => {
+  const store = company(), tab = new Map(), person = store.as(OLGA, tab), client = HOTEL.id;
+  const question = "¿Cómo se usa el plotter?", text = "Pide la llave en recepción.";
+  const office = () => createAsking({ ...person, done: () => {}, read: async (url) => {
+    const body = await person.read(url);
+    if (!url.includes("?client=")) return body;
+    return { ...body, mine: [], to_send: [{ id: "agent", question, your_turn: true }], to_answer: body.mine.filter(one => !one.answered).map(one => ({ ...one, your_turn: true })) };
+  } });
+  const open = async () => { const asking = office(); await asking.seen(client, { kind: "ready" }, true); await tick(); return asking; };
+  const empty = await open();
+  assert.equal(empty.answers.state(), null);
+  assert.deepEqual(empty.questions(client), []);
+  store.ask("one", question);
+  const first = await open();
+  assert.equal(first.answers.state().form.inline, true);
+  first.answers.type({ text });
+  first.seen("cl_another", null);
+  assert.equal(first.answers.state(), null);
+  const { answers } = await open();
+  assert.equal(answers.state().form.text, text);
+  await Promise.all([answers.draft(), answers.draft()]);
+  assert.deepEqual(store.texts, []);
+  assert.equal(answers.state().request.draft.title, "Cómo se usa el plotter");
+  await Promise.all([answers.approve(), answers.approve()]);
+  assert.deepEqual(store.texts.map(one => one.text), [text]);
+  assert.equal(store.way.writes.length, 2);
+});
+
+test("a question suggested by the search gives way to the words that were half written", async () => {
+  const store = company(), { asking, tab } = page(store);
+  await asking.ask(HOTEL.id, "plotter");
+  assert.equal(asking.form().question, "plotter");
+  asking.type({ question: "¿Dónde está el plotter?" });
+  asking.close();
+  const next = page(store, tab).asking;
+  await next.ask(HOTEL.id, "impresora");
+  assert.equal(next.form().question, "¿Dónde está el plotter?");
+});
+
 test("a question is asked once, to one of the areas that can answer, and is there with the others", async () => {
   const store = company(), one = page(store);
   await one.asking.seen(HOTEL.id, { kind: "ready", texts: [] });

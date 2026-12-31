@@ -7,6 +7,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import { count, delta, money } from "../../inicio-anuncios.js";
 import { CLIENT_PERIODS, FILTER_MAX, ofAnyClient } from "./clients-model.js";
+import { isCompany } from "./known-topics.js";
 import { clientView } from "./client-view.js";
 import { cardView } from "./client-card-view.js";
 import C from "./es-client.js";
@@ -87,7 +88,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
 
   const owns = Boolean(data.can?.includes("own_permissions")), admin = pageOf(data, "administration"), nameOf = (id) => clients.state().list.clients.find((one) => one.id === id)?.name ?? "", asked = askingView({ asking: asks, people, me: data.person?.id ?? "", name: data.person?.name, timeZone: data.time_zone, nameOf,
     // It is given to somebody else: `permissions` is about one's own.
-    alone: () => named(owns ? Q.alone.own : Q.alone.other), administration: owns ? admin : null });
+    alone: (id) => named((isCompany(nameOf(id)) ? Q.alone.office : Q.alone)[owns ? "own" : "other"]), administration: owns ? admin : null });
   /** Whether they may confirm what they write of that client, also before there is anything. */
   const confirms = (id) => clients.said(id, "context")?.confirms === true;
   /** What nobody has written is written at the foot of the column, with its name already there. What was half written goes before it. */
@@ -217,7 +218,7 @@ export function mountClients(place, { clients, context, proposed, card, people, 
     const link = location.origin + location.pathname + clients.link(one.id), copy = (what, did) => navigator.clipboard.writeText(what).then(() => clients.tell(did, one.name), () => clients.tell(did === "link" ? "notCopied" : "notCopiedReference", what));
     return [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }];
   }
-  const client = clientView({ clients, data, blocks, known, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, asking: named, fits, acts, open, draw: () => draw() });
+  const client = clientView({ clients, data, blocks, known, office: asked.office, companyLogo: place.dataset.companyLogo, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, asking: named, fits, acts, open, draw: () => draw() });
   /** What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. */
   function page(one) {
     ui.whole ||= !clients.workReading() && !blocks.some((block) => fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");

@@ -34,7 +34,7 @@ const dial = (phone) => "tel:" + phone.replace(/[^+0-9]/g, "");
  *   decided: (key: string) => boolean, asked: (texts: object[], client: string) => Set<string>, open: (series: object[], key: string, find: (key: string) => object | null, back?: object) => unknown }} o  `open`: a piece, large, over the page. `find`: that piece as it waits now.
  *   `decided`: whether this person has just answered about it. `asked`: the questions of a client that are said under a note of it
  */
-export function clientView({ clients, data, blocks, known, offered, card, people, decided, asked, blockOf, period, away, refOf, notRead, names, asking, fits, acts, draw, open }) {
+export function clientView({ clients, data, blocks, known, office, companyLogo, offered, card, people, decided, asked, blockOf, period, away, refOf, notRead, names, asking, fits, acts, draw, open }) {
   const ui = { shows: "all", all: new Set() }, moment = (iso) => momentOf(iso, Date.now(), data.time_zone), today = () => dayOf(new Date(), data.time_zone);
   const app = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id);
   const more = (id) => { ui.all.add(id); draw(); };
@@ -55,14 +55,16 @@ export function clientView({ clients, data, blocks, known, offered, card, people
   function who(one, page, deciding) {
     const answer = clients.answer("card"), ready = answer?.kind === "ready" ? answer : null, writes = Boolean(ready?.writes), own = ready?.card, contacts = ready ? card.contacts(one.id) : [];
     const looks = own ? { name: one.name, logo: own.logo, colour: own.colour } : one, few = some("people", contacts, PEOPLE), line = own?.line;
-    const doing = [...(writes ? [{ id: "card", label: T.acts.card, run: () => card.open(one.id, "card") }, { id: "contact", label: T.acts.contact, run: () => card.open(one.id, "contact") }] : []), ...acts(one)];
-    return html`<aside class="ok-cl-who" aria-label=${T.who}>
-      <div class="ok-cl-top">${logo(looks, "l")}${menu({ title: T.acts.more, items: doing, trigger: { label: T.acts.more, icon: "dots", only: true, variant: "quiet" } })}</div>
+    const company = isCompany(one.name), moreLabel = company ? T.office.more : T.acts.more;
+    const mark = company && !looks.logo && companyLogo ? { name: one.name, logo: { src: companyLogo, width: 84, height: 84, on: "any" } } : looks;
+    const doing = [...(writes ? [{ id: "card", label: T.acts.card, run: () => card.open(one.id, "card") }, ...company ? [] : [{ id: "contact", label: T.acts.contact, run: () => card.open(one.id, "contact") }]] : []), ...acts(one)];
+    return html`<aside class="ok-cl-who" aria-label=${company ? one.name : T.who}>
+      <div class="ok-cl-top">${logo(mark, "l")}${menu({ title: moreLabel, items: doing, trigger: { label: moreLabel, icon: "dots", only: true, variant: "quiet" } })}</div>
       <h2 class="ok-cl-name" id="ok-client-title" tabindex="-1" ${vars({ "--n": longest(one.name).toFixed(2) })}>${one.name}${refOf(one.id, true)}</h2>
-      ${line ? html`<p class="ok-cl-line">${line}</p>` : nothing}
-      ${answer?.kind === "down" ? problemLine(T.down, html`<button type="button" @click=${() => clients.retry("card")}>${W.retry}</button>`) : nothing}
-      ${deciding ? offered.list(one.id) : html`${contacts.length ? html`<ul class="ok-cl-people">${repeat(few, ({ id }) => id, (each, n) => person(each, !n, writes))}</ul>${rest("people", contacts, PEOPLE, T.lead.rest)}`
-        : ready && !isCompany(one.name) ? html`<div class="ok-cl-none"><p>${T.empty.contacts}</p>${writes ? button({ label: T.empty.contact, click: () => card.open(one.id, "contact") }) : nothing}</div>` : nothing}
+      ${line || company ? html`<p class="ok-cl-line">${line || T.office.line}</p>` : nothing}
+      ${answer?.kind === "down" ? problemLine(company ? T.office.down : T.down, html`<button type="button" @click=${() => clients.retry("card")}>${W.retry}</button>`) : nothing}
+      ${deciding ? offered.list(one.id) : html`${company ? (offered.wholeTeam(one.id) && clients.answer("context")?.kind === "ready" ? html`<p class="ok-office-team">${T.office.team}</p>` : nothing) : contacts.length ? html`<ul class="ok-cl-people">${repeat(few, ({ id }) => id, (each, n) => person(each, !n, writes))}</ul>${rest("people", contacts, PEOPLE, T.lead.rest)}`
+        : ready ? html`<div class="ok-cl-none"><p>${T.empty.contacts}</p>${writes ? button({ label: T.empty.contact, click: () => card.open(one.id, "contact") }) : nothing}</div>` : nothing}
       ${page.next.length || page.off.length || page.last.length ? html`<ul class="ok-cl-next" aria-label=${T.next.name}>${page.next.slice(0, FEW).map((next) => html`<li><a href=${next.href}><b ?data-late=${next.late}>${next.when}</b><span>${next.said}${didLine(next)}</span></a></li>`)}
         ${page.off.map((off) => html`<li class="is-off"><a href=${off.href}><b><s>${off.when}</s></b><span><s>${off.said}</s>${off.last.person.name ? didLine(off) : html`<small>${off.state}</small>`}</span></a></li>`)}
         ${page.last.slice(0, 1).map((last) => html`<li class="is-last"><a href=${last.href}><span>${last.state}</span><span>${last.said}</span></a></li>`)}</ul>` : nothing}`}
@@ -132,6 +134,25 @@ export function clientView({ clients, data, blocks, known, offered, card, people
     const said = asked(clients.answer("context")?.texts ?? [], one.id), others = now.others.map((other) => ({ ...other, beside: other.row.source === "requests" && said.has(other.row.id) }));
     return { ...now, others: [...others.filter(({ beside }) => !beside), ...others.filter(({ beside }) => beside)], pieces: now.pieces.map((piece) => (decided(piece.key) ? { ...piece, line: T.decided.sending } : piece)) };
   }
+  function officePage(one, own, now, said, whole) {
+    const ready = whole && said?.kind === "ready", { lead, rest } = ready ? office(one.id) : {};
+    // The person's unsent questions stay among the lines that open in Inicio. Actual questions and conversations open here.
+    const other = [now.lead, ...now.others].filter(item => item && !item.row.shows?.picture && (item.row.source !== "requests" || item.row.prepared));
+    const extra = html`${rest?.length ? html`<div class="ok-known-do">${rest}</div>` : nothing}
+      ${lines("others", T.lead.others, other)}${lines("arrived", T.lead.arrived, now.arrived)}
+      ${now.tasks.length ? tasks(one, now, false) : nothing}`;
+    return html`<article class="ok-cl ok-office" aria-labelledby="ok-client-title" ?data-question=${lead} ?data-empty=${ready && !said.texts.length}>
+      ${who(one, now, false)}
+      ${lead ?? nothing}
+      <section class="ok-cl-known" data-block="context" aria-labelledby="ok-b-context">
+        ${clients.state().list.old ? notRead(t.old, () => clients.fresh()) : nothing}
+        ${whole ? lacking(one, own.filter(block => block.id !== "context")) : nothing}
+        ${!whole || said?.kind === "loading" ? loading() : ready || said?.kind === "denied" ? known.column(said, one.id, extra)
+          : html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context">${K.name}</h3>
+            ${said?.kind === "down" ? problemLine(T.office.down, html`<button type="button" @click=${() => clients.retry("context")}>${W.retry}</button>`) : quiet(asking(K.denied.other))}</div>`}
+      </section>${reading(own)}
+    </article>`;
+  }
   /** @param {boolean} whole  whether what there is can be seen already: until then each part keeps its place */
   function page(one, whole) {
     const own = ownOf(one), context = own.find(({ id }) => id === "context"), said = context && clients.answer("context");
@@ -139,6 +160,7 @@ export function clientView({ clients, data, blocks, known, offered, card, people
     // What an application says only in words, and the figures of some days.
     const others = own.filter(({ id }) => { const answer = clients.answer(id); return !["context", "reads", "card"].includes(id) && !["omit", "link"].includes(answer?.kind) && !answer?.work && answer; }), dated = others.filter(({ id }) => ["ads", "attention", "crm"].includes(id));
     const sees = context && !["omit", "link"].includes(said?.kind), unclear = clients.workUnclear(one), tell = clients.workMore(), deciding = Boolean(context) && offered.deciding(one.id);
+    if (isCompany(one.name) && !deciding) return officePage(one, own, now, said, whole);
     // What is known and every application have said no: they see who the client is, and nothing more. An empty client is another thing,
     // and so are something that could not be read and Tareas, which has no block that says no: whoever has it may see their tasks here.
     const missing = away(one) !== nothing || clients.workLacks().length || clients.workUnseen(one.id).length, parts = own.filter(({ id }) => !["card", "reads"].includes(id));
@@ -160,7 +182,7 @@ export function clientView({ clients, data, blocks, known, offered, card, people
         </div>`}`}
       </div>${reading(own)}
       ${!sees ? nothing : html`<aside class="ok-cl-known" data-block="context" aria-labelledby="ok-b-context" aria-busy=${!whole || !said || said.kind === "loading" ? "true" : nothing}>${!whole || !said || said.kind === "loading" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${loading()}</div>`
-        : said.kind === "down" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${problemLine(K.down, html`<button type="button" @click=${() => clients.retry("context")}>${W.retry}</button>`)}</div>`
+        : said.kind === "down" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${problemLine(isCompany(one.name) ? T.office.down : K.down, html`<button type="button" @click=${() => clients.retry("context")}>${W.retry}</button>`)}</div>`
         : known.column(said, one.id)}</aside>`}
     </article>`;
   }
