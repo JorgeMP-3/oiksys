@@ -1,13 +1,10 @@
-// One hint from the initial paint of a private draft. This runs inside the opaque frame,
-// so the parent and the portal treat every field as untrusted. Never send text or errors.
+// Local hint in the author's tab only. The outer page chooses its own fixed words.
 (() => {
-  const script = document.currentScript;
-  const { origin } = new URL(script.src);
-  const labels = JSON.parse(script.dataset.labels);
-  let errors = 0, sent = false;
-  const count = () => { errors++; };
-  addEventListener("error", count);
-  addEventListener("unhandledrejection", count);
+  const { origin } = new URL(document.currentScript.src);
+  let error = false, sent = false;
+  const failed = () => { error = true; };
+  addEventListener("error", failed);
+  addEventListener("unhandledrejection", failed);
 
   function luminance(value) {
     // Skip translucent colours and pictures. This check is only for text on solid ground.
@@ -33,10 +30,10 @@
   function inspect() {
     if (sent) return;
     sent = true;
-    const root = document.querySelector("#root"), examples = new Set();
-    if (root?.querySelector("[data-tool-error]")) errors++;
+    const root = document.querySelector("#root");
+    if (root?.querySelector("[data-tool-error]")) error = true;
     const words = document.createTreeWalker(root ?? document.body, NodeFilter.SHOW_TEXT);
-    let low = 0, visible = 0;
+    let unreadable = false, visible = false;
     for (let i = 0; i < 2000 && words.nextNode(); i++) {
       const text = words.currentNode, element = text.parentElement;
       if (!element || element.closest("textarea,input,select,script,style,[contenteditable],[hidden]") || !text.data.trim()) continue;
@@ -44,14 +41,12 @@
       const range = document.createRange();
       range.selectNodeContents(text);
       if (!range.getClientRects().length) continue;
-      visible++;
-      if (!faint(element)) continue;
-      low++;
-      const index = labels.indexOf(text.data.trim());
-      if (index >= 0 && examples.size < 5) examples.add(index);
+      visible = true;
+      if (faint(element)) { unreadable = true; break; }
     }
     const overflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1;
-    parent.postMessage({ tipo: "oiksys.draft-check.v1", low, examples: [...examples], overflow, errors: Math.min(errors, 99), empty: !visible }, origin);
+    if (unreadable || overflow || error || !visible)
+      parent.postMessage({ tipo: "oiksys.draft-warning.v1", unreadable, overflow, error: error || !visible }, origin);
   }
 
   // Settle after the invented reads, or stop at the first interaction, before any input.

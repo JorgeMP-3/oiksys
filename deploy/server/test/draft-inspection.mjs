@@ -15,7 +15,7 @@ try {
       <script>onmessage = event => window.received = event.data;</script>
       <iframe sandbox="allow-scripts" src="/frame"></iframe>` });
     return route.fulfill({ contentType: "text/html", body: `
-      <script src="/check.js" data-labels='["Customer","Title"]'></script>
+      <script src="/check.js"></script>
       <main id="root" style="color:white;background:white;width:600px">
         <button style="color:white;background:white"><span>Customer</span></button>
         <span>Title</span><p style="color:black">Clear</p>
@@ -26,7 +26,7 @@ try {
   await page.goto(origin);
   await page.waitForFunction(() => window.received, null, { timeout: 6000 });
   assert.deepEqual(await page.evaluate(() => window.received), {
-    tipo: "oiksys.draft-check.v1", low: 2, examples: [0, 1], overflow: true, errors: 1, empty: false,
+    tipo: "oiksys.draft-warning.v1", unreadable: true, overflow: true, error: true,
   });
-  console.log("The opaque frame counted two faint labels, overflow and one error. It sent no text.");
+  console.log("The author sees local warnings for contrast, overflow and errors. No counts or text.");
 } finally { await browser.close(); }

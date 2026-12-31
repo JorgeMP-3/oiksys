@@ -10,23 +10,19 @@ startFrame();
 if (document.querySelector("[data-private-draft]")) {
   const { acceso, version } = JSON.parse(document.querySelector("[data-caja-config]").textContent);
   const frame = document.querySelector("iframe[data-caja]");
-  const count = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
-  async function report({ source, origin, data }) {
-    if (!source || source !== frame?.contentWindow || origin !== "null" || data?.tipo !== "oiksys.draft-check.v1") return;
-    const { low, examples, overflow, errors, empty } = data;
-    if (!count(low, 2000) || !count(errors, 99) || typeof overflow !== "boolean" || typeof empty !== "boolean" ||
-      !Array.isArray(examples) || examples.length > Math.min(5, low) || examples.some(n => !count(n, 127))) return;
-    removeEventListener("message", report);
-    const device = innerWidth < 768 ? "phone" : "computer";
-    try {
-      const { csrf_token } = await (await ask("/auth/session")).json();
-      await ask(acceso + "/" + version + "/inspection", {
-        method: "POST", redirect: "error", headers: { "content-type": "application/json", "x-csrf-token": csrf_token },
-        body: JSON.stringify({ device, low, examples, overflow, errors, empty }),
-      });
-    } catch { /* No check is better than a claim about a page we did not see. */ }
+  // The untrusted box can reveal only these fixed sentences to the person looking at it.
+  // Never send a message, the warning state or its timing to the portal.
+  function warn({ source, origin, data }) {
+    if (!source || source !== frame?.contentWindow || origin !== "null" || data?.tipo !== "oiksys.draft-warning.v1") return;
+    const warning = document.querySelector("[data-draft-warning]");
+    if (data.unreadable !== true && data.overflow !== true && data.error !== true) return;
+    removeEventListener("message", warn);
+    warning.querySelector("[data-unreadable]").hidden = data.unreadable !== true;
+    warning.querySelector("[data-overflow]").hidden = data.overflow !== true;
+    warning.querySelector("[data-error]").hidden = data.error !== true;
+    warning.querySelector("[data-tell]").hidden = false;
   }
-  addEventListener("message", report);
+  addEventListener("message", warn);
   async function check() {
     try {
       if (!document.hidden) {

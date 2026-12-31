@@ -2106,10 +2106,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           return json(res, 200, await handedIn.turn(identity));
         }
         if (drafts && path.startsWith("/api/bff/v1/private-pages/")) {
-          const inspection = path.endsWith("/inspection");
-          if (req.method !== (inspection ? "POST" : "GET")) throw new OAuthError(405, "method_not_allowed");
-          if (inspection && url.search) throw new OAuthError(400, "invalid_request");
-          const answer = inspection ? await drafts.inspect(session, path, await requestBody(req, 512)) : await drafts.answer(session, path, url.search);
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          const answer = await drafts.answer(session, path, url.search);
           if (!answer) throw new OAuthError(404, "not_found");
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, answer.status, answer.body);

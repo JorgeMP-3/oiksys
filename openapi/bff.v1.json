@@ -19327,7 +19327,15 @@
                 "url": { "type": "string", "format": "uri" },
                 "state": { "enum": ["waiting", "building", "busy", "invalid", "ready"] },
                 "diagnostic": { "type": "string" },
-                "browser": { "type": "object" },
+                "browser": {
+                  "description": "First opening of the ready revision by its author, recorded by the portal. No frame feedback.",
+                  "oneOf": [
+                    { "type": "object", "additionalProperties": false, "required": ["status"], "properties": { "status": { "const": "unopened" } } },
+                    { "type": "object", "additionalProperties": false, "required": ["status", "at"], "properties": {
+                      "status": { "const": "opened" }, "at": { "type": "string", "format": "date-time" }
+                    } }
+                  ]
+                },
                 "files": { "type": "object", "additionalProperties": { "type": "string" } }
               }
             } } }
@@ -19389,46 +19397,6 @@
           "403": { "description": "Access refused" },
           "404": { "description": "Unavailable to this person" },
           "405": { "description": "GET only" },
-          "503": { "description": "Unavailable" }
-        }
-      }
-    },
-    "/api/bff/v1/private-pages/{id}/{version}/inspection": {
-      "post": {
-        "operationId": "privatePage.inspect",
-        "summary": "Record the initial render check of the displayed working copy",
-        "security": [{ "sesion": [] }],
-        "x-oiksys-sin-capacidad": "Only from the author's browser with CSRF protection. No text from the page.",
-        "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
-          { "name": "version", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": { "application/json": { "schema": {
-            "type": "object", "additionalProperties": false, "required": ["device", "low", "examples", "overflow", "errors", "empty"],
-            "properties": {
-              "device": { "enum": ["phone", "computer"] },
-              "low": { "type": "integer", "minimum": 0, "maximum": 2000 },
-              "examples": { "type": "array", "maxItems": 5, "items": { "type": "integer", "minimum": 0, "maximum": 127 } },
-              "overflow": { "type": "boolean" },
-              "errors": { "type": "integer", "minimum": 0, "maximum": 99 },
-              "empty": { "type": "boolean" }
-            }
-          } } }
-        },
-        "responses": {
-          "200": {
-            "description": "Latest inspection recorded",
-            "content": { "application/json": { "schema": { "type": "object", "properties": { "ok": { "const": true } } } } }
-          },
-          "400": { "description": "Invalid fields" },
-          "401": { "description": "Sign in first" },
-          "403": { "description": "Access refused" },
-          "404": { "description": "Unavailable to this person or stale" },
-          "405": { "description": "POST only" },
-          "413": { "description": "Too large" },
-          "415": { "description": "JSON only" },
           "503": { "description": "Unavailable" }
         }
       }
