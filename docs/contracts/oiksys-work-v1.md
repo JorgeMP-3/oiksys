@@ -649,7 +649,7 @@ that is not right; the picture that has not loaded, or is another one.
 same field. With `synthetic`, the list and the block say «Datos de ejemplo». Without the field nothing is said.
 
 **The list says what Inicio says.** It groups the same rows by client. Those with something to do or a visit today come
-first, then ongoing work and future visits, then the rest by name. A visit today precedes the other rows in the preview.
+first, then ongoing work and future visits by date (undated work last by name), then the rest by name. A visit today precedes the other rows in the preview.
 The selected client shows its first rows, contacts and pictures, with a link to the whole page. Only the selection asks
 Campañas for further pictures. A source that fails, whole or in part, is said once with «Reintentar». One that has more
 than what is here has a link to Inicio.

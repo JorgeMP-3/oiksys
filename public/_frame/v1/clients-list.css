@@ -231,7 +231,7 @@
   .ok-directory-main > * { grid-column: 1 / -1; }
   .ok-directory-main > :is(.ok-directory-head, .ok-directory-search, .ok-directory-first) { grid-column: 1; }
   .ok-directory-main > .ok-directory-office { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; align-items: stretch; margin: 0; padding: 1.875rem 2rem 2rem; min-height: 35rem; }
-  .ok-directory-office > a:not(.ok-btn) { padding: 0; }
+  .ok-directory-main .ok-directory-office > a:not(.ok-btn) { padding: 0; }
   .ok-directory-office-title { gap: 1.25rem; }
   .ok-work .ok-directory-office-title .ok-logo { --s: 4.5rem; }
   .ok-directory-office-title b { font-size: 2.375rem; }

@@ -321,7 +321,12 @@ export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()
   }
   const hour = (one) => one.waits.find((w) => w.row.shows?.hour)?.row.shows.hour ?? "99";
   if (text) results.sort((a, b) => a.rank - b.rank || b.waits.length - a.waits.length);
-  else groups.waiting.sort((a, b) => hour(a).localeCompare(hour(b)) || b.waits.length - a.waits.length);
+  else {
+    groups.waiting.sort((a, b) => hour(a).localeCompare(hour(b)) || b.waits.length - a.waits.length);
+    // The directory arrives in name order. Keep it for ties and for everyone without a date.
+    const next = ({ rows }) => rows[0]?.due ? rows[0].due + (rows[0].row.shows?.hour || "") : "9";
+    groups.active.sort((a, b) => next(a).localeCompare(next(b)));
+  }
   return { ...groups, results };
 }
 

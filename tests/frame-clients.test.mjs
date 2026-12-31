@@ -241,6 +241,9 @@ test("The directory groups today's work, ongoing work and the rest, keeping only
   for (const query of ["ines", "pedidos", "Duna Ines", "+34 (600) 000-996", "0034600000996", "000 996"]) {
     assert.deepEqual(filter(query).results.map(item => [item.client.name, item.contact.name]), [["Duna", "Inés"]], query);
   }
+  rows.set("La oficina del barrio", [{ place: "coming", row: { shows: { hour: "08:00" } }, due: "2026-03-11" }]);
+  rows.set("Duna", [{ place: "arrived", row: {} }]);
+  assert.deepEqual(names(filter("").active), ["La oficina del barrio", "Colina", "Duna"]);
   assert.deepEqual(filter("ines leo").results, []);
   assert.deepEqual(filter("600 000 991").results, []);
   const archived = { name: "Mesón Las Migas", state: "archived" }, exact = { name: "Mesón Migas" };
