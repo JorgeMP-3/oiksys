@@ -85,11 +85,13 @@
 }
 
 /* The first tab starts over the open detail, leaving the full left column for the list. */
-.ok-work[data-ok-current="administration"] { --adm-left: 20rem; --ok-views-h: 3.75rem; }
-[data-ok-current="administration"] .ok-frame .ok-views { align-items: center; gap: 0.125rem; padding-inline: 1.25rem; border: 0; background: var(--ok-bg); }
-[data-ok-current="administration"] .ok-views a { margin: 0; min-height: 2.75rem; padding: 0.625rem 0.875rem; color: var(--ok-fg-2); font-weight: 620; }
+.ok-work[data-ok-current="administration"] { --adm-ground: var(--ok-surface); --adm-left: 20rem; --ok-views-h: 3.75rem; }
+[data-ok-mode="dark"] .ok-work[data-ok-current="administration"] { --adm-ground: var(--ok-bg); }
+[data-ok-current="administration"] .ok-frame .ok-topbar { background: var(--adm-ground); --ok-topbar-field: var(--ok-surface-2); }
+[data-ok-current="administration"] .ok-frame .ok-views { align-items: center; gap: 0.125rem; padding-inline: 1.25rem; border: 0; background: var(--adm-ground); }
+[data-ok-current="administration"] .ok-views a { margin: 0; min-height: 2.75rem; padding: 0.625rem 0.875rem; color: var(--ok-fg-2); font-size: 1.0625rem; font-weight: 620; }
 [data-ok-current="administration"] .ok-views a:hover { background: var(--ok-surface-2); }
-[data-ok-current="administration"] .ok-views a[aria-current] { background: var(--ok-fg); color: var(--ok-bg); }
+[data-ok-current="administration"] .ok-views a[aria-current] { background: var(--ok-fg); color: var(--adm-ground); }
 [data-ok-current="administration"] .ok-views a[aria-current]::after { display: none; }
 @media (min-width: 60rem) {
   [data-ok-current="administration"] .ok-frame .ok-views { padding-inline: max(var(--ok-topbar-pad), min(calc(100vw - 52rem), calc(var(--adm-left) + var(--ok-topbar-pad) - 0.875rem))) var(--ok-topbar-pad); }

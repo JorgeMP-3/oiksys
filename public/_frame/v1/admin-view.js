@@ -1,5 +1,5 @@
 // OikSys frame v1 · Administración, drawn with lit-html: the people and, beside them, the open one with everything they
-// can see and why; the roles, the same way; the record and the settings (admin-more.js). What is read, what may be done
+// can see and why; the roles, the same way; the record (admin-record-view.js) and settings (admin-more.js). What is read, what may be done
 // and how it can fail is decided before (admin-model.js, admin-state.js, admin-actions.js).
 import { html, nothing, render } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
@@ -41,7 +41,8 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   const onlyOwner = (target) => (!admin.locked(target) ? nothing : html`<p class="ok-note">${!state().admins ? A.only.unread : (target.kind === "role" ? A.only.role : target.mine ? A.only.self : A.only.person)(admin.owners())}</p>`);
   const exits = departurePanel({ admin, read, send, redraw: () => draw(), leads, leaving });
   const more = moreOf({ admin, name, roleName, leads });
-  const record = recordOf({ admin, looks: looksOf(() => draw()), redraw: () => draw(), roleName, scope, verb });
+  const redraw = () => draw(), looks = looksOf(redraw);
+  const record = recordOf({ admin, looks, redraw, roleName, scope, verb });
 
   // ── The list ──────────────────────────────────────────────────────────────
   const main = (one, inside) => html`<a class="ok-row-main" href=${one.href ?? admin.href(one.id)} aria-current=${one.id === state().open ? "true" : nothing} @click=${(event) => { if (!one.href && plain(event)) { event.preventDefault(); admin.go({ view: state().view, open: one.id }); } }}>${inside}</a>`;
@@ -122,7 +123,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   const panel = (details) => detailPanel({ ...details, section: "admin", close });
   const shared = { admin, leads, onlyOwner, row, head, seesOf, lacks, admins, panel, permits };
   const roles = rolesView({ ...shared, sections });
-  const people = peopleView({ ...shared, data, name, roleName, clientName, listLabel, exits, planeSilent });
+  const people = peopleView({ ...shared, looks, redraw, read, verb, data, name, roleName, clientName, listLabel, exits, planeSilent });
 
   // ── Questions and forms ───────────────────────────────────────────────────
   const picks = (legend, options, chosen, choose, type = "radio") => html`<fieldset><legend>${legend}</legend>${options.map(([id, text, hint, disabled = false]) => html`<label class="ok-pick"><input type=${type} name=${legend} value=${id} .checked=${type === "radio" ? id === chosen : chosen.includes(id)} ?disabled=${disabled} @change=${(event) => choose(id, event.target.checked)}><span>${text}${hint ? html` <small>${hint}</small>` : nothing}</span></label>`)}</fieldset>`;
@@ -217,11 +218,13 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
       if (looking !== seenBefore.looking) scrollTo(0, 0);
       return void Object.assign(seenBefore, { open: null, looking });
     }
-    const { kind, view, open, focus, done } = state(), one = kind === "ready" && open ? admin.one() : null, side = Boolean(open) && kind !== "loading" && view !== "record", now = side ? `${view} ${open}` : null, opened = now !== seenBefore.open;
+    const { kind, view, open, focus, done } = state();
+    const selected = open ?? (kind === "ready" && view === "people" ? people.defaultOpen?.() : null);
+    const one = kind === "ready" && selected ? admin.one(selected) : null, side = Boolean(selected) && kind !== "loading" && view !== "record", now = side ? `${view} ${selected}` : null, opened = now !== seenBefore.open;
     const words = done && doneWords(done), content = () => (!one ? (kind === "ready" ? html`<article class="ok-panel">${empty(A.choose[view] ?? A.choose.settings, button({ label: T.close, click: close }))}</article>` : nothing) : view === "people" ? people.detail(one) : view === "roles" ? roles.detail(one) : more.topic(one, { panel }));
     render(html`<div class="ok-split is-admin" data-view=${view} ?data-side=${side}>${list()}${keyed(now, side ? content() : nothing)}
       ${exits.marking() ?? doneLine({ done: done && { ...done, title: words.title, problem: done.problem && { ...done.problem, text: problemWords(done.problem) } }, name: words?.name, undo: done?.undo && admin.undo, dismiss: admin.dismiss })}</div>`, place);
-    if (opened && now && one) place.querySelector("#ok-admin-title")?.focus({ preventScroll: true });
+    if (opened && open && now && one) place.querySelector("#ok-admin-title")?.focus({ preventScroll: true });
     if (opened && now) scrollTo(0, 0);
     // The two lists of the record are changed with a button, which keeps the focus.
     if (focus !== seenBefore.focus && focus && !open && view !== "record") focusRow(focus.key);
