@@ -1,1 +1,10 @@
 /* OikSys frame v1 · «Registro» in «Administración». */
+.adm-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; align-items: baseline; padding: 0.75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); }
+.adm-entry > span { max-width: 44rem; overflow-wrap: anywhere; }
+.adm-entry small { display: block; margin-top: 0.125rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
+/* The two lists of the record, and what is chosen of the one of the agents. */
+.adm-lists { max-width: 26rem; margin: 0.75rem var(--ok-gutter) 0; }
+.adm-lists button { min-height: 2.75rem; padding: 0.25rem 0.5rem; line-height: 1.2; }
+.adm-only { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 0.75rem; max-width: 44rem; padding: 0 var(--ok-gutter) 0.75rem; }
+@media (min-width: 60rem) { .adm-lists button { min-height: var(--ok-h-sm); } }
+.adm-entry time { color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }

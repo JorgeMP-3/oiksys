@@ -8,8 +8,12 @@ import { browsers, openOn, wholeIn } from "../test-support/work-browser.mjs";
 const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS;
 for (const { name, launch, context, wide } of browsers().filter(one => one.name.startsWith("chromium"))) {
   test("Marta reads the whole answer on " + name, { skip: !launch, timeout: 100_000 }, async t => {
-    const agency = await mailAgency(t, start), { address, prepare, read, list, smtp } = agency;
+    const agency = await mailAgency(t, start), { address, prepare, read, list, smtp, send, db } = agency;
+    // One that the version before prepared when only the reading was connected: it is still there for a day, and it cannot be sent.
+    await send();
     assert.equal((await prepare()).status, 200);
+    await send("DELETE");
+    await db.run("UPDATE oiksys_proposal_parts SET shown = jsonb_set(shown::jsonb, '{reply,ready}', 'false')::text");
     const browser = await launch();
     t.after(() => browser.close());
     await openOn(t, { browser, context: { ...context, timezoneId: "America/New_York" }, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]", old: !wide }, async ({ page }) => {

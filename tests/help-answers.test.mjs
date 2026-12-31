@@ -61,12 +61,10 @@ const FOLLOW = {
   falta: async (s) => {
     await s.go(HOME);
     // The name the answer gives is the one of the menu on this screen.
-    if (s.wide) assert.match(s.said, /Menú completo/); else assert.match(s.said, /«Menú»/);
-    // In the bar of Inicio it is at the end of «Aplicaciones».
-    if (s.wide) await s.page.locator(".ok-topnav-more > summary").click();
-    await s.see(s.wide ? "Menú completo" : "Menú", s.page.locator("nav:visible").getByRole("link", { name: s.wide ? "Menú completo" : "Menú", exact: true }), true);
-    await s.page.getByRole("heading", { level: 1, name: "Menú completo" }).waitFor();
-    if (/Dátelo en Administración/.test(s.said)) { await s.page.locator("main").getByRole("link", { name: /^Administración/ }).click(); await s.person(); }
+    assert.match(s.said, /Aplicaciones/);
+    await s.see("Aplicaciones", s.page.locator("nav:visible").getByRole("link", { name: "Aplicaciones", exact: true }), true);
+    await s.page.locator(".ok-all").waitFor();
+    if (/Dátelo en Administración/.test(s.said)) { await s.page.locator("[data-ok-who]:visible summary").click(); await s.page.locator(".ok-who-menu:visible").getByRole("link", { name: /^Administración/ }).click(); await s.person(); }
   },
   problema: async (s) => {
     await s.go(HELP);

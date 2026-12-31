@@ -40,7 +40,7 @@ export const callsAll = ({ everybody }, calls) => calls.some((one) => everybody.
 /** What the provider of a mailbox asks before a letter leaves, in its words, and what it can be answered. */
 function questionOf({ id, from, title, text, choices, cut } = {}) {
   if (!words(id) || !words(from) || typeof title !== "string" || typeof text !== "string" || !Array.isArray(choices) || !choices.length || !choices.every((one) => words(one?.id) && words(one.label))) invalid();
-  return { id, from: clean(from), title: clean(title), text: lines(text), cut: cut === true, choices: choices.map((one) => ({ id: one.id, label: clean(one.label), denies: one.denies === true })) };
+  return { id, from: clean(from), title: clean(title), text: lines(text), cut: cut === true, choices: choices.map((one) => ({ id: one.id, label: clean(one.label), denies: one.denies === true, lasts: one.lasts === true })) };
 }
 /** A letter that answers none: who it is for, by the card of a client or because they wrote. With `why` it cannot go any more, and of a client that is not seen there is nothing else. */
 function letterOf({ from, name = null, to, contact, wrote, ready, why, repeats = null } = {}, timeZone) {
@@ -127,10 +127,12 @@ const wordsIn = (words_, waits, parts, subject) => (words_ === undefined ? null 
 /** How a list ended if not all of it is there, or null: it waits, it is on its way or it is there. */
 const cutOf = ({ state, good, parts }) => (state === "ended" && !good ? parts[0].outcome?.[0] ?? "unknown" : null);
 const wordsFor = ({ operation, parts: [{ message, letter }] }) => (message ? messageKind(message) : letter ? letterKind(letter) : kindOf(operation));
-/** The line of what goes to one person or place, without its address. Without `own`, only how it ended and by which program. */
+/** What waited when somebody else ended its mailbox: nothing is left of it but that (oiksys-mail-v1.md, «Disconnecting»). */
+const isWiped = ({ state, parts: [{ reason }] }) => state === "ended" && reason === "mailbox_gone";
+/** The line of what goes to one person or place, without its address: first how it ended, if it did. Without `own`, only that and by which program. */
 function lineFor(list, own = true) {
-  const { message, letter, text } = list.parts[0], kind = wordsFor(list), begins = !own ? "" : message ? brief(text) : brief(ungreeted(text ?? ""), 32), ended = cutOf(list);
-  return letter ? kind.line(own ? list.subject ?? "" : "", begins, ended) : kind.line(begins, ended);
+  const { message, letter, text } = list.parts[0], kind = wordsFor(list), begins = !own ? "" : message ? brief(text) : brief(ungreeted(text ?? ""), 32), ended = list.good ? "done" : cutOf(list);
+  return [ended && (kind.ends[ended] ?? kind.ends.unknown), isWiped(list) ? "" : letter ? kind.line(own ? list.subject ?? "" : "", begins) : kind.line(begins)].filter(Boolean).join(" · ");
 }
 /**
  * What the row of something that goes to one person or place says to the agent of whoever has it (src/agent-home.mjs): `title`, who it is for, and `says`, both as in the page and never with an address.
@@ -139,7 +141,7 @@ function lineFor(list, own = true) {
  */
 export function toldOf({ title, list }, own) {
   const { reply } = list.parts[0], says = lineFor(list, own);
-  return reply ? { says, wrote: [{ text: list.subject, when: T.answers(reply.received) }] } : { title, says };
+  return reply && !isWiped(list) ? { says, wrote: [{ text: list.subject, when: T.answers(reply.received) }] } : { title, says };
 }
 /** One row for each list. What has been done whole is a notice; what waits for a yes, what is being done and what was left half done are for this person. */
 export function changeRows(body, timeZone) {
@@ -156,9 +158,9 @@ export function changeRows(body, timeZone) {
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply, subject = words(one.subject) ? drawn(one.subject) : null;
     const own = wordsIn(one.words, waits, parts, subject), due = parts[0].items?.[0].due ?? null;
     const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject, leaves, disabled, parts, all, made, good, words: own };
-    return row("changes", one.id, good ? "notice" : "decision", { title: kind.title(one.subject && drawn(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits && parts[0].question ? T.question.label(parts[0].question.from) : waits ? kind.label : running ? T.running : good ? T.over : T.half,
-      ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
-      context: message || letter ? lineFor(list) : (reply ? [lineFor(list), arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.when?.(due && dayOf(due)) ?? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
+    return row("changes", one.id, good ? "notice" : "decision", { title: isWiped(list) ? T.wiped[letter ? "letter" : "reply"] : kind.title(one.subject && drawn(one.subject), clients, all, people), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits && parts[0].question ? T.question.label(parts[0].question.from) : waits ? kind.label : running ? parts[0].answer?.denies ? T.refusing : T.running : kind.ends ? kind.ends[good ? "done" : cutOf(list)] ?? kind.ends.unknown : good ? T.over : T.half,
+      ...(good ? { unread: true } : { waits: true }), ...(over ? { over } : {}), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
+      context: message || letter ? lineFor(list) : (reply ? [lineFor(list), ...isWiped(list) ? [] : [arrival(reply.received_at, timeZone, "short"), reply.to]] : [waits ? kind.when?.(due && dayOf(due)) ?? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
       list });
   });

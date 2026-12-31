@@ -14,7 +14,7 @@ import { longMoment } from "./work-dates.js";
 const NEEDED = ["roles", "permits", "matrix"], REST = ["access", "config", "clients", "accounts", "factor", "invites", "membership", "guests"], WITH_PLANE = ["whatsapp", "adopted", "departures", "tokens"];
 
 /** What each view needs of what is read: only what it lacks is said there. */
-const SHOWS = { people: [...REST, ...WITH_PLANE], roles: ["access", "config"], settings: ["config", "guests"], record: ["access", "config", "clients"], company: [] };
+const SHOWS = { people: [...REST, ...WITH_PLANE], programs: ["config"], agents: ["config"], roles: ["access", "config"], settings: ["config", "guests"], record: ["access", "config", "clients"], company: [] };
 
 /**
  * @param {object} o
@@ -111,7 +111,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   }
   /** The actions of the programs of outside, that say themselves which ones they have. Their list says that one has changed, without opening it. */
   const programs = createPrograms({ read, send, get: () => state.programs, set: (all) => set({ programs: all }) });
-  const readPrograms = () => { if (state.view === "settings" && [null, "programs"].includes(state.open)) for (const address of addressesOf(state.topics.find(({ id }) => id === "programs")?.settings ?? [])) programs.load(address); };
+  const readPrograms = () => { if (["settings", "programs"].includes(state.view) && [null, "programs"].includes(state.open)) for (const address of addressesOf(state.topics.find(({ id }) => id === "programs")?.settings ?? [])) programs.load(address); };
   /** What only one place needs is read when somebody goes there. */
   function readHere() {
     // Without a door for the agents, what they read when there was one is still there: whether there is any is asked too.
@@ -119,10 +119,10 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     if (state.view === "record" && agentIn(state.open) === null) readRecord();
     // What an agent may do, and since when, is known by the connector.
     if (state.view === "record" && agentIn(state.open) && where.agents) readConnected();
-    if (state.view === "settings" && state.open === "tokens") readTokens();
-    if (state.view === "settings" && state.open === "jev") readJev();
-    if (state.view === "settings" && state.open === "connected" && where.agents) readConnected();
-    if (state.view === "settings" && state.open === "github" && where.tools) readGithub();
+    if (["settings", "agents"].includes(state.view) && state.open === "tokens") readTokens();
+    if (["settings", "programs"].includes(state.view) && state.open === "jev") readJev();
+    if (["settings", "agents"].includes(state.view) && state.open === "connected" && where.agents) readConnected();
+    if (["settings", "programs"].includes(state.view) && state.open === "github" && where.tools) readGithub();
     readPrograms();
   }
   async function start() {
@@ -140,7 +140,11 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     set({ ...place, form: null, ...(place.view === state.view ? {} : { filter: "", done: null }), ...(place.open ? {} : { focus: { key: before, at: Date.now() } }) });
     readHere();
   }
-  const one = (id = state.open) => (state.view === "people" ? state.people.find((person) => person.id === id) ?? agents().find((agent) => agent.id === id) : state.view === "roles" ? roles().find((role) => role.id === id) : state.topics.find((topic) => topic.id === id)) ?? null;
+  // Until the last settings have their own page, old links still open the very same controls.
+  const topics = () => state.topics.filter(({ id }) => state.view === "settings" ||
+    (state.view === "programs" && ["programs", "teamTools", "github", "jev"].includes(id)) ||
+    (state.view === "agents" && ["connected", "agents", "tokens"].includes(id)));
+  const one = (id = state.open) => (state.view === "people" ? state.people.find((person) => person.id === id) ?? agents().find((agent) => agent.id === id) : state.view === "roles" ? roles().find((role) => role.id === id) : topics().find((topic) => topic.id === id)) ?? null;
   const agents = () => (state.permits?.agentList ?? []).map((agent) => ({ kind: "agent", ...agent }));
   // The role of a guest comes by itself: nobody has it to change.
   const roles = () => state.roles.filter((role) => role.id !== "client").map((role) => ({ kind: "role", ...role, name: role.label, people: state.people.filter((person) => person.role === role.id && !["out", "failed"].includes(person.status)) }));
@@ -243,7 +247,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     readHere();
   }
   return {
-    start, go, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, programs, me, local, agentsDoor: where.agents === true, agentSince,
+    start, go, topics, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, programs, me, local, agentsDoor: where.agents === true, agentSince,
     readConnected, state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
     /** The list of this view, by groups, with what was written in the filter. */
     groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits, !locked(me, row, state.admins)); of.set(id, [...(of.get(id) ?? []), row]); } return of; },

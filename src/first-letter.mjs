@@ -4,7 +4,7 @@ import { clientCalled, exact } from "./app-read-schema.mjs";
 import { version } from "./app-reads.mjs";
 import { legible } from "./characters.mjs";
 import { fail, written } from "./context.mjs";
-import { apart, mailAddress, replyText } from "./mail-reply.mjs";
+import { apart, canLeave, mailAddress, replyText } from "./mail-reply.mjs";
 import { UUID } from "./roles.mjs";
 import { sameLook } from "./same-look.mjs";
 
@@ -41,20 +41,37 @@ function clientsCalled(clients, given) {
   const one = clientCalled(clients, given), asked = said(given), whole = one ? [one] : clients.filter(({ name }) => said(name) === asked);
   return whole.length || asked.length < 3 ? whole : clients.filter(({ name }) => ` ${said(name)} `.includes(` ${asked} `));
 }
+/** The contacts of these clients, each with the name of its own. */
+async function contactsOf(tx, clients) {
+  const names = new Map(clients.map(({ id, name }) => [id, name]));
+  return (await tx.query("SELECT id, version, client_id, name, role, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY lower(name), id", [[...names.keys()]])).map(row => ({ ...row, client: names.get(row.client_id) }));
+}
+/** With those whole words in the name. */
+const called = (rows, asked) => rows.filter(row => ` ${said(row.name)} `.includes(` ${asked} `));
+/** With words that begin like the ones that were said. One or two letters say nothing. */
+function almost(rows, asked) {
+  const words = asked.split(" ").filter(word => word.length > 2);
+  return words.length ? rows.filter(row => { const own = said(row.name).split(" "); return words.every(word => own.some(one => one.startsWith(word))); }) : [];
+}
+/** Who could be meant by a name that is of nobody in the company: a contact who can be written to, of a client that this person sees, called like that or almost. */
+export async function contactsLike(tx, permissions, person, name) {
+  const rows = (await contactsOf(tx, await clientsOf(tx, permissions, person))).filter(({ email }) => mailAddress(email)), asked = said(name), whole = asked.length < 3 ? [] : called(rows, asked);
+  return whole.length ? whole : almost(rows, asked);
+}
 /**
  * The contact that is called like that, `{ contact }`, or `{ why }`. Whole words of the name are enough, without accents or capitals. Two that could be are
  * `several`, also when one of them has exactly that name: only with their client said is that one meant. Half of the name of two clients is said of both. Nobody, one of a client that this person does not
- * see, a client that is not there and one without an address that can be written to are the same `no_contact`.
+ * see, a client that is not there and one without an address that can be written to are the same `no_contact`. When nobody is called like that and somebody is almost, as with «Juli» for «Julia», it is
+ * `perhaps`. With both goes `found`: whoever it could be, each with its client, so that they can be asked which.
  */
 export async function contactCalled(tx, permissions, person, { to, client }) {
-  const clients = await clientsOf(tx, permissions, person), of = client === undefined ? clients : clientsCalled(clients, client);
-  const rows = await tx.query("SELECT id, client_id, name, role, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY id",
-    [of.map(({ id }) => id)]);
-  const asked = said(to), whole = rows.filter(row => said(row.name) === asked), some = asked.length < 3 ? whole : rows.filter(row => ` ${said(row.name)} `.includes(` ${asked} `));
+  const clients = await clientsOf(tx, permissions, person), of = client === undefined ? clients : clientsCalled(clients, client), rows = await contactsOf(tx, of);
+  const asked = said(to), whole = rows.filter(row => said(row.name) === asked), some = asked.length < 3 ? whole : called(rows, asked);
   const [one, ...more] = !asked ? [] : client !== undefined && of.length === 1 && whole.length ? whole : some;
-  if (!one) return { why: "no_contact" };
+  if (!one) { const found = almost(rows, asked).filter(({ email }) => mailAddress(email)); return found.length ? { why: "perhaps", found } : { why: "no_contact" }; }
   // Another one whose name nobody can tell from this one on a screen counts as called the same.
-  if (more.length || rows.some(row => row !== one && sameLook(row.name) === sameLook(one.name))) return { why: "several" };
+  const alike = rows.filter(row => row !== one && !more.includes(row) && sameLook(row.name) === sameLook(one.name));
+  if (more.length || alike.length) return { why: "several", found: [one, ...more, ...alike] };
   if (!mailAddress(one.email)) return { why: "no_contact" };
   const { id, name } = clients.find(row => row.id === one.client_id);
   return { contact: { id: one.id, name: one.name, role: one.role, email: one.email, client: { id, name } } };
@@ -69,6 +86,7 @@ export function letterOf(body, input, op, { contact }) {
       : (body.name === null || typeof body.name === "string" && body.name.length <= 200) && ["passed", "failed", "unknown"].includes(body.check) && day(body.received_at))
     || typeof body.stamp !== "string" || !/^[a-f0-9]{64}$/.test(body.stamp)
     || body.send !== null && (typeof body.send !== "string" || !UUID.test(body.send))) fail(503, "unavailable");
+  canLeave(body);
   const { from, to, check, received_at } = body, { subject, text, ref = null } = input;
   const letter = { from, to, contact: contact ? { id: contact.id, name: contact.name, role: contact.role, client: contact.client } : null,
     // A name that cannot be read as it is, is none. The address is what counts.

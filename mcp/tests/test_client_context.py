@@ -337,7 +337,8 @@ def test_what_a_stranger_wrote_is_said_and_a_mailbox_that_was_not_read_is_never_
     assert seen == [{'person_id': MARTA, 'agents_generation': FIRST, 'connection_id': ask.connection, 'program': 'Claude Code', 'operation': operation, 'who': 'Luis'}]
     for status in ('not_connected', 'reconnect', 'not_allowed', 'registration_expired', 'try_later', 'needs_confirmation', 'unreachable'):
         answers.append({'status': status, 'items': []})
-        assert 'never say that there is none' in read(who='Luis')['structuredContent']['message']
+        message = read(who='Luis')['structuredContent']['message']
+        assert 'never say that there is none' in message and ('had not connected' in message) == (status == 'reconnect')
         answers.append({'status': status, 'items': [letter]})
         assert read(who='Luis')['isError']
     answers.append({'status': 'complete', 'items': []})
@@ -421,6 +422,8 @@ def test_what_sends_a_message_is_found_by_the_words_of_who_asks():
     assert 'only what `list_app_reads` gives now' in says['prepare_change'] and 'send by Telegram' in says['list_app_reads']
     assert 'by Telegram, by mail or in another program: that is prepare_change' in says['prepare_message']
     # «Dile a Luis y a Nora»: with all of it in one call, nobody is called «Luis y Nora».
+    # Codex asked «¿por Telegram o por correo?» and never got to hear that there are two called Inés.
+    assert 'Who a message or a mail is for is asked here, not searched before' in says['prepare_change'] and 'Do not ask before by which way to write' in says['prepare_change']
     assert 'one call for each, and never two names in one' in says['prepare_change'] and 'or once for each person who gets a message' in mcp_server.instructions()
 
 
@@ -570,6 +573,34 @@ def test_what_only_lacks_the_yes_of_its_person_is_said_with_its_name_and_where(c
     assert 'not_allowed' not in answer and 'not_allowed' not in answer['message']
 
 
+def test_whoever_a_name_could_be_is_asked_with_their_client(client, ask, monkeypatch):
+    allow(ask.connection, mcp='write')
+    result = {'error': {'code': 'refused'}}
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _: httpx.Response(409, json=result))))
+
+    def prepare(operation='mail.write@1'):
+        return rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments={'operation': operation, 'input': {'to': 'Juli'}}).json()['result']
+
+    contacts = [{'name': 'Julia Brizal', 'client': 'Cocinas Brizal'}]
+    for reason, operation, said in (('perhaps', 'mail.write@1', 'called almost like that'), ('several', 'mail.write@1', 'More than one contact'), ('not_linked', 'telegram.say@1', 'whether you write it as a mail')):
+        result.update(reason=reason, contacts=[{**contacts[0], 'email': HIDDEN}])
+        answer = prepare(operation)
+        given = answer['structuredContent']
+        assert not answer['isError'] and given['result'] == 'which_contact' and given['contacts'] == contacts and said in given['message'], given
+        assert 'Never choose for them' in given['message'] and HIDDEN not in str(answer) and 'more:' not in given['message']
+    result['more'] = 3
+    assert 'There are 3 more' in prepare()['structuredContent']['message']
+    del result['more']
+    for wrong in ([{'name': 'Julia Brizal'}], [{**contacts[0], 'client': 7}], 'all', [contacts[0]] * 21):
+        result['contacts'] = wrong
+        assert prepare()['isError'], wrong
+    # A portal of before, and an agent that may not know who they are.
+    for reason, said in (('several', 'More than one contact'), ('no_contact', 'No contact with an address'), ('not_linked', 'nobody of the company has that name')):
+        result.update(reason=reason, contacts=[])
+        refused = prepare()
+        assert refused['isError'] and said in refused['content'][0]['text']
+
+
 def test_company_switch_is_an_answer_for_discovery_reads_and_proposals(client, ask, monkeypatch):
     allow(ask.connection, mcp='write')
 
@@ -656,6 +687,11 @@ def test_a_mail_reply_is_just_a_draft_and_no_outside_words_come_back(client, ask
     again['answered'] = True
     result = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']['structuredContent']
     assert 'already been answered' in result['message'] and 'Nothing sent' in result['message']
+    # What could not leave is not prepared, and what to do first is said. A mailbox that ended is not one that was never connected.
+    for reason, said in (('sending_off', 'press'), ('reconnect', 'never say that they had not connected it'), ('not_connected', 'has not connected'), ('cannot_reply', 'cannot be answered')):
+        monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _, reason=reason: httpx.Response(409, json={'error': {'code': 'refused'}, 'reason': reason}))))
+        refused = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']
+        assert refused['isError'] and 'No change prepared' in refused['content'][0]['text'] and said in refused['content'][0]['text'], reason
 
 
 def test_a_new_mail_is_just_a_draft_and_an_address_or_a_contact_is_never_said(client, ask, monkeypatch):
@@ -671,7 +707,7 @@ def test_a_new_mail_is_just_a_draft_and_an_address_or_a_contact_is_never_said(cl
     result = call()['structuredContent']
     assert 'Nothing sent' in result['message'] and 'Inicio' in result['message'] and 'outside' not in str(result) and 'repeats it' not in result['message']
     assert 'repeats it' in call()['structuredContent']['message']
-    for reason, said in (('no_contact', 'Do not try other names'), ('several', '`client`'), ('not_connected', '«Buzón»'), ('something_new', 'in the application')):
+    for reason, said in (('no_contact', 'Do not try other names'), ('several', '`client`'), ('not_connected', '«Buzón»'), ('sending_off', '«Conectar el envío»'), ('reconnect', '«Buzón»'), ('something_new', 'in the application')):
         answers.append(httpx.Response(409, json={'error': {'code': 'refused'}, 'reason': reason, 'name': 'Clara Ruiz'}))
         refused = call()
         assert refused['isError'] and said in refused['content'][0]['text'] and 'Clara' not in refused['content'][0]['text']

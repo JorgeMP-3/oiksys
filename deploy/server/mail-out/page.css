@@ -22,6 +22,12 @@
 .mail-provider small { display: block; color: var(--ok-fg-2); font-size: var(--ok-t-small); }
 .mail-asks { flex-basis: 100%; padding: var(--ok-sp-4); background: var(--ok-surface-2); }
 .mail-asks > p { margin: 0 0 var(--ok-sp-3); }
+/* The words of a provider, apart from the ones of this page. */
+.mail-said { margin: 0 0 var(--ok-sp-4); padding: var(--ok-sp-3) var(--ok-sp-4); border-left: 3px solid var(--ok-line-strong); background: var(--ok-surface); overflow-wrap: anywhere; }
+.mail-said > :is(h3, p) { margin: 0 0 var(--ok-sp-2); }
+.mail-said > :last-child { margin-bottom: 0; }
+.mail-kept > p { margin: 0 0 var(--ok-sp-2); }
+.mail-back + .ok-btn { margin-top: var(--ok-sp-2); }
 .mail-provider > .ok-alert { flex-basis: 100%; max-width: none; margin: 0 0 var(--ok-sp-3); }
 .mail-registration { flex-basis: 100%; padding: 0 0 var(--ok-sp-5) calc(1.125rem + var(--ok-sp-3)); }
 .mail-registration > p { margin: 0 0 var(--ok-sp-2); }
@@ -49,6 +55,9 @@
 .mail-readers { display: flex; flex-wrap: wrap; gap: var(--ok-sp-2) var(--ok-sp-5); margin: 0 0 var(--ok-sp-4); padding: 0; border: 0; }
 .mail-readers legend { padding: 0; margin-bottom: var(--ok-sp-2); }
 .mail-readers label { display: inline-flex; align-items: center; gap: var(--ok-sp-2); min-height: 2.75rem; }
+.mail-left { margin: 0; padding: 0; list-style: none; }
+.mail-left li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ok-sp-2) var(--ok-sp-4); max-width: 38rem; min-height: 2.75rem; }
+.mail-left span { overflow-wrap: anywhere; }
 .mail-add { max-width: 38rem; margin-top: var(--ok-sp-4); }
 /* In the widest windows, what whoever administers decides goes beside, and nothing is under what is in sight. */
 @media (min-width: 137.5rem) {
