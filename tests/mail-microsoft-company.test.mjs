@@ -121,6 +121,11 @@ test("what comes back is only of the mailbox and of the company that were expect
   there.apps.read.allowed = ["Mail.Read"];
   there.claims = { tid: OTHER };
   assert.deepEqual((await world.sign(luis, { address: HIS })).body.error, { code: "less_given", missing: ["account"], company: true }, "of another company, nobody says whose it is");
+  there.claims = { oid: undefined };
+  assert.deepEqual((await world.sign(luis, { address: HIS })).body.error, { code: "less_given", missing: ["account"], company: true }, "without what Microsoft calls the account");
+  // Another account that has her address now: it does not send in the place of the one that reads.
+  there.claims = { oid: OTHER };
+  assert.deepEqual((await world.sign(owner, { use: "send" })).body.error, { code: "another_account", account: HERS });
   there.claims = null;
   delete there.accounts[HIS];
   assert.deepEqual(code(await world.sign(luis, { address: HIS })), [409, "not_allowed"], "who has no mailbox there");
@@ -175,6 +180,7 @@ test("a yes to reading does not send: each thing has its registration and its ke
   await world.sign(owner);
   assert.deepEqual([(await world.me(owner)).send, code(await world.key("send", owner, "PUT"))], ["not_connected", [409, "choose_provider"]]);
   await world.sign(owner, { use: "send" });
+  assert.equal(world.keep.own(owner).signed, world.keep.sending(owner).signed, "the same account, although each registration calls it by another `sub`");
   const [read, send] = ["read", "send"].map((does) => there.grants.get(world.kept(does)).app);
   assert.deepEqual([read === there.apps.read, send === there.apps.send], [true, true]);
   // Another secret for the same one: nobody notices. Another registration to send: only the sending ends.

@@ -45,7 +45,7 @@ const REFUSED = { invalid_grant: "reconnect", ...Object.fromEntries(["invalid_cl
 /**
  * @param {{ authorize: string, token: string, at?: Function, revoke?: string, userinfo?: string, sameAs?: (claims: object) => string | null, issuers?: string[], whose?: Function, does: { read: string, send: string }, basic?: string, word?: Function, client: RegExp, more?: Record<string, string>, why?: Function, apart?: boolean, wants?: string[], wrongIn?: Function, fetchImpl?: Function, now?: () => number }} o
  *   the addresses of the provider, or `at`, that gives them for a registration, if each company has its own; `issuers`, how it calls itself in an identity token, or `whose`, the address that such a token says for a registration, or null;
- *   `userinfo`, the one that says whose a key for now is; `sameAs`, how the provider knows an account, that stays when its address changes, or null if it is not the same in every registration;
+ *   `userinfo`, the one that says whose a key for now is; `sameAs`, how the provider knows an account, that stays when its address changes, or null if it does not say it;
  *   `does`, the permission for each thing that is done; `basic`, what goes with it, to know who it is; `word`, how a permission is written to be compared, if it is not always in the same way; `client`, how an identifier of a registration is written there;
  *   `more`, what else goes in the address of its page; `why`, what a refusal means, if it says more than its name;
  *   `apart`, that the company is registered there once for each thing that is done; `wants`, what else a registration has besides its identifier and its secret; `wrongIn`, the part of one that is not right, or null

@@ -50,13 +50,13 @@ function atOf({ receivedDateTime }) {
 export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, accepted = false, places = PLACES, fetchImpl, now = Date.now, look: sizes = {} }) {
   const { envelopes, page: most, bytes } = { ...LOOK, ...sizes }, call = doorOf({ address: places.door, fetchImpl }), held = new Map();
   const at = ({ tenant }) => { if (!GUID.test(tenant ?? "")) throw new Failure("registration_expired"); const base = `${places.login}/${tenant.toLowerCase()}/oauth2/v2.0/`; return { authorize: base + "authorize", token: base + "token" }; };
-  const page = pageOf({ at, does: { read: GRAPH + "Mail.Read", send: GRAPH + "Mail.Send" }, basic: "openid email offline_access", client: GUID, why, fetchImpl, now,
+  const page = pageOf({ at, does: { read: GRAPH + "Mail.Read", send: GRAPH + "Mail.Send" }, basic: "openid profile email offline_access", client: GUID, why, fetchImpl, now,
     // It writes them whole or by their last word, and with any capitals.
     word: (scope) => scope.toLowerCase().replace(GRAPH, ""),
     // Only somebody of this company. Whoever administers it says which address each one has there: nobody else can write it.
     whose: ({ iss, tid, email }, { tenant }) => (text(tid).toLowerCase() === tenant.toLowerCase() && text(iss).toLowerCase() === `https://login.microsoftonline.com/${tenant.toLowerCase()}/v2.0` ? email : null),
-    // Its `sub` is another one in each registration, and here there are two: an account is known by its address.
-    sameAs: () => null,
+    // Its `sub` is another one in each registration, and here there are two. This one is the same in both, and it only comes if `profile` is asked for.
+    sameAs: ({ oid }) => oid,
     more: { response_mode: "query" }, apart: true, wants: ["tenant", "until"], wrongIn: ({ client, secret, tenant, until }, at) => (!GUID.test(tenant) ? "tenant" : !GUID.test(client) ? "client"
       // Beside each secret its page shows another identifier, that opens nothing: many copy that one.
       : GUID.test(secret) ? "secret" : !/^\d{4}-\d\d-\d\d$/.test(until) || !(Date.parse(until) > at && Date.parse(until) < at + LONGEST) ? "until" : null) });
