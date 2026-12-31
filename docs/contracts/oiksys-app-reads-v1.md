@@ -164,3 +164,6 @@ GET /api/v1/workspaces/{workspace}/projects/{project}/work-items/?per_page=250&o
 ```
 
 Only subsequent pages may append `&cursor=250:N:0` with N from 1 to 39.
+
+[The search of an agent](oiksys-agent-search-v1.md) leaves with the operation `plane-tasks.search@1`, for that same list and under the same limits, and only where the installed manifest
+declares both. What was read is [looked through for five minutes](oiksys-plane-tasks-v1.md#looking-for-one), so that it does not spend them at every question.
