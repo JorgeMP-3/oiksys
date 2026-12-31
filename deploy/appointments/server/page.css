@@ -57,6 +57,7 @@
 .cit-by .ok-face { --s: 2rem; }
 .cit-do { grid-area: do; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.25rem; font-size: 1rem; }
 .cit .cit-do .ok-btn { min-height: 2.75rem; padding: 0.25rem 0.75rem; font-size: 1rem; }
+.cit .cit-do .ok-badge { padding: 0.25rem 0.625rem; font-size: inherit; }
 .cit-do[data-going] { gap: 0.75rem; font-weight: 620; }
 .cit li:has([data-going]) > :not(.cit-do, .ok-alert) { opacity: 0.5; }
 .cit-lead li { grid-template: "note note note note note" auto "at logo name by do" auto / 4.25rem auto minmax(0, 1fr) auto auto; }
@@ -70,8 +71,11 @@
 .cit-lead li[data-next] .cit-logo .ok-logo { --s: 7rem; }
 .cit-lead li[data-next] .cit-by { margin-top: 0.5rem; }
 .cit-lead li[data-past]:not([aria-current]) > :is(time, p, .cit-logo) { opacity: 0.8; }
-.cit li[aria-current] { box-shadow: -0.625rem 0 0 -0.375rem var(--ok-accent); }
-.cit-lead li[aria-current] { box-shadow: -4px 0 0 var(--ok-hero-piece-apps); padding-left: 0.75rem; }
+/* The one that has just been written, or was looked for, has a line at its left, apart from its hour. */
+.cit-rest li[aria-current] { position: relative; }
+.cit-rest li[aria-current]::before { content: ""; position: absolute; inset: 0 auto 0 -0.875rem; width: 4px; background: var(--ok-accent); }
+.cit-lead li[aria-current] { box-shadow: -4px 0 0 var(--ok-hero-piece-apps); }
+.cit-lead li[aria-current]:not([data-next]) { padding-left: 0.75rem; }
 
 /* ── The days that follow ───────────────────────────────────────────────── */
 .cit-rest { container: cit-rest / inline-size; min-width: 0; padding: 1.75rem var(--pad) 3rem; background: var(--ok-bg); }
@@ -83,6 +87,7 @@
 .cit-rest li small, .cit-rest .cit-by { color: var(--ok-fg-2); }
 .cit-rest .cit-by { margin-top: 0.5rem; }
 .cit-rest .cit-do { justify-content: flex-start; margin-left: -0.75rem; }
+.cit-rest .cit-do:has(> .ok-badge) { margin-left: 0; }
 .cit-rest .cit-do[data-going] { margin: 0.375rem 0 0; }
 .cit-rest [data-past] h3 { color: var(--ok-fg-2); }
 .cit-when { color: var(--ok-fg-2); font-size: 1rem; }
