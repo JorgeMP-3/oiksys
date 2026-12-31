@@ -67,7 +67,7 @@ CHANGE_REFUSALS = {
 WRITE_FIRST = 'mail.write@1'
 LETTER_REFUSALS = {
     'no_contact': 'No contact with an address is called like that in the clients that the person sees, and nobody can tell you more. Say only that, and that they can look in the card of the client in «Clientes», or write it themselves in their mail. Do not try other names, and never ask them for the address: you cannot use one.',
-    'several': 'More than one contact could be that one. Ask the person for the whole name, or of which client, and give it in `client`.',
+    'several': 'More than one contact of the clients of this person could be that one. Ask them which: the whole name, or of which client. Then give the whole name of that client in `client`.',
     'cannot_write': 'It cannot be written to that address from Buzón. The person can write it in their own mail.',
     'not_connected': 'The person has not connected their mail. They do it themselves in «Buzón», in the portal.',
     'reconnect': 'Their mail was disconnected. They connect it again in «Buzón», in the portal.',
