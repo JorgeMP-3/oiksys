@@ -1929,7 +1929,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
             () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
           const result = req.method === "GET" ? await settings.read(identity) : await settings.update(identity, await requestBody(req), authorized);
-          return json(res, result.status, result.body);
+          const team = handedIn ? { state: "on" } : config.toolsOff;
+          return json(res, result.status, req.method === "GET" && result.status === 200 && team ? { ...result.body, team_tools: team } : result.body);
         }
         // Notices of Eventos in Inicio: only the clients this person may read, checked now. Off, 404.
         if (path === "/api/inicio/avisos") {
