@@ -2,6 +2,7 @@
 // reads is in clients-reads.js, what it remembers in clients-state.js, and clients-view.js draws it.
 import { data, session, read, send, drafts, leaving, band, returned, said, startFrame, PAGES, T } from "./work-frame.js";
 import { isCompany } from "./known-topics.js";
+import { API as PROBLEMS } from "./problems-model.js";
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
@@ -21,13 +22,49 @@ import { mountClients } from "./clients-view.js";
 startFrame();
 const manages = (data.can ?? []).includes("clients"), blocks = [{ id: "card" }, ...data.blocks ?? []].flatMap((block) => (block.id === "ads" ? [block, { ...block, id: "attention" }] : block.id === "context" ? [block, { ...block, id: "reads" }] : [block])), has = (id) => blocks.some((block) => block.id === id);
 const at = (query) => location.pathname + (query === "?" ? "" : query);
-const address = { search: () => location.search, push: (query) => history.pushState(null, "", at(query)), replace: (query) => history.replaceState(null, "", at(query)) };
+// Keep a telephone or a name out of server requests. Old links with ?buscar= still work.
+function addressOf(query) {
+  const values = new URLSearchParams(query), words = values.get("buscar");
+  values.delete("buscar");
+  const fragment = words ? (values.has("cliente") ? "#buscar=" : "#q=") + encodeURIComponent(words) : "";
+  return at("?" + values.toString()) + fragment;
+}
+const address = {
+  search() {
+    const values = new URLSearchParams(location.search), hash = new URLSearchParams(location.hash.slice(1));
+    if (hash.has("q") && !values.has("cliente")) values.set("buscar", hash.get("q"));
+    else if (hash.has("buscar")) values.set("buscar", hash.get("buscar"));
+    return "?" + values.toString();
+  },
+  href: addressOf,
+  push(query) { history.pushState(null, "", addressOf(query)); },
+  replace(query) {
+    const target = addressOf(query);
+    const archive = location.hash.startsWith("#archivados") && !target.includes("cliente=");
+    history.replaceState(null, "", archive ? target.replace(/(#.*)?$/, (_, hash) => "#archivados" + (hash ? "&" + hash.slice(1) : "")) : target);
+  },
+};
 // The notices of the agents and the problems people tell are of no client.
 const work = homeReads({ data, read, pages: PAGES });
 delete work.sources.agents;
 delete work.sources.problems;
 const reads = clientReads({ read, blocks, work, manages, session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
-const clients = createClients({ reads, blocks, send, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
+const clients = createClients({ reads, blocks, send, drafts, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
+// The same six seconds to take a press back as in Inicio. A later form is never submitted by an earlier press.
+const pending = createDecisions({ ready: session, run: async ({ key, form, one, body, version }) => {
+  if (key === "request") {
+    const answer = await send(PROBLEMS, body);
+    const ok = [200, 201].includes(answer.status);
+    if (ok) drafts.set("clients:access", null);
+    return { ok };
+  }
+  if (key === "create" && clients.state().form?.id === form) await clients.save();
+  if (key === "archive") await clients.archive(one, version);
+  if (key === "recover") await clients.recover(one);
+  return { ok: true };
+} });
+sentOnLeaving(pending, { out: leaving });
+pending.can();
 const context = createContext({ read, send, drafts, me: data.person?.id ?? "", tell: (...did) => { clients.tell(...did); clients.ended("context", "unconfirmed"); proposed.again(did[2]); },
   block: { get: (id) => clients.said(id, "context"), put: (id, answer) => clients.say(id, "context", answer), again: async (id) => clients.client()?.id === id && clients.retry("context"), gone: () => clients.fresh() } });
 // Its logo, its colour, what it is and who to talk to there. The list has the first two: it is read again with them.
@@ -55,7 +92,10 @@ const decided = (key) => { const one = decisions.of(key); return one?.action ===
 /** What an application says of the client, and what waits, once it has taken an answer or has said why not. */
 async function readAgain({ key, press }) {
   const app = blocks.find(({ id }) => id.startsWith("app:") && key.startsWith(id + ":"))?.id;
-  if (app) await Promise.all([clients.client() && clients.retry(app), clients.ended(app)]);
+  if (app) {
+    const one = clients.state().list.clients.find((item) => item.id === decisions.of(key)?.client);
+    await Promise.all([one && clients.preview(one, app), clients.ended(app)]);
+  }
   settled.add(press.key);
   drawn();
 }
@@ -75,13 +115,17 @@ clients.subscribe(() => { const one = clients.client(); if (one) notes.seen(clie
 const openPiece = async (series, at, { find, there, back }) => (await import("./layer.js")).openLayer({ series, at, find, back, decisions, reread: async () => { await fresh; return there; } });
 let fresh = null;
 
-const top = band({ onAction: () => clients.ask("create"), onBack: () => clients.open(null) });
+const top = band({ onBack: () => clients.open(null) });
 const backName = document.querySelector(".ok-band-back span");
 const current = document.querySelectorAll('.ok-topnav [aria-current="page"], .ok-bar [aria-current="page"]');
 const show = () => {
   const { list, chosen, registered } = clients.state(), one = clients.client();
   // A zero says that there is none: whoever registers them sees it when the registry says so.
-  top.count(list.kind === "ready" && (list.clients.length || !manages || registered === 0) ? list.clients.length : null);
+  const n = list.clients.filter((one) => !isCompany(one.name)).length;
+  top.count(list.kind === "ready" && (n || !manages || registered === 0) ? n : null);
+  const bar = document.querySelector(".ok-topbar");
+  if (chosen.kind === "list") bar.dataset.okGround = "hero";
+  else delete bar.dataset.okGround;
   top.open(chosen.kind !== "list");
   const office = isCompany(one?.name);
   if (backName) backName.textContent = office ? T.close : T.titles.clients;
@@ -100,7 +144,7 @@ clients.subscribe(() => {
   if (one && has("context")) { proposed.seen(one.id); proposed.decisions.can(); }
 });
 show();
-top.offer(manages);
+top.offer(false);
 addEventListener("popstate", clients.moved);
 // In the bar at the top, «Clientes» goes back to the list without loading the page again.
 document.querySelector('.ok-topnav [aria-current="page"]')?.addEventListener("click", (event) => { if (plain(event) && clients.state().chosen.kind !== "list") { event.preventDefault(); clients.open(null); } });
@@ -108,7 +152,8 @@ returned((sure) => { if (has("context")) proposed.again(clients.client()?.id); r
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
-drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, notes, decisions, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
+drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, notes, decisions, pending, drafts, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
+  recipients: async () => (await readAdministrators()).filter((name) => name !== data.person?.name),
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),
   // Whether they can connect their account by themselves, only the session knows.

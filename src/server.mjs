@@ -1585,6 +1585,22 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }
+        if (path === "/api/bff/v1/my-contacts") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          res.setHeader("Cache-Control", "private, no-store");
+          try { return json(res, 200, await cards.directory(identity, session.planeIdentity === true)); }
+          catch { throw new OAuthError(503, "unavailable"); }
+        }
+        if (path === "/api/bff/v1/archived-clients") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || !identity.can_manage_roles || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          res.setHeader("Cache-Control", "private, no-store");
+          try { return json(res, 200, await registry.archived(context)); }
+          catch { throw new OAuthError(503, "unavailable"); }
+        }
         if (path === "/api/bff/v1/administrators") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
@@ -1788,9 +1804,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           try {
             if (req.method === "GET") return json(res, 200, clientId ? await registry.history(clientId) : await registry.list());
             const body = await requestBody(req);
-            if (req.method === "POST") return json(res, 201, { ...await registry.create(identity.id, body, authorized), schema_version: "oiksys.client-registry.cliente.v1" });
+            if (req.method === "POST") {
+              const { line, ...fields } = body ?? {};
+              const first = line === undefined ? undefined : (tx, id, at) => cards.firstLine(tx, { identity, planeKnown: session.planeIdentity === true }, id, at, line);
+              return json(res, 201, { ...await registry.create(identity.id, fields, authorized, undefined, first), schema_version: "oiksys.client-registry.cliente.v1" });
+            }
             return json(res, 200, { ...await registry.update(identity.id, clientId, body, authorized), schema_version: "oiksys.client-registry.cliente.v1" });
           } catch (error) {
+            if (error instanceof ContextError) return json(res, error.status === 400 ? 400 : 403, { error: { code: "client_line" } });
             if (!(error instanceof RegistryError)) throw error;
             return json(res, error.status, { error: { code: error.code }, ...error.extra });
           }

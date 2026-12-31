@@ -62,7 +62,7 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
   });
 
   open("in the page of the bakery, under what is known of it, Bea sees that her agent read it today and at what time", "/next/clientes/?rol=accounts", ".ok-client", async ({ page, origin }) => {
-    const known = page.locator('[data-block="context"]'), line = known.getByText(/^Tu agente «/), client = (name) => page.locator(".ok-client a", { hasText: name }).click();
+    const known = page.locator('[data-block="context"]'), line = known.getByText(/^Tu agente «/), client = (name) => page.locator(".ok-client a", { hasText: name }).press("Enter");
     await client("Panadería Calamiga");
     await line.waitFor();
     // Nobody has written of it in this company yet.
