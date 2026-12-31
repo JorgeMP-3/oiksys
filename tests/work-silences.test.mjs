@@ -63,7 +63,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
   });
 
   open("Mi perfil: what somebody can see", "/next/perfil/?ver=permisos&rol=admin", async ({ page }) => {
-    const answers = await silence(page, ["/api/bff/v1/my-clients", "/api/bff/v1/my-permissions"]);
+    const answers = await silence(page, ["/api/bff/v1/my-clients", "/api/bff/v1/profile-permissions"]);
     await page.locator(".ok-panel .ok-problem", { hasText: "No se ha podido leer ahora: tus clientes y lo que puedes hacer en cada aplicación." }).waitFor();
     assert.equal(await seen(page, ".ok-panel .ok-problem").count(), 1);
     await answers();
