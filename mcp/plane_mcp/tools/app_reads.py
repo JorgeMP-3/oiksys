@@ -68,6 +68,9 @@ ACCOUNT = {
     'not_connected': 'The person has not connected their account of that program. They do it themselves in its page, in the portal.',
     'reconnect': 'Their account of that program was disconnected. They connect it again in its page, in the portal.',
     'not_ready': 'That program is not ready for anybody yet. Whoever administers finishes it in its page, in the portal.',
+    # Somebody of the company, by its bot (docs/contracts/oiksys-telegram-v1.md, section 5).
+    'not_linked': 'It cannot be sent, and nobody can tell you why: nobody of the company has that name, more than one fits it, or they have not linked their Telegram or have blocked the bot. Say all of that to the person, without guessing which. Whoever it is links theirs in «Mi perfil», in the portal. Ask for the whole name only if they gave part of it. Do not try other names.',
+    'sender_name': 'The message would not say who it is from: somebody else of the company has the same name as the person who asks, or one that looks the same. Whoever administers corrects it.',
     'action_closed': 'What this needs is closed for everybody in that program: it is not turned on, or the program has changed it. Whoever administers looks at it in «Programas para agentes».',
     'try_later': 'That program could not be looked at now. They can ask again in a few minutes. Do not retry automatically.',
     'unreachable': 'That program could not be looked at now. They can ask again in a few minutes. Do not retry automatically.',
@@ -174,7 +177,7 @@ def register(server, bridge):
         if status == 429 and code == 'try_later':
             return 'Plane is busy. Ask again in a minute. Do not retry automatically.'
         if status == 429 and code == 'too_many_names':
-            return ('No change prepared. Too many names of people did not match. Wait ten minutes, or suggest «Tareas». '
+            return ('No change prepared. Too many names of people did not match. Wait ten minutes, or suggest «Tareas» if it was a task. '
                     'Do not try other names.')
         if status == 429:
             return ('No change prepared. Check «Inicio» for pending changes. If the daily limit was reached, ask again tomorrow. '

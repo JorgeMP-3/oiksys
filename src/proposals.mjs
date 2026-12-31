@@ -194,9 +194,25 @@ export class Proposals {
     const all = people.length ? await this.#everybody(tx) : [];
     for (const { id, name, client } of people) {
       const one = personCalled(all, name);
-      if (one?.id !== id || one.name !== name || !clients.has(client) || !await this.#reaches(tx, id, op, clients.get(client))) return false;
+      if (one?.id !== id || one.name !== name) return false;
+      // Who is written to is of the team, and of no client.
+      if (client === null ? !await this.#ofTeam(tx, id) : !clients.has(client) || !await this.#reaches(tx, id, op, clients.get(client))) return false;
     }
     return true;
+  }
+  #ofTeam = async (tx, person) => (await this.permissions.person(person, tx))?.member_type === "team";
+  /** Who is written to, or null: a name of nobody, of two or of a guest. And how whoever writes is called, only if nobody else could be read there. */
+  async #between(tx, person, name) {
+    const all = await this.#everybody(tx), mine = all.find(({ id }) => id === person)?.name, one = personCalled(all, name);
+    if (!mine || personCalled(all, mine)?.id !== person) fail(409, "refused", { reason: "sender_name" });
+    // For a name of nobody the same is looked at, of whoever asks.
+    const right = await this.#ofTeam(tx, one?.id ?? person) && one;
+    return { from: mine, to: right ? { id: one.id, name: one.name, client: null } : null };
+  }
+  /** Whether the name that a message says that it is from is still theirs, and of nobody else. */
+  async #signs(tx, person, seals) {
+    const { from } = JSON.parse(seals ?? "[]")[0] ?? {}, one = typeof from === "string" ? personCalled(await this.#everybody(tx), from) : null;
+    return one?.id === person && one.name === from;
   }
 
   // ---- Preparing
@@ -265,7 +281,7 @@ export class Proposals {
     this.#preparing.add(person);
     try {
       const { active } = await this.connection(given), named = new Map(), asked = [], id = randomUUID();
-      let input, digest, grant, programVersion, people = [], nobody = 0;
+      let input, digest, grant, programVersion, people = [], nobody = 0, between = null;
       await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         grant = await this.allowed(tx, given, op);
@@ -274,6 +290,13 @@ export class Proposals {
         // It is one that this person sees, so saying what it lacks tells them nothing new.
         for (const one of named.values()) if (op.leaves && !one.project) fail(409, "refused", { reason: "no_project", client: one.name });
         await this.clean(tx, person);
+        if (personal?.names) {
+          await this.#room(tx, given, active);
+          await this.#guess(tx, given);
+          between = await this.#between(tx, person, personal.names(input));
+          people = between.to ? [between.to] : [];
+          return;
+        }
         if (asked.length) {
           await this.#room(tx, given, active);
           await this.#guess(tx, given);
@@ -285,7 +308,7 @@ export class Proposals {
         await this.withinLimit(tx, given, active, digest);
       });
       const kept = [...named.values()].map(({ id, project, does }) => ({ id, project, does })).sort((a, b) => a.id.localeCompare(b.id));
-      const call = { given, op, programVersion, asks: personal?.asks(input), access: async tx => {
+      const call = { given, op, programVersion, asks: personal?.asks(input, between), access: async tx => {
         await this.allowed(tx, given, op, grant);
         const now = await this.still(tx, person, op, kept);
         return now.size === kept.length && await this.#same(tx, op, people, now) ? kept.map(({ id, project }) => ({ id, project })) : hidden();
@@ -296,7 +319,9 @@ export class Proposals {
         const body = await answerOf(response, [404, 409, 422]).catch(error => { if (error instanceof ContextError) throw error; return unavailable(); });
         const reason = body?.error?.code;
         if (nobody && (response.status === 200 || response.status === 409 && reason === "cannot_receive")) return null;
-        if (response.status === 200) return personal ? personal.prepared(body, input, op) : preparedOf(body, op, named, people);
+        // One answer for a name of nobody, of two, and of who has not linked theirs, and each one counts: nobody learns who works here by asking.
+        if (between && (response.status === 200 ? !between.to : response.status === 409 && reason === "not_linked")) return null;
+        if (response.status === 200) return personal ? personal.prepared(body, input, op, between) : preparedOf(body, op, named, people);
         if (response.status === 404) hidden();
         return fail(409, "refused", { reason: REASON.test(reason) ? reason : "refused" });
       }).catch(async error => {
@@ -306,7 +331,8 @@ export class Proposals {
         throw error;
       });
       if (!answer) {
-        await this.db.tx(async tx => { await this.permissions.lock(tx); await this.#guess(tx, given, nobody); });
+        await this.db.tx(async tx => { await this.permissions.lock(tx); await this.#guess(tx, given, between ? 1 : nobody); });
+        if (between) fail(409, "refused", { reason: "not_linked" });
         hidden();
       }
       if (personal) digest = personal.digest(op, answer.parts[0], input);
@@ -345,7 +371,8 @@ export class Proposals {
       await this.allowed(tx, given, op, row);
       const clients = await this.still(tx, row.person_id, op, named);
       if (clients.size !== named.length) return null;
-      const people = await tx.query("SELECT people FROM oiksys_proposal_parts WHERE proposal_id=$1 AND people IS NOT NULL", [row.id]);
+      const people = await tx.query("SELECT people, seals FROM oiksys_proposal_parts WHERE proposal_id=$1 AND people IS NOT NULL", [row.id]);
+      if (op.bot && !await this.#signs(tx, row.person_id, people[0]?.seals)) return null;
       return await this.#same(tx, op, people.flatMap(part => JSON.parse(part.people)), clients) ? { op, one, clients } : null;
     } catch (error) { if (isHidden(error)) return null; throw error; }
   }
@@ -502,7 +529,8 @@ export class Proposals {
         await this.allowed(tx, given, op, row);
         const clients = await this.still(tx, row.person_id, op, needs);
         if (!needs.every(({ id }) => clients.has(id))) return { why: "client" };
-        // Whoever was going to receive it does not reach that client any more, or is not called the same.
+        if (op.bot && !await this.#signs(tx, row.person_id, part.seals)) return { why: "sender_name" };
+        // Whoever was going to receive it does not reach that client any more, has left, or is not called the same.
         if (part.people && !await this.#same(tx, op, JSON.parse(part.people), clients)) return { why: "cannot_receive" };
         const { enabled, version: programVersion } = await programState(tx, op.dueno);
         return { op, needs, programVersion, off: !enabled };

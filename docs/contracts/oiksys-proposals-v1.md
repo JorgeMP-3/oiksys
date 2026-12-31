@@ -79,7 +79,7 @@ Whoever installs reads it too.
 
 ### A personal change
 
-An action with `por_cliente: false` is of a person and of no client. For the portal that is enough for three things: its only part has `client: null`, the `text` is the one of its person, who sends it whole with the yes, corrected or not, and **it is asked for once**: a stopped or interrupted attempt only asks for the receipt. In the record, [only its person has it](oiksys-agent-reads-v1.md#what-is-only-of-its-person). There are two kinds, `mail.reply@1` and the ones of a [program with an MCP](oiksys-outside-mcp-v1.md#6-the-yes-and-writing-once), whose part has `message: {program, account, place, where, everybody}` in the place of `reply`.
+An action with `por_cliente: false` is of a person and of no client. For the portal that is enough for three things: its only part has `client: null`, the `text` is the one of its person, who sends it whole with the yes, corrected or not, and **it is asked for once**: a stopped or interrupted attempt only asks for the receipt. In the record, [only its person has it](oiksys-agent-reads-v1.md#what-is-only-of-its-person). There are three kinds: `mail.reply@1`, the ones of a [program with an MCP](oiksys-outside-mcp-v1.md#6-the-yes-and-writing-once), whose part has `message: {program, account, place, where, everybody}` in the place of `reply`, and a [message to somebody of the company](oiksys-telegram-v1.md#5-a-message-to-somebody-of-the-company) by its bot, whose `message` also has `from`, the name that it says it is from. In that one the portal looks for the name that the agent gave, as [here](#2-consent-and-preparation), and who is written to is in the record.
 
 ### A personal reply
 
@@ -178,7 +178,7 @@ Only for [a personal change](#a-personal-change) the approval also requires `tex
 
 ## 4. Doing it
 
-**Exception for a personal change.** The portal asks for it once. A stopped or interrupted attempt asks only for the receipt, of [the mail](oiksys-mail-v1.md#submitting-once) or of [the program](oiksys-outside-mcp-v1.md#6-the-yes-and-writing-once), even across a restart. The part outcome is `done` when it was accepted, `none` if no message was submitted and `unknown` when acceptance cannot be established. There is no automatic resubmission.
+**Exception for a personal change.** The portal asks for it once. A stopped or interrupted attempt asks only for the receipt, of [the mail](oiksys-mail-v1.md#submitting-once), of [the program](oiksys-outside-mcp-v1.md#6-the-yes-and-writing-once) or of [the bot](oiksys-telegram-v1.md#5-a-message-to-somebody-of-the-company), even across a restart. The part outcome is `done` when it was accepted, `none` if no message was submitted and `unknown` when acceptance cannot be established. There is no automatic resubmission.
 
 The portal posts `{"id", "do"}` to `do` of the program for each part, one after another for each person. Two portals at once may do two parts of the same
 person at a time, and each part is still done once. `id` is the one of the part and never
