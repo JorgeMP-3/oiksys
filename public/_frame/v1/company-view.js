@@ -143,9 +143,11 @@ export function companyOf({ company, redraw }) {
   }
   function examples(word) {
     return html`<figure class="co-reads"><figcaption>${C.look.reads}</figcaption>
-      <ul>${C.words.examples.map(([phrase, form, end]) => {
-        // The catalogue supplies the agreement, including words with a stressed initial A.
-        const chosen = word[form], start = clientText(phrase, word).slice(0, -chosen.length);
+      <ul>${C.words.examples.map(phrase => {
+        // Find the word in the original phrase. The custom word may also occur elsewhere in the sentence.
+        const form = phrase.includes(PLAIN.plural) ? "plural" : "singular";
+        const end = phrase.split(PLAIN[form])[1], chosen = word[form];
+        const start = clientText(phrase, word).slice(0, -chosen.length - end.length);
         return html`<li><span>${start}<b>${chosen}</b>${end}</span></li>`;
       })}</ul>
     </figure>`;
