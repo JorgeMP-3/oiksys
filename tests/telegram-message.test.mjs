@@ -148,6 +148,12 @@ test("A name that is read as another one does not get a message, nor sends one",
   await db.run("UPDATE identities SET name='Lucía Roble' WHERE user_id=$1", [id]);
   assert.deepEqual((await prepare(mine, "Mateo Lino", WORDS)).body, refused("sender_name"));
   assert.deepEqual(said(), []);
+  // Whoever is only prepared is not there yet: «Mateo» is still one person, until the other one is invited.
+  await db.run("UPDATE identities SET name='Dani Mateo' WHERE user_id=$1", [id]);
+  await db.run("INSERT INTO invitations (id, user_id, name, email, role, actor, operation_id, state, next_attempt, created, updated) VALUES ('one', $1, 'Dani Mateo', 'dani@taller.test', 'member', 'bff:list', 'one', 'sent', 0, 0, 0)", [id]);
+  assert.deepEqual((await prepare(mine, "Mateo", WORDS)).body, refused("not_linked"));
+  await db.run("UPDATE invitations SET state='prepared'");
+  assert.equal((await prepare(mine, "Mateo", WORDS)).status, 200);
 });
 
 test("A name of nobody and a colleague who has not linked theirs cost the same, and two names of one person count", { timeout: 60_000 }, async (t) => {
