@@ -1,4 +1,4 @@
-// A company just installed that also has Canales (test-support/agency/chat-card), or Slack (deploy/slack): the real portal and the real way out of a program
+// A company just installed that also has Canales, Slack or Canva: the real portal and the real way out of a program
 // with an MCP, with an invented program, and between them what the gateway of the standalone server does.
 import { generateKeyPairSync, randomBytes, createHash } from "node:crypto";
 import { once } from "node:events";
@@ -30,7 +30,7 @@ export async function companyWithChat(t, options = {}, program = CHAT) {
     const [credential, secret] = [1, 2].map(() => randomBytes(40).toString("hex")), folder = mkdtempSync(join(tmpdir(), "company-chat-")), db = new DatabaseSync(":memory:");
     const keep = openKeep({ folder, db, credential, addresses: [MCP, ...SIGN_IN] }), went = [], lines = [];
     // The names of the program are of nobody. Whatever else is called is written down, and goes nowhere.
-    const fetchImpl = (url, given) => { went.push(url); const known = [MCP.slice(0, -4), ...SIGN_IN].find((name) => url.startsWith(name + "/")); return known ? fetch(chat.address + url.slice(known.length), given) : Promise.reject(Error("nobody accepted " + url)); };
+    const fetchImpl = (url, given) => { went.push(url); const known = [new URL(MCP).origin, ...SIGN_IN].find((name) => url.startsWith(name + "/")); return known ? fetch(chat.address + url.slice(known.length), given) : Promise.reject(Error("nobody accepted " + url)); };
     let way = null, portal;
     const out = createServer((req, res) => way(req, res));
     out.listen(0, "127.0.0.1");
