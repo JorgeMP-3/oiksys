@@ -292,6 +292,9 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 /* en un ordenador estrecho, la barra de cuatro palabras no saca la cara de la ventana */
 @media (min-width:1000px) and (max-width:1190px){.adm .hd .me{width:auto}}
 @media (min-width:1000px) and (max-width:1100px){.adm .hd .me time{display:none}}
+/* el botón del pie de la columna: sus palabras caben siempre, en dos líneas si hace falta */
+.gente .ancha{height:auto;white-space:normal;text-align:center;text-wrap:balance;line-height:1.2}
+@media (max-width:1360px){.gente .ancha{padding-inline:12px}}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="f-bea" viewBox="0 0 100 100"><rect width="100" height="100" fill="#ffd48a"/><path d="M24 50C21 22 36 10 51 10c17 0 29 13 26 42 0 11-2 18-5 22H29c-3-5-5-14-5-24z" fill="#3b241c"/>
 <path d="M10 104C11 82 30 75 50 75s39 7 40 29z" fill="#0b3bd0"/>
 <path d="M41 60h18v13a9 9 0 0 1-18 0z" fill="#dc9d76"/>
