@@ -438,6 +438,7 @@ export class PermissionsStore {
           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [actorId, c.kind, c.kind === "rol" ? c.subject : null, c.kind === "persona" ? c.subject : null,
           c.app, c.action, before === null ? null : JSON.stringify(before), c.clients === null ? null : JSON.stringify(c.clients), this.now()]);
       }
+      await this.changed?.(tx);
   }
   // What was seeded in advance for somebody who first signs in as a guest: it is withdrawn in the same way as a
   // PUT (write, with its audit and its version). roles.seen calls it with the lock.

@@ -258,6 +258,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   if (agents) agents.reads = appReads;
   if (appReads && config.search) appReads.search = new AgentSearch(appReads, { now, waits: config.searchWaits, adapters: () => searchAdapters({ permissions, context, tools: publishedTools, toolPermission }) });
   if (appReads) appReads.left = new LeftWaiting(appReads, { key: config.key, timeZone: TIME_ZONE, now });
+  // In the transaction of each permission and each role: what somebody has lost goes with it.
+  if (appReads) permissions.changed = tx => appReads.left.lost(tx);
   // What each read of Inicio is answered to an agent: the same as to the page, for the same person. Nothing of a session is here, and nothing that writes.
   if (appReads) appReads.home = new AgentHome(appReads, { now, timeZone: TIME_ZONE, did: agentReads,
     page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }),

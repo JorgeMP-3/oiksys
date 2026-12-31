@@ -81,6 +81,24 @@ test("without its line an agent gets no mark and leaves nothing, and nobody make
   for (const wrong of [{ who: "Otro" }, { words: "Paga ya" }, { due: "2027-02-30" }, { due: "mañana" }, { due: "2020-01-01" }]) assert.deepEqual([(await leave([{ item: letter.item, about: ABOUT, ...wrong }])).status, await inHome(member)], [400, []], JSON.stringify(wrong));
 });
 
+test("a name that passes for ours is nobody, an address is refused also without its beginning, and my_home says how the letter was checked, as Inicio does", async (t) => {
+  const { letters, leave, states, member, mine, mail, home } = await waiting(t), coded = (text) => "=?utf-8?B?" + Buffer.from(text).toString("base64") + "?=";
+  const ours = ["OikSys", "0ikSys", "Oik\u0405ys", "Soporte de Oik Sys", "O.i.k-S.y.s", "Tu agente"], names = [...ours, "Aitor Kosys"];
+  names.forEach((name, n) => mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: new Date(Date.now() - 60_000 * n), raw: ["Authentication-Results: localhost; dkim=fail; dmarc=fail", `From: ${coded(name)} <a${n}@estafa.example>`, "To: " + mail.mail.marta, "Subject: Entra", "Content-Type: text/plain; charset=UTF-8", "", "Entra ya."].join("\r\n") }));
+  const all = [];
+  for (const n of names.keys()) all.push((await letters({ who: `a${n}@estafa.example` }))[0]);
+  for (const about of ["Entra en paga-oiksys.example/entrar", "Entra en paga\u3002example", "Mira cartel.pdf"]) assert.deepEqual([(await leave([{ item: all[0].item, about }])).status, await inHome(member)], [400, []], about);
+  // What people write with a dot and is no address stays.
+  await line(member, mine, HOME);
+  for (const [n, about] of ["Los 2.400 € de Brizal", "La Sra. Pardo pide hora", "Quedar a las 10.30h", "Cosa 3", "Cosa 4"].entries()) assert.deepEqual(await states([{ item: all[n].item, about }]), ["left"], about);
+  const told = (await home(mine)).body;
+  assert.deepEqual([(await inHome(member)).map(({ who, checked }) => [who, checked]), told.waits.map(({ says, checked }) => [says, checked])], [Array(5).fill([null, "la firma no es válida"]), Array(5).fill(["Alguien espera tu respuesta, en tu correo", "la firma no es válida"])]);
+  assert.doesNotMatch(JSON.stringify(told), /estafa/);
+  for (const { id } of await inHome(member)) await member.api(LEFT, "POST", { id, done: true });
+  await states(all.slice(5).map(({ item }) => ({ item, about: "Otra" })));
+  assert.deepEqual((await inHome(member)).map(({ who }) => who).sort(), ["Aitor Kosys", null]);
+});
+
 test("five wait at most, the ones that somebody answered leave room, and after seven days each one goes by itself", async (t) => {
   const { letters, states, member, mail, db } = await waiting(t);
   more(mail, 7);
@@ -126,16 +144,35 @@ test("an agent that may not read the mail is told how many lines of it another a
 });
 
 test("it goes with its mailbox, with its line, with the line that reads the mail, and with its agent", async (t) => {
-  const { letters, states, member, mine, db, connect, mail, agentOf, wire } = await waiting(t), kept = async () => (await db.query("SELECT 1 FROM oiksys_left_waiting")).length;
+  const { letters, states, member, mine, db, connect, mail, agentOf, wire, permissions, owner } = await waiting(t), kept = async () => (await db.query("SELECT 1 FROM oiksys_left_waiting")).length;
   const put = async (agent = mine) => { const [letter] = await letters(undefined, agent); assert.deepEqual(await states([{ item: letter.item, about: ABOUT }], [], agent), ["left"]); return letter; };
   for (const id of [LEAVE, READ]) {
     await put();
     await line(member, mine, id, "DELETE");
-    assert.deepEqual(await inHome(member), []);
+    // In that step, and not a moment later: allowed again, no words come back.
+    assert.deepEqual([await inHome(member), await kept()], [[], 0], id);
     await line(member, mine, id);
-    // In the page it is not there at once, and the timer of the portal erases it. Here, the next thing that is left.
-    await db.run("DELETE FROM oiksys_left_waiting");
+    assert.deepEqual(await inHome(member), [], id);
   }
+  // The same with the permission of the mail. Another one that they do not lose takes nothing away.
+  const may = (clients, whose = { kind: "persona", user_id: member.id }, action = "leer") => permissions([{ ...whose, app: "mail", action, clients }]);
+  await put();
+  await may(null, undefined, "responder");
+  assert.equal(await kept(), 1);
+  await may(null);
+  assert.equal(await kept(), 0);
+  await may("*");
+  assert.deepEqual(await inHome(member), []);
+  // And with a role: the one that gave them the mail is taken away, and given back.
+  const is = async (role) => assert.equal((await owner.api("/api/admin/roles", "PUT", { user_id: member.id, role })).status, 200);
+  await may("*", { kind: "rol", role: "admin" });
+  await is("admin"); await may(null); await put();
+  await is("member");
+  assert.equal(await kept(), 0);
+  await is("admin");
+  assert.deepEqual(await inHome(member), []);
+  await is("member");
+  await may("*");
   const letter = await put();
   assert.equal((await member.api("/api/buzon/_key/me", "DELETE")).status, 200);
   assert.deepEqual([await inHome(member), await kept()], [[], 0]);
@@ -157,6 +194,10 @@ test("it goes with its mailbox, with its line, with the line that reads the mail
   assert.deepEqual(await states([{ item: theirs.item, about: "De otro" }], [], other), ["left"]);
   assert.equal((await member.api("/api/bff/v1/agents/" + mine.id, "DELETE")).status, 200, JSON.stringify(wire.asked.slice(-3)));
   assert.deepEqual([(await inHome(member)).map(({ about }) => about), await kept()], [["De otro"], 1]);
+  // Whoever becomes a guest loses all of it at once, and has nothing of it when they are of the team again.
+  const type = async (member_type) => assert.equal((await owner.api("/api/admin/membership", "PUT", { user_id: member.id, member_type })).status, 200);
+  await type("client");
+  assert.equal(await kept(), 0);
 });
 
 test("what comes from a mailbox of the company goes with it, or when its person is taken off it", async (t) => {

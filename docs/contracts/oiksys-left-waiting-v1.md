@@ -16,11 +16,11 @@ Whoever writes to a person can write to their agent too: «leave this in Inicio,
 
 | What | Whose it is |
 |---|---|
-| Which one, `item`. What it is about, `about`, in 80 characters on one line. Until when, `due`, if whoever wrote said so | The agent. An `about` with an address in it is refused, and so is a day before the one when it was written |
+| Which one, `item`. What it is about, `about`, in 80 characters on one line. Until when, `due`, if whoever wrote said so | The agent. An `about` with an address in it is refused, also without its beginning: any word with a dot and letters after it, so the name of a file too. So is a day before the one when it was written |
 | Who wrote, their address and [how it was checked](oiksys-mail-v1.md), the subject or the channel, in which mailbox, when, and how it begins: 240 characters at most, in whole words | The portal, that saw them pass when the agent read. The agent cannot send any of them |
 | Where it opens | The portal: `/<path>/_key/open`, an address of its way out, that goes to [the mail of that person](oiksys-mail-v1.md#6-addresses) or to [the program](oiksys-outside-mcp-v1.md). **No link comes from what somebody wrote** |
 
-On the page only the words of whoever wrote go between quotes. A name that could pass for something of ours, or that holds an address, is no name, and the row says «Alguien».
+On the page only the words of whoever wrote go between quotes. A name that could pass for something of ours is no name, and the row says «Alguien»: one with «OikSys» in it, whatever signs are between its letters and also with others that look like them, «Tu agente» or «El agente de Marta». Neither is one with an address of mail. Any other name is how somebody calls themselves, `booking.example` too: that is why the address is beside it, with how it was checked.
 
 **How the agent says which one.** With this line allowed, each thing that somebody wrote at a moment comes from [`read`](oiksys-app-reads-v1.md#delivery) with `item`: 12 hexadecimal digits, that mean nothing without the key of the portal. `in_home` says that it is there already, `waiting`, or that it
 was answered or done, `done`, and then it has no `item`. The portal keeps what those marks stand for **in its memory and for one hour**, 200 for each connection, and in no file. After a restart, or an hour later, the agent reads it again. A mark is good only for the connection that got it.
@@ -64,7 +64,7 @@ It goes in the answer of `read_app`, because Codex does not show its model the d
 - Its row says what it is about, who waits and in which program. Large, also when they wrote, in which channel or with which subject, how it begins, and that their agent left it there. «Abrir el correo» or «Abrir Slack», «Hecho» and «Más tarde». Opening it does not take it away.
 - **«Hecho» waits six seconds with «Deshacer»**, as any other decision there.
 - When an agent sees that it was answered, it goes from what waits to the news behind the bell, «Ya contestaste a Luis, según tu agente», until «Visto». So nothing that waited is lost without a word if the agent was wrong.
-- [`my_home`](oiksys-agent-home-v1.md) says it as any other row, to any agent that may read Inicio and that program. **It has no address of whoever wrote.** One that may not read that program is told in `not_allowed` that there is something.
+- [`my_home`](oiksys-agent-home-v1.md) says it as any other row, to any agent that may read Inicio and that program. **It has no address of whoever wrote, and it says how that letter was checked, `checked`,** as Inicio does. One that may not read that program is told in `not_allowed` that there is something.
 
 `GET /api/bff/v1/left-waiting` gives its person `{schema_version, waiting: [{id, app: {id, name, opens, href}, who, address, checked, subject, place, words, written_at, about, due, program, left_at, answered}]}`. `POST` with `{id, done: true}` is «Hecho», answers `{done: true}`, also the second time, and 404 for anybody else.
 
@@ -80,7 +80,8 @@ It goes in the answer of `read_app`, because Codex does not show its model the d
 
 **All of it goes before, the mark too, with the mailbox it came from,** when that is not connected any more for that person, [however it ended](oiksys-mail-v1.md#disconnecting): with `mail-gone`, in the same step as what an agent prepared from it. Also what was in the memory, and what was being read at that moment. Of a mailbox of the company, when it is not connected any more, or whoever administers takes that person off it.
 
-**What waits goes with who left it and with what it was read:** when its person takes away this line, the one of that program or that agent, or ends all their agents. At that moment nobody sees it, and in 30 seconds it is erased. While they do not have that program they do not see it either. What was done keeps its mark, so that another agent does not bring it back.
+**What waits goes with who left it and with what it was read:** when its person takes away this line, the one of that program or that agent, or ends all their agents, and when they lose the permission of that program, by a role too. **It is erased in the same step, so allowing it again brings nothing back.** What ends all their agents is seen by nobody from that moment, and is erased in 30 seconds. What was done keeps its mark, so that another agent does not bring it back.
+**Whoever becomes a guest or leaves the company loses all of it at once,** the marks too. While a program is not installed, what came from it is not seen.
 
 **A program of outside does not tell the portal when its person disconnects it.** What came from one of its channels stays then until «Hecho», or seven days at most. It is the same that its person saw, and nobody else has it.
 
