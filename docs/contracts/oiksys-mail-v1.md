@@ -69,7 +69,7 @@ How one signs in is apart from what is read. A provider is `{id, name, servers, 
 - **Never to another provider.** The connection says which one it is of, and its file only opens for those servers. The same address with another provider is another connection, with its own key, that has to work there: the one before ends, and its key is deleted. The page empties the field if another one is chosen.
 - **Taken off by whoever administers,** nothing opens with it from that moment, neither what was half way: no key leaves for it, also from whoever was waiting for their turn or for the server to ask. The connections that it had then end and their keys are deleted, also if somebody turns it on again meanwhile. If that is cut, the round of each hour ends them. Before going back to an earlier version after a cut, wait for that round: that version does not know who was taken off. The page says before how many there are, and whose key may still work outside is kept as with any other. Turned on again, each person connects again.
 - **One that is missing from a version** is not used and not deleted: its connections say `reconnect`, and go on if it comes back.
-- What was connected before there were several is of the one of `--outside`. Nobody connects again, and its files are the same. The version before this one opens those and, of the others, says `reconnect`.
+- What was connected before there were several is of the one of `--outside`. Nobody connects again, and its files are the same. The version before this one opens those and, of the others, says `reconnect`. It does not know how to end a permission given in the page of a provider: whoever connects there with a password, for the same address, takes that permission off in their own account.
 
 ### The list
 
