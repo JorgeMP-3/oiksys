@@ -67,6 +67,18 @@ test("the people: who owns, who waits for a role, who has not come in and who lo
   assert.equal(mayDo(people[3], { id: ME, owner: true, role: "admin" }, { accounts: true, departures: true, local: false }).off, false);
 });
 
+test("somebody who came in a list and has not been written to is waiting, can be invited or taken away, and nothing else is offered of their invitation", () => {
+  const of = (state) => peopleOf({
+    roles: { users: [{ id: ANA, display_name: "Ana", role: "member", is_owner: false, is_guest: false }] }, accounts: { identities: [{ id: ANA, status: "active" }] },
+    invites: { invitations: [{ id: id(5), user_id: ANA, state, email: "ana@ejemplo.example", retryable: false }] },
+  }, { me: { id: ME }, local: true })[0], may = (state) => mayDo(of(state), { id: ME, owner: true, role: "admin" }, { ...all, local: true, admins: ["admin"] });
+  assert.deepEqual([of("prepared").status, groupOf(of("prepared"), null), asks(of("prepared"), null)], ["invited", "invited", null]);
+  const offered = ({ send, resend, retry, cancel, off, role, permit }) => ({ send, resend, retry, cancel, off, role, permit });
+  assert.deepEqual(offered(may("prepared")), { send: true, resend: false, retry: false, cancel: true, off: false, role: true, permit: true });
+  assert.deepEqual([may("sent").send, may("sent").resend, may("pending").send], [false, true, false]);
+  assert.deepEqual(ACTIONS.send.ask({ person: of("prepared") }), ACTIONS.resend.ask({ person: of("prepared") }));
+});
+
 test("what did not answer is «not known», never «without an account»", () => {
   const [one] = peopleOf({ roles: { users: [{ id: ANA, display_name: "Ana", role: "studio", is_owner: false, is_guest: false }] }, accounts: null }, { me: { id: ME } });
   assert.equal(one.status, "unknown");

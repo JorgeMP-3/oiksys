@@ -2,7 +2,7 @@
 // person of an example company. The three companies call it with their own server (tests/work-clients, work-workshop and
 // work-clinic).
 import assert from "node:assert/strict";
-import { browsers } from "./work-browser.mjs";
+import { browsers, PATIENCE } from "./work-browser.mjs";
 
 const engine = browsers(["computer"]).find((one) => one.launch);
 /** Why it cannot run here, or false. */
@@ -15,7 +15,7 @@ export async function sameWork(t, origin, roles) {
   // One after the other and with one engine: what is compared is what the pages say, not how they are drawn.
   for (const role of roles) {
     const context = await browser.newContext(engine.context), page = await context.newPage();
-    page.setDefaultTimeout(15_000);
+    page.setDefaultTimeout(PATIENCE);
     const settled = () => page.waitForLoadState("networkidle"), rows = [];
     await page.goto(`${origin}/next/?rol=${role}`);
     await page.waitForSelector(".ok-row, .ok-none");

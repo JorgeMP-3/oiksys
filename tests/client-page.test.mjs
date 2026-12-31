@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
-import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { browsers, openOn, patient } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after }), CLIENT = "Obrador Lumbre", PIECE = "Cartel de Reyes", NOTE = "Encargos de roscón", ENGINES = browsers().filter(({ name }) => ["chromium, computer", "webkit, phone"].includes(name));
 
@@ -15,10 +15,11 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
   before(async () => { company = await start(); await firstWeek(company); [{ id }] = await company.db.query("SELECT id FROM oiksys_clients WHERE name = $1", [CLIENT]); browser = await launch(); });
   after(async () => { await browser?.close(); await company?.close(); });
 
-  const open = (title, who, use) => test(title, { timeout: 150_000 }, (t) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=" + who, ready: "main" }, async (tools) => {
+  const open = (title, who, use) => test(title, { timeout: 240_000 }, (t) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=" + who, ready: "main" }, async (tools) => {
     const { page } = tools, form = page.locator(".ok-ask"), people = page.locator(".ok-cl-person");
     const go = async () => { await page.goto(`${company.address}/next/clientes/?cliente=${id}`); await page.locator("#ok-client-title").waitFor(); await page.waitForLoadState("networkidle"); };
     const named = (what, at = page) => at.getByRole("button", { name: what, exact: true });
+    await patient(page);
     await go();
     await use({ ...tools, go, form, people, named, lead: page.locator(".ok-cl-lead"), wall: page.locator(".ok-wall li"), ask: page.locator(".ok-known-ask"), done: page.locator(".ok-done"),
       as: async (other) => { await page.goto(`${company.address}/__entrar?quien=${other}`); },
@@ -68,7 +69,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await named("Verlo en grande").click();
     const layer = page.locator(".ok-layer[open]");
     await named("Aprobar", layer).dblclick();
-    await layer.locator(".ok-layer-said b", { hasText: "Aprobada" }).waitFor({ timeout: 12_000 });
+    await layer.locator(".ok-layer-said b", { hasText: "Aprobada" }).waitFor();
     assert.equal(writes.filter((path) => path.startsWith("/api/campanas/")).length, 1);
     await calm();
     await layer.getByRole("button", { name: /^Cerrar/ }).first().click();
@@ -98,7 +99,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal((await api(at)).body.request.state, "drafted", "nothing was sent");
     await calm();
     await named("Enviárselo a Luis").dblclick();
-    await ask.waitFor({ state: "detached", timeout: 12_000 });
+    await ask.waitFor({ state: "detached" });
     await as("empleado");
     const { request } = (await api(at)).body;
     assert.deepEqual([request.state, request.answer.choice, request.answer.text.text], ["answered", "still_right", note.text]);

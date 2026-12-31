@@ -5,7 +5,7 @@ import { UUID } from "./roles.mjs";
 import { IdentityMap } from "./auth-oidc/identity-map.mjs";
 import { GatewayError } from "./auth-oidc/accounts-gateway.mjs";
 
-const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/;
+export const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}$/;
 const MAX_ATTEMPTS = 5;
 export class InvitationError extends Error {
   constructor(status, code, field) { super(code); this.status = status; this.code = code; this.field = field; }
@@ -70,12 +70,26 @@ export class Invitations {
     }
     return row;
   }
+  // Somebody who came in a list is there, with their role, and nobody has written to them: the accounts service has never heard
+  // of this request. So it is ended here, without asking it, and it is sent only when somebody asks for it.
+  async unprepare(tx, row, actor) {
+    const [user] = await tx.query("SELECT plane_user_id FROM oiksys_users WHERE id=$1", [row.user_id]);
+    await forgetPerson(tx, [row.user_id, user?.plane_user_id]);
+    await tx.run("UPDATE oiksys_users SET status='disabled' WHERE id=$1", [row.user_id]);
+    await tx.run("UPDATE invitations SET state='cancelled', updated=$2, actor=$3 WHERE id=$1", [row.id, this.now(), actor]);
+    await this.audit(tx, actor, row.id, "cancelled");
+  }
+  async release(tx, actor, id) {
+    await tx.run("UPDATE invitations SET state='pending', next_attempt=$2, updated=$2, actor=$3 WHERE id=$1 AND state='prepared'", [id, this.now(), actor.id]);
+    await this.audit(tx, actor.id, id, "created");
+  }
   // Keep the local disable independent of IAM. Discard any queued resend.
   // Without a confirmed subject, cancel by request ID even if delivery timed out.
   async suspend(tx, userId, actor) {
     await tx.run("DELETE FROM pending_recoveries WHERE user_id=$1", [userId]);
     const row = await this.suspensionTarget(tx, userId, actor);
     if (!row || row.state === "cancelled") return;
+    if (row.state === "prepared") { await this.unprepare(tx, row, actor); return; }
     if (!row.subject) {
       await tx.run(`UPDATE invitations SET state='cancel_pending', actor=$2, attempts=0,
         updated=$3, next_attempt=$3 WHERE id=$1`, [row.id, actor, this.now()]);
@@ -112,7 +126,8 @@ export class Invitations {
     }
     return required;
   }
-  async create(actor, body, authorized) {
+  /** `later`: only the person, prepared. Their first mail is asked for apart (`release`). */
+  async create(actor, body, authorized, { later = false } = {}) {
     const { nombre, correo, role } = body ?? {};
     check(typeof nombre === "string" && nombre.trim().length > 0 && nombre.trim().length <= 150
       && !/[\x00-\x1f]/.test(nombre), 400, "invalid_invitation", "nombre");
@@ -147,11 +162,11 @@ export class Invitations {
         await tx.run("INSERT INTO role_audit (actor_id,target_id,previous_role,new_role,confirmed_at) VALUES ($1,$2,NULL,$3,$4)", [actor.id, userId, role, now]);
       }
       await tx.run(`INSERT INTO invitations (id,user_id,name,email,role,actor,state,operation_id,next_attempt,created,updated,plane_requested)
-        VALUES ($1,$2,$3,$4,$5,$6,'pending',$1,$7,$7,$7,$8)`, [id, userId, nombre.trim(), correo, role, actor.id, now, planeRequested]);
-      await this.audit(tx, actor.id, id, "created");
-      await this.recordEnrollmentPolicy(tx, { id, actor: actor.id, user_id: userId });
+        VALUES ($1,$2,$3,$4,$5,$6,$9,$1,$7,$7,$7,$8)`, [id, userId, nombre.trim(), correo, role, actor.id, now, planeRequested, later ? "prepared" : "pending"]);
+      await this.audit(tx, actor.id, id, later ? "prepared" : "created");
+      if (!later) await this.recordEnrollmentPolicy(tx, { id, actor: actor.id, user_id: userId });
     });
-    await this.process(id, { due: true });
+    if (!later) await this.process(id, { due: true });
     return { id, user_id: userId };
   }
   async cancel(actor, id, authorized) {
@@ -160,10 +175,11 @@ export class Invitations {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       check(await authorized(tx), 403, "forbidden");
       const [row] = await tx.query("SELECT * FROM invitations WHERE id=$1 FOR UPDATE", [id]);
-      check(row && ["pending", "sent", "resend_pending", "cancel_pending", "rejected"].includes(row.state), 409, "invalid_state");
+      check(row && ["prepared", "pending", "sent", "resend_pending", "cancel_pending", "rejected"].includes(row.state), 409, "invalid_state");
       await this.checkManager(tx, actor, row);
       check(row.user_id !== actor.id, 403, "forbidden");
       if (row.state === "cancel_pending") return;
+      if (row.state === "prepared") return this.unprepare(tx, row, actor.id);
       await tx.run("UPDATE invitations SET state='cancel_pending', attempts=0, next_attempt=$2, updated=$2, actor=$3 WHERE id=$1", [id, this.now(), actor.id]);
       await this.audit(tx, actor.id, id, "cancel_requested");
     });
@@ -176,10 +192,11 @@ export class Invitations {
       await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))");
       check(await authorized(tx), 403, "forbidden");
       const [row] = await tx.query("SELECT * FROM invitations WHERE id=$1 FOR UPDATE", [id]);
-      check(row && ["sent", "resend_pending"].includes(row.state) && row.subject, 409, "invalid_state");
+      check(row && (row.state === "prepared" || ["sent", "resend_pending"].includes(row.state) && row.subject), 409, "invalid_state");
       await this.checkManager(tx, actor, row);
       check(!row.suspension_pending && (await tx.query("SELECT 1 FROM oiksys_users WHERE id=$1 AND status='active'", [row.user_id])).length,
         409, "invalid_state");
+      if (row.state === "prepared") return this.release(tx, actor, id);
       // A concurrent resend may already have finished while this request waited for the lock.
       if (row.state === "resend_pending" || observed?.state !== "sent" || row.operation_id !== observed.operation_id) return;
       await tx.run("UPDATE invitations SET state='resend_pending', operation_id=$4, attempts=0, next_attempt=$2, updated=$2, actor=$3 WHERE id=$1", [id, this.now(), actor.id, randomUUID()]);

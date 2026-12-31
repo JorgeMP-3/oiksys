@@ -16,6 +16,14 @@ test("what is done on the server has nobody's name, and is not told as if somebo
   assert.equal(tell({ kind: "invitacion", action: "retry_scheduled", target: bea }), "El servidor dejó para luego la invitación de Bea");
 });
 
+test("a list says who loaded it and how many, and preparing somebody is not inviting them", () => {
+  const server = { id: "bff:list" };
+  assert.equal(tell({ kind: "lista", action: "list_loaded", actor: server, clients: 12, people: 1 }), "Quien lleva el servidor cargó una lista: 12 clientes nuevos y 1 persona nueva");
+  assert.equal(tell({ kind: "invitacion", action: "prepared", actor: server, target: bea }), "Quien lleva el servidor dio de alta, sin invitar todavía, a Bea");
+  assert.equal(tell({ kind: "invitacion", action: "created", actor: server, target: bea }), "Quien lleva el servidor invitó a Bea");
+  assert.equal(tell({ kind: "cliente", action: "client_created", actor: server, client: { name: "Óptica Sol" } }), "Quien lleva el servidor creó el cliente Óptica Sol");
+});
+
 test("what happens by itself when somebody comes in is not the act of anybody", () => {
   assert.equal(tell({ kind: "identidad", action: "email_set", actor: bea, target: bea }), "Se actualizó el correo de Bea al entrar");
   assert.equal(tell({ kind: "identidad", action: "email_cleared_unverified", target: bea }), "Se quitó el correo de Bea al entrar");

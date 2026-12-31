@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
-import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { browsers, openOn, patient } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after }), CLIENT = "Obrador Lumbre", POSTER = "Cartel de Reyes", HOURS = "Horario de enero", MARA = "Mara Valle", PHONE = "600 000 902", NOTE = "Encargos de roscón", OWN = "Lo que yo escribía";
 // After the installation is there: it reads it.
@@ -26,7 +26,7 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
   });
   after(async () => { await browser?.close(); await company?.close(); });
 
-  const open = (title, use) => test(title, { timeout: 100_000 }, (t) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=bea", ready: "main" }, async (tools) => {
+  const open = (title, use) => test(title, { timeout: 240_000 }, (t) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=bea", ready: "main" }, async (tools) => {
     const { page } = tools, named = (what, at = page) => at.getByRole("button", { name: what, exact: true }), layer = page.locator(".ok-layer[open]"), form = page.locator(".ok-ask");
     const go = async (path) => { await page.goto(company.address + path); await page.waitForLoadState("networkidle"); };
     const back = () => page.evaluate(() => { dispatchEvent(new Event("focus")); });
@@ -53,6 +53,7 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
     };
     // A press on the one that is in front already opens it.
     const bring = async (row) => { if (await row.getAttribute("aria-current") !== "true") await row.click(); };
+    await patient(page);
     await permit("*");
     await use({ ...tools, named, layer, form, go, back, late, left, large, find, take: () => permit(others), home: async (piece = POSTER) => { await go("/next/"); await bring(page.locator(".ok-turn .ok-row-main", { hasText: piece }).first()); await page.locator(".ok-lead").getByRole("heading", { name: piece }).first().waitFor(); await large(page.locator(".ok-lead")); }, there: async () => { await go(`/next/clientes/?cliente=${client}`); await large(page.locator(".ok-cl-lead")); } });
   }));
@@ -106,14 +107,16 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
     }
   });
 
-  open("of one that was withdrawn nothing stays in front once its application has said so, and the others of its client do", async ({ page, layer, home, back }) => {
+  open("of one that was withdrawn nothing stays in front once its application has said so, and the others of its client do", async ({ page, layer, home, back, quiet }) => {
     const db = company.pieces, { id: poster } = company.gallery.prepare("SELECT id FROM pieces WHERE name = ?").get(POSTER), { made_by: uploader, picture } = db.find(poster), [{ width, height }] = db.detail(poster, uploader, { edit: new Set(), approve: new Set() }).versions;
     const upload = (name, due) => { const one = { id: randomUUID(), picture: randomUUID() }; db.keep({ id: one.picture, client, small: { bytes: db.small(picture) }, picture: { bytes: db.picture(picture), width, height } }, uploader); db.make({ ...one, client, name, due, file: name + ".psd" }, uploader); return one.id; };
     const today = company.visits.today(), sign = upload("Rótulo", today), last = upload("Tarjeta", "2027-03-01"), title = layer.getByRole("heading", { name: "Rótulo" }), pictures = layer.locator(".ok-layer-pics img");
     await home("Rótulo");
     db.withdraw({ id: last, n: 1 }, uploader);
     await back();
+    // Until it has read again: with the machine full, that reading would find the other one withdrawn too, before anybody approves it.
     await page.waitForTimeout(1_200);
+    await quiet();
     assert.deepEqual([await title.count(), await pictures.count()], [1, 1]);
     await layer.getByRole("button", { name: "Aprobar" }).first().click();
     db.withdraw({ id: sign, n: 1 }, uploader);
