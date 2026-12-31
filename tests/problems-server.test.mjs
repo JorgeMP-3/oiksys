@@ -73,3 +73,13 @@ async function world(t) {
 }
 
 runCases(test, world, { timeout: 120_000 });
+
+test("whoever loses the permission while their picture is being drawn keeps nothing of it", async (t) => {
+  const { problemStore } = await import("../src/problems.mjs"), db = await testDb(t), store = problemStore(db, Date.now), noa = { id: randomUUID(), display_name: "Noa Ejemplo", is_guest: false };
+  const send = (answers, picture) => { const asked = []; return store.perform("POST", "", new URLSearchParams(), { request_id: randomUUID(), kind: "problem", title: "No carga", picture }, noa, () => { asked.push(1); return answers[asked.length - 1]; }).then(({ status }) => [status, asked.length]); };
+  const yes = { can_manage_roles: false }, picture = { png: png().toString("base64") }, kept = async () => (await db.query("SELECT (SELECT count(*)::int FROM problems) AS problems, (SELECT count(*)::int FROM problem_pictures) AS pictures"))[0];
+  assert.deepEqual([await send([yes, null], picture), await kept()], [[403, 2], { problems: 0, pictures: 0 }]);
+  assert.deepEqual([await send([yes, yes], picture), await kept()], [[201, 2], { problems: 1, pictures: 1 }]);
+  assert.deepEqual(await send([null], picture), [403, 1], "it is not drawn for who may not send it");
+  assert.deepEqual(await send([yes], null), [201, 1], "with no picture nothing is looked at twice");
+});

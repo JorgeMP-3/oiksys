@@ -308,10 +308,12 @@ export class Proposals {
         await this.withinLimit(tx, given, active, digest);
       });
       const kept = [...named.values()].map(({ id, project, does }) => ({ id, project, does })).sort((a, b) => a.id.localeCompare(b.id));
+      // For a name of nobody the same is looked at too, of whoever asks: the time of the answer does not tell it from a colleague.
+      const looked = between && !between.to ? [{ id: person, name: between.from, client: null }] : people;
       const call = { given, op, programVersion, asks: personal?.asks(input, between), access: async tx => {
         await this.allowed(tx, given, op, grant);
         const now = await this.still(tx, person, op, kept);
-        return now.size === kept.length && await this.#same(tx, op, people, now) ? kept.map(({ id, project }) => ({ id, project })) : hidden();
+        return now.size === kept.length && await this.#same(tx, op, looked, now) ? kept.map(({ id, project }) => ({ id, project })) : hidden();
       } };
       const clients = kept.map(({ id, project }) => ({ id, project }));
       const answer = await this.reads.ask(call, clients, op.gateway + op.prepare, { input }, async response => {
@@ -357,6 +359,10 @@ export class Proposals {
         return { result: "prepared", operation: op.id, subject: personal ? op.purpose : answer.subject, things, until: iso(this.now() + DAY),
           ...(answer.parts[0].reply?.answered ? { answered: true } : {}),
           clients: personal ? [] : answer.parts.map(part => ({ name: named.get(part.client.id).name, things: part.items.length, without: part.without.length > 0 })) };
+      }).catch(async error => {
+        // The same words for two names that are of one person say that they are one: it counts as a name that did not match.
+        if (between && error instanceof ContextError && error.code === "already_proposed") await this.db.tx(tx => this.#guess(tx, given, 1));
+        throw error;
       });
     } finally { this.#preparing.delete(person); }
   }

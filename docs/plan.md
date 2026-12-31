@@ -32,7 +32,7 @@ Under way. A limit is when the work stops and what there is gets shown:
 | **Block 2, the pages that are left** | Clientes, Aplicaciones, Administración, the own profile and the first day. They are drawn, and wait for the owner's yes | 1 January, 18:00 |
 | **Block 3, a program of outside behind the door** | An agent reads a channel of [a program with an MCP of its own](contracts/oiksys-outside-mcp-v1.md) and prepares a message, that goes out once with a yes. Joined, and used whole with an invented program. A review looks at who can read and send what | 31 December, 20:00 |
 | **Block 3, an agent searches** | The agent of a person finds what that person finds with the search, and nothing else. Today it has to be told the client | 31 December, 20:00 |
-| **Block 4, a notice in Telegram,** and a message with a yes | Each person links theirs and chooses where their notices come. An agent prepares a message to a colleague, and it goes out once with a yes. With an invented Telegram | 31 December, 20:00 |
+| **Block 4, a notice in Telegram,** and a message with a yes | Each person links theirs and chooses where their notices come. An agent prepares a message to a colleague, and it goes out once with a yes. Joined, reviewed, and used whole with an invented Telegram: the first real bot is put by whoever administers | 31 December, 20:00 |
 | **Block 5, what a trial taught** | A page that somebody asks their agent for behaves the same where it is tried and in the portal, or says why not. Today a form or a copy to the clipboard stops there and says nothing | 1 January, 14:00 |
 | **Citas meets [the eight conditions](core.md#three-kinds-of-application)** | It says who changed or cancelled an appointment by hand | 1 January, 14:00 |
 

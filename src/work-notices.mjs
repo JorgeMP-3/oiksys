@@ -32,7 +32,10 @@ export class WorkNotices {
     if (!tx) return this.permissions.snapshot(tx => this.preference(person, tx));
     const [row] = await tx.query("SELECT enabled, way FROM oiksys_notice_preferences WHERE person=$1", [person]);
     const { enabled, way } = row ?? { enabled: true, way: "mail" }, telegram = await this.telegram?.state(tx, person);
-    return { enabled, ...(telegram ? { way, telegram } : {}) };
+    if (!telegram) return { enabled };
+    // Whether what does not reach their Telegram has another place to go.
+    const [address] = await tx.query(`SELECT 1 FROM oiksys_identities i WHERE i.user_id=$1 AND i.issuer=$2 AND ${MAIL}`, [person, this.issuer]);
+    return { enabled, way, telegram, mail: Boolean(address) };
   }
   /** `way`: where, or nothing if they have not said. Null: they may not choose that. */
   async choose(person, enabled, way, authorized) {
@@ -123,14 +126,16 @@ export class WorkNotices {
       }
       const { subject, email, verified, way } = work.who;
       // While it is turned off, or they have lost it, their notices go by mail. Their choice stays.
-      return { batch, mail: verified ? { subject, email } : null, telegram: way === "telegram" && await this.telegram?.state(tx, person) === "on" };
+      return { batch, mail: verified ? { subject, email } : null, telegram: way === "telegram" && await this.telegram?.state(tx, person) === "on",
+        last: batch.some(({ mark }) => !AGAIN[mark?.attempts ?? 0]) };
     });
   }
 
   /** Whether it surely did not leave and is worth trying again. */
-  async leave(person, { mail, telegram }) {
+  async leave(person, { mail, telegram, last }) {
     const said = telegram ? await this.telegram.send(person) : "mail";
-    if (said !== "mail") return said === "retry";
+    // It surely did not leave, and it will not be asked again: the mail is what is left.
+    if (said !== "mail" && !(said === "retry" && last && mail)) return said === "retry";
     return mail ? (await this.gateway.send("notice", mail))?.retry === true : false;
   }
 

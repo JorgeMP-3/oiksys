@@ -3,7 +3,7 @@
 import os
 import sys
 
-from bot import init, put, reset, transaction
+from bot import init, put, reset, transaction, week
 
 os.umask(0o077)
 args = sys.argv[1:]
@@ -19,6 +19,8 @@ with transaction() as db:
             init(db, origin, lab)
         case ["reset"]:
             reset(db)
+        case ["week"]:
+            week(db)
         case ["revoke"]:
             put(db, "digest", "")
         case ["normal" | "drop" | "fail" | "echo" as fault]:
