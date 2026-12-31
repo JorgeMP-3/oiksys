@@ -129,9 +129,10 @@ export function Row({ done, note, onClick, children }: { done?: boolean; note?: 
     <span className="pg-name">{children}</span>
     {note && <span className="pg-note">{note}</span>}
   </>;
+  // The kit writes in white over the blue of a lead, except on what says that it has a ground of its own.
   return <li>{onClick
-    ? <button type="button" className="pg-row" aria-pressed={done} onClick={onClick}>{inside}</button>
-    : <div className="pg-row" data-done={done || undefined}>{inside}</div>}</li>;
+    ? <button type="button" className="pg-row bg-surface" aria-pressed={done} onClick={onClick}>{inside}</button>
+    : <div className="pg-row bg-surface" data-done={done || undefined}>{inside}</div>}</li>;
 }
 
 /** Several lists side by side, each under its name. */
@@ -180,7 +181,7 @@ export function Sheets<T>({ items, cols = 2, rows = 5, lines, head, children }: 
   return (
     <div className="pg-sheets" data-lines={lines || undefined} ref={desk}>
       {sheets.map((some, page) => (
-        <section className="pg-sheet" key={page}>
+        <section className="pg-sheet bg-surface" key={page}>
           {head && <header>{head}</header>}
           <div style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
             {some.map((item, i) => <Place key={i}>{children(item, page * each + i)}</Place>)}
