@@ -85,7 +85,7 @@ export async function companyWithChat(t, options = {}, program = CHAT) {
     const agentOf = async (who) => {
       const one = await wire.connect(company.db, who.id);
       one.areas.mcp = "write";
-      const { reads, proposals } = (await who.api("/api/bff/v1/agents")).body.agents.find(({ id }) => id === one.id);
+      const { reads, proposals = [] } = (await who.api("/api/bff/v1/agents")).body.agents.find(({ id }) => id === one.id);
       for (const [what, all] of [["reads", reads], ["proposals", proposals]]) for (const { id, stamp } of all) if ([READ, SAY].includes(id)) {
         const consent = `/api/bff/v1/agents/${one.id}/${what}/${stamp}`;
         if ((await who.api(consent, "PUT")).status !== 200) throw Error(id);
