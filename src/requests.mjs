@@ -4,6 +4,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { ContextError, LINES, MAX_TEXT, MAX_TITLE, exactly, fail, invalid, iso, mayConfirm, written } from "./context.mjs";
 import { CLIENT_ID } from "./clients.mjs";
+import { readable } from "./people.mjs";
 import { UUID } from "./roles.mjs";
 
 // What the agents of one person may write in a day, all of them together: questions, messages and drafts. By hand there is no limit.
@@ -11,6 +12,8 @@ export const REQUESTS_SCHEMA = "oiksys.requests.v1", MAX_QUESTION = 1000, LISTED
 // How long a message is, and how many a conversation has: one that needs more is for speaking, and what comes out of it is kept.
 export const MAX_MESSAGE = 1000, MESSAGES = 40;
 const CHOICES = ["new", "replaces", "still_right"];
+// How many colleagues are said by their name to an agent. Of the others, only how many there are.
+const NAMED = 20;
 // What this release knows how to answer. Another one is as if it did not exist, so that going back from a later release is safe.
 export const KIND = "question";
 // A question that an agent wrote and its person has not sent. Only they get it, and it never changes: it is sent, with these words or with others, or it is deleted.
@@ -54,6 +57,13 @@ function turns(most) {
 export const LAST = "LEFT JOIN LATERAL (SELECT id, position, person, body, at FROM oiksys_request_messages m WHERE m.request_id = r.id AND m.sent ORDER BY m.position DESC LIMIT 1) l ON true";
 export const ASKED_BACK = "l.person <> r.asked_by AND l.position > r.seen_message";
 const OWN = person => `EXISTS (SELECT 1 FROM oiksys_request_messages o WHERE o.request_id = r.id AND o.person = ${person} AND NOT o.sent AND o.body IS NOT NULL)`;
+/** Colleagues as the agent of somebody gets them, only by name: `names`, and apart, in `administer`, who sees the client because they administer. `more`: how many
+ * there are besides, with whoever has no name that can be shown. */
+export function byName(people) {
+  const named = people.filter(one => one.name).sort((a, b) => a.administers - b.administers || a.name.localeCompare(b.name, "es")), shown = named.slice(0, NAMED);
+  const of = administers => shown.filter(one => one.administers === administers).map(one => one.name);
+  return { names: of(false), administer: of(true), more: people.length - shown.length };
+}
 const refusedAsUnknown = error => { if (error instanceof ContextError) fail(404, "not_found"); throw error; };
 
 // The same decision for Inicio and the mail. A reply still with its agent is never a reason to write.
@@ -229,6 +239,15 @@ export class RequestStore {
       const inside = await this.inside(tx, crowd, areas.map(([id]) => id), me.id);
       return { schema_version: REQUESTS_SCHEMA, areas: areas.map(([id, name]) => ({ id, name, people: inside(id) })) };
     });
+  }
+
+  /** Who else of the team sees this client and what is known of it now, `[{ id, name, administers }]`: the same people that the portal counts as who will read a text of it.
+   * **The only place that says it, and it asks for no permission:** whoever calls has looked that this person sees both too (oiksys-context-v1, «Who else sees a client»).
+   * `administers`: they see it because they administer and see every client, and nobody gave them this one. Who is in charge of it, nobody knows here. */
+  async colleagues(tx, person, clientId) {
+    const others = (await this.crowd(tx, clientId)).filter(one => one.id !== person), { roles } = this.permissions, admins = await roles.adminRoles(tx);
+    const who = await this.context.people(tx, others.map(one => one.id));
+    return others.map(({ id, role, every }) => ({ id, name: readable(who(id).display_name), administers: every && roles.effectiveRole({ id, is_guest: false }, role, admins).can_manage_roles }));
   }
 
   /** Whom this person can ask something, of any client that they read: everybody that `areasFor` would give for one of them. */

@@ -602,13 +602,13 @@ export class PermissionsStore {
     };
     return tx ? read(tx) : this.snapshot(read);
   }
-  /** Of these people, the active ones of the team: `[{ id, role, may(app, action) }]` about one client, by the rule of `check`
-   * and in the transaction of whoever calls. The registry is read once for all of them. */
+  /** Of these people, the active ones of the team: `[{ id, role, every, may(app, action) }]` about one client, by the rule of `check`
+   * and in the transaction of whoever calls. The registry is read once for all of them. `every`: they see all the clients, and not this one by its name. */
   async among(people, client, tx) {
     const registry = await tx.query(REGISTRY), index = registryIndex(registry), listed = registry.some(row => row.id === client && row.state === "active");
     // All of them at once: they go one after the other in the same connection, without waiting for each answer to send the next.
     const found = await Promise.all([...new Set(people)].map(async id => [id, await this.person(id, tx)]));
-    return found.filter(([, person]) => person?.member_type === "team").map(([id, person]) => ({ id, role: person.role, may: (appId, action) => {
+    return found.filter(([, person]) => person?.member_type === "team").map(([id, person]) => ({ id, role: person.role, every: person.permisos.clientes?.leer === "*", may: (appId, action) => {
       const granted = person.permisos[appId]?.[action];
       return granted !== undefined && (appId !== "clientes" || listed) && clientAllowed(granted, client, index);
     } }));

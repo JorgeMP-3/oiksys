@@ -1,7 +1,7 @@
 // Reads from Plane the open tasks of one person («Seeing», docs/contracts/oiksys-plane-tasks-v1.md), and changes one («Finishing»). The list of Plane 1.5.1
 // has no filter by person, so the open tasks of each project are read, whoever has them. What could not be read is said, never left out.
 // It also reads what a new piece needs, and creates each of its parts («Creating»).
-export class Refused extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
+export class Refused extends Error { constructor(status, code, more = {}) { super(code); Object.assign(this, { status, code, more }); } }
 
 const FIELDS = "id,name,target_date,priority,state,assignees,updated_at", QUERY = `expand=state&fields=${FIELDS}`;
 // What the list of a person also reads: of which piece each one is, and since when it is finished. The operation of the agents asks for what its manifest says.

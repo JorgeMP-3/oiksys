@@ -237,9 +237,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const proposedTexts = new ProposedTexts(context, cards, requests);
   const agentReads = new AgentReads(context, TIME_ZONE, async person => (changes ? changes.list(person) : { proposals: [] }));
   const problems = problemStore(db, now);
-  const contextService = createContextService({ store: context, cards, services: config.permissions?.services ?? null,
+  const agentRequests = new AgentRequests(requests);
+  const contextService = createContextService({ store: context, cards, requests: agentRequests, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
-  const requestsService = createRequestsService({ store: new AgentRequests(requests), services: config.permissions?.services ?? null,
+  const requestsService = createRequestsService({ store: agentRequests, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const proposedTextsService = createProposedTextsService({ store: proposedTexts, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
@@ -253,7 +254,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }),
     portal: homePortal({ db, membership, permissions, context, requests, proposedTexts, problems, changes: () => changes, handedIn: () => handedIn }) });
   // A list of changes of any program that declares them (oiksys.proposals.v1).
-  const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold }) : null;
+  const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold, requests }) : null;
   const listService = createListService({ store: changes, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const mailGoneService = createMailGoneService({ store: changes, services: config.permissions?.services ?? null,
