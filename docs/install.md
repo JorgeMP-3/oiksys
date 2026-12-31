@@ -727,7 +727,7 @@ To choose who may connect their mailbox, in **Enterprise applications** each reg
 
 An agent can read and write in a program of outside that has an MCP, with the account of each person and after their yes. The package is **only a card**, one `oiksys-modulo.json` with no `server/`: what runs is of the release.
 [The contract](contracts/oiksys-outside-mcp-v1.md) says what a card has. It needs [the door for agents](#the-door-for-agents) open.
-**It has been tested with invented programs, and never with a real one.** The release brings one card, [the one of Slack](#slack).
+**It has been tested with invented programs, and never with a real one.** The release brings cards for [Slack](#slack) and [Canva](#canva).
 
 ```sh
 deploy/server/oiksys review-app /root/canales
@@ -794,6 +794,32 @@ Then, in this order:
 **Taking it away.** A person, with **Desconectar** in the page of Slack, or whoever administers, by taking their permission away: their agent stops at once, and the key is erased within the hour. **In Slack, OikSys is still authorized by that person,** although nobody has the key any more, and the last one ends in 12 hours at most. To take that away too, in Slack: **Tools & settings → Manage apps → Installed Apps → OikSys → App Details → Configuration**, and there **Revoke** for one person or **Remove App** for all.
 
 A release from before this does not open with it installed: `sudo deploy/server/oiksys remove-app slack --keep-data` comes first.
+
+### Canva
+
+An agent reads the first comment of each thread on a design and proposes a new comment. The person checks the design and the words in **Inicio**. The card comes with the release. **Rehearsed only with [invented Canva](contracts/oiksys-outside-mcp-v1.md#canva).** Open [the door for agents](#the-door-for-agents) first.
+
+```sh
+sudo deploy/server/oiksys backup /root/before-canva.tar.gz
+sudo deploy/server/oiksys add-app deploy/canva --roles admin member \
+  --outside https://api.canva.com/connect/v1/mcp \
+  --sign-in https://www.canva.com https://api.canva.com
+```
+
+1. In **Administración → Personas**, open your own entry, then **Lo que no abres → Canva → Cambiar**. Turn on **Conectar una cuenta y leer comentarios con un agente**. Writing also needs **Comentar en esos diseños tras revisar cada texto** and **Tu agente → Cambiar → Proponerte cambios**. For another tester look under **Lo que no abre** and **Su agente → Cambiar → Proponerle cambios**.
+2. Open **Aplicaciones → Canva**. Copy its HTTPS return address, including any port and `/canva/_key/return`. In [Your apps](https://www.canva.com/developers/apps) choose **Create an app**. For a free test choose **Anyone on Canva** and leave it in draft. The audience cannot be changed later. Do not submit or release it. [Canva's instructions](https://www.canva.dev/docs/apps/quickstart/).
+3. **Outside Canva → Start integrating → Configuration → Integration methods**. Enable **Canva MCP** only. Save the return address under **Redirect URLs**. In **Configuration → Credentials** copy **Client ID**, press **Generate secret** and paste both into the portal. **Guardar**. The secret appears only once.
+4. **Conectar con Canva** as the maker first. Check the account and scope before agreeing. Expect design metadata and reading and writing comments. Stop if asked for more, payment or review. Each person must use their own account. OikSys cannot check which one it is.
+5. Under **Elegir qué acciones pueden usar los agentes → Qué pueden hacer en Canva**, open **Cómo la explica Canva → Pide** for each action. Check for `query`, then `design_id` and `limit`, then `design_id` and `message_plaintext`. If the search is deprecated for this connection, an argument differs or a required field is missing from the card, leave it off. Otherwise press **Activar** on each. Each person connects and allows the two Canva operations under **Mi perfil → Tu agente**.
+6. Start with a unique, short design title, two invented comments in separate threads and no mentions. Compare the answer with Canva. Ask for a new comment, check **Inicio** and press **Enviar mensaje**. Look for one new thread under the right name. Replies are out of scope. [Canva's usage policy](https://www.canva.dev/docs/apps/mcp/usage-policy/) limits reuse. The agent receives the comments and its chat may retain them. Keep model training off.
+
+| What happens | What to check |
+|---|---|
+| The maker cannot connect, or another person cannot | Check the exact return address and the MCP switch. A draft may restrict testers. `invalid_scope` points to the requested permissions. `failed: keys` with `invalid_client` may mean a registration error or a different way of sending the secret. |
+| No design, unexpected fields, no recent comment, or «No sabemos si salió» | Check the full title and Canva itself before writing or retrying. Only the first search page and first 100 threads are read, and at most 40 from 30 days reach the agent. Order on long designs is unverified. |
+| A tool differs or the answer cannot be read | Before replacing the card, inspect `sudo docker logs oiksys-app-canva-1` for [covered diagnostics](contracts/oiksys-outside-mcp-v1.md#what-the-log-says-to-whoever-corrects-the-card). Compare `offers`, `failed`, `not_understood` and `not_confirmed` with [the known differences](contracts/oiksys-outside-mcp-v1.md#canva). [Update the card](#update-an-application) and recheck actions and agent permissions. |
+
+**Desconectar** removes the person's key here. Revoke authorization in Canva as well. To remove the application use `sudo deploy/server/oiksys remove-app canva --keep-data` before returning to a release that cannot read it.
 
 ### Telegram, notices and messages by a bot of the company
 

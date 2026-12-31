@@ -1,4 +1,4 @@
-// A company just installed that also has Canales (test-support/agency/chat-card), or Slack (deploy/slack): the real portal and the real way out of a program
+// A company just installed that also has Canales, Slack or Canva: the real portal and the real way out of a program
 // with an MCP, with an invented program, and between them what the gateway of the standalone server does.
 import { generateKeyPairSync, randomBytes, createHash } from "node:crypto";
 import { once } from "node:events";
