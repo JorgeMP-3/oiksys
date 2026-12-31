@@ -170,7 +170,7 @@ function search() {
   };
   place();
   phone.addEventListener("change", place);
-  addEventListener("keydown", opensSearch(box, () => ({ work: { data, read, session, returned }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups })));
+  addEventListener("keydown", opensSearch(box, () => ({ work: { data, read, send, drafts, session, returned }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups })));
 }
 
 /**

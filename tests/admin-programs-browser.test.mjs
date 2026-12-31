@@ -13,10 +13,18 @@ for (const { name, launch, context } of browsers().filter((one) => one.name.star
     const change = async (words) => { chat.tools[2].description = words; assert.equal(await why(), "action_closed"); };
     await change("Send a message <img src=x onerror=alert(1)> and a copy to everybody");
     await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=dueno", ready: "body" }, async ({ page }) => {
+      await page.goto(address + "/equipo/?ver=agentes");
+      const fold = page.locator('[data-switch="canales"] .adm-fold');
+      await fold.locator("summary").first().getByText("Hay acciones que han cambiado en Canales").waitFor();
+      assert.equal(await fold.evaluate(node => node.open), false);
+      await fold.locator("summary").first().click();
+      await fold.locator('[data-action="slack_send_message"]').waitFor();
       await page.goto(address + "/equipo/?ver=ajustes");
       const topic = page.locator('[data-key="programs"] a, [data-key="programs"] .ok-row-main').first(), panel = page.locator(".ok-panel.is-admin"), row = panel.locator('[data-action="slack_send_message"]'), button = (label) => row.getByRole("button", { name: `${label}: Escribir un mensaje en un canal` });
       await page.getByText("Hay acciones que han cambiado en Canales").waitFor();
       await topic.press("Enter");
+      await panel.locator("#ok-admin-title").waitFor();
+      assert.doesNotMatch(await panel.locator(".ok-panel-kind").innerText(), /Ajuste/);
       await panel.getByText("Canales ha cambiado la acción «Escribir un mensaje en un canal». Está cerrada para todo el mundo hasta que decidas.").waitFor();
       assert.deepEqual((await row.locator(".adm-sides p").allTextContents()).map((one) => one.trim()), ["Send a message", chat.tools[2].description]);
       assert.equal(await row.locator("img").count(), 0);

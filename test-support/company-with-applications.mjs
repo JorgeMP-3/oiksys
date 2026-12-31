@@ -171,6 +171,27 @@ export async function firstWeek(company, { day = company.visits.today() } = {}) 
   return giveDay(company, { day });
 }
 
+/**
+ * Somebody who comes in today for the first time, after the first week of the company: Marta invited them a while ago and gave them the four clients,
+ * and what the company knows of itself.
+ * They open it with `/__entrar?quien=pendiente`. `at`: when the mail left.
+ */
+export async function newcomer({ db, address }, { name = "Nuria Vega", at = Date.now() - 2 * 3_600_000 } = {}) {
+  const { OWNER, BEA: ID } = await import("./tools.mjs"), { COMPANY } = await import("../public/_frame/v1/es-known-topics.js"), id = uuid(9, 1), subject = "pendiente";
+  await db.run("UPDATE identities SET name=$2 WHERE user_id=$1", [ID, name]);
+  await db.run("INSERT INTO local_membership VALUES ($1,'team')", [ID]);
+  await db.run("INSERT INTO role_assignments VALUES ($1,'member',$2,0)", [ID, OWNER]);
+  await db.run(`INSERT INTO invitations (id,user_id,name,email,role,actor,state,operation_id,next_attempt,created,updated,subject,plane_requested)
+    VALUES ($1,$2,$3,'nuria@example.test','member',$4,'sent',$5,0,$6,$6,$7,false)`, [id, ID, name, OWNER, uuid(9, 2), at, subject]);
+  await db.run("INSERT INTO invitation_audit (at,actor,invitation_id,action) VALUES ($1,$2,$3,'sent')", [at, OWNER, id]);
+  const cookie = (await fetch(`${address}/__entrar?quien=dueno`, { redirect: "manual" })).headers.getSetCookie().map((line) => line.split(";")[0]).join("; "), { csrf_token: token } = await (await fetch(address + "/auth/session", { headers: { cookie } })).json();
+  const ask = async (url, method, body) => { const answer = await fetch(address + url, { method, headers: { cookie, "content-type": "application/json", "x-csrf-token": token }, ...(body ? { body: JSON.stringify(body) } : {}) }); if (!answer.ok) throw new Error(`${url}: ${answer.status}`); return answer.json(); };
+  const { id: office } = await ask("/api/admin/client-registry", "POST", { name: COMPANY });
+  const clients = (await db.query("SELECT id FROM oiksys_clients WHERE name = ANY($1)", [Object.values(sample.clients)])).map((one) => one.id), { version } = await ask("/api/admin/permisos", "GET");
+  await ask("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: ID, app: "clientes", action: "leer", clients: [...clients, office] }] });
+  return { id: ID, clients, office };
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const closers = [], start = await companyWithApplications({ after: (fn) => closers.push(fn) });
   const company = await start({ port: Number(process.env.PORT ?? 4400), host: process.env.HOST });
