@@ -49,7 +49,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   const record = recordOf({ admin, looks, redraw, roleName, scope, verb });
 
   // ── The list ──────────────────────────────────────────────────────────────
-  const main = (one, inside) => html`<a class="ok-row-main" href=${one.href ?? admin.href(one.id)} aria-current=${one.id === state().open ? "true" : nothing} @click=${(event) => { if (!one.href && plain(event)) { event.preventDefault(); admin.go({ view: state().view, open: one.id }); } }}>${inside}</a>`;
+  const main = (one, inside) => html`<a class="ok-row-main" href=${one.href ?? admin.href(one.id, one.view)} aria-current=${one.id === state().open ? "true" : nothing} @click=${(event) => { if (!one.href && plain(event)) { event.preventDefault(); admin.go({ view: one.view ?? state().view, open: one.id }); } }}>${inside}</a>`;
   const row = (one, inside) => html`<li class="ok-client adm-row" data-key=${one.id} ?data-open=${one.id === state().open}>${main(one, inside)}</li>`;
   /** What the list says somebody sees: their applications or, with none, the pages that come with their role. */
   const seesOf = (why, role) => { const sees = seen(why); return sees.length ? sees : pagesWith(role); };
@@ -69,7 +69,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     if (kind === "loading") return html`<section class="ok-list-area" aria-busy="true">${loading()}</section>`;
     if (kind !== "ready") return html`<section class="ok-list-area">${empty(kind === "denied" ? A.denied : A.down, kind === "denied" ? nothing : button({ label: T.retry, click: admin.start }))}</section>`;
     if (!state().open && boards[view]) {
-      return html`<section class="adm-board" aria-label=${A.views[view]}>${boards[view]()}</section>`;
+      return html`<section class=${view === "roles" ? "adm-board adm-roles" : "adm-board"} aria-label=${A.views[view]}>${boards[view]()}</section>`;
     }
     return html`<section class="ok-list-area" aria-label=${A.views[view]} @keydown=${walk}>${{ people: people.list, roles: roles.list, record: () => html`${lacks()}${record()}` }[view]?.() ?? html`${lacks()}${more.topics(row)}`}</section>`;
   }
@@ -137,17 +137,19 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     return html`<span class="adm-mark" aria-hidden="true">${programIcon(sign, name)}</span>`;
   };
   const controls = {
-    change(topic, setting, value, label) {
+    change(topic, setting, value, label, options = {}) {
       const { config, form, stale } = state(), version = config.version;
-      const mine = form?.quiet && Object.hasOwn(form.values, setting.key), problem = mine && form.problem;
-      const disabled = stale || !config.can_edit || form?.saving || form?.problem?.kind === "unknown";
-      return html`${button({ label, variant: setting.value ? "" : "primary", disabled, click: event => { if (event.detail < 2) admin.switchSetting(topic, setting.key, value, version); } })}
+      const mine = form?.quiet && form.subject === options.role && Object.hasOwn(form.values, setting.key), problem = mine && form.problem;
+      const disabled = stale || options.locked || !config.can_edit || form?.saving || form?.problem?.kind === "unknown";
+      const click = event => { if (event.detail < 2 && !disabled) admin.switchSetting(topic, setting.key, value, version, options.role); };
+      return html`${options.on === undefined ? button({ label, variant: setting.value ? "" : "primary", disabled, click })
+        : html`<button type="button" class="adm-role-toggle" role="switch" aria-checked=${String(options.on)} ?disabled=${disabled} @click=${click}>${label}</button>`}
         ${problem ? problemLine(problemWords(problem), problem.kind === "unknown" ? button({ label: A.check, click: admin.check, disabled: form.saving }) : nothing) : nothing}`;
     },
   };
   const options = { ...shared, settings, looks, exits, send, redraw, mark, more, controls };
-  const boards = { programs: applicationsView(options), agents: agentPrograms(options) };
-  const roles = rolesView({ ...shared, sections });
+  const roles = rolesView({ ...options, sections, data, about: JSON.parse(decodeURIComponent(place.dataset.about ?? "[]")) });
+  const boards = { programs: applicationsView(options), agents: agentPrograms(options), roles: roles.board };
   const people = peopleView({ ...shared, looks, redraw, read, verb, data, name, roleName, clientName, listLabel, exits, planeSilent });
 
   // ── Questions and forms ───────────────────────────────────────────────────
