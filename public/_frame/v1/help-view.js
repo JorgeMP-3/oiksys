@@ -139,7 +139,7 @@ export function mountHelp(place, { help, problems, portraits, about, news, data,
     const does = html`${guide.open ? linkButton({ label: guide.open[0], href: pageOf(guide.open[1]), out: guide.open[2] === true, variant: "primary" }) : nothing}${guide.href ? linkButton({ label: T.whole, href: guide.href, variant: guide.open ? undefined : "primary" }) : nothing}${id === "problema" && able() ? button({ label: T.tell, variant: "primary", click: () => tell() }) : nothing}${id === "pedir" && able() ? button({ label: T.toolForm.open, variant: "primary", click: () => tell("", "tool") }) : nothing}`;
     // Whoever may not tell a problem is told so, and not how: the button it begins with is not there.
     // The last points of the guide to the bar carry the marks it explains. Earlier points vary by company.
-    const marks = T.answers[id]?.[4]?.marks ?? [];
+    const marks = T.answers[id]?.[4]?.marks?.(about.wide) ?? [];
     const list = guide.steps.map((step, index) => {
       const mark = marks[index - (guide.steps.length - marks.length)];
       return html`<li>${mark ? html`<span class="ok-step-mark">${mark === "agent" ? agentFace(data.person) : mark === "person" ? face(data.person) : icon(mark)}</span>` : nothing}<span>${step}</span></li>`;

@@ -12,8 +12,9 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const HELP = "/next/guias/", HOME = "/next/", ALL = "/next/todo/", PROFILE = "/next/perfil/", CLIENTS = "/next/clientes/", ADMIN = "/equipo/";
 const COMPANIES = { agency: ["admin", "paid"], workshop: ["admin", "carpentry"], "new-company": ["admin", "member"] };
-// Of the browser of the phone, and not of a page.
-const OUTSIDE = ["Añadir a pantalla de inicio", "Añadir", "Instalar aplicación"];
+// Controls of the browser itself.
+const OUTSIDE = ["Añadir a pantalla de inicio", "Añadir", "Instalar aplicación", "Instalar", "Archivo", "Añadir al Dock"];
+const personMark = async page => await page.locator("[data-ok-who]:visible summary img").count() ? "tu foto" : "tus iniciales";
 // Of the application itself, by its guide: its own screens, and the space of the company there.
 const THEIRS = { "app-plane": ["ejemplo", "Elementos de trabajo"], "app-vault": ["Accediendo a", "Autoalojado"] };
 // Of a page that only comes later: the one where the program of the agent asks for a yes, which the terminal opens; and
@@ -56,7 +57,7 @@ const FOLLOW = {
       await box.waitFor({ state: "hidden" });
       await s.page.keyboard.press("Control+k");
     }
-    else await s.page.locator(".ok-search-open:visible").click();
+    else await s.see("Buscar", s.page.locator(".ok-bar .ok-search-open:visible"), true);
     await s.page.waitForFunction(() => document.activeElement?.getAttribute("role") === "combobox");
     await box.fill("perf");
     await s.page.getByRole("option", { name: /^Mi perfil/ }).first().click();
@@ -72,7 +73,7 @@ const FOLLOW = {
   },
   problema: async (s) => {
     await s.go(HELP);
-    assert.match(s.said, /Pulsa tu foto, arriba, y elige «Contar un problema»/);
+    assert.ok(s.said.includes(`Pulsa ${await personMark(s.page)}, arriba, y elige «Contar un problema»`));
     await s.page.locator("[data-ok-who]:visible summary").click();
     await s.see("Contar un problema", s.page.locator(".ok-who-menu:visible").getByRole("link", { name: /^Contar un problema/ }), true);
     await s.page.getByLabel("Qué ha pasado").waitFor();
@@ -95,6 +96,7 @@ const FOLLOW = {
     assert.deepEqual([found.display, found.apple, [...new Set(found.icons)]], ["standalone", 200, [200]]);
   },
   android: (s) => FOLLOW.iphone(s),
+  ordenador: (s) => FOLLOW.iphone(s),
   inicio: async (s) => {
     await s.go(HOME);
     // Whoever has nothing waiting has nothing to leave for later.
@@ -124,7 +126,7 @@ const FOLLOW = {
     await s.go(PROFILE);
     const who = s.page.locator("[data-ok-who]:visible summary");
     assert.equal(await who.locator(".ok-who-name").isVisible(), false);
-    assert.match(s.said, /Pulsa tu foto, arriba a la derecha/);
+    assert.ok(s.said.includes(`Pulsa ${await personMark(s.page)}, arriba a la derecha`));
     await who.click();
     for (const name of ["Claro", "Oscuro"]) await s.see(name, s.page.locator(".ok-who-menu:visible").getByRole("button", { name }));
   },

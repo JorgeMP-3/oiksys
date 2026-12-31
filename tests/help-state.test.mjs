@@ -267,6 +267,19 @@ test("the first day is told with the menu of today, in every company", () => {
   assert.doesNotMatch(T.answers["primer-dia"].flat(2).join(" "), /Bandeja|Estudio|Paid Media|Incidencias|\brol\b/);
 });
 
+test("the first guides name only the tools and controls the person can see", () => {
+  for (const wide of [true, false]) for (const tool of [true, false]) {
+    const about = { guides: [], tools: {}, wide }, data = { catalogue: [{ items: [{ id: tool ? "tool:x" : "home" }] }] };
+    const first = guidesFor(about, hasOf(data, about), { arrived: "Avisos" })[0].items;
+    const steps = id => first.find(one => one.id === id).steps.join(" ");
+    for (const id of ["primer-dia", "sitios", "falta"]) assert.equal(steps(id).includes("herramienta"), tool, id);
+    assert.equal(steps("sitios").includes("campana"), wide);
+    assert.equal(steps("sitios").includes("«Avisos», en Inicio"), !wide);
+    assert.match(steps("buscar"), wide ? /Pulsa «Buscar», arriba/ : /Pulsa «Buscar», abajo/);
+    assert.deepEqual(first.slice(-3).map(one => one.id), ["iphone", "android", "ordenador"]);
+  }
+});
+
 test("the addresses of before open what they opened, and #pedir asks for a tool", () => {
   assert.deepEqual([meantBy("#crear").form, meantBy("#pedir").kind, meantBy("#v-nexo")?.ver ?? null], [true, "tool", null]);
 });

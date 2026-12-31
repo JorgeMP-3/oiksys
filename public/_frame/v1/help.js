@@ -30,7 +30,7 @@ const clients = items.find((item) => item.id === "clients")?.label ?? "";
 const own = data.can?.includes("own_permissions") === true, administers = items.some((item) => item.id === "administration");
 // The way to search depends on the width of the frame.
 const wide = matchMedia("(min-width: 60rem)");
-const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: W.frame.applications, me: T.me, mine: W.home.views.mine, arrived: W.home.views.arrived });
+const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: W.frame.applications, me: T.me(data.person), mine: W.home.views.mine, arrived: W.home.views.arrived });
 about.wide = wide.matches;
 let who = own ? null : administers ? W.clients.another : T.problems.anyone, guides = named(who), reach = null;
 
