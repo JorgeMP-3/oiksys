@@ -72,8 +72,6 @@ export function untilOf(ms, now = new Date()) {
   return `${shortDay(day, now)} a las ${new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(at)}`;
 }
 
-/** How many entries the menu shows, and how many of them, the bar of the phone (src/frame-person.mjs). */
-export const IN_BAR = 4;
 /** The menu being ordered: what it has, what is only in Todo, and whether it is the one that is saved. */
 export function orderOf(entries, order, saved) {
   const of = (id) => entries.find((entry) => entry.id === id);

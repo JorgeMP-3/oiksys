@@ -27,7 +27,7 @@ const clients = items.find((item) => item.id === "clients")?.label ?? "";
 const own = data.can?.includes("own_permissions") === true, administers = items.some((item) => item.id === "administration");
 // What is on this screen: a phone has the initials of the person and «Menú», where a computer has their name and «Menú completo».
 const wide = matchMedia("(min-width: 60rem)");
-const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: about.wide ? W.frame.all : `«${W.frame.allShort}»`, me: T.me, mine: W.home.views.mine, arrived: W.home.views.arrived });
+const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: W.frame.applications, me: T.me, mine: W.home.views.mine, arrived: W.home.views.arrived });
 about.wide = wide.matches;
 let who = own ? null : administers ? W.clients.another : T.problems.anyone, guides = named(who), reach = null;
 

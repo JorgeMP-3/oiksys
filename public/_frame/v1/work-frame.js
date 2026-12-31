@@ -130,6 +130,15 @@ function person() {
 function search() {
   const box = $("[data-ok-search]");
   if (!box || data.search === false) return box?.remove();
+  // Keep the same input, results and keyboard shortcuts when the window changes size.
+  const phone = matchMedia("(max-width: 59.99rem)"), band = box.parentElement;
+  const place = () => {
+    const foot = $("[data-ok-find]");
+    if (phone.matches && foot) foot.append(box);
+    else band.prepend(box);
+  };
+  place();
+  phone.addEventListener("change", place);
   addEventListener("keydown", opensSearch(box, () => ({ work: { data, read, session, returned }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups })));
 }
 
@@ -289,7 +298,10 @@ export function band({ onAction, onView, onBack } = {}) {
   return {
     // The page may have been emptied meanwhile, because the session ended: what is still being read finds no band.
     count: (n) => { if (number) number.textContent = n == null ? "" : n; },
-    view: (id, counts = {}) => { for (const view of views) { view.dataset.okView === id ? view.setAttribute("aria-current", "true") : view.removeAttribute("aria-current"); $("[data-ok-view-count]", view).textContent = counts[view.dataset.okView] || ""; } shown($(".ok-views [aria-current]")); },
+    view: (id, counts = {}) => {
+      for (const badge of $$("[data-ok-arrived]")) badge.textContent = counts.arrived || "";
+      for (const note of $$("[data-ok-problem-update]")) note.textContent = counts.problemUpdate || "";
+      for (const view of views) { view.dataset.okView === id ? view.setAttribute("aria-current", "true") : view.removeAttribute("aria-current"); $("[data-ok-view-count]", view).textContent = counts[view.dataset.okView] || ""; } shown($(".ok-views [aria-current]")); },
     offer: (on) => { if (action) action.hidden = !on; },
     /** A page is open over the list: where there is no room for both, the band shows the way back (work.css). */
     open: (on) => { if (back) back.hidden = !on; document.body.toggleAttribute("data-ok-open", on); },
