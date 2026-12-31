@@ -825,7 +825,7 @@ def backup(target):
     print(TEXT["backupReady"], target)
 
 
-def restore(source, *, announced=False):
+def restore(source, *, announced=False, close_pages=False):
     if STATE.exists():
         sys.exit("Restore needs an empty host.")
     if source.stat().st_mode & 0o077:
@@ -845,6 +845,7 @@ def restore(source, *, announced=False):
         if not announced:
             watch.before_restore()
         (candidate / cold.INVENTORY).unlink()
+        tools.restored(candidate, close_pages)
         # It goes in with the installation: a restore that is cut and started again still ends them.
         agents.end_earlier(candidate)
         flush_filesystem(candidate)
@@ -855,13 +856,14 @@ def restore(source, *, announced=False):
             flush_directory(STATE.parent)
             check_database()
             start()
-            way_out.warn_restored(STATE)
         except BaseException:
             try:
                 compose("down")
             finally:
                 STATE.rename(candidate)
             raise
+        # It is open: nothing that is only said takes it down again.
+        way_out.warn_restored(STATE)
 
 
 def pinned(path):
@@ -1161,8 +1163,11 @@ def main():
         action.add_argument("--smtp-user")
         action.add_argument("--smtp-port", type=int, default=587)
         action.add_argument("--sender")
-    for action in ("backup", "restore"):
-        commands.add_parser(action).add_argument("archive", type=Path)
+    commands.add_parser("backup").add_argument("archive", type=Path)
+    copy = commands.add_parser("restore")
+    copy.add_argument("archive", type=Path)
+    copy.add_argument("--close-pages", action="store_true",
+                      help="the tools of the team come back off, and nobody opens their pages, whatever the copy says")
     commands.add_parser("tools", help="enable handed-in tools, or replace the read-only key of an organisation").add_argument(
         "organization", type=str.lower, nargs="?", help="only to read it with a token. Without it, an owner connects GitHub from Administración")
     pages = commands.add_parser("tools-off", help="take in no more tools until «tools» is run again. Nothing is deleted").add_mutually_exclusive_group(required=True)
@@ -1290,7 +1295,7 @@ def main():
     elif args.action == "backup":
         backup(args.archive)
     elif args.action == "restore":
-        restore(args.archive, announced=announced)
+        restore(args.archive, announced=announced, close_pages=args.close_pages)
         nightly.status(STATE)
         watch.status(STATE)
         weekly.status(STATE, RELEASE)
