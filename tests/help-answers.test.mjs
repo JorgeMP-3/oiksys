@@ -18,19 +18,23 @@ const OUTSIDE = ["Añadir a pantalla de inicio", "Añadir", "Instalar aplicació
 const THEIRS = { "app-plane": ["ejemplo", "Elementos de trabajo"], "app-vault": ["Accediendo a", "Autoalojado"] };
 // Of a page that only comes later: the one where the program of the agent asks for a yes, which the terminal opens; and
 // what the sheet of somebody says once they have been taken out, which tests/departures-page.test.mjs follows.
-const LATER = { agente: ["Conectar", "Desconectar", "Permitir"], baja: ["Ya está fuera"] };
+const LATER = { agente: ["Conectar", "Desconectar", "Permitir", "Leer", "Preparar cambios", "Cortar mi agente"], baja: ["Ya está fuera"] };
 
 /** What a person has to find to follow each answer. `s`: { page, go, see, person, also, found, wide, said }: `see` notes
  * the name it finds, and `also` follows another answer that this one goes through, once for each person. `own` opens the
  * answer at its own address, as a link to it does: for the ones that wait until the session says whose they are. */
 const FOLLOW = {
-  "primer-dia": async (s) => { await s.also("inicio"); await s.also("falta"); await s.go(PROFILE); await s.page.locator(".ok-row-main", { hasText: "Qué puedes ver" }).waitFor(); },
+  "primer-dia": async (s) => { await s.also("inicio"); await s.also("falta"); await s.go(PROFILE); await s.page.getByRole("link", { name: "Qué puedes ver y por qué" }).waitFor(); },
   sitios: async (s) => {
     await s.also("inicio");
     await s.go(CLIENTS);
-    const one = s.page.locator(".ok-row-main").first();
+    const one = s.page.locator("[data-client-row] a").first();
     // The day a company is installed there is none yet, and the page says so.
-    if (await Promise.race([one.waitFor().then(() => true), s.page.getByText("Todavía no").first().waitFor().then(() => false)])) await one.click();
+    if (await Promise.race([one.waitFor().then(() => true), s.page.getByText("Todavía no").first().waitFor().then(() => false)])) {
+      // Enter goes straight to the client. A click on a computer only selects the preview.
+      await one.press("Enter");
+      await s.page.locator("#ok-client-title").waitFor();
+    }
     // What is known of a client is written in OikSys, and comes from no application.
     const given = s.page.locator('[data-block]:not([data-block="context"])');
     if (/venga de la aplicación/.test(s.said)) await given.first().waitFor();
@@ -131,12 +135,22 @@ const FOLLOW = {
     await lead.click();
     await s.page.waitForURL((url) => url.pathname === PROFILE);
     // Its part of Mi perfil is open, with the programs to choose from and the line to copy.
-    const part = s.page.locator(".ok-profile-agent");
-    if (await part.locator(".ok-connect-there").isVisible()) return;
-    if (await part.getByRole("button", { name: "Ver la línea" }).isVisible()) await part.getByRole("button", { name: "Ver la línea" }).click();
-    await s.see("Copiar", part.getByRole("button", { name: "Copiar" }));
-    await s.see("Ver si ya está conectado", part.getByRole("button", { name: "Ver si ya está conectado" }));
-    if (/«Conectarlo»/.test(s.said)) await s.see("Conectarlo", part.getByText("Conectarlo", { exact: true }));
+    const part = s.page.getByRole("region", { name: "Tu agente" });
+    await s.see("Tu agente", part);
+    // On a phone the instructions send the person to their computer. Follow them there too.
+    const size = s.page.viewportSize();
+    if (!s.wide) {
+      await part.getByText("Se conecta desde el ordenador donde lo usas.", { exact: false }).waitFor();
+      assert.match(s.said, /en el ordenador donde usas el programa/);
+      await s.page.setViewportSize({ width: 1440, height: 900 });
+    }
+    try {
+      await s.see("Descargar para Claude", part.getByRole("link", { name: "Descargar para Claude" }));
+      if (/«Ver los pasos»/.test(s.said)) await s.see("Ver los pasos", part.getByRole("link", { name: "Ver los pasos" }));
+      await s.see("Ver la línea", part.getByRole("button", { name: "Ver la línea" }), true);
+      await s.see("Copiar", part.getByRole("button", { name: "Copiar" }));
+      await s.see("Ver si ya está conectado", part.getByRole("button", { name: "Ver si ya está conectado" }));
+    } finally { if (!s.wide) await s.page.setViewportSize(size); }
   },
   clave: async (s) => {
     await s.own();
@@ -154,12 +168,13 @@ const FOLLOW = {
   },
   alta: async (s) => {
     await s.go(CLIENTS);
-    const add = s.page.locator("[data-ok-action]:visible"), { x, y } = await add.evaluate((one) => { const { right, top } = one.getBoundingClientRect(); return { x: right / innerWidth, y: top / innerHeight }; });
-    // On a computer, beside it there is what is of this person.
-    assert.ok(x > 0.7 && y < 0.25, "at the top, on the right");
+    const add = s.page.getByRole("button", { name: "Nuevo cliente", exact: true });
+    const { x, y } = await add.evaluate((one) => { const { right, top } = one.getBoundingClientRect(); return { x: right / innerWidth, y: top / innerHeight }; });
+    // Beside the search on a computer and just below it on a phone.
+    assert.ok(s.wide ? x > 0.7 && y < 0.25 : y < 0.4, "at the top of the list");
+    assert.equal(await add.locator("svg").count(), 1, "with its +");
     await add.click();
     await s.page.getByLabel("Nombre del cliente").waitFor();
-    assert.equal(await add.locator("svg").count(), 1, "with its +");
     await s.go(ADMIN);
     await s.person();
   },
@@ -243,7 +258,8 @@ for (const { name, wide, launch, context } of browsers().filter(({ name }) => na
         const found = new Set(), tools = (names, which) => {
           const see = async (text, where = page.getByRole("heading", { name: text, exact: true }), press = false) => { await where.first().waitFor(); names.add(text); if (press) await where.first().click(); };
           const own = async () => { await go(`${HELP}?abrir=${which}`); const panel = page.locator(".ok-panel"); await panel.locator(".ok-panel-title", { hasText: answers.find((one) => one.id === which).title }).waitFor(); return panel; };
-          return { page, go, wide, said, see, own, found: names, 
+          // A related answer must be followed using its own instructions.
+          return { page, go, wide, said: answers.find(one => one.id === which)?.said ?? said, see, own, found: names,
             person: async () => { await page.locator(".adp-group", { hasText: "Equipo" }).locator("+ ul .ok-row-main").first().click(); await see("Cambiar", page.locator(".adp-opens").getByRole("button", { name: /^Cambiar/ })); },
             also: async (other) => { if (!followed.has(other)) { const seen = new Set(); await FOLLOW[other](tools(seen, other)); followed.set(other, seen); } for (const name of followed.get(other)) names.add(name); } };
         };
