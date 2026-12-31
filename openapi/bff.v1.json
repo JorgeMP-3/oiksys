@@ -7068,6 +7068,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "about",
+            "in": "query",
+            "required": false,
+            "description": "Only the entries whose target is that person",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ]
       }
@@ -7207,126 +7217,167 @@
             "sesion": []
           }
         ],
+        "parameters": [
+          {
+            "name": "leaving",
+            "in": "query",
+            "required": false,
+            "description": "Instead of the list: only what taking that person out would leave of the outside programs they use with a key of their own",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "schema_version": {
-                      "const": "oiksys.departures.v1"
-                    },
-                    "version": {
-                      "type": "integer"
-                    },
-                    "programs": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
-                    },
-                    "departures": {
-                      "type": "array",
-                      "items": {
-                        "type": "object"
-                      }
-                    },
-                    "projects": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "id",
-                          "person",
-                          "client",
-                          "name",
-                          "manage",
-                          "checked",
-                          "failed"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "person": {
-                            "type": "string"
-                          },
-                          "client": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "manage": {
-                            "type": ["string", "null"],
-                            "description": "Original project URL, null without Tareas access"
-                          },
-                          "previous": { "const": true, "description": "The original project is no longer linked" },
-                          "checked": {
-                            "type": [
-                              "integer",
-                              "null"
-                            ]
-                          },
-                          "failed": {
-                            "type": [
-                              "integer",
-                              "null"
-                            ]
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "schema_version": {
+                          "const": "oiksys.departures.v1"
+                        },
+                        "version": {
+                          "type": "integer"
+                        },
+                        "programs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
                           }
-                        }
-                      }
-                    },
-                    "confirmedProjects": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "id",
-                          "person",
-                          "client",
-                          "name",
-                          "manage",
-                          "checked",
-                          "failed",
-                          "finished"
-                        ],
-                        "properties": {
-                          "finished": {
+                        },
+                        "departures": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "projects": {
+                          "type": "array",
+                          "items": {
                             "type": "object",
                             "required": [
                               "id",
+                              "person",
+                              "client",
                               "name",
-                              "at"
+                              "manage",
+                              "checked",
+                              "failed"
                             ],
                             "properties": {
                               "id": {
                                 "type": "string"
                               },
+                              "person": {
+                                "type": "string"
+                              },
+                              "client": {
+                                "type": "string"
+                              },
                               "name": {
+                                "type": "string"
+                              },
+                              "manage": {
+                                "type": ["string", "null"],
+                                "description": "Original project URL, null without Tareas access"
+                              },
+                              "previous": { "const": true, "description": "The original project is no longer linked" },
+                              "checked": {
                                 "type": [
-                                  "string",
+                                  "integer",
                                   "null"
                                 ]
                               },
-                              "at": {
-                                "type": "integer"
+                              "failed": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              }
+                            }
+                          }
+                        },
+                        "confirmedProjects": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "person",
+                              "client",
+                              "name",
+                              "manage",
+                              "checked",
+                              "failed",
+                              "finished"
+                            ],
+                            "properties": {
+                              "finished": {
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "at"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "integer"
+                                  }
+                                }
                               }
                             }
                           }
                         }
-                      }
+                      },
+                      "required": [
+                        "schema_version",
+                        "version",
+                        "programs",
+                        "departures",
+                        "projects",
+                        "confirmedProjects"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "description": "With `leaving`",
+                      "properties": {
+                        "schema_version": {
+                          "const": "oiksys.departures.v1"
+                        },
+                        "leaving": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "kind",
+                              "name",
+                              "personalKey"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "schema_version",
+                        "leaving"
+                      ]
                     }
-                  },
-                  "required": [
-                    "schema_version",
-                    "version",
-                    "programs",
-                    "departures",
-                    "projects",
-                    "confirmedProjects"
                   ]
                 }
               }
