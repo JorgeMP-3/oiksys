@@ -89,13 +89,13 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
   });
 
   open("Olga finds everybody's apart from the changes, opens the agent of one and comes back", "/equipo/?ver=registro&rol=admin", ".adm-entry", async ({ page }) => {
-    const list = page.locator(".ok-list-area"), whose = list.locator(".ok-rec-read tbody th"), pressed = () => list.locator('.adm-lists [aria-pressed="true"]').innerText();
+    const list = page.locator(".ok-list-area"), whose = list.locator(".ok-rec-read tbody th"), pressed = () => page.locator('.ok-views [aria-current="true"]').innerText();
     const read = async () => Object.fromEntries(await list.locator(".ok-rec-read tbody tr").evaluateAll((all) => all.map((one) => [one.querySelector("th .ok-rec-who > span:last-child").innerText.replace(/\s+/g, " ").trim(), [...one.querySelectorAll("td button")].map((logo) => logo.getAttribute("aria-label").split(",")[0]).reverse()])));
-    assert.equal(await pressed(), "Cambios");
+    assert.equal(await list.locator('.adm-log-filters [aria-pressed="true"]').innerText(), "Todo");
     assert.equal(await list.locator(".ok-rec").count(), 0, "the changes are alone");
-    await list.getByRole("button", { name: "Lo que hacen los agentes" }).click();
+    await list.getByRole("button", { name: "Qué ha hecho cada agente" }).click();
     await whose.nth(2).waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Lo que hacen los agentes", "the button keeps the focus");
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), "Registro", "the way back gets the focus");
     // The two agents of Luis have their own name, and the only one of Bea does not need it.
     assert.deepEqual(await read(), { "El agente de Bea Ejemplo": ["Panadería Calamiga", "Óptica Nortelia", "Hotel Cala Surna"], "El agente de Luis Pardo «ChatGPT»": ["Hotel Cala Surna"], "El agente de Luis Pardo «Codex»": ["Panadería Calamiga"] });
     assert.match(await list.innerText(), /Solo salen los clientes que tú puedes ver\./);
@@ -106,11 +106,11 @@ for (const { name, launch, context } of browsers().filter((one) => ["webkit, pho
     assert.deepEqual(await read(), { "El agente de Luis Pardo «ChatGPT»": ["Hotel Cala Surna"] });
     await page.reload();
     await list.getByRole("button", { name: "Todos los agentes" }).waitFor();
-    assert.equal(await pressed(), "Lo que hacen los agentes", "a refresh leads to the same agent");
+    assert.equal(await pressed(), "Registro", "a refresh keeps the tab marked");
     await look(page, "luis");
     await page.goBack();
     await whose.nth(2).waitFor();
-    await list.getByRole("button", { name: "Cambios" }).click();
+    await page.locator(".ok-views [data-ok-view=record]").click();
     await whose.first().waitFor({ state: "detached" });
     await page.goBack();
     await whose.nth(2).waitFor();
