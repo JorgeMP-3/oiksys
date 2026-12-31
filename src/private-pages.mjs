@@ -15,11 +15,12 @@ export const draftPath = id => "/m/~draft-" + id + "/";
 const busy = { state: "busy", diagnostic: "The builder is busy or unavailable. Your source is saved. Retry later with write_page using only id and base=revision." };
 const invalid = diagnostic => ({ state: "invalid", diagnostic });
 
-export function compile(files, socketPath = "/run/rebuild/build.sock") {
-  return new Promise(resolve => {
-    const req = request({ socketPath, path: "/draft", method: "POST", timeout: 245000 }, async res => {
+export async function compile(files, socketPath = "/run/rebuild/build.sock") {
+  const again = Symbol();
+  const submit = () => new Promise(resolve => {
+    const req = request({ socketPath, path: "/draft", method: "POST", agent: false, timeout: 245000 }, async res => {
       try {
-        if (res.statusCode === 503) return resolve(busy);
+        if (res.statusCode === 503) return resolve(again);
         if (res.statusCode === 422) return resolve(invalid("Compilation used over 30 CPU seconds. Simplify the page or its types."));
         let text = "";
         for await (const part of res.setEncoding("utf8")) {
@@ -35,8 +36,15 @@ export function compile(files, socketPath = "/run/rebuild/build.sock") {
       } catch { resolve(busy); }
       finally { res.destroy(); }
     });
-    req.on("timeout", () => req.destroy()).on("error", () => resolve(busy)).end(JSON.stringify(files));
+    req.on("timeout", () => req.destroy()).on("error", error => resolve(["ECONNREFUSED", "ENOENT"].includes(error.code) ? again : busy)).end(JSON.stringify(files));
   });
+  // Only retry a connection that was refused or a job explicitly declined before it began.
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const result = await submit();
+    if (result !== again) return result;
+    await wait(250);
+  }
+  return busy;
 }
 
 // Deletion runs even if the installation closes drafts. Opening the preview renews the lease.

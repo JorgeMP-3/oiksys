@@ -24,8 +24,8 @@ def test_installation_switch(monkeypatch):
         offered = {tool.name: tool for tool in asyncio.run(MCPServer.list_tools(bridge.server))}
         assert PAGE_TOOLS.intersection(offered) == (PAGE_TOOLS if enabled else set())
         if enabled:
-            assert not offered['write_page'].annotations.readOnlyHint
-            assert offered['read_page'].annotations.readOnlyHint
+            assert not offered['write_page'].annotations.read_only_hint
+            assert offered['read_page'].annotations.read_only_hint
 
 
 def test_connection_and_revision_come_from_different_places(monkeypatch):

@@ -41,11 +41,11 @@ try {
   }
   const draft = (code, extra) => compile({ "App.tsx": code, "es.ts": 'export default { title: "Mis clientes" };', ...extra }, socketPath);
   const app = `import es from "./es";
-    import { Lead } from "@oiksys/ui";
+    import { Card } from "@oiksys/ui";
     import { useCapability } from "@oiksys/client";
     export function App() {
       const c = useCapability("bff.my-clients", {});
-      return <Lead className="p-6">{es.title}{c.status === "ready" && c.data.clients.map(x => <p key={x.id}>{x.name}</p>)}</Lead>;
+      return <Card className="p-6">{es.title}{c.status === "ready" && c.data.clients.map(x => <p key={x.id}>{x.name}</p>)}</Card>;
     }`;
   for (const [source, extra, message] of [
     [app, { "../x": "text" }, /App.tsx/],

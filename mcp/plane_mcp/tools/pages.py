@@ -20,19 +20,19 @@ write_page(title, purpose, files) creates. files is an object keyed by literal f
 export default {wait:"Un momento…", error:"No se pudieron leer los clientes", title:"Mis clientes"}
 // App.tsx
 import { useCapability } from "@oiksys/client";
-import { Lead } from "@oiksys/ui";
+import { Card } from "@oiksys/ui";
 import es from "./es";
 export function App(){
   const c=useCapability("bff.my-clients",{});
   if(c.status!=="ready") return <p>{c.status==="error"?es.error:es.wait}</p>;
   return <div className="grid gap-8 px-page py-8">
     <h1 className="text-hero font-bold">{es.title}</h1>
-    <Lead className="p-6 text-h1">{c.data.clients.map(x=><p key={x.id}>{x.name}</p>)}</Lead>
+    <Card className="p-6 text-h1 rounded-none shadow-none">{c.data.clients.map(x=><p key={x.id}>{x.name}</p>)}</Card>
   </div>
 }
 
 Only reads: bff.my-clients {clients:[{id,name}]}, bff.my-name {id,name:string|null}, bff.my-team {people:[{id,name}]}. window.print() on click and print:hidden, A4 portrait with 10mm margins.
-Tailwind 4. Show the result first at 1440 × 900. On phones stack controls, min-h-11 and text-base, fewer columns than on paper. Square, no shadows. text-fg, text-fg-2, bg-surface. @oiksys/ui has Lead, Button variant="primary" or "secondary", Label, Input.
+Tailwind 4. Show the result first at 1440 × 900. On phones stack controls, min-h-11 and text-base, fewer columns than on paper. Square, no shadows. text-fg, text-fg-2, bg-surface. @oiksys/ui has Card, Button variant="primary" or "secondary", Label, Input.
 For changes read_page(id), then write_page(id, base=revision, edits=[{file,find,replace}]) or replace only changed files. find must match once. 32 KiB per file, 64 KiB total. While building call read_page again, never resend."""
 
 
