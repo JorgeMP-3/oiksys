@@ -57,6 +57,7 @@ It goes in the answer of `read_app`, because Codex does not show its model the d
 
 ## In Inicio
 
+- The [frame](oiksys-work-v1.md) includes `left` in `sources` only when this company has the service and the person can open Inicio. Inicio and Clientes use the same list.
 - **It is one of the things that wait, and it is counted with them,** in the order of the rest: with a day, by its day, and without one, as what is for today, the oldest first. The agent cannot put it before.
 - Its row says what it is about, who waits and in which program. Large, also when they wrote, in which channel or with which subject, how it begins, and that their agent left it there. «Abrir el correo» or «Abrir Slack», «Hecho» and «Más tarde». Opening it does not take it away.
 - **«Hecho» waits six seconds with «Deshacer»**, as any other decision there.
