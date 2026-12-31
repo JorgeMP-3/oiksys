@@ -184,6 +184,7 @@ Some programs want an answer of their person before an agent does something ther
 
 - **The list waits again,** with `question` in its part, and `asked` in the log. Its words are the ones that already had the yes, and cannot be corrected. `approve` is 409 `changed`.
 - **Its person answers with** `{"id", "decision": "answer", "seen", "choice"}`, one of the choices that are there. It is another yes: with its own `seen`, once, and with six seconds to take it back. Until it ends the part has `answer`, with what they chose.
+- **They read all that is asked:** 6,000 characters of `text`, 300 of `title` and 200 of each `label`, and a longer one is not taken. A program that has to cut something says `cut: true` in `question`, and gives no choice that is also for the next times. The card says that it is not whole.
 - The program gets `answer: {question, choice}` inside the `seal`, and decides whether it is still good. `question_over`: it is not. `denied`: they said no.
 - Without an answer it expires, as any other. Its agent only knows that it waits.
 

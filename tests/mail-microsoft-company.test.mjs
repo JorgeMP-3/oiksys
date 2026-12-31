@@ -1,78 +1,14 @@
 // A company where Marta has her mail in Microsoft 365 and Luis has his with a password (docs/contracts/oiksys-mail-v1.md, «Microsoft»): the real way out, against an invented Microsoft and an
 // invented server of mail. What is only of Microsoft: a registration to read and another to send, a secret that ends on a day, and a key that is another one after each renewal.
 import assert from "node:assert/strict";
-import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import { createServer } from "node:http";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { rowOf } from "../deploy/mail/server/application.mjs";
-import { openKeep } from "../deploy/server/mail-out/keep.mjs";
-import { mailOut, READS } from "../deploy/server/mail-out/mail-out.mjs";
-import { microsoft } from "../deploy/server/mail-out/microsoft.mjs";
-import { stampOf } from "../deploy/server/mail-out/providers.mjs";
-import { inventedMail } from "../test-support/invented-mailbox.mjs";
-import { inventedMicrosoft, REGISTRATIONS, TENANT } from "../test-support/invented-microsoft.mjs";
-import { listening, uuid } from "../test-support/invented-plane.mjs";
-import { providersFor } from "../test-support/invented-providers.mjs";
-import { submission } from "../test-support/invented-submission.mjs";
-import { tempDir } from "../test-support/tmp.mjs";
+import { REGISTRATIONS, TENANT } from "../test-support/invented-microsoft.mjs";
+import { uuid } from "../test-support/invented-plane.mjs";
+import { ada, DAY, dayOf, HERS, HIS, HOUR, INFO, installed, luis, OTHER, owner } from "../test-support/way-out-with-microsoft.mjs";
 
-const [owner, luis, ada] = [1, 2, 3].map((n) => uuid(1, n)), ORIGIN = "https://portal.example.test", CREDENTIAL = "5".repeat(80), API = "/api/buzon/_key/", BACK = ORIGIN + "/buzon/_key/return", HOUR = 3600_000, DAY = 24 * HOUR;
-const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" };
-const sha = (text) => createHash("sha256").update(text).digest("base64url"), HERS = "marta@tejado.test", HIS = "luis@tejado.test", INFO = "info@tejado.test";
-const dayOf = (at) => new Date(at).toISOString().slice(0, 10), OTHER = "44444444-dddd-4ddd-8ddd-444444444444";
-
-function passFor(person, at, more) {
-  const seconds = Math.floor(at / 1000), claims = { sub: person, iss: ORIGIN, iat: seconds, nbf: seconds, exp: seconds + 15, member_type: "team", authorization_version: "v1", jti: randomUUID(), email: null, email_verified: false, ...more };
-  const text = [{ alg: "RS256", kid: "test", typ: "oiksys.identity.v1+jwt" }, claims].map((value) => Buffer.from(JSON.stringify(value)).toString("base64url")).join(".");
-  return text + "." + sign("RSA-SHA256", Buffer.from(text), privateKey).toString("base64url");
-}
-/** The company, with Microsoft on. `registered`: for which things. `go`: leaves for the page and gives what the browser brings back. */
-async function installed(t, { registered = ["read", "send"] } = {}) {
-  const world = { clock: Date.now(), said: [], who: "Luis", db: new DatabaseSync(":memory:"), folder: await tempDir(t, "mail-") }, there = world.there = await inventedMicrosoft({ now: () => world.clock }), mail = world.mail = await inventedMail(), out = await submission(mail);
-  t.after(() => Promise.all([there.stop(), mail.stop(), out.stop()]));
-  for (const app of Object.values(there.apps)) app.back = BACK;
-  world.team = new Map([owner, luis, ada].map((id, n) => [id, { member_type: "team", permisos: { mail: { leer: "*", responder: "*" } }, agents_generation: uuid(8, n + 1) }]));
-  const portal = await listening(t, createServer(async (req, res) => {
-    const say = (body) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
-    if (req.url !== "/identity/v1/me") return say({ user_id: req.url.split("/").at(-1), ...world.team.get(req.url.split("/").at(-1)) });
-    const { sub, authorization_version } = JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url"));
-    return say({ user: { id: sub, member_type: "team" }, authorization_version, agents_generation: world.team.get(sub).agents_generation, capabilities: { manage_people: sub === ada }, input: { who: world.who } });
-  }));
-  world.start = async () => {
-    const providers = [...providersFor(mail, { send: out.send }), microsoft({ sends: true, places: there.places, now: () => world.clock })];
-    world.stamp = (id) => stampOf(providers.find((each) => each.id === id));
-    world.keep = openKeep({ folder: world.folder, db: world.db, credential: CREDENTIAL, providers, now: () => world.clock });
-    world.way = mailOut({ application: "mail", path: "buzon", issuer: ORIGIN, jwk, credential: CREDENTIAL, program: "Correo", steps: ["Crea una clave."], providers, keep: world.keep, base: portal + "/", times: { connect: 3000 } });
-    world.own = await listening(t, createServer(world.way));
-  };
-  await world.start();
-  world.ask = async (path, person, method = "GET", body = undefined, claims = path.startsWith(API) ? { aud: "clave:mail" } : { aud: "mail", canal: "agent", operation: READS, connection_id: uuid(7, 1) }) => {
-    const response = await fetch(world.own + path, { method, headers: { "x-oiksys-identity": passFor(person, world.clock, claims) }, ...(body ? { body: JSON.stringify(body) } : {}) }), text = await response.text();
-    world.said.push(text);
-    return { status: response.status, body: JSON.parse(text) };
-  };
-  world.key = (path, person, method, body) => world.ask(API + path, person, method, body);
-  world.register = (what, more = {}, person = ada) => world.key("providers/microsoft/registration", person, "PUT", { what, tenant: TENANT, client: REGISTRATIONS[what].client, secret: REGISTRATIONS[what].secret, until: dayOf(world.clock + 720 * DAY), ...more });
-  world.shown = async () => (await world.key("providers", ada)).body.providers.find(({ id }) => id === "microsoft");
-  world.go = async (person, { use = "me", address = HERS, ...how } = {}) => {
-    const secret = randomBytes(32).toString("base64url"), left = await world.key("sign-in", person, "POST", { use, provider: "microsoft", stamp: world.stamp("microsoft"), address, mark: sha(secret) });
-    if (left.status !== 200) return left;
-    const back = new URL(there.agree(left.body.go, how)).searchParams;
-    return { code: back.get("code"), state: back.get("state"), secret };
-  };
-  world.sign = async (person, how) => { const back = await world.go(person, how); return back.status ? back : world.key("sign-in", person, "PUT", back); };
-  world.read = async (person) => { const { body } = await world.ask("/letters", person); return [body.status, body.letters.map(({ mailbox, subject }) => mailbox + " " + subject)]; };
-  world.me = async (person) => (await world.key("me", person)).body;
-  /** What Buzón asks for Inicio of somebody: with their pass and nothing else in it. */
-  world.home = async (person) => { const { status, body } = await world.ask("/home", person, "GET", undefined, { aud: "mail" }); return status === 200 ? body.registrations : status; };
-  world.kept = (does = "read", person = owner) => world.keep.keyOf(does === "send" ? world.keep.sending(person) : world.keep.own(person));
-  await world.key("providers/microsoft", ada, "PUT");
-  for (const what of registered) assert.equal((await world.register(what)).status, 200);
-  return world;
-}
 const code = ({ status, body }) => [status, body.error?.code], part = ({ status, body }) => [status, body.error?.part];
 const LETTERS = ["Reunión del martes", "El cartel de Reyes"].map((subject) => HERS + " " + subject);
 
@@ -278,7 +214,9 @@ test("what the company changes in Microsoft stops whoever it is for, and nobody 
     world.clock += 2 * HOUR;
     assert.deepEqual([await world.read(owner), await world.read(owner)], [["registration_expired", []], ["registration_expired", []]], wrong.join(" "));
     const { state, send, provider } = await world.me(owner);
-    assert.deepEqual([state, send, provider.stopped], ["connected", "connected", true]);
+    assert.deepEqual([state, send, provider.stopped], ["connected", "connected", false]);
+    // It is known to be of the registration when the key of somebody else says it too.
+    assert.deepEqual([await world.read(ada), (await world.me(owner)).provider.stopped], [["registration_expired", []], true]);
     there.apps.read.allowed = allowed;
     assert.deepEqual([await world.read(owner), (await world.me(owner)).provider.stopped], [["complete", LETTERS], false]);
   }

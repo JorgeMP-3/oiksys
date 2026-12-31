@@ -33,8 +33,9 @@ test("only the application that keeps mailboxes is told which address a person p
   const said = async (id, name = "mail") => (await fetch(`http://127.0.0.1:${server.address().port}/internal/permisos/v1/personas/${id}`, { headers: { authorization: "Bearer " + keys[name] } })).json();
   assert.equal((await said(member)).email, "marta@taller.example");
   assert.deepEqual([(await said(unproved)).email, (await said(guest)).email], [null, null], "nobody has checked it, and a guest has no mailbox here");
+  assert.deepEqual((await Promise.all([owner, member, guest, "00000000-0000-4000-8000-000000000009"].map((id) => said(id)))).map(({ manage_people }) => manage_people), [true, false, false, false], "who administers now, to connect a mailbox of the company");
   const other = await said(member, "plane-tasks");
-  assert.deepEqual(["agents_generation" in other, "email" in other], [true, false]);
+  assert.deepEqual(["agents_generation" in other, "email" in other, "manage_people" in other], [true, false, false]);
   issuer = null;
   assert.equal((await said(member)).email, null, "without the sign-in of the company nobody has proved any");
   issuer = ISSUER;
@@ -43,4 +44,5 @@ test("only the application that keeps mailboxes is told which address a person p
   assert.deepEqual([(await said(member)).email, (await said(owner)).email], [null, null]);
   await db.run("UPDATE oiksys_users SET status = 'disabled' WHERE id = $1", [owner]);
   assert.equal((await said(member)).email, "marta@taller.example");
+  assert.equal((await said(owner)).manage_people, false, "whoever is no longer here does not administer");
 });

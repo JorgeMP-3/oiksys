@@ -27,11 +27,12 @@ export function apart(body) {
 
 /**
  * What the provider of a mailbox asks its person before a letter leaves (oiksys-mail-v1.md, «Google»), in its own words, or null: it is not a question.
- * `denies`: the choice with which nothing leaves.
+ * `denies`: the choice with which nothing leaves. `cut`: it was so long that it is not whole, and then no choice that lasts comes with it.
  */
 export function questionOf(asked) {
   const said = (value, most) => typeof value === "string" && value.length <= most, choice = one => exact(one, ["id", "label", "denies"]) && /^[A-Z_]{1,40}$/.test(one.id) && said(one.label, 200) && one.label.trim() !== "" && typeof one.denies === "boolean";
-  return exact(asked, ["id", "from", "title", "text", "choices"]) && typeof asked.id === "string" && UUID.test(asked.id) && said(asked.from, 60) && asked.from.trim() !== "" && said(asked.title, 300) && said(asked.text, 6000)
+  const { cut, ...rest } = asked ?? {};
+  return [undefined, true].includes(cut) && exact(rest, ["id", "from", "title", "text", "choices"]) && typeof asked.id === "string" && UUID.test(asked.id) && said(asked.from, 60) && asked.from.trim() !== "" && said(asked.title, 300) && said(asked.text, 6000)
     && Array.isArray(asked.choices) && asked.choices.length > 0 && asked.choices.length <= 10 && asked.choices.every(choice) ? asked : null;
 }
 

@@ -36,9 +36,9 @@ const folded = (text) => text.normalize("NFKC").toLowerCase();
 /** The words of a message that call everybody in its place, compared as the server does. */
 export const callsIn = ({ everybody }, text) => everybody.filter((one) => folded(text).includes(folded(one)));
 /** What the provider of a mailbox asks before a letter leaves, in its words, and what it can be answered. */
-function questionOf({ id, from, title, text, choices } = {}) {
+function questionOf({ id, from, title, text, choices, cut } = {}) {
   if (!words(id) || !words(from) || typeof title !== "string" || typeof text !== "string" || !Array.isArray(choices) || !choices.length || !choices.every((one) => words(one?.id) && words(one.label))) invalid();
-  return { id, from: clean(from), title: clean(title), text: lines(text), choices: choices.map((one) => ({ id: one.id, label: clean(one.label), denies: one.denies === true })) };
+  return { id, from: clean(from), title: clean(title), text: lines(text), cut: cut === true, choices: choices.map((one) => ({ id: one.id, label: clean(one.label), denies: one.denies === true })) };
 }
 /** A letter that answers none: who it is for, by the card of a client or because they wrote. With `why` it cannot go any more, and of a client that is not seen there is nothing else. */
 function letterOf({ from, name = null, to, contact, wrote, ready, why, repeats = null } = {}, timeZone) {
