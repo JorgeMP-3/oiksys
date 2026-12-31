@@ -19,5 +19,5 @@ const answer = mailOut({ application, send: enabled ? smtp({ host: new URL(addre
 
 // While an update is tried, it looks at a copy that is thrown away.
 const round = () => { if (!trial) answer.round().catch(() => {}); };
-setInterval(round, HOUR);
+setInterval(round, HOUR).unref();
 createServer(answer).listen(8082, (await lookup("way-out")).address, round);
