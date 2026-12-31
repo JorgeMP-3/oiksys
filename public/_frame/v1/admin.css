@@ -69,7 +69,7 @@
   .ok-split.is-admin[data-side] .adm-row[data-open] { background: var(--ok-surface-2); }
   .ok-split.is-admin[data-side] .ok-client-head { display: none; }
   .ok-split.is-admin[data-side] :is(.adm-sees, .adm-apart:not(.is-ask)) { display: none; }
-  .ok-panel.is-admin > :not(.ok-panel-top) { max-width: 46rem; }
+  .ok-panel.is-admin:not([data-tabs]) > :not(.ok-panel-top) { max-width: 46rem; }
 }
 @container ok-list (min-width: 46rem) {
   .ok-client-head.adm-row, .adm-row .ok-row-main { display: grid; grid-template-columns: minmax(9rem, 1.1fr) minmax(7rem, 0.8fr) minmax(0, 1.5fr) minmax(0, 1.3fr) 8.5rem; gap: 0 1rem; align-items: baseline; }
@@ -101,6 +101,17 @@
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
   .ok-work[data-ok-current="administration"] { --adm-left: clamp(25rem, 13vw, 28.75rem); --adm-tab-pad: 1.125rem; --ok-views-h: 4.5rem; }
   [data-ok-current="administration"] .ok-views a { font-size: 1.25rem; padding-block: 0.75rem; }
+}
+
+/* A setting takes the whole page beneath the tab that opens it. */
+.ok-split.is-admin[data-side]:has(> .ok-panel[data-tabs]) { grid-template-columns: minmax(0, 1fr); background: var(--adm-ground); }
+.ok-split.is-admin > .ok-panel[data-tabs] { padding: 0 1.25rem 7rem; background: var(--adm-ground); box-shadow: none; font-size: 1.0625rem; line-height: 1.4; overflow-wrap: anywhere; }
+.ok-panel.is-admin[data-tabs] > :is(.ok-todos, .ok-scroll, .ok-note) { width: 100%; max-width: 46em; }
+@media (min-width: 60rem) {
+  .ok-split.is-admin > .ok-panel[data-tabs] { padding-left: calc(var(--adm-left) + var(--ok-topbar-pad)); padding-right: var(--ok-topbar-pad); }
+}
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-split.is-admin > .ok-panel[data-tabs] { font-size: 1.375rem; }
 }
 
 /* Permission switches shared by a person and a role. */

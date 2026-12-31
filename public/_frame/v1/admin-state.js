@@ -190,7 +190,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     set({ ...place, form: null, ...(place.view === state.view ? {} : { filter: "", done: null }), ...(place.open ? {} : { focus: { key: before, at: Date.now() } }) });
     readHere();
   }
-  // A link to one of the former settings still opens its detail and the full list.
+  // A link to one of the former settings still opens its detail, even after its controls moved to a card.
   const topics = () => state.topics.filter(({ id }) => state.view === "settings" ||
     (state.view === "programs" && ["programs", "teamTools", "github", "jev"].includes(id)) ||
     (state.view === "agents" && ["connected", "agents", "tokens"].includes(id)));

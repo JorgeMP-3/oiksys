@@ -209,14 +209,19 @@ export function detailRow({ key, sign, title, href, open, toggle, context, when,
 }
 
 /** Keep Escape available to the control being edited or played. */
-export function detailPanel({ section, kind, sign, title, actions = nothing, body, close }) {
+export function detailPanel({ section, kind, sign, title, actions = nothing, body, close, tabs, statement = nothing }) {
   const id = "ok-" + section + "-title";
   function escape(event) {
     if (event.key === "Escape" && !event.defaultPrevented && !event.target.closest("input, select, textarea, video")) close();
   }
-  return html`<article class="ok-panel is-${section}" ?data-do=${actions !== nothing} aria-labelledby=${id} @keydown=${escape}>
-    <header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(close)}</header>
-    <h2 class="ok-panel-title" id=${id} tabindex="-1">${title}</h2>
+  const follow = go => event => { if (plain(event)) { event.preventDefault(); go?.(); } };
+  return html`<article class="ok-panel is-${section}" ?data-tabs=${Boolean(tabs)} ?data-do=${actions !== nothing} aria-labelledby=${id} @keydown=${escape}>
+    ${tabs ? html`<nav class="ok-panel-tabs" aria-label=${tabs.label}>
+      <a href=${tabs.back} @click=${follow(close)}>${tabs.text}</a>
+      <h2 class="ok-panel-title" id=${id} tabindex="-1"><a href=${tabs.current} aria-current="page" @click=${follow(tabs.here)}>${title}</a></h2>
+    </nav>` : html`<header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(close)}</header>
+      <h2 class="ok-panel-title" id=${id} tabindex="-1">${title}</h2>`}
+    ${statement}
     ${actions === nothing ? nothing : html`<div class="ok-panel-do">${actions}</div>`}
     ${body}
   </article>`;
