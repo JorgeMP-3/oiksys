@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { companyWithApplications } from "../test-support/company-with-applications.mjs";
+import { bookshop, cafe } from "../test-support/company-with-tasks.mjs";
 import { connector } from "../test-support/connected-agents.mjs";
 
 const start = await companyWithApplications({ after });
 const { ANA: MEMBER, OWNER } = await import("../test-support/tools.mjs");
-const TODAY = "2026-12-31", FIND = "app-reads/v1/search", LINE = "Buscar en OikSys lo mismo que encuentro yo", NEXT = "Ver la fecha y hora de la próxima cita de un cliente", HIDDEN = { status: 404, body: { error: { code: "not_found" } } };
+const TODAY = "2026-12-31", FIND = "app-reads/v1/search", LINE = "Buscar en OikSys lo mismo que encuentro yo", NEXT = "Ver la fecha y hora de la próxima cita de un cliente", TASKS = "Ver mis tareas abiertas con cliente, estado y fecha", HIDDEN = { status: 404, body: { error: { code: "not_found" } } };
 const POSTER = "¿está aprobado ya el cartel de Reyes?", ORDER = "¿qué cliente pide el número de pedido en la factura?";
 
 async function agency(t, { areas = {}, allow = [LINE] } = {}) {
@@ -116,6 +117,51 @@ test("Citas is found only with a line of its own allowed, and what the company t
   await f.turn("agent_program.oiksys", false);
   assert.deepEqual(await f.find(agent, "fotos"), { status: 409, body: { error: { code: "program_off" } } });
   assert.equal((await f.lines(OWNER, agent)).find(({ purpose }) => purpose === LINE).disabled, "Búsqueda");
+});
+
+test("the open tasks of its person are found with their key of Plane, once they allow the agent to see their tasks, and never those of somebody else", async t => {
+  const f = await agency(t), hers = await f.connect(OWNER), his = await f.connect(MEMBER), look = async (agent, words) => { const { status, body } = await f.find(agent, words); assert.equal(status, 200); return [body.found.map(({ title }) => title), body.failed, body.partial, body.not_allowed]; };
+  const owner = f.api[OWNER], ok = ({ status, body }) => { assert.ok(status < 300, status + JSON.stringify(body)); return body; };
+  const link = async (id, project) => { const { version } = ok(await owner("/api/admin/client-registry")).clients.find(one => one.id === id); return ok(await owner("/api/admin/client-registry/" + id, "PATCH", { version, plane_project_id: project })); };
+  await link(f.bakery, bookshop); await link(f.kitchens, cafe);
+  await f.give(OWNER, [f.bakery, f.kitchens], "plane-tasks.leer"); await f.give(MEMBER, [f.bakery], "plane-tasks.leer");
+  for (const [person, name] of [[OWNER, "marta"], [MEMBER, "luis"]]) {
+    ok(await owner("/api/tareas/_key/people/" + person, "PUT", { account: name + "@example.test" }));
+    ok(await f.api[person]("/api/tareas/_key/me", "PUT", { key: "plane_api_" + name }));
+  }
+  const closed = ["Plane", "Citas"];
+  assert.deepEqual((await look(hers, "presupuesto")).map(one => [...one].sort()), [[], [], [], [...closed].sort()], "the line of the search is not the one of her tasks");
+  for (const [person, agent] of [[OWNER, hers], [MEMBER, his]]) await f.consent(person, agent, TASKS);
+  const { body } = await f.find(hers, "presupuesto estanteria");
+  assert.deepEqual(body.found.map(({ for_day, url, ...one }) => one), [{ kind: "work", app: "Tareas", title: "Revisar el presupuesto de la estantería", client: { id: f.bakery, name: "Obrador Lumbre" }, state: "En curso" }]);
+  assert.match(body.found[0].url, new RegExp(`^/tareas/\\?item=${bookshop}\\.`));
+  // By the client that she names, as in her own page. Luis has another task in that project, and nothing of the other client.
+  assert.deepEqual((await look(hers, "brizal tarea"))[0], ["Cartel de Reyes", "Ideas para la primavera"]);
+  assert.deepEqual(await look(his, "presupuesto"), [[], [], [], ["Citas"]]);
+  assert.deepEqual((await look(his, "transportista"))[0], ["Llamar al transportista"]);
+  assert.deepEqual(await look(his, "reyes"), [[], [], [], ["Citas"]], "a task that is his, of a client that he does not have here");
+  // Neither the program turned off nor the line withdrawn, and without the key nothing is found: Inicio tells its person why.
+  await f.turn("agent_program.plane-tasks", false);
+  assert.deepEqual([(await f.find(hers, "presupuesto")).body.disabled, (await look(hers, "presupuesto"))[0]], [["Plane"], []]);
+  await f.turn("agent_program.plane-tasks", true);
+  await f.consent(OWNER, hers, TASKS, "DELETE");
+  assert.deepEqual((await look(hers, "presupuesto"))[0], []);
+  await f.consent(OWNER, hers, TASKS);
+  assert.deepEqual((await look(hers, "presupuesto"))[0], ["Revisar el presupuesto de la estantería"]);
+  // Another project for that client, and the permission: what was read before serves nobody.
+  await link(f.bakery, null);
+  assert.deepEqual((await look(hers, "presupuesto"))[0], []);
+  await f.give(OWNER, [], "plane-tasks.leer");
+  assert.deepEqual((await look(hers, "reyes"))[0], []);
+});
+
+test("an application that could look only in a part says so, and what came is given", async t => {
+  const f = await agency(t), his = await f.connect(MEMBER), row = { id: randomUUID(), title: "Cartel de Reyes", due: null, client: { id: f.bakery } };
+  for (const found of [[row], []]) {
+    f.wire.gateway = async () => new Response(JSON.stringify({ schema_version: "oiksys-work.v1", found, more: false, incomplete: true }), { headers: { "content-type": "application/json" } });
+    const { body } = await f.find(his, "reyes");
+    assert.deepEqual([body.found.map(({ title }) => title), body.partial, body.failed], [found.map(({ title }) => title), ["Campañas"], []]);
+  }
 });
 
 test("what is taken away while it searches is not given: a permission, a client, a switch, the line and the agent", async t => {
