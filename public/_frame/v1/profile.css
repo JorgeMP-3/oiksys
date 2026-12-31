@@ -176,6 +176,7 @@
 .ok-my-programs li { position: relative; display: grid; grid-template-columns: var(--icon) minmax(0, 1fr); gap: 0.125rem 1.125rem; align-items: center; padding-block: 0.8125rem; border-top: 1px solid var(--ok-line); line-height: 1.3; }
 .ok-my-programs .ok-profile-sign { grid-row: 1 / 3; }
 .ok-my-programs li > :is(small, details) { grid-column: 2; font-weight: 620; }
+.ok-my-programs a { display: grid; align-content: center; min-height: 2.75rem; }
 .ok-my-programs a::after { content: ""; position: absolute; inset: 0; }
 .ok-my-programs details { position: relative; font-size: var(--ok-t-small); }
 .ok-my-programs b { display: block; font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.014em; }

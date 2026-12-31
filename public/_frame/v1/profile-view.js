@@ -206,7 +206,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     const scope = open.find(one => one.id === "clientes");
     const down = [["clients", clients], ["can", can], ["tools", can.tools]].filter(([, one]) => one?.kind === "down").map(([id]) => c.parts[id]);
     const line = one => {
-      const text = canDo(one, list.length) || one.text || one.about;
+      const text = one.href ? canDo(one, list.length) || one.text || one.about : one.text;
       const label = html`<b>${one.label}</b>${text ? html`<small>${text}</small>` : nothing}`;
       const names = one.clients && [...one.clients.names, ...(one.clients.unnamed ? [c.unnamed(one.clients.unnamed)] : [])];
       return html`<li>${programSign(one.id, one.label, one.icon)}
@@ -214,7 +214,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
           ${names?.length ? html`<details class="ok-more-of"><summary>${c.which}</summary><p>${T.list(names)}.</p></details>` : nothing}</div>
         ${why(one)}</li>`;
     };
-    const rows = items => html`<ul class="ok-my-programs">${items.map(line)}</ul>`;
+    const rows = items => html`<ul class="ok-my-programs is-places">${items.map(line)}</ul>`;
     return panel({ title: c.detail }, html`
       ${down.length ? problemLine(down.length > 1 ? c.silent(down) : clients.kind === "down" ? T.unreadLong : can.kind === "down" ? c.down : c.toolsDown, retry(profile.readCan)) : nothing}
       <div class="ok-my-access">
