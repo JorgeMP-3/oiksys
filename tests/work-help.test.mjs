@@ -737,11 +737,11 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
     });
 
     if (!wide) open("what has just been done is at the foot of a phone, or over the buttons there are, and leaves with the next thing", "admin", async ({ page, go }) => {
-      const done = page.locator(".ok-done"), box = async (place) => { const { y, height } = await place.boundingBox(); return { top: Math.round(y), bottom: Math.round(y + height) }; }, foot = await page.evaluate(() => innerHeight);
+      const done = page.locator(".ok-done"), box = async (place) => { const { y, height } = await place.boundingBox(); return { top: Math.round(y), bottom: Math.round(y + height) }; }, foot = async () => (await box(page.locator(".ok-bar"))).top;
       await go("/next/guias/?ver=problemas&abrir=persona-p-ana");
       await panel(page).getByRole("button", { name: "Guardar permisos" }).click();
       await done.getByText("Permisos guardados").waitFor();
-      assert.equal((await box(done)).bottom, foot, "nothing of the page is seen under it");
+      assert.equal((await box(done)).bottom, await foot(), "the confirmation meets the phone bar");
       // The last field can be brought out from under it.
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
       assert.ok((await box(panel(page).getByRole("button", { name: "Dar a leer" }))).bottom <= (await box(done)).top);
@@ -755,7 +755,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await done.getByText("Compartido").waitFor();
       // The button goes when the page has read that it is shared: both are measured at once.
       const [bottom, top] = await page.evaluate(() => [document.querySelector(".ok-done").getBoundingClientRect().bottom, document.querySelector(".ok-panel .ok-panel-do")?.getBoundingClientRect().top ?? null].map((one) => one === null ? null : Math.round(one)));
-      if (top === null) assert.equal(bottom, foot); else assert.ok(bottom <= top + 1);
+      if (top === null) assert.equal(bottom, await foot()); else assert.ok(bottom <= top + 1);
     });
 
     if (!wide) open("the three views fit on a phone, also when there are more problems to read", "ok", async ({ page, change, go }) => {
