@@ -74,9 +74,12 @@ export async function inventedChat({ now = Date.now } = {}) {
     const fault = chat.faults[params.name];
     if (fault === "redirect") return json(307, undefined, { location: chat.address + "/elsewhere" });
     if (typeof fault === "number") return json(fault, {});
+    // `result`: it answers that, and does nothing. `error`: it does it, and then says that there was an error. `text`: how it writes what it answers.
+    if (fault?.result) return answer(fault.result);
     const said = use(one.person, params.name, params.arguments);
     if (fault === "cut") return res.destroy();
-    if (fault === "key") return answer({ content: [{ type: "text", text: JSON.stringify({ ...said, note: one.access }) }] });
+    if (fault?.error) return json(200, { jsonrpc: "2.0", id, error: fault.error });
+    if (fault?.text) return res.writeHead(200, { "content-type": "application/json" }).end(fault.text(one.access, said, (text) => JSON.stringify({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text }] } })));
     return answer({ content: [{ type: "text", text: fault === "prose" ? "The channels are…" : JSON.stringify(said) }], isError: Object.hasOwn(said, "error") });
   });
   server.listen(0, "127.0.0.1");

@@ -63,12 +63,13 @@ export function textOf(html) {
   return out.join("");
 }
 
+/** A text as whoever reads it would copy it: without accents, spaces, capitals or what is not seen in the middle. */
+export const bare = (text) => text.normalize("NFKD").replace(/[\p{M}\p{C}\p{Z}\s\p{Default_Ignorable_Code_Point}]+/gu, "").toLowerCase();
 /**
  * Looks for the key of a mailbox in a letter, in bytes as they came or in a text that is going to be given. In a text it is found as whoever reads it
  * would copy it: without accents, spaces, capitals or what is not seen in the middle, and also when the text still has something of a page in it.
  */
 export function holds(key) {
-  const bare = (text) => text.normalize("NFKD").replace(/[\p{M}\p{C}\p{Z}\s\p{Default_Ignorable_Code_Point}]+/gu, "").toLowerCase();
   // `repeated` remembers the end of what it was given before. Here each thing is looked at alone: a letter does not hold back the next one.
   const same = (one) => repeated(key)(one), copied = (text) => repeated(bare(key))(bare(text));
   return (one) => same(one) || typeof one === "string" && (copied(one) || /[&<]/.test(one) && copied(textOf(one)));

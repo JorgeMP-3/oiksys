@@ -1,0 +1,74 @@
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fff, #20252c);
+  --canvas: light-dark(#edf2f2, #12161d);
+  --ink: light-dark(#192d35, #eef5f8);
+  --muted: light-dark(#475c65, #becbd4);
+  --own: light-dark(#cfecdc, #23473f);
+  --link: light-dark(#135c82, #9cdaf6);
+  --accent: light-dark(#105c58, #a4e4d7);
+  --contrast: light-dark(white, #072c26);
+  font: 16px/1.45 Arial, sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+  overflow-wrap: anywhere;
+}
+* { box-sizing: border-box }
+body, h1, p, pre, blockquote { margin: 0 }
+h1 { font-size: 23px; line-height: 1.15; letter-spacing: -.025em }
+small, time { display: block; color: var(--muted); font-size: 14px }
+a { color: var(--link); text-underline-offset: .2em }
+button, input, textarea { font: inherit; color: inherit; min-height: 44px; padding: 10px 16px; border: 0; border-radius: 12px }
+button { color: var(--contrast); background: var(--accent); cursor: pointer; font-weight: bold }
+a:hover, button:hover { text-decoration: underline }
+a:focus-visible, button:focus-visible { outline-offset: 3px }
+.pick { background: var(--paper); max-width: 470px; margin: 7vh auto; padding: 36px }
+.pick h1 { font-size: 40px; margin: 12px 0 24px }
+.pick p { margin: 0 0 20px }
+.pick input { width: 100%; margin-bottom: 16px }
+.pick form { margin-top: 20px }
+.person, .identity { display: flex; align-items: center; gap: 12px; padding: 10px 0; color: inherit; text-decoration: none }
+.person:hover, .person:focus { background: var(--canvas) }
+img, .identity b, .person b { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--own) }
+.exit, aside a { display: block; padding: 12px 0; text-decoration: none }
+.exit { margin-top: 20px }
+.phone { display: grid; grid-template-columns: 310px minmax(0, 1fr); height: 100dvh }
+aside, header, footer { background: var(--paper); padding: 20px 28px }
+aside { padding-top: 32px; overflow-y: auto }
+nav { margin-top: 36px }
+nav .person { color: var(--muted) }
+nav img, nav .person b { width: 36px; height: 36px }
+.identity { margin-top: 24px }
+section { display: flex; flex-direction: column; min-height: 0 }
+header, footer form { display: flex; justify-content: space-between; align-items: center; gap: 12px }
+header button { background: var(--canvas); color: var(--ink); font-size: 14px }
+#history { display: flex; flex-direction: column-reverse; flex: 1; overflow-y: auto }
+#messages { display: flex; flex-direction: column; gap: 10px; flex: none; padding: 20px 5% }
+#messages small, #messages p, footer p { text-align: center; color: var(--muted); margin: 6px auto }
+article { max-width: min(80%, 64ch); padding: 12px 16px 8px; border-radius: 16px; background: var(--paper) }
+article div, pre { white-space: pre-wrap }
+article time { text-align: right; margin: 3px 0 0 20px; font-size: 12px }
+.mine { align-self: flex-end; background: var(--own); border-bottom-right-radius: 2px }
+.received { align-self: flex-start; border-bottom-left-radius: 2px }
+.spoiler:not(:hover,:focus) { color: transparent; background: var(--muted) }
+textarea { min-width: 0; flex: 1; resize: vertical; max-height: 25dvh; background: var(--canvas); field-sizing: content }
+footer button:only-child { flex: 1 }
+@media (min-width: 1800px) {
+  .phone { grid-template-columns: 380px minmax(0,1fr) }
+  #messages { font-size: 20px }
+  section { width: min(100%, 1240px); margin-inline: auto }
+  .phone { max-width: 1620px; margin-inline: auto }
+}
+@media (max-width: 740px) {
+  .pick { margin: 0; min-height: 100dvh; padding: 28px 20px }
+  .phone { display: flex; flex-direction: column }
+  aside { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 12px; font-size: 14px }
+  aside small, nav { display: none }
+  .identity { margin: 0; gap: 6px }
+  .identity b, img { width: 36px; height: 36px; flex: none }
+  header, footer { padding: 12px 14px }
+  header h1 { font-size: 20px }
+  section { flex: 1 }
+  #messages { padding: 12px }
+  article { max-width: 88% }
+}
