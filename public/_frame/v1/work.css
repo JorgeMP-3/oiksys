@@ -909,7 +909,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   position: fixed; grid-template-columns: minmax(0, 1fr); gap: var(--ask-gap); width: calc(100% - 2rem); max-width: 45rem;
   max-height: calc(100dvh - 2rem); margin: auto; padding: var(--ask-top) var(--ask-side) var(--ask-end);
   overflow: auto; border: 0; border-radius: 0; background: var(--ok-raised); color: var(--ok-fg);
-  font: 400 var(--ok-t-body) / 1.4 var(--ok-font); overflow-wrap: anywhere; box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 0.4);
+  font: 400 var(--ok-t-body) / 1.42 var(--ok-font); word-spacing: normal; overflow-wrap: anywhere; box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 0.4);
 }
 .ok-ask[open] { display: grid; }
 .ok-ask, .ok-ask .ok-fill { align-content: start; }
@@ -917,8 +917,8 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 :root:has(.ok-ask[open]) { overflow: hidden; }
 .ok-ask-heading { display: flex; align-items: center; gap: 1.375rem; padding-right: 2.75rem; margin-bottom: 0.25rem; }
 .ok-ask-heading > div { min-width: 0; }
-.ok-work .ok-ask-heading > .ok-face { --s: var(--ask-face); }
-.ok-ask-title { font: var(--ok-head-weight) var(--ok-t-title) / 1.02 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
+.ok-work .ok-ask .ok-ask-heading > .ok-face { --s: var(--ask-face); }
+.ok-ask-title { font: 860 var(--ok-t-title) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; text-wrap: balance; }
 .ok-ask-text { margin-top: 0.5rem; color: var(--ok-fg-2); }
 .ok-ask > dl { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: 0.375rem 1rem; }
 .ok-ask > dl dt { color: var(--ok-fg-3); }
@@ -940,7 +940,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-ask:has(.ok-ask-report) .ok-ask-close { display: none; }
 .ok-ask:has(.ok-ask-report) .ok-ask-heading { padding-right: 0; }
 .ok-ask-report { justify-content: start; }
-.ok-work .ok-ask-report .ok-picture-add { color: var(--ok-link); border-color: currentColor; background: transparent; gap: 0.625rem; }
+.ok-work .ok-ask-report .ok-picture-add { color: var(--ok-action); border-color: var(--ok-action); background: transparent; gap: 0.625rem; }
+[data-ok-mode="dark"] .ok-work .ok-ask-report .ok-picture-add { border-color: var(--ok-line-strong); }
+.ok-ask-report kbd { display: inline-grid; place-items: center; height: 1.375rem; padding: 0 0.375rem; border: 1px solid currentColor; border-radius: var(--ok-r-ctl); font: 600 0.78125rem / 1 var(--ok-font-num); opacity: 0.85; }
 .ok-work .ok-ask-report > button[type="button"] { background: transparent; border-color: transparent; padding-inline: 0.75rem; }
 .ok-ask-report > p { flex: 1 0 100%; color: var(--ok-fg-2); font-size: 1rem; }
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
@@ -960,6 +962,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
     width: 100%; max-width: none; inset: auto 0 0; margin: 0; padding-bottom: calc(var(--ask-end) + env(safe-area-inset-bottom));
   }
   .ok-ask-heading { gap: 1rem; }
+  .ok-ask-report kbd { display: none; }
   .ok-ask-close { right: 0; }
   .ok-ask-end > *, .ok-ask:not(.ok-writes) .ok-fill-end > * { flex: 1; }
   .ok-choices-list :is(a, button) { width: calc(100% + 2rem); margin: 0 -1rem; padding: 0 1rem; }
