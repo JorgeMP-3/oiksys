@@ -154,6 +154,13 @@ test("what became of what it prepared: it waits, it was refused or it was done, 
   assert.deepEqual([refused.waits.some(({ by_agent }) => by_agent), refused.prepared.map(({ waiting, about }) => [waiting, about])], [false, [[undefined, undefined]]]);
   assert.match(refused.prepared[0].answer, /no/i);
   await prepare("13:00");
+  // Without the permission to move it, it is not in Inicio: it waits for nobody's yes, and that is said. It comes back with it.
+  await f.give("marta", [], "appointments.editar");
+  const lost = await answer(agent);
+  assert.deepEqual([(await lists()).length, lost.waits.some(({ by_agent }) => by_agent), lost.prepared[0].waiting, lost.not_allowed], [0, false, undefined, []]);
+  assert.match(lost.prepared[0].answer, /^Ahora no puedes contestar\. /);
+  await f.give("marta", "*", "appointments.editar");
+  assert.equal((await answer(agent)).prepared[0].waiting, true);
   const [again] = await lists();
   await decide(again, { decision: "approve", seen: again.seen });
   for (const end = Date.now() + 15_000; (await lists()).some(({ state }) => state !== "ended");) { assert.ok(Date.now() < end); await new Promise(done => setTimeout(done, 100)); }
@@ -166,6 +173,11 @@ test("what became of what it prepared: it waits, it was refused or it was done, 
   await f.consent(agent, LINES.next, "DELETE");
   const shut = await answer(agent);
   assert.deepEqual([shut.prepared, shut.not_allowed], [[], ["Citas"]]);
+  // When it is Marta who has nothing there, there is nothing for her to allow.
+  await f.give("marta", [], "appointments.leer");
+  const none = await answer(agent);
+  await f.give("marta", "*", "appointments.leer");
+  assert.deepEqual([none.prepared, none.not_allowed], [[], []]);
 });
 
 test("a new appointment that it prepared is told with its own words, and that it coincides with one of somebody else's client is only for its person", async () => {
@@ -256,6 +268,27 @@ test("what changes while it is read stops it: a permission, a line withdrawn or 
   assert.deepEqual(await once(() => f.consent(agent, LINES.home, "DELETE")), HIDDEN);
   await f.consent(agent, LINES.home);
   assert.deepEqual(await once(() => { Object.assign(agent, { ended_at: 1_800_000_400, ended_by: "person" }); }), HIDDEN);
+});
+
+test("a client given and taken away while a source is read is in nothing of the answer, and the source is read again", async () => {
+  const all = ["clientes.leer", "context.leer"], theirs = f.clients["Autoescuela Timón"], bakery = f.clients[BAKERY], path = "/api/bff/v1/requests", asked = "¿A qué hora se enciende el horno?";
+  const [{ id: area }] = f.ok(await f.api.marta(`/api/bff/v1/clients/${bakery}/request-areas`)).areas;
+  await f.api.marta("/api/bff/v1/requests/" + randomUUID(), "PUT", { client_id: bakery, area, question: asked, about: null });
+  await f.give("luis", "*", "mcp.leer", "mcp.editar");
+  await f.give("luis", [theirs], ...all);
+  const agent = await f.connect("luis", [LINES.home]), before = await answer(agent), { portal } = f.limits({}), own = portal[path], seen = [];
+  portal[path] = async (...given) => {
+    if (seen.length) return own(...given);
+    await f.give("luis", [theirs, bakery], ...all);
+    const body = await own(...given);
+    seen.push(JSON.stringify(body).includes(asked));
+    await f.give("luis", [theirs], ...all);
+    return body;
+  };
+  try {
+    const body = await answer(agent);
+    assert.deepEqual([seen, JSON.stringify([before, body]).includes(asked), JSON.stringify(body).includes(BAKERY), body.failed], [[true], false, false, before.failed]);
+  } finally { portal[path] = own; }
 });
 
 test("it is kept as any other reading: of which clients something came out, and never what", async () => {

@@ -352,6 +352,47 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.equal(company.plane.asked.filter(({ method }) => method === "PATCH").length, 2, "the people of one step of each go afterwards");
     });
 
+    open("whoever loses their connection half way has the way to it beside the words, and what was written stays", async ({ page, company, api, owner, grant, name, connect, go }) => {
+      const { version } = (await api("/api/admin/permisos")).body, field = (name) => page.locator(`form.tar-piece [name="${name}"]`), end = async () => assert.equal((await api(`/api${KEY}me`, "DELETE")).status, 200);
+      const gone = (place) => place.locator(".ok-alert", { hasText: "tu cuenta de Plane ya no está conectada." }).or(place.locator(".ok-alert", { hasText: "Tu cuenta de Plane ya no está conectada." }));
+      /** It opens apart: what is half written here is not left. */
+      const way = async (place) => { const link = gone(place).getByRole("link", { name: "Conectar", exact: true }); await link.waitFor(); assert.deepEqual([await link.count(), await link.getAttribute("href"), await link.getAttribute("target")], [1, KEY, "_blank"]); return link; };
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: ["crear", "pasar"].map((action) => ({ ...grant(owner, "*"), action })) })).status, 200);
+      await name(owner, "lucia@example.test");
+      await connect("plane_api_owner");
+      await go("/tareas/");
+      await press(page, "Crear");
+      await field("client").selectOption({ label: "Librería Papel de Río" });
+      await field("kind").selectOption({ label: "Vídeo" });
+      await field("title").fill("Paseo por la librería");
+      await field("due").fill("2027-01-15");
+      for (const step of ["step-0", "step-1"]) await field(step).selectOption({ label: "Lucía" });
+      await end();
+      await press(page, "Crear");
+      const link = await way(page.locator(".tar-piece").first());
+      assert.equal(await wide(page), 0);
+      if (process.env.AGENTS_SCREENSHOTS) await page.screenshot({ path: `${process.env.AGENTS_SCREENSHOTS}/lost-${computer ? "computer" : "phone"}-form.png` });
+      // As they would: connects in the other tab, comes back and goes on with what was written.
+      const [other] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+      await other.getByLabel("Pega aquí la clave").fill("plane_api_owner");
+      await other.getByRole("button", { name: "Conectar", exact: true }).click();
+      await other.getByRole("button", { name: "Desconectar", exact: true }).waitFor();
+      await other.close();
+      await press(page, "Reintentar");
+      assert.deepEqual([await field("title").inputValue(), await field("due").inputValue()], ["Paseo por la librería", "2027-01-15"]);
+      await press(page, "Crear");
+      await page.getByText("«Paseo por la librería» ya está en Plane, en Librería Papel de Río, con sus 2 pasos.").waitFor();
+
+      // The same when it is lost before asking who can take a task.
+      await go(`/tareas/?item=${bookshop}.${company.plane.projects[bookshop].tasks[0].id}`);
+      await page.getByRole("button", { name: "Pasar a otra persona", exact: true }).waitFor();
+      await end();
+      await press(page, "Pasar a otra persona");
+      await way(page.getByRole("dialog"));
+      assert.equal(await wide(page), 0);
+      if (process.env.AGENTS_SCREENSHOTS) await page.screenshot({ path: `${process.env.AGENTS_SCREENSHOTS}/lost-${computer ? "computer" : "phone"}-hand.png` });
+    });
+
     open("a piece is copied to several clients at once, each with its own result", async ({ page, company, api, owner, name, connect, go, first }) => {
       const florist = uuid(3, 3), { version } = (await api("/api/admin/permisos")).body, field = (name) => page.locator(`form.tar-piece [name="${name}"]`), named = (project) => company.plane.projects[project].tasks.filter(({ created_by }) => created_by === ownerThere).map((one) => [one.name, one.assignees, one.labels]);
       // Mateo is not in the third project, and it has no label for the web.
