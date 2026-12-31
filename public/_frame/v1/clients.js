@@ -53,7 +53,7 @@ const work = homeReads({ data, read, pages: PAGES, unsent });
 delete work.sources.agents;
 delete work.sources.problems;
 const reads = clientReads({ read, blocks, work, manages, session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
-const clients = createClients({ reads, blocks, send, drafts, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
+const clients = createClients({ reads, blocks: has("context") ? [...blocks, { id: "colleagues" }] : blocks, send, drafts, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
 // The same six seconds to take a press back as in Inicio. A later form is never submitted by an earlier press.
 const pending = createDecisions({ ready: session, run: async ({ key, form, one, body, version }) => {
   if (key === "request") {

@@ -96,6 +96,10 @@ only what was done to them: the entries that have that person as `target`. Anyth
 From the newest to the oldest, with `at` in milliseconds. `next` is opaque, and `null` on the last page. `actor` and
 `target` may be `null`; their name is the last one known, or empty.
 
+In Administración, `?ver=registro` groups these entries by day on the company clock. The latest stays above the list.
+Filters and word search apply to the pages loaded so far, including the actor's name even for one's own changes.
+«Ver más antiguas» continues with `next` and keeps the filters. [What agents did](oiksys-agent-reads-v1.md) opens separately.
+
 | `kind` | `action` | Fields of its own |
 |---|---|---|
 | `rol` | `role_confirmed` | `before`, `after` |

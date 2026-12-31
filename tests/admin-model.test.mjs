@@ -330,8 +330,8 @@ test("a list that is too long says how long it may be", () => {
 
 test("the record says what the update wrote and what was done with the agents", () => {
   const read = { permits: listed(), who: (one, nobody) => one?.display_name || nobody, roleName: (role) => role, scope: (thing, value) => (value.length ? "de Norte" : ""), verb: (thing, action) => action };
-  assert.equal(sentenceOf({ kind: "permiso", action: "permission_changed", actor: { id: "bff:clients-list", display_name: null }, target: null, scope: "rol", role: "studio", app: "clientes", operation: "leer", before: null, after: [NORTH] }, read), "La actualización del portal cambió Clientes (leer) del puesto studio: antes, nada; ahora, Norte");
-  assert.equal(sentenceOf({ kind: "agente", action: "agent_ended", program: "Codex", actor: { id: ME, display_name: "Olga" }, target: { id: ANA, display_name: "Ana" } }, read), "Olga desconectó «Codex», el agente de Ana");
+  assert.deepEqual(sentenceOf({ kind: "permiso", action: "permission_changed", actor: { id: "bff:clients-list", display_name: null }, target: null, scope: "rol", role: "studio", app: "clientes", operation: "leer", before: null, after: [NORTH] }, read), { text: "La actualización del portal cambió lo que el puesto studio puede leer en Clientes", detail: "Antes, nada. Ahora, de Norte" });
+  assert.equal(sentenceOf({ kind: "agente", action: "agent_ended", program: "Codex", actor: { id: ME, display_name: "Olga" }, target: { id: ANA, display_name: "Ana" } }, read).text, "Olga desconectó «Codex», el agente de Ana");
 });
 
 test("the program and agent tabs have their own addresses and keep old settings links", () => {

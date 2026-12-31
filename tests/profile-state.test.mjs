@@ -5,26 +5,22 @@ import { createProfile } from "../public/_frame/v1/profile-state.js";
 import { placesOf } from "../public/_frame/v1/profile-rows.js";
 
 const refusal = (status) => Object.assign(new Error("http_" + status), { status });
-const VIEW = { id: null, name: "", description: "", shared: false, menu: ["home", "clients", "tool:a"], inicio: [], revision: 0 };
-const ENTRIES = ["home", "clients", "tool:a", "studio"].map((id) => ({ id, title: id }));
-
 /** `answers`: what each address says, a body or a status. Every write is kept in `sent`. */
 function page({ search = "", about = {}, capabilities = { personal_tokens: true }, answers = {}, write = () => ({ status: 200, body: {} }) } = {}) {
-  const sent = [], reads = [], place = { search }, all = { "/api/profile": { profile: null }, "/api/bff/v1/my-clients": { clients: [] }, "/api/views/v1/active": { source: "builtin", view: VIEW }, "/api/views/v1/catalogue": { entries: ENTRIES, blocks: [] }, "/api/views/v1": { own: [], shared: [] },
+  const sent = [], reads = [], place = { search }, all = { "/api/profile": { profile: null }, "/api/bff/v1/my-clients": { clients: [] },
     "/api/bff/v1/personal-tokens": { tokens: [], tokens_next: null, audit: [], audit_next: null }, ...answers };
-  let menus = 0;
-  const profile = createProfile({ about: { local: false, guides: [], ...about }, session: async () => ({ user: { role: "paid" }, capabilities }), menuChanged: () => { menus++; },
+  const profile = createProfile({ about: { local: false, guides: [], ...about }, session: async () => ({ user: { role: "paid" }, capabilities }),
     read: async (url) => { reads.push(url); const said = all[url]; if (said === undefined || typeof said === "number") throw refusal(said ?? 404); return typeof said === "function" ? said() : said; },
     send: async (url, body, method = "POST") => { sent.push([method, url, body]); return write(method, url, body); },
     address: { search: () => place.search, push: (query) => { place.search = query; }, replace: (query) => { place.search = query; } } });
-  return { profile, sent, reads, place, all, menus: () => menus };
+  return { profile, sent, reads, place, all };
 }
 
 test("each part opens in the address, and one that does not exist is the list", () => {
-  const { profile, place } = page({ search: "?ver=menu&x=1" });
-  assert.equal(profile.state().open, "menu");
+  const { profile, place } = page({ search: "?ver=puesto&x=1" });
+  assert.equal(profile.state().open, "puesto");
   profile.go(null);
-  assert.deepEqual([place.search, profile.state().open, profile.state().focus.key], ["?x=1", null, "menu"]);
+  assert.deepEqual([place.search, profile.state().open, profile.state().focus.key], ["?x=1", null, "puesto"]);
   assert.equal(page({ search: "?ver=otra" }).profile.state().open, null);
 });
 
@@ -41,10 +37,33 @@ test("the access tokens are asked for only where the installation has them", asy
 });
 
 test("what cannot be read is never a no", async () => {
-  const { profile } = page({ answers: { "/api/profile": 503, "/api/bff/v1/my-permissions": 503, "/api/bff/v1/my-clients": 503, "/api/bff/v1/personal-tokens": 503, "/api/views/v1": 503 } });
+  const { profile } = page({ answers: { "/api/profile": 503, "/api/bff/v1/profile-permissions": 503, "/api/bff/v1/my-clients": 503, "/api/bff/v1/personal-tokens": 503 } });
   await profile.start();
-  const { profile: own, can, clients, keys, menu } = profile.state();
-  assert.deepEqual([own.kind, can.kind, clients.kind, keys.kind, menu.kind], ["down", "down", "down", "down", "down"]);
+  const { profile: own, can, clients, keys } = profile.state();
+  assert.deepEqual([own.kind, can.kind, clients.kind, keys.kind], ["down", "down", "down", "down"]);
+});
+
+test("only an older portal without profile permissions falls back to the scopes alone", async () => {
+  const overview = "/api/bff/v1/profile-permissions", scopes = "/api/bff/v1/my-permissions";
+  for (const status of [404, 403, 503]) {
+    const { profile, reads } = page({ answers: { [overview]: status, [scopes]: { schema_version: "oiksys.bff-my-permissions.v1", apps: [] } } });
+    await profile.start();
+    assert.equal(reads.includes(scopes), status === 404);
+    assert.equal(profile.state().can.kind, status === 404 ? "ready" : status === 403 ? "hidden" : "down");
+  }
+});
+
+test("one stopped proposal can be discarded once, never approved, and the decision is read back", async () => {
+  let complete;
+  const { profile, sent } = page({ write: () => new Promise(resolve => { complete = resolve; }) });
+  const row = { id: "p1", title: "Preparar la visita", list: { disabled: true } };
+  const action = profile.discard(row);
+  assert.equal(await profile.discard(row), false);
+  assert.deepEqual(sent, [["POST", "/api/bff/v1/proposals", { id: "p1", decision: "discard" }]]);
+  complete({ status: 409 });
+  assert.equal(await action, false);
+  assert.equal(profile.state().problem.action, "discard");
+  assert.equal(profile.state().done, null);
 });
 
 test("asking for a role writes the two keys and nothing else", async () => {
@@ -91,29 +110,6 @@ test("a key is shown once: it goes when the part is closed", async () => {
   }
 });
 
-test("the menu of the role is not changed: the person gets one of their own", async () => {
-  const { profile, sent, menus } = page({ write: (method, url, body) => ({ status: 200, body: { view: { id: "v1", ...body } } }) });
-  await profile.start();
-  profile.step("tool:a", -1);
-  profile.put("studio", true);
-  assert.equal(await profile.saveMenu(), true);
-  assert.deepEqual([sent[0][0], sent[0][1], sent[0][2].menu, sent[0][2].shared], ["POST", "/api/views/v1", ["home", "tool:a", "clients", "studio"], false]);
-  assert.deepEqual(sent[1], ["PUT", "/api/views/v1/active", { view_id: "v1" }]);
-  assert.equal(menus(), 1);
-});
-
-test("a menu changed in another tab is not written over without saying it", async () => {
-  const own = { ...VIEW, id: "v1", name: "Mi menú", revision: 3 };
-  const { profile, sent } = page({ answers: { "/api/views/v1/active": { source: "chosen", view: own }, "/api/views/v1": { own: [own], shared: [] } },
-    write: (method, url, body) => (body.revision === 3 ? { status: 409, body: { error: { code: "revision_conflict" }, view: { ...own, revision: 4 } } } : { status: 200, body: { view: own } }) });
-  await profile.start();
-  profile.put("studio", true);
-  assert.equal(await profile.saveMenu(), false);
-  assert.deepEqual([profile.state().problem.kind, profile.state().menu.now, profile.state().menu.order.includes("studio")], ["conflict", 4, true]);
-  assert.equal(await profile.saveMenu({ over: 4 }), true);
-  assert.deepEqual(sent.map(([method, url, body]) => [method, url, body.revision]), [["PUT", "/api/views/v1/v1", 3], ["PUT", "/api/views/v1/v1", 4]]);
-});
-
 test("a refusal that is not a missing PATCH writes nothing else, and what was chosen is not taken for saved", async () => {
   const { profile, sent } = page({ write: () => ({ status: 503, body: null }) });
   await profile.start();
@@ -136,32 +132,18 @@ test("the permission of WhatsApp: one write with its link and its version, then 
   for (const answer of [{ state: "none" }, 503]) { const other = page({ answers: { "/api/whatsapp-binding": answer } }).profile; await other.start(); assert.equal(other.state().whatsapp, null); }
 });
 
-test("the saved menus: use one, go back to the one of the role, copy and delete, each with one write; a refusal says which", async () => {
-  const { profile, sent, menus } = page(), one = { ...VIEW, id: "v2", name: "La de Ana", revision: 5 };
-  await profile.start();
-  for (const work of [() => profile.useMenu("v2", one.name), () => profile.useMenu(null), () => profile.copyMenu(one), () => profile.removeMenu(one)]) assert.equal(await work(), true);
-  assert.deepEqual(sent, [["PUT", "/api/views/v1/active", { view_id: "v2" }], ["PUT", "/api/views/v1/active", { view_id: null }], ["POST", "/api/views/v1/v2/copy", {}], ["DELETE", "/api/views/v1/v2", undefined]]);
-  assert.equal(menus(), 4);
-  for (const [status, code, kind] of [[409, "name_exists", "name"], [409, "view_limit", "limit"], [409, "view_is_default", "default"], [400, "", "invalid"], [403, "", "forbidden"], [404, "", "gone"], [503, "", "down"]]) {
-    const other = page({ write: () => ({ status, body: { error: { code } } }) });
-    await other.profile.start();
-    assert.equal(await other.profile.changeMenu("rename", one, { name: "Otra" }), false);
-    assert.deepEqual([other.profile.state().problem.kind, other.menus()], [kind, 0]);
-  }
-});
-
 const grant = (all) => ({ all, clients: [] }), APPS = (...apps) => ({ schema_version: "oiksys.bff-my-permissions.v1", apps });
 test("in a company without Plane the person sees what they can do in its applications, and nothing about those it does not have", async () => {
   const crm = { id: "crm", per_client: true, actions: { leer: grant(false), editar: grant(false), borrar: grant(false) } };
   const visits = { id: "visits", label: "Citas", per_client: true, action_labels: { leer: "Ver citas", notes: "Ver notas" }, actions: { leer: grant(true), notes: grant(false) } };
-  const { profile } = page({ about: { local: true, guides: null }, answers: { "/api/bff/v1/my-permissions": APPS(crm, visits) } });
+  const { profile } = page({ about: { local: true, guides: null }, answers: { "/api/bff/v1/profile-permissions": APPS(crm, visits) } });
   await profile.start();
   const { can } = profile.state();
   assert.deepEqual([can.kind, can.rows.map((row) => [row.id, row.cells.map((cell) => cell.scope)])], ["ready", [["visits", ["all", "none"]]]]);
 });
 
 test("tools that could not be read are said, and are there once they are read", async () => {
-  const { profile, all } = page({ answers: { "/api/bff/v1/my-permissions": APPS(), "/api/bff/v1/my-tools": 503 } });
+  const { profile, all } = page({ answers: { "/api/bff/v1/profile-permissions": APPS(), "/api/bff/v1/my-tools": 503 } });
   await profile.start();
   assert.equal(profile.state().can.tools.kind, "down");
   all["/api/bff/v1/my-tools"] = { schema_version: "oiksys.bff-my-tools.v1", tools: [{ name: "cuts", title: "Cortes", path: "/m/cuts/" }] };
@@ -185,7 +167,7 @@ test("the agents are asked for only where the session says that their door is op
   assert.deepEqual([await kinds({}), await kinds({ agents: true }, { [DOOR]: door([]) }), await kinds({ agents: true }, { [DOOR]: 503 }), await kinds({ agents: true })], [["off", false], ["ready", true], ["down", true], ["off", true]]);
   // The permission of the agents is not named either in a company where nobody can connect one.
   const permissions = { schema_version: "oiksys.bff-my-permissions.v1", apps: [{ id: "mcp", per_client: false, actions: { leer: { all: true, clients: [] }, editar: { all: false, clients: [] }, borrar: { all: false, clients: [] } } }] };
-  const rows = async (capabilities) => { const { profile } = page({ capabilities, about: { local: true, guides: null }, answers: { "/api/bff/v1/my-permissions": permissions, [DOOR]: door([]) } }); await profile.start(); return profile.state().can.rows.map((row) => row.id); };
+  const rows = async (capabilities) => { const { profile } = page({ capabilities, about: { local: true, guides: null }, answers: { "/api/bff/v1/profile-permissions": permissions, [DOOR]: door([]) } }); await profile.start(); return profile.state().can.rows.map((row) => row.id); };
   assert.deepEqual([await rows({}), await rows({ agents: true })], [[], ["mcp"]]);
 });
 
@@ -196,7 +178,7 @@ test("the agent that somebody has just connected is said when they come back, an
   assert.deepEqual(profile.state().problem, { action: "look", kind: "notYet" });
   all[DOOR] = door([AGENT]);
   await profile.readAgents();
-  assert.deepEqual([profile.state().problem, profile.state().done], [null, { action: "arrived", title: "Codex" }]);
+  assert.deepEqual([profile.state().problem, profile.state().done], [null, { action: "arrived", agent: AGENT.id, title: "Codex" }]);
 });
 
 test("an agent has ended when the server says so, and when nobody knows only the list says it", async () => {
@@ -275,16 +257,9 @@ test("when nobody answers the rest is not asked for, and the list says what had 
   assert.deepEqual([blind.profile.state().problem.kind, blind.profile.state().agents.kind], ["unknown", "down"]);
 });
 
-test("an answer that never comes is not said to have failed: what there is now is read, and what was being ordered stays", async () => {
+test("an answer that never comes is not said to have failed: what there is now is read", async () => {
   const lost = () => { throw new Error("no answer"); }, { profile, all } = page({ write: lost });
   await profile.start();
-  profile.put("studio", true);
-  await profile.saveMenu();
-  assert.deepEqual([profile.state().problem.kind, profile.state().menu.order, profile.state().menu.saved], ["unknown", ["home", "clients", "tool:a", "studio"], VIEW.menu]);
-  // It had been saved: then it is saved.
-  const saved = page({ write: () => { saved.all["/api/views/v1/active"] = { source: "chosen", view: { ...VIEW, id: "v1", menu: ["home", "clients", "tool:a", "studio"] } }; throw new Error("no answer"); } });
-  await saved.profile.start(); saved.profile.put("studio", true); await saved.profile.saveMenu();
-  assert.deepEqual([saved.profile.state().problem, saved.profile.state().done.action, saved.menus()], [null, "menu", 1]);
   await profile.askPost({ role: "studio", department: "" }, "Estudio");
   assert.deepEqual([profile.state().problem.kind, all["/api/profile"].profile], ["unknown", null]);
 });

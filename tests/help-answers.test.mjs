@@ -127,15 +127,16 @@ const FOLLOW = {
     await who.click();
     for (const name of ["Claro", "Oscuro"]) await s.see(name, s.page.locator(".ok-who-menu:visible").getByRole("button", { name }));
   },
-  menu: async (s) => { await s.own(); await s.also("falta"); await s.go(PROFILE); await s.see("Tu menú", s.page.locator(".ok-row-main", { hasText: "Tu menú" }), true); await s.page.getByRole("button", { name: /^Bajar / }).first().waitFor(); await s.see("Guardar", s.page.locator(".ok-panel").getByRole("button", { name: "Guardar", exact: true })); },
+  menu: async (s) => { await s.own(); await s.go(PROFILE); await s.see("Qué puedes ver y por qué", s.page.locator("[data-part=permisos]"), true); },
   "cuenta-plane": async (s) => { await s.go(HOME); await s.see("Conectar", s.page.getByRole("link", { name: "Conectar" })); },
   agente: async (s) => {
     const lead = (await s.own()).getByRole("link", { name: "Abrir Tu agente" });
     await lead.click();
     await s.page.waitForURL((url) => url.pathname === PROFILE);
     // Its part of Mi perfil is open, with the programs to choose from and the line to copy.
-    const part = s.page.locator(".ok-panel");
-    await s.see("Tu agente", part.locator(".ok-panel-title", { hasText: "Tu agente" }));
+    const part = s.page.locator(".ok-profile-agent");
+    if (await part.locator(".ok-connect-there").isVisible()) return;
+    if (await part.getByRole("button", { name: "Ver la línea" }).isVisible()) await part.getByRole("button", { name: "Ver la línea" }).click();
     await s.see("Copiar", part.getByRole("button", { name: "Copiar" }));
     await s.see("Ver si ya está conectado", part.getByRole("button", { name: "Ver si ya está conectado" }));
     if (/«Conectarlo»/.test(s.said)) await s.see("Conectarlo", part.getByText("Conectarlo", { exact: true }));
@@ -143,7 +144,7 @@ const FOLLOW = {
   clave: async (s) => {
     await s.own();
     await s.go(PROFILE);
-    await s.see("Claves de acceso", s.page.locator(".ok-row-main", { hasText: "Claves de acceso" }), true);
+    await s.see("Claves de acceso", s.page.locator("[data-part=claves]"), true);
     // To enter again is asked only when it is needed.
     await s.page.route("**/api/bff/v1/personal-tokens", (route) => route.request().method() === "POST" ? route.fulfill({ status: 403, json: { error: { code: "reauth_required" } } }) : route.fallback());
     await s.see("Crear clave", s.page.locator(".ok-panel").getByRole("button", { name: "Crear clave" }), true);

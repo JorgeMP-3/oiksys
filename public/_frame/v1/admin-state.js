@@ -1,7 +1,7 @@
 // OikSys frame v1 · what Administración remembers: what each source answered, what is open, the form being filled in and
 // what went wrong. No DOM: whoever draws it subscribes (tests/admin-state.test.mjs). What is open lives in the address,
 // so Back, a refresh and a copied link lead to the same place.
-import { LIST, homeOf, addressOf, agentIn, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
+import { LIST, admits, permissionLines, permitChange, same, homeOf, addressOf, agentIn, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
 import { createGithub, saidIn } from "./admin-github.js";
 import { addressesOf, createPrograms } from "./admin-programs.js";
@@ -14,7 +14,7 @@ import { longMoment } from "./work-dates.js";
 const NEEDED = ["roles", "permits", "matrix"], REST = ["access", "config", "clients", "accounts", "factor", "invites", "membership", "guests"], WITH_PLANE = ["whatsapp", "adopted", "departures", "tokens"];
 
 /** What each view needs of what is read: only what it lacks is said there. */
-const SHOWS = { people: [...REST, ...WITH_PLANE], programs: ["config"], agents: ["config"], roles: ["access", "config"], settings: ["config", "guests"], record: ["access", "config", "clients"], company: [] };
+const SHOWS = { people: [...REST, ...WITH_PLANE], programs: ["config"], agents: ["config"], roles: ["access", "config", "clients"], settings: ["config", "guests"], record: ["access", "config", "clients"], company: [] };
 
 /**
  * @param {object} o
@@ -153,6 +153,33 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     } finally { changing = false; }
   }
 
+  /** The version and role are those that the administrator saw. Personal exceptions are never written here. */
+  async function switchRole(role, version, id, action) {
+    const { permits, stale, view, open, form } = state;
+    if (changing || stale || view !== "roles" || open !== role || permits?.version !== version || form?.saving || form?.problem?.kind === "unknown") return;
+    const target = one(), thing = thingOf(permits, id);
+    if (!target || locked(me, target, state.admins) || !thing || !admits(thing, target) || (thing.tool && thing.state !== "published")) return;
+    const lines = permissionLines(permits, target, thing), line = lines.find(each => each.action === action);
+    if (!line || line.invalid) return;
+    // Turning off the first action removes all the active ones in one write. Turning it on gives only itself.
+    const active = lines.filter(each => each.on), affected = line === lines[0] && line.on ? active : [line];
+    let value = line.on ? null : "*";
+    if (!line.on && thing.byClient) {
+      // Only inherit a scope that is unambiguous and already shown. Never widen a named list to every client.
+      if (!active.length || active.some(each => !same(each.value, active[0].value)) || state.has.clients !== "ready") {
+        pick(id, { target, give: false, actions: [action] });
+        return change({ scope: "some" });
+      }
+      value = active[0].value;
+    }
+    changing = true;
+    try {
+      ask("permit", { target, thing: id, actions: affected.map(each => each.action), changes: affected.map(each => permitChange(permits, target, thing, each.action, value)),
+        taking: line.on, give: !line.on, title: `${thing.label}, ${target.label}`, quiet: true });
+      await save();
+    } finally { changing = false; }
+  }
+
   function go(place) {
     const before = state.open;
     if (place.view === "settings" && !place.open) place = { view: homeOf(state.view === "settings" ? before : null), open: null };
@@ -186,7 +213,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const own = thingOf(state.permits, thing), actions = own ? fixed ?? [own.actions[0]] : [], value = own ? valueOf(state.permits, target, own, actions[0]).value : [];
     const scope = value === "*" ? "all" : value.length || give ? (own?.byClient ? "some" : "all") : "none";
     const input = { target, give, thing, actions, scope, clients: give || value === "*" ? [] : value, starts: !give && thing === LIST && value === "*" };
-    state.form?.action === "permit" ? change(input) : ask("permit", input);
+    state.form?.action === "permit" && !state.form.quiet ? change(input) : ask("permit", input);
   }
   async function save() {
     const form = state.form;
@@ -267,7 +294,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     readHere();
   }
   return {
-    start, go, topics, switchSetting, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, programs, me, local, agentsDoor: where.agents === true, agentSince,
+    start, go, topics, switchSetting, switchRole, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, programs, me, local, agentsDoor: where.agents === true, agentSince,
     readConnected, state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
     /** The list of this view, by groups, with what was written in the filter. */
     groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits, !locked(me, row, state.admins)); of.set(id, [...(of.get(id) ?? []), row]); } return of; },

@@ -122,7 +122,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
     await openOn(t, { browser, context, origin: f.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async ({ page, origin }) => {
       await page.goto(origin + "/equipo/?ver=registro");
       const list = page.locator(".ok-list-area");
-      await list.getByRole("button", { name: "Lo que hacen los agentes" }).click();
+      await list.getByRole("button", { name: "Qué ha hecho cada agente" }).click();
       await list.getByRole("button", { name: /^Panadería Sol, / }).waitFor();
       assert.equal(await list.locator(".ok-rec td button").count(), 1);
       assert.doesNotMatch(await list.innerText(), /Canales|mensaje|Solo lo ves tú/);

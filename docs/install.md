@@ -69,6 +69,11 @@ From an allowed device check `https://school.music.ts.net:8471/auth/metodos` and
 
 Keep [agents](#the-door-for-agents) closed at first. To open them later, use `sudo deploy/server/oiksys open-agents school.music.ts.net:8473` (or `--agents school.music.ts.net:8473` at install). Check for the extra `8085/tcp -> 127.0.0.1:8473`, restrict access and run `sudo tailscale serve --bg --https=8473 http://127.0.0.1:8473`. Remove that route with `sudo tailscale serve --https=8473 off` before `close-agents`. If Serve runs outside the container, [take the port away](#when-serve-runs-outside-the-container) after it.
 
+The [recovery of a lost agent renewal](contracts/oiksys-mcp-connect-v1.md#a-renewal-whose-answer-was-lost)
+uses the same device address check as sign-in. Keep the third port limited to the host and use Serve directly.
+With a missing or invalid address, or a proxy from an earlier release, a repeated renewal ends the connection.
+Programs running on the server itself are inside this trust boundary. Do not expose the connector container.
+
 **For every maintenance command** use a checkout containing `deploy/server/tailnet.yaml`. Running `start` from the last checkout before private support removes the private listeners and takes the company offline. To bring it back, run `sudo deploy/server/oiksys start` from the compatible checkout. This took about a minute in testing.
 
 The installer refuses a release without private support before switching or restoring it. Keep the same name and ports when restoring. Serve routes and network permissions live outside the backup. Repeat the binding and HTTPS checks after maintenance.

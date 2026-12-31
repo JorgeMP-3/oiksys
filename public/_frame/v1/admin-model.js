@@ -70,6 +70,17 @@ export function valueOf(permits, target, thing, action) {
   const role = target.kind !== "person" ? [] : target.role ? ownValue(permits, "role", target.role, thing, action) ?? [] : thing.tool ? [] : start();
   return { own, role, value: own ?? role };
 }
+/** One switch per action. An unreadable entry gives nothing, even when the role would. */
+const covers = (a, b) => a === "*" || (b !== "*" && b.every(id => a.includes(id)));
+
+export function permissionLines(permits, one, thing) {
+  return thing.actions.map(action => {
+    const { own, value, role } = valueOf(permits, one, thing, action);
+    const invalid = permits.invalid.has([one.id, thing.id, action].join("|")), now = invalid ? [] : value;
+    return { action, own, value: now, role, invalid, on: Boolean(now.length), same: !invalid && same(now, role), more: covers(now, role), less: covers(role, now) };
+  });
+}
+
 /** The list «Clientes» of a person or a role. An agent of the company has none: what it is given is its own. */
 export function listOf(permits, target) { const thing = target.kind !== "agent" && thingOf(permits, LIST); return thing ? valueOf(permits, target, thing, "leer").value : "*"; }
 /** Whether this person has a list of their own: a change of the one of their role does not reach them. */

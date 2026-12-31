@@ -298,7 +298,7 @@ export function crmCostsOf(body, totals) {
 }
 
 /** Whether a block says something also of a client that this person only has in the list: what is written of it, and the applications. */
-export const ofAnyClient = (id) => ["context", "reads", "card"].includes(id) || id.startsWith("app:");
+export const ofAnyClient = (id) => ["context", "reads", "card", "colleagues"].includes(id) || id.startsWith("app:");
 
 // What looks like a telephone is one number, as in the portal search. Words must match the same contact.
 export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()) {

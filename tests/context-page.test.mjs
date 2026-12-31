@@ -27,8 +27,9 @@ const fresh = (page) => block(page).locator(".ok-known-new"), said = (page) => f
 const button = (at, name, exact = true) => at.getByRole("button", { name, exact });
 /** The page of a client, once its block says something. */
 async function client(page, name) {
-  await page.locator(".ok-client a", { hasText: name }).press("Enter");
-  await block(page).locator(".ok-known, .ok-known-half, .ok-known-first, .ok-problem").first().waitFor();
+  const link = name === "La oficina" ? ".ok-directory-office-title" : ".ok-client a";
+  await page.locator(link, { hasText: name }).press("Enter");
+  await block(page).locator(".ok-known, .ok-known-half, .ok-known-first, .ok-office-empty, .ok-problem").first().waitFor();
 }
 const closed = (page) => form(page).waitFor({ state: "detached" });
 const noted = async (page, text, title) => { await said(page).fill(text); await named(page).fill(title); };
@@ -242,7 +243,8 @@ test("a client that is only a name has it too, and all of it is there after anot
     const proposed = page.waitForResponse((one) => /\/clients\/[^/]+\/proposed-texts$/.test(one.url()));
     await client(page, "La oficina");
     // It is the company itself: nobody approves, pays or is called there.
-    await block(page).getByText("Aún no hay nada escrito").waitFor();
+    await block(page).getByText("Se llena con lo que preguntáis").waitFor();
+    await button(block(page), "Apuntar algo").click();
     assert.deepEqual([(await (await proposed).json()).missing, await page.getByText("Aún no sabemos").count(), await page.getByText("Nadie ha apuntado aún con quién hablar").count()], [[], 0, 0]);
     await noted(page, "A Marta, antes del día 5.", "Quién pide el papel");
     await keep(page, BOTH);
