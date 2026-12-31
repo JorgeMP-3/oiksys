@@ -13,11 +13,11 @@ const BACK = "https://portal.example.test/buzon/_key/return", DAY = 86400_000, T
 const sha = (text) => createHash("sha256").update(text).digest("base64url"), secretOf = () => randomBytes(32).toString("base64url");
 const failsWith = (work, code, more = {}) => assert.rejects(work, (error) => { assert.deepEqual([error.code, ...Object.keys(more).map((name) => error[name] === true)], [code, ...Object.values(more)]); return true; });
 
-async function world(t, { look, sends = true, ...more } = {}) {
+async function world(t, { look, share, sends = true, ...more } = {}) {
   const there = await inventedGoogle(more), one = { there, mail: there.mail, registration: { client: REGISTRATION.client, secret: REGISTRATION.secret }, begun: signIns() };
   t.after(there.stop);
   there.registration.back = BACK;
-  one.gmail = google({ sends, places: there.places, look });
+  one.gmail = google({ sends, places: there.places, look, share });
   /** Leaves for the page and comes back with what came, without looking at it. */
   one.arrive = async (what, account, how) => {
     const secret = secretOf(), left = one.begun.begin("p", sha(secret), { what }), { page } = one.gmail;
@@ -25,7 +25,7 @@ async function world(t, { look, sends = true, ...more } = {}) {
     return page.arrive({ registration: one.registration, back: BACK, code: back.get("code"), verifier: mine.verifier, nonce: mine.nonce, what });
   };
   one.keyOf = async (what, account, how) => { const said = await one.arrive(what, account, how); assert.deepEqual([said.account, said.missing, said.extra], [account, [], false]); return said.key; };
-  one.open = (key, work, more = {}) => one.gmail.open({ key, time: TIME, registration: one.registration, ...more }, work);
+  one.open = (key, work, more = {}) => one.gmail.open({ account: there.mail.marta, key, time: TIME, registration: one.registration, ...more }, work);
   /** What an agent would be given: every letter found, read. */
   one.letters = (key, ask, more) => one.open(key, async ({ search, read }) => { const { refs, complete } = await search({ days: 30, most: 10, ...ask }), all = []; for (const ref of refs) all.push(await read(ref)); return { complete, all }; }, more);
   one.send = (key, message, beforeData = async () => {}) => one.gmail.send({ key, time: TIME, registration: one.registration, message, beforeData });
@@ -89,7 +89,7 @@ test("in a long conversation the new letter is found, and an answer of hers afte
 test("what is not known is said: more letters than were asked for, more pages, some that Google kept, and very long ones", async (t) => {
   const one = await world(t, { look: { page: 1, pages: 1 } }), { there, mail } = one, key = await one.keyOf("read", mail.marta), done = async (ask) => (await one.letters(key, ask)).complete;
   assert.deepEqual([await done({ who: "Luis" }), await done({ who: "Carmen" })], [false, true], "another page was left");
-  const all = google({ sends: false, places: there.places }), find = (ask) => all.open({ key, time: TIME, registration: one.registration }, ({ search }) => search({ days: 30, most: 10, ...ask }));
+  const all = google({ sends: false, places: there.places }), find = (ask) => all.open({ account: mail.marta, key, time: TIME, registration: one.registration }, ({ search }) => search({ days: 30, most: 10, ...ask }));
   assert.equal(all.send, null, "without a way to send there is none");
   assert.deepEqual([(await find({ who: "Luis" })).complete, (await find({ who: "Luis", most: 1 })).complete], [true, false]);
   there.omits = true;
@@ -102,6 +102,26 @@ test("what is not known is said: more letters than were asked for, more pages, s
   const { all: [huge] } = await one.letters(key, { who: "Tomás" });
   assert.match(huge.text.body, /^Principio\. (?:x ?){20}/);
   assert.equal(huge.text.truncated, true);
+});
+
+test("one mailbox does not take the day of the whole company, and a question of Google at the beginning is not a bad key", async (t) => {
+  let clock = Date.now();
+  const one = await world(t, { share: 60 }), { there, mail } = one, key = await one.keyOf("read", mail.marta), other = await one.keyOf("read", mail.luis), gmail = google({ sends: true, places: there.places, share: 60, now: () => clock });
+  const read = (account, one_) => gmail.open({ account, key: one_, time: TIME, registration: one.registration }, async ({ search }) => (await search({ who: "Luis", days: 30, most: 10 })).refs.length);
+  // A search and two letters each time.
+  for (let n = 0; n < 5; n++) assert.equal(await read(mail.marta, key), 2);
+  const { spent } = there;
+  await failsWith(read(mail.marta, key), "try_later");
+  await failsWith(gmail.question({ account: mail.marta, key, time: TIME, days: 30, registration: one.registration }), "try_later");
+  assert.deepEqual([spent, there.spent, await read(mail.luis, other)], [60, 60, 1], "Google hears nothing more of her, and the others go on");
+  await gmail.send({ account: mail.marta, key: await one.keyOf("send", mail.marta), time: TIME, registration: one.registration, message: MESSAGE, beforeData: async () => {} });
+  assert.equal(there.sent.length, 1, "what she sends herself is not of that");
+  clock += DAY;
+  assert.equal(await read(mail.marta, key), 2);
+  Object.assign(there, { each: true }).policy.read = "ask";
+  assert.deepEqual(await one.gmail.connect({ account: mail.marta, key, time: TIME, registration: one.registration }), { account: mail.marta });
+  there.policy.read = "block";
+  await failsWith(one.gmail.connect({ account: mail.marta, key, time: TIME, registration: one.registration }), "not_allowed");
 });
 
 test("a letter that is no longer in the inbox is gone, and one with the key inside is given to nobody", async (t) => {

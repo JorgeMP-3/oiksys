@@ -47,14 +47,14 @@ function finderOf(query, now, folds) {
 
 /**
  * @param {{ now?: () => number, domain?: string, host?: string, port?: number, origin?: string }} o `origin`, how it is reached, if it is not as it listens
- * @returns `places`, for the provider (google.mjs); `agree(go, …)`, what a person does in the page; `accounts`, what each one has; `policy`, what the company lets agents do; `calls`, `sent`
+ * @returns `places`, for the provider (google.mjs); `agree(go, …)`, what a person does in the page; `accounts`, what each one has; `policy`, what the company lets agents do, and `each`, whether it is also for what says nothing of a letter; `calls`, `sent`
  *   and `spent`, what was asked of it; `faults`, by the name of an action, what goes wrong; `events`, whether it answers with events; `onward`, where a browser is really sent back, if the company is not reached by its name
  */
 export async function inventedGoogle({ now = Date.now, domain = "tejado.test", host = "127.0.0.1", port = 0, origin } = {}) {
   const mail = Object.fromEntries(["marta", "luis", "info"].map((who) => [who, `${who}@${domain}`])), grants = new Map(), codes = new Map(), access = new Map(), saved = new Set(), asks = new Map();
   const google = { mail, registration: { ...REGISTRATION, back: null, agent: true, wrong: null }, grants, calls: [], sent: [], spent: 0, faults: {}, events: false, folds: true, tells: true,
     // `allow`, `ask`, `each` (with no answer that lasts) or `block`.
-    policy: { read: "allow", send: "ask" }, pages: [], extra: [], omits: false, onward: (address) => address,
+    policy: { read: "allow", send: "ask" }, each: false, pages: [], extra: [], omits: false, onward: (address) => address,
     accounts: { [mail.marta]: lettersOf(now(), mail.marta), [mail.luis]: [{ id: "m-l1", thread: "t-l1", at: now() - 5 * HOUR, from: { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, to: [mail.luis], subject: t.letters.other, plain: t.letters.otherText, labels: ["INBOX"], files: [] }],
       [mail.info]: [{ id: "m-i1", thread: "t-i1", at: now() - 7 * HOUR, from: { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, to: [mail.info], subject: t.letters.web, plain: t.letters.webText, labels: ["INBOX"], files: [] }] } };
   /** Everything that this account allowed to the registration ends: a change of password, or taking it away there. */
@@ -120,7 +120,7 @@ export async function inventedGoogle({ now = Date.now, domain = "tejado.test", h
   /** Whether its person has to be asked, by the rules of the company, and the question. */
   function questionFor(account, name, values, params, language) {
     const letters = google.accounts[account], sends = name === "send_message", rule = google.policy[sends ? "send" : "read"], binding = sha(JSON.stringify([account, name, values])), key = account + " " + name;
-    const outside = sends ? true : name === "get_message" ? letters.some((one) => one.id === values.messageId && !own(account, one.from.address)) : values.view !== "THREAD_VIEW_IDS_ONLY" && letters.some((one) => !own(account, one.from.address));
+    const outside = sends || google.each ? true : name === "get_message" ? letters.some((one) => one.id === values.messageId && !own(account, one.from.address)) : values.view !== "THREAD_VIEW_IDS_ONLY" && letters.some((one) => !own(account, one.from.address));
     if (rule === "block" && outside) return failed("FAILED_PRECONDITION", 400, "Action could not be completed. Your administrator has blocked third-party agents from performing this action.", "AdminPolicyBlock");
     if (rule === "allow" || !outside || saved.has(key)) return null;
     const choice = params.inputResponses?.[FIELD], state = params.requestState && JSON.parse(params.requestState);

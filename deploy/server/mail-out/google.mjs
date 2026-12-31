@@ -10,6 +10,8 @@ const DAY = 86400_000, SCOPE = "https://www.googleapis.com/auth/";
 export const PLACES = { authorize: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", revoke: "https://oauth2.googleapis.com/revoke", door: "https://gmailmcp.googleapis.com/mcp/v1" };
 /** How many pages of conversations are looked at and how many come in each one, how many long conversations are asked for whole, how many letters are asked for at a time, and how much of the text of each one is read. */
 const LOOK = { pages: 3, page: 50, whole: 10, together: 5, bytes: 128 * 1024 };
+/** What Google counts for each action, and how much of the day one mailbox may take. Google gives 5,000 a day to the whole company, so an agent that does not stop asking leaves the others without mail. */
+const COSTS = { search_threads: 10 }, SHARE = 1500;
 
 /** What Google is asked for. It finds whole words, and nobody knows whether it minds the accents: it is asked with them and without. Which letters are of whom is decided here, with what comes. Null: nobody is called that. */
 export function queryOf(who, days) {
@@ -35,20 +37,27 @@ function atOf({ internalDate, date }) {
 
 /**
  * @param {{ id?: string, name?: string, sends: boolean, accepted?: boolean, places?: object, fetchImpl?: Function, now?: () => number, look?: object }} o
- *   `sends`, whether anything may be submitted; `places`, another Google, for a rehearsal
+ *   `sends`, whether anything may be submitted; `share`, how much of the day of the company one mailbox may take; `places`, another Google, for a rehearsal
  */
-export function google({ id = "google", name = "Google", sends, accepted = false, places = PLACES, fetchImpl, now = Date.now, look = {} }) {
+export function google({ id = "google", name = "Google", sends, accepted = false, places = PLACES, fetchImpl, now = Date.now, look = {}, share = SHARE }) {
   const { pages, page: most, whole: long, together, bytes } = { ...LOOK, ...look }, call = doorOf({ address: places.door, fetchImpl });
   const page = pageOf({ ...places, issuers: ["https://accounts.google.com", "accounts.google.com"], does: { read: SCOPE + "gmail.readonly", send: SCOPE + "gmail.send" }, client: /^[\w-]{1,200}\.apps\.googleusercontent\.com$/, fetchImpl, now,
     // So that the key lasts, and it comes also the second time.
     more: { access_type: "offline", prompt: "consent" } });
   /** Everything has to fit in one question of an agent, so it is not asked for one after another. */
   const inGroups = async (all, work) => { for (let n = 0; n < all.length; n += together) await Promise.all(all.slice(n, n + together).map(work)); };
+  const taken = new Map();
+  /** Counts what is asked for a mailbox to be read, by the day. What its person sends is not counted. */
+  function count(account, action) {
+    const day = Math.floor(now() / DAY), one = taken.get(account), spent = (one?.day === day ? one.spent : 0) + (COSTS[action] ?? 1);
+    if (spent > share) throw new Failure("try_later");
+    taken.set(account, { day, spent });
+  }
   const until = (time, signal) => (signal ? AbortSignal.any([AbortSignal.timeout(time), signal]) : AbortSignal.timeout(time));
   /** Enters to read. Google may want to ask its person first: an agent does not wait for that. */
-  async function enter({ key, registration, signal }) {
+  async function enter({ account, key, registration, signal }) {
     const { access } = await page.renew({ registration, key, what: "read", signal });
-    return async (action, values) => { const { said, asks } = await call(action, values, { access, signal }); if (asks) throw new Failure("needs_confirmation"); return said; };
+    return async (action, values) => { count(account, action); const { said, asks } = await call(action, values, { access, signal }); if (asks) throw new Failure("needs_confirmation"); return said; };
   }
 
   return {
@@ -56,13 +65,14 @@ export function google({ id = "google", name = "Google", sends, accepted = false
     servers: [...new Set([places.authorize, places.token, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
     /** Whether a key that has just come opens the mailbox by the door, before it is kept. Whose it is was said by the page. */
     async connect({ account, key, time, registration }) {
-      const use = await enter({ key, registration, signal: until(time) });
-      await use("search_threads", { query: "in:inbox", pageSize: 1, view: "THREAD_VIEW_IDS_ONLY" });
+      const use = await enter({ account, key, registration, signal: until(time) });
+      // If Google wants to ask something first, the key is good, and its person answers it afterwards (`question`).
+      await use("search_threads", { query: "in:inbox", pageSize: 1, view: "THREAD_VIEW_IDS_ONLY" }).catch((error) => { if (error.code !== "needs_confirmation") throw error; });
       return { account };
     },
     /** Gives `work` what can be done inside. `has`, what looks for the key in what comes from outside. */
-    async open({ key, time, signal, has: found, registration }, work) {
-      const use = await enter({ key, registration, signal: until(time, signal) }), threads = new Map(), ahead = new Map();
+    async open({ account, key, time, signal, has: found, registration }, work) {
+      const use = await enter({ account, key, registration, signal: until(time, signal) }), threads = new Map(), ahead = new Map();
       const whole = async (thread) => { const { messages } = await use("get_thread", { threadId: thread, messageFormat: "METADATA_ONLY" }); threads.set(thread, listOf(messages)); return threads.get(thread); };
       async function contentOf(messageId) {
         try { return await use("get_message", { messageId, messageFormat: "FULL_CONTENT" }); } catch (error) {
@@ -123,7 +133,7 @@ export function google({ id = "google", name = "Google", sends, accepted = false
      * Only the answers that last are of use here, because an agent asks again. Without any, the company wants one for each letter.
      */
     async question({ account, key, time, days, registration, answer = null }) {
-      const signal = until(time), { access } = await page.renew({ registration, key, what: "read", signal }), say = (action, values, more = null) => call(action, values, { access, signal, language: "es", answer: more });
+      const signal = until(time), { access } = await page.renew({ registration, key, what: "read", signal }), say = (action, values, more = null) => { count(account, action); return call(action, values, { access, signal, language: "es", answer: more }); };
       const shown = ({ text, title, choices, state }, action, values) => ({ text, title, choices: choices.filter(({ id: one }) => one.endsWith("_ALWAYS")), again: { action, values, state } });
       if (answer) {
         const { action, values, state } = answer.again, { asks } = await say(action, values, { state, choice: answer.choice });
