@@ -34,7 +34,7 @@ export function App(){
 }
 
 Only reads: bff.my-clients {clients:[{id,name}]}, bff.my-name {id,name:string|null}, bff.my-team {people:[{id,name}]}. window.print() on click and print:hidden, A4 portrait with 10mm margins.
-Tailwind 4. Show the result first at 1440 × 900. On phones stack controls, min-h-11 and text-base, fewer columns than on paper. Square, no shadows. text-fg, text-fg-2, bg-surface. @oiksys/ui has Lead (once for the main work), Card, Button variant="primary" or "secondary", Label, Input.
+Tailwind 4. Show the work first, full width at 1440 × 900. The frame already shows title and private demo notice. On phones stack controls, min-h-11 and text-base, fewer columns than on paper. Square, no shadows. text-fg, text-fg-2, bg-surface. @oiksys/ui has Lead (once for the main work), Card, Button variant="primary" or "secondary", Label, Input.
 For changes read_page(id), then write_page(id, base=revision, edits=[{file,find,replace}]) or replace only changed files. find must match once. 32 KiB per file, 64 KiB total. While building call read_page again, never resend. For busy retry with only id and base."""
 
 
