@@ -12,7 +12,7 @@ import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
 import { problemText, wayOut } from "./work-actions.js";
 import { agoMoment, forDay, longDay, longMoment, namedDay, shortMoment } from "./work-dates.js";
-import { button, doneLine, empty, facts, focusRow, heights, icon, isStacked, linkButton, loading, menu, onNarrow, plain, problemLine, settling, unmoved } from "./work-controls.js";
+import { button, doneLine, empty, facts, focusRow, goingOn, heights, icon, inField, isStacked, linkButton, loading, menu, onNarrow, plain, problemLine, settling, unmoved } from "./work-controls.js";
 import { momentsOf } from "./later.js";
 import { agentFace, face } from "./faces.js";
 import { shot } from "./wall.js";
@@ -372,11 +372,13 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   });
 
   // ── The keyboard ──────────────────────────────────────────────────────────
-  const typing = (node) => Boolean(node?.isContentEditable) || /^(INPUT|TEXTAREA|SELECT)$/.test(node?.tagName ?? "");
+  const goesOn = goingOn();
   document.addEventListener("keydown", (event) => {
-    if (event.defaultPrevented || event.altKey || typing(event.target) || document.querySelector("dialog[open]")) return;
+    if (event.defaultPrevented || event.altKey || inField(event.target) || document.querySelector("dialog[open]")) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { if (decisions.held() || ui.said?.undo) { event.preventDefault(); decisions.held() ? takeBack() : ui.said.undo(); } return; }
     if (event.ctrlKey || event.metaKey || event.target.closest?.(".ok-topbar, .ok-crown, .ok-bar, [role=menu]")) return;
+    // Whoever has just sent an answer with Intro may be going on with it. What they answered may have left the list, and the next one has the focus: it is not for that one either.
+    if (goesOn()) { if ([" ", "Enter"].includes(event.key) && event.target.closest?.("a, button, summary")) event.preventDefault(); return; }
     const { view } = home.state(), step = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }[event.key], inList = event.target.closest?.(".ok-turns");
     if (step && (inList || scrollY < 160)) {
       const links = [...place.querySelectorAll(".ok-turns .ok-row-main")].filter((one) => one.closest("[data-key]")), now = links.findIndex((one) => one.closest("[data-key]").dataset.key === (isStacked() ? document.activeElement?.closest("[data-key]")?.dataset.key : home.front())), next = links[now + step] ?? (now < 0 ? links[0] : null);

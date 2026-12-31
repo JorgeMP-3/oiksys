@@ -217,3 +217,37 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     assert.deepEqual(answerer.errors, []);
   });
 });
+
+test("whoever goes on typing after an answer puts nothing off and opens nothing, and whoever only decides needs nothing but the keys", { skip: COMPUTER?.launch ? false : "the engine is not installed", timeout: LIMIT }, async (t) => {
+  const dataDir = join(folder, "typing"), now = Date.now(), min = 60_000, ASKS = [[1, BEA, ASKED], [2, BEA, MOVED]];
+  await mkdir(dataDir, { recursive: true });
+  // Marta is asked. Lucía has been asked back, so what she answers leaves her list.
+  await writeFile(join(dataDir, "written.json"), JSON.stringify({ schema: "oiksys-example-kept.v1", tables: {
+    oiksys_requests: ASKS.map(([n, asked_by, question]) => ({ id: id(n), question, kind: "question", client_id: HOTEL, area: "admin", asked_by, seen_message: 0, asked_connection: null, asked_program: null, asked_at: now - n * 50 * min })),
+    oiksys_request_messages: [{ id: id(12), request_id: id(2), person: OWNER, body: WHEN, position: 1, sent: true, at: now - 40 * min, connection: null, program: null }] } }));
+  const demo = await startExample({ port: 0, signIn: true, person: OWNER, names: { [OWNER]: "Marta Ruiz", [BEA]: "Lucía Ramos" }, dataDir }), browser = await COMPUTER.launch();
+  t.after(async () => { await browser.close(); await demo.close(); });
+  for (const [role, asked, back] of [["admin", ASKED, "Preguntar a Lucía"], ["accounts", MOVED, null]]) {
+    const own = await browser.newContext(COMPUTER.context), page = await own.newPage(), put = () => page.locator(".ok-row[data-later]").count();
+    page.setDefaultTimeout(20_000);
+    await page.goto(`${demo.address}${HOME}?rol=${role}`);
+    await page.locator(".ok-list-area[aria-busy=false] .ok-row").first().waitFor(); await page.waitForLoadState("networkidle");
+    await row(page, asked).locator(".ok-row-main").click(); await calm(page);
+    if (back) await button(panel(page), back).click();
+    await box(panel(page)).click(); await page.keyboard.type(back ? WHICH : THAT); await page.keyboard.press("Enter");
+    // They wanted another line. It has an «m» before a space more than once, and it ends with Intro too.
+    await page.keyboard.type("me falta una, y mándame otra. Como la de siempre", { delay: 60 });
+    const at = page.url(), front = await page.locator(".ok-turn[data-open]").getAttribute("data-key");
+    await page.keyboard.press("Enter"); await page.waitForTimeout(400);
+    assert.deepEqual([await put(), await page.locator("[role=menu]:visible, dialog[open]").count(), page.url(), await page.locator(".ok-turn[data-open]").getAttribute("data-key")], [0, 0, at, front], role);
+    // They have stopped. From there on, one after another with the keys alone.
+    await page.waitForTimeout(2200);
+    for (const n of [1, 2]) {
+      const led = await page.locator(".ok-turn[data-open] b").innerText();
+      await page.keyboard.press("m"); await page.keyboard.press("Enter");
+      await done(page, `Te lo vuelvo a enseñar`); await page.locator(".ok-done", { hasText: led }).waitFor(); await reads(page);
+      assert.notEqual(await page.locator(".ok-turn[data-open] b").innerText(), led, `${role}, ${n}: the next one leads`);
+    }
+    await own.close();
+  }
+});
