@@ -160,7 +160,7 @@ and `dueno` as above, and:
 | `interfaz` | yes | `{"menu"}`: whether it has a page. With `false` it is only an API. The drawing of its entry [is not of this file](installation-vocabulary.md#directory-and-application-icons) |
 
 - **No text of a package has characters that are not seen or that change what is read,** because whoever installs reads them in a terminal
-  before saying yes: control and format characters, separators of lines and paragraphs, and U+E0000 to U+E0FFF. `review-app`, `add-app`
+  before saying yes: control and format characters, separators of lines and paragraphs, U+E0000 to U+E0FFF, and the others that no screen draws, as U+034F, U+115F or a variation selector (U+FE00 to U+FE0F) that is not one alone after its emoji. `review-app`, `add-app`
   and `update-app` refuse them. An application that was installed before with some of them is still read and goes on
   working, but it cannot be updated with a package that has them.
 - `capacidades`, `permisos` and `publicacion` only inform: they register nothing and give nothing.

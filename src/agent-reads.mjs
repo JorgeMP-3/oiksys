@@ -1,7 +1,7 @@
 // What the agents of the people have read of a client (oiksys.agent-reads.v1): of which one, which agent and when. The tables of
 // the context and of the requests keep it, in the same transaction as each answer, and nothing is written here. What was read
 // never leaves, nor its title. What they asked the applications for, and the changes that they proposed, are in agent-record.mjs.
-import { appsIn, askedLine, askedLines, askedRows, changeLine, changeLines, changeRows, folded, sight } from "./agent-record.mjs";
+import { appsIn, askedLine, askedLines, askedRows, changeLine, changeLines, changeRows, folded, personalAsked, personalAskedLine, personalChangeLine, personalChanges, sight } from "./agent-record.mjs";
 import { CLIENT_ID } from "./clients.mjs";
 import { fail, invalid, iso } from "./context.mjs";
 import { UUID } from "./roles.mjs";
@@ -42,22 +42,26 @@ export class AgentReads {
     const asked = (await askedRows(tx, { since, person, timeZone: this.timeZone })).filter(row => row.day >= first);
     const changes = folded(await changeRows(tx, { since, person }), this.now()).filter(row => day(row.at) >= first);
     const sees = await sight(tx, this.permissions, looking, appsIn(asked, changes)), acts = { asked: client => askedLines(asked, sees, client), changes: client => changeLines(changes, sees, client) };
+    // Only when the rows are of one person, who is the one that looks. For whoever administers there is not even an empty list.
+    if (person !== null) acts.personal = { asked: () => personalAsked(asked), changes: () => personalChanges(changes) };
     // Only from what is in sight: the name in a line of another client would say something of what is not.
-    const named = new Map([...lines, ...acts.changes(null), ...acts.asked(null)].filter(row => row.program).map(row => [row.agent, row.program]));
+    const named = new Map([...lines, ...acts.changes(null), ...acts.asked(null), ...(acts.personal ? [...acts.personal.changes(), ...acts.personal.asked()] : [])].filter(row => row.program).map(row => [row.agent, row.program]));
     for (const row of asked) row.program ??= named.get(row.agent) ?? null;
     return acts;
   }
-  /** The two lists of the answer. `whose(row)`: what goes with each line. */
+  /** The lists of the answer after the first one. `whose(row)`: what goes with each line. What is only of the person is of no client: with one chosen there is none. */
   acted(acts, { agent, client }, who, whose = () => ({})) {
     const some = (rows, line) => { const own = rows.filter(row => agent === null || row.agent === agent); return { total: own.length, lines: own.slice(0, READS_MOST).map(row => ({ ...line(row), ...whose(row) })) }; };
-    return { asked: some(acts.asked(client), askedLine), changes: some(acts.changes(client), row => changeLine(row, at => this.context.day(at), who)) };
+    const day = at => this.context.day(at), of = rows => client === null ? rows() : [], { personal } = acts;
+    return { asked: some(acts.asked(client), askedLine), changes: some(acts.changes(client), row => changeLine(row, day, who)),
+      ...(personal ? { personal: { asked: some(of(personal.asked), personalAskedLine), changes: some(of(personal.changes), row => personalChangeLine(row, day)) } } : {}) };
   }
   line(row) {
     return { day: row.day, agent: { id: row.agent, program: row.program }, client: { id: row.client_id, name: row.name }, known: row.known, questions: row.questions, last_at: iso(row.at) };
   }
   only(rows, { agent, client }) { return rows.filter(row => (agent === null || row.agent === agent) && (client === null || row.client_id === client)); }
 
-  /** To a person, what their own agents read. `looking`: who the session is, as the permissions know it. `person`: the same one as the agents know it. */
+  /** To a person, what their own agents did, and what is only theirs. `looking`: who the session is, as the permissions know it. `person`: the same one as the agents know it. */
   async own(looking, person, only) {
     return this.permissions.snapshot(async tx => {
       const all = await this.lines(tx, looking, person), rows = this.only(all, only), acts = await this.acts(tx, looking, person, all), who = await this.names(tx, acts.changes(null).map(row => row.receiver_id));

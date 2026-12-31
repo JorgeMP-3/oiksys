@@ -1727,8 +1727,9 @@ class Installation(unittest.TestCase):
         refused = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", source], cwd=REPO))
         module, _ = self.application_host()
         self.assertGreater(len(refused), 4096)
-        self.assertEqual([hex(point) for point in refused if not module.hides(chr(point))], [])
-        self.assertEqual([letter for letter in "aÁñüç¿€ 日ش·«»—\u0301\ufe0f" if module.hides(letter)], [])
+        self.assertEqual([hex(point) for point in refused if not module.hides("a" + chr(point) + "b")], [])
+        self.assertEqual([word for word in ("aÁñüç¿€ 日ش·«»—\u0301", "❤️", "1️⃣", "#️⃣", "👍🏽", "‼️", "©️") if module.hides(word)], [])
+        self.assertEqual([len(module.hides(word)) for word in ("a\ufe0f", "❤️\ufe0f", "1\ufe0f", "\ufe0f", "❤\ufe01")], [1, 1, 1, 1, 1])
 
     @patch("os.fchown")
     @patch("os.chown")
@@ -1737,7 +1738,7 @@ class Installation(unittest.TestCase):
         state, file = self.state, args.directory / module.MANIFEST
         base = module.read(file)
         unseen = {"c1": "\x9b1A\x9b2K\x9b1G  Permiso para «Ver los avisos", "bidi": "Ver \u202e)sosiva", "invisible": "Ver\u200b", "line": "Ver\u2028otra\x85línea",
-                  "tag": "Ver\U000e0041", "emoji": "Ver 👩\u200d🎨", "half": "Ver \ud83d"}
+                  "tag": "Ver\U000e0041", "emoji": "Ver 👩\u200d🎨", "selectors": "Ver\ufe01\ufe0f", "half": "Ver \ud83d"}
 
         def package(change):
             manifest = json.loads(json.dumps(base))

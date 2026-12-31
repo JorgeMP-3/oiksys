@@ -1,15 +1,13 @@
 // The one personal change. The agent chooses a reference and supplies the draft. Only the mailbox supplies the addresses.
 import { exact } from "./app-read-schema.mjs";
-import { JOINED, legible } from "./characters.mjs";
+import { legible } from "./characters.mjs";
 import { UUID } from "./roles.mjs";
-import { fail, invalid } from "./context.mjs";
+import { fail, invalid, written } from "./context.mjs";
 
 export const REPLY = "mail.reply@1", LETTERS = "mail.written-by@1";
-/** The words as they will leave. What is pasted from a sheet brings tabs: each one is a space. */
+/** The words as they will leave, by the same rule as every text that somebody says yes to. What is pasted from a sheet brings tabs: each one is a space. */
 export function replyText(given) {
-  const text = typeof given === "string" ? given.replaceAll("\t", " ") : null;
-  if (text === null || text.length > 2048 || !legible(text, /\n/g) || /\p{Cf}/u.test(text.replace(JOINED, ""))) invalid();
-  return text;
+  return written(typeof given === "string" ? given.replaceAll("\t", " ") : given, 2048, /\n/g);
 }
 
 export function replyInput(input) {
