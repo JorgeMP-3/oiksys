@@ -821,17 +821,18 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     const panel = config.clientsPanel === "1", granted = panel || INSTALLED.size ? await permissions.readableModules(user.id).catch(() => new Set()) : new Set();
     const readable = panel ? granted : new Set([...user.projects?.length ? CLIENT_MODULES.filter(id => !INSTALLED.has(id)) : [], ...[...granted].filter(id => INSTALLED.has(id))]);
     // An application of a manifest is seen with its own grant, as its pages ask (applicationAllowed). It never uses Plane.
-    const applications = !INSTALLED.size ? new Set() : await permissions.snapshot(async tx => {
+    const grants = !INSTALLED.size ? {} : await permissions.snapshot(async tx => {
       const person = await permissions.person(user.id, tx);
-      return new Set(person?.member_type === "team" ? Object.keys(person.permisos) : []);
-    }).catch(() => new Set());
+      return person?.member_type === "team" ? person.permisos : {};
+    }).catch(() => ({}));
+    const applications = new Set(Object.keys(grants));
     const own = await preferences(
       () => publishedTools ? usableTools(user, { tokens: {} }, { catalogue: true }) : [],
       () => useViews ? views.menuOrder(user) : undefined,
       () => teamLinks(db), undefined,
       async () => (await photosOf(db, [user.id])).get(user.id) ?? null);
     return personMenu({ matrix, user, see: id => roles.canSee(user, id, levels), readable, applications,
-      connected: plane_connected, workspace: config.workspace, search,
+      connected: plane_connected, workspace: config.workspace, search, teamTasks: grants["plane-tasks"]?.leer === "*",
       events: config.events, gallery: Boolean(publishedTools), changes: Boolean(changes), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
   }
   const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),

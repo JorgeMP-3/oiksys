@@ -125,12 +125,14 @@ without changing the real state of the account. If only the legacy Plane integra
 page uses its existing personal plan or its session's connection state. Other installed applications show their
 mark, name and description in catalogue order before the separate programs, even when they send no work.
 
-Two optional fields on catalogue entries come from the already authorised installation or tool:
+Optional fields on catalogue entries come from the already authorised installation or tool:
 - `responsible` is the [displayable name claimed in the file](oiksys-handed-in-v1.md#the-names-that-are-claimed)
   (`dueno.nombre`) of the installed application or active version of the tool. A missing or unsuitable name
   and the built-in OikSys publisher are omitted. No address, verified person, photo or authorship is inferred.
 - `program` on a readable `plane-tasks` entry with Inicio gives the public HTTPS address of its configured
   Plane workspace, never a private route. It opens separately. The entry's own `href` still opens Tareas here.
+- `teamProjects` is the projects address under that workspace, only for the all-client read grant
+  (`plane-tasks.leer` is `"*"`). It is a link for Aplicaciones. The portal does not ask Plane about the team.
 
 ### Installed applications
 
@@ -275,6 +277,13 @@ If nothing was asked for in the last version that was decided, there is none: wh
 - **It is apart because nobody has to do anything with it.** It is not counted, it is in no group, and it does not keep Inicio from saying that nothing is
   left. A portal of before does not read it: the application never puts it in `items`.
 - A piece that waits again, because another version has come, is in `items` and not here.
+
+##### The latest pieces on Aplicaciones
+
+When nothing waits for this person, Campañas can send `latest` beside `items`. It has the shape and picture
+checks of `recent` above, but covers the three most recently approved pieces that this person may read, regardless
+of date. Only pieces whose current version was approved qualify. No draft, answer text or action travels here.
+It opens the piece in Campañas. Inicio still uses only `recent` for what was approved since yesterday.
 
 ##### What was withdrawn today
 

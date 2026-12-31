@@ -25,12 +25,15 @@ const other = apps.filter((one) => !one.out && ![campaign, calendar, tasks].incl
 const outside = apps.filter((one) => one.out && one !== plan && !(one === plane && tasks));
 const reads = new Map(), state = new Map(), latest = new Map();
 const today = () => localDay(new Date(), data.time_zone);
-let clients, day = today();
+let clients, answered = false, day = today();
 
 // Several applications can send a client by id only. One directory read supplies all their names and marks.
 function shared(url, options) {
   if (url === "/api/bff/v1/my-clients") return clients ??= read(url, { timeout: 3000 });
-  return read(url, { timeout: 8000, ...options });
+  const reading = read(url, { timeout: 8000, ...options });
+  // Use Inicio's validation of pictures, people and clients for the last activity too.
+  if (url === campaign?.home) return reading.then((body) => body?.latest ? { ...body, recent: body.latest } : body);
+  return reading;
 }
 for (const app of apps) {
   const source = sources["app:" + app.id];
@@ -67,6 +70,7 @@ decisions.subscribe(() => {
   const last = decisions.last();
   clearTimeout(hush);
   if (last?.kind === "done") {
+    answered = true;
     drafts.set(`layer:${last.key}:${last.answer}`, "");
     hush = setTimeout(decisions.dismiss, 3600);
     load(campaign);
@@ -76,19 +80,21 @@ decisions.subscribe(() => {
 });
 
 function draw() {
-  render(applicationsView({ data, campaign, calendar, tasks: tasks ?? plan, plane, other, outside, state, load, open, visible, decisions, undo, admin, whom, team }), root);
+  render(applicationsView({ data, campaign, answered, calendar, tasks: tasks ?? plan, plane, other, outside, state, load, open, visible, decisions, undo, admin, whom, team }), root);
 }
 async function work(app) {
   const result = await reads.get(app)();
   if (result.connect !== undefined) return { connect: result.connect };
   const lists = listsOf(result, { timeZone: data.time_zone });
   const rows = app === calendar ? ofDay(lists, today()) : app === campaign || app === tasks || app === plan ? flat(lists, "mine") : result.filter((row) => row.kind !== "withdrawn");
-  if (rows.some((row) => row.client?.id)) {
+  const latest = app === campaign ? result.recent.filter((row) => row.picture).slice(0, 3) : [];
+  const shown = [...rows, ...latest];
+  if (shown.some((row) => row.client?.id)) {
     const known = await shared("/api/bff/v1/my-clients").catch(() => null);
     const byId = new Map(known?.clients?.map((one) => [one.id, one]));
-    for (const row of rows) if (byId.has(row.client?.id)) row.client = byId.get(row.client.id);
+    for (const row of shown) if (byId.has(row.client?.id)) row.client = byId.get(row.client.id);
   }
-  return { rows, partial: Boolean(result.partial.length || result.missing.length || result.lacking.length || result.more.length) };
+  return { rows, latest, partial: Boolean(result.partial.length || result.missing.length || result.lacking.length || result.more.length) };
 }
 function load(app) {
   if (state.get(app)?.down) { state.delete(app); draw(); }

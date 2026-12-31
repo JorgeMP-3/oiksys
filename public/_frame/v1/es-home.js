@@ -28,6 +28,8 @@ export default catalogue({
   laterName: "Más tarde", comesBack: (day, hour) => `Vuelve ${day}, a las ${hour}`, put: (day, hour) => `Te lo vuelvo a enseñar ${day}, a las ${hour}`, brought: "Vuelve a estar en la lista",
   sending: "Enviando tu respuesta…", sendingDone: "Enviando…", still: "Te sigue esperando",
   day: "Hoy", dates: (n) => (n === 1 ? "Una cita" : `${first(some(n))} citas`),
+  namedTasks: (n) => !n ? "No tienes tareas a tu nombre" : n === 1 ? "Una tarea a tu nombre" : `${first(some(n))} tareas a tu nombre`,
+  lateTasks: (n) => `${first(some(n))} tareas vencidas`,
   clients: phrase`Tus clientes`, allClients: (n) => `Ver los ${n}`,
   // What there is of a client, the first that is true.
   has: { date: (day, hour) => `Cita ${day}, a las ${hour}`, late: (day) => `Una tarea venció ${day.replace(/^era para /, "")}`, piece: (n) => (n === 1 ? "Una pieza te espera" : `${first(some(n))} piezas te esperan`), other: (n) => (n === 1 ? "Una cosa te espera" : `${first(some(n))} cosas te esperan`), nothing: "Aún no tiene piezas" },

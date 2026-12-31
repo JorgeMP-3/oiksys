@@ -4,7 +4,10 @@ import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
 import { browsers, openOn, patient } from "../test-support/work-browser.mjs";
 
-const start = await companyWithApplications({ after }), ALL = "/next/todo/", TODAY = "**/api/citas/v1/inicio";
+// Plane must live until the last test, not just until the hook that started it ends.
+const closers = [];
+after(async () => { for (const close of closers.reverse()) await close(); });
+const start = await companyWithApplications({ after: (close) => closers.push(close) }), ALL = "/next/todo/", TODAY = "**/api/citas/v1/inicio";
 const computer = browsers(["computer"])[0], phone = browsers(["phone"])[0];
 describe("the applications page", { skip: computer.launch ? false : "the engine is not installed" }, () => {
   let company, browser;
@@ -26,7 +29,7 @@ describe("the applications page", { skip: computer.launch ? false : "the engine 
     const seen = [], { promise, resolve } = Promise.withResolvers();
     page.on("request", (one) => { if (new URL(one.url()).pathname.endsWith("/inicio")) seen.push(new URL(one.url()).pathname); });
     await page.route(TODAY, async (route) => { await promise; await route.fulfill({ status: 503, json: {} }); }, { times: 1 });
-    await go();
+    await go("#sin-conectar");
     try {
       await page.getByText("Tres piezas te esperan").waitFor();
       await page.getByText("Tus tareas aún no salen aquí").waitFor();
@@ -34,6 +37,9 @@ describe("the applications page", { skip: computer.launch ? false : "the engine 
       assert.equal(await page.locator(".ok-previews a").count(), 3);
       assert.equal(await page.locator(".ok-visits").count(), 0);
       assert.equal(await page.getByRole("link", { name: "Ver la conexión" }).getAttribute("href"), "/tareas/_key/");
+      assert.equal(await page.locator(".ok-plan .ok-app-links").count(), 0);
+      assert.equal(await page.locator(".ok-plan .ok-app-name a").getAttribute("href"), "/tareas/");
+      assert.equal(await page.evaluate(() => JSON.parse(document.querySelector("#ok-data").textContent).catalogue.flatMap(({ items }) => items).some((item) => item.teamProjects)), false);
     } finally { resolve(); }
     await page.locator(".ok-appointments").getByRole("button", { name: "Reintentar" }).tap();
     await page.getByText("Dos citas hoy").waitFor();
@@ -41,7 +47,7 @@ describe("the applications page", { skip: computer.launch ? false : "the engine 
     assert.deepEqual(seen.sort(), ["/api/campanas/v1/inicio", "/api/citas/v1/inicio", "/api/citas/v1/inicio", "/api/tareas/v1/inicio"]);
     // Once the administrator has named the account the same read offers the real connection, even if it is incomplete.
     await page.route("**/api/tareas/v1/inicio", (route) => route.fulfill({ json: { schema_version: "oiksys-work.v1", incomplete: true, items: [{ id: "aviso.conectar", title: "Conectar" }] } }));
-    await go("#sin-conectar");
+    await page.reload();
     await page.locator("#sin-conectar").getByRole("link", { name: "Conectar mi cuenta" }).tap();
     await page.waitForURL("**/tareas/_key/");
   });
@@ -58,7 +64,8 @@ describe("the applications page", { skip: computer.launch ? false : "the engine 
       const names = await page.evaluate(() => JSON.parse(document.querySelector("#ok-data").textContent).catalogue.flatMap(({ items }) => items));
       assert.equal(names.some((one) => one.id === "administration"), who === "dueno");
       assert.equal(await page.locator('a[href="/equipo/"]').count() > 0, who === "dueno");
-      assert.equal(await page.locator(".ok-plan a[target=_blank]").getAttribute("href"), "https://plane.example.test/demo/");
+      assert.equal(await page.locator(".ok-plan .ok-app-name a[target=_blank]").getAttribute("href"), "https://plane.example.test/demo/");
+      assert.equal(await page.getByRole("link", { name: "Lo de todo el equipo, en Plane" }).getAttribute("href"), "https://plane.example.test/demo/projects/");
       assert.doesNotMatch(await page.locator("main").innerText(), /Conectada|Integrada|Menú completo/);
       const account = page.locator("[data-ok-who]:visible summary");
       for (const { id, href, out } of names) {
@@ -70,7 +77,10 @@ describe("the applications page", { skip: computer.launch ? false : "the engine 
       }
       if (who === "empleado") {
         assert.equal(await page.locator(".ok-app-task").count(), 2);
-        assert.equal(await page.locator(".ok-previews").count(), 0);
+        assert.equal(await page.locator(".ok-plan h2").innerText(), "Dos tareas a tu nombre");
+        await page.getByText("Lo último aprobado").waitFor();
+        assert.equal(await page.locator(".ok-previews a[href*='?item='] small").count(), 3);
+        assert.equal(await page.locator(".ok-lead-do button").count(), 0);
         await page.locator(".ok-app-task").first().tap();
         await page.waitForURL(/\/tareas\//);
       }

@@ -7,9 +7,9 @@ import { face, logo } from "./faces.js";
 import { shot } from "./wall.js";
 import { vars } from "./set-vars.js";
 import { hoursOf, rulerOf } from "./home-around.js";
-import { asksToRepair } from "./home-model.js";
+import { asksToRepair, localDay } from "./home-model.js";
 import { dayOf, nameOf } from "./home-words.js";
-import { longDay, namedDay } from "./work-dates.js";
+import { longDay, namedDay, shortDay } from "./work-dates.js";
 import { connectHref } from "./plane-link.js";
 import T from "./es-work.js";
 import I from "./es-home.js";
@@ -40,18 +40,23 @@ function appointments(rows, zone) {
   </div>`;
 }
 
-function pieces(rows, open, incomplete) {
+function pieces(rows, open, incomplete, latest, answered, campaign) {
   const first = rows[0], person = first?.shows.person;
+  const none = answered ? t.noneLeft : t.noPieces;
+  if (!first && latest.length) return html`<h2>${t.latest}</h2><p class="ok-needed">${none}</p>
+    <div class="ok-lead-do">${linkButton({ label: t.campaigns, href: campaign.href, variant: "primary" })}</div>`;
   const same = person?.name && rows.every((row) => row.shows.person?.id === person.id && row.due === first.due && row.shows.asks === first.shows.asks);
-  return html`<h2>${rows.length ? I.has.piece(rows.length) : incomplete ? I.unsure : t.noPieces}</h2>
+  return html`<h2>${rows.length ? I.has.piece(rows.length) : incomplete ? I.unsure : none}</h2>
     ${same ? html`<p class="ok-needed">${face(person, "l")}<span>${first.due ? date(first, t.needs(I.given(person.name), rows.length > 1, first.urgency === "late", dayOf(first))) : I.asks(I.given(person.name), first.shows.asks)}</span></p>` : nothing}
     ${first ? html`<div class="ok-lead-do">${button({ label: html`${t.large(rows.length)} <kbd aria-hidden="true">${I.enter}</kbd>`, variant: "primary", keys: "Enter", click: () => open(first.key) })}</div>` : nothing}`;
 }
-function pictures(rows, open) {
+function pictures(rows, open, zone) {
   return html`<div class="ok-previews">${repeat(rows.slice(0, 3), (row) => row.key, (row) => {
-    const { picture } = row.shows, ratio = picture ? Math.max(.45, Math.min(2.6, picture.width / picture.height)) : 1;
-    return html`<a href=${row.href} ${vars({ "--r": ratio })} @click=${(event) => { if (plain(event)) { event.preventDefault(); open(row.key); } }}>
-      ${shot(picture, { whole: true })}<span>${row.client?.name ? logo(row.client, "s") : nothing}<b>${nameOf(row)}</b></span></a>`;
+    const { picture } = open ? row.shows : row, ratio = picture ? Math.max(.45, Math.min(2.6, picture.width / picture.height)) : 1;
+    const day = !open && shortDay(localDay(new Date(row.at), zone), localDay(new Date(), zone));
+    return html`<a href=${row.href} ${vars({ "--r": ratio })} @click=${(event) => { if (open && plain(event)) { event.preventDefault(); open(row.key); } }}>
+      ${shot(picture, { whole: true })}<span>${row.client?.name ? logo(row.client, "s") : nothing}<span><b>${open ? nameOf(row) : row.name}</b>
+        ${open ? nothing : html`<small>${t.approved(row.person?.name && I.given(row.person.name), day)}</small>`}</span></span></a>`;
   })}</div>`;
 }
 function task(row) {
@@ -65,8 +70,9 @@ function plan(app, plane, answer, status, whom) {
   const notices = answer?.rows?.filter(asksToRepair) ?? [], link = notices.find((row) => ["aviso.nombrar", "aviso.conectar"].includes(row.id));
   const disconnected = link || answer?.connect !== undefined;
   const rows = answer?.rows?.filter((row) => !asksToRepair(row) && !row.from) ?? [], late = rows.filter((one) => one.urgency === "late");
-  const heading = late.length === 1 ? I.has.late(dayOf(late[0])) : late.length ? t.late(late.length) : t.tasks(rows.length);
-  const which = plane ?? app, can = link ? link.id === "aviso.conectar" : answer?.connect;
+  const heading = late.length === 1 ? I.has.late(dayOf(late[0])) : late.length ? I.lateTasks(late.length) : I.namedTasks(rows.length);
+  const which = disconnected && app.program ? { ...app, label: t.plane } : plane ?? app;
+  const can = link ? link.id === "aviso.conectar" : answer?.connect;
   const connect = link ? app.href + "_key/" : can ? connectHref("/auth/plane/connect") : null;
   return html`<section class="ok-plan" id="sin-conectar">
     ${title(which, disconnected ? "" : which.out ? t.apart : t.inside)}
@@ -77,11 +83,12 @@ function plan(app, plane, answer, status, whom) {
       ${notices.map((row) => html`<p><a href=${row.href}>${row.title}</a> ${row.context}</p>`)}
       ${answer?.rows && (rows.length || (!answer.partial && !notices.length)) ? html`<h2>${heading}</h2>` : nothing}
       ${rows.length ? html`<div class="ok-app-tasks">${rows.slice(0, 3).map(task)}</div>` : nothing}`}
-    ${app !== plane && plane ? html`<a class="ok-app-more" href=${app.href}>${t.allTasks}</a>` : nothing}
+    ${!disconnected && app !== plane && plane ? html`<div class="ok-app-links"><a class="ok-app-more" href=${app.href}>${t.allTasks}</a>
+      ${app.teamProjects ? html`<a class="ok-app-more" href=${app.teamProjects} target="_blank" rel="noopener">${t.teamTasks}${controls.icon("out")}</a>` : nothing}</div>` : nothing}
   </section>`;
 }
 
-export function applicationsView({ data, campaign, calendar, tasks, plane, other, outside, state, load, open, visible, decisions, undo, admin, whom, team }) {
+export function applicationsView({ data, campaign, answered, calendar, tasks, plane, other, outside, state, load, open, visible, decisions, undo, admin, whom, team }) {
   const status = (app) => {
     const answer = state.get(app);
     if (!answer) return html`<p role="status">${T.loading}</p>`;
@@ -93,12 +100,13 @@ export function applicationsView({ data, campaign, calendar, tasks, plane, other
   const notice = last && last.kind !== "undone" ? { done: { title: last.title }, name: last.kind === "refused" ? problemText(last.problem) : last.kind === "done" ? last.past : I.sending,
     undo: decisions.held() ? undo : null, dismiss: decisions.held() ? decisions.flush : decisions.dismiss } : {};
   const waiting = state.get(campaign), rows = waiting?.rows?.filter(visible) ?? [], visits = state.get(calendar);
+  const latest = !rows.length && !waiting?.partial ? waiting?.latest ?? [] : [];
   const apart = [...new Set([...(tasks ? [t.plane] : []), ...outside.map((app) => app.label)])];
   return html`<div class="ok-applications ok-all-group" data-ok-all-group ?data-admin=${Boolean(admin)}>
     ${campaign ? html`<section class="ok-campaign">
       <div class="ok-campaign-words">${title(campaign, campaign.responsible && H.responsible(campaign.responsible))}${status(campaign)}
-        ${waiting?.rows ? pieces(rows, open, waiting.partial) : nothing}</div>
-      ${rows.length ? pictures(rows, open) : nothing}</section>` : nothing}
+        ${waiting?.rows ? pieces(rows, open, waiting.partial, latest, answered, campaign) : nothing}</div>
+      ${rows.length ? pictures(rows, open) : latest.length ? pictures(latest, null, data.time_zone) : nothing}</section>` : nothing}
     ${calendar ? html`<section class="ok-appointments">${title(calendar, calendar.responsible && H.responsible(calendar.responsible))}${status(calendar)}
       ${visits?.rows && (visits.rows.length || !visits.partial) ? html`<h2>${t.visits(visits.rows.length && I.dates(visits.rows.length))}</h2>${appointments(visits.rows, data.time_zone)}` : nothing}</section>` : nothing}
     <div class="ok-app-more-work">
