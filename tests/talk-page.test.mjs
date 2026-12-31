@@ -9,7 +9,7 @@ import { startExample } from "../deploy/example/server.mjs";
 import { newClientId } from "../src/clients.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { BEA, OWNER } from "../test-support/tools.mjs";
-import { apiOf, browsers, wholeIn, withoutFieldSizing } from "../test-support/work-browser.mjs";
+import { apiOf, browsers, homeReady, PATIENCE, patient, showsLate, wholeIn, withoutFieldSizing } from "../test-support/work-browser.mjs";
 
 const HOME = "/next/", LIST = "/next/clientes/", LIMIT = 240_000, folder = await tempDir({ after }, "talk-page-"), HOTEL = newClientId(Buffer.alloc(16, 1));
 const engine = (name) => browsers().find((one) => one.name === name), PHONE = engine("webkit, phone"), COMPUTER = engine("chromium, computer");
@@ -40,15 +40,17 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
   async function as(t, [at, role]) {
     const own = await browsersOpen[at].newContext((at ? ANSWERERS : ASKERS).context), page = await own.newPage(), errors = [];
     t.after(() => own.close());
-    page.setDefaultTimeout(20_000);
+    page.setDefaultTimeout(PATIENCE);
     page.on("pageerror", (error) => / due to access control checks\.$/.test(error.message) || errors.push(error.message));
-    await page.addLocatorHandler(page.locator(".is-late button"), (late) => late.click());
+    await showsLate(page);
+    await patient(page);
     // Whoever asks has a browser that does not make a box as high as its text (whole-box.js).
     if (!at) await withoutFieldSizing(page);
     await page.goto(`${demo.address}${HOME}?rol=${role}`);
-    await page.locator(".ok-list-area[aria-busy=false] .ok-row").first().waitFor(); // While it is still reading, a press on a row can be lost.
+    await homeReady(page);
+    await page.locator(".ok-turns .ok-row").first().waitFor();
     return { page, errors, api: apiOf(page), wide: (at ? ANSWERERS : ASKERS).wide,
-      home: async () => { await page.goto(demo.address + HOME); await page.locator(".ok-list-area[aria-busy=false]").waitFor(); },
+      home: async () => { await page.goto(demo.address + HOME); await homeReady(page); },
       opens: async (words) => { await row(page, words).locator(".ok-row-main").click(); await panel(page).locator(".ok-talk, .ok-panel-do").first().waitFor(); await calm(page); } };
   }
 
@@ -67,7 +69,7 @@ for (const [name, ASKERS, ANSWERERS] of [["Lucía on a phone and Marta on a comp
     await button(panel(answerer.page), "Enviar").click();
     await said(panel(answerer.page)).getByText(WHICH).waitFor();
     // It stays open while she is in it, and says for whom it waits.
-    assert.match(await row(answerer.page, ASKED).evaluate((one) => one.textContent), /Le toca a Lucía/);
+    await row(answerer.page, ASKED).filter({ hasText: "Le toca a Lucía" }).waitFor({ state: "attached" });
     assert.equal(await turn(answerer.page).innerText(), "Le toca a Lucía");
     // A question is not what answers it: only a reply is.
     await button(panel(answerer.page), "Escribir lo que se guarda").waitFor();
@@ -234,9 +236,9 @@ test("whoever goes on typing after an answer puts nothing off and opens nothing,
   t.after(async () => { await browser.close(); await demo.close(); });
   for (const [role, asked, back] of [["admin", ASKED, "Preguntar a Lucía"], ["accounts", MOVED, null]]) {
     const own = await browser.newContext(COMPUTER.context), page = await own.newPage(), put = () => page.locator(".ok-row[data-later]").count();
-    page.setDefaultTimeout(20_000);
+    page.setDefaultTimeout(PATIENCE);
     await page.goto(`${demo.address}${HOME}?rol=${role}`);
-    await page.locator(".ok-list-area[aria-busy=false] .ok-row").first().waitFor(); await page.waitForLoadState("networkidle");
+    await homeReady(page); await page.waitForLoadState("networkidle");
     await row(page, asked).locator(".ok-row-main").click(); await calm(page);
     if (back) await button(panel(page), back).click();
     await box(panel(page)).click(); await page.keyboard.type(back ? WHICH : THAT); await page.keyboard.press("Enter");

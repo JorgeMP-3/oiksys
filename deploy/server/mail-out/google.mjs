@@ -8,8 +8,11 @@ import { pageOf } from "./sign-in.mjs";
 const DAY = 86400_000, SCOPE = "https://www.googleapis.com/auth/";
 /** Where it goes, from the pages of Google, and nowhere else. The first one is only opened by the browser of the person. */
 export const PLACES = { authorize: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", revoke: "https://oauth2.googleapis.com/revoke", userinfo: "https://openidconnect.googleapis.com/v1/userinfo", door: "https://gmailmcp.googleapis.com/mcp/v1" };
-/** How many pages of conversations are looked at and how many come in each one, how many long conversations are asked for whole, how many letters are asked for at a time, and how much of the text of each one is read. */
-const LOOK = { pages: 3, page: 50, whole: 10, together: 5, bytes: 128 * 1024 };
+/**
+ * How many pages of conversations are looked at and how many come in each one, how many long conversations are asked for whole, for the letters of somebody and for the ones of these days (`every`), how many letters
+ * are asked for at a time, and how much of the text of each one is read.
+ */
+const LOOK = { pages: 3, page: 50, whole: 10, every: 30, together: 5, bytes: 128 * 1024 };
 /** What Google counts for each action, and how much of the day one mailbox may take. Google gives 5,000 a day to the whole company, so an agent that does not stop asking leaves the others without mail. */
 const COSTS = { search_threads: 10 }, SHARE = 1500;
 
@@ -40,7 +43,7 @@ function atOf({ internalDate, date }) {
  *   `sends`, whether anything may be submitted; `share`, how much of the day of the company one mailbox may take; `places`, another Google, for a rehearsal
  */
 export function google({ id = "google", name = "Google", sends, accepted = false, places = PLACES, fetchImpl, now = Date.now, look = {}, share = SHARE }) {
-  const { pages, page: most, whole: long, together, bytes } = { ...LOOK, ...look }, call = doorOf({ address: places.door, fetchImpl });
+  const { pages, page: most, whole: long, every, together, bytes } = { ...LOOK, ...look }, call = doorOf({ address: places.door, fetchImpl });
   const page = pageOf({ ...places, issuers: ["https://accounts.google.com", "accounts.google.com"], does: { read: SCOPE + "gmail.readonly", send: SCOPE + "gmail.send" }, client: /^[\w-]{1,200}\.apps\.googleusercontent\.com$/, fetchImpl, now,
     // So that the key lasts, and it comes also the second time. What was allowed before is not added.
     more: { access_type: "offline", prompt: "consent", include_granted_scopes: "false" } });
@@ -72,8 +75,33 @@ export function google({ id = "google", name = "Google", sends, accepted = false
     },
     /** Gives `work` what can be done inside. `has`, what looks for the key in what comes from outside. */
     async open({ account, key, time, signal, has: found, registration, may }, work) {
-      const use = await enter({ account, key, registration, signal: until(time, signal), may }), threads = new Map(), ahead = new Map();
-      const whole = async (thread) => { const { messages } = await use("get_thread", { threadId: thread, messageFormat: "METADATA_ONLY" }); threads.set(thread, listOf(messages)); return threads.get(thread); };
+      const use = await enter({ account, key, registration, signal: until(time, signal), may }), threads = new Map(), ahead = new Map(), parts = new Set();
+      const whole = async (thread, messageFormat = "METADATA_ONLY") => { const { messages } = await use("get_thread", { threadId: thread, messageFormat }); threads.set(thread, listOf(messages)); parts.delete(thread); return threads.get(thread); };
+      /** Brings the conversations of a question into `threads`, the long ones whole and `long` of them at most, and says whether there is nothing else. `parts`: of which ones something is missing. `format`: how much comes of each letter. */
+      async function gather(query, long, format = "METADATA_ONLY") {
+        const longer = [];
+        let complete = true, next;
+        for (let n = 0; n < pages && (n === 0 || next); n++) {
+          const said = await use("search_threads", { query, pageSize: most, view: "THREAD_VIEW_" + format, ...(next ? { pageToken: next } : {}) });
+          next = typeof said.nextPageToken === "string" ? said.nextPageToken : null;
+          // Google keeps some to itself (what it takes for a fraud, or a rule of the company), and says how many at least.
+          if (said.omittedContent) complete = false;
+          for (const { id: thread, messages, messageCount } of listOf(said.threads)) {
+            threads.set(thread, listOf(messages));
+            // Of a long conversation only some come. Without the rest, one of theirs could be missing.
+            if (messageCount > threads.get(thread).length) { longer.push(thread); parts.add(thread); }
+          }
+        }
+        if (longer.length > long) complete = false;
+        await inGroups(longer.slice(0, long), (thread) => whole(thread, format).catch((error) => { if (error.code !== "gone") throw error; threads.delete(thread); complete = false; }));
+        return complete && !next;
+      }
+      /** Google does not mark what was answered. That its person wrote to them after it, in the same conversation, is the same. Null: something of that conversation is missing, and it could be that. */
+      const answeredIn = (thread, around, at, address) => around.some((one) => has(one, "SENT") && atOf(one) > at && [...one.toRecipients ?? [], ...one.ccRecipients ?? []].some((to) => same(to, address))) || (parts.has(thread) ? null : false);
+      // By this door the signature that Google checked comes only with some letters, and nobody has seen how Google calls itself there. So none is said to be checked.
+      const sentBy = (from) => ({ from: { name: lineOf(from.name, 200), address: lineOf(from.address, 254) }, sender_check: "unknown", signed_by: null });
+      /** Whether the key of this mailbox, or something else that opens, is in any of these texts. */
+      const filled = (all) => Boolean(found) && all.some((one) => typeof one === "string" && found(one));
       async function contentOf(messageId) {
         try { return await use("get_message", { messageId, messageFormat: "FULL_CONTENT" }); } catch (error) {
           if (!error.large) throw error;
@@ -87,25 +115,23 @@ export function google({ id = "google", name = "Google", sends, accepted = false
         async search({ who, days, most: wanted }) {
           const query = queryOf(who, days), since = now() - days * DAY, letters = [];
           if (!query) return { refs: [], complete: true };
-          let complete = true, next;
-          const longer = [];
-          for (let n = 0; n < pages && (n === 0 || next); n++) {
-            const said = await use("search_threads", { query, pageSize: most, view: "THREAD_VIEW_METADATA_ONLY", ...(next ? { pageToken: next } : {}) });
-            next = typeof said.nextPageToken === "string" ? said.nextPageToken : null;
-            // Google keeps some to itself (what it takes for a fraud, or a rule of the company), and says how many at least.
-            if (said.omittedContent) complete = false;
-            for (const { id: thread, messages, messageCount } of listOf(said.threads)) {
-              threads.set(thread, listOf(messages));
-              // Of a long conversation only some come. Without the rest, one of theirs could be missing.
-              if (messageCount > threads.get(thread).length) longer.push(thread);
-            }
-          }
-          if (longer.length > long) complete = false;
-          await inGroups(longer.slice(0, long), (thread) => whole(thread).catch((error) => { if (error.code !== "gone") throw error; threads.delete(thread); complete = false; }));
+          const complete = await gather(query, long);
           for (const [thread, messages] of threads) for (const one of messages) if (has(one, "INBOX") && isFrom(who, senderOf(one)) && atOf(one) >= since) letters.push({ ref: { thread, message: String(one.id) }, at: atOf(one) });
           const refs = letters.sort((a, b) => b.at - a.at).slice(0, wanted).map(({ ref }) => ref);
           await inGroups(refs, async ({ message }) => ahead.set(message, await contentOf(message).then((said) => ({ said }), (error) => ({ error }))));
-          return { refs, complete: complete && !next && letters.length <= wanted };
+          return { refs, complete: complete && letters.length <= wanted };
+        },
+        /** The letters that came since that moment, from anybody, the newest first: who, the subject, when, and whether it was answered. Of the text, nothing is asked for. `complete`: there are no more. */
+        async list({ since, most: wanted }) {
+          // Its pages do not say where one of its days begins: it is asked for one more, and the hour is looked at here.
+          const complete = await gather(`in:inbox newer_than:${Math.ceil((now() - since) / DAY) + 1}d`, every, "MINIMAL");
+          const found = [...threads].flatMap(([thread, messages]) => messages.filter((one) => has(one, "INBOX")).map((one) => ({ one, thread, at: atOf(one) }))).filter(({ at }) => at >= since).sort((a, b) => b.at - a.at);
+          const letters = found.slice(0, wanted).map(({ one, thread, at }) => {
+            const from = senderOf(one), letter = { ref: { thread, message: String(one.id) }, conversation: thread, at: new Date(at).toISOString() };
+            if (filled([one.subject, from.name, from.address])) return { ...letter, secret: true };
+            return { ...letter, ...sentBy(from), subject: lineOf(one.subject, 300), text: null, attachments: [], message: String(one.id), answered: answeredIn(thread, threads.get(thread), at, from.address) };
+          });
+          return { letters, complete: complete && found.length <= wanted };
         },
         /** One letter, whole but for what is attached. It is `gone` if it is not in the inbox any more. */
         async read(ref, reply = false) {
@@ -118,12 +144,8 @@ export function google({ id = "google", name = "Google", sends, accepted = false
           const files = listOf(said.attachments).map(({ filename }) => filename), html = !said.plaintextBody?.trim() && said.htmlBody, body = Buffer.from(String((html ? said.htmlBody : said.plaintextBody) ?? ""));
           const text = body.length ? readable(body.subarray(0, bytes), { type: html ? "text/html" : "text/plain", charset: "utf-8", truncated: body.length > bytes || Boolean(said.cut), has: found }) : null;
           // As in any other mail: one with the key of this mailbox inside is not given to anybody.
-          if (body.length && !text || found && [said.subject, from.name, from.address, ...files, said.plaintextBody, said.htmlBody].some((one) => typeof one === "string" && found(one))) return { ...letter, secret: true };
-          return { ...letter, from: { name: lineOf(from.name, 200), address: lineOf(from.address, 254) },
-            // By this door the signature that Google checked comes only with some letters, and nobody has seen how Google calls itself there. So none is said to be checked.
-            sender_check: "unknown", signed_by: null, subject: lineOf(said.subject, 300), text, attachments: files.map((one) => lineOf(one, 120) ?? "sin nombre"), message: ref.message,
-            // Google does not mark what was answered. That its person wrote to them after it, in the same conversation, is the same.
-            answered: around.some((one) => has(one, "SENT") && atOf(one) > at && [...one.toRecipients ?? [], ...one.ccRecipients ?? []].some((to) => same(to, from.address))),
+          if (body.length && !text || filled([said.subject, from.name, from.address, ...files, said.plaintextBody, said.htmlBody])) return { ...letter, secret: true };
+          return { ...letter, ...sentBy(from), subject: lineOf(said.subject, 300), text, attachments: files.map((one) => lineOf(one, 120) ?? "sin nombre"), message: ref.message, answered: answeredIn(ref.thread, around, at, from.address),
             ...(reply ? { thread: { conversation: ref.thread } } : {}) };
         },
       });

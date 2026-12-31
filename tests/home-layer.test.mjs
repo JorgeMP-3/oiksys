@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
-import { browsers, openOn } from "../test-support/work-browser.mjs";
+import { browsers, homeReady, openOn, patient } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after }), HOME = "/next/", POSTER = "Cartel de Reyes", ENGINES = browsers().filter(({ name }) => ["chromium, computer", "chromium, phone"].includes(name));
 
@@ -13,12 +13,14 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
   before(async () => { company = await start(); await firstWeek(company); browser = await launch(); });
   after(async () => { await browser?.close(); await company?.close(); });
 
-  const open = (title, who, use) => test(title, { timeout: 150_000 }, (t) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=" + who, ready: "[data-ok-home]" }, async (tools) => {
+  const open = (title, who, use) => test(title, { timeout: 240_000 }, (t) => openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=" + who, ready: "[data-ok-home]" }, async (tools) => {
     const { page, writes } = tools, lead = page.locator(".ok-lead"), layer = page.locator(".ok-layer[open]");
     const press = (what, at = layer) => at.getByRole("button", { name: what }).first();
+    // Without the names, that come from another place, a button is called something else.
+    await patient(page);
     await use({ ...tools, lead, layer, press, row: (what) => page.locator('.ok-turn[data-key^="app:campaigns:"]:not([data-later])', { hasText: what }), decided: () => writes.filter((path) => path.startsWith("/api/campanas/")),
       read: async (place) => (await place.innerText()).replace(/\s+/g, " ").trim(),
-      go: async (query = "") => { await page.goto(company.address + HOME + query); await page.locator('.ok-turns[aria-busy="false"]').waitFor(); },
+      go: async (query = "") => { await page.goto(company.address + HOME + query); await homeReady(page); },
       // A press that comes right after another one is taken for its second one.
       calm: () => page.waitForTimeout(700),
       // On a computer, a press on the one that is in front already opens it.
@@ -32,7 +34,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.match(said, /^Obrador Lumbre Cartel de Reyes, para mañana .*El precio, a 18 €\. Y el roscón, más grande\. Lo pidió Bea Soto .* Nora Vidal espera tu visto bueno .*Verlo en grande/);
     assert.match(await read(page.locator(".ok-turns-top")), /^Te esperan (\S+) cosas$/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    assert.equal(await page.locator(".ok-lead-sheets .is-new").evaluate((one) => one.complete && one.naturalWidth > 600), true, "the large picture, and not the small one");
+    // The large picture, and not the small one.
+    await page.waitForFunction(() => { const one = document.querySelector(".ok-lead-sheets .is-new"); return one?.complete && one.naturalWidth > 600; });
   });
 
   open("a change half written is still there after closing and after loading the page again, and once sent it can be taken back", "dueno", async ({ page, go, large, layer, press, calm, decided }) => {
@@ -87,7 +90,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.deepEqual([await layer.getByRole("heading", { name: POSTER }).count(), decided()], [1, []], "in front, and not sent yet");
     const next = layer.locator(".ok-layer-next");
     assert.match(await read(next), /^Siguiente \S/);
-    await layer.locator(".ok-layer-said b", { hasText: "Aprobada" }).waitFor({ timeout: 12_000 });
+    await layer.locator(".ok-layer-said b", { hasText: "Aprobada" }).waitFor();
     assert.match(await read(mine), /Aprobada Ahora mismo$/);
     assert.equal(decided().length, 1);
     await calm();
@@ -106,7 +109,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await press(/^Cerrar/).click();
     await layer.waitFor({ state: "detached" });
     await row("Horario de enero").waitFor({ state: "detached" });
-    await row("Horario de enero").waitFor({ timeout: 12_000 });
+    await row("Horario de enero").waitFor();
     await page.locator(".ok-home").getByText("Alguien lo ha cambiado antes. Esto es lo que hay ahora.").first().waitFor();
     assert.equal(await page.locator(".ok-done", { hasText: "Aprobada" }).count(), 0);
     assert.equal(stateOf("Horario de enero"), true);

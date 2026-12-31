@@ -5,11 +5,17 @@ const unavailable = () => fail(503, "unavailable");
 export const exact = (row, fields) => row && typeof row === "object" && !Array.isArray(row)
   && Object.keys(row).length === fields.length && fields.every(field => Object.hasOwn(row, field));
 
+/** What a read may ask for. */
+export const INPUTS = ["client", "who", "where", "since"];
+/** The agent says each thing that the read declares, and no other. Of the ones with `optional`, one at least. */
 export function inputOf(op, given) {
-  for (const name of ["client", "who", "where"]) {
-    const has = Object.hasOwn(given, name), value = given[name];
-    if (has !== Object.hasOwn(op.input, name)) invalid();
-    if (has && (typeof value !== "string" || !value.trim() || value.length > op.input[name].maxLength || /[\p{Cc}\p{Cf}]/u.test(value))) invalid();
+  const some = Object.keys(op.input).filter(name => op.input[name].optional);
+  if (some.length && !some.some(name => Object.hasOwn(given, name))) invalid();
+  for (const name of INPUTS) {
+    const has = Object.hasOwn(given, name), value = given[name], spec = Object.hasOwn(op.input, name) ? op.input[name] : null;
+    if (has ? !spec : spec && !spec.optional) invalid();
+    if (has && spec.type === "choice") { if (!spec.values.includes(value)) invalid(); continue; }
+    if (has && (typeof value !== "string" || !value.trim() || value.length > spec.maxLength || /[\p{Cc}\p{Cf}]/u.test(value))) invalid();
   }
 }
 

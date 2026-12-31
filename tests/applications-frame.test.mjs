@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek, PAGES } from "../test-support/company-with-applications.mjs";
-import { apiOf, browsers, keyboard, openOn } from "../test-support/work-browser.mjs";
+import { apiOf, browsers, keyboard, leavesLate, openOn } from "../test-support/work-browser.mjs";
 
 // Closed at the end of all, and not when the hook that started a company ends.
 const closers = [];
@@ -58,7 +58,7 @@ for (const { name, wide, launch, context } of browsers()) {
 
     open("from Inicio to each application and back, the frame is the same and in the same place", async ({ page }) => {
       // Nobody presses «Ver» here: the list of Inicio is not what is looked at.
-      await page.removeLocatorHandler(page.locator(".is-late button"));
+      await leavesLate(page);
       const home = await shape(page);
       for (const [path, label] of Object.values(PAGES)) {
         const direct = menu(page).locator(`a[href="${path}"]`);

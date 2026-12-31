@@ -148,7 +148,7 @@ export async function inventedGoogle({ now = Date.now, domain = "tejado.test", h
     if (name === "get_thread") { const all = chosen(values.threadId); return all.length ? { id: values.threadId, messages: all.map((one) => shown(one, values.messageFormat)) } : failed("NOT_FOUND", 404, "Requested entity was not found."); }
     const fits = finderOf(values.query, now(), google.folds), found = [...new Set(letters.filter(fits).map(({ thread }) => thread))].map(chosen).sort((a, b) => b.at(-1).at - a.at(-1).at), start = Number(values.pageToken ?? 0), size = Math.min(values.pageSize ?? 20, 50);
     // Of each one, five and no more.
-    return { ...(found.length ? { threads: found.slice(start, start + size).map((all) => (values.view === "THREAD_VIEW_IDS_ONLY" ? { id: all[0].thread } : { id: all[0].thread, messageCount: all.length, messages: all.slice(0, 5).map((one) => shown(one, "METADATA_ONLY")) })) } : {}),
+    return { ...(found.length ? { threads: found.slice(start, start + size).map((all) => (values.view === "THREAD_VIEW_IDS_ONLY" ? { id: all[0].thread } : { id: all[0].thread, messageCount: all.length, messages: all.slice(0, 5).map((one) => shown(one, (values.view ?? "THREAD_VIEW_MINIMAL").replace("THREAD_VIEW_", ""))) })) } : {}),
       ...(found.length > start + size ? { nextPageToken: String(start + size) } : {}), ...(google.omits ? { omittedContent: { omittedReasonCounts: [{ reason: "SUSPICIOUS_SENDER", omittedCount: 1 }] } } : {}) };
   }
   async function door(req, res, body) {

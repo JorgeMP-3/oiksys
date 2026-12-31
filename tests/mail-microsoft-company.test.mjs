@@ -177,7 +177,7 @@ test("whoever administers knows it a month before the registration ends, and nob
   assert.deepEqual([await world.home(ada), (await world.shown()).registration.until], [404, soon], "there is time");
   world.clock += 16 * DAY;
   assert.deepEqual(await world.home(ada), [{ provider: "microsoft", name: "Microsoft 365", what: "read", until: soon, stopped: false }]);
-  assert.deepEqual([await world.home(owner), (await world.ask("/home", ada)).status], [404, 403], "nobody else is told, and an agent does not ask for it");
+  assert.deepEqual([await world.home(owner), (await world.ask("/home", ada)).status], [404, 403], "nobody else is told, and the pass that reads letters does not ask for it");
   assert.deepEqual(await rows(), [[CHANGE, soon]]);
   world.clock = Date.parse(soon) + HOUR;
   assert.deepEqual([await world.read(owner), (await world.me(owner)).state, (await world.me(owner)).provider.stopped], [["registration_expired", []], "connected", true]);

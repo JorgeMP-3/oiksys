@@ -122,7 +122,7 @@ test("what only lacks «Permitir» is named as in Mi perfil, never what the pers
     return heard;
   };
   assert.equal((await consent("DELETE")).status, 200);
-  assert.deepEqual(await list(), { operations: [], changes: [], not_allowed: [{ app: "Inicio", purpose: HOME }, { app: "Búsqueda", purpose: SEARCH }, { app: "Citas", purpose: SEE }, { app: "Citas", purpose: CHANGE }, { app: "Citas", purpose: MAKING }] });
+  assert.deepEqual(await list(), { operations: [], changes: [], not_allowed: [{ app: "Inicio", purpose: HOME }, { app: "Búsqueda", purpose: SEARCH }, { app: "Citas", purpose: SEE, id: READ, kind: "read" }, { app: "Citas", purpose: CHANGE, id: MOVE, kind: "change" }, { app: "Citas", purpose: MAKING, id: "appointments.make@1", kind: "change" }] });
   assert.deepEqual(await named(), [HOME, SEARCH, SEE, CHANGE, MAKING]);
   // Asked for all the same, it says which line is off, as the list does. That is before any name is looked at: with one of nobody it is the same.
   assert.deepEqual([await prepare(), await prepare({ client: "Nadie Conocido" }), await read(READ), await read("nobody.has@1")], [lineOff(CHANGE), lineOff(CHANGE), hidden, hidden]);

@@ -127,6 +127,7 @@ sudo deploy/server/forward --remove 8473        # inside the container
 - Opening an invitation or a recovery link leaves any session of that browser alone. **Continuar** closes it, in the portal too, before asking for the face or a password. Whoever stops there and opens the portal reaches the sign-in. Use a private window to keep both sessions.
 - Each page says whose account it is. A browser holds one enrolment or sign-in at a time. If another invitation or the sign-in page is opened in another tab, the first one goes back to its first page when used, says that it has to start again and saves nothing typed until then. They delete the entry they had already added to their code app, because the key is new. A phone replaces the key of the face by itself. If the other person presses **Continuar** or signs in, the enrolment that was halfway ends and its link no longer works: send them another one.
 - Invitation and recovery links expire in 24 hours and work once: **Continuar** spends them. From then on the person has 15 minutes to finish in that same browser, where the same message also opens the enrolment again. After that time, or in another browser, the page says that the link no longer works. Resend it from their page in **Administración**, or repeat `recover`. If the page of the code is loaded again, it asks for the password again: the same or another. On a shared computer, do not leave before you are in the portal, and sign out when you go: during those 15 minutes, whoever sits down there could finish your enrolment with a password or a face of their own, and what you chose would not open your account. If you left the page of the code open on the screen, they could also type a code and be in without you noticing. If you must, press **¿No eres tú?** or close the private window, and ask for another link. Unopened links survive a restart of the delivery service. Before the owner's first sign-in, `sudo deploy/server/oiksys resend` sends a new link and invalidates the old one.
+- With more than a few clients or people, [load them from a list](#fill-the-company-from-a-list).
 - In Inicio, press **Añade tu primer cliente**. The first owner of a new company sees that client in **Clientes** and **Inicio**. Open it and under **Lo que sabemos** press **Escribir**, save the text and confirm it.
 - The installer records [four personal permissions](contracts/oiksys-permisos-v1.md#the-first-owner-of-a-new-company) for all current and future clients. Find them under the owner's name in **Administración** and their history in **Registro**. An owner can change or withdraw them. An update, a restore or a restart preserves the company's choices. A later owner receives no automatic access. When changing owners, review the former owner's personal permissions too, because those remain. With them, somebody who stays as an administrator can still give an agent of the company every client.
 - The rest of the team starts without access to any client. To share the list, open **Administración**, choose a person, or a role in **Puestos**, press **Dar un permiso** and give **Clientes**, for all the clients or some of them. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, press **Cambiar** beside **Clientes**, choose **Solo estos clientes** and untick it. From then on, a client that is registered later has to be ticked for them.
@@ -137,6 +138,67 @@ sudo deploy/server/forward --remove 8473        # inside the container
 - Nobody can disable or unlink the owner or their own account through administration. The server checks this on every order.
 - In **Mi perfil**, **Código fuente de esta versión** downloads the committed source. Guests have the same link on their page. The archive excludes the installation directory and Git history.
 - Use **Salir** on shared computers. A successful sign-out ends both the portal and Authentik sessions in that browser. If the portal reports a failure, retry before leaving.
+
+## Fill the company from a list
+
+Whoever installs can load the clients and the people at once, from two lists, instead of writing them one by one in the portal. The program first says line by line what it would do. Nothing is saved until you say yes, and **it writes to nobody**: the invitations are asked for apart, in step 5.
+
+**The real lists are personal data. Write them on the server of the company and nowhere else:** not in this repository, not in a chat, not on the machine where OikSys is developed. If the company already has them in a spreadsheet, save it as CSV there, take the file straight to the folder of step 1 with those same names, and delete every other copy.
+
+1. **Make a folder that only root reads,** and write the clients in it. The first line names the columns. Only `Cliente` is needed. The rest is whom to call there.
+
+   ```sh
+   sudo install -d -m 700 /root/listas
+   sudo nano /root/listas/clientes.csv
+   ```
+
+   ```text
+   Cliente;Contacto;Teléfono;Correo
+   Óptica Sol;Marta Ruiz;600 000 001;marta@optica-sol.test
+   Panadería Luna;Recepción;600 000 002;
+   Taller Río;;;
+   ```
+
+   **If the company uses Plane, the program writes this list from its projects,** and each client comes already linked to its own. In Plane, in the settings of your profile, under **Tokens de acceso personal**, make a key that ends tomorrow. Paste it when the program asks for it, and delete it there afterwards. Then take away the rows that are not clients: Plane also has projects that are of nobody.
+
+   ```sh
+   sudo deploy/server/oiksys list-from-plane https://plane.example.test/demo /root/listas/clientes.csv
+   ```
+
+2. **Write the people,** with `sudo nano /root/listas/personas.csv`. `Puesto` is **Equipo** or **Invitado**, for somebody from outside the team. `Clientes` says which ones they see: their names as in the other list, with a vertical bar `|` between them, or `todos` for all, also the ones that come later. Empty, they see none until somebody gives them one. Somebody from outside the team has none.
+
+   ```text
+   Nombre;Correo;Puesto;Clientes
+   Ana Vidal;ana@workshop.test;Equipo;Óptica Sol | Panadería Luna
+   Luis Mora;luis@workshop.test;Equipo;todos
+   Eva Gil;eva@outside.test;Invitado;
+   ```
+
+   A spreadsheet does the same: one column for each word of the first line, and **Guardar como → CSV**. It can separate with semicolons or commas and write the accents in its own way. Give the column of telephones the format of text before you fill it: otherwise a spreadsheet eats the `+` or the first zero.
+
+3. **Read what would happen.** From the checkout of the release that is running, with the company started:
+
+   ```sh
+   sudo deploy/server/oiksys fill --clients /root/listas/clientes.csv --people /root/listas/personas.csv
+   ```
+
+   Each line is created, is there already or is wrong. **While one is wrong nothing can be saved:** correct in the file the lines that it names and give the same order again. Either list can go alone. The clients go first, or together with the people who see them.
+
+4. **If it is what you want, type `sí`,** with or without the accent. All of it is saved, or nothing. If something changed in OikSys while you were reading, it saves nothing and shows it again. If the connection is cut, give the same order again: what is done is not done twice.
+
+5. **Invite them when the company is ready.** Each person is already in **Administración**, under **Aún no han entrado**, with **Sin invitar todavía**. Look there at one or two, and then:
+
+   ```sh
+   sudo deploy/server/oiksys invite
+   ```
+
+   It says to whom it would write and asks you to type how many they are. **A mail cannot be taken back, and its link expires in 24 hours:** do it when they can open it. To write to only one, put their address at the end, or press **Enviar la invitación** in their page. If the link of somebody expires, send another one from their page too, with **Reenviar invitación**.
+
+6. **Delete the lists** when everybody is in: `sudo rm -r /root/listas`. OikSys keeps no copy of them. In **Administración → Registro** it says when a list was loaded and how many came in, as **Quien lleva el servidor**.
+
+**The same list again changes nothing.** With new rows it adds only those. It never takes anything away and never changes who is there: if a line says something else, such as another role or fewer clients, the program says the difference and somebody decides it in **Administración**. To take somebody away, use **Administración** too.
+
+**An administrator does not come out of a list.** Load that person as **Equipo**, and the owner changes the role afterwards. The [contract](contracts/oiksys-lists-v1.md) has the limits of each column.
 
 ## Change the name, the logo or the word for clients
 
@@ -580,7 +642,7 @@ An installation that already has Tareas gets the one of a new release in this or
 
 ### Buzón, what somebody has written to a person
 
-The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me ha escrito Luis?», «Dile que sí» and «Escribe a Inés que las fotos son el viernes».
+The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me han escrito hoy?», «¿Qué me ha escrito Luis?», «Dile que sí» and «Escribe a Inés que las fotos son el viernes».
 IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Buzón needs [the door for agents](#the-door-for-agents) open.
 **It has been tested with invented mail servers and never with a real account.** Without a password, see [Google](#the-mail-of-google-without-a-password) and [Microsoft 365](#the-mail-of-microsoft-365).
 

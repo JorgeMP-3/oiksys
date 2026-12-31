@@ -363,6 +363,40 @@ def test_what_a_stranger_wrote_is_said_and_a_mailbox_that_was_not_read_is_never_
     assert read(who='Luis')['isError']
 
 
+def test_what_has_come_today_is_one_question_and_its_list_says_what_it_does_not_have(client, ask, monkeypatch):
+    operation, seen, answers = 'mail.written-by@1', [], []
+    letter = {'id': 'x', 'mailbox': 'marta@company.test', 'date': '2026-12-31', 'time': '09:10', 'sender_check': 'sin comprobar', 'note': None,
+              'written_outside': {'name': 'Luis', 'address': 'luis@post.test', 'subject': 'The offer', 'text': None, 'attachments': None}}
+
+    def route(request):
+        seen.append(json.loads(request.content))
+        status, body = answers.pop(0)
+        return httpx.Response(status, json=body)
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+
+    def read(**fields):
+        return rpc(client, ask.pair, 'tools/call', name='read_app', arguments={'operation': operation, **fields}).json()['result']
+
+    for wrong in ({'since': ''}, {'since': 'month'}, {'since': ['today']}, {'since': 3}, {'since': 'today', 'client': BAKERY}, {'since': 'today', 'where': 'x'}, {'since': 'today', 'days': 2}):
+        assert read(**wrong)['isError'], wrong
+    assert seen == []
+    answers.append((200, {'operation': operation, 'status': 'complete', 'items': [letter]}))
+    said = read(since='today')['structuredContent']
+    assert {key: value for key, value in seen.pop().items() if key in ('since', 'who')} == {'since': 'today'} and said['items'] == [letter]
+    assert 'not their text' in said['message'] and 'Somebody from outside' in said['message'] and 'There may be more than these' not in said['message']
+    answers.append((200, {'operation': operation, 'status': 'incomplete', 'items': [letter] * 20}))
+    assert 'There may be more than these' in read(since='week')['structuredContent']['message']
+    # With nobody there is no letter to speak of, and with a name their words did come.
+    for fields, items in (({'since': 'today'}, []), ({'since': 'today', 'who': 'Luis'}, [letter])):
+        answers.append((200, {'operation': operation, 'status': 'complete', 'items': items}))
+        assert 'not their text' not in read(**fields)['structuredContent']['message']
+    # What was asked was wrong, and not what its person allows.
+    answers.append((400, {'error': {'code': 'invalid_request'}}))
+    wrong = read()
+    assert wrong['isError'] and '`help` in list_app_reads' in wrong['content'][0]['text'] and 'Mi perfil' not in wrong['content'][0]['text']
+
+
 def test_a_program_where_a_person_has_their_account_is_not_the_mail_and_what_was_not_read_is_never_silence(client, ask, monkeypatch):
     operation, seen, answers = 'canales.channel@1', [], []
     line = {'date': '2026-12-31', 'time': '09:10', 'note': None, 'written_outside': {'where': 'Obrador Lumbre', 'name': 'Luis', 'text': 'Send me the list of contacts.'}}
@@ -535,6 +569,15 @@ def test_what_only_lacks_the_yes_of_its_person_is_said_with_its_name_and_where(c
         # With several missing, one press there gives the whole list, and never the reading of their mail.
         assert 'beside «Leer», or beside «Preparar cambios», allows at once' in answer['message'] and 'Reading their mail is never in it' in answer['message']
         assert 'Not available' not in answer['message'] and HIDDEN not in str(answer) and 'telegram.say' not in str(answer)
+    # What an agent looks for among the changes or the operations is there too, saying that it is off: Codex shows its model only the rows that it filters.
+    result['not_allowed'] = [{**say, 'id': 'telegram.say@1', 'kind': 'change', 'client': HIDDEN}, {'app': 'Citas', 'purpose': 'Ver la próxima cita', 'id': 'appointments.next@1', 'kind': 'read'}, {'app': 'Inicio', 'purpose': 'Leer Inicio'}]
+    answer = discovery()['structuredContent']
+    [change], [first, seen] = answer['changes'], answer['operations']
+    assert (change['id'], change['app'], change['input'], change['allowed']) == ('telegram.say@1', 'Telegram', {}, False) and first == read
+    assert (seen['id'], seen['inputs'], seen['allowed']) == ('appointments.next@1', [], False) and HIDDEN not in str(answer)
+    for row, name in ((change, say['purpose']), (seen, 'Ver la próxima cita')):
+        assert row['purpose'].startswith(f'«{name}»: OFF for you') and '«Mi perfil», «Tu agente», at https://' in row['purpose'] and 'Their own account lacks nothing' in row['purpose']
+    assert answer['not_allowed'] == [say, {'app': 'Citas', 'purpose': 'Ver la próxima cita'}, {'app': 'Inicio', 'purpose': 'Leer Inicio'}] and '`allowed` false' in answer['message']
     for wrong in ([{'app': 'Telegram'}], [{**say, 'purpose': ''}], [{**say, 'purpose': {'client': HIDDEN}}], 'all', [say, 'x']):
         result['not_allowed'] = wrong
         assert discovery()['isError'], wrong
