@@ -61,7 +61,7 @@ function validate(file, text, shared) {
     check(!ts.isImportEqualsDeclaration(node) && !ts.isImportTypeNode(node) && !ts.isMetaProperty(node) &&
       node.kind !== ts.SyntaxKind.ImportKeyword && !(ts.isIdentifier(node) && ["require","process","Worker","SharedWorker","eval"].includes(node.text)),
       file + ": static imports only. Use browser components and the documented hooks.");
-    check(!ts.isWhileStatement(node) && !ts.isDoStatement(node) && !(ts.isForStatement(node) && !node.condition),
+    check(!ts.isWhileStatement(node) && !ts.isDoStatement(node) && !ts.isForStatement(node),
       file + ": use a bounded iteration over data instead of a potentially unbounded loop.");
     ts.forEachChild(node,inspect);
   }

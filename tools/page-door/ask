@@ -3,7 +3,7 @@
 set -euo pipefail
 url=$(incus config get oiksys-page-door-20261231 environment.PLACE_ADDRESS)/mcp
 cd /home/dev/oiksys/notes/page-door-20261231/empty
-exec codex exec --ignore-user-config --no-read-memories --no-subagents --skip-git-repo-check \
+exec codex exec --ignore-user-config --disable memories --disable multi_agent_v2 --skip-git-repo-check \
   --sandbox read-only --effort medium --disable shell_tool --disable unified_exec --disable view_image \
   --disable image_generation --disable apps --disable multi_agent --web-search disabled \
   -c 'skills.bundled.enabled=false' -c 'project_doc_max_bytes=0' -c 'approval_policy="never"' \
