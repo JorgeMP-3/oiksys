@@ -23,7 +23,7 @@ nothing is decided, sent, marked as seen or put off from here.
 | A [new letter](oiksys-mail-v1.md#writing-first) | To a contact in the card of a client that they see, also «Lo que sabemos», which has that contact, and it is told as the others. To somebody who only wrote to them, or without «Lo que sabemos», only that there is one and what became of it |
 | Problems and Herramientas that somebody handed in | The line of Inicio |
 
-What stays closed is named in `not_allowed`, with the name of its place, only to whoever has something there.
+What stays closed is named in `not_allowed`, with the name of its place, only to whoever has something there. Where the person has no permission any more there is nothing to allow, and it is not named.
 
 ## One Inicio, for the page and for the agent
 
@@ -65,7 +65,7 @@ what somebody withdrew today is told each time and not once. What is on the page
   - `says`, the line under its name. `asks`, what somebody asks of this person and who. `for_day`, `late` and `urgent`. `since`. `by_agent`, which agent prepared it. `text`, the first 600 characters of its own text. Of a change that ended and still has to be seen, `result` and `why`, as in `prepared`. Of a letter that waits and cannot leave any more, only `why`.
   - **`wrote`, what somebody wrote of it, in their very words,** with who and when: the change that they ask for, or the one that was asked for the version before. It is always apart from what the portal says: where the line of the page quotes it, `says` stops before.
 - **`day`**, the appointments of today by their hour, of every client at once: also the ones whose hour is `past` and nobody has marked as arrived. `noted_by`, who noted it when it was somebody else. **`next`**, the ones after today that the page has, and **`notices`**, the news that ask for nothing.
-- **`prepared`** is what became of [the changes](oiksys-proposals-v1.md) that the agents of this person prepared for the last seven days, the last one first and thirty at most, in the words of [«Lo que ha hecho tu agente»](oiksys-agent-reads-v1.md). **Only what says `waiting: true` still waits.** `answer` is
+- **`prepared`** is what became of [the changes](oiksys-proposals-v1.md) that the agents of this person prepared for the last seven days, the last one first and thirty at most, in the words of [«Lo que ha hecho tu agente»](oiksys-agent-reads-v1.md). **Only what says `waiting: true` still waits.** One that waits and that its person cannot answer now does not say it, and `answer` does. `answer` is
   what its person decided and when, or until when it waits, `result` how it ended, `why` what stopped what was not done, and `about` which one it was, while [that is kept](oiksys-proposals-v1.md): without it, nor `wrote` in an answer to a letter, the agent is told not to take another one of that client for it. `by` is the program that prepared it, and `by_you`, that it was this connection. No code goes in any of them.
   **How it ended is what the page says of it,** from the same place ([`change-ending.mjs`](../../src/change-ending.mjs)). Of what nobody knows, such as a message that was cut while it left, there is no `why`: `result` says that nobody knows and where to look, and it is not to be
   prepared again before that. What went to one person says nobody's name: «Pregunta a esa persona si lo tiene».
@@ -97,6 +97,7 @@ Three answers to three letters are told apart in the page at a glance, and an ag
 - **It is the Inicio of that person at that moment,** with the role, the permissions and the clients that they have. Each application is told only the clients that they read there, by [a pass of the agent](oiksys-identity-v1.md#the-pass) for its operation `inicio` and
   nothing else. If it answers with one that it was not asked for, nothing of it is given and it goes in `failed`. A change whose client they do not see any more says neither the client nor what it was about.
 - **Who may read it is of one moment.** Role, permissions, clients, what the person allowed, the switches and the connection are read before and after, and with any change in the middle nothing is given: 503 `unavailable`, and asking again works. What is in it is as it was when each thing was read: something that is withdrawn or decided meanwhile can come as it was up to thirteen seconds before.
+  A client given and taken away in the middle leaves both ends the same: what a source answered with it is not believed, and that source is read again or goes in `failed`.
 - **Whatever is slow does not hold back the rest.** An application has eight seconds, and one that was asleep is asked once more, as in the page. At thirteen the agent gets what there is, and what is missing goes in `failed`.
 - Two of these readings or searches look in the portal at the same time, and the others wait their turn, [as with the search](oiksys-agent-search-v1.md#what-nobody-may-notice).
 

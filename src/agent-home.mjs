@@ -41,10 +41,12 @@ const canTell = (one, known) => ofNobody(one) && (!one.parts[0].letter || Boolea
 const cut = (text, most) => { const all = Array.from(text); return all.length > most ? all.slice(0, most - 1).join("").trimEnd() + "…" : text; };
 const only = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined && value !== null && value !== "" && value !== false && !(Array.isArray(value) && !value.length)));
 
-/** What an application sends to Inicio, for an agent: with one thing of a client that it was not asked for, nothing is believed. */
+/** Each client that something is of, wherever it says so. */
+const clientsIn = value => (value === null || typeof value !== "object" ? [] : Object.entries(value).flatMap(([key, one]) => (key === "client" && one != null ? [one.id] : clientsIn(one))));
+/** What a source answers, for an agent: with one thing of a client that it was not asked for, nothing is believed. The portal may be reading one that was given and taken away in the middle. */
 function sentIn(body, clients) {
-  const names = new Set(clients.map(({ id }) => id)), all = ["items", "recent", "withdrawn"].flatMap(list => (Array.isArray(body?.[list]) ? body[list] : []));
-  if (all.some(one => one?.client != null && !names.has(one.client.id))) fail(503, "unavailable");
+  const names = new Set(clients.map(({ id }) => id));
+  if (clientsIn(body).some(id => !names.has(id))) fail(503, "unavailable");
   return body;
 }
 
@@ -58,9 +60,10 @@ export class AgentHome extends AgentLook {
     Object.assign(this, { page, portal, did, timeZone, now, limit, wakes, answers, may: searchRateLimit(now, PER_SECOND) });
   }
 
-  /** Whether what their agents prepared in a program is for this one: its person lets it read there or, where nothing is read, prepare there. */
+  /** Whether what their agents prepared in a program is for this one: its person lets it read there or, where nothing is read, prepare there. `none`: that person has nothing there now, and there is nothing to allow. */
   async #opens(tx, { who, has }, app) {
     const reads = [...this.reads.reads.values()].filter(({ dueno }) => dueno === app), lines = reads.length ? reads : [...this.reads.actions.values()].filter(({ dueno }) => dueno === app);
+    if (!lines.some(op => permitted(who, op))) return "none";
     if (!lines.some(op => permitted(who, op) && has(op))) return "not_allowed";
     return (await programState(tx, app)).enabled ? "open" : "disabled";
   }
@@ -91,16 +94,17 @@ export class AgentHome extends AgentLook {
   }
 
   /** What became of what their agents prepared these days, as «Lo que ha hecho tu agente» says it in «Mi perfil». Of a program that is closed for this agent, only its place, because there is something. */
-  async #became(given, { prepared }, closed) {
+  async #became(given, { prepared, clients: theirs }, closed) {
     const person = given.person_id, all = readsOf({ status: 200, body: await this.turn(() => this.did.own(person, person, { agent: null, client: null })) });
     if (all.kind !== "ready") throw new Error("agent_reads_invalid");
+    sentIn(all.changes.lines.filter(({ personal }) => !personal).flatMap(({ clients }) => clients.map(client => ({ client }))), theirs);
     const when = at => longMoment(at, new Date(this.now()), this.timeZone), recent = all.changes.lines.filter(({ at }) => Date.parse(at) >= this.now() - NEWS), mine = recent.filter(({ app }) => prepared[app.id] === "open");
-    for (const { app } of recent) if (prepared[app.id] !== "open") closed[prepared[app.id] ?? "not_allowed"].push(app.name);
+    for (const { app } of recent) if (prepared[app.id] !== "open") closed[prepared[app.id] ?? "not_allowed"]?.push(app.name);
     const shown = mine.slice(0, MOST.prepared), parts = await this.#parts(person, shown.map(({ id }) => id));
     return { more: mine.length - shown.length, rows: shown.map(one => {
       const said = saidOf(one, when), clients = one.personal ? [] : one.clients, own = (parts.get(one.id) ?? []).filter(({ client }) => client === null || clients.some(({ id }) => id === client));
       const { result = said.result, why } = this.#ending({ operation: one.change, personal: one.personal, program: one.app.name, parts: own });
-      return { id: one.id, ...only({ what: said.what, clients: clients.map(({ id, name }) => ({ id, name })), prepared: when(one.prepared), by: one.agent.program, by_you: one.agent.id === given.connection_id, waiting: one.state === "waiting",
+      return { id: one.id, ...only({ what: said.what, clients: clients.map(({ id, name }) => ({ id, name })), prepared: when(one.prepared), by: one.agent.program, by_you: one.agent.id === given.connection_id, waiting: one.state === "waiting" && !one.closed,
         answer: `${said.yes}. ${said.when}.`, result, why }) };
     }) };
   }
@@ -137,9 +141,9 @@ export class AgentHome extends AgentLook {
     const itsOwn = id => !id.startsWith("app:") || apps.has(items.find(item => "app:" + item.id === id)?.home), stateOf = ({ operation }) => scope.prepared[operation.split(".")[0]] ?? "not_allowed";
     const read = async url => {
       if (apps.has(url)) return this.#ask(given, apps.get(url));
-      const { pathname, searchParams } = new URL(url, "http://portal"), own = this.portal[pathname] ?? fail(404, "not_found"), body = await this.turn(() => own(scope.identity, searchParams));
+      const { pathname, searchParams } = new URL(url, "http://portal"), own = this.portal[pathname] ?? fail(404, "not_found"), body = sentIn(await this.turn(() => own(scope.identity, searchParams)), scope.clients);
       if (pathname !== PROPOSALS) return body;
-      for (const one of body.proposals) if (stateOf(one) !== "open") closed[stateOf(one)].push(programs.get(one.operation.split(".")[0])?.label ?? T.agentHome.program);
+      for (const one of body.proposals) if (stateOf(one) !== "open") closed[stateOf(one)]?.push(programs.get(one.operation.split(".")[0])?.label ?? T.agentHome.program);
       const seen = body.proposals.filter(one => stateOf(one) === "open"), { told, theirs } = await this.#tells(given.person_id, seen, scope.known);
       const open = seen.map(one => (!ofNobody(one) && theirs.has(one.id) ? { ...one, subject: null, words: undefined } : one));
       for (const one of open) names.set(one.id, { ...one, told: told.get(one.id) });

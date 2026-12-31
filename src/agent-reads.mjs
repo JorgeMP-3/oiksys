@@ -17,8 +17,9 @@ const GIVEN = `SELECT connection_id AS agent, person_id AS person, program, clie
     WHERE q.client_id = ANY($1) AND l.at >= $2 AND ($3::text IS NULL OR l.person = $3) AND l.connection IS NOT NULL AND l.action IN ('read', 'drafted', 'prepared_message')`;
 
 export class AgentReads {
-  /** context: the ContextStore, which says which clients somebody reads and which day it is in the company. */
-  constructor(context, timeZone) { this.context = context; this.permissions = context.permissions; this.now = context.now; this.timeZone = timeZone; }
+  /** context: the ContextStore, which says which clients somebody reads and which day it is in the company. `waits(person)`: the changes that this person
+   * finds in Inicio now, `{ proposals }` (proposals.mjs). */
+  constructor(context, timeZone, waits = null) { this.waits = waits; this.context = context; this.permissions = context.permissions; this.now = context.now; this.timeZone = timeZone; }
 
   /** The first of the days that are shown, and from which moment to look: a day before, which is more than any time zone moves a day. */
   days() {
@@ -63,10 +64,15 @@ export class AgentReads {
 
   /** To a person, what their own agents did, and what is only theirs. `looking`: who the session is, as the permissions know it. `person`: the same one as the agents know it. */
   async own(looking, person, only) {
-    return this.permissions.snapshot(async tx => {
+    const found = await this.permissions.snapshot(async tx => {
       const all = await this.lines(tx, looking, person), rows = this.only(all, only), acts = await this.acts(tx, looking, person, all), who = await this.names(tx, acts.changes(null).map(row => row.receiver_id));
       return { schema_version: AGENT_READS_SCHEMA, days: READS_DAYS, total: rows.length, lines: rows.slice(0, READS_MOST).map(this.line), ...this.acted(acts, only, who) };
     });
+    const waiting = [found.changes, found.personal.changes].flatMap(({ lines }) => lines).filter(({ state }) => state === "waiting");
+    // Of one that waits and is not in Inicio nobody is going to get a yes: they have lost a client of it, or the permission. When that cannot be known, nothing is said of it.
+    const open = waiting.length && this.waits ? await this.waits(person).then(({ proposals }) => new Set(proposals.map(({ id }) => id)), () => null) : null;
+    if (open) for (const one of waiting) if (!open.has(one.id)) one.closed = true;
+    return found;
   }
   /** To whoever administers, everybody's, with the agents and the clients that there are to choose from. `identity`: who the session is. Whether they
    * administer is asked again here: they may have stopped after the session was read. */

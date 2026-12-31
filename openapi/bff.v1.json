@@ -12728,6 +12728,10 @@
                                 ],
                                 "description": "What is known of it now. unknown is not that it was not done"
                               },
+                              "closed": {
+                                "const": true,
+                                "description": "It waits and its person cannot answer it now: it is not in Inicio"
+                              },
                               "at": {
                                 "type": "string",
                                 "format": "date-time",
@@ -12951,6 +12955,10 @@
                                       "unknown"
                                     ],
                                     "description": "What is known of it now. unknown is not that it was not done"
+                                  },
+                                  "closed": {
+                                    "const": true,
+                                    "description": "It waits and its person cannot answer it now: it is not in Inicio"
                                   },
                                   "at": {
                                     "type": "string",

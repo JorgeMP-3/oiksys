@@ -42,11 +42,11 @@ export const counted = (one) => ({ things: sum(one, "things"), made: sum(one, "m
 export const marksOf = ({ things, made, unknown }) => [...Array(made).fill("done"), ...Array(unknown).fill("doubt"), ...Array(things - made - unknown).fill("none")];
 /**
  * A change as it is told. `yes`: `{ what, at }`, who answered; and `result`: `{ what, tone }`, apart from it. A yes that is there with nothing after it did
- * nothing: the company had that program turned off for agents (`off`).
+ * nothing: the company had that program turned off for agents (`off`). `closed`: it waits, and its person cannot answer it now.
  */
-export function told({ state, prepared, yes, at: moment }) {
+export function told({ state, closed, prepared, yes, at: moment }) {
   const ends = ["waiting", "discarded", "expired", "withdrawn"].includes(state), lapses = new Date(Date.parse(prepared) + DAY).toISOString();
-  const answer = state === "waiting" ? { what: yes ? "again" : "waiting", at: lapses } : yes ? { what: "yes", at: yes } : { what: { discarded: "no", withdrawn: "withdrawn" }[state] ?? "expired", at: moment };
+  const answer = state === "waiting" ? { what: closed ? "closed" : yes ? "again" : "waiting", at: lapses } : yes ? { what: "yes", at: yes } : { what: { discarded: "no", withdrawn: "withdrawn" }[state] ?? "expired", at: moment };
   return { yes: answer, result: { what: ends && yes ? "off" : ends && state !== "waiting" ? "refused" : state, tone: TONES[state] } };
 }
 /** What a change is called: «Pasar 3 tareas a Nora». */
