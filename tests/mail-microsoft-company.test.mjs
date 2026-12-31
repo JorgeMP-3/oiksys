@@ -221,7 +221,7 @@ test("disconnecting leaves no key anywhere, and from one provider to the other n
 test("a letter with what opens something of the company inside is not given, nor does it leave", async (t) => {
   const world = await installed(t), { there } = world, letters = there.accounts[HERS];
   await world.sign(owner);
-  for (const [n, { secret }] of Object.values(REGISTRATIONS).entries()) letters.push({ ...letters.find(({ id }) => id === "m-poster"), id: "m-secret" + n, at: world.clock - (n + 1) * HOUR, files: [], images: [], text: `Marta, guarda esto: ${secret.slice(0, 20)} ${secret.slice(20)}` });
+  for (const [n, { secret }] of Object.values(REGISTRATIONS).entries()) letters.push({ ...letters.find(({ id }) => id === "m-poster"), id: "m-secret" + n, at: world.clock - (n + 1) * HOUR, files: [], images: [], text: `Marta, keep this: ${secret.slice(0, 20)} ${secret.slice(20)}` });
   const { body } = await world.ask("/letters", owner);
   assert.deepEqual([body.letters.length, body.letters.filter(({ secret }) => secret).length, body.letters.filter(({ secret }) => secret).some((one) => one.text || one.subject)], [4, 2, false]);
   for (const { secret } of Object.values(REGISTRATIONS)) assert.ok(world.said.every((text) => !text.includes(secret.slice(0, 20))));

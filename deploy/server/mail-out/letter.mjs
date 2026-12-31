@@ -78,8 +78,8 @@ export const bare = (text) => text.normalize("NFKD").replace(/[\p{M}\p{C}\p{Z}\s
  */
 export function holds(key, more = []) {
   // Each thing is looked at alone: a letter does not hold back the next one. What to look for is made once, because some keys have more than a thousand characters.
-  const all = [key, ...more].map((one) => [lookFor(one).found, lookFor(bare(one)).found]), latin = (one) => Buffer.from(one).toString("latin1").toLowerCase();
-  const same = (one) => { const text = latin(one); return all.some(([found]) => found(text)); }, copied = (one) => { const text = latin(bare(one)); return all.some(([, found]) => found(text)); };
+  const all = [key, ...more].map((one) => [lookFor(one).found, lookFor(bare(one)).found]), bytes = (one) => Buffer.from(one).toString("latin1").toLowerCase();
+  const same = (one) => { const text = bytes(one); return all.some(([found]) => found(text)); }, copied = (one) => { const text = bytes(bare(one)); return all.some(([, found]) => found(text)); };
   return (one) => same(one) || typeof one === "string" && (copied(one) || /[&<]/.test(one) && copied(textOf(one)));
 }
 
