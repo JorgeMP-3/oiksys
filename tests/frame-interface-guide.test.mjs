@@ -27,7 +27,7 @@ const site = { ...JSON.parse(await readFile(join(root, "deploy/example/site.json
 // The name of each part of Mi perfil that opens.
 const PART_OF = { menu: P.menu.title, puesto: P.post.title, permisos: P.can.title, plane: P.plane.title, claves: P.keys.title, agente: P.agent.title, registro: D.own.title, puestos: P.posts.title, guardado: P.stored.title };
 const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
-// Everything the server can write in «Menú completo» and at the foot of the menu, for somebody who sees it all. What leads to
+// Everything the server can write in «Aplicaciones» and at the foot of the menu, for somebody who sees it all. What leads to
 // Ayuda is apart: the guide says in which part of it each of the pages of before is.
 function menuEntries(plane = true) {
   const { data, foot } = personMenu({ matrix, user: { id: "1", is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm", "tableros"]), connected: plane, workspace: "demo", tools: [] });
@@ -76,16 +76,16 @@ test("the table «Antes → Ahora» has every entry of the menu of the frame, wi
   const rows = interfaceRows({ matrix, site });
   assert.deepEqual(rows.map((row) => row.id).sort(), [...entries.map((item) => item.id), ...help.map(([id]) => id)].sort());
   const row = (id) => rows.find((r) => r.id === id);
-  assert.deepEqual(row("clients"), { id: "clients", before: ["No existía"], place: "Menú completo", label: "Clientes", href: "/next/clientes/" });
+  assert.deepEqual(row("clients"), { id: "clients", before: ["No existía"], place: "Tu menú", label: "Clientes", href: "/next/clientes/" });
   assert.deepEqual(rows.map((r) => r.id).slice(0, 2), ["home", "clients"]);
-  // Each role has its own menu: what is true for everybody is that the rest is in «Menú completo».
+  // Each role has its own menu: what is true for everybody is that the rest is in «Aplicaciones».
   assert.equal(row("home").place, "Tu menú");
-  assert.deepEqual(row("crm"), { id: "crm", before: ["General", "CRM"], place: "Menú completo", label: "CRM", href: "/crm/" });
+  assert.deepEqual(row("crm"), { id: "crm", before: ["General", "CRM"], place: "Aplicaciones", label: "CRM", href: "/crm/" });
   assert.deepEqual(row("administration"), { id: "administration", before: ["Departamentos", "Administración"], place: "En tu cuenta, arriba a la derecha", label: "Administración", href: "/equipo/" });
   for (const [id, label, href] of help) assert.deepEqual(row(id), { id, before: ["Portal", T.frame.help[id]], place: "Ayuda", label, href });
   // The blocks of the Inicio of before, each in the page that has it now.
   const now = Object.fromEntries([...html.matchAll(/<tr><td>Inicio › ([^<]+)<\/td><td><a class="ok-link" href="([^"]+)">([^<]+)<\/a>([^<]*)<\/td>/g)].map((m) => [m[1], [m[2], m[3] + m[4]]]));
-  assert.deepEqual(now, { "Avisos": ["/next/", "Inicio › «Te toca»"], "Accesos rápidos": ["/next/todo/", "Menú completo: lo primero, en tu menú"], "Te toca hoy": ["/next/", "Inicio › «Te toca»"], "Notificaciones": ["/next/", "Inicio › «Avisos»"],
+  assert.deepEqual(now, { "Avisos": ["/next/", "Inicio › «Te toca»"], "Accesos rápidos": ["/next/todo/", "Aplicaciones"], "Te toca hoy": ["/next/", "Inicio › «Te toca»"], "Notificaciones": ["/next/", "Inicio › «Avisos»"],
     "Tus clientes": ["/next/clientes/", "Clientes"], "Por clasificar": ["/next/", "Inicio › «Te toca»"] });
   // A section «en preparación» is not in the menu, so it is not in the guide.
   assert.ok(matrix.sections.some((s) => s.status === "soon"));
@@ -114,11 +114,11 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   const always = html.replace(/<li class="ok-item" data-ok-[^>]* hidden>[\s\S]*?<\/li>/g, "").replace(/<[^>]+>/g, "");
   assert.doesNotMatch(always, /buscador|lupa/);
   // The menu, by the names the frame itself shows, and how many entries it shows of it (src/frame-person.mjs).
-  assert.ok(text.includes(`está en «${W.frame.all}», por grupos y con un filtro`) && text.includes("con las cuatro páginas que más usa tu puesto"));
-  assert.match(await readFile(join(root, "src/frame-person.mjs"), "utf8"), /IN_TABS = 4/);
+  assert.ok(text.includes(`En «${W.frame.all}» ves qué pasa hoy`) && text.includes("en el móvil, abajo"));
+  assert.ok(text.includes("Pulsa tu foto para abrir Mi perfil o Ayuda."));
   // What people chose before and is kept without being drawn is said by name: the areas of the menu and the blocks of Inicio.
   assert.ok(text.includes("El menú ya no se agrupa por áreas") && text.includes("En Inicio ya no se eligen los bloques"));
-  assert.ok(text.includes("En «Menú completo» solo sale lo que tú puedes abrir."));
+  assert.ok(text.includes("En «Aplicaciones» solo sale lo que tú puedes abrir."));
   assert.ok(html.includes("Anuncios, CRM, Tableros y Administración conservan por ahora su menú de antes."));
   assert.doesNotMatch(html, /\{(?!marca\})[a-z]+\}/, "no name left without a value ({marca} is put by the build)");
 
@@ -132,7 +132,7 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   // Every part of the page is in the guide: a new one there fails here.
   assert.deepEqual(PARTS.filter((part) => !titles.includes(PART_OF[part])), []);
   // Tu menú is said only where Views are on (OIKSYS_BFF_VIEWS), by the signal of the session.
-  assert.match(section, /<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">Tu menú<\/b><p>Lo pones en orden\. No da ni quita acceso: lo que no pongas en él sigue en «Menú completo»\.<\/p>/);
+  assert.match(section, /<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">Tu menú<\/b><p>Lo pones en orden\. No da ni quita acceso: lo que no pongas en él sigue en «Aplicaciones»\.<\/p>/);
   // The assistant: the guides, what is installed for the post, and WhatsApp for whoever has it.
   assert.ok(section.includes("lo que se instala para tu puesto") && section.includes("si lo tienes, el permiso de WhatsApp"));
   // What it says of the permissions is what that part lists.
@@ -215,5 +215,5 @@ test("every «ahora» of the table exists: it is a page of the menu or of pages.
 test("a new section comes out in the guide by itself", () => {
   const extra = { ...matrix, sections: [...matrix.sections, { id: "nueva", label: "Nueva", group: "equipo", status: "module", href: "/nueva/" }] };
   const row = interfaceRows({ matrix: extra, site }).find((r) => r.id === "nueva");
-  assert.deepEqual(row && [row.place, row.label, row.href], ["Menú completo", "Nueva", "/nueva/"]);
+  assert.deepEqual(row && [row.place, row.label, row.href], ["Aplicaciones", "Nueva", "/nueva/"]);
 });
