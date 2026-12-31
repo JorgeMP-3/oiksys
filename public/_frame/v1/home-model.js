@@ -54,6 +54,8 @@ const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : nu
  * Plane, a line above the list of Inicio already says it, and how to connect it.
  */
 export const isAbsent = (error) => [403, 404].includes(error?.status) || (error?.status === 409 && error.code === "plane_link_required");
+/** Whether asking once more may be enough: whoever answers was asleep or starting, or took too long. An answer that says something (401, 403, 404, 409) is not asked again. */
+export const mayWake = (error) => [502, 503, 504].includes(error?.status) || error?.name === "TimeoutError";
 const invalid = (source) => { throw Object.assign(new Error(`${source}_invalid`), { status: 502 }); };
 
 /** What the address says: the view and the open row. Anything it does not know is «Te toca» with nothing open. */

@@ -2,8 +2,8 @@
 // with each row. No DOM and no React: whoever draws it subscribes (tests/home-state.test.mjs).
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place.
 import T from "./es-work.js";
-import { about, bareOf, cannotWait, isAbsent, listsOf, flat, nextTo, placeOf, addressOf } from "./home-model.js";
-import { onTheWay, perform, pressOf, LEAVES, TOGETHER } from "./work-actions.js";
+import { about, bareOf, cannotWait, isAbsent, listsOf, flat, mayWake, nextTo, placeOf, addressOf } from "./home-model.js";
+import { AGAIN, onTheWay, perform, pressOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
  * @param {object} o
@@ -14,8 +14,9 @@ import { onTheWay, perform, pressOf, LEAVES, TOGETHER } from "./work-actions.js"
  * @param {(key: string) => boolean} [o.writing]  whether somebody is writing in that row: it stays until they close it
  * @param {() => boolean} [o.calm]  whether nobody has touched the page since it opened: there is no finger to surprise
  * @param {(row: object) => boolean} [o.later]  whether this person has left that row for later (later.js): it waits apart
+ * @param {() => Promise<unknown>} [o.pause]  how long a source that did not answer is left before it is asked again
  */
-export function createHome({ sources, send, address, timeZone, writing = () => false, calm = () => false, later = () => false, now = () => new Date() }) {
+export function createHome({ sources, send, address, timeZone, writing = () => false, calm = () => false, later = () => false, now = () => new Date(), pause = () => new Promise((done) => setTimeout(done, AGAIN)) }) {
   const { track, ended } = onTheWay();
   const listeners = new Set(), place = () => placeOf(address.search());
   let state = { ...place(), sources: Object.fromEntries(Object.keys(sources).map((id) => [id, { kind: "loading", rows: [] }])), together: false,
@@ -90,6 +91,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   };
   // As many pages as there are on screen: a row of the second one is not gone because the first one is read again.
   const whole = async (id, pages = state.sources[id].pages ?? 1) => { let all = { rows: [], next: null, pages: 0 }; do all = { ...answered(await sources[id](all.next ?? undefined), all.rows), pages: all.pages + 1 }; while (all.next && all.pages < pages); return all; };
+  /** Whoever comes first in the morning finds an application asleep, and that same question wakes it: it is asked once more before anything is said. `missed`: it did not answer, and the others do not wait for it. */
+  const twice = async (asks, missed) => { try { return await asks(); } catch (error) { if (!mayWake(error)) throw error; missed?.(); await pause(); return asks(); } };
   /** Nobody lets them read that one any more. If they are writing in it, the row stays without what it said; if not, it goes with the next read. */
   function bare(key) {
     const own = sourceOf(key), source = state.sources[own];
@@ -100,15 +103,20 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   const unkept = (rows) => rows.filter((row) => !row.kept);
   // How many rows of each source have been finished from here.
   const finishedOf = new Map();
-  /** Reads a source; with `more`, what comes after what is already here («Ver más antiguas»). When that fails, what was here stays and `failed` says it. */
-  async function load(id, more = false, first = false) {
+  /** Reads a source; with `more`, what comes after what is already here («Ver más antiguas»). When that fails, what was here stays and `failed` says it. With `once`, it is not asked again. */
+  async function load(id, more = false, first = false, { missed, once = false } = {}) {
     const finished = finishedOf.get(id), before = more ? state.sources[id].rows : [], from = more ? state.sources[id].next : null;
     set({ sources: { ...state.sources, [id]: { ...state.sources[id], kind: state.sources[id].rows.length ? "ready" : "loading" } } });
-    const answer = await (more ? sources[id](from).then((found) => ({ ...answered(found, before), pages: (state.sources[id].pages ?? 1) + 1 })) : whole(id)).catch((error) => (more ? { ...state.sources[id], failed: true } : failed(error, unkept(state.sources[id].rows)))).then((found) => holding(id, found));
+    const asks = () => (more ? sources[id](from).then((found) => ({ ...answered(found, before), pages: (state.sources[id].pages ?? 1) + 1 })) : whole(id));
+    const answer = await (once ? asks() : twice(asks, missed)).catch((error) => (more ? { ...state.sources[id], failed: true } : failed(error, unkept(state.sources[id].rows)))).then((found) => holding(id, found));
     // It began before something of it was finished, and would put it back: it is asked for again.
-    if (finishedOf.get(id) !== finished) return load(id, more, first);
+    if (finishedOf.get(id) !== finished) return load(id, more, first, { missed, once });
+    arrives(id, answer, first);
+  }
+  /** Puts what a source has answered in its place. `first`: nothing of it was on screen. */
+  function arrives(id, answer, first) {
     // While nobody has touched anything there is no finger to surprise: what comes late goes to its place, and may be the one that leads.
-    const late = first && pushes(answer), enters = late && state.view === "mine" && calm();
+    const late = first && !state.sources[id].rows.length && pushes(answer), enters = late && state.view === "mine" && calm();
     set({ sources: { ...(enters ? letIn().sources : null) ?? state.sources, [id]: late && !enters ? { kind: "held", rows: [], held: answer } : answer }, ...(answer.kind === "ready" ? { read: now() } : {}), ...(enters ? { came: state.came + 1 } : {}) });
     stillThere();
   }
@@ -134,13 +142,17 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   const lost = (key, unsure = false) => (key.startsWith("app:") ? leftBy({ key, title: last?.key === key ? last.title : "" }) : set({ done: null, gone: unsure ? { unsure } : {} }));
   async function start() {
     const show = () => state.together || set({ together: true }), limit = setTimeout(show, TOGETHER);
-    await Promise.all(Object.keys(sources).map((id) => load(id, false, true)));
+    const all = [];
+    await Promise.all(Object.keys(sources).map((id) => new Promise((tried) => { const own = load(id, false, true, { missed: tried }); all.push(own); own.then(tried, tried); })));
     clearTimeout(limit);
     show();
+    await Promise.all(all);
   }
 
   // One round at a time; whoever comes back during one gets another, because that one may have asked too early.
   let looking = null, again = false, strict = false;
+  // The sources that did not answer in a round and are being asked once more.
+  const asking = new Set();
   /** Reads everything again, when somebody comes back to the tab, and shows it at once: no row moves twice. With `sure`, what cannot be read again does not stay. */
   function fresh(sure = false) {
     // The first read may still be on its way: with `sure` it was asked for before they left, and it counts for nothing.
@@ -154,18 +166,34 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     if (strict) await ended();
     // The name in what was just done is of a minute ago.
     if (strict && state.done) set({ done: null });
-    const before = state.sources, ids = Object.keys(sources).filter((id) => before[id].kind !== "loading");
-    const found = await Promise.all(ids.map(async (id) => {
-      try { return await whole(id, before[id].pages); } catch (error) { return failed(error, strict ? [] : unkept(before[id].rows)); }
-    }));
-    const keys = () => flat(lists, state.view).map((row) => row.key).join(" "), seen = keys();
-    // What the person has done meanwhile in a source is newer than what was read of it.
-    const kept = ids.map((id, i) => [id, holding(id, found[i])]).filter(([id]) => state.sources[id] === before[id] && !before[id].rows.some((row) => state.busy.has(row.key)));
-    set({ sources: { ...state.sources, ...Object.fromEntries(kept) }, ...(kept.some(([, answer]) => answer.kind === "ready") ? { read: now() } : {}) });
-    if (keys() !== seen) set({ came: state.came + 1 });
+    const before = state.sources, ids = Object.keys(sources).filter((id) => before[id].kind !== "loading" && !asking.has(id)), sure = strict, late = [];
+    const found = await Promise.all(ids.map((id) => new Promise((tried) => {
+      // The round ends without the one that is asked again. What it said before stays meanwhile, but for whoever has to be sure of all that is in front.
+      const own = twice(() => whole(id, before[id].pages), () => { asking.add(id); late.push([id, own]); tried(sure ? { kind: "loading", rows: [] } : before[id]); }).catch((error) => failed(error, sure ? [] : unkept(before[id].rows)));
+      own.then(tried);
+    })));
+    shows(ids, found, before);
     // Whether they may still see what they have just done, nobody says once it is in no list: it is not named any more.
     if (state.done && !find(state.done.key)) set({ done: null });
     stillThere();
+    const left = state.sources;
+    for (const [id, own] of late) track(async () => {
+      const answer = await own;
+      asking.delete(id);
+      // Somebody has done something in it, or it has been read since.
+      if (state.sources[id] !== left[id]) return;
+      if (sure) return arrives(id, holding(id, answer), true);
+      shows([id], [answer], left);
+      stillThere();
+    })();
+  }
+  /** What has been read again, all at once: no row moves twice. */
+  function shows(ids, found, before) {
+    const keys = () => flat(lists, state.view).map((row) => row.key).join(" "), seen = keys();
+    // What the person has done meanwhile in a source is newer than what was read of it.
+    const kept = ids.map((id, i) => [id, holding(id, found[i])]).filter(([id]) => state.sources[id] === before[id] && !before[id].rows.some((row) => state.busy.has(row.key)));
+    set({ sources: { ...state.sources, ...Object.fromEntries(kept) }, ...(kept.some(([id, answer]) => answer.kind === "ready" && answer !== before[id]) ? { read: now() } : {}) });
+    if (keys() !== seen) set({ came: state.came + 1 });
   }
 
   function go(to, { replace = false } = {}) {
@@ -207,7 +235,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
         const refuse = () => find(key) && put(key, { actions: row.actions.filter((one) => one !== action), ...(action === "answer" ? { answering: undefined } : {}) });
         refuse();
         const source = sourceOf(key);
-        await load(source);
+        // Without a second look: until it is known whether they may still see it, it would be on screen.
+        await load(source, false, false, { once: true });
         refuse();
         // Nor could it be read whether they may still see it: until it can, it is not on screen.
         if (state.sources[source].kind === "down" && find(key)) {
@@ -284,8 +313,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
       stillThere();
     },
     dismiss: () => set({ done: null, gone: null }),
-    /** How many things are left in this view. Null when there may be more that is not here. */
-    left: () => (lacks().again.length || lacking().length || (state.view === "mine" && told().some(isShort)) ? null : flat(lists, state.view).length),
+    /** How many things are left in this view. Null when there may be more that is not here, also because a source has said nothing yet. */
+    left: () => (lacks().again.length || lacking().length || Object.values(state.sources).some(({ kind, pages }) => kind === "loading" && !pages) || (state.view === "mine" && told().some(isShort)) ? null : flat(lists, state.view).length),
     lacks, lacking,
     /** What was done since yesterday, of every application that says it, the last one first. */
     recent: () => Object.values(state.sources).flatMap((source) => source.recent ?? []).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),

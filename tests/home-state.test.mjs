@@ -13,7 +13,7 @@ const completed = { status: 200, body: { done: true } }, failure = (status, code
 async function setup({ answers = [], sources = {}, search = "", later } = {}) {
   let query = search;
   const sent = [];
-  const home = createHome({ sources: { cards: async () => cards("e1", "e2"), agents: async () => notices("Uno", "Dos"), ...sources }, later, now: () => new Date("2026-12-25T11:00:00Z"),
+  const home = createHome({ sources: { cards: async () => cards("e1", "e2"), agents: async () => notices("Uno", "Dos"), ...sources }, later, pause: async () => {}, now: () => new Date("2026-12-25T11:00:00Z"),
     send: async (url, body) => {
       sent.push([url, body]);
       const answer = answers.shift();
@@ -400,4 +400,76 @@ test("what is left for later is apart, is not counted and does not lead", async 
   left.clear();
   home.again();
   assert.deepEqual([rows(), home.later()], [["a", "b"], []]);
+});
+
+/** «own», that answers, and «app:tasks», that answers what it is told: an error or its rows. `wake` ends the wait before the second look. */
+function asleep(said, { calm = () => false, send = async () => completed, own = () => [task("a", "2026-12-25")] } = {}) {
+  let wake, asked = 0;
+  const home = createHome({ sources: { first: async () => own(), "app:tasks": async () => { asked++; const next = said.shift(); if (!Array.isArray(next)) throw next; return next; } }, calm, pause: () => new Promise((done) => { wake = done; }),
+    now: () => new Date("2026-12-25T11:00:00Z"), send, address: { search: () => "", push() {}, replace() {} } });
+  const soon = () => new Promise(setImmediate), says = () => [flat(home.lists(), "mine").map((row) => row.id), home.lacks().missing, home.state().sources["app:tasks"].kind, home.late()];
+  return { home, soon, says, asked: () => asked, wake: async () => { wake(); await soon(); } };
+}
+const fromPlane = (id, due) => ({ ...task(id, due), key: "app:tasks:" + id, source: "app:tasks", finish: { url: "/tasks", revision: "v1" }, actions: ["finish"] });
+const late = () => Object.assign(new Error("signal timed out"), { name: "TimeoutError" });
+
+test("an application that was asleep is asked once more before anything is said, and the rest of the list does not wait for it", async () => {
+  for (const calm of [false, true]) {
+    const { home, soon, says, asked, wake } = asleep([lost(), [fromPlane("t", "2026-12-20")]], { calm: () => calm }), all = home.start();
+    await soon();
+    // Long before the two seconds that the list waits for whoever is slow.
+    assert.deepEqual([home.state().together, home.waits(), says(), home.left()], [true, true, [["a"], [], "loading", 0], null], "it is still being read, and nothing says that it failed nor how many are left");
+    await wake();
+    await all;
+    assert.deepEqual([says(), asked()], [calm ? [["t", "a"], [], "ready", 0] : [["a"], [], "held", 1], 2], "it comes as whatever is late");
+  }
+});
+
+test("only what a second look may cure is asked again, once, and then it is said at once", async () => {
+  for (const [error, times, missing] of [[lost(502), 2, ["app:tasks"]], [lost(503), 2, ["app:tasks"]], [lost(504), 2, ["app:tasks"]], [late(), 2, ["app:tasks"]], [lost(500), 1, ["app:tasks"]], [lost(401), 1, ["app:tasks"]], [lost(409), 1, ["app:tasks"]], [new TypeError("Failed to fetch"), 1, ["app:tasks"]], [lost(403), 1, []], [lost(404), 1, []]]) {
+    const { home, soon, asked, wake } = asleep([error, error, [fromPlane("t")]]), all = home.start();
+    await soon();
+    if (times > 1) { assert.deepEqual(home.lacks().missing, []); await wake(); }
+    await all;
+    assert.deepEqual([asked(), home.lacks().missing], [times, missing], `${error.name} ${error.status}`);
+  }
+});
+
+test("coming back does not wait for the second look: what was there stays, and for whoever has to be sure it goes meanwhile", async () => {
+  for (const [sure, second, during, after] of [
+    [false, [fromPlane("t", "2026-12-25"), fromPlane("u", "2026-12-25")], [["b", "t"], [], "ready", 0], [["b", "t", "u"], [], "ready", 0]],
+    [false, lost(), [["b", "t"], [], "ready", 0], [["b", "t"], ["app:tasks"], "down", 0]],
+    [true, [fromPlane("t", "2026-12-25")], [["b"], [], "loading", 0], [["b"], [], "held", 1]],
+    [true, lost(), [["b"], [], "loading", 0], [["b"], ["app:tasks"], "down", 0]],
+  ]) {
+    let own = [task("a", "2026-12-25")];
+    const { home, says, asked, wake } = asleep([[fromPlane("t", "2026-12-25")], lost(), second], { own: () => own });
+    await home.start();
+    own = [task("b", "2026-12-25")];
+    await home.fresh(sure);
+    assert.deepEqual(says(), during, `sure: ${sure}`);
+    // Whoever comes back again meanwhile asks for nothing more of it.
+    if (!sure) { await home.fresh(); assert.equal(asked(), 2); }
+    await wake();
+    assert.deepEqual([says(), asked()], [after, 3], `sure: ${sure}`);
+  }
+});
+
+test("what is finished during the second look is not put back by it", async () => {
+  const { home, says, wake } = asleep([[fromPlane("t", "2026-12-25"), fromPlane("u", "2026-12-25")], lost(), [fromPlane("t", "2026-12-25"), fromPlane("u", "2026-12-25")]]);
+  await home.start();
+  await home.fresh();
+  await home.act("finish", "app:tasks:t");
+  await wake();
+  assert.deepEqual(says(), [["a", "u"], [], "ready", 0]);
+});
+
+test("what has been read again during the second look is newer than what it brings", async () => {
+  const { home, says, wake } = asleep([[fromPlane("t", "2026-12-25")], lost(), [fromPlane("t", "2026-12-25"), fromPlane("u", "2026-12-25")], [fromPlane("t", "2026-12-25")]]);
+  await home.start();
+  await home.fresh(true);
+  await home.load("app:tasks");
+  assert.deepEqual(says(), [["a", "t", "u"], [], "ready", 0]);
+  await wake();
+  assert.deepEqual(says(), [["a", "t", "u"], [], "ready", 0]);
 });
