@@ -16,7 +16,7 @@
     "migrate": "node src/db.mjs migrar",
     "news": "node src/news.mjs",
     "test": "node tools/test.mjs",
-    "test:portal": "node --test --test-concurrency=8 --test-global-setup=test-support/tmp.mjs tests/*.test.mjs"
+    "test:portal": "node --test --test-concurrency=8 --test-timeout=1200000 --import=./test-support/ends.mjs --test-global-setup=test-support/tmp.mjs tests/*.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.10",
