@@ -118,8 +118,14 @@
 .ok-agent-menu { position: relative; }
 .ok-agent-menu summary { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; cursor: pointer; list-style: none; }
 .ok-agent-menu summary::-webkit-details-marker { display: none; }
-.ok-agent-menu .ok-who-menu { right: -2.75rem; padding: 0; }
-.ok-agent-menu .ok-who-menu a { padding-block: 1.5rem; border: 0; }
+.ok-agent-menu .ok-who-menu { right: -2.75rem; padding: 0; font-size: 1.0625rem; }
+.ok-agent-menu .ok-who-menu > div { padding: 1.5rem; }
+.ok-agent-menu .ok-who-menu b { margin-bottom: 0.375rem; font: var(--ok-head-weight) 1.5rem / 1.1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); }
+.ok-agent-menu .ok-who-menu a { font-weight: 620; }
+.ok-agent-menu .ok-who-menu ul:not(:empty) { display: grid; gap: 0.875rem; margin-top: 1.125rem; }
+.ok-agent-menu .ok-who-menu li { display: grid; grid-template-columns: minmax(3.25rem, auto) minmax(0, 1fr); gap: 0.75rem; overflow-wrap: anywhere; line-height: 1.35; }
+.ok-agent-menu .ok-who-menu li:not(:has(time)) { display: block; }
+.ok-agent-menu .ok-who-menu time { color: var(--ok-fg-2); font: 500 0.875rem / 1.6 var(--ok-font-num); }
 .ok-agent-menu .is-agent { position: relative; display: grid; place-items: center; width: 1.625rem; height: 1.625rem; background: var(--ok-accent); color: var(--ok-on-accent); }
 .ok-topbar-own.is-agent > svg { height: 72%; fill: currentColor; }
 .ok-topbar-face { position: absolute; right: -0.3125rem; bottom: -0.3125rem; display: grid; place-items: center; width: 0.875rem; height: 0.875rem; border-radius: 50%; overflow: hidden; background: var(--ok-surface-2); color: var(--ok-fg); box-shadow: 0 0 0 2px var(--ok-topbar-me-ground, var(--ok-bg)); font: 700 0.5rem / 1 var(--ok-font); }
@@ -210,7 +216,10 @@
   .ok-topbar-main .ok-brandset { font-size: 1.1875rem; }
   .ok-work .ok-topbar-main .is-beside > .ok-brand-mark { width: 2.25rem; height: 2.25rem; }
   .ok-work .ok-topbar-main .ok-brand-company { display: -webkit-box; overflow: hidden; font-size: 0.9375rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .ok-topbar-main > .ok-topnav { display: block; margin-left: clamp(0.75rem, 12vw - 5.4rem, 8rem); }
+  /* Same left column as the tabs of Administración, including pages that have no list yet. */
+  .ok-topbar { --ok-topbar-first: 20rem; }
+  .ok-work .ok-topbar-main > .ok-brand { width: calc(var(--ok-topbar-first) - var(--ok-topbar-pad)); padding-right: 1rem; }
+  .ok-topbar-main > .ok-topnav { display: block; margin-left: calc(var(--ok-topbar-pad) - 0.875rem); }
   .ok-topnav > ul { display: flex; }
   .ok-topnav > ul > li > a { position: relative; display: block; padding: 0.75rem 0.875rem; color: inherit; font-size: 1.0625rem; font-weight: 620; line-height: 1.4; text-decoration: none; white-space: nowrap; list-style: none; cursor: pointer; }
   .ok-topnav > ul > li > a::after { content: ""; position: absolute; inset: auto 0.875rem 0.375rem; height: 3px; background: var(--ok-topbar-line, var(--ok-accent)); opacity: 0; }
@@ -225,7 +234,7 @@
 
   /* Never narrower than its search and its button, so that neither goes over the date: the name of the page gives way before. */
   .ok-topbar .ok-band { position: static; container: none; flex: 1; justify-content: flex-end; row-gap: 0; min-width: 6.5rem; min-height: 0; padding: 0 0 0 1rem; border: 0; background: none; }
-  .ok-topbar .ok-band:has(.ok-band-action:not([hidden])) { min-width: 14rem; }
+  .ok-topbar .ok-band:has(.ok-band-action:not([hidden])) { min-width: 12.5rem; }
   .ok-topbar .ok-band-title { position: absolute; width: 1px; height: 1px; flex: none; clip-path: inset(50%); }
   .ok-topbar .ok-band-back { display: none; }
   /* The search gives way before the button of the page, whose name stays in one line. */
@@ -243,14 +252,14 @@
   .ok-frame.is-sheet .ok-stage { overflow: auto; }
   .ok-frame.is-sheet .ok-views { flex: none; padding-inline: var(--ok-topbar-pad); }
   .is-sheet .ok-topbar { --ok-topbar-field: var(--ok-surface); background: var(--ok-bg); }
-  .is-sheet .ok-topbar-own:hover { background: var(--ok-surface); }
+  .is-sheet a.ok-topbar-own:hover { background: var(--ok-surface); }
   .is-sheet .ok-stage.is-old { padding-inline: var(--ok-topbar-pad); }
 
   .ok-topbar-day { margin-right: auto; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.25; white-space: nowrap; }
   .ok-topbar-day b { display: block; color: var(--ok-fg); font-size: 1.125rem; font-weight: 720; letter-spacing: -0.015em; }
   .ok-topbar-day span { display: block; }
   .ok-topbar-own { position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--ok-r-ctl); color: var(--ok-fg); text-decoration: none; }
-  .ok-topbar-own:hover { background: var(--ok-surface-2); }
+  a.ok-topbar-own:hover { background: var(--ok-surface-2); }
   .ok-topbar-own .ok-ic { width: 1.5rem; height: 1.5rem; }
   .ok-topbar-own[aria-current]::after { content: ""; position: absolute; inset: auto 0.5rem 0; height: 3px; background: var(--ok-accent); }
   .ok-topbar-own .ok-views-n:not(:empty) { position: absolute; top: 0.125rem; right: 0; min-width: 1.125rem; padding: 0.1875rem 0.25rem; background: var(--ok-accent); color: var(--ok-on-accent); font: 700 0.6875rem / 1 var(--ok-font-num); text-align: center; }
@@ -281,6 +290,7 @@
 }
 @media (min-width: 60rem) and (max-width: 85rem) {
   .ok-work:has(.ok-topbar) { --ok-topbar-pad: 1.75rem; }
+  .ok-topbar { --ok-topbar-first: 17.75rem; }
   .ok-topbar .ok-search-box { flex-basis: 14.375rem; }
   .ok-topbar-me { padding-left: 1.375rem; gap: 0.5rem; }
 }
@@ -306,7 +316,8 @@
   .ok-work .ok-topbar .ok-band { min-width: 4rem; }
   .ok-topbar .ok-search-box { min-width: 3rem; }
 }
-@media (min-width: 105rem) { .ok-work:has(.ok-topbar) { --ok-topbar-pad: 3rem; } }
+@media (min-width: 105rem) { .ok-topbar { --ok-topbar-first: 24.5rem; } .ok-work:has(.ok-topbar) { --ok-topbar-pad: 3rem; } }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) { .ok-topbar { --ok-topbar-first: clamp(25rem, 13vw, 28.75rem); } }
 @media (min-width: 137.5rem) { .ok-work:has(.ok-topbar) { --ok-topbar-pad: clamp(2.75rem, 1.65vw, 3.75rem); } .ok-topnav > ul > li > a { font-size: 1.1875rem; } }
 
 /* ── A list ─────────────────────────────────────────────────────────────── */

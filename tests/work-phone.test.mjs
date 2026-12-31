@@ -136,6 +136,11 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     const face = page.locator(".ok-crown [data-ok-who] summary");
     await face.click();
     await page.locator(".ok-crown .ok-who-name").waitFor();
+    const notices = page.locator(".ok-crown [data-ok-notices]");
+    await notices.waitFor({ state: "attached" });
+    assert.equal(await notices.locator("..").getAttribute("href"), "/next/?ver=llegado");
+    const number = Number(await page.locator(".ok-crown [data-ok-arrived]").textContent());
+    assert.equal(Boolean(await notices.textContent()), number > 0);
     await page.keyboard.press("Escape");
     assert.ok(await face.evaluate(node => node === document.activeElement));
     await page.evaluate(() => { document.querySelector("#ok-main").style.minHeight = "2000px"; scrollTo(0, 400); });

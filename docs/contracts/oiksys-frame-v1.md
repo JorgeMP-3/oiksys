@@ -188,8 +188,11 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 From 60 rem the bar links Inicio, Clientes and Aplicaciones (`PAGES.all`), then Administración only for those who administer.
 An application has its own name lit after the links. The bar includes search where enabled, the company day and notices.
 On a phone the same three destinations and search stay in sight at the foot (at the side in landscape), independently of the saved menu.
-The top scrolls away. On both sizes the agent and the account open downwards. The face leads to Mi perfil, Contar un problema,
-Ayuda, Administración where allowed, light or dark and sign-out. Updates come only from what the page has already read.
+The top scrolls away. On both sizes the agent and the account open downwards. The face leads to Mi perfil, Avisos on a phone
+where Inicio is available, Contar un problema, Ayuda, Administración where allowed, light or dark and sign-out. Updates come only
+from what the page has already read. The agent links to Mi perfil (`?ver=agente`). Only opening this menu asks for the person's
+[own agent record](oiksys-agent-reads-v1.md) to show up to three recent activities. A read or request has the last time of its
+group, a proposal the time it was prepared. Closing the menu discards these rows.
 
 A page has one sheet under the bar,
 with its margins, and what moves is that sheet; with `sheet: false` it has columns of its own, up to the edges of the window, and the window moves.

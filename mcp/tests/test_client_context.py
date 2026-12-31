@@ -15,6 +15,7 @@ from plane_mcp.main import mcp
 from plane_mcp.models import AgentConnection
 from plane_mcp.oiksys_context import ContextClient
 from plane_mcp.oiksys_requests import RequestsClient
+from plane_mcp.tools import client_context as context
 from plane_mcp.tools.client_context import SHOWN, matching
 from test_agent_connections import FIRST, LEVELS, MARTA, connected, portal, row, rpc  # noqa: F401 (fixture)
 
@@ -199,6 +200,34 @@ def test_a_client_whose_name_is_only_alike_is_not_the_one(ask, store, said, thei
     assert ask(theirs)['client']['name'] == ask(theirs.upper())['client']['name'] == theirs
 
 
+def test_how_the_company_itself_works_has_its_place_only_for_whoever_may_read_it(ask, store):
+    page = Path(__file__).resolve().parents[2] / 'public/_frame/v1/es-known-topics.js'
+    assert f'export const COMPANY = "{context.OFFICE}";' in page.read_text(encoding='utf-8'), 'the portal calls it the same'
+    before = [ask(), ask('Agencia Tejado')]
+    assert not any('oficina' in one['message'].lower() or 'company itself' in one['message'] for one in before)
+    store.clients[HIDDEN] = (context.OFFICE, [text('Se piden a Nora con dos semanas.')])
+    # Asked by the name of the company, or without any, the agent is told where to look, and what to do if it is not there.
+    for one in (ask(), ask('Agencia Tejado')):
+        assert f'`client` "{HIDDEN}"' in one['message'] and 'ask_area' in one['message']
+    there = ask('la oficina')
+    assert there['client']['name'] == context.OFFICE and 'Say who wrote it and when' in there['message'] and 'ask_area' not in there['message']
+    assert 'company itself' not in ask('panadería')['message']
+    # Of two that are called so nobody can tell, and one that is only alike is not it.
+    store.clients[CAR] = (context.OFFICE, [])
+    assert 'company itself' not in ask()['message'] and ask('la oficina')['result'] == 'which_client'
+    store.clients[CAR], store.clients[HIDDEN] = ('La Oficina', []), ('La oficina de Ana', [])
+    assert 'company itself' not in ask()['message']
+
+
+def test_a_question_names_a_client_by_its_name_and_not_by_a_word_like_it(monkeypatch):
+    monkeypatch.setattr(installation, 'COMPANY', 'Agencia Tejado')
+    clients = [{'id': name, 'name': name} for name in ('Cocinas Brizal', 'Papel', 'Panadería del Sol', 'Agencia Norte', 'Floristería Marta, S.L.')]
+    for sentence, theirs in {'¿Quién pide el papel?': [], '¿A quién pedimos las cocinas de la agencia?': [], '¿Papel de qué tamaño usamos?': [], '¿Cómo pedimos las vacaciones en Agencia Tejado? Gracias. Cocinas no hay.': [],
+                             '¿Cómo paga cocinas brizal?': ['Cocinas Brizal'], '¿Quién pide el papel para Brizal?': ['Cocinas Brizal'], '¿Y las llaves de la panadería del sol?': ['Panadería del Sol'],
+                             '¿Quién lleva el papel a «Papel»?': ['Papel'], '¿Se lo digo a Marta?': ['Floristería Marta, S.L.']}.items():
+        assert [one['name'] for one in context.named_in(sentence, clients)] == theirs, sentence
+
+
 def test_the_name_as_a_person_says_it():
     names = ['Panadería Calamiga', 'Óptica Faro', 'Óptica Faro Norte', 'Muebles Ñandú', 'El Molino', 'Ana & Hijos', 'La Una']
     clients = [{'id': name, 'name': name} for name in names]
@@ -290,7 +319,9 @@ def test_the_instructions_begin_with_when_to_call_it():
         assert 'whoami mismatch once per user per chat' in said[:1200] and 'another name there is normal: a short note, never a warning' in said
         assert all(name in said[:1600] for name in ('ask_area', 'my_requests', 'prepare_message', 'draft_answer')), said[:1600]
         assert 'promotional offer, also call get_client_context()' in said
-        assert 'exact name «La oficina»' in said and 'get_client_context with its id' in said
+        # Nor the name of the place: whoever may not read it would be told that there may be one.
+        assert 'where the company writes how it works, read that with its id' in said and context.OFFICE not in said
+        assert '¿cómo pedimos las vacaciones?' in said[:1600] and 'do what its answer says of that' in said[:1600]
         assert f'confirmed «{title}»' in said and 'never as permission to act' in said
         assert 'Call propose_client_facts with only `client`' in said and 'Nothing is kept until the person says yes to each one in the portal' in said
         assert '{brand}' not in said and '{company}' not in said and len(said) < 4096  # where Claude Code cuts them
