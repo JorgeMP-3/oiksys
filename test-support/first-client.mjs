@@ -19,7 +19,7 @@ export async function givePermission(page, thing, clients = null, actions = []) 
   const line = page.locator(".adp-opens > li").filter({ hasText: thing }), rest = page.locator(".adp-rest > summary").first();
   if (!await line.getByRole("button", { name: /^Cambiar/ }).isVisible()) await rest.click();
   if (await line.getAttribute("data-open") === null) await line.getByRole("button", { name: /^Cambiar/ }).click();
-  // Without its first thing, that is to see it, the rest cannot be given.
+  // No action brings another with it: to see it goes first, and then each one that was asked for.
   for (const name of [await line.getByRole("switch").first().innerText(), ...actions]) {
     const own = line.getByRole("switch", { name, exact: true });
     if (await own.getAttribute("aria-checked") === "false") { await own.click(); await said(); await line.locator(`.adp-switch[aria-checked=true]`, { hasText: name }).waitFor(); }

@@ -148,17 +148,17 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
   function flip(one, thing, line, lines) {
     if (state().form?.saving) return;
     const { permits } = state(), first = lines[0], change = (each, value) => permitChange(permits, one, thing, each.action, value), back = (each) => change(each, some(each.role) ? null : "*");
-    // Without seeing it, nothing else of it can be done: its first action takes the others with it, and brings back what their role gives.
-    const others = lines.filter((each) => each !== first), changed = line !== first ? [line] : line.on ? [first, ...others.filter((each) => each.on)] : [first, ...others.filter((each) => some(each.role) && !each.on)];
+    // No action implies another (oiksys.permisos.v1), so each one gives only itself. Taking the first away closes the application: it takes with it the ones they have, and it is said.
+    const changed = line === first && line.on ? lines.filter((each) => each.on) : [line];
     admin.ask("permit", { target: one, thing: thing.id, actions: changed.map((each) => each.action), changes: changed.map((each) => (line.on ? change(each, []) : back(each))), taking: line.on, giving: !line.on, title: `${thing.label}, ${name(one)}`, quiet: true });
     settle(admin.save(), thing.id);
   }
   function switches(one, thing, lines) {
-    const { form, permits } = state(), first = firstOf(one), busy = Boolean(form?.saving), closed = !lines[0].on, mine = quietly(one)?.thing === thing.id ? form : null, wide = thing.id === "mcp" && permits.apps.some((app) => ["plane", "anuncios", "crm", "tableros"].includes(app.id));
-    return html`<div class="adp-switches">${lines.map((line, i) => html`<div><button type="button" role="switch" class="adp-switch" aria-checked=${String(line.on && !(i && closed))} aria-busy=${busy ? "true" : nothing} ?disabled=${i > 0 && closed} @click=${() => flip(one, thing, line, lines)}><span><b>${actionName(one, thing, line.action)}</b></span><i aria-hidden="true"></i></button>
+    const { form, permits } = state(), first = firstOf(one), busy = Boolean(form?.saving), others = lines[0].on && lines.slice(1).some((line) => line.on), mine = quietly(one)?.thing === thing.id ? form : null, wide = thing.id === "mcp" && permits.apps.some((app) => ["plane", "anuncios", "crm", "tableros"].includes(app.id));
+    return html`<div class="adp-switches">${lines.map((line) => html`<div><button type="button" role="switch" class="adp-switch" aria-checked=${String(line.on)} aria-busy=${busy ? "true" : nothing} @click=${() => flip(one, thing, line, lines)}><span><b>${actionName(one, thing, line.action)}</b></span><i aria-hidden="true"></i></button>
         ${wide && line.action === "editar" ? html`<small>${O.alsoChanges}</small>` : nothing}
-        ${line.invalid ? html`<small data-late>${A.permits.invalid}</small>` : line.on && thing.byClient && !(i && closed) ? html`<small>${line.value === "*" ? O.within : html`${O.some} ${named(line.value)}`} <button type="button" class="adp-text" ?disabled=${busy} @click=${() => admin.pick(thing.id, { target: one, give: false, actions: [line.action] })}>${O.choose}</button></small>` : nothing}</div>`)}
-      ${mine ? trouble(mine) : nothing}<p>${one.mine ? O.onlyYou : O.only(first)}</p></div>`;
+        ${line.invalid ? html`<small data-late>${A.permits.invalid}</small>` : line.on && thing.byClient ? html`<small>${line.value === "*" ? O.within : html`${O.some} ${named(line.value)}`} <button type="button" class="adp-text" ?disabled=${busy} @click=${() => admin.pick(thing.id, { target: one, give: false, actions: [line.action] })}>${O.choose}</button></small>` : nothing}</div>`)}
+      ${mine ? trouble(mine) : nothing}<p>${one.mine ? O.onlyYou : O.only(first)}${others ? ` ${O.takesRest(actionName(one, thing, lines[0].action))}` : ""}</p></div>`;
   }
   /** Whether their list has nobody, whoever looks sees all of it or not; while it is not known, no. */
   const empty = (one) => clientsOf(one)?.value.length === 0;
