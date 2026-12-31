@@ -9,7 +9,7 @@ OikSys is where a company works: account managers, designers, shop assistants. T
 
 **The computer comes first** (the owner, 30 December 2026). His own window measures 3440 × 1409 px, in dark. A screen is drawn for it and for 1440 × 900, then for 1280 × 720, and last for a phone of 390.
 
-The screens before this guide passed every test and nobody liked them. **The judge is a person who looks for three seconds.**
+**The judge is a person who looks for three seconds.**
 
 ## 1. Five lines before any code
 
@@ -31,17 +31,17 @@ Nothing is built here that another program already does (the owner, 30 December 
 
 ## 3. Eight moves
 
-**1. One thing leads, by a lot.** At least twice the area of anything else, on the only ground of strong colour. Its picture, its sentence and its button are seen without scrolling, also in a window 720 px high. If nothing is urgent, the newest work leads, just as large.
+**1. One thing leads, by a lot.** At least twice the area of anything else, on the only ground of strong colour. Its picture, its sentence and its button are seen without scrolling, also in a window 720 px high. If nothing waits, the last work approved leads, just as large: never half a page about nothing.
 
 **2. The work is seen.** A piece, a website or a product appears as its picture wherever it is named: big where it is decided, a tile in a group, never under 60 px in a list. In its true proportion, and never cropped where somebody has to approve it. Without a picture, draw its frame ([pieces.md](pieces.md)). Never a stock photo, a gradient or an invented image.
 
 **3. What waits stays beside what is open.** A list that does not move, 330 to 440 px wide, and what is chosen in it, large, changing in the same place. Once solved, the next one opens by itself. On the page of one thing, who it is stays still on one side, what is known of it on the other, and the work passes between.
 
-**4. A piece opens over the page,** nearly as large as the window, with what was said of it beside. «1 de 3» and ← → pass through the series, the version before is seen in the same place, and Esc leaves everything where it was. What was decided stays, with the next one a press away.
+**4. A piece opens over the page,** nearly as large as the window, with what was said of it beside. «1 de 3» and ← → pass through the series, the version before is seen in the same place, and Esc leaves everything where it was.
 
 **5. People have faces.** Who made it, who has it, who is waiting: a photo if there is one, initials for whoever prefers them, in a circle of 32 px or more, beside a sentence: «Nora espera tu respuesta desde ayer».
 
-**6. The answer, not the door.** «Campañas · Abrir» fails when the data says «Cartel de Reyes, para mañana». Ask of every link: could what is behind it be here, in one line? Then that line is the link.
+**6. The answer, not the door.** «Campañas · Abrir» fails when the data says «Cartel de Reyes, para mañana». Ask of every link: could what is behind it be here, in one line?
 
 **7. Different things look different.** Pieces are rows of one height and mixed proportions. One figure is large, with its change in words. A day is a ruler of hours, with now marked. What somebody said is a face, a sentence and a time. A thing with neither picture nor face is its date, as the leaf of a calendar. Neighbouring blocks never share a form.
 
@@ -59,13 +59,13 @@ Lines are the last resort.
 - **What is read is 16 px,** and its second line 14, in `--ok-fg-2`. Small grey text is explaining: delete it.
 - **One strong voice.** The heavy, wide Archivo is for the name of the page and the lead: 40 to 110 px on a computer, up to 44 on a phone. The titles of sections stay under 30. No labels in capitals. JetBrains Mono for hours, dates in a column, keys and codes.
 - **It looks like OikSys** (the owner, 30 December 2026: «que se mantenga el estilo original»). The ground of the lead is `--ok-hero`: in light the brand blue, large and once; in dark the night, where every ground is neutral and cyan is only a thin line or a small mark. None in a form or Administración.
-- **The colour of a client stays in its logo and its pieces.** It is never a ground.
+- **The colour of a client stays in its logo and its pieces,** never in a ground. A client with none is neutral grey.
 - **Little colour besides.** The links of a row have the colour of the text. Green, amber and red only say how something is, with the word beside. Icons, only where there is no picture, face or figure.
 - **Square corners, and no colour, font or shadow by hand.** They come from the tokens, which a page reads and never defines. Changing them is for the owner.
 
 ## 5. People and agents
 
-Which of the two did it must be plain before reading. **A person is a circle,** with a face. **An agent is a square** with the agents' piece of the OikSys mark: never a photo, a human name, a robot or a star. It carries the small face of its person, and in words, «El agente de Marta».
+Which of the two did it must be plain before reading. **A person is a circle,** with a face. **An agent is a square** with the agents' piece of the OikSys mark: never a photo, a human name, a robot or a star. It carries the small face of its person, and in words, «El agente de Marta». **An application is its drawing:** in dark, in cyan on a quiet square, because a square full of cyan is an agent. With no drawing of its own, its first letter.
 
 What it did goes among what people did, not in a section «IA». What it asks for comes ready: the answer already written, with who said it and when, to send or change in place; or what there is beside what there would be. As the lead of Inicio, on black.
 
@@ -75,8 +75,8 @@ In Spanish, short, as one colleague would say it to another.
 
 - The fact, not the category: «Nora espera tu respuesta», not «Responsable: Nora · Estado: pendiente».
 - Dates as people say them: «mañana», «el jueves». The exact one, in `<time datetime title>`.
-- A figure with what it is compared with. Unknown is «—», never zero.
-- No sentence that explains the title above it, and no word of the inside: module, installation, permission, synchronise.
+- A figure with what it is compared with. Unknown is «—», never zero. Up to ten, in words: «Dos citas hoy».
+- No sentence that explains the title above it, and no word of the inside: module, installation, permission, record, synchronise.
 - Only what the data says. Never an invented figure, quote or urgency to fill the lead. A title written by a rule is the name as given and the date: «Cartel de Reyes, para mañana».
 
 ## 7. Look before you deliver
@@ -89,7 +89,7 @@ Open it with data that looks real in those four windows, the owner's first. Look
 4. **Take one away:** the weakest icon, grey sentence, line or box.
 5. **Would they turn the screen towards their client?** Change what would embarrass them.
 
-Then the floor: light and dark, movement that only answers a press, focus in sight, 44 px to touch, `alt` that says what is seen, contrast, long names, no picture, and none, one and forty things.
+Then the floor: light and dark, movement that only answers a press, the main button also under the mouse, focus in sight, 44 px to touch, `alt` that says what is seen, contrast, long names, no picture, and none, one and forty things.
 
 Correct the worst and take the picture again, **at least once.**
 
@@ -100,5 +100,3 @@ Correct the worst and take the picture again, **at least once.**
 - [people-and-agents.md](people-and-agents.md), if something on it was done or asked by an agent.
 
 **Keeping it.** Whoever changes how OikSys looks changes this guide in the same pull request. When the owner does not like something, the rule that avoids it comes in here and a weaker one goes out, to stay under 1,650 words.
-
-**Where it comes from.** Ideas, not text, of [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design), Anthropic, Apache-2.0, and [`interface-design`](https://github.com/Dammyjay93/interface-design), Damola Akinleye, MIT.

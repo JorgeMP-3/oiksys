@@ -21,6 +21,7 @@ Since 30 December 2026 these are in the frame. A page of the portal uses them as
 |---|---|
 | The menu in a bar at the top, over the columns of the page | `workDocument({ bar: true, ground })`; the page gives `--ok-topbar-cols` |
 | A person, an agent with the face of its person | `face()` and `agentFace()` of `faces.js`: `.ok-face`, `.ok-agent` with `.is-s`, `.is-m`, `.is-l` |
+| The mark of an application | `icon()` of `work-controls.js` in `.ok-programs-sign`, which is already quiet in dark |
 | The logo of a client, or its initial over its colour | `logo()` of `faces.js`: `.ok-logo` with `.is-s`, `.is-m`, `.is-l` |
 | One picture, and the work in rows of one height that fill the width | `shot()` and `wall()` of `wall.js`: `.ok-shot`, `.ok-wall` |
 | A piece nearly as large as the window, with its answers | `openLayer()` of `layer.js` |
@@ -90,3 +91,5 @@ The lead of a page of an application:
   </div>
 </section>
 ```
+
+**Where this guide comes from.** Ideas, not text, of [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design), Anthropic, Apache-2.0, and [`interface-design`](https://github.com/Dammyjay93/interface-design), Damola Akinleye, MIT.
