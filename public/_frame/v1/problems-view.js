@@ -127,7 +127,7 @@ export function problemViews({ problems, me, administers, reach, ui }) {
       <div class="ok-ask-end ok-ask-report">
         ${button({ label: own.sending ? t.sending : f.send, type: "submit", variant: "primary", disabled: own.sending || own.drawing })}
         ${pictureField("form", own)}
-        ${button({ label: W.cancel, click: close })}
+        ${button({ label: html`${W.cancel} <kbd aria-hidden="true">${t.escape}</kbd>`, click: close, keys: "Escape" })}
         ${own.kind === "tool" ? nothing : html`<p class="ok-quiet">${t.privacy}</p>`}
       </div>
     </form>`;
