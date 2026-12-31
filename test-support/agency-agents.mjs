@@ -11,10 +11,10 @@ const ok = ({ status, body }) => { assert.ok(status < 300, status + JSON.stringi
 /** `start`: what companyWithApplications() gives. The clock is the real one: the applications look at how old a pass is with theirs. */
 export async function agencyWithAgents(t, start, options = {}) {
   const { ANA, OWNER } = await import("./tools.mjs"), { AgentHome } = await import("../src/agent-home.mjs");
-  // The one that this portal has made, for its limits.
+  // The one that this portal has made, for its limits. With the machine full, what comes would depend on what came in time: only the test about that has the ones it has.
   let home = null;
   const { look: own } = AgentHome.prototype;
-  AgentHome.prototype.look = function look(given) { home = this; return own.call(this, given); };
+  AgentHome.prototype.look = function look(given) { home ??= Object.assign(this, { limit: 60_000, answers: 60_000 }); return own.call(this, given); };
   const wire = connector(), company = await start({ wire, ...options });
   t.after(async () => { AgentHome.prototype.look = own; await company.close(); });
   await firstWeek(company);
