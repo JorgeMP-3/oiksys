@@ -150,6 +150,11 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const { missing, partial, again } = home.lacks(), isApp = (id) => id.startsWith("app:"), parts = partial.filter((id) => !isApp(id)), apps = partial.filter(isApp), { read: at } = home.state();
     return !navigator.onLine && at ? html`<p class="ok-problem is-list" role="status"><span>${t.offline(shortMoment(at))}</span></p>` : again.length ? listProblem([missing.length && t.missing(named(missing)), parts.length && t.partial(named(parts)), apps.length && t.incomplete(named(apps))].filter(Boolean).join(" "), () => again.forEach((id) => home.load(id))) : nothing;
   }
+  /** What came late, while somebody has the page in hand: how many there are, and the button that shows them. */
+  function lateLine(view) {
+    const late = home.late();
+    return late ? html`<p class="ok-own-note is-late" data-foot role="status"><span ?data-late=${home.overdue() > 0}>${t.held[view](late, home.overdue(), home.urgent())}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
+  }
   function list(view, front) {
     const state = home.state(), lists = home.lists(), sources = Object.entries(state.sources), of = (kind) => sources.filter(([, source]) => source.kind === kind).map(([id]) => id);
     const { more: further, again } = home.lacks(), mine = view === "mine", late = home.late();
@@ -162,7 +167,6 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     ui.pending ||= pending.slice(FEW).some((row) => row.key === front);
     const hidden = new Set(ui.pending || pending.length <= FEW + 1 ? [] : pending.slice(FEW).map((row) => row.key)), shown = listed(lists, view).filter((row) => !hidden.has(row.key)), rest = hidden.size + (mine ? far : 0);
     const rows = (items, isLater) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, front, isLater))}</ul>`;
-    const held = late ? html`<p class="ok-own-note is-late" data-foot role="status"><span ?data-late=${home.overdue() > 0}>${t.held[view](late, home.overdue(), home.urgent())}</span><button type="button" @click=${home.show}>${a.see}</button></p>` : nothing;
     // Without the link with Plane an empty list is not that there is nothing: that line is said then in «Avisos» too.
     const own = mine || (none && !waiting && unlinked) ? ownNotes(mine) : nothing;
     const count = countOf(lists) + (mine ? home.beyond().mine : 0), unseen = lists.arrived.length + home.beyond().arrived;
@@ -180,7 +184,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       ${view !== "arrived" || !lists.seen.length ? nothing : ui.older ? html`<section aria-labelledby="ok-g-seen"><h3 class="ok-turns-later" id="ok-g-seen">${t.seen}</h3>${rows(lists.seen)}</section>` : html`<button class="ok-older" type="button" @click=${() => set({ older: true })}>${t.seen} <span>${lists.seen.length}</span></button>`}
       ${mine ? sources.map(([id, source]) => (!source.next ? nothing : source.failed ? listProblem(t.olderDown, () => home.load(id, true)) : html`<button class="ok-older" type="button" @click=${() => home.load(id, true)}>${t.older(source.beyond)}</button>`)) : nothing}
       ${view === "arrived" ? sources.map(([, { all: link, beyond }]) => (link ? html`<a class="ok-older" href=${link} target="_blank" rel="noopener">${t.allInPlane(beyond)}</a>` : nothing)) : nothing}
-      ${held}
+      ${lateLine(view)}
       ${shown.length > 1 && !late ? html`<p class="ok-turns-foot">${key("↑")}${key("↓")}<span>${I.walk}</span></p>` : nothing}
     </section>`;
   }
@@ -351,7 +355,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const hold = !opened && inField(document.activeElement) ? inHand(place, ".ok-panel") : null;
     render(html`<div class="ok-home" ?data-open=${Boolean(open)} ?data-night=${night} ?data-first=${begins}>
       <div class="ok-home-lead" @click=${stays}>${keyed(row ? row.key : begins ? "first" : view, row ? lead(row) : begins ? first.lead() : calmLead(view, state))}</div>
-      ${begins ? first.column({ notes: ownNotes(true), trouble: trouble(), sure: !known.reading && !known.unsure, say: (one) => ({ sign: iconOf(one), name: together(nameOf(one)), line: lineOf(one) }) }) : list(view, front)}
+      ${begins ? first.column({ notes: ownNotes(true), trouble: trouble(), late: lateLine(view), sure: !known.reading && !known.unsure, say: (one) => ({ sign: iconOf(one), name: together(nameOf(one)), line: lineOf(one) }) }) : list(view, front)}
       <div class="ok-home-under">${around.draw(begins ? first : null)}</div>
       ${/* What became of what they had in front is said in the same place, always in sight: the list may be scrolled far from its top. */ doneLine(last())}
     </div>`, place);

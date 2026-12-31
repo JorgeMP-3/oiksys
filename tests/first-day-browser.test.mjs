@@ -47,10 +47,21 @@ for (const { name, launch, context } of browsers()) test(`the first day of someb
     await lead.first().waitFor();
     // They may approve now, so the pieces wait for them: it is the Inicio of always. Without it, their first day goes on.
     await db.run("INSERT INTO permisos_persona VALUES ($1,'campaigns','aprobar','\"*\"',$1,0)", [id]);
+    // Campañas answers late, when they already have the page in their hand: nothing changes by itself, and it is said that something is there.
+    let go;
+    const late = new Promise((done) => { go = done; }), slow = /\/api\/campanas\/v1\/inicio/;
+    await page.route(slow, async (route) => { await late; await route.continue(); });
     await page.reload();
-    await homeReady(page);
+    await lead.first().waitFor();
+    await page.locator("#ok-lead-title").dispatchEvent("pointermove");
+    go();
+    const line = page.locator(".ok-first-team .is-late");
+    await line.waitFor();
+    assert.equal(await page.locator(".ok-first-foot").count(), 0, "nobody is told that nothing waits");
+    await line.getByRole("button", { name: "Ver" }).click();
     await page.locator(".ok-turns [data-key]").first().waitFor();
     assert.equal(await lead.count(), 0);
+    await page.unroute(slow);
     await db.run("DELETE FROM permisos_persona WHERE user_id=$1 AND action='aprobar'", [id]);
     await page.reload();
     await lead.first().waitFor();
