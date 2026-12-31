@@ -112,6 +112,13 @@ const policy = (origin, name, { scripts, styles = "", sandbox }) => {
     `frame-ancestors ${origin}`, `sandbox ${sandbox}`].join("; ") + REPORTS;
 };
 export const toolCsp = (origin, name) => policy(origin, name, { scripts: `${origin}${GUARD} ${origin}${INSIDE} ${origin}/m/${name}/ ${origin}/_shell/v1/`, sandbox: SANDBOX });
+// The two files of a private draft are carried inside the authenticated frame document. No public
+// asset URL and no permission for any other inline script, style, event or network request.
+export const DRAFT_CHECK = "/_frame/v1/check-draft.js";
+export const draftCsp = (origin, name, scriptHash, styleHash) => policy(origin, name, {
+  scripts: `${origin}${GUARD} ${origin}${INSIDE} ${origin}/_shell/v1/pre.js ${origin}${DRAFT_CHECK} 'sha256-${scriptHash}'`,
+  styles: ` 'sha256-${styleHash}'`, sandbox: SANDBOX,
+});
 // The sheet a page is printed on (public/herramientas/print.js): it may open the print dialog, and so no script of the tool
 // runs there, only the guard and paper.js. It takes the styles the page wrote on its elements, which cannot load more than
 // the page itself.

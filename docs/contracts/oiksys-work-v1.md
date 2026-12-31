@@ -179,6 +179,17 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
   application with the same `?client=`, and there the application shows what the block says of that client. Beside `items` it can
   bring [the pieces themselves](#the-pieces-of-a-client).
+- **Personal messages** use `interfaz.cliente` on the [card](oiksys-client-card-v1.md) of a single client.
+  `blocks: [{"id":"messages","sources":[{"id":"mail","name":"Buzón","kind":"mail","endpoint":"/api/buzon/v1/mensajes"}]}]`
+  is absent without a source. The page reserves the space, then asks each source independently with its session and
+  `?client=cl_…`. In up to 12 seconds it expects `{schema_version:"oiksys-work.v1", client_id, messages}` for this same client.
+  A message is `{at, mine, people, about, text, opens}` with an ISO timestamp, direction, names from the card, subject,
+  beginning and a link or null. [Mail](oiksys-mail-v1.md#the-last-messages-with-a-client) defines the limits.
+  A second possible source is [Slack](oiksys-outside-mcp-v1.md#the-channel-on-a-client-card),
+  `{"id":"slack","name":"Slack","kind":"channel","endpoint":"/api/slack/v1/mensajes"}`. Its `about` is the channel.
+  Merge by descending `at` and keep five across all sources. A retry asks only the sources that failed.
+  A 403 or 404 withdraws that source. On failure, timeout or `incomplete:true`, name the unreadable source and offer a retry.
+  Only a successful empty answer means there are no messages. Nothing enters search, client facts or history.
 - **`interfaz.busqueda`** with `leer` becomes `search` on the entry of the application in the catalogue: `/api/<path>/v1/buscar`, where the search of
   the portal asks [what it finds](#what-an-application-finds). It does not need Inicio.
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without
@@ -477,6 +488,14 @@ confirmed, and it is said there. With six, the six are shown.
 **A client is its identifier.** Two with the same name are two, and each says the end of its reference («ref. 2081») in Inicio, in the list of Clientes and on its
 page. What a source sends with only that name is of neither, and says that nobody knows of which. Inicio reads [their clients](oiksys-bff-my-clients-v1.md) for its
 logos and for «Tus clientes», after the rows are in sight.
+
+**Somebody's first days are another Inicio** (`first-day.js`, `first-day-view.js`). For seven days since whoever was invited first came in ([who says it](oiksys-bff-my-arrival-v1.md)), and only while nothing
+waits for them and they see a client, four clients lead by their last work, and beside them are who works there, what was last confirmed of those clients, and their photo and their agent if those are missing.
+As soon as something waits, it is the Inicio of always; what comes late, with the page in their hand, waits behind its line here too, and is never «nothing». What an application asks to connect (`aviso.…` in `id`) does not count as waiting: it stays beside them, without a day, and of `aviso.nombrar` it says who administers.
+It has no rule of its own about who sees what: each sentence comes from a read that this person already had. An appointment that somebody noted for today comes first,
+and otherwise the last thing that each person did, by the `person`, `state` and `since` of [the work of a client](#what-an-item-can-show), or what they wrote or confirmed. «Subió», «aprobó» and «pidió un cambio en» are said by
+the `state`: «Aprobada…» and «Cambio…», and any other one that is not `done` is who uploaded it. Of a state that says none of them, nothing is said of a person. Whoever may have left is not named: only who can be
+asked about those clients, or has a photo, is there. A browser that has been told that somebody is not new does not ask again (`localStorage`, `ok-settled:<person>`).
 
 **A row is its picture, its face or its day, its name and one line**, and the whole row opens: the one that is open leads the page. On a phone it takes the place of the list.
 

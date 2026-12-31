@@ -80,9 +80,9 @@ for (const { name, launch, context } of browsers()) {
       // They are sent to take the permission away, and it is there. With the door closed it is not: tools/start.test.mjs.
       await part.getByRole("link", { name: "Lucía Roble (tú)" }).click();
       await page.locator("#ok-admin-title", { hasText: "Lucía Roble" }).waitFor();
-      await part.getByText("Agentes").first().waitFor();
+      await page.locator('.adp-opens > li[data-key="mcp"]').getByText("Tu agente").waitFor();
       await page.goto(origin + "/equipo/#registro");
-      await page.getByText("Lucía Roble desconectó «Codex», el agente de Mateo Lino").first().waitFor();
+      await page.getByText("Desconectaste «Codex», el agente de Mateo Lino").first().waitFor();
     });
 
     open("when the connector does not answer it says that it cannot know, before and after ending one", async ({ page, go, end, look, part, done }) => {

@@ -7,7 +7,7 @@ const MONTH = 30 * 86400_000, moment = (value) => `${day(value)} a las ${new Dat
 export default {
   title: "Tu correo", loading: "Cargando tu correo…", unread: "No se ha podido mirar si tu correo está conectado.", forbidden: "No tienes acceso a esta página.", retry: "Reintentar",
   none: "No está conectado.",
-  why: "Conéctalo y tu agente de IA podrá decirte qué te ha escrito alguien. Al conectarlo solo podrá leer. No borra ni marca nada como leído.",
+  why: "Conéctalo para ver en cada ficha tus últimos correos con sus contactos, recibidos y enviados. Tu agente solo los ve si le das permiso. No se borra ni se marca nada como leído.",
   sending: {
     connected: "Puedes enviar desde este buzón", connect: "Conectar el envío", disconnect: "Desconectar el envío",
     waiting: "Tu buzón solo permite leer", ready: "Envío conectado.", gone: "Envío desconectado. Puedes seguir leyendo.",
@@ -45,7 +45,7 @@ export default {
   also: "Se borrará también lo que tu agente ha preparado con este correo. No se puede deshacer. Lo que ya has enviado sigue en tu buzón.", cut: "Desconectar y borrarlo",
   another: "Si conectas otro correo, se borrará lo que tu agente ha preparado con este. No se puede deshacer.",
   done: "Clave guardada.", gone: "Desconectado. OikSys ya no tiene tu clave.", still: "La clave de antes sigue valiendo en tu correo. Bórrala también allí.",
-  reads: { title: "Qué puede ver tu agente", lines: (days) => [`Lo que ha llegado a tu bandeja de entrada en los últimos ${days} días.`, "De los adjuntos, solo el nombre.", "Nadie más puede leer tu correo con su agente.", "Lo que abre tu correo se guarda cifrado. Tu agente nunca lo ve."] },
+  reads: { title: "Qué puede ver tu agente", lines: (days) => [`Lo que ha llegado a tu bandeja de entrada en los últimos ${days} días.`, "De los adjuntos, solo el nombre.", "Con otro permiso, lo que ves en cada ficha. El asunto y el principio de tus últimos 5 correos recibidos y enviados con sus contactos en las últimas 4 semanas.", "Nadie más puede leer tu correo con su agente.", "Lo que abre tu correo se guarda cifrado. Tu agente nunca lo ve."] },
   limit: "La clave que pegas abre todo tu correo. OikSys limita lo que se hace con ella. Si puedes, crea una clave aparte, no uses tu contraseña.",
   // The providers where each person signs in with a page that is not ours, and says yes there.
   there: {

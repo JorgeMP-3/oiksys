@@ -24,13 +24,12 @@ export function firstClients(clients, rows, many = FIVE) {
   const now = [...new Set(rows.map(({ client }) => client?.id).filter(Boolean))].flatMap((id) => clients.find((one) => one.id === id) ?? []);
   return [...now, ...clients.filter((one) => !now.includes(one))].slice(0, many);
 }
-/** The line under a client: the first of these that is true, and nothing when nothing is known. */
+/** Count the same rows as Inicio. Only a client with nothing waiting gives the appointment instead. */
 export function lineOfClient({ rows, today, works }) {
-  const dated = rows.find((row) => row.shows?.hour && row.due >= row.today), late = rows.find((row) => row.urgency === "late"), pieces = rows.filter((row) => row.shows?.picture), others = rows.filter((row) => !row.shows?.hour);
-  if (dated && dated.due === today) return I.has.date(namedDay(dated.due, today), dated.shows.hour);
-  if (late && !late.shows?.picture) return I.has.late(forDay(late.due, late.today));
-  if (pieces.length) return I.has.piece(pieces.length);
-  if (others.length) return I.has.other(others.length);
+  const waiting = rows.filter((one) => one.pending), [one] = waiting;
+  if (waiting.length === 1 && one.urgency === "late" && !one.shows?.picture) return I.has.late(forDay(one.due, one.today));
+  if (waiting.length) return waiting.every((row) => row.shows?.picture) ? I.has.piece(waiting.length) : I.has.other(waiting.length);
+  const dated = rows.find((row) => row.shows?.hour && row.due >= row.today);
   if (dated) return I.has.date(namedDay(dated.due, today), dated.shows.hour);
   return works === "none" ? I.has.nothing : "";
 }

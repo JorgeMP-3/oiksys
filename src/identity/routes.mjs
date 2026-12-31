@@ -6,6 +6,7 @@ import { equalSecret, safeNext } from '../session-store.mjs';
 import { IDENTITY_ISSUER, IDENTITY_MODULES } from './jwt.mjs';
 import { INSTALLATION } from '../installation.mjs';
 import { probePerson } from './probe.mjs';
+import { CLIENT_ID } from '../clients.mjs';
 
 const VERIFY = '/internal/auth/v1/verify', ME = '/internal/identity/v1/me', PROBE = '/internal/identity/v1/sonda';
 const PERSON = '/internal/identity/v1/people/';
@@ -88,7 +89,7 @@ function readIdentity(identity) {
 // session without deleting its row yet (a removal in the map of the own login) counts on the next request.
 // `capabilities(userId)`, if given, returns the current capability reading only the BFF's database: withdrawing
 // the administration counts on the next request, without waiting for the 15 s assertion to expire.
-export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, b2, personalTokenActive, appReads, changes, now = Date.now }) {
+export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, clientMessages, b2, personalTokenActive, appReads, changes, now = Date.now }) {
   // `secondFactor(session, userId, hermes)`: false when that person must not enter Agentes from that session without the
   // second factor. Asked on every assertion of the agente audience, fresh or cached; without it, Agentes stays
   // closed. `hermes`: Hermes's panel (/agentes/hermes/), where the proof is required whatever the grant says right now.
@@ -203,7 +204,13 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
       if (target !== null && claims.aud !== 'equipo') fail(404, 'not_found');
       if (req.method !== 'GET') fail(405, 'method_not_allowed');
       // forward_auth preserves the original query; authority comes only from forwarded URI/session.
-      if ((path === ME || target !== null) && req.url !== path) fail(400, 'invalid_request');
+      // Only a personal browser pass of these installed sources. An agent's client is bound to its live call.
+      const source = path === ME && INSTALLED.get(claims.aud);
+      const client = path === ME && claims.canal === undefined && !claims.membership_check && !claims.herramienta && !claims.intento
+        && (claims.aud === 'mail' && source?.mail || claims.aud === 'slack' && source?.mcp)
+        && source.manifest.interfaz.cliente && req.url.startsWith(ME + '?client=')
+        ? req.url.slice((ME + '?client=').length) : null;
+      if ((path === ME || target !== null) && req.url !== path && !CLIENT_ID.test(client)) fail(400, 'invalid_request');
       if (target !== null && !UUID.test(target)) fail(400, 'invalid_request');
       if (claims?.canal === 'agent') {
         if (path !== ME || !appReads) fail(401, 'invalid_identity');
@@ -369,6 +376,11 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
           const live = await capabilities(value.user.id), manage = value.capabilities?.manage_people === true && live.manage_people === true;
           value.capabilities = { manage_people: manage, see_clients: manage && value.capabilities?.see_clients === true && live.see_clients === true };
         }
+        if (client !== null) {
+          const current = await clientMessages(claims.sub, client, claims.aud);
+          if (!current) fail(404, 'not_found');
+          Object.assign(value, current, { clientes: [{ id: client, nivel: 'read' }] });
+        }
         if (target !== null) {
           if (typeof capabilities !== 'function') fail(503, 'identity_unavailable');
           if (value.capabilities?.manage_people !== true) fail(403, 'forbidden');
@@ -417,6 +429,10 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
   handleIdentity.issueForMembership = async (req, res, session, target) => {
     if (!await sessions.active(session.id) || revalidate && !await revalidate(session)) fail(403, 'module_forbidden');
     return (await fresh(req, res, 'clave:plane-tasks', session, undefined, undefined, target)).token;
+  };
+  handleIdentity.issueForConnection = async (req, res, session, app) => {
+    if (!INSTALLED.get(app)?.keyOf || !await sessions.active(session.id) || revalidate && !await revalidate(session)) fail(403, 'module_forbidden');
+    return (await fresh(req, res, 'clave:' + app, session)).token;
   };
   handleIdentity.issueForTool = async (req, res, module, session, toolId) => {
     if (!signer.modules.includes(module) || !UUID.test(toolId) || !await sessions.active(session.id)

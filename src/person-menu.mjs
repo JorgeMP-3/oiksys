@@ -125,7 +125,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
       }
       sources.push(id);
     }
-    if (cliente) blocks.push({ id, label: item.label, href: item.href, endpoint: cliente });
+    // Personal messages belong to the live card, only with a connected account.
+    if (cliente && app.perClient) blocks.push({ id, label: item.label, href: item.href, endpoint: cliente });
   }
   const name = user.display_name ?? "";
   return { person: { name, role: role?.label ?? "", photo }, menu, foot, search: search === true,

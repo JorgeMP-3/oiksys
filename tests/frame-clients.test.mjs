@@ -229,21 +229,22 @@ test("the address of Clientes: the period of a client and the filter of the list
 test("The directory groups today's work, ongoing work and the rest, keeping only the exact name of the office apart", () => {
   const list = ["Alba", "Bulevar", "Colina", "Duna", "La oficina", "La oficina del barrio"].map(name => ({ name, id: name }));
   const rows = new Map([
-    ["Alba", [{ place: "mine", row: {} }]], ["Bulevar", [{ place: "mine", row: { shows: { hour: "12:00" } }, due: "2026-03-10", today: "2026-03-10" }]],
+    ["Alba", [{ place: "mine", pending: true, row: {} }, { place: "arrived", row: {} }]], ["Bulevar", [{ place: "mine", row: { shows: { hour: "12:00" } }, due: "2026-03-10", today: "2026-03-10" }]],
     ["Colina", [{ place: "mine", row: { shows: { hour: "12:00" } }, due: "2026-03-11", today: "2026-03-10" }]],
   ]);
   const contacts = new Map([["Duna", [{ name: "Leo", phone: "600 000 995" }, { name: "Inés", role: "Pedidos", phone: "600 000 996" }]], ["La oficina", [{ name: "Inés" }]]]);
   const filter = text => directoryOf(list, text, id => rows.get(id) ?? [], contacts);
   const names = items => items.map(item => item.client.name);
-  assert.deepEqual(names(filter("").waiting), ["Bulevar", "Alba"]);
-  assert.deepEqual(names(filter("").active), ["Colina"]);
+  assert.deepEqual(names(filter("").waiting), ["Alba"]);
+  assert.equal(filter("").waiting[0].waits.length, 1);
+  assert.deepEqual(names(filter("").active), ["Bulevar", "Colina"]);
   assert.deepEqual(names(filter("").others), ["Duna", "La oficina del barrio"]);
   for (const query of ["ines", "pedidos", "Duna Ines", "+34 (600) 000-996", "0034600000996", "000 996"]) {
     assert.deepEqual(filter(query).results.map(item => [item.client.name, item.contact.name]), [["Duna", "Inés"]], query);
   }
   rows.set("La oficina del barrio", [{ place: "coming", row: { shows: { hour: "08:00" } }, due: "2026-03-11" }]);
   rows.set("Duna", [{ place: "arrived", row: {} }]);
-  assert.deepEqual(names(filter("").active), ["La oficina del barrio", "Colina", "Duna"]);
+  assert.deepEqual(names(filter("").active), ["Bulevar", "La oficina del barrio", "Colina", "Duna"]);
   assert.deepEqual(filter("ines leo").results, []);
   assert.deepEqual(filter("600 000 991").results, []);
   const archived = { name: "Mesón Las Migas", state: "archived" }, exact = { name: "Mesón Migas" };

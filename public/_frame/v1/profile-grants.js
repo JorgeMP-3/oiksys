@@ -47,8 +47,9 @@ export function grantView(profile, redraw) {
     if (!unfolded.has(key)) unfolded.set(key, !index && (wide.matches || !count));
     const choice = read => {
       const first = read.purpose.indexOf(" "), label = read.allowed ? d.stopRead : d.allowRead;
-      const mail = lacksMail(read, one.reads) ? d.lacksMail : rows.length > 1 && apart(read) && !read.allowed && !read.disabled ? d.apart : null;
-      const notes = [read.allowed ? d.allowed : count ? d.notGiven : null, mail].filter(Boolean);
+      const separate = read.id === "slack.recent@1" ? d.channelApart : d.apart;
+      const reason = lacksMail(read, one.reads) ? d.lacksMail : rows.length > 1 && apart(read) && !read.allowed && !read.disabled ? separate : null;
+      const notes = [read.allowed ? d.allowed : count ? d.notGiven : null, reason].filter(Boolean);
       return html`<li><button type="button" class="ok-grant" aria-label=${label + " · " + read.purpose} aria-description=${notes.join(" ") || nothing}
         aria-pressed=${String(read.allowed)} ?disabled=${!!busy} @click=${event => press(event, one, read)}>
         <span>${first > 0 ? read.purpose.slice(0, first + 1) : ""}<b>${read.purpose.slice(first + 1)}</b>
@@ -56,7 +57,7 @@ export function grantView(profile, redraw) {
     };
     const program = app => {
       const off = app.rows.find(row => row.disabled)?.disabled;
-      return html`<div class="ok-grant-app" ?data-off=${!!off} role="group" aria-label=${off ? d.programOff(off) : app.name}>
+      return html`<div class="ok-grant-app" ?data-off=${!!off} role="group" aria-label=${off ? d.programOff(app.name) : app.name}>
         ${programSign(app.id, app.name)}<div>${off ? html`<p>${d.paused}</p>` : nothing}
         <ul>${repeat(app.rows, row => row.stamp, choice)}</ul></div></div>`;
     };

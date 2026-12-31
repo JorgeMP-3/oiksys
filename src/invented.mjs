@@ -20,10 +20,10 @@ export const inventedPerson = (alias) => PEOPLE.find((one) => one.alias === alia
 export const inventedRoute = (path) => { const [, digest, alias, capability] = ROUTE.exec(path) ?? []; return digest ? { digest, person: inventedPerson(alias), capability } : null; };
 
 /** The box of a trial, with the addresses of its invented reads instead of the real ones. What goes in the path of a real one goes in the query. */
-export const inventedBox = (own, catalogue, digest, { alias }) => ({ v: own.v, id: own.id, nombre: own.nombre, version: own.version, acceso: own.acceso,
+export const inventedBox = (own, catalogue, digest, { alias }, base = BASE) => ({ v: own.v, id: own.id, nombre: own.nombre, version: own.version, acceso: own.acceso,
   capacidades: Object.fromEntries(Object.entries(own.capacidades).map(([id, { version }]) => {
     const { query, pathParams } = catalogue.get(`${id}@${version}`);
-    return [id, { version, ruta: `${BASE}/${digest}/${alias}/${id}`, query: [...query, ...pathParams], patrones: {} }];
+    return [id, { version, ruta: `${base}/${digest}/${alias}/${id}`, query: [...query, ...pathParams], patrones: {} }];
   })) });
 /** What a tool declares and has no invented answer, for the page to say it. */
 export const unanswered = (manifest) => manifest.capacidades.map((one) => one.id).filter((id) => !Object.hasOwn(ANSWERS, id));

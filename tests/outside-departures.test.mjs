@@ -83,6 +83,17 @@ test("role grants, an exception and an unreadable permission are decided before 
   assert.deepEqual((await exit(other)).programs, [card]);
 });
 
+test("before anybody is taken out it is known which programs would be left with a key of theirs, and nothing is written", async t => {
+  const { owner, member, other, permit, read } = await open(t);
+  await permit([member.id, "slack", "leer"]);
+  const leaving = (search, who = owner) => who.api(path + search);
+  assert.deepEqual((await leaving("?leaving=" + member.id)).body, { schema_version: "oiksys.departures.v1", leaving: [card] });
+  assert.deepEqual((await leaving("?leaving=" + other)).body.leaving, []);
+  for (const bad of ["?leaving=", "?leaving=nora", "?who=" + other, `?leaving=${other}&leaving=${other}`]) assert.equal((await leaving(bad)).status, 400, bad);
+  assert.equal((await leaving("?leaving=" + other, member)).status, 403);
+  assert.deepEqual((await read()).departures, []);
+});
+
 for (const { name, launch, context } of browsers().filter(one => one.name.startsWith("chromium"))) {
   test(name + " · a departure with and without a personal program", { skip: launch ? false : "the engine is not installed" }, async t => {
     const { address, member, permit, exit } = await open(t);
@@ -90,27 +101,30 @@ for (const { name, launch, context } of browsers().filter(one => one.name.starts
     const browser = await launch();
     try {
       await openOn(t, { browser, context, origin: address, path: "/equipo/", ready: ".adm-row" }, async ({ page }) => {
-        const panel = page.locator(".adm-exit");
+        const title = page.locator("#ok-admin-title"), slack = page.locator(".adp-door").filter({ hasText: "Slack" });
         async function remove(who) {
-          await page.locator(".adm-row .ok-row-main").filter({ hasText: who }).click();
-          await page.locator(".ok-panel-do").getByRole("button", { name: "Más" }).click();
-          await page.getByText("Quitar el acceso", { exact: true }).last().click();
-          await page.locator(".ok-ask button[type=submit]").click();
-          await panel.waitFor();
+          await page.locator(".adp-row .ok-row-main").filter({ hasText: who }).click();
+          await page.getByRole("button", { name: "Se va de la empresa" }).click();
+          await page.getByText("Sigue abierto hasta que alguien se lo quite").waitFor();
         }
+        const yes = () => page.getByRole("button", { name: "Quitarle el acceso" }).click();
         await remove("Nora Vidal");
-        await panel.getByText("Todos los accesos revisados").waitFor();
-        assert.doesNotMatch(await panel.innerText(), /Slack/);
+        await page.locator(".adp-stays").getByText("OikSys no conoce ningún otro programa").waitFor();
+        await yes();
+        await title.filter({ hasText: "Nora ya está fuera de todo" }).waitFor();
+        assert.equal(await page.locator(".adp-door").count(), 0);
         await page.goto(address + "/equipo/");
+        // She reads that the key goes and the account stays before she presses.
         await remove("Mateo Lino");
-        await panel.getByText("Slack", { exact: true }).waitFor();
-        assert.match(await panel.innerText(), /OikSys ya no puede usar su clave. Si tiene cuenta en Slack, ciérrala allí/);
-        assert.doesNotMatch(await panel.innerText(), /Todos los accesos revisados/);
-        assert.equal(await panel.locator("a").count(), 0);
+        await page.locator(".adp-stays li").filter({ hasText: "Slack" }).getByText("OikSys dejará de usar su clave").waitFor();
+        await yes();
+        await title.filter({ hasText: "Falta sacar a Mateo de Slack" }).waitFor();
+        assert.match(await slack.innerText(), /OikSys ya no puede usar su clave[\s\S]*Si tiene cuenta en Slack, ciérrala allí/);
+        assert.equal(await slack.locator("a").count(), 0);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        await panel.getByText("Marcar hecho").press("Enter");
+        await slack.getByText("Ya está fuera").press("Enter");
         await page.locator(".ok-done").getByRole("button", { name: "Cerrar" }).click();
-        await panel.getByText("Todos los accesos revisados").waitFor();
+        await title.filter({ hasText: "Mateo ya está fuera de todo" }).waitFor();
         assert.ok((await exit()).programs[0].finished);
       });
     } finally { await browser.close(); }

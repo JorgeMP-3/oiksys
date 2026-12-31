@@ -47,7 +47,10 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   /** From the answers to what is drawn. Plane answers last and only adds a word: nothing moves when it comes. */
   function derive(answers) {
     const permits = permitsOf(answers.permits, { local, installed: where.installed, clientsTitle: where.clientsTitle, owners: ownersOf(answers.clients) }), body = (id) => answers[id] ?? null;
-    const people = peopleOf({ ...answers, plane: state.plane }, { me, issuer: where.issuer, local, accounts: state.has.accounts !== "absent", unread: ["down", "denied", "secondFactor"].includes(state.has.invites) }), config = body("config"), known = clientsOf(body("clients"));
+    const people = peopleOf({ ...answers, plane: state.plane }, { me, issuer: where.issuer, local, accounts: state.has.accounts !== "absent", unread: ["down", "denied", "secondFactor"].includes(state.has.invites) }), raw = body("config"), known = clientsOf(body("clients"));
+    // A program opened by an agent is named after its page. Only the departure checklist names the outside service.
+    const programs = new Map([...(answers.matrix?.sections ?? []), ...permits.apps].map(app => ["agent_program." + app.id, app.label]));
+    const config = raw && { ...raw, settings: (raw.settings ?? []).map(one => programs.has(one.key) ? { ...one, label: programs.get(one.key) } : one) };
     // The pages go with the name they have in the menu, whoever looks: the matrix keeps the ones they had before.
     const names = answers.matrix?.menuLabels ?? {}, named = (one) => ({ ...one, label: Object.hasOwn(names, one.label) ? names[one.label] : one.label });
     const access = body("access") && { ...body("access"), sections: (body("access").sections ?? []).filter(one => !Object.hasOwn(RETIRED, one.id)).map(named) };

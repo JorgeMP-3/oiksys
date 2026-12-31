@@ -92,6 +92,7 @@ export function applicationsView({ data, campaign, answered, calendar, tasks, pl
   const status = (app) => {
     const answer = state.get(app);
     if (!answer) return html`<p role="status">${T.loading}</p>`;
+    if (answer.absent) return !other.includes(app) && app.about ? html`<p>${app.about}</p>` : nothing;
     if (!answer.down && !answer.partial) return nothing;
     return html`<p class="ok-app-failed" role="status">${answer.down ? T.clients.blockDown(app.label) : t.incomplete}
       <button type="button" @click=${() => load(app)}>${T.retry}</button></p>`;

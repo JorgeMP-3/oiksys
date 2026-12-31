@@ -118,6 +118,8 @@ export async function inventedMicrosoft({ now = Date.now, domain = "tejado.test"
     const address = ({ name, address: at }) => ({ emailAddress: { name, address: at } }), html = Boolean(one.html);
     const all = { id: nameOf(one, immutable), receivedDateTime: new Date(one.at).toISOString().replace(/\.\d+Z$/, "Z"), from: one.from ? address(one.from) : null, subject: one.subject, body: { contentType: html ? "html" : "text", content: one.html ?? one.text.replaceAll("\n", "\r\n") }, bodyPreview: (one.text ?? "").slice(0, 255),
       hasAttachments: one.files.length > 0, internetMessageId: one.message, conversationId: "c-" + one.id, parentFolderId: "folder-" + one.folder,
+      toRecipients: one.to.map(at => address({ address: at })), ccRecipients: [], bccRecipients: [], isDraft: false,
+      sentDateTime: new Date(one.at).toISOString(), webLink: "https://outlook.office.com/mail/id/" + one.id,
       internetMessageHeaders: one.headers ?? [{ name: "Received", value: "from invented" }, { name: "From", value: `${one.from?.name} <${one.from?.address}>` }, ...one.references.length ? [{ name: "References", value: one.references.join("\r\n ") }] : [], { name: "Message-ID", value: one.message }] };
     const unknown = select.filter((name) => !Object.hasOwn(all, name));
     if (unknown.length) throw Error("select " + unknown);
@@ -141,10 +143,10 @@ export async function inventedMicrosoft({ now = Date.now, domain = "tejado.test"
       there.sent.push({ account: one.account, mime });
       return [202, null];
     }
-    if (action === "inbox") return [200, { id: "folder-inbox" }];
+    if (action === "inbox") return [200, { id: "folder-" + route[2] }];
     if (action === "list") {
-      const [, , folder] = route, since = /^receivedDateTime ge (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)$/.exec(ask.filter ?? ""), top = Number(ask.top ?? 10), skip = Number(ask.skip ?? 0);
-      if (!since || ask.orderby !== "receivedDateTime desc") return refusal(400, "InefficientFilter");
+      const [, , folder] = route, since = /^(?:receivedDateTime|sentDateTime) ge (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ)$/.exec(ask.filter ?? ""), top = Number(ask.top ?? 10), skip = Number(ask.skip ?? 0);
+      if (!since || ask.orderby !== (folder === "sentitems" ? "sentDateTime desc" : "receivedDateTime desc")) return refusal(400, "InefficientFilter");
       if (!(top >= 1 && top <= 1000)) return refusal(400, "ErrorInvalidParameter");
       const all = letters.filter((each) => each.folder === folder && each.at >= Date.parse(since[1])).sort((a, b) => b.at - a.at), size = Math.min(top, there.page), more = new URL(url);
       more.searchParams.set("$skip", String(skip + size));
