@@ -58,7 +58,8 @@ import { AgentHome } from "./agent-home.mjs";
 import { AgentSearch } from "./agent-search.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { homePortal } from "./home-portal.mjs";
-import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from "./agents.mjs";
+import { Agents, agentsRoute, CLAUDE, connectorClient, handleAgents, readConsent } from "./agents.mjs";
+import { claudeBundle } from "./claude/bundle.mjs";
 import { Proposals, createListService, createMailGoneService, handleList, listRoute } from "./proposals.mjs";
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
@@ -1463,9 +1464,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         // The agents people have connected (oiksys.agent-connections.v1).
         if (agentsRoute(path)) {
           try {
-            return json(res, 200, await handleAgents(agents, { path, consent, search: url.search, method: req.method, identity, personId: () => ownId(session),
+            const result = await handleAgents(agents, { path, consent, search: url.search, method: req.method, identity, personId: () => ownId(session),
               authorized: async tx => Boolean(await currentActor(tx, roles, identity, session.id, now(),
-                () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) }));
+                () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) });
+            if (path === CLAUDE) {
+              const file = await claudeBundle(result, company.live().company.name);
+              return res.writeHead(200, { "content-type": "application/octet-stream", "cache-control": "private, no-store",
+                "content-disposition": 'attachment; filename="claude.mcpb"', "x-content-type-options": "nosniff" }).end(file);
+            }
+            return json(res, 200, result);
           } catch (error) { throw [400, 403, 404, 405, 503].includes(error.status) ? new OAuthError(error.status, error.code) : error; }
         }
         if (listRoute(path)) {
