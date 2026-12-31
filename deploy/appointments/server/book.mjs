@@ -41,8 +41,8 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     CREATE TABLE IF NOT EXISTS cancelled (id TEXT PRIMARY KEY, date TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS approved_moves (part TEXT PRIMARY KEY, person TEXT NOT NULL, visit TEXT NOT NULL, at INTEGER NOT NULL)`);
   // Who moved one the last time and who cancelled it, and when. It is not known of what was changed before 1.8.0, and nothing is made up.
-  // Only new columns, that may be empty: the version before opens this file too.
-  for (const [table, more] of [["visits", ["moved_by TEXT", "moved_at INTEGER"]], ["cancelled", ["client TEXT", "time TEXT", "reason TEXT", "cancelled_by TEXT", "cancelled_at INTEGER"]]]) {
+  // Only new columns, that may be empty: the version before opens this file too. `moved_to` is where it was left: if that version moves it again, who did it is not known.
+  for (const [table, more] of [["visits", ["moved_by TEXT", "moved_at INTEGER", "moved_to TEXT"]], ["cancelled", ["client TEXT", "time TEXT", "reason TEXT", "cancelled_by TEXT", "cancelled_at INTEGER"]]]) {
     const there = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(({ name }) => name));
     for (const column of more) if (!there.has(column.split(" ")[0])) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column}`);
   }
@@ -80,6 +80,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     return { today, next: visits.find(v => !v.arrived_by && ahead(v)), last: visits.findLast(v => v.arrived_by),
       unmarked: visits.findLast(v => !v.arrived_by && !ahead(v)), latest: visits.at(-1) };
   }
+  const mover = ({ moved_by, moved_to, date, time }) => (moved_to === date + time ? moved_by : null);
   /** Who did the last thing with it, and when it was where the company is. */
   const did = (by, at) => { if (!by) return null; const on = new Date(at); return { by, date: day(on), time: on.toTimeString().slice(0, 5) }; };
   /** The same, as the portal says it, that writes the name. */
@@ -107,7 +108,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       if (!real(from) || !Number.isInteger(days) || days < 1 || days > 31) throw new Refused(422, "invalid_request");
       const today = day();
       return { today, now: clock().time, from, days, items: between.all(from, addDays(from, days - 1)).filter(({ client }) => reads.has(client)).map((visit) => ({
-        id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by), by: visit.made_by, moved: did(visit.moved_by, visit.moved_at),
+        id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, revision: visit.revision, arrived: Boolean(visit.arrived_by), by: visit.made_by, moved: did(mover(visit), visit.moved_at),
         can: [...(can.arrive.has(visit.client) && visit.date === today && mayUndo(visit, person) ? ["llegada"] : []), ...(can.edit.has(visit.client) ? ["editar"] : [])] })),
         cancelled: off.all(from, addDays(from, days - 1)).filter(({ client }) => reads.has(client)).map((visit) => ({ id: visit.id, client: visit.client, date: visit.date, time: visit.time, reason: visit.reason, cancelled: did(visit.cancelled_by, visit.cancelled_at) })) };
     },
@@ -139,7 +140,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
       const there = one.get(String(id));
       if (there?.revision === revision + 1 && there.date === date && there.time === time) return { revision: there.revision };
       if (known(id, revision).arrived_by) throw new Refused(409, "version_conflict");
-      db.prepare("UPDATE visits SET date = ?, time = ?, moved_by = ?, moved_at = ?, revision = revision + 1 WHERE id = ?").run(date, time, person, now(), id);
+      db.prepare("UPDATE visits SET date = ?, time = ?, moved_by = ?, moved_at = ?, moved_to = ?, revision = revision + 1 WHERE id = ?").run(date, time, person, now(), date + time, id);
       return { revision: revision + 1 };
     },
     /** With no original slot, the same next appointment as in the read. Never choose between two at the same time. */
@@ -207,7 +208,7 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
     record(client) {
       const { today, last: came, unmarked, next } = schedule(client), { ahead } = clock(), gone = offOf.all(client).find(ahead);
       const said = (label, visit) => (visit ? [{ label, text: t.visit(short(visit.date), visit.time, visit.reason) }] : []), drawn = (state, visit, more) => (visit ? [{ ...seen(visit), state, ...more }] : []);
-      return { ...work([...said(t.last, came), ...said(t.unmarked, unmarked), ...said(t.off, gone), ...said(t.coming, next)]), work: [...drawn(t.coming, next, next && last(t.didMove, next.moved_by, next.moved_at)),
+      return { ...work([...said(t.last, came), ...said(t.unmarked, unmarked), ...said(t.off, gone), ...said(t.coming, next)]), work: [...drawn(t.coming, next, next && last(t.didMove, mover(next), next.moved_at)),
         ...drawn(t.off, gone, gone && { done: true, person: undefined, ...last(t.didCancel, gone.cancelled_by, gone.cancelled_at) }), ...drawn(t.unmarked, unmarked, unmarked?.date < today && { done: true }), ...drawn(t.last, came, { done: true })], client_id: client };
     },
   };

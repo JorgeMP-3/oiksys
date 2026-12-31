@@ -207,6 +207,12 @@ test("the appointments that version 1.0.0 wrote are there with the new one, and 
   assert.deepEqual([items.map(({ moved }) => moved), cancelled], [[null, null], []]);
   db.prepare("INSERT INTO visits (id, client, date, time, reason, made_by, made_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(id(5), "cl_a", TODAY, "13:00", "Clase", ana, 0);
   assert.equal(now().length, 3);
+  // It moves one that somebody had moved here. Who moved it the last time is not known, and it is not the one before.
+  const moved = () => app.list({ from: TODAY, reads: all, can, person: ana }).items.find((item) => item.id === id(5)).moved?.by;
+  app.move({ id: id(5), revision: 0, date: TODAY, time: "14:00" }, bea);
+  assert.equal(moved(), bea);
+  db.prepare("UPDATE visits SET date = ?, time = ?, revision = revision + 1 WHERE id = ?").run(TODAY, "15:00", id(5));
+  assert.equal(moved(), undefined);
 });
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "test" };
