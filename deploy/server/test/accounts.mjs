@@ -159,8 +159,10 @@ async function follow(page, email) {
 
 // The enrolment starts with the face. This is the other way.
 async function withCodes(page) {
+  await page.getByText(copy.window).waitFor();
   await page.locator('a[href*="way=codes"]').click();
   await page.getByText(copy.startCodes).waitFor();
+  await page.getByText(copy.window).waitFor();
 }
 
 let ownerSignsIn;
@@ -171,6 +173,7 @@ async function enroll(email) {
   await follow(page, email);
   await page.getByText(copy.account.replace("{email}", email)).waitFor();
   await withCodes(page);
+  await page.getByText(copy.account.replace("{email}", email)).waitFor();
   await submit(page);
   step = "choose password";
   const passwords = page.locator('input[type="password"]:visible');
@@ -523,7 +526,9 @@ async function inviteFrom(admin, name, email, role) {
     return invitations.find(row => row.email === email);
   }, email);
   await invitation(email);
-  assert.ok(letters.get(email).includes(copy.invited.split("{company}")[0].replace("{who}", settings.OWNER_NAME)));
+  const sender = settings.OWNER_NAME;
+  assert.ok(letters.get(email).includes(sender && sender !== copy.owner ? copy.invited.replace("{who}", sender) : copy.ready));
+  assert.ok(letters.get(email).includes(copy.hello.replace("{name}", name.split(" ")[0])));
   assert.equal(saved.role, role);
   assert.equal(saved.state, "sent");
   assert.ok(saved.expires_at > Date.now() && saved.expires_at <= Date.now() + 86400000);
