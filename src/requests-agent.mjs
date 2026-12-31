@@ -25,8 +25,8 @@ export class AgentRequests {
    * person does not wait for it. */
   turn(given, work) { return this.requests.turns.own("agent " + given.person_id.toLowerCase(), work); }
   few(work) { return this.requests.turns.few(work); }
-  /** Who else sees a client, for whoever already reads it here (context.mjs). */
-  seenBy = async (tx, person, clientId) => byName(await this.requests.colleagues(tx, person, clientId));
+  /** Who else sees a client, for whoever already reads it here (context.mjs), or null. */
+  seenBy = async (tx, person, clientId) => { const others = await this.requests.colleagues(tx, person, clientId); return others && byName(others); };
   /** A write, under the lock. `ahead`: who is in the area, read before it. `work` gives what it answers, or the refusal that it recorded. */
   write(given, ahead, work) {
     return this.turn(given, async () => {

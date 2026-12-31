@@ -137,6 +137,10 @@ test("each name of nobody counts, also several in one call, and a right one neve
   assert.deepEqual([await said([at(bookshop, 70), "Olga"], [at(bookshop, 71), "Rita"], [at(cafe, 80), "Paz"]), await counted()], ["404 not_found no_person", 5]);
   assert.equal(await said([at(bookshop, 70), "Lucía"]), "429 too_many_names");
   await company.db.run("UPDATE oiksys_handover_attempts SET at=at-600001");
+  // Whom he can name instead is said of each client where somebody cannot, and of no other: she sees the first one, and nobody else the second.
+  await set([owner, member].map(({ id }) => grant(id, "*", "leer", "context")));
+  const { body: { reason, instead } } = await company.prepare(agent, { tasks: [{ item: at(bookshop, 70), to: "Lucía" }, { item: at(bookshop, 71), to: "Rosa" }, { item: at(cafe, 80), to: "Rosa" }] }, HAND);
+  assert.deepEqual([reason, instead], ["no_person", [{ client: "Tejados Alameda", names: [], administer: ["Lucía Roble"], more: 0 }, { client: "Cubiertas Benimar", names: [], administer: [], more: 0 }]]);
   assert.equal(await said([at(bookshop, 70), "Lucía"]), "200");
 });
 

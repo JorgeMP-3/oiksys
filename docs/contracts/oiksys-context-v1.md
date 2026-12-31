@@ -190,7 +190,7 @@ The first four are those of [the connection](oiksys-agent-connections-v1.md), ne
 needs what the table above says to read, and also `mcp · leer`.
 
 - With `client_id`, it answers `schema_version`, `client` and `texts` as in the portal, without `may`, and `card`: the `line` of
-  [the client](oiksys-client-card-v1.md) and its `contacts`, without who changed them.
+  [the client](oiksys-client-card-v1.md) and its `contacts`, without who changed them. And `seen_by`: [who else sees it](#who-else-sees-a-client).
 - With `client_id: null`, it answers `{"schema_version", "clients": [{"id", "name", "texts": 2}]}`: the clients whose texts that
   person may read, and how many each one has.
 - **No record, no answer.** The permission, the texts and the record are read and written in one transaction. The record keeps
@@ -208,6 +208,23 @@ needs what the table above says to read, and also `mcp · leer`.
 | 404 `not_found` | As in the portal, without saying which; or it is not the internal listener |
 | 405, 413 | Not a `POST`, or a body of more than 4 KiB |
 | 503 `unavailable` | It cannot be read or recorded. It never means that nothing is written |
+
+### Who else sees a client
+
+`"seen_by": {"names": ["Bea Soto"], "administer": ["Jorge Lino", "Marta Roble"], "more": 0}`
+
+- **The active people of the team with `clientes · leer` and `context · leer` on that client,** without whoever asks: the same ones that the portal counts in «Lo leerán las 4
+  personas que llevan este cliente». **It is told only to one of them.** For anybody else the client is not there, and neither is this.
+- **It is who sees it, not who is in charge of it.** OikSys does not know that, so nothing that comes out of here says «lo lleva»: a text of the client may.
+- `administer` has whoever sees it only because they administer and see every client. Somebody who administers and was given this client by its name is in `names`.
+- Only names, in the order of the alphabet, and 20 at most. `more` is how many there are besides, with whoever has no name that can be shown. Never an identifier, an address or a role.
+- It is of this moment, from the same snapshot as the texts. Who had it before is not kept for this, and nobody is told when it changes. The record of the read is the one of the client,
+  and does not say which colleagues were named.
+- [The refusal of a task](oiksys-proposals-v1.md#whom-they-can-name-instead) takes the names from the same place, `colleagues()` of `src/requests.mjs`. A page does not have it:
+  [`my-team`](oiksys-bff-my-team-v1.md) goes on being what a tool gets.
+- To know it, the permissions of everybody are read. So a read of one client takes the turns of [the questions](oiksys-requests-v1.md): one at a time for the agents of each person.
+
+(T, `tests/context.test.mjs`.)
 
 ### What the agent gets
 
@@ -240,6 +257,9 @@ Every answer has a `result` and a `message` in English that tells the agent what
   It also says to give the whole name of the client, so that the person notices when it is not the one they meant.
 - `line`, what the client is, and `contacts`, who to talk to there (`name`, `role`, `phone` and `email`), go with those three. `message` says
   that they are data of people, and to give only what the person asks for. A portal from before gives neither.
+- `seen_by` goes with those three too: `names`, `administrators` and, only if there are, `more`. `message` says that it is the answer to «¿quién lleva este cliente?», to say it only
+  when that is asked, «lo ven» and never «lo lleva», with whoever administers apart, and that it does not say who can be given a task. With nobody it says so. A portal from before does
+  not give it, and then nothing is said: it is not nobody.
 - `questions_waiting` goes with any of them when [questions wait](oiksys-requests-v1.md#what-the-agent-gets) for this person.
 - The connection needs the [area `context`](oiksys-mcp-connect-v1.md#areas), with `read` or `write`. Whoever connected before it existed connects the
   agent again to allow it. Until then nothing else changes for that agent.

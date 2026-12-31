@@ -194,17 +194,19 @@ export class Proposals {
   }
   /** Whom this person can name instead, in each client where the program refused somebody (`able`: whom it can give it to there). **Only colleagues who see that client, as for any
    * question of their agent** (`colleagues`, requests.mjs), and only by a name that this same change would find: one that leads to another refusal is worse than none.
-   * It is asked after the refusal, and only for whoever still may do this there. Without an answer it is not known, and that is not nobody. */
-  async #instead(call, able, named) {
+   * It is asked after the refusal, and only for whoever still may do this there. Without an answer it is not known, and that is not nobody. `known`: this agent may read what is known of a client. */
+  async #instead(call, able, named, known) {
     const { given: { person_id: person }, op } = call;
-    if (!able || !this.requests) return {};
+    if (!able || !known || !this.requests) return {};
     const { own, few } = this.requests.turns;
     return own("agent " + person.toLowerCase(), () => few(() => this.permissions.snapshot(async tx => {
       await this.reads.current(tx, call);
       const all = await this.#everybody(tx), names = new Map(all.map(({ id, name }) => [id, name])), instead = [];
       for (const { client: { id: client }, people } of able) {
-        const theirs = [];
-        for (const one of await this.requests.colleagues(tx, person, client)) {
+        const theirs = [], others = await this.requests.colleagues(tx, person, client);
+        // They see the client and not what is known of it: whoever does is not told to them.
+        if (!others) return {};
+        for (const one of others) {
           const name = names.get(one.id);
           if (people.includes(one.id) && name && personCalled(all, name)?.id === one.id && await this.#reaches(tx, one.id, op, named.get(client))) theirs.push({ ...one, name });
         }
@@ -353,7 +355,7 @@ export class Proposals {
     this.#preparing.add(person);
     const began = this.now();
     try {
-      const { active, one: writer } = await this.connection(given), named = new Map(), asked = [], id = randomUUID();
+      const { active, one: writer } = await this.connection(given), named = new Map(), asked = [], id = randomUUID(), whom = () => this.#instead(call, able, named, writer.areas.context !== "none");
       let input, digest, grant, programVersion, people = [], nobody = 0, between = null, who = null, able = null;
       await this.db.tx(async tx => {
         await this.permissions.lock(tx);
@@ -425,14 +427,14 @@ export class Proposals {
         // It is written down before it is answered, without any word of it.
         if (error instanceof ContextError && error.code === "refused" && !SETUP.has(error.extra.reason))
           await this.db.tx(tx => this.record(tx, { ...given, id, program: given.program, operation: op.id }, "not_prepared", null, error.extra.reason));
-        if (error instanceof ContextError && error.code === "refused" && able) fail(409, "refused", { ...error.extra, ...await this.#instead(call, able, named) });
+        if (error instanceof ContextError && error.code === "refused" && able) fail(409, "refused", { ...error.extra, ...await whom() });
         throw error;
       });
       if (!answer) {
         await this.db.tx(async tx => { await this.permissions.lock(tx); await this.#guess(tx, given, between ? 1 : nobody); });
         if (between) fail(409, "refused", { reason: "not_linked" });
         // Everything else has been looked at and is right, the client too: only the name of a person is of nobody, and why is not said. Whom they can name is the same for any name.
-        fail(404, "not_found", { reason: "no_person", ...await this.#instead(call, able, named) });
+        fail(404, "not_found", { reason: "no_person", ...await whom() });
       }
       if (personal) digest = personal.digest(op, answer.parts[0], input);
       const mailbox = (answer.parts[0].reply ?? answer.parts[0].letter)?.from;

@@ -31,6 +31,9 @@ export function work() {
 export const at = (project, n) => `${project}.${uuid(7, n)}`;
 export const grant = (user_id, clients, action = "leer", app = APP) => ({ kind: "persona", user_id, app, action, clients });
 
+/** More colleagues of the agency, `[name, ...]`: each one with their identifier here (`id`) and what Plane has of them (`plane`). */
+export const colleagues = (...names) => names.map((name, n) => ({ id: uuid(4, n + 1), name, plane: { id: uuid(2, 20 + n), name, email: `colega${n}@example.test`, key: `plane_api_colega${n}` } }));
+
 /** Opens the agency. `start` is of companyWithTasks(). It gives the two people, the agent, the identifiers of the clients and what a test needs to look. */
 export async function agency(t, start, options = {}) {
   const wire = connector(), company = await start({ wire, projects: projects(), people, ...options });
@@ -60,6 +63,17 @@ export async function agency(t, start, options = {}) {
     for (const [kind, one] of [["reads", reads.find(({ id }) => id === "plane-tasks.mine@1")], ...proposals.map((one) => ["proposals", one])]) yes(await who.api(`/api/bff/v1/agents/${agent.id}/${kind}/${one.stamp}`, "PUT"));
     return Object.assign(agent, { consent: `/api/bff/v1/agents/${agent.id}/proposals/${copy.stamp}` });
   };
+  /** Somebody of `colleagues()` comes into the team. `project`: also with their account connected, and in that project of Plane. */
+  const join = async ({ id, name, plane }, grants, project = null) => {
+    await company.db.run("INSERT INTO oiksys_users (id,status,created) VALUES ($1,'active',0)", [id]);
+    await company.db.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,false)", [id, name]);
+    await company.db.run("INSERT INTO local_membership (user_id,member_type) VALUES ($1,'team') ON CONFLICT DO NOTHING", [id]);
+    await set(grants(id));
+    if (!project) return;
+    yes(await owner.api(`/api/tareas/_key/people/${id}`, "PUT", { account: plane.email }));
+    company.keep.connect({ person: id, account: plane.id, key: plane.key });
+    company.plane.projects[project].members[plane.id] = 15;
+  };
   const agent = await connect(member, people[1]);
   const lists = async (who = member) => yes(await who.api("/api/bff/v1/proposals")).proposals;
   const decide = (who, one, decision) => who.api("/api/bff/v1/proposals", "POST", { id: one.id, decision, ...(decision === "approve" ? { seen: one.seen } : {}) });
@@ -69,5 +83,5 @@ export async function agency(t, start, options = {}) {
   const until = async (says, who = member, most = 45_000) => {
     for (const end = Date.now() + most; ;) { const [one] = await lists(who); if (says(one)) return one; if (Date.now() > end) assert.fail("It never got there: " + JSON.stringify(one)); await new Promise((go) => setTimeout(go, 60)); }
   };
-  return { company, wire, owner, member, a, b, c, agent, set, connect, lists, decide, made, until, as };
+  return { company, wire, owner, member, a, b, c, agent, set, connect, join, lists, decide, made, until, as };
 }

@@ -242,10 +242,12 @@ export class RequestStore {
   }
 
   /** Who else of the team sees this client and what is known of it now, `[{ id, name, administers }]`: the same people that the portal counts as who will read a text of it.
-   * **The only place that says it, and it asks for no permission:** whoever calls has looked that this person sees both too (oiksys-context-v1, «Who else sees a client»).
+   * **The only place that says it, and only to one of them:** for whoever does not see both it is null, which is not nobody (oiksys-context-v1, «Who else sees a client»).
    * `administers`: they see it because they administer and see every client, and nobody gave them this one. Who is in charge of it, nobody knows here. */
   async colleagues(tx, person, clientId) {
-    const others = (await this.crowd(tx, clientId)).filter(one => one.id !== person), { roles } = this.permissions, admins = await roles.adminRoles(tx);
+    const all = await this.crowd(tx, clientId), others = all.filter(one => one.id !== person), { roles } = this.permissions;
+    if (all.length === others.length) return null;
+    const admins = await roles.adminRoles(tx);
     const who = await this.context.people(tx, others.map(one => one.id));
     return others.map(({ id, role, every }) => ({ id, name: readable(who(id).display_name), administers: every && roles.effectiveRole({ id, is_guest: false }, role, admins).can_manage_roles }));
   }
