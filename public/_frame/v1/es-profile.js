@@ -1,7 +1,7 @@
 // OikSys frame v1 · the Spanish text of Mi perfil: the name of each part, what its row says of it and what can be done
 // inside. `{who}` is who administers, by name. What a company does not have is not named (render-profile.mjs).
 import { agree, catalogue, phrase } from "./client-words.js";
-import { COMPANY } from "./es-known-topics.js";
+import { COMPANY as office } from "./es-known-topics.js";
 
 const small = ["cero", "un", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
@@ -20,7 +20,7 @@ export default catalogue({
     role: "Puesto", department: "Departamento", empty: "Ninguno", save: "Pedir el cambio", saveFirst: "Pedir este puesto", other: "Pedir otro puesto", note: "De tu puesto depende lo que puedes abrir.", did: "Pedido. Falta que lo confirmen", kept: "Guardado", failed: "No se ha guardado. Prueba otra vez.", unknown: "No se sabe si se ha guardado. Esto es lo que hay ahora: si falta, hazlo otra vez.",
   },
   can: {
-    inOffice: `en ${COMPANY}`, alsoOffice: ` y en ${COMPANY}`,
+    inOffice: `en ${office}`, alsoOffice: ` y en ${office}`,
     count: (n) => n === 1 ? phrase`Ves un cliente` : phrase`Ves ${small[n] ?? n} clientes`,
     clientsFrom: (n, by, day) => {
       const what = n === 1 ? agree("lo", "la") : agree("los", "las");

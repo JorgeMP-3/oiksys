@@ -65,10 +65,14 @@ for (const { name, wide, launch, context } of browsers()) {
       const tools = [];
       page.on("request", one => { if (one.url().endsWith("/api/bff/v1/my-tools")) tools.push(one.url()); });
       await page.route("**/api/bff/v1/my-clients", route => route.fulfill({ json: { clients: [{ id: "cl_office", name: "La oficina" }] } }));
+      await page.route("**/api/bff/v1/profile-permissions", route => route.fulfill({ json: { schema_version: "oiksys.bff-my-permissions.v1", apps: [
+        { id: "appointments", label: "Citas", per_client: true, actions: { leer: { all: false, clients: ["cl_office"] } }, action_labels: { leer: "Ver citas" } },
+      ] } }));
       await menu.locator('a[href="/next/perfil/?ver=agente"]').click();
       await page.locator(".ok-profile-agent").getByText("Ahora no se pueden conectar agentes desde aquí.").waitFor();
       const access = page.locator(".ok-profile-access");
       await access.getByText("Todavía no te han dado ningún cliente").waitFor();
+      await access.getByText("Ves citas en La oficina", { exact: true }).waitFor();
       assert.equal(await access.getByRole("link", { name: "La oficina" }).getAttribute("href"), "/next/clientes/?cliente=cl_office");
       assert.equal(await access.locator(".ok-profile-clients a").count(), 0);
       assert.deepEqual(tools, []);
