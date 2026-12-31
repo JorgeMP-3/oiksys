@@ -1,7 +1,7 @@
 /* Keep the same space while the personal read is in flight, empty or unavailable. */
 .ok-messages-phone, .ok-message-all { display: none; }
 .ok-message-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.25rem; height: 6.125rem; padding: 0 var(--pad); border-bottom: 1px solid var(--ok-line); }
-.ok-message-strip .ok-btn { min-height: 2.75rem; }
+.ok-work .ok-cl .ok-message-strip .ok-btn { min-height: 2.75rem; padding-inline: 1rem; font-size: 1rem; }
 .ok-message { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; align-items: center; min-width: 0; line-height: 1.32; text-align: left; }
 .ok-message .ok-face { width: 2.75rem; height: 2.75rem; }
 .ok-work a.ok-message, .ok-ask a.ok-message { color: var(--ok-fg); text-decoration: none; }
@@ -15,6 +15,7 @@
 :is(.ok-message-strip, .ok-messages-phone) .ok-message-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 .ok-message-strip:has(.ok-message + .ok-message-status) .ok-message-text { display: none; }
 .ok-message-list ol { margin: 0; padding: 0; list-style: none; }
+.ok-ask .ok-message-list { font-size: 1rem; }
 .ok-message-list li, .ok-message-wait { border-top: 1px solid var(--ok-line); }
 .ok-message-list li:last-child { border-bottom: 1px solid var(--ok-line); }
 .ok-message-list .ok-message, .ok-message-wait { min-height: 4.375rem; padding-block: 0.5rem; }
@@ -53,6 +54,7 @@ a.ok-message:is(:focus-visible, :hover) .ok-message-when u { display: inline; te
   .ok-message-all { display: block; padding: 1.25rem var(--pad) 0; height: 28rem; overflow: auto; }
   .ok-message-all header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 1rem; }
   .ok-message-all :is(.ok-message-when, header > span) { font-size: 1.0625rem; }
+  .ok-first .ok-cl-main > .ok-messages { grid-column: 1 / -1; }
   /* Let work scroll above the five lines. At this width tasks have their own column beside them. */
   .ok-work .ok-cl .ok-cl-main > .ok-cl-do:has(> .ok-messages) { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto; align-content: start; }
   .ok-work .ok-cl .ok-cl-main > .ok-cl-do:has(> .ok-messages) > * { grid-column: 1 / -1; grid-row: auto; }

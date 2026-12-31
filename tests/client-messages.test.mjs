@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
 import { after, test } from "node:test";
-import { companyWithMail } from "../test-support/company-with-mail.mjs";
+import { companyWithMail, registerGoogle } from "../test-support/company-with-mail.mjs";
 import { BAKERY, HIDDEN, OTHER } from "../test-support/mail-agency.mjs";
 import { MAIL, RECENT, contactEmail, morning, name } from "../test-support/client-messages.mjs";
 
 const start = await companyWithMail({ after });
 test("the card and the agent see the same personal exchange, with a separate consent and never the shared mailbox", async t => {
-  const { member, owner, mine, db, mail, ask, agentOf, card, read, agent, consent } = await morning(t, start);
+  const { member, owner, mine, db, mail, google, ask, agentOf, card, read, agent, consent } = await morning(t, start, { google: true });
   const before = mail.look();
   assert.deepEqual((await card()).body.blocks, [{ id: "messages", sources: [{ id: "mail", name: "Buzón", kind: "mail", endpoint: MAIL }] }]);
   const result = await read(), messages = result.body.messages;
@@ -16,7 +17,8 @@ test("the card and the agent see the same personal exchange, with a separate con
     { mine: false, people: ["Julia Brizal"], about: "Los carteles", text: "La hora del viernes no nos va bien.", opens: null },
   ]);
   assert.ok(messages[0].at > messages[1].at);
-  assert.deepEqual((await read(owner)).body.messages, []);
+  assert.deepEqual((await card(owner)).body.blocks, (await card()).body.blocks);
+  assert.deepEqual((await read(owner)).body, { schema_version: "oiksys-work.v1", client_id: BAKERY, messages: [] });
   assert.deepEqual((await read(member, OTHER)).body.messages, []);
   assert.equal((await read(member, HIDDEN)).status, 404);
   assert.equal((await read(member, "cl_" + "9".repeat(26))).status, 404);
@@ -40,6 +42,22 @@ test("the card and the agent see the same personal exchange, with a separate con
   assert.equal((await owner.api("/api/buzon/_key/me", "DELETE")).status, 200);
   assert.equal((await card(owner)).body.blocks, undefined);
   assert.equal((await read(owner)).status, 404);
+
+  // The same administrator returns with a personal Google mailbox. Only a letter in that mailbox gets a link.
+  await registerGoogle(owner.api);
+  const address = mail.mail.luis, key = "/api/buzon/_key/", secret = randomBytes(32).toString("base64url");
+  google.accounts[address][0].from.address = contactEmail;
+  const { stamp } = (await owner.api(key + "me")).body.providers.find(one => one.id === "google");
+  const { body } = await owner.api(key + "sign-in", "POST", { use: "me", provider: "google", stamp, address, mark: createHash("sha256").update(secret).digest("base64url") });
+  const back = new URL(google.agree(body.go)).searchParams;
+  assert.equal((await owner.api(key + "sign-in", "PUT", { code: back.get("code"), state: back.get("state"), secret })).status, 200);
+  const googleRows = (await read(owner)).body.messages;
+  assert.equal(googleRows.length, 1);
+  assert.equal(googleRows[0].opens.exact, true);
+  assert.match(googleRows[0].opens.href, /^https:\/\/mail\.google\.com\/mail\/#all\/m-l1$/);
+  const items = (await agent(name, other)).body.items;
+  assert.deepEqual(items.map(row => row.open), [googleRows[0].opens.href]);
+  assert.equal((await read()).body.messages.length, 2);
 });
 
 test("the last five are bounded by date, and moving a contact or withdrawing permission during a fetch stops the answer", async t => {
