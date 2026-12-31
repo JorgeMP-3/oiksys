@@ -12,11 +12,16 @@ const SMALL = new Set(["de", "del", "la", "el", "los", "las", "y", "e", "of", "t
 
 /** The words of a name or an address, without capitals or accents. */
 const words = (text) => String(text ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** The words that count of whom a person asks about, as they are compared. */
+export function askedOf(who) {
+  const all = words(who);
+  return all.some((word) => !SMALL.has(word)) ? all.filter((word) => !SMALL.has(word)) : all;
+}
 /** Whether a letter is from whom the person says: the whole of an address, or whole words of the name or the address. «Luis» is not «Luisa». */
 export function isFrom(who, { name, address }) {
   const whole = who.trim().toLowerCase(), own = String(address ?? "").toLowerCase();
   if (whole.includes("@")) return whole === own;
-  const all = words(who), asked = all.some((word) => !SMALL.has(word)) ? all.filter((word) => !SMALL.has(word)) : all;
+  const asked = askedOf(who);
   // The end of an address, «.es», is of everybody.
   const has = new Set([...words(name), ...words(own.replace(/\.[^.@]*$/, ""))]);
   return asked.length > 0 && asked.every((word) => has.has(word));

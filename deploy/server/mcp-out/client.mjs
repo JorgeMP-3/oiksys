@@ -15,19 +15,20 @@ export const actionOf = ({ name, description, inputSchema }) => {
 
 /** Every text of an answer that has been read, with the names of its fields. */
 const textsIn = (value) => (value && typeof value === "object" ? Object.entries(value).map(([name, one]) => (Array.isArray(value) ? "" : name + "\n") + textsIn(one)).join("\n") : String(value));
+const tooLarge = () => { throw Object.assign(new Failure("unreachable"), { large: true }); };
 /** What came, whole and with a limit of size. Anything else is that it does not answer. */
-export async function textOf(response) {
+export async function textOf(response, most = MOST) {
   const chunks = [];
   let size = 0;
-  for await (const chunk of response.body ?? []) { if ((size += chunk.length) > MOST) throw new Failure("unreachable"); chunks.push(chunk); }
+  for await (const chunk of response.body ?? []) { if ((size += chunk.length) > most) tooLarge(); chunks.push(chunk); }
   return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
 }
 /** Looks in the events of an answer for the one with this number. The rest, also what the program asks of us, is passed over. */
-async function eventOf(response, id) {
+async function eventOf(response, id, most) {
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let size = 0, text = "";
   for await (const chunk of response.body ?? []) {
-    if ((size += chunk.length) > MOST) throw new Failure("unreachable");
+    if ((size += chunk.length) > most) tooLarge();
     text += decoder.decode(chunk, { stream: true });
     for (let found; (found = /\r?\n\r?\n/.exec(text));) {
       const event = text.slice(0, found.index), data = event.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
@@ -38,6 +39,14 @@ async function eventOf(response, id) {
     }
   }
   throw new Failure("unreachable");
+}
+/** The answer with this number, that comes alone or among the events of the conversation. */
+export async function messageOf(response, id, most = MOST) {
+  const type = response.headers.get("content-type") ?? "";
+  if (/^text\/event-stream\b/i.test(type)) return eventOf(response, id, most);
+  const text = /^application\/json\b/i.test(type) ? await textOf(response, most) : "";
+  if (!text) throw new Failure("unreachable");
+  return JSON.parse(text);
 }
 
 /**
@@ -61,20 +70,14 @@ export function conversation({ address, access, signal, has = () => false, fetch
     return response;
   }
   async function ask(method, params) {
-    const id = ++last, response = await post({ id, method, params }), type = response.headers.get("content-type") ?? "";
+    const id = ++last, response = await post({ id, method, params });
     try {
       if (method === "initialize") {
         const given = response.headers.get("mcp-session-id");
         if (given !== null && !/^[\x21-\x7e]{1,512}$/.test(given)) throw new Failure("unreachable");
         session = given;
       }
-      let message;
-      if (/^text\/event-stream\b/i.test(type)) message = await eventOf(response, id);
-      else {
-        const text = /^application\/json\b/i.test(type) ? await textOf(response) : "";
-        if (!text) throw new Failure("unreachable");
-        message = JSON.parse(text);
-      }
+      const message = await messageOf(response, id);
       // An error is not that nothing was done: there are programs that do it, and then find that their own answer is not a good one (-32602).
       if (message?.id !== id || message.error || !message.result || typeof message.result !== "object") throw new Failure("unreachable");
       return message.result;
