@@ -64,7 +64,7 @@ export function clientView({ clients, data, blocks, known, offered, card, people
       ${deciding ? offered.list(one.id) : html`${contacts.length ? html`<ul class="ok-cl-people">${repeat(few, ({ id }) => id, (each, n) => person(each, !n, writes))}</ul>${rest("people", contacts, PEOPLE, T.lead.rest)}`
         : ready && !isCompany(one.name) ? html`<div class="ok-cl-none"><p>${T.empty.contacts}</p>${writes ? button({ label: T.empty.contact, click: () => card.open(one.id, "contact") }) : nothing}</div>` : nothing}
       ${page.next.length || page.off.length || page.last.length ? html`<ul class="ok-cl-next" aria-label=${T.next.name}>${page.next.slice(0, FEW).map((next) => html`<li><a href=${next.href}><b ?data-late=${next.late}>${next.when}</b><span>${next.said}${didLine(next)}</span></a></li>`)}
-        ${page.off.map((off) => html`<li class="is-last"><a href=${off.href}><span>${off.state}</span><span>${off.said}${didLine(off)}</span></a></li>`)}
+        ${page.off.map((off) => html`<li class="is-off"><a href=${off.href}><b><s>${off.when}</s></b><span><s>${off.said}</s>${off.last.person.name ? didLine(off) : html`<small>${off.state}</small>`}</span></a></li>`)}
         ${page.last.slice(0, 1).map((last) => html`<li class="is-last"><a href=${last.href}><span>${last.state}</span><span>${last.said}</span></a></li>`)}</ul>` : nothing}`}
     </aside>`;
   }

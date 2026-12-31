@@ -68,12 +68,14 @@ export function clientPage({ rows, blocks, today, timeZone }) {
   const next = [...visits.values()].filter(({ done, due }) => !done && due).sort((a, b) => (a.due + a.hour < b.due + b.hour ? -1 : 1));
   // What waits and is in the wall is seen there, before the rest, with how it is in words.
   const waiting = new Set(waits.map(({ key }) => key)), drawn = new Set(pieces.map(({ key }) => key)), order = [...pieces.filter(({ key }) => waiting.has(key)), ...pieces.filter(({ key }) => !waiting.has(key))];
+  // Its day or, if it is today, its hour, and what it is.
+  const placed = (one) => ({ ...one, late: one.due < today, when: one.due === today ? one.hour : shortDay(one.due, today), said: one.due === today ? one.name : T.next.at(one.name, one.hour.replace(/^0/, "")) });
   return { lead, others: waits.filter((one) => one !== lead && !drawn.has(one.key)), arrived: rows.filter(({ place }) => place === "arrived"), tasks, more,
     // What leads is not said twice.
     pieces: order.filter(({ key }) => key !== lead?.key),
-    next: next.map((one) => ({ ...one, late: one.due < today, when: one.due === today ? one.hour : shortDay(one.due, today), said: one.due === today ? one.name : T.next.at(one.name, one.hour.replace(/^0/, "")) })),
+    next: next.map(placed),
     // One that somebody ended and was still to come: whoever looks for it reads who did it.
-    off: [...visits.values()].filter(({ done, due, last }) => done && last && due >= today).slice(0, 1).map((one) => ({ ...one, said: T.next.last(one.name, onDay(one.due, today)) })),
+    off: [...visits.values()].filter(({ done, due, last }) => done && last && due >= today).slice(0, 1).map(placed),
     last: [...visits.values()].filter(({ done, due, last }) => done && due && !(last && due >= today)).sort((a, b) => (a.due + a.hour > b.due + b.hour ? -1 : 1)).map((one) => ({ ...one, said: T.next.last(one.name, onDay(one.due, today)) })) };
 }
 
