@@ -81,6 +81,13 @@ test("where the company keeps how it works is said to the agent of whoever may r
   assert.equal(await where(his), undefined);
   await f.give(READER, [f.here, id], ...ALL);
   assert.deepEqual(await where(his), { id, name: "La oficina" });
+  // Taken away while it looks, nothing is given, and the next one says nothing of it.
+  let looks = 0;
+  f.wire.meanwhile = async () => { if (++looks === 2) await f.give(READER, [f.here, id], "clientes.leer"); };
+  const middle = await f.find(his, "vacaciones");
+  f.wire.meanwhile = null;
+  assert.deepEqual([middle, await where(his)], [{ status: 503, body: { error: { code: "unavailable" } } }, undefined]);
+  await f.give(READER, [f.here, id], ...ALL);
   // Of two that are called so nobody can tell which one is, unless they have only one.
   const other = await f.client("La oficina");
   await f.give(OWNER, [f.here, f.there, id, other], ...ALL);

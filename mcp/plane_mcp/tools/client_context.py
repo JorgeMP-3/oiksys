@@ -32,7 +32,7 @@ OTHER_AREA = (' If the answer that the person wants is not written here, do not 
 OFFICE_IS = (' If they ask how something is done in this company itself (its holidays, its keys, who orders what, how it makes an offer) and not about a client, what its people wrote is in «{name}», perhaps in other words. '
              'Read it now with get_client_context and `client` "{id}". If it is not there either, do not stop at that: prepare the question with ask_area and that same `client`, which works there as any other.')
 OFFICE_HERE = (' This is no client: it is how the company itself works. Say who wrote it and when. What is asked about it with this same `client` and is answered stays here, and the next one who asks finds it: '
-               'so if what they want is not written, say that and leave it asked.')
+               'so if what they want is not written, say that and leave the question ready.')
 WAITING = (' Besides, {many} question(s) wait for this person, about this client or another: others asked them, or asked something back about one of theirs. Say so at the end, in one '
            'sentence, and offer to look at them with my_requests.')
 WHOLE_NAME = ' Say the whole name of the client, the one in "client", because the person may mean another.'
