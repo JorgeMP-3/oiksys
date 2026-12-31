@@ -10,7 +10,7 @@ import { button, problemLine } from "./work-controls.js";
 import { githubPanel } from "./admin-github-view.js";
 import { programsPanel } from "./admin-programs-view.js";
 import P from "./es-admin-programs.js";
-import { agentsPanel, programCard } from "./admin-agents.js";
+import { agentsPanel, orderedPrograms, programCard } from "./admin-agents.js";
 
 const s = A.settings;
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`, moment = (at) => longMoment(new Date(at).toISOString());
@@ -38,9 +38,9 @@ export function moreOf({ admin, name, roleName, leads }) {
     const save = (event) => { event.preventDefault(); if (!ready || form?.saving || event.submitter?.disabled) return; admin.ask("config", { values, topic: topic.id, quiet: true }); admin.save(); };
     // A saved link to the bulk editor keeps its one Save for all changes. The card still says what is live.
     const all = topic.id === "programs";
-    const choices = all ? html`<div class="adm-program-grid">${topic.settings.map(one => programCard(one, mark, state().people, html`
+    const choices = all ? html`<div class="adm-program-grid">${orderedPrograms(topic.settings).map(one => programCard(one, mark, state().people, html`
       <label class="adm-role-toggle">
-        <input type="checkbox" class="ok-sr" aria-label=${one.label} .checked=${now(one)} ?disabled=${form?.saving || !state().config.can_edit} @change=${event => set(one.key, event.target.checked)}>
+        <input type="checkbox" class="ok-sr" aria-label=${P.allowIn(one.label)} .checked=${now(one)} ?disabled=${form?.saving || !state().config.can_edit} @change=${event => set(one.key, event.target.checked)}>
         <b>${P.allow}</b><i aria-hidden="true"></i>
       </label>`))}</div>` : topic.settings.map((one) => (one.type === "roles" ? html`<fieldset><legend>${A.views.roles}</legend>${one.options.map((option) => html`<label class="ok-pick"><input type="checkbox" .checked=${now(one).includes(option.value)} ?disabled=${fixed} @change=${(event) => set(one.key, event.target.checked ? [...now(one), option.value] : now(one).filter((id) => id !== option.value))}><span>${option.label}</span></label>`)}</fieldset>`
       : html`<label class="ok-pick"><input type="checkbox" .checked=${now(one)} ?disabled=${one.key === "jev.fotogramas" && !now(topic.settings.find((other) => other.key === "jev.imagenes"))} @change=${(event) => set(one.key, event.target.checked)}><span>${A.settingNames[one.key]?.[0] ?? one.label}${A.settingNames[one.key]?.[1] ? html`<small>${A.settingNames[one.key][1]}</small>` : nothing}</span></label>`));

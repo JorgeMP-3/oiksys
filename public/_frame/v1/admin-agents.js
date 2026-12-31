@@ -25,6 +25,12 @@ export function agentsPanel({ admin, leads, moment }) {
   };
 }
 
+// Keep the installed applications first, then the portal's own functions. A stop never moves the button.
+export function orderedPrograms(settings) {
+  const portal = one => ["agent_program.oiksys", "agent_program.oiksys-home"].includes(one.key);
+  return [...settings].sort((a, b) => Number(portal(a)) - Number(portal(b)));
+}
+
 export function programCard(setting, mark, people, control) {
   const { label, key, stopped, value: on } = setting, id = key.slice("agent_program.".length);
   const person = stopped && people.find(one => one.id === stopped.by);
@@ -79,9 +85,7 @@ export function agentPrograms({ admin, looks, leads, mark, settings, more, row, 
       ${more.programs({ settings: [setting], compact: true })}`);
   }
   return () => {
-    // Keep the installed applications first, then the portal's own functions. A stop never moves the button.
-    const portal = one => ["agent_program.oiksys", "agent_program.oiksys-home"].includes(one.key);
-    const all = settings().sort((a, b) => Number(portal(a)) - Number(portal(b))), off = all.filter(one => !one.value).map(one => one.label);
+    const all = orderedPrograms(settings()), off = all.filter(one => !one.value).map(one => one.label);
     return html`${rail()}<div class="adm-main">${lacks()}
       <h2>${!state().config ? P.unknownConfig : off.length ? P.stopped(P.neither(off)) : all.length ? P.allowed(all.length, A.list(all.map(one => one.label))) : P.none}</h2>
       ${all.length ? effects(all.some(one => one.proposals === true)) : nothing}

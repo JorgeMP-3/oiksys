@@ -186,7 +186,8 @@
 .adm-program-settings .adm-role-toggle { margin-top: auto; position: relative; }
 .adm-program-settings .adm-role-toggle:has(input:focus-visible) { outline: 2px solid var(--ok-link); }
 .adm-program-settings .adm-save { align-items: center; gap: 1.25rem; padding-block: 1rem; background: var(--adm-ground); }
-.adm-program-settings .adm-save:has([role="status"]) { position: sticky; bottom: 0; z-index: 1; }
+.adm-program-settings .adm-save:has([role="status"]) { position: sticky; bottom: var(--ok-on-bar); z-index: 1; border-top: 1px solid var(--ok-line); }
+.adm-program-settings:has([role="status"]) .adm-role-toggle { scroll-margin-bottom: calc(var(--ok-on-bar) + 6rem); }
 [data-ok-mode="dark"] .adm-program-settings .adm-save .ok-btn { color: var(--ok-bg); background: var(--ok-fg); }
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
   .adm-program-settings .adm-program-card .adm-mark { width: 6rem; }

@@ -2,7 +2,7 @@
 const TYPES = { string: "texto", number: "número", integer: "número entero", boolean: "sí o no", array: "lista", object: "varios datos" };
 const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
 export default {
-  allow: "Dejar entrar a los agentes", pending: "Sin guardar",
+  allow: "Dejar entrar a los agentes", allowIn: name => `Dejar entrar a los agentes en ${name}`, pending: "Sin guardar",
   title: (program) => `Qué pueden hacer en ${program}`,
   seen: (when) => `Vistas ${when}`,
   old: (program) => `Puede que ya no sean así. Para ver las de ahora, conecta tu cuenta de ${program}. Si ya la tienes conectada, ${program} no responde.`,
