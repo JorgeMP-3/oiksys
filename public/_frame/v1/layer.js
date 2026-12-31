@@ -9,6 +9,7 @@ import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { agoMoment, forDay } from "./work-dates.js";
 import { CLIENT_ID, clientPageOf } from "./client-id.js";
 import { data, drafts, leaving, read, returned, send, session, PAGES } from "./work-frame.js";
+import { ask } from "./session.js";
 import { face, logo } from "./faces.js";
 import L from "./es-layer.js";
 import T from "./es-work.js";
@@ -41,6 +42,19 @@ let opened = null;
 returned((sure) => opened?.check?.(sure));
 /** The clients of this person, by their identifier, or null when nobody knows. */
 const theirClients = () => read("/api/bff/v1/my-clients").then(({ clients }) => new Set(clients.map(({ id }) => id))).catch((error) => ([403, 404].includes(error?.status) ? new Set() : null));
+// How long an application has to say whether a piece is still theirs, in ms.
+const SAYS = 5_000;
+/**
+ * Whether this person may see that piece now. Only its application knows, and it says so when it is asked for its picture: with the client
+ * still theirs, they may no longer have the application. `null`: it has no picture, or nobody has answered.
+ */
+export async function stillTheirs(piece) {
+  const { picture } = piece.shows ?? piece;
+  if (!picture) return null;
+  const answer = await ask(picture.small, { signal: AbortSignal.timeout(SAYS) }).catch(() => null);
+  answer?.body?.cancel().catch(() => { /* only its status was wanted */ });
+  return answer?.ok ? true : [403, 404].includes(answer?.status) ? false : null;
+}
 
 /**
  * @param {object} o
@@ -185,13 +199,15 @@ export async function openLayer({ series, at, changed = () => {}, find = null, r
   told = decisions.last();
   /**
    * What was read goes when it is not theirs any more: the piece in front closes, and the others leave the series. That is when its
-   * client is not in their list and, with `sure`, also when nobody can say that it is still there.
+   * client is not in their list, when its application says no and, with `sure`, also when nobody can say that it is still there.
    */
   async function check(sure = false) {
-    const [clients, there] = await Promise.all([theirClients(), sure ? reread?.() : null]);
-    const theirs = ({ key, client }) => {
-      const known = clients && CLIENT_ID.test(client?.id ?? "") ? clients.has(client.id) : null;
-      return known !== false && (!sure || (there ? there(key) : known === true));
+    // One piece speaks for the ones of the same client in the same application.
+    const same = ({ label, client }) => `${label} ${client?.id}`, one = new Map(series.map((piece) => [same(piece), piece]));
+    const [clients, there, ...said] = await Promise.all([theirClients(), sure ? reread?.() : null, ...[...one.values()].map(stillTheirs)]), says = new Map([...one.keys()].map((name, i) => [name, said[i]]));
+    const theirs = (piece) => {
+      const known = clients && CLIENT_ID.test(piece.client?.id ?? "") ? clients.has(piece.client.id) : null, may = says.get(same(piece));
+      return known !== false && may !== false && (!sure || (there ? there(piece.key) : shown(piece).picture ? may === true : known === true));
     };
     if (!box.open || series.every(theirs)) return;
     const front = series[n];

@@ -306,6 +306,8 @@ an appointment of next month, a piece that was approved in autumn. A GET with th
   in another program does not ask that program for each search: it looks through what it already has, or does not declare this.
   Tareas reads Plane once and looks through that [for five minutes](oiksys-plane-tasks-v1.md#looking-for-one).
 - Without the permission, 403 or 404, and nothing is said. An application without `busqueda` is found by its rows of Inicio, as before.
+- **What was found is of a while ago.** Whoever comes back to the tab with the list open has it asked for again. A piece that is pressed opens in large only once its application has given its small
+  picture: with 403 or 404 it does not open and the list is asked for again, and without an answer its link leads to the application.
 
 [Citas](../../deploy/appointments), [Campañas](../../deploy/campaigns) and [Tareas](../../deploy/plane-tasks) do it. [The agent of a person](oiksys-agent-search-v1.md) looks here too, if the card says so.
 
