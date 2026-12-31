@@ -7,19 +7,19 @@ const corta=$('.corta'),era=corta.innerHTML,corte=on=>{$('.con').hidden=on;$('.s
 let PARO='',rechaza=h==='uno-no';
 const si=b=>b.getAttribute('aria-pressed')==='true',pon=(b,on)=>b.setAttribute('aria-pressed',on),lineas=g=>$$('.sw',g),faltan=g=>lineas(g).filter(b=>!si(b)&&!('aparte' in b.dataset)&&b.dataset.de!==PARO);
 const junta=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+(/^h?i(?![aeou])/i.test(l.at(-1))?' e ':' y ')+l.at(-1),dice=b=>`${b.dataset.deja[0].toLowerCase()+b.dataset.deja.slice(1)}`;
-const correo=$('[data-aparte]'),lee=$('[data-lee]'),nota=(b,t,no)=>{const s=$('small',b);s.hidden=!t;s.textContent=t;s.classList.toggle('no',!!no)};
+const correo=$('[data-aparte]'),lee=$('[data-lee]'),nota=(b,t)=>{const s=$('small',b);s.hidden=!t;s.textContent=t},queda=(g,t)=>{const s=$('.queda',g);s.hidden=!t;s.textContent=t};
 function cuenta(){$$('.gr').forEach(g=>{const l=lineas(g),n=l.filter(si).length,f=faltan(g).length,t=$('[data-todo]',g);
 $('.cu',g).textContent=n?`${n} de ${l.length}`:'Nada todavía';
 $('.en',g).textContent=n?junta($$('.pr',g).filter(x=>$('.sw[aria-pressed=true]',x)).map(x=>x.dataset.app)):'Ábrelo para elegir';
 t.hidden=!f;t.textContent=f===1?'Permitir el que falta':`Permitir los ${f} que faltan`});
 /* contestar un correo sin poder leerlo no sirve: la línea lo dice */
-if(!$('small.no',lee))nota(lee,si(lee)&&!si(correo)?'Para contestar, también tiene que poder leer tu correo.':'')}
+nota(lee,si(lee)&&!si(correo)?'Para contestar, también tiene que poder leer tu correo.':'')}
 /* se abre solo lo que aún no tiene ningún sí, o todo si cabe */
 const ancha=matchMedia('(min-width:2200px) and (min-height:900px)').matches,abre=()=>$$('.gr').forEach(g=>g.open=ancha||!lineas(g).some(si));
-function deja(l,on){l.forEach(b=>{pon(b,on);if(b!==correo)nota(b,'')});cuenta()}
-/* no: la línea que el servidor no ha guardado, para enseñar cómo se ve */
-function todas(t,no){const g=t.closest('.gr'),l=faltan(g),mal=no?l.pop():null,n=l.length;deja(l,true);if(mal){nota(mal,'No se ha guardado. Prueba otra vez.',true);cuenta()}if(t.hidden)$('summary',g).focus({preventScroll:true});
-luego((n===1?`Tu agente ya puede: ${dice(l[0])}.`:`Tu agente ya puede ${n} cosas más.`)+(mal?' Una no se ha guardado.':''),()=>{deja(l,false);hush()})}
+function deja(l,on){l.forEach(b=>{pon(b,on);queda(b.closest('.gr'),'')});cuenta()}
+/* no: una que el servidor no ha guardado, para enseñar cómo se ve. Se dice bajo el botón y por su nombre: su línea puede no estar a la vista */
+function todas(t,no){const g=t.closest('.gr'),l=faltan(g),mal=no?l.pop():null,n=l.length;deja(l,true);if(mal)queda(g,`No se ha podido permitir «${mal.dataset.deja}». Lo demás, sí.`);if(t.hidden)$('summary',g).focus({preventScroll:true});
+luego((n===1?`Tu agente ya puede: ${dice(l[0])}.`:`Tu agente ya puede ${n} cosas más.`),()=>{deja(l,false);hush()})}
 cuenta();abre();
 function para(){PARO='plane';$$('.pr').filter(x=>$('.sw',x).dataset.de===PARO).forEach(x=>{x.classList.add('paro');$('ul',x).insertAdjacentHTML('beforebegin','<p class="pa">Parado por la empresa. Lo que elijas se guarda.</p>')});cuenta();$('.con h2').textContent='Tu agente no entra en Plane';$('.con .lin').textContent='La empresa lo ha parado para los agentes de todos. Tú sigues entrando, y lo que le dejabas vuelve solo cuando lo active.';$('[data-parado]').hidden=false;
 const li=$$('.hoy li')[1],a=$('a',li),d=document.createElement('div');d.className='hh';d.innerHTML=a.innerHTML+'<button class="btn o" data-descarta>Descartarla</button>';$('small',d).textContent='Está en Plane: ahora no puedes aceptarla. Caduca mañana a las 9:40';li.replaceChildren(d)}

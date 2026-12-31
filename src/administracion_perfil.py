@@ -44,7 +44,7 @@ def linea(de, t, on, como=""):
 def grupo(g, n, nota, programas):
     """Closed, it says how many are given and in which programs. Open, each program once, with its mark and what is of it."""
     prs = "".join(f'<li class="pr" data-app="{n1}"><span title="{n1}">{lg(m, 44)}</span><ul aria-label="{n1}">{"".join(linea(i, *x) for x in ls)}</ul></li>' for i, n1, m, ls in programas)
-    return f'<details class="gr" id="{g}"><summary><h3>{n}</h3><span class="cu"></span><small class="en"></small>{ico("atras")}</summary><div class="cab"><p>{nota}</p><button class="btn o" data-todo></button></div><ul class="prs">{prs}</ul></details>'
+    return f'<details class="gr" id="{g}"><summary><h3>{n}</h3><span class="cu"></span><small class="en"></small>{ico("atras")}</summary><div class="cab"><p>{nota}</p><button class="btn o" data-todo></button></div><p class="queda" role="status" hidden></p><ul class="prs">{prs}</ul></details>'
 
 
 body = f'''<div class="mio"><aside class="id on-blue" aria-label="Tú">{pc.BRAND}<div class="in"><span class="cara">{fc("bea", 240)}</span><h1 class="big">Bea Soto</h1><p>Equipo</p>
