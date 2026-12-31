@@ -55,8 +55,8 @@ function tools({ clients, client, uploads, go, uploading }) {
   </div>`;
 }
 /** Nothing yet, or nothing of that client: what this person can do about it. */
-const empty = ({ client, uploads, alone, giving }) => html`<div class="ok-state"><h2 class="cam-say">${client ? t.none.filtered : t.none.title}</h2>
-  ${client ? nothing : html`<p>${!uploads.length ? t.none.look : uploads.every(alone) ? html`${t.none.alone} ${giving()}` : t.none.upload}</p>`}</div>`;
+const empty = ({ client, uploads, nobody, giving }) => html`<div class="ok-state"><h2 class="cam-say">${client ? t.none.filtered : t.none.title}</h2>
+  ${client ? nothing : html`<p>${!uploads.length ? t.none.look : nobody ? html`${t.none.alone} ${giving()}` : t.none.upload}</p>`}</div>`;
 
 /** @param {object} s  what is on screen now, and what can be done with it: now() of page.js */
 export function gallery(s) {

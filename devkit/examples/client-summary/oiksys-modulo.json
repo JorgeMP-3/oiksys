@@ -12,13 +12,11 @@
   },
   "capacidades": [
     {
-      "id": "bff.clientes",
+      "id": "bff.my-clients",
       "version": "1"
     }
   ],
-  "permisos": [
-    "anuncios:leer"
-  ],
+  "permisos": [],
   "datos_propios": null,
   "publicacion": {
     "nivel": "personal"

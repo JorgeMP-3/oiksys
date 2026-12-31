@@ -93,10 +93,12 @@ export class ClientRegistry {
       const [owner] = await tx.query("SELECT client_id FROM oiksys_plane_owners WHERE project_id=$1", [project]);
       if (owner && owner.client_id !== id) throw new RegistryError(409, "plane_project_taken", { client_id: owner.client_id });
       if (!owner) {
-        // A grant for this project alone would now include the client and all its projects. Check it
-        // under bff.ajustes, before the project becomes an alias. A first load has no person to grant it.
-        const affected = await tx.query("SELECT app, clients::jsonb AS before FROM agent_grants WHERE lower(clients)::jsonb ? $1", [project]);
-        if (affected.length && !await this.permissions?.mayGrantAgents(tx, actor, affected.map(row => ({ ...row, clients: [id] }))))
+        // A grant for this project alone would now include the client and all its projects, and one for the client, by its ID or by
+        // a project it had, would now include this one. Each is asked as if it were given by hand, under bff.ajustes and before the
+        // project becomes an alias. A first load has no person to grant it.
+        const own = (await tx.query("SELECT project_id::text AS project FROM oiksys_plane_owners WHERE client_id=$1", [id])).map(row => row.project);
+        const affected = await tx.query("SELECT app, clients::jsonb AS before FROM agent_grants WHERE lower(clients)::jsonb ?| $1::text[]", [[project, id, ...own]]);
+        if (affected.length && !await this.permissions?.mayGrantAgents(tx, actor, affected.map(row => ({ ...row, clients: [id, project] }))))
           throw new RegistryError(403, "agent_grant_out_of_scope");
         await tx.run("INSERT INTO oiksys_plane_owners VALUES ($1, $2, $3)", [project, id, at]);
       }

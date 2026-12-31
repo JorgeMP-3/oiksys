@@ -52,7 +52,7 @@ export function scope(appId, clients, max = most(appId)) {
 function stored(appId, text) { try { return scope(appId, JSON.parse(text), appId === "clientes" ? Infinity : MAX_CLIENTS); } catch { return undefined; } }
 const LIMITED = APPS.filter(a => a.por_cliente && a.id !== "clientes");
 /** Only an installed application with an accepted address has a key owner. */
-const keyOwner = appId => {
+export const keyOwner = appId => {
   const installed = INSTALLED.get(appId);
   return installed?.outside && installed.keyOf;
 };
@@ -81,18 +81,20 @@ export class PermissionsStore {
   /** The list of clients as the company calls it, that can change while the portal runs. */
   call(noun) { this.apps = namedApps(noun); }
   // Rows that are no longer valid (a role, app or action that left the catalogue, a badly formed scope) do not count:
-  // they deny.
-  async templates(handle = this.db, role = null) {
-    const out = Object.fromEntries(this.editable.filter(r => !role || r.id === role).map(r => [r.id, structuredClone(TEAM_DEFAULT)]));
+  // they deny. One of a role whose clients cannot be read comes out in `invalid`, as those of a person below.
+  async templateRows(handle = this.db, role = null) {
+    const invalid = [], out = Object.fromEntries(this.editable.filter(r => !role || r.id === role).map(r => [r.id, structuredClone(TEAM_DEFAULT)]));
     const rows = await handle.query(`SELECT role, app, action, clients FROM permisos_rol${role ? " WHERE role=$1" : ""}`, role ? [role] : []);
     for (const row of rows) {
       const value = stored(row.app, row.clients);
       if (!actionsFor(row.app).includes(row.action) || !this.editable.some(r => r.id === row.role)) continue;
+      if (value === undefined && app(row.app)) invalid.push({ role: row.role, app: row.app, action: row.action });
       // One that cannot be read denies: it does not leave the default standing.
       if (value !== undefined || byDefault(row.app, row.action)) put(out, row.role, row.app, row.action, value ?? []);
     }
-    return out;
+    return { tree: out, invalid };
   }
+  async templates(handle = this.db, role = null) { return (await this.templateRows(handle, role)).tree; }
   // An exception that exists but cannot be understood (a scope unreadable after a migration, a row put by hand) is not
   // a missing exception: it denies ([]) and never falls back to the template of the role. It comes out in `invalid` so
   // that the panel sees it and can repair it.
@@ -126,9 +128,10 @@ export class PermissionsStore {
     const publishedNow = registry ? await publishedTools(registry) : null;
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
+      const templates = await this.templateRows(tx), exceptions = await this.exceptionRows(tx);
       const body = { schema_version: PERMISSIONS_SCHEMA, version: await this.version(tx), apps: this.apps.map(admitted), actions: ACTIONS, app_actions: APP_ACTIONS,
         agent_apps: AGENT_APPS, action_labels: ACTION_LABELS,
-        roles: this.editable, team_default: TEAM_DEFAULT, templates: await this.templates(tx), ...await this.exceptionRows(tx).then(({ tree, invalid }) => ({ exceptions: tree, invalid })) };
+        roles: this.editable, team_default: TEAM_DEFAULT, templates: templates.tree, exceptions: exceptions.tree, invalid: [...templates.invalid, ...exceptions.invalid] };
       body.agents = await tx.query("SELECT agent_id, name, state FROM agent_subjects WHERE state <> 'deleted' ORDER BY name, agent_id");
       body.agent_grants = await this.agentGrants(tx);
       if (publishedNow) {
@@ -239,7 +242,7 @@ export class PermissionsStore {
       const grants = await this.agentChanges(tx, agents);
       if (!await this.mayGrantAgents(tx, actor.id, grants))
         return { status: 403, body: { error: "agent_grant_out_of_scope" } };
-      const templates = await this.templates(tx), { tree: exceptions, invalid: unreadable } = await this.exceptionRows(tx);
+      const { tree: templates, invalid: ofRoles } = await this.templateRows(tx), { tree: exceptions, invalid: ofPeople } = await this.exceptionRows(tx), unreadable = [...ofRoles, ...ofPeople];
       const mfa = this.roles?.mfa ? await this.mfaBefore(tx, clean) : null;
       // A disabled person has no access, but an edit still changes the list they will have on return.
       // Only the withdrawal record compares stored lists. No permission check sees a disabled person's grants.
@@ -414,14 +417,17 @@ export class PermissionsStore {
   // Lock of every write in permisos_*: the version is the number of rows of permisos_audit, and whoever compares it
   // (update) and whoever raises it have to go one after the other.
   async lock(tx) { await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))"); }
+  // For whoever only reads permissions and acts on them in that transaction: a change waits for them and they wait for a change, and not for one another.
+  // Never `lock` after it: two that did it would wait for each other.
+  async share(tx) { await tx.query("SELECT pg_advisory_xact_lock_shared(hashtext('bff.ajustes'))"); }
   // Writes and audits the changes already validated; each audit row raises the version. Only with the lock taken.
   async write(tx, actorId, clean, templates, exceptions, unreadable) {
-      const broken = new Set(unreadable.map(i => [i.user_id, i.app, i.action].join("\u0000")));
+      const broken = new Set(unreadable.map(i => [i.user_id ?? i.role, i.app, i.action].join("\u0000")));
       for (const c of clean) {
         const table = c.kind === "rol" ? "permisos_rol" : "permisos_persona", column = c.kind === "rol" ? "role" : "user_id";
         const before = (c.kind === "rol" ? templates : exceptions)[c.subject]?.[c.app]?.[c.action] ?? null;
-        // An unreadable exception is always rewritten or deleted, even if what is asked matches what is denied today.
-        if (same(before, c.clients) && !(c.kind === "persona" && broken.has([c.subject, c.app, c.action].join("\u0000")))) continue;
+        // An unreadable one is always rewritten or deleted, even if what is asked matches what is denied today.
+        if (same(before, c.clients) && !broken.has([c.subject, c.app, c.action].join("\u0000"))) continue;
         if (c.clients === null) await tx.run(`DELETE FROM ${table} WHERE ${column}=$1 AND app=$2 AND action=$3`, [c.subject, c.app, c.action]);
         else await tx.run(`INSERT INTO ${table} VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (${column}, app, action)
           DO UPDATE SET clients=excluded.clients, updated_by=excluded.updated_by, updated_at=excluded.updated_at`,
@@ -561,15 +567,13 @@ export class PermissionsStore {
   async snapshot(callback) {
     return this.db.tx(async tx => { await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"); return callback(tx); });
   }
-  // Discovery tells an explicit revocation from an unreadable scope, even with an empty catalogue. The APIs of
-  // permissions keep their existing rule: an unreadable exception denies without falling back to the role.
-  async checkCatalogue(userId, tx) {
-    const person = await this.person(userId, tx);
+  // A permission that cannot be read is a no (person), Administración says which one it is, and its person goes on with the rest. It stops here only
+  // when the answer would say that there is nothing and nobody knows: the list «Clientes», the limit of all the others, and what the caller lists (`needs`).
+  async checkCatalogue(userId, tx, needs = []) {
+    const person = await this.person(userId, tx), id = userId.toLowerCase();
     if (person?.member_type !== "team") throw new Error("permisos_no_disponibles");
-    const { invalid } = await this.exceptionRows(tx, userId.toLowerCase());
-    if (invalid.length) throw new Error("permisos_no_disponibles");
-    const rows = await tx.query("SELECT role, app, action, clients FROM permisos_rol WHERE role=$1", [person.role]);
-    if (rows.some(row => app(row.app) && actionsFor(row.app).includes(row.action) && stored(row.app, row.clients) === undefined))
+    const { tree, invalid } = await this.exceptionRows(tx, id), ofRole = person.role ? (await this.templateRows(tx, person.role)).invalid : [];
+    if (["clientes", ...needs].some(one => (tree[id]?.[one]?.leer === undefined ? ofRole : invalid).some(row => row.app === one && row.action === "leer")))
       throw new Error("permisos_no_disponibles");
     const revision = await tx.query("SELECT revision FROM oiksys_client_registry");
     if (revision.length !== 1) throw new Error("registro_no_disponible");

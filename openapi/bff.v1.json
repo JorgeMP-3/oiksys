@@ -17942,7 +17942,7 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["schema_version", "found", "more", "failed", "partial", "disabled", "not_allowed"],
+                  "required": ["schema_version", "found", "more", "failed", "partial", "disabled", "not_allowed", "not_offered"],
                   "properties": {
                     "schema_version": { "const": "oiksys.agent-search.v1" },
                     "found": {
@@ -17995,6 +17995,11 @@
                     },
                     "not_allowed": {
                       "type": "array",
+                      "items": { "type": "string" }
+                    },
+                    "not_offered": {
+                      "type": "array",
+                      "description": "Applications that the person can search and the installed version does not let an agent",
                       "items": { "type": "string" }
                     },
                     "client_noun": {
@@ -18350,7 +18355,17 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "properties": {
+                    "over": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1,
+                      "description": "The version of the text that it would replace, as they saw it. Without it, nothing is compared"
+                    }
+                  }
                 }
               }
             }
@@ -18401,7 +18416,7 @@
               "description": "Method not allowed"
             },
             "409": {
-              "description": "It was kept meanwhile"
+              "description": "It was kept meanwhile, or what it would replace is not what they saw"
             },
             "413": {
               "description": "The body is too large"

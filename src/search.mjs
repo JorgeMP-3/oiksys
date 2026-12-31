@@ -65,7 +65,7 @@ function answer(row, words, previous) {
     url:word ? `${url}&desde=${start}&hasta=${end}` : url};
 }
 
-async function answers(context, identity, words, deadline) {
+async function answers(context, identity, words, deadline, texts) {
   if (identity.is_guest !== false || !words.length) return [];
   const results = [];
   await context.searchable(identity.id, candidates(words), deadline, row => {
@@ -73,7 +73,7 @@ async function answers(context, identity, words, deadline) {
     const found = answer(row, words, false) ?? (row.k_body && answer(row, words, true));
     if (found) results.push(found);
     return results.length > SEARCH_LIMIT;
-  });
+  }, texts);
   return results;
 }
 
@@ -95,15 +95,17 @@ async function withAds(permissions, personId, tx) {
 /** The older capability `bff.clientes` is only of Ads. */
 export async function visibleClients(permissions, personId) {
   return permissions.snapshot(async tx => {
-    await permissions.checkCatalogue(personId, tx);
+    await permissions.checkCatalogue(personId, tx, ['anuncios']);
     const ads = await withAds(permissions, personId, tx);
     return (await tx.query("SELECT id, name FROM oiksys_clients WHERE state = 'active' ORDER BY id")).filter(({id}) => ads.has(id)).map(({id, name}) => ({id, name}));
   });
 }
 
 /**
- * What each source asks for: `{ identity, session, query }`. For the agent of a person, also `only`, the clients that it may find among theirs, and
- * `named`: with it, of a client only its name is looked at and said.
+ * What each source asks for: `{ identity, session, query }`. For the agent of a person, also what that person had when the search began, so that nothing given
+ * and taken away meanwhile is found: `only`, the clients that it may find among theirs, `texts`, the ones whose texts it may read, and `usable`, the tools.
+ * A contact comes then with its `version`, for the record of what was given.
+ * And `named`: with it, of a client only its name is looked at and said.
  */
 export function searchAdapters({permissions, context, tools, toolPermission: toolPermissionOverride}) {
   const theirs = async ({identity, session, only}, tx) => (await seenClients(permissions, identity, session?.planeIdentity === true, tx)).filter(({id}) => !only || only.has(id));
@@ -120,27 +122,27 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
     })},
     // Who to call at a client. Whoever sees the client sees its card, by the same rule (docs/contracts/oiksys-client-card-v1.md).
     { fuente: 'contactos', capability: null, search: async asking => ofSomebody(asking) ? permissions.snapshot(async tx => {
-      const {query} = asking, words = wordsOf(query), number = numberIn(query);
+      const {query, only} = asking, words = wordsOf(query), number = numberIn(query);
       const clients = new Map((await theirs(asking, tx)).map(client => [client.id, client]));
-      const rows = await tx.query('SELECT id, client_id, name, role, phone, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY lower(name), id', [[...clients.keys()]]);
+      const rows = await tx.query('SELECT id, version, client_id, name, role, phone, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY lower(name), id', [[...clients.keys()]]);
       const found = byName(words, rows.filter(({client_id, name, role, phone, email}) =>
         (number && phone && sameNumber(number, digitsOf(phone))) || matches(words, fold([name, role, clients.get(client_id).name, ...(number ? [] : [phone, phone?.replace(/[^0-9]/g, '')]), email].filter(Boolean).join(' ')))), row => row.name).slice(0, SEARCH_LIMIT + 1);
       const cards = await cardsOf(tx, found.map(({client_id}) => ({id:client_id})));
-      return found.map(({id, client_id, name, role, phone}) => ({tipo:'contacto', id, titulo:name, ...(role ? {contexto:role} : {}), ...(phone ? {telefono:phone} : {}),
+      return found.map(({id, version, client_id, name, role, phone}) => ({tipo:'contacto', id, ...(only ? {version} : {}), titulo:name, ...(role ? {contexto:role} : {}), ...(phone ? {telefono:phone} : {}),
         cliente:ofClient(client_id, clients.get(client_id).name, cards.get(client_id)), url:`${PAGES.clients}?cliente=${encodeURIComponent(client_id)}&contacto=${id}`}));
     }) : [] },
-    { fuente: 'herramientas', capability: null, search: async ({identity, session, query}) => {
+    { fuente: 'herramientas', capability: null, search: async ({identity, session, query, usable}) => {
       if (!tools) return [];
       const results = [], words = wordsOf(query);
       for (const tool of await tools.published()) {
-        if (session.tokens.provider === 'sonda' && tool.id !== session.tokens.toolId) continue;
+        if (session.tokens.provider === 'sonda' && tool.id !== session.tokens.toolId || usable && !usable.has(tool.id)) continue;
         if (await mayUse(identity, tool, toolPermissionOverride) && matches(words, fold(tool.titulo)))
           results.push({tipo:'herramienta', id:tool.id, titulo:tool.titulo, url:tool.ruta});
       }
       return results;
     }},
-    { fuente: 'respuestas', capability: null, search: ({identity, query}, deadline = performance.now() + SEARCH_TIMEOUT_MS) =>
-      answers(context, identity, wordsOf(query), deadline) },
+    { fuente: 'respuestas', capability: null, search: ({identity, query, texts}, deadline = performance.now() + SEARCH_TIMEOUT_MS) =>
+      answers(context, identity, wordsOf(query), deadline, texts) },
     // Whoever administers has the whole team in Administración, also who has no access any more. The rest already read who administers, wherever they lack a permission, and nobody else.
     { fuente: 'personas', capability: null, search: async asking => ofSomebody(asking) ? permissions.snapshot(async tx => {
       const {roles} = permissions, words = wordsOf(asking.query), all = asking.identity.can_manage_roles === true;

@@ -33,6 +33,25 @@ test("what is half written waits in its client, and never passes to another one"
   assert.equal(kept.size, 0, "nothing written is nothing kept");
 });
 
+test("the tab keeps what somebody has changed, and nothing of what they had read: the rest is the one there is when it opens again", () => {
+  const { card, kept, blocks } = setup(), key = `card:${A}:${INES.id}`, there = (change) => blocks.set(A, { ...blocks.get(A), contacts: [{ ...INES, ...change }] });
+  card.open(A, "contact", INES.id); card.type({ role: "Quien paga" });
+  assert.deepEqual([...kept].map(([name, text]) => [name, JSON.parse(text)]), [[key, { id: INES.id, version: 1, fields: { role: "Quien paga" } }]]);
+  card.close();
+  there({ version: 2, phone: "600 000 009", changed: { by: { display_name: "Luis" } } });
+  card.open(A, "contact", INES.id);
+  assert.deepEqual([card.form().fields, card.form().problem], [{ name: INES.name, role: "Quien paga", phone: "600 000 009", email: "" }, { kind: "changed", who: "Luis" }]);
+  card.type({ role: INES.role });
+  assert.equal(kept.size, 0, "as it was is nothing changed");
+  card.close();
+  // A tab that was open before this version kept both.
+  const was = { name: INES.name, role: INES.role, phone: INES.phone, email: "" };
+  kept.set(key, JSON.stringify({ id: INES.id, version: 1, fields: { ...was, role: "Quien paga" }, was }));
+  there({ phone: "600 000 009" });
+  card.open(A, "contact", INES.id);
+  assert.deepEqual([card.form().fields.role, card.form().fields.phone], ["Quien paga", "600 000 009"]);
+});
+
 test("a field that is wrong is said beside it before anything is sent", async () => {
   const { card, sent } = setup();
   for (const [kind, fields, field] of [["contact", { name: " " }, "name"], ["contact", { name: "Pau", phone: "llámame" }, "phone"], ["contact", { name: "Pau", phone: "", email: "pau" }, "email"], ["card", { line: "a".repeat(500) }, "line"]]) {

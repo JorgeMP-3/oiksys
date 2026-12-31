@@ -304,11 +304,18 @@ an appointment of next month, a piece that was approved in autumn. A GET with th
   the search says that it could not look there. It opens with `?item=<id>`.
 - One that waits for this person comes as its row of Inicio, with `person`, `asks` and [its answers](#answering-a-row-of-an-application), so that it says the same in both places.
 - They come in the order in which they are shown, 10 at most. The page puts first the ones that have every word in the title, and draws 6. `more`: there are others.
+- `incomplete: true`, only if a part of what the application looks through could not be read: what came is good, and the page says that it was read by halves. With nothing read, it is a failure.
 - **It answers at once, or it is left out.** The page asks 200 ms after the last key, and gives five seconds. A slow one does not hold the others back. An application whose data is
   in another program does not ask that program for each search: it looks through what it already has, or does not declare this.
+  Tareas reads Plane once and looks through that [for five minutes](oiksys-plane-tasks-v1.md#looking-for-one).
+- **Whoever searches does not leave the others waiting.** An application is one process with half a processor: while it looks, it answers nobody. So it asks its database only for what is of the clients
+  of that person, already folded, and no more rows than it shows; each word counts once; and it does one search at a time for each person, and rests as long as it took before the next one.
+  In Citas, with 20,000 appointments, a search holds the others back for less than a tenth of a second, and for about half a second with 50 words chosen to be the worst.
 - Without the permission, 403 or 404, and nothing is said. An application without `busqueda` is found by its rows of Inicio, as before.
+- **What was found is of a while ago.** Whoever comes back to the tab with the list open has it asked for again. A piece that is pressed opens in large only once its application has given its small
+  picture: with 403 or 404 it does not open and the list is asked for again, and without an answer its link leads to the application.
 
-[Citas](../../deploy/appointments) and [Campañas](../../deploy/campaigns) do it. [The agent of a person](oiksys-agent-search-v1.md) looks here too, if the card says so.
+[Citas](../../deploy/appointments), [Campañas](../../deploy/campaigns) and [Tareas](../../deploy/plane-tasks) do it. [The agent of a person](oiksys-agent-search-v1.md) looks here too, if the card says so.
 
 The link with Plane comes from the same session signal as `/auth/session`. If Plane is down, a linked account
 keeps its sources. Each failed read reports an error. Project membership remains unknown during the outage.
@@ -423,6 +430,10 @@ logos and for «Tus clientes», after the rows are in sight.
 
 **«Más tarde» leaves a row for another moment,** this afternoon, tomorrow at nine or on Monday, never after the day it is for. It goes to the end, apart, is not counted, and can be brought back. It is only of this person
 in this browser (`localStorage`, `ok:later:<person>`), and nothing is said to the application. A row that changes meanwhile, another version or another day, comes back at once.
+
+**On a computer, M opens «Luego» for the one that leads, Intro presses its large button, and the arrows, j and k walk the rows.** Whoever has just written may be going on with
+their sentence after Intro, with another row already in front: until they press something that is no part of a sentence (a click, Tab, an arrow), or have typed nothing for 2 seconds,
+no letter, space or Intro is for the page, and those keys are dimmed.
 
 **A page left open is read again** two minutes after the last time, while it is in sight: what somebody else has done or undone does not stay.
 
@@ -695,7 +706,8 @@ stays, and «Reintentar» only reads.
 «Nuevo cliente» or in «Cambiar nombre»: it goes when they close it, leave the page or sign out, or when the page is no longer for
 them. «Cambiar nombre» closes too, with what was written, when a list that has answered no longer has that client or answers
 `403`: its form is about it. With nothing written in it, a form of a client goes with the list. What was read goes when they may no longer see it,
-also inside the form. Coming back asks the registry again. If it says no, the name in a notice («Ya hay uno que se llama…») gives
+also inside the form: the ones of its card, of a contact, of a text of «Lo que sabemos» and of a question close when the client is not in the list, and
+[a piece in large](oiksys-frame-v1.md#a-piece-in-large) too. What was half written stays in the tab. Of the card and of a contact, only the fields that they had changed. Coming back asks the registry again. If it says no, the name in a notice («Ya hay uno que se llama…») gives
 way to «Ya no tienes permiso para esto»; if it does not answer, that name goes after more than a minute out of sight.
 
 ## How it is checked

@@ -18,7 +18,7 @@ const WAITS = 600;
 /**
  * Gives life to the layer the build left in the bar.
  * @param {Element} box  the [data-ok-search] element
- * @param {{ menu?: Promise<object>, groups?: object, sheets?: boolean, work?: { data: object, read: Function, session: Function } }} [o]  menu: this person's menu,
+ * @param {{ menu?: Promise<object>, groups?: object, sheets?: boolean, work?: { data: object, read: Function, session: Function, returned: Function } }} [o]  menu: this person's menu,
  *   once known (menuReady of shell.js); groups: the titles of the menu's groups; work: what the server wrote for this person and the reads
  *   of the page, for what waits for them and for the help; a page that the server did not write has neither;
  *   sheets: false where the installation has no sheets nor guides, so none of them is found.
@@ -139,13 +139,38 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     if (eager && options[0] && !offer) go(options[0]);
     if (!late) eager = false;
   }
-  /** A piece opens over this page, in large (layer.js, where the document says). Without that, or for whoever presses for another tab, its link leads to its application. */
-  function large(event, { url, row }) {
+  /**
+   * A piece opens over this page, in large (layer.js, where the document says). Without that, or for whoever presses for another tab, its link leads to its application.
+   * It was found a while ago: its application says first whether it is still theirs. If it is not, the list is asked for again; if nobody says, its link leads there.
+   */
+  async function large(event, { url, row }) {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    layer.close();
-    import(box.dataset.okPiece).then(({ openLayer }) => openLayer({ series: [row] })).catch(() => location.assign(url));
+    const query = input.value;
+    list.setAttribute("aria-busy", "true");
+    try {
+      const { openLayer, stillTheirs } = await import(box.dataset.okPiece), still = await stillTheirs(row);
+      // They have closed it, or are looking for something else.
+      if (!layer.open || input.value !== query) return;
+      if (still === false) return again(true);
+      layer.close();
+      if (still) await openLayer({ series: [row] }); else location.assign(url);
+    } catch { location.assign(url); }
   }
+  /** What was found may not be theirs any more: it is asked for again, and what is on screen gives way. With `sure`, nothing stays meanwhile. */
+  function again(sure = false) {
+    if (!layer.open) return;
+    const query = queryOf(input.value);
+    settle();
+    clients();
+    if (!query) return;
+    own?.refresh();
+    shown = null;
+    if (sure) { answered = null; paint(); }
+    list.setAttribute("aria-busy", "true");
+    return look(query);
+  }
+  work?.returned?.(again);
   /** What opens over this page, or beside it in another program, is pressed. */
   const go = (option) => (option.getAttribute("target") || pieces.has(option) ? option.click() : location.assign(option.getAttribute("href")));
   function settle() {

@@ -66,6 +66,22 @@ test("the search finds an appointment of any day by what it is for, its hour or 
   assert.deepEqual([many.found.length, many.more, many.found[0].id], [FOUND, true, id(10)]);
 });
 
+test("what a version of before noted is found at once, also what it notes when somebody goes back to it, and that version opens this one", async (t) => {
+  const file = join(await tempDir(t, "appointments-"), "book.db"), old = new DatabaseSync(file), options = { retention: 30, day: () => TODAY }, found = (app, ...words) => app.found({ reads: all, words }).found.map((one) => one.id);
+  // The table as 1.7.0 left it, and what it writes.
+  old.exec("CREATE TABLE visits (id TEXT PRIMARY KEY, client TEXT NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, reason TEXT NOT NULL, made_by TEXT NOT NULL, made_at INTEGER NOT NULL, arrived_by TEXT, revision INTEGER NOT NULL DEFAULT 0)");
+  const note = (db, n, reason) => db.prepare("INSERT INTO visits (id, client, date, time, reason, made_by, made_at) VALUES (?, 'cl_a', ?, '09:15', ?, ?, 0)").run(id(n), addDays(TODAY, n), reason, ana);
+  note(old, 1, "Audición de violín"); old.close();
+  let app = book(new DatabaseSync(file), options);
+  assert.deepEqual([found(app, word("audicion")), app.find(id(1)).reason], [[id(1)], "Audición de violín"]);
+  app.make({ id: id(2), client: "cl_a", date: TODAY, time: "10:00", reason: "Audición de piano" }, ana);
+  // Back to it, with this one open or not: it notes one, and moves another to an hour that is looked for.
+  const back = new DatabaseSync(file); note(back, 3, "Audición de canto"); back.prepare("UPDATE visits SET time = '19:45', revision = revision + 1 WHERE id = ?").run(id(1)); back.close();
+  assert.deepEqual([found(app, word("audicion")), found(app, word("19:45"))], [[id(2), id(1), id(3)], [id(1)]]);
+  app = book(new DatabaseSync(file), options);
+  assert.deepEqual(found(app, word("audicion"), word("canto")), [id(3)]);
+});
+
 test("the approved move and its receipt survive together or neither does, even across a restart", async t => {
   const file = join(await tempDir(t, "appointments-"), "book.db");
   let db = new DatabaseSync(file), clock = new Date(2026, 11, 28, 8);
@@ -179,7 +195,7 @@ test("the appointments that version 1.0.0 wrote are there with the new one, and 
       reason TEXT NOT NULL, made_by TEXT NOT NULL, made_at INTEGER NOT NULL, arrived_by TEXT, revision INTEGER NOT NULL DEFAULT 0);
     CREATE INDEX visits_by_day ON visits (date, time)`);
   for (const [n, time, arrived, revision] of [[1, "09:15", ana, 1], [2, "10:15", null, 0], [3, "11:15", null, 2]])
-    db.prepare("INSERT INTO visits VALUES (?, 'cl_a', ?, ?, 'Clase', ?, 0, ?, ?)").run(id(n), TODAY, time, ana, arrived, revision);
+    db.prepare("INSERT INTO visits (id, client, date, time, reason, made_by, made_at, arrived_by, revision) VALUES (?, 'cl_a', ?, ?, 'Clase', ?, 0, ?, ?)").run(id(n), TODAY, time, ana, arrived, revision);
   const app = book(db, { retention: 30, day: () => TODAY }), now = () => app.list({ from: TODAY, reads: all, can, person: ana }).items.map(({ time, arrived, revision }) => [time, arrived, revision]);
   assert.deepEqual(now(), [["09:15", true, 1], ["10:15", false, 0], ["11:15", false, 2]]);
   app.move({ id: id(3), revision: 2, date: TODAY, time: "12:00" });
@@ -231,6 +247,15 @@ test("the address of the search only reads, takes words and clients, and refuses
   assert.deepEqual([await ask("?word=CLASE"), await ask("?word=sol+cl_a+cl_b"), await ask("?word=nada")], [[200, [id(1)]], [200, [id(1)]], [200, []]]);
   for (const wrong of ["", "?word=", "?word=+cl_a", "?word=" + "a".repeat(101), "?" + "word=a&".repeat(51), "?word=a" + Array.from({ length: 101 }, (_, i) => "+cl_" + i).join("")]) assert.deepEqual(await ask(wrong), [422, "invalid_request"], wrong.slice(0, 20));
   assert.deepEqual([await ask("?word=clase", { method: "POST", body: "{}" }), await ask("?word=clase", { headers: {} })], [[405, "method_not_allowed"], [401, "authentication_required"]]);
+});
+
+test("one search at a time for each person, and somebody else is answered in between", async (t) => {
+  const portal = await listen(t, (req, res) => res.end(JSON.stringify(answers[req.url.split("?")[0]]))), app = visits(), looked = [];
+  let turn = 0;
+  const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", base: portal + "/", visits: { ...app, found: (asked) => { looked.push(turn); setImmediate(() => turn++); if (looked.length === 2) throw Error("one that fails"); return app.found(asked); } } }));
+  app.make({ id: id(1), client: "cl_a", date: TODAY, time: "09:15", reason: "Clase" }, ana);
+  const told = await Promise.all(Array.from({ length: 12 }, async () => (await fetch(own + "/api/citas/v1/buscar?word=clase", { headers: { "x-oiksys-identity": passOf(0) } })).status));
+  assert.deepEqual([told.filter((one) => one === 200).length, told.filter((one) => one === 503).length, new Set(looked).size], [11, 1, 12], "one that fails holds nobody back, and no two in the same turn");
 });
 
 test("nothing is written of a client that is archived while the request arrives", async (t) => {

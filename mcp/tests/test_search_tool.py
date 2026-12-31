@@ -9,7 +9,7 @@ from test_agent_connections import FIRST, MARTA, portal, rpc  # noqa: F401 (fixt
 from test_client_context import BAKERY, SHOP, allow, ask, store  # noqa: F401 (fixtures)
 
 pytestmark = pytest.mark.oiksys_guard
-EMPTY = {'schema_version': 'oiksys.agent-search.v1', 'found': [], 'more': [], 'failed': [], 'partial': [], 'disabled': [], 'not_allowed': []}
+EMPTY = {'schema_version': 'oiksys.agent-search.v1', 'found': [], 'more': [], 'failed': [], 'partial': [], 'disabled': [], 'not_allowed': [], 'not_offered': []}
 POSTER = {'kind': 'work', 'app': 'Campañas', 'title': 'Cartel de Reyes', 'client': {'id': BAKERY, 'name': 'Obrador Lumbre'}, 'state': 'Aprobada', 'for_day': '2027-01-04', 'url': '/campanas/?item=1'}
 FACT = {'kind': 'known', 'title': 'Facturas', 'text': 'Sus facturas llevan el número de pedido.', 'client': {'id': SHOP, 'name': 'Cocinas Brizal'}, 'before': True, 'url': '/next/clientes/?cliente=x'}
 CALL = {'kind': 'contact', 'title': 'Inés Marín', 'text': 'Pedidos', 'phone': '600 111 222', 'client': {'id': SHOP, 'name': 'Cocinas Brizal'}, 'url': '/next/clientes/?cliente=x&contacto=y'}
@@ -54,8 +54,14 @@ def test_nothing_found_is_not_that_there_is_nothing_and_what_was_not_looked_in_i
     assert (nothing['result'], nothing['found']) == ('nothing_found', [])
     assert 'it may not exist or not be for this person' in nothing['message'] and 'Search once more' in nothing['message']
     told = search('reyes', {'found': [POSTER], 'more': ['known', 'Campañas'], 'failed': ['contacts'], 'partial': ['Citas'], 'disabled': ['Plane'], 'not_allowed': ['Citas', 'Lo que sabemos']})['message']
-    for said in ('more than what is here in what is known of the clients, «Campañas»', 'Could not look in the contacts', 'Too many clients fit in «Citas»', 'turned off «Plane»', 'not allowed you to look in «Citas», «Lo que sabemos»'):
+    for said in ('more than what is here in what is known of the clients, «Campañas»', 'Could not look in the contacts', 'Only a part of «Citas» was looked in', 'turned off «Plane»', 'not allowed you to look in «Citas», «Lo que sabemos»'):
         assert said in told, told
+    # An application of before the portal: nothing found is not that there is nothing there.
+    behind = search('reyes', {'not_offered': ['Campañas']})
+    assert (behind['result'], behind['found']) == ('nothing_found', [])
+    assert 'The installed version of «Campañas» does not let an agent search there, so it was not looked in' in behind['message']
+    # And a portal that does not say it yet is still understood.
+    assert search('reyes', httpx.Response(200, json={key: value for key, value in EMPTY.items() if key != 'not_offered'})) == search('reyes', {})
 
 
 def test_an_outage_a_refusal_the_switch_and_a_hurry_are_four_things(search):

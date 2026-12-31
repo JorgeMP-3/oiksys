@@ -15,7 +15,7 @@ const wordsOf = ({ text }) => html`<div class="ok-kept-text"><p class="ok-known-
 const before = ({ title, last_confirmed: last }, confirmed) => (last ? html`<div class="ok-known-before"><span class="ok-quiet">${K.before}</span>${last.title === title ? nothing : html`<b>${last.title}</b>`}<span class="ok-known-text">${last.text}</span><span class="ok-quiet">${confirmed(last.confirmed)}</span></div>` : nothing);
 /** `more`: the facts besides the client. */
 function panelOf(row, { title = row.title, more = [], href, close }, content) {
-  return html`<article class="ok-panel is-request" aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
+  return html`<article class="ok-panel is-request" data-of=${row.id} aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
     <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
     <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${title}</h2>
     ${facts([[T.home.facts.client, href ? html`<a href=${href}>${row.client.name}</a>` : row.client.name], ...more])}

@@ -22,7 +22,8 @@ const logoId = (logo) => logo?.src.split("/").at(-1).replace(/\.png$/, "") ?? nu
 const FIELDS = { card: ["line", "colour"], contact: ["name", "role", "phone", "email"] };
 /** What the form has of what there is. */
 const written = (kind, now) => (kind === "card" ? { line: now?.line ?? "", colour: now?.colour?.value ?? "" } : Object.fromEntries(FIELDS.contact.map((one) => [one, now?.[one] ?? ""])));
-const same = (one, two) => Object.keys(two).every((name) => clean(one[name]) === clean(two[name]));
+/** What somebody has changed of what there was: only that is theirs, and only that is kept in the tab. */
+const changedIn = (fields, was) => Object.fromEntries(Object.entries(fields).filter(([name, text]) => clean(text) !== clean(was[name])));
 
 /**
  * @param {object} o
@@ -40,15 +41,15 @@ export function createCard({ read, send, drafts, block, tell, ready, first = () 
   let form = null;
   const set = () => { for (const heard of listeners) heard(); }, can = prepared(ready, set);
   const keyOf = ({ client, kind, id }) => `card:${client}:${kind === "card" ? "card" : id}`, NEW = "new";
-  const worth = (own) => own.newLogo !== undefined || !same(own.fields, own.was);
   /** A new contact is kept under one name, whatever its identifier: there is one at a time. */
-  function keep(own) {
-    const { client, kind, id, version, fields, was, newLogo } = own, key = keyOf({ client, kind, id: version ? id : NEW });
-    drafts.set(key, worth(own) ? JSON.stringify({ id, version, fields, was, ...(newLogo === undefined ? {} : { newLogo }) }) : null);
+  function keep({ client, kind, id, version, fields: all, was, newLogo }) {
+    const fields = changedIn(all, was), worth = newLogo !== undefined || Object.keys(fields).length;
+    drafts.set(keyOf({ client, kind, id: version ? id : NEW }), worth ? JSON.stringify({ id, version, fields, ...(newLogo === undefined ? {} : { newLogo }) }) : null);
   }
   const drop = (own) => drafts.set(keyOf({ ...own, id: own.version ? own.id : NEW }), null);
   function half(client, kind, id) {
-    try { const kept = JSON.parse(drafts.get(keyOf({ client, kind, id: id ?? NEW })) ?? "null"); return kept?.fields && kept.was ? kept : null; } catch { return null; }
+    // `was`: a tab that is still open from before this version kept also what there was.
+    try { const { was, ...kept } = JSON.parse(drafts.get(keyOf({ client, kind, id: id ?? NEW })) ?? "{}"); return kept.fields ? { ...kept, fields: was ? changedIn(kept.fields, was) : kept.fields } : null; } catch { return null; }
   }
   /** Opens the form of the card, of a contact or, without `id`, of a new one. What was left half written goes before what there is. */
   function open(client, kind, id = null) {

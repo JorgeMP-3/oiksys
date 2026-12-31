@@ -188,7 +188,7 @@ const giving = () => (administers ? html`<a href="/equipo/">${t.give}</a>` : t.g
 const unsure = () => [old || (lost && piece) ? t.old : "", nameless ? t.nameless : ""].filter(Boolean).join(" ");
 /** What the two that draw need to know, as it is now. */
 const now = () => ({ list, clients, client, item, piece, lost, shown, last, writing, taking, note, series, settled, field, peek, two: both.matches, says: unsure(), alone, giving, isLate, dayOf, moment, person, nameOf, pictures, pictureOf, small,
-  uploads: uploadable(), decisions, address, follow, go, look, close, load, write, take, decide, undo, uploading, larger, resting, going, retry: (id) => { pictures.delete(id); draw(); },
+  uploads: uploadable(), nobody: list.nobody === true, decisions, address, follow, go, look, close, load, write, take, decide, undo, uploading, larger, resting, going, retry: (id) => { pictures.delete(id); draw(); },
   more: () => { approved += STEP; load(); }, waitsFor: () => waiting(item) });
 
 const heading = html`<div class="ok-ph"><div class="ok-ph-main"><h1 class="ok-h1">${t.title}</h1></div></div>`;
@@ -281,13 +281,14 @@ function undo() {
 }
 /** Sends it, and says what came of it. When nobody knows, or it was too late, what is said is how the piece is now. */
 async function sent({ key: id, n, decision, text, body }) {
-  const takes = decision === "withdraw", { status, code } = await sendTwice(takes ? "retirada" : "decision", takes ? { id, n } : body, { keepalive: true });
-  if (status === 200) return { ok: true };
-  if (code === "withdrawn") return { ok: false, problem: { text: t.late.withdrawn, gone: true } };
+  const takes = decision === "withdraw", press = (how) => how(takes ? "retirada" : "decision", takes ? { id, n } : body, { keepalive: true });
+  const known = ({ status, code }) => (status === 200 ? { ok: true } : code === "withdrawn" ? { ok: false, problem: { text: t.late.withdrawn, gone: true } } : null);
+  const answer = await press(sendTwice), { status, code } = answer;
+  if (known(answer)) return known(answer);
   let there = null, unread = false;
   try { there = await withNames(await read(API + "pieza?item=" + encodeURIComponent(id))); } catch (error) { unread = error.status !== 404; }
-  // No answer came, and what they had in front is no longer there: it has been withdrawn.
-  if (status === null && !there && !unread) return takes ? { ok: true } : { ok: false, problem: { text: t.late.withdrawn, gone: true } };
+  // No answer came, and they can no longer open it: it has been withdrawn, or they do not see its client any more. The same press once more says which. If it does not, nobody knows.
+  if (status === null && !there && !unread) return known(await press(send)) ?? { ok: false, problem: { text: t.late.unknown, gone: true } };
   const mine = there?.versions.find((one) => one.n === n)?.decision;
   if (mine?.own && mine.what === decision && mine.text === text) return { ok: true };
   if (unread && ![403, 404].includes(status)) return { ok: false, problem: { text: t.unsure, again: true } };
@@ -467,7 +468,7 @@ async function readAll() {
   const [everything, mine, open] = await Promise.all([read(API + "lista?" + asking).then(async (body) => { await named([body.me, ...(body.items ?? []).flatMap(({ by, decision }) => [by, decision?.by])]); return body; }),
     read("/api/bff/v1/my-clients").then((body) => new Map(body.clients.map((one) => [one.id, one])), () => null),
     here ? read(API + "pieza?item=" + encodeURIComponent(here)).then(withNames).then((piece) => ({ piece }), ({ status }) => (status === 404 ? { piece: null } : { failed: true })) : {}]);
-  if (everything.alone?.length) administers ??= (await read("/auth/session").catch(() => null))?.user?.can_manage_roles ?? null;
+  if (everything.nobody || everything.alone?.length) administers ??= (await read("/auth/session").catch(() => null))?.user?.can_manage_roles ?? null;
   return { list: everything, clients: mine, ...open, here };
 }
 function adopt(answer) {

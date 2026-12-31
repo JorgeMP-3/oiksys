@@ -40,8 +40,10 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     const way = page.locator('.ok-cl-main a[href*="propuestas=1"]').first();
     await way.waitFor();
     assert.match(await page.locator(".ok-cl-main").innerText(), /Tu agente propone cuatro datos de Hotel Cala Surna/);
-    await way.click();
+    // A letter with the press that opens them is not for something that nobody has seen, however long ago the page read it.
+    await calm(page); await way.click(); await page.keyboard.press("t");
     await sentence(page).waitFor();
+    assert.deepEqual([await title(page).innerText(), await done(page).locator("p").count()], ["Quién aprueba", 0]);
     // One leads, with who said it and which day. The others are in sight, and where it would live, it has a dashed edge.
     assert.match(await stage(page).innerText(), /^OE\s+Tu agente propone cuatro datos de este cliente\s+Los dejó «Claude Code» .+\. Solo los ves tú\s+Seguir luego\s+Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+IS\s+Lo dijo Irene Salas, el 14\sde\sdiciembre\s+Sí, guardarlo\s*S?\s+Corregirlo\s*C?\s+Tirarlo\s*T?\s+Lo que guardes lo leerán \S+ personas, contigo, y sus agentes\.$/);
     assert.match(await here(page).innerText(), /^Quién aprueba\s+Las piezas las aprueba Irene Salas\.\s+Propuesta\. Solo la ves tú$/);

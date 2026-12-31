@@ -100,7 +100,10 @@ test("nobody there can answer now: it is said, and another area can be chosen", 
   await it.sending.send();
   assert.deepEqual([it.now().request.can_be_answered, it.now().problem, it.now().busy, it.done], [false, null, null, []]);
   it.areas = [AREAS[1]]; await it.sending.change();
-  assert.equal(it.now().form.area, "studio", "the only one that there is");
+  assert.equal(it.now().form.area, null, "their agent had chosen another one: the only one that there is does not take its place by itself");
+  await it.sending.submit();
+  assert.deepEqual([it.now().form.problem.kind, it.state], ["noArea", "prepared"]);
+  it.sending.type({ area: "studio" });
   await it.sending.submit();
   assert.deepEqual([it.done, it.area], [[["one", "sent", QUESTION]], "studio"]);
   const late = await desk().open(); await late.sending.change(); late.can = false; late.areas = AREAS.slice(1).concat({ id: "sales", name: "Ventas", people: [] }); await late.sending.submit();

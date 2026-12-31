@@ -16,5 +16,5 @@ export default {
   unseen: "La imagen no se ha podido cargar, y sin verla no se puede responder.", loading: "Cargando la imagen…",
   // What was in front is not what waits now.
   changed: "Ha cambiado mientras la mirabas. Esto es lo que hay ahora.",
-  noPicture: "Sin imagen",
+  noPicture: "Sin imagen", gone: "Ya no se puede ver",
 };

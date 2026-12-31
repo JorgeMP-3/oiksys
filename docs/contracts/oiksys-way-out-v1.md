@@ -99,7 +99,7 @@ It has the private network of the application and one of its own with exit. The 
 | Rule | How it is proved |
 |---|---|
 | The pass has to be valid when it first arrives, and of this application. The same one serves until 15 seconds after that first arrival, because an answer of several pages outlives it | (T) one that arrives late; a known one, 14 and 16 seconds after it first arrived; one of another application, one with a bad signature, one of [the key](#8-addresses-of-the-key) |
-| No guest or pass with `canal` opens a key. The exceptions are the [agent's bounded task list](oiksys-app-reads-v1.md#the-way-out), with its own lifetime, per-person budget and checks, and the four rows below | (T) each kind of `canal`, and a guest |
+| No guest or pass with `canal` opens a key. The exceptions are the [agent's bounded task list](oiksys-app-reads-v1.md#the-way-out), that its search reads too, with its own lifetime, per-person budget and checks, and the four rows below | (T) each kind of `canal`, and a guest |
 | While an agent prepares [a list of changes](oiksys-proposals-v1.md), only the GETs that its card has in `prepare`, with their whole query: 40 for each pass, and the same budget as its list | (T) `tests/proposals-company.test.mjs`: nothing but GETs before the yes |
 | Of a part that its person approved, only what the card has in `do`, 120 for each pass. **Each change is compared with what was seen just before it leaves:** the title, the text, the day and the labels by their digest, the same people or nobody yet, the identifier that OikSys gives to that thing of that part, and a step only inside its piece. Then only the people of a step that this part created, and only the ones that were seen. The portal is asked before each one | (T) twenty-one changes that were not seen, and passes of another list, another part, an agent and one that the portal no longer knows: nothing leaves |
 | Of a task that was already there, that part changes only the field that was seen, to the value that was seen: its state, or who has it. This part has to have read the task before, and its `updated_at`, its state and its people have to be the ones of `seal`, with the account of the pass among them. It is handed over only by whoever is the only one that has it, to the person that `people` of `/me` still has, with the account that they have connected now | (T) another state, field, task, person and method; words, state and people that change in the middle; a receiver that is gone, or with another account; a shared task: nothing leaves |
@@ -384,3 +384,15 @@ may have changed hands. A separate
 [human confirmation](oiksys-team-v1.md#confirming-an-inconclusive-plane-check) is a portal record only. The checking account must be present
 and active. Truncation (including more than 1000 entries), duplicate IDs, reassignment, missing mapping, wrong generation,
 a refused key, timeout or other failure means unknown. The portal keeps the line with the first failure time.
+
+A key that Plane refused is asked about again here too, once a minute at most, as when its person opens the application.
+If Plane takes it, it is connected again and the check goes on. If not, the answer is `409 no_key` and the portal says whose
+key it is.
+
+`membership_check.recent`, only ever `true`, says that the page looks by itself and nobody pressed a button. Then:
+
+- The members of a workspace or project, and the owner of the key, may be up to 20 seconds old, for the same administrator
+  with the same key. They stay in memory. The permissions, the pass and the other person's mapping are read each time.
+- When the administrator has spent 30 of their 60 requests of that minute, whatever they were for, the answer is
+  `429 try_later` without a request to Plane. The other half is for their own work in Tareas.
+- Without `recent` everything is read again, up to the limit of the minute.

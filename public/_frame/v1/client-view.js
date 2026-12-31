@@ -75,7 +75,8 @@ export function clientView({ clients, data, blocks, known, offered, card, people
   /** The pieces that can be seen large, one after the other: what leads, and the wall. */
   const seriesOf = (one, page) => [...(page.lead?.row.shows?.picture ? [page.lead.row] : []), ...page.pieces.filter(({ picture }) => picture).map((piece) => rowOf(one.id, piece.key) ?? { ...piece, client: { id: one.id, name: one.name }, label: piece.app })];
   async function see(one, page, key, back) {
-    await open(seriesOf(one, page), key, (which) => rowOf(one.id, which), back);
+    const there = (which) => { const now = clients.client(); return now?.id === one.id && (Boolean(rowOf(one.id, which)) || nowOf(now).pieces.some((piece) => piece.key === which)); };
+    await open(seriesOf(one, page), key, { find: (which) => rowOf(one.id, which), there, back });
     // What had the focus may have gone with what was decided.
     if (document.activeElement === document.body) document.getElementById("ok-client-title")?.focus({ preventScroll: true });
   }

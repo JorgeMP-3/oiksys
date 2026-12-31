@@ -38,7 +38,7 @@ const SEARCH = "campaigns.search@1", UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-
  */
 export function campaigns({ app, issuer, jwk, authorization, pieces, base = "http://proxy:8081/internal/", free = () => Infinity, size = () => 0, times = TIMES }) {
   const key = createPublicKey({ format: "jwk", key: jwk });
-  const arriving = [];
+  const arriving = [], searching = new Map();
 
   async function portal(path, headers = { authorization }) {
     const response = await fetch(base + path, { headers, signal: AbortSignal.timeout(times.portal) });
@@ -88,11 +88,15 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     const [edit, approve] = (await Promise.all(["editar", "aprobar"].map((action) => clientsFor(person, action)))).map(({ clientes }) => new Set(clientes));
     return { edit, approve };
   }
-  /** Of the clients where this person uploads, the ones where nobody else can approve: whoever uploads does not. If it is not known, none. */
-  async function aloneIn(person, uploads) {
-    if (!uploads.length) return [];
+  /**
+   * Where nobody else can approve, and whoever uploads does not. `nobody`: in none of the clients where this person uploads. `alone`: which ones, only of
+   * those where a version of theirs waits (`mine`). In a company of two, the rest would say what the other one may do. If it is not known, nothing is said.
+   */
+  async function aloneIn(person, uploads, mine) {
+    if (!uploads.length) return { nobody: false, alone: [] };
     const { otros } = await portal("permisos/v1/clientes?" + new URLSearchParams([["persona", person], ["app", app], ["accion", "aprobar"], ["con", "otros"]])).catch(() => ({}));
-    return Array.isArray(otros) ? uploads.filter((id) => !otros.includes(id)) : [];
+    const without = Array.isArray(otros) ? uploads.filter((id) => !otros.includes(id)) : [];
+    return { nobody: without.length === uploads.length, alone: without.filter((id) => mine.has(id)) };
   }
   /** Asked just before writing, and seeing it too: what arrived may have taken a minute, and the permission may have gone meanwhile. */
   async function must(person, action, client) {
@@ -132,6 +136,14 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
       return [201, pieces.keep({ id: ask.get("id"), client, small: cleanJpeg(both.subarray(0, small), MOST.small), picture: cleanJpeg(both.subarray(small), MOST.picture) }, person)];
     } finally { arriving.splice(arriving.indexOf(person), 1); }
   }
+  /** One search at a time for each person, from any page or agent of theirs. The next one waits as long as the last one took: everybody else is answered meanwhile. */
+  async function inTurn(person, look) {
+    const before = searching.get(person), { promise: turn, resolve: over } = Promise.withResolvers();
+    searching.set(person, turn);
+    await before;
+    const began = performance.now();
+    try { return look(); } finally { setTimeout(() => { over(); if (searching.get(person) === turn) searching.delete(person); }, performance.now() - began); }
+  }
   /** What is looked for: each word with the clients that are called so, which only the portal knows (docs/contracts/oiksys-work-v1.md, «What an application finds»). */
   function wordsOf(ask) {
     const words = ask.getAll("word").map((one) => { const [word, ...clients] = one.split(" "); return { word: plain(word), clients: new Set(clients) }; });
@@ -163,9 +175,9 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
       return detail;
     }
     if (path === "inicio") return pieces.home({ reads, can, person });
-    if (words) return pieces.found({ reads, can, person, words });
+    if (words) return inTurn(person, () => pieces.found({ reads, can, person, words }));
     const uploads = [...can.edit].filter((id) => reads.has(id));
-    return { ...pieces.list({ reads, can, person, client: ask.get("client"), approved: Number(ask.get("aprobadas") ?? 30) }), uploads, alone: await aloneIn(person, uploads), waiting };
+    return { ...pieces.list({ reads, can, person, client: ask.get("client"), approved: Number(ask.get("aprobadas") ?? 30) }), uploads, ...await aloneIn(person, uploads, pieces.waitingFrom(person)), waiting };
   }
   async function write(path, req, { person, reads }) {
     const body = await bodyOf(req), client = path === "pieza" ? body.client : pieces.clientOfPiece(body.id);

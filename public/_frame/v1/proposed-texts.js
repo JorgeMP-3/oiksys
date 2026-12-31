@@ -75,10 +75,10 @@ export function createProposed({ read, send, drafts, kept, stale = () => {}, rea
     const free = (ofClient(client).waiting ?? []).filter(({ id }) => !going(id)), is = (wanted) => free.find(({ id }) => id === wanted);
     return (is(chosen) ?? (front.client === client ? is(front.id) : null) ?? free[0])?.id ?? null;
   }
-  /** What is in front from now on. With another version of what it would replace, it is another thing to read. */
+  /** What is in front from now on. With another version of what it would replace, it is another thing to read. Nobody reads it before it is drawn: `at` is from then. */
   function face(client) {
     const id = openOf(client), over = find(client, id)?.over?.version;
-    if (front.client !== client || front.id !== id || front.over !== over) front = { client, id, over, at: now() };
+    if (front.client !== client || front.id !== id || front.over !== over) front = { client, id, over, at: null };
   }
 
   // ── What is corrected ──
@@ -103,7 +103,7 @@ export function createProposed({ read, send, drafts, kept, stale = () => {}, rea
   }
   function decide(client, id, make) {
     const one = find(client, id);
-    if (!one || !decisions.can() || front.client !== client || front.id !== id || now() - front.at < READING) return false;
+    if (!one || !decisions.can() || front.client !== client || front.id !== id || front.at === null || now() - front.at < READING) return false;
     const made = make(one);
     if (!made) return false;
     chosen = null;
@@ -115,7 +115,7 @@ export function createProposed({ read, send, drafts, kept, stale = () => {}, rea
   }
   async function run({ key: id, client, act, body, title, corrected }) {
     // Whoever has left the page meanwhile had decided it too: the browser ends the sending.
-    const answer = await (act === "keep" ? send(addressOf(client, id, "/keep"), body, "POST", { keepalive: true }) : send(addressOf(client, id), {}, "DELETE", { keepalive: true })).catch(() => null);
+    const answer = await send(addressOf(client, id, act === "keep" ? "/keep" : ""), body, act === "keep" ? "POST" : "DELETE", { keepalive: true }).catch(() => null);
     if (answer?.status !== 200) {
       const kind = problemOf(answer);
       // What there is now says what became of it, and what the text that it would replace says.
@@ -140,6 +140,8 @@ export function createProposed({ read, send, drafts, kept, stale = () => {}, rea
     seen: (client) => { if (!client) return; face(client); if (!all.has(client)) look(client); },
     again: (client) => (client ? look(client) : undefined),
     of: ofClient, open: openOf, edit: editOf, doing: (id) => decisions.of(id),
+    /** To be called with what has just been drawn large, or with nothing. Whoever comes back to it reads it again. */
+    drawn(id = null) { if (!id) front.at = null; else if (front.id === id) front.at ??= now(); },
     choose(client, id) { chosen = id; eyes = id; face(client); tell(); },
     correct(client, id) { const one = find(client, id); if (!one || going(id)) return; chosen = eyes = id; face(client); if (editOf(client)?.id !== id) setEdit(client, shownOf(one)); tell(); },
     type(client, change) {
@@ -158,7 +160,7 @@ export function createProposed({ read, send, drafts, kept, stale = () => {}, rea
       tell();
       return null;
     }),
-    discard: (client, id) => decide(client, id, ({ title }) => ({ act: "discard", title })),
+    discard: (client, id) => decide(client, id, ({ title, over }) => ({ act: "discard", title, body: over ? { over: over.version } : {} })),
     undo() { const one = decisions.undo(); if (!one) return false; chosen = eyes = one.key; face(one.client); tell(); return true; },
     /** Every one of this visit in its place, with what became of it: `going` (and `act`), `kept`, `corrected` or `thrown`. One that waits has none. */
     all: (client) => (visits.get(client) ?? []).map((one) => (going(one.id) ? { ...one, is: "going", act: decisions.of(one.id).act } : one)),
