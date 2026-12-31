@@ -63,7 +63,7 @@ for (const { name, launch, context } of browsers().filter((one) => one.name.star
       assert.equal(await card.getAttribute("data-off"), null);
       assert.deepEqual(requests, []);
       await save.click();
-      await card.getByText("Parada para los agentes").waitFor();
+      await card.getByText("Parado para los agentes").waitFor();
       assert.deepEqual(requests, [{ "agent_program.canales": false }]);
       await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
       await page.locator('[data-switch="canales"]:not([data-off])').waitFor();
