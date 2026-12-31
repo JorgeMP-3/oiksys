@@ -33,6 +33,7 @@ test("the company registers Microsoft once to read and once to send, and a perso
   });
 
   await on("dueno", async (page, picture, alert) => {
+    await page.getByText("Tú registras la empresa en Microsoft, una vez para leer y otra para enviar.", { exact: false }).waitFor();
     await page.getByRole("checkbox", { name: NAME, exact: true }).press("Space");
     await page.getByText("Falta registrar tu empresa en Microsoft 365.", { exact: false }).waitFor();
     await page.getByText("/buzon/_key/return", { exact: false }).waitFor();

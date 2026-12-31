@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { createServer as createTls } from "node:tls";
+import es from "../deploy/server/mail-out/es.mjs";
 import { openKeep } from "../deploy/server/mail-out/keep.mjs";
 import { mailOut, READS } from "../deploy/server/mail-out/mail-out.mjs";
 import { LIST, providersOf, stampOf } from "../deploy/server/mail-out/providers.mjs";
@@ -332,4 +333,6 @@ test("the list of the release: names and not numbers, encrypted from the first b
     ["ionos", false, ["imap.ionos.es", "smtp.ionos.es"], "imaps://imap.ionos.es smtps://smtp.ionos.es", null], ["gmail", false, ["imap.gmail.com", "smtp.gmail.com"], "imaps://imap.gmail.com smtps://smtp.gmail.com", null],
     ["google", false, ["accounts.google.com", "oauth2.googleapis.com", "openidconnect.googleapis.com", "gmailmcp.googleapis.com"], "https://oauth2.googleapis.com https://gmailmcp.googleapis.com", null],
     ["microsoft", false, ["login.microsoftonline.com", "graph.microsoft.com"], "https://login.microsoftonline.com https://graph.microsoft.com", null]]);
+  // Whoever administers reads what each one needs. The sentence of a password is false for one with a page of its own.
+  assert.deepEqual(made.filter(({ page }) => page).map(({ id }) => id).filter((id) => !es.allowing.needs[id]), []);
 });
