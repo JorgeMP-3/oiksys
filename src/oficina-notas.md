@@ -8,7 +8,7 @@ Drawn on 31 December 2026. That morning three agents who had never seen OikSys p
 
 - The list of Clientes and its count: 31 clients, and the office apart.
 - «Tus clientes» in Inicio, which is already built.
-- «Clientes» is not lit in the bar of its page, and no text there says «este cliente»: today `es-context.js`, `es-client.js` and `es-requests.js` do.
+- No text of its page says «este cliente». «Clientes» is lit in the bar, because its door is there. Until the evening of the 31st no word was.
 
 ## What there is
 
@@ -20,7 +20,7 @@ Drawn on 31 December 2026. That morning three agents who had never seen OikSys p
 | The question in large, with its box | A question about the office that waits for this person. Its answer goes to whoever asked and stays as a text, as with a client. With no question, the answers take the whole width: press «Contestar a Nuria» and it is seen |
 | «Apuntar algo» | The form that exists, with title and text. It is at the top because at the bottom, small and grey, nobody saw it |
 | «Nadie ha escrito nada sobre «plotter»» | Two ways out: ask the team, or write it, with the word already in the title |
-| «Es de la oficina», `primer-dia.html#b=plotter` | It opens the office with the word already in its search. It comes before the clients, also for somebody who has none (`clientes-vacio.html`) |
+| «Es de la oficina», `primer-dia.html#b=plotter` | It comes before the clients, also for somebody who has none (`clientes-vacio.html`). Pressed, the question is asked there, `#pregunta`: the same form as for a client, with what was searched already written. «Escribirlo yo» opens the office with the word in its search |
 
 ## Added on the night of 31 December
 
@@ -28,6 +28,7 @@ Drawn on 31 December 2026. That morning three agents who had never seen OikSys p
 - **With nothing written,** `oficina.html#vacia` and, without any question, `#vacia-sin`. The page says that it fills with what people ask. The first question has its place waiting, with a dashed border: when it is answered, the answer is there. The search stays, because writing there is how somebody asks: «Nadie ha escrito nada sobre «plotter»», and «Preguntárselo al equipo».
 - **Only whoever sees the question sees its place:** who asked it, and who can answer it. To whoever asked it says «Lo has preguntado tú. Aquí irá la respuesta». To the rest the page says only how it fills.
 - On a phone, with nothing written, the question goes before «Lo que sabemos».
+- **With six answers or fewer,** `oficina.html#pocas`. All of them are read at once, so there is no search: as many columns as answers, up to three (two below 2200 px, one on a phone), and larger letters. «Apuntar algo» stays above, at the right. What is left out with the search is «Nadie ha escrito nada sobre…»: whoever does not find it asks with «Preguntar», beside «Apuntar algo», with the form that exists. With the seventh answer the search comes back.
 - The box in Clientes, with nothing written: «Se llena con lo que preguntáis», and the button of always. It is not drawn.
 
 ## Not drawn

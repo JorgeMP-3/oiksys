@@ -1,0 +1,48 @@
+[
+  {
+    "titulo": "Ayuda",
+    "cambia": "Bea busca con sus palabras y lee la respuesta al lado, con los pasos en grande. Si no está, ve a quién preguntar.",
+    "hoy": "hoy/ya-ayuda.png",
+    "abre": "ayuda.html"
+  },
+  {
+    "titulo": "Una respuesta, abierta",
+    "cambia": "Los pasos se cuentan en grande, y se cierra pulsando otra vez.",
+    "hoy": null,
+    "por_que": "",
+    "abre": "ayuda.html#iphone"
+  },
+  {
+    "titulo": "La campana y el cuadrado, explicados",
+    "cambia": "Lo que arriba no lleva palabra se explica con su propio dibujo.",
+    "hoy": null,
+    "por_que": "",
+    "abre": "ayuda.html#sitios"
+  },
+  {
+    "titulo": "Lo que te contestaron",
+    "cambia": "Bea lee la respuesta de Marta y dice si ya está resuelto.",
+    "hoy": null,
+    "por_que": "",
+    "abre": "ayuda.html#video"
+  },
+  {
+    "titulo": "Contar un problema",
+    "cambia": "Antes de escribir, ve que le llega a Marta y que no sale de OikSys.",
+    "hoy": null,
+    "por_que": "",
+    "abre": "ayuda.html#contar"
+  },
+  {
+    "titulo": "Qué puedes ver y por qué",
+    "cambia": "Bea ve juntos todos sus clientes, y en cada programa lee por qué lo abre: por su puesto, o porque se lo dio Marta.",
+    "hoy": "hoy/ya-perfil-acceso.png",
+    "abre": "perfil.html#permisos"
+  },
+  {
+    "titulo": "La oficina, con dos respuestas",
+    "cambia": "Mientras hay pocas, se leen todas a la vez y en grande, sin buscador.",
+    "hoy": "hoy/ya-oficina.png",
+    "abre": "oficina.html#pocas"
+  }
+]

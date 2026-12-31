@@ -120,8 +120,15 @@
     "abre": "cambios.html#deshacer"
   },
   {
-    "titulo": "Qué leyó cada uno antes de decir que sí",
-    "cambia": "Cada fila del registro se abre y enseña lo mismo que tuvo delante esa persona. Lo de su correo solo lo ve ella.",
+    "titulo": "Qué leíste antes de decir que sí",
+    "cambia": "En lo que ha hecho tu agente, cada propuesta se vuelve a abrir y enseña lo mismo que tuviste delante.",
+    "hoy": null,
+    "por_que": "Hoy una propuesta que ya contestaste no se puede volver a leer.",
+    "abre": "agentes.html#mio-correo"
+  },
+  {
+    "titulo": "La de los demás, para quien administra",
+    "cambia": "Marta leería lo que tuvo delante cada persona, menos lo de su correo. No se construye hasta que tú decidas si puede.",
     "hoy": "hoy/ya-agentes-todos.png",
     "abre": "agentes.html#leido"
   }

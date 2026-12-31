@@ -1,4 +1,4 @@
-"""juntas.html: every drawn screen beside how it is today. The sentences come from the list of each group (clientes, administracion, primer-dia, agentes .json); here is said which ones are seen large, in what order, and which are a state of another.
+"""juntas.html: every drawn screen beside how it is today. The sentences come from the list of each group (clientes, administracion, primer-dia, agentes, equipo, mensajes, ayuda .json); here is said which ones are seen large, in what order, and which are a state of another.
 python3 juntas.py            the page
 python3 juntas.py lista      what fotos/juntas.sh has to photograph"""
 import json
@@ -9,11 +9,11 @@ import pc
 
 AQUI = pathlib.Path(__file__).resolve().parent
 OUT, PORTAL, HOME = AQUI.parent, AQUI.parent.parent, pathlib.Path.home()
-T = {x["abre"]: x for g in ("clientes", "administracion", "primer-dia", "agentes", "equipo", "mensajes") for x in json.loads((AQUI / f"{g}.json").read_text(encoding="utf-8"))}
+T = {x["abre"]: x for g in ("clientes", "administracion", "primer-dia", "agentes", "equipo", "mensajes", "ayuda") for x in json.loads((AQUI / f"{g}.json").read_text(encoding="utf-8"))}
 CL = "img/pc-light-cliente.png"
 # Decided by the Home chat on 31 December, at 19:20, inside «de forma autónoma, sin depender de mí»: they are built that night as they are drawn, in this order. What is whole at 5:00 goes into the agency at 7:30.
 CUANDO = {"1": ("Lo primero de esta noche", []), "2": ("Personas, después. Lo demás, al final", []), "3": ("Después. El correo de invitación, al final", []),
-          "4": ("Ya está construido", [("31 dic", "3:45", "En la agencia")]), "5": ("Lo que echaron en falta tres agentes que pasaron un día como Marta, Bea y Nora", [])}
+          "4": ("Ya está construido", [("31 dic", "3:45", "En la agencia")]), "5": ("Lo que echaron en falta tres agentes que pasaron un día como Marta, Bea y Nora, y otro que miró todas las páginas seguidas", [])}
 # group, its place in CUANDO, and its screens: (page, its other states, the picture of today when it is not the one of the list)
 G = [
     ("Clientes y Aplicaciones", "1", [
@@ -43,8 +43,12 @@ G = [
         ("inicio-fuera.html#c=pago", ["inicio-fuera.html#c=invitaciones", "inicio-fuera.html#c=respuesta"], None),
         ("cliente-equipo.html#tres", ["cliente-equipo.html#tres.luis", "cliente-equipo.html#nueve", "cliente-equipo.html#uno", "cliente-equipo.html#solo"], None),
         ("administracion.html#baja-cliente", [], None),
-        ("agentes.html#leido", [], None),
-        ("perfil.html#sin-agente", ["perfil.html#sin-agente-claude"], None)]),
+        ("administracion.html#empresa", ["administracion.html#empresa-cambiando"], None),
+        ("agentes.html#mio-correo", ["agentes.html#leido"], None),
+        ("perfil.html#sin-agente", ["perfil.html#sin-agente-claude"], None),
+        ("ayuda.html", ["ayuda.html#iphone", "ayuda.html#sitios", "ayuda.html#video", "ayuda.html#contar"], None),
+        ("perfil.html#permisos", [], None),
+        ("oficina.html#pocas", [], None)]),
 ]
 # what exists today and changes place or goes away: his yes covers it, so he reads it beside the screen
 VA = {"oficina.html": "Hoy sale como un cliente, y tres agentes que hacían de empleados nuevos no la habrían buscado ahí. Yo la pondría además en la barra de arriba. Esta noche se construye sin eso, porque la barra la aceptaste con tres palabras.",

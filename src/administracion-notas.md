@@ -33,6 +33,20 @@ Drawn on 30 December 2026. `administracion.html` is `src/administracion.{py,js,c
 - Stopping a program is `agent_program.<id>` of `oiksys.config.v1`.
 - «Ajustes» goes away as a tab. «Quién administra» and «Segundo factor» are in Puestos, «Agentes conectados» is Agentes, and «Personas de fuera» is the third card of Puestos (`clientes.pueden_entrar`).
 
+## The company · `oiksys-company.v1`
+
+`#empresa` · `#empresa-cambiando` · `#empresa-otra` · `src/administracion-empresa.{js,css}` · its trial, `empresa-uso.mjs`
+
+Whoever administers writes at the left and sees at once, large, how the company is left. **The server does not change:** the same `GET`, `PUT` and `back`, and `company-model.js` and `company-state.js` as they are.
+
+- **At the left**, the column of the other tabs: Nombre, Logotipo (over light and over dark, always the two), and the word as seven buttons in place of the list. «Otra palabra» opens one, several and «los / las», with what `nounOf` proposes.
+- **Its foot never moves.** With nothing to save, what was changed last and «Volver a como estaba». With something, «Sin guardar: el nombre y la palabra.», Guardar and Descartar. On a phone, with something to save it stays in view above the bar.
+- **How it is left**, in this order: the page of whoever has just been invited (it is `cuenta.html`, with its name, its logo and the two grounds), the bar of every page in light and in dark, the mail of an invitation, and the four sentences with the word. They are pictures and not pages: nothing in them is pressed, and a screen reader does not read the first one.
+- **A long name** makes the letters smaller at 19 and at 35 letters (`data-largo`), and it never goes over the side.
+- **A wide logo** keeps its shape: its height is the one of the place, and its width as much as it needs up to the side.
+- **What it says today is kept** and goes above the big title, in one line: somebody else changed it meanwhile, the name that the entry page and the mails do not have yet (`sign_in`), a logo that does not open, and the pages that could not be written.
+- **The menu of each role goes away from this page.** The bar is the same three words for everybody, the phone has the same four, and Mi perfil has no order of its own any more: only the list of Aplicaciones still follows it. What is saved stays and `PUT` sends `menus` as it came. `oiksys company` on the server still changes it.
+
 ## Mi perfil
 
 `#agente` · `#recien` · `#uno-no` · `#cortar` · `#sin-agente` · `#sin-agente-claude` · `#sin-agente-terminal` · `#iniciales` · `#plane-parado`

@@ -73,6 +73,18 @@
   "abre": "administracion.html#registro"
  },
  {
+  "titulo": "El nombre y el logo de tu empresa",
+  "cambia": "Lo escribes a la izquierda y ves al momento cómo queda: la página de quien entra nuevo, la barra, el correo y la palabra con la que llamáis a los clientes.",
+  "hoy": "hoy/admin-empresa-d.png",
+  "abre": "administracion.html#empresa"
+ },
+ {
+  "titulo": "Mientras lo cambias",
+  "cambia": "Nada se guarda hasta que lo dices, y después se puede deshacer.",
+  "hoy": "hoy/admin-empresa-d.png",
+  "abre": "administracion.html#empresa-cambiando"
+ },
+ {
   "titulo": "Mi perfil",
   "cambia": "Bea ve qué le propone su agente. Le deja leer con un botón y preparar cambios con otro, o elige uno a uno. Al lado, qué clientes y qué aplicaciones abre.",
   "hoy": "hoy/perfil-d.png",

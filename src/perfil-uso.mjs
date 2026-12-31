@@ -60,6 +60,13 @@ try {
     flow('solo con el teclado', 'perfil.html', async (p, G, y) => {
       await p.focus('#leer summary'); await p.keyboard.press('Enter'); await p.keyboard.press('Tab'); y('del título al botón', await p.evaluate(() => document.activeElement.textContent), 'Permitir los 2 que faltan'); await p.keyboard.press('Enter'); await G.pausa(100); y('lo da', await G.ve('#leer .cu'), ['5 de 6']);
       await p.keyboard.press('Tab'); y('y sigue por la primera línea', await p.evaluate(() => document.activeElement.dataset.deja?.slice(0, 20)), 'Leer lo que te esper'); await G.pausa(); await p.keyboard.press('Space'); await G.pausa(100); y('una se quita con el espacio', await G.ve('#leer .cu'), ['4 de 6']); }),
+    flow('la segunda página', 'perfil.html', async (p, G, y) => {
+      await p.click('.p2v a'); await p.waitForFunction(() => document.querySelector('.dos-p')); y('encendida', await G.ve('.p2 [aria-current]'), ['Qué puedes ver y por qué']); y('lo de antes, fuera', await G.ve('.agente, .deja, .know .sc'), []);
+      y('cada programa, con su porqué', (await G.ve('.p2a i')).filter(Boolean).length, 6); y('los clientes, por su nombre', (await G.ve('.p2l b')).length, 31); y('quién soy, sigue', await G.ve('.id h1'), ['Bea Soto']);
+      await p.click('.p2 .y-tabs a >> nth=0'); await p.waitForFunction(() => !document.querySelector('.dos-p')); y('y se vuelve', (await G.ve('.agente h2')).length, 1); }),
+    ...[[360, 800], [390, 844], [1024, 768], [1280, 720], [1440, 900], [1920, 1080], [2560, 1440], [3440, 1409]].map(([w, h], i) => flow('la segunda, a ' + w, 'perfil.html#permisos', async (p, G, y) => {
+      y('nada se sale', await p.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, ...[...document.querySelectorAll('.p2 *')].filter(e => e.checkVisibility() && !e.closest('svg') && e.getBoundingClientRect().right > innerWidth + 1).slice(0, 3).map(e => e.tagName + '.' + e.className)]), [true]);
+      y('ningún nombre cortado', await p.evaluate(() => [...document.querySelectorAll('.p2 b, .p2 small, .p2 i')].filter(e => e.checkVisibility() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map(e => e.innerText.slice(0, 24))), []); }, w, h, i % 2 ? 'dark' : 'light')),
     flow('en su ventana, sin bajar', 'perfil.html', async (p, G, y) => {
       for (const u of ['', '#recien', '#uno-no', '#cortar']) { await p.goto('about:blank'); await p.goto(dir + 'perfil.html' + u); await G.pausa(150);
         y('abiertos ' + u, await p.evaluate(() => [...document.querySelectorAll('.gr')].map(g => g.open)), [true, true]);

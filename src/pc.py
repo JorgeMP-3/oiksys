@@ -98,7 +98,7 @@ def yo(face, name, admin=False, mio='href="perfil.html"', dice=None, mas=""):
     adm = '<a href="administracion.html"><b>Administración</b><small>Falta sacar a Hugo de tres programas</small></a>' if admin else ""
     return (f'<div id="yo" popover class="pop k-yo"><a class="k-soy" {mio}>{face}<span><b class="h2">{name}</b><small>Mi perfil</small></span></a>{mas}'
             f'<a href="#" data-say="Aquí se cuenta un problema, sin salir de donde estás."><b>Contar un problema</b>{f"<small>{dice}</small>" if dice else ""}</a>'
-            f'<a href="#" data-say="Aquí se abre Ayuda, con las guías y las novedades."><b>Ayuda</b></a>{adm}'
+            f'<a href="ayuda.html"><b>Ayuda</b></a>{adm}'
             '<div class="k-modo" role="group" aria-label="Claro u oscuro"><button data-kmodo="light">Claro</button><button data-kmodo="dark">Oscuro</button></div>'
             '<button class="btn o" data-say="Aquí se cierra la sesión.">Salir</button></div>')
 

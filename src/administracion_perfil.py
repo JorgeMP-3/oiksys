@@ -26,6 +26,23 @@ APPS = [("a-campanas", "Campañas", "Ves las piezas, subes versiones y las aprue
 HOY = [("10:02", "Ha escrito la respuesta para Luis", "Espera tu sí", "index.html#c=pregunta", fc("luis", 52)), ("9:40", "Propone pasar una tarea al lunes", "Espera tu sí", "index.html#c=fotos", lg("a-tareas", 52)),
        ("9:38", "Ha leído lo que sabemos de Obrador Lumbre", "Dos veces hoy", "cliente.html", lg("l-lumbre", 52))]
 
+# Why each one is open: the words of the product (es-profile.js), with invented dates.
+POR = {"Campañas": "Por tu puesto", "Citas": "Por tu puesto", "Plane": "Por tu puesto", "Tiradas": "Te la dio Marta el 3 de diciembre", "Buzón": "Te lo dio Marta el 12 de noviembre", "Telegram": "Por ser del equipo", "Slack": ""}
+
+
+def muro(x):
+    """A client on the wall: its logo and its name under it."""
+    return uno(x).replace("</a>", f'<b>{x["n"]}</b></a>')
+
+
+def permisos():
+    """The second page: what is seen, what is opened and why, what is not, and whom to ask."""
+    abre = APPS + [("a-slack", "Slack", "Quién entra se decide allí")]
+    return f'''<section class="p2" hidden aria-label="Qué puedes ver y por qué"><nav class="y-tabs" aria-label="Mi perfil"><a href="perfil.html">Mi perfil</a><a href="#permisos" aria-current="page">Qué puedes ver y por qué</a></nav>
+<div class="p2s"><section><h2 class="big">Ves los {len(K.todos())} clientes</h2><p class="lin">Por tu puesto: los ve todo el equipo. También lees <a href="oficina.html">La oficina</a>.</p><div class="p2l">{"".join(map(muro, K.todos()))}</div></section>
+<section><h2 class="big">Y abres siete programas</h2><ul class="p2a">{"".join(f'<li><a href="#" data-say="Aquí se abre {n}.">{lg(i, 60)}<span><b>{n}</b><small>{t}</small></span><i>{POR[n]}</i></a></li>' for i, n, t in abre)}</ul>
+<div class="p2n">{fc("marta", 72)}<p><b>No abres Canales ni Anuncios.</b>¿Te falta algo? Pídeselo a Marta.</p></div></section></div></section>'''
+
 
 def uno(x):
     """The logo of a client, or its letter, as in the lists. The five of the sample open their page."""
@@ -67,8 +84,8 @@ body = f'''<div class="mio"><aside class="id on-blue" aria-label="Tú">{pc.BRAND
 <aside class="know puedo" aria-label="Lo que puedes abrir">{ad.me("bea")}<div class="sc"><h2 class="h2">Ves los {len(K.todos())} clientes</h2><div class="cinco">{"".join(map(uno, K.todos()))}</div>
 <h2 class="h2 dos2">Y abres</h2><ul class="abro">{"".join(f'<li><a href="#" data-say="Aquí se abre {n}.">{lg(i, 56)}<span><b>{n}</b><small>{t}</small></span></a></li>' for i, n, t in APPS)}<li><a href="#" data-say="Aquí se abre Slack.">{lg("a-slack", 56)}<span><b>Slack</b><small>Quién entra se decide allí</small></span></a></li></ul>
 <div class="pide1">{fc("marta", 56)}<p><b>¿Te falta algo?</b><br>Pídeselo a Marta: administra ella.</p></div>
-<div class="falta"><i>Por construir</i><p>Por qué abres cada una: «Por tu puesto», o «Te lo dio Marta el 3 de diciembre». Hoy solo lo ve quien administra.</p><p data-parado hidden>Que esta página sepa que la empresa ha parado un programa. Hoy solo se lo dice OikSys a tu agente.</p></div>
-<h2 class="h2 dos2">Lo que se guarda de ti</h2><ul class="guar"><li>Tu nombre, tu correo y tu puesto</li><li data-foto>Tu foto</li><li>Si lo ves claro u oscuro</li><li>De qué cliente ha leído tu agente, y cuándo. También lo ve quien administra</li></ul></div></aside></div>{ad.layers("bea", AG, False)}{pc.TABS}'''.replace("Pídeselo a Marta: administra ella.", "Pídeselo a Marta, que administra.")
+<p class="p2v"><a href="#permisos">Qué puedes ver y por qué</a></p><p data-parado hidden></p>
+<h2 class="h2 dos2">Lo que se guarda de ti</h2><ul class="guar"><li>Tu nombre, tu correo y tu puesto</li><li data-foto>Tu foto</li><li>Si lo ves claro u oscuro</li><li>De qué cliente ha leído tu agente, y cuándo. También lo ve quien administra</li></ul></div></aside>{permisos()}</div>{ad.layers("bea", AG, False)}{pc.TABS}'''.replace("Pídeselo a Marta: administra ella.", "Pídeselo a Marta, que administra.")
 
 if __name__ == "__main__":
     rd = lambda n: (pc.AQUI / n).read_text(encoding="utf-8")

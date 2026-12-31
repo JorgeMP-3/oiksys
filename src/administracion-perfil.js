@@ -45,4 +45,6 @@ if(/^sin-agente/.test(h)){corte(true);if(h.length>10)elige(h.slice(11))}if(h==='
 /* recién conectado: no ha hecho nada y no se le deja nada */
 if(h==='recien'){B.classList.add('recien');$('.con h2').textContent='¿Qué le dejas a tu agente?';$('.con .lin').textContent='«Claude Code», conectado hace un minuto. Todavía no puede leer ni prepararte nada.';$('.hoy').hidden=$('.todo').hidden=true;deja($$('.deja .sw'),false);abre();$$('[data-todo]').forEach(b=>b.classList.replace('o','p'))}
 if(h==='uno-no'){$('#preparar').open=true;$('#preparar [data-todo]').click()}
-addEventListener('hashchange',()=>{if(/^(sin-agente(-claude|-terminal)?|iniciales|cortar|plane-parado|recien|uno-no)?$/.test(location.hash.slice(1)))location.reload()});
+/* la segunda página: lo que ves y lo que abres, y por qué. La columna de quién eres se queda */
+if(h==='permisos'){$('.mio').classList.add('dos-p');$('.p2').hidden=false;$('.cen').querySelectorAll(':scope>:not(.hd)').forEach(e=>e.hidden=true)}
+addEventListener('hashchange',()=>{if(/^(sin-agente(-claude|-terminal)?|iniciales|cortar|plane-parado|recien|uno-no|permisos)?$/.test(location.hash.slice(1)))location.reload()});
