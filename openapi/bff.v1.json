@@ -15834,7 +15834,9 @@
                             "inherited",
                             "sees",
                             "all",
-                            "editable"
+                            "editable",
+                            "in_plane_project",
+                            "opens"
                           ],
                           "properties": {
                             "id": {
@@ -15861,6 +15863,36 @@
                             },
                             "editable": {
                               "type": "boolean"
+                            },
+                            "in_plane_project": {
+                              "type": "boolean",
+                              "description": "The last stored projects include this client's current project. Not a live check."
+                            },
+                            "opens": {
+                              "type": "array",
+                              "description": "For an editable person, which actions the directory assignment lets through for this client.",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": ["id", "label", "actions"],
+                                "properties": {
+                                  "id": { "type": "string" },
+                                  "label": { "type": "string" },
+                                  "actions": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["id", "label"],
+                                      "properties": {
+                                        "id": { "type": "string" },
+                                        "label": { "type": ["string", "null"] }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
                             }
                           }
                         }

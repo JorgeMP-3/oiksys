@@ -288,7 +288,7 @@ test("client sharing gives one client only, once, and can restore the role witho
   assert.equal(body.created_by_me_at, new Date(f.clock.now).toISOString());
   assert.deepEqual(body.people.map(one => one.id).sort(), [WRITER, READER, OTHER]);
   const person = user => body.people.find(one => one.id === user);
-  assert.deepEqual(person(READER), { id: READER, display_name: NAMES[READER], role: null, inherited: false, sees: false, all: false, editable: true });
+  assert.deepEqual(person(READER), { id: READER, display_name: NAMES[READER], role: null, inherited: false, sees: false, all: false, editable: true, opens: [], in_plane_project: false });
   assert.equal(person(OTHER).inherited, true);
   const give = { version: body.version, user_id: READER, display_name: NAMES[READER], client_name: name, role: null, give: true, inherit: false };
   for (const actor of [GUEST, READER, WRITER]) {
@@ -324,4 +324,29 @@ test("client sharing gives one client only, once, and can restore the role witho
   await f.give(OWNER, id);
   assert.equal((await see()).status, 404);
   assert.equal((await put(once)).status, 404);
+});
+
+test("client sharing previews the recipient's application actions before the directory opens them", async t => {
+  const f = await company(t), name = "Taller Candela", id = await f.client(name), keep = await f.client("Taller antiguo");
+  await f.give(OWNER, id, ...WRITES);
+  await f.give(READER, keep, "clientes.leer");
+  const path = "/api/bff/v1/clients/" + id + "/sharing", read = async () => (await f.as(OWNER, "GET", path)).body;
+  const person = body => body.people.find(one => one.id === READER);
+  const grant = (app, action, clients) => ({ kind: "persona", user_id: READER, app, action, clients });
+  const put = async changes => assert.equal((await f.as(OWNER, "PUT", "/api/admin/permisos", { version: (await read()).version, changes })).status, 200);
+  assert.deepEqual(person(await read()).opens, []);
+  await put(["anuncios", "crm", "context"].map(app => grant(app, "leer", "*")).concat(grant("crm", "editar", [keep]), grant("context", "editar", [id])));
+  const before = await read(), opens = person(before).opens;
+  assert.equal(person(before).sees, false);
+  assert.deepEqual(Object.fromEntries(opens.map(app => [app.id, app.actions.map(action => action.id)])), { anuncios: ["leer"], crm: ["leer"], context: ["leer", "editar"] });
+  assert.equal(opens.find(app => app.id === "context").label, "Lo que sabemos");
+  assert.equal(JSON.stringify(opens).includes(keep), false);
+  assert.equal((await f.page(READER, id)).status, 404);
+  const give = { version: before.version, user_id: READER, display_name: NAMES[READER], role: null, client_name: name, give: true, inherit: false };
+  assert.equal((await f.as(OWNER, "PUT", path, give)).status, 200);
+  assert.equal((await f.page(READER, id)).status, 200);
+  const after = person(await read());
+  assert.equal(after.sees, true);
+  assert.deepEqual(after.opens, opens);
+  for (const app of opens) for (const action of app.actions) assert.equal((await f.server.permisosStore.check(READER, app.id, action.id, id)).permitido, true);
 });

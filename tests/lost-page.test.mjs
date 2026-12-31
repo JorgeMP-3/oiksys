@@ -15,7 +15,7 @@ const PAGES = [
   ["inicio", "/next/?ver=llegado", "home.js", cut, "[data-ok-home] > *"],
   ["clientes", "/next/clientes/", "es-work.js", cut, "[data-ok-clients] > *"],
   ["perfil", "/next/perfil/", "profile.js", busy, "[data-ok-profile] > *"],
-  ["administracion", "/equipo/?ver=ajustes", "admin-view.js", busy, "[data-ok-admin] > *"],
+  ["administracion", "/equipo/?ver=puestos", "admin-view.js", busy, "[data-ok-admin] > *"],
   ["ayuda", "/next/guias/", "help.js", cut, "[data-ok-help] > *"],
   ["herramientas", "/next/herramientas/", "tools.js", cut, "[data-ok-gallery-body] > *"],
 ];

@@ -104,7 +104,7 @@ function outsideMcp(out) {
   check(plain(out.place, 30), at + ".place");
   check(!("adds" in out) || plain(out.adds, 200), at + ".adds");
   for (const name of ["everybody", "somebody"]) check(!(name in out) || unique(out[name], word => plain(word, 40) && word === word.trim(), 12), at + "." + name);
-  fields(out.sign_in, at + ".sign_in", ["authorize", "token", "scope", "answer"], ["resource", "fixed"]);
+  fields(out.sign_in, at + ".sign_in", ["authorize", "token", "scope", "answer"], ["resource", "fixed", "optional_account"]);
   // Only these literal additions to the authorization request. A card cannot override the return, state, PKCE or client.
   if ("fixed" in out.sign_in) {
     fields(out.sign_in.fixed, at + ".sign_in.fixed", ["access_type"]);
@@ -115,6 +115,7 @@ function outsideMcp(out) {
   check(typeof out.sign_in.scope === "string" && /^[\x21-\x7e](?:[\x20-\x7e]{0,1998}[\x21-\x7e])?$/.test(out.sign_in.scope), at + ".sign_in.scope");
   fields(out.sign_in.answer, at + ".sign_in.answer", ["access"], ["refresh", "expires", "account", "name"]);
   check(Object.values(out.sign_in.answer).every(inside), at + ".sign_in.answer");
+  check(!("optional_account" in out.sign_in) || out.sign_in.optional_account === true && out.sign_in.answer.account, at + ".sign_in.optional_account");
   check(object(out.actions) && Object.keys(out.actions).length >= 1 && Object.keys(out.actions).length <= 12, at + ".actions");
   for (const [name, action] of Object.entries(out.actions)) {
     check(toolName(name), at + ".actions");
@@ -164,15 +165,19 @@ function prose(how, at) {
   check(how.row.every(one => names(one).join() === names(how.row[0]).join()) && new Set(all).size === all.length && !all.includes("text") && !all.includes("added"), at);
   return "quoted" in how ? [...all, "text"] : all;
 }
+const pagination = step => inside(step.more) && (!("incomplete" in step)
+  || unique(step.incomplete, inside, 4) && step.incomplete.length && !step.incomplete.includes(step.more));
+
 /** A list without a place. Nobody may supply an argument. Dates and amounts are checked before being returned as outside text. */
 function columnsOf(op, step, at) {
   const { read } = op.mcp, row = op.output.fields;
   fields(op.mcp, at, ["read"]);
-  const args = step(read, "read", ["list", "columns"], ["more"]);
-  check(args.every(value => !/[{}]/.test(value)) && inside(read.list) && (!("more" in read) || inside(read.more)), at + ".read");
+  const args = step(read, "read", ["list", "columns", "more"], ["incomplete", "unique"]);
+  check(args.every(value => !/[{}]/.test(value)) && inside(read.list) && pagination(read), at + ".read");
   check(object(read.columns) && Object.keys(read.columns).length > 0 && row.note?.type === "string"
     && row.note.nullable && !row.note.outside && row.note.maxLength >= 200, at + ".read.columns");
   fields(row, at + ".read.fields", ["note", ...Object.keys(read.columns)]);
+  if ("unique" in read) check(field(read.unique) && read.columns[read.unique]?.type === "text" && !row[read.unique].nullable, at + ".read.unique");
   for (const [name, column] of Object.entries(read.columns)) {
     fields(column, at + ".read.columns", ["from", "type"], ["equals"]);
     check(row[name].type === "string" && row[name].outside && inside(column.from) && ["text", "date", "decimal"].includes(column.type)
@@ -192,10 +197,12 @@ function recipe(m, op, fillers) {
     return Object.values(one.say);
   };
   const week = reads && object(op.mcp?.read) && "week" in op.mcp.read;
+  if (reads && object(op.mcp?.read) && ["document", "week", "columns"].some(key => key in op.mcp.read))
+    check(m.servidor.mcp.sign_in.answer.account, at + ".account");
   if (op.id === "slack.recent") {
     fields(op.mcp, at, ["channel", "members"]);
     const channel = m.agent_operations.find(one => one.id === "slack.channel" && one.version === "1");
-    check(op.version === "1" && op.por_cliente && op.mcp.channel === "slack.channel@1" && channel?.tipo === "lectura" && channel.mcp?.read?.by && m.servidor.mcp.sign_in.answer.account
+    check(op.version === "1" && op.por_cliente && op.mcp.channel === "slack.channel@1" && channel?.tipo === "lectura" && channel.mcp?.read?.by && m.servidor.mcp.sign_in.answer.account && !m.servidor.mcp.sign_in.optional_account
       && ["users:read", "users:read.email"].every(scope => m.servidor.mcp.sign_in.scope.split(" ").includes(scope))
       && channel.mcp.find?.action === "slack_list_user_channels" && channel.mcp.read.action === "slack_read_channel"
       && op.mcp.members?.action === "slack_list_channel_members" && step(op.mcp.members, "members", []).includes("{id}"), at);
@@ -207,14 +214,15 @@ function recipe(m, op, fillers) {
   const known = (one, name, paths) => { const blanks = "prose" in one ? prose(one.prose, at + "." + name + ".prose") : null; return paths.every(path => inside(path) && (!blanks || blanks.includes(path))); };
   const { find, read } = op.mcp;
   const document = reads && object(read) && "document" in read;
-  step(find, "find", ["list", "id", "name"], document || week ? ["more", "next", "equals"] : ["prose", "next"]);
+  const search = document || week ? ["more", "next", "equals", "incomplete"] : ["prose", "next"];
+  step(find, "find", ["list", "id", "name"], document ? [...search, "owned", "trashed"] : search);
   if ("equals" in find) {
     fields(find.equals, at + ".find.equals", ["argument", "field"]);
     check(field(find.equals.argument) && field(find.equals.field) && !Object.hasOwn(find.say, find.equals.argument)
       && find.next !== find.equals.argument && !Object.values(find.say).includes("{where}"), at + ".find.equals");
   }
   // What the program gives to ask for the rest, and where it is said to it: one without the other is of no use.
-  check(!("more" in find) || inside(find.more), at + ".find.more");
+  if (document || week) check(pagination(find), at + ".find.more");
   check("next" in find === Boolean(find.prose?.more || find.more) && (!("next" in find) || field(find.next) && !Object.hasOwn(find.say, find.next)), at + ".find.next");
   check(inside(op.mcp.find.list) && known(op.mcp.find, "find", [op.mcp.find.id, op.mcp.find.name]), at + ".find");
   // Without `sent` nobody knows that a message is there: the card is good, and each one ends as unknown.
@@ -224,15 +232,16 @@ function recipe(m, op, fillers) {
     check(row.where?.type === "string" && row.where.maxLength === 200 && row.where.outside && !row.where.nullable
       && row.note?.type === "string" && row.note.nullable && !row.note.outside && row.note.maxLength >= 200, at + ".read.fields");
     if (document) {
-      check(step(read, "read", ["document"], ["title", "unsupported", "more"]).includes("{id}")
-        && ["document", "title", "unsupported", "more"].every(key => !(key in read) || inside(read[key])), at + ".read.document");
+      check(["owned", "trashed"].every(key => !(key in find) || inside(find[key])), at + ".find");
+      check(step(read, "read", ["document", "title"], ["id", "unsupported", "more"]).includes("{id}")
+        && ["document", "title", "id", "unsupported", "more"].every(key => !(key in read) || inside(read[key])), at + ".read.document");
       fields(row, at + ".read.fields", ["where", "note", "text"]);
       check(op.output.maxItems === 1 && row.text.type === "string" && row.text.outside && row.text.nullable, at + ".read.document");
       return;
     }
-    const args = step(read, "read", ["week", "list", "fields"], ["more"]);
+    const args = step(read, "read", ["week", "list", "fields", "more"], ["incomplete", "cancelled"]);
     check(["{id}", "{weekStart}", "{weekEnd}", "{timeZone}"].every(key => args.includes(key))
-      && inside(read.list) && (!("more" in read) || inside(read.more)), at + ".read.week");
+      && inside(read.list) && pagination(read), at + ".read.week");
     fields(read.week, at + ".read.week", ["date", "time", "endDate", "endTime"]);
     check(Object.values(read.week).every(inside) && new Set(Object.values(read.week)).size === 4
       && ["date", "endDate"].every(key => row[key]?.type === "date" && !row[key].nullable)
@@ -240,6 +249,7 @@ function recipe(m, op, fillers) {
     const given = Object.keys(row).filter(name => !["note", "where", ...Object.keys(read.week)].includes(name));
     check(object(read.fields) && given.length && given.length === Object.keys(read.fields).length
       && given.every(name => Object.hasOwn(read.fields, name) && inside(read.fields[name]) && row[name].type === "string" && row[name].outside), at + ".read.fields");
+    check(!("cancelled" in read) || read.fields.status && plain(read.cancelled, row.status.maxLength), at + ".read.cancelled");
     return;
   }
   check(step(read, "read", ["days", "list", "at", "fields"], ["more", "prose", "by"]).includes("{id}"), at + ".read.say");

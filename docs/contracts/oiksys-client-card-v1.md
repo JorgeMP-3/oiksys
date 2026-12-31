@@ -104,16 +104,23 @@ otherwise `null`. The page omits this entire section when the read is unavailabl
 ```json
 {"schema_version":"oiksys.client-sharing.v1","client":{"id":"cl_…","name":"Panadería Calamiga"},
  "created_by_me_at":null,"version":19,
- "people":[{"id":"<uuid>","display_name":"Marta Gil","role":null,"inherited":true,"sees":false,"all":false,"editable":true}]}
+ "people":[{"id":"<uuid>","display_name":"Marta Gil","role":null,"inherited":true,"sees":false,"all":false,"editable":true,
+            "in_plane_project":false,"opens":[{"id":"context","label":"Lo que sabemos","actions":[{"id":"leer","label":"Leer"}]}]}]}
 ```
 
-- `sees` is the person's effective `clientes · leer` for this client. Each application and the texts still have their own permissions.
+- `sees` is the person's effective `clientes · leer` for this client. It is independent of the last known Plane membership.
+- `in_plane_project` is true if Plane is enabled and the last stored projects include the current project of this client.
+  It is a warning that the card and contacts can remain visible after removal, never proof of current membership. No project ID is returned.
+- For an editable person, `opens` lists the application actions that having this client in the directory lets through, also before it is added.
+  It uses the role and personal exceptions for this client, including project aliases. An action label is null for a standard action without its own label.
+  No other clients are listed. For a read-only person `opens` is empty. The page shows the effects before giving access and after a successful change.
 - `all` means every client including future ones. Such a person is always read-only here. `inherited` means no personal exception for this action.
 - `editable` also requires a usable display name, a readable assignment and the same authority over that person as in Administración.
 
 `PUT /api/bff/v1/clients/<client>/sharing` takes exactly
 `{"version","user_id","display_name","role","client_name","give","inherit"}`. Send the version and names just read.
 `give` is a boolean, the new value of `sees`. The server derives the personal exception by adding or removing only this client.
+The page warns before replacing an inherited list because the personal list then stops tracking the role.
 When undoing a change to an inherited assignment, set `inherit: true` to restore the role only if its current list exactly matches
 the result. Otherwise send `false`. A success returns `{"schema_version":"oiksys.client-sharing.v1","version":20}`.
 The check under the permission lock, audit, version and removal record are those of Administración.

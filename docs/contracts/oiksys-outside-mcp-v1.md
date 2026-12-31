@@ -48,6 +48,7 @@ The agent never speaks with the MCP of the program, and never reads what that MC
 | `sign_in.fixed` | Optional. Only `{"access_type":"offline"}` is accepted, to ask for a refresh token at authorization. The installer shows it. No card may override the client, return address, state, scope, resource or PKCE |
 | `sign_in.resource` | Only `"name"`, and only if the program calls itself by its name without the rest of the address. Then the keys are asked for `https://mcp.example`, and not for `https://mcp.example/mcp` ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) |
 | `sign_in.answer` | Where each thing is in what `token` answers, with dots if it is inside another one: `user.name`. `access` is needed. Without `refresh` and `expires` the key does not change. `account` says whose it is, and `name` how they are called there, or null |
+| `sign_in.optional_account` | Only `true`, with an `answer.account` path. Allows an absent or null identifier at sign-in and warns the person. Never allowed for `slack.recent` |
 | `actions` | From 1 to 12, with the exact name that the program gives them. `words` is what whoever administers reads, and `writes` whether it changes something. **An action that is not here cannot be called,** whatever is accepted |
 | `steps` | From 1 to 6 sentences for whoever registers OikSys in the program |
 
@@ -114,17 +115,31 @@ The [Drive](../../test-support/agency/drive-card/oiksys-modulo.json) and
 They use published schemas against invented programs, with no route to the internet.
 
 Both use `where` and a structured `find`. The name must match **in full**, ignoring case and
-normalizing Unicode to NFC. No word, punctuation or accent is dropped. A card can pair `more`
+normalizing Unicode to NFC. No word, punctuation or accent is dropped. The card must pair `more`
 (response path to the next page token) with `next` (argument for that token). A repeated token or a
 sixth page means `several`, even with one match so far. The same ID and name repeated on two pages
-count once. A missing list, invalid name or invalid ID fails the read.
+count once. A missing list, invalid ID or non-text name fails the read. An absent, null or blank
+name cannot match. A name that would change when cleaned or shortened is skipped unless the
+result would match the requested name. That collision refuses the read, even with a clean match.
+
+All structured lists (including both searches, calendar events and column lists) require a
+`more` path. A search cursor must be a string when present. For events and rows a boolean is
+also allowed. An optional `incomplete` array names one to four additional paths, for example
+`["incompleteSearch", "next_page_token"]`. True or a nonempty string at any of these paths
+prevents choosing a document or calendar (`several`) or gives `incomplete` for events and rows.
+Only the primary search cursor can be followed. Invalid markers, a top-level `error` field or
+`ok: false` reject the answer, including an error alongside document text. Missing markers mean
+the end. The card must cover the provider's actual signals. Silent omissions cannot be detected.
 
 For a program with a query language, `find.equals: {"argument":"query","field":"title"}` sends
 one equality with the name as a single-quoted literal. Backslashes and single quotes are escaped.
 The card can only name a field and an argument. Neither a template nor a query from the agent is accepted.
 
-* **Document.** `read.document` is the path to one string in an object. `say` takes `{id}`.
-  Optional `title` must match the name found. Optional `unsupported` names a flag that refuses
+* **Document.** Optional `find.owned` and `find.trashed` name boolean fields on each result.
+  False ownership adds a note. Trashed files are excluded. An absent flag makes no claim.
+  `read.document` is the path to one string in an object. `say` takes `{id}`.
+  The required `read.title` must match the name found. Where `read.id` names a field, a returned
+  ID must also match. Optional `unsupported` names a flag that refuses
   the read when true. Optional `more` names a flag for truncated content. There is one item with
   `written_outside: {where, text}` and the way out's `note`. An explicit empty string gives null
   and a note. Missing or non-text content is `unreachable`. If the flag is true or the text exceeds
@@ -139,14 +154,20 @@ The card can only name a field and an argument. Neither a template nor a query f
   [calendar list](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_calendars)
   gives the ID. [Events](https://developers.google.com/workspace/calendar/api/v3/reference/mcp/tools_list/list_events)
   have either two timestamps with offsets or two real calendar dates. The end is exclusive.
+  Equal timestamps denote an instant, included at the start of the week and excluded at its end.
+  Optional `read.cancelled` is the exact value of the mapped `fields.status` for cancellation.
+  A cancellation without any date or time is skipped. A partial interval is still invalid.
+  Dated cancellations carry a note. Where the local clock changes between the two instants,
+  the note gives both UTC offsets so that a repeated hour can be distinguished.
   Whole days retain their dates and have null times and a note. Timed events use local dates and
   hours. Only events overlapping this week are returned, in provider order, with the name of the
   calendar and the mapped text fields in `written_outside`. An invalid interval rejects the whole
   answer. A further page or more than `maxItems` matching events means `incomplete`.
 
 The examples use the [Workspace endpoints for clients without form elicitation](https://developers.google.com/workspace/guides/configure-mcp-servers).
-No real sign-in, scope grant, account identity or policy-dependent result was tested. When the token
-response has no stable account identifier, the way out cannot detect two people connecting the same outside account.
+Document, week and column-list cards must name a stable account identifier in `sign_in.answer.account`.
+All three examples use the invented provider's `user_id`. The document and week examples allow it to
+be omitted. No real sign-in, scope grant, account identity or policy-dependent result was tested.
 
 ### A list without a place
 
@@ -171,6 +192,8 @@ can be cut. A `text` column may require an exact value with `equals`. Only expli
 columns accept null. A missing column, invalid value or wrong list shape rejects the entire answer,
 even if the bad row is beyond the limit. The way out keeps the provider order and reports
 `incomplete` for another page (nonempty string or true at `more`), excess rows or a clipped text.
+Optional `read.unique` names a non-nullable text column, such as the invoice number. A repeated,
+clipped or altered value in that column rejects the entire list, even beyond the display limit.
 These are invented fields. No invoice service or self-registration protocol is implied.
 
 ### An answer in prose
@@ -252,7 +275,8 @@ Then each person opens `/<path>/_key/` and presses «Conectar»:
 
 So a return that somebody else began, that was begun in another browser, or that is opened twice, gives nothing. A return with an error, or without a `code`, says that nothing was connected.
 
-- **Each person connects their own.** An account that somebody else of OikSys has connected is `account_taken`. Nobody connects one for another person, and neither does whoever administers. If the card says where the account comes (`account`) and the answer does not have it, it is `refused`: two people could have the same one.
+- **Each person connects their own.** An identified account already connected by somebody else gives `account_taken`. A malformed identifier or a missing required one gives `refused`. A missing optional identifier or an older conversation card without a path (such as Canva) still allows connection. The page warns that OikSys cannot check whether somebody else connected that same account. A display name is never used for this check.
+- Renewal may omit the identifier. When it first supplies one, the way out checks and keeps it. If the identifier changes or belongs to another connection, the new key is never used and the person must reconnect.
 - **If OikSys is registered again meanwhile,** the return is `sign_in_over`, and a key that was being renewed is not kept. With another `client_id` nobody is connected any more.
 - **The keys are in the way out,** in `/var/lib/oiksys-keys/<application>`, that no copy takes, with AES-256-GCM. Each file is tied to the accepted addresses, the connection and the person. They are in no answer, log, database or page, and neither the portal nor an agent ever has them.
 - A key that ends is renewed when it is needed, one request at a time for each person, and the new one is on the disk before it is used. The renewal has 8 seconds of its own: if the question that needed it gives up before, the new key is kept all the same. If the program refuses to renew it, it is `reconnect`, and it is not insisted on. A program that says that it cannot now (429, 5xx, or a passing error inside a 200, as `ratelimited` or `internal_error`) has not refused: the connection stays and it is `unreachable`.
@@ -273,6 +297,9 @@ The way out asks the program for its list of actions in every operation, before 
 | Was never accepted | It is not called |
 
 All of an operation is looked at before its first call, and what is accepted here **again before each one:** an action that is turned off, or that closes, while the one before is done is not called. If one of its actions is closed, the agent gets `action_closed`, and nothing is read or prepared.
+
+The way out checks the accepted actions again after the last answer and portal permission check,
+before returning content or a prepared target. This cannot undo a message already sent.
 
 An action begins turned off. The first list is seen when somebody connects their account, so whoever administers connects theirs first.
 
@@ -315,7 +342,7 @@ It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part,
   "without": [] }
 ```
 
-- `account` is how the person is called there, or null: «tu cuenta de Canales». `account` and `where` were written in the program: they are shown as such, isolated in their direction, and never as words of OikSys.
+- `account` is how the person is called there, or null when the program does not say it. Then Inicio never says «con tu nombre»: it goes with the name of the account that was used to sign in, that may be the one that a colleague had left open. `account` and `where` were written in the program: they are shown as such, isolated in their direction, and never as words of OikSys.
 - `adds` is there if the card has it: «Slack añade debajo una línea que dice que se ha enviado con OikSys.»
 - `everybody` is there to look for in the words **as they are being written:** if one is in them, the person reads before the yes that it calls everybody in that place. `somebody`, that may be missing, is the same for the codes that call one person or a group, as «<@U02NORA002>»: they read that it calls somebody, and that nothing here says whom.
 - The yes is `{id, decision: "approve", seen, text}`, and `everybody: true` too when the words call everybody or somebody. Without it, 409 `calls_everybody` and nothing happens. So a page that did not say it cannot send it.
@@ -355,7 +382,7 @@ The return address has a code in it. The gateway of the application writes no lo
 |---|---|---|
 | `/<path>/_key/`, `/<path>/_key/return` | Whoever has `leer` | The page |
 | `/<path>/_key/open` | The same | Goes to the program: the root of the first address that whoever installed accepted to sign in |
-| `GET /api/<path>/_key/me` | The same | `{program, state, account, since, until, administers}`, plus `read_only: true` if no change can be prepared. `state` is `not_ready`, `not_connected`, `connected` or `reconnect` |
+| `GET /api/<path>/_key/me` | The same | `{program, state, account, since, until, administers}`, plus `read_only: true` if no change can be prepared and `unverified_account: true` for a connection without an identifier or a card without an identifier path. `account` is the display name. `state` is `not_ready`, `not_connected`, `connected` or `reconnect` |
 | `POST …/me` `{mark}` | The same | Begins to connect. Gives `{go}`, the address to open |
 | `PUT …/me` `{code, state, secret}` | The same | Ends it. `sign_in_over` (409), `account_taken` (409), `refused` (422), `outside_unavailable` (503): nothing was kept |
 | `DELETE …/me` | The same | Disconnects |

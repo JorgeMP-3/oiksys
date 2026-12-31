@@ -33,6 +33,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const group = page.locator(".ok-readers"), list = group.getByRole("dialog"), line = group.locator(".ok-readers-line");
     await line.click();
     await list.waitFor();
+    assert.match(await list.getByRole("heading").innerText(), /Quién más puede leer «Lo que sabemos»/);
     assert.equal(await list.evaluate((one) => document.activeElement === one), true);
     assert.equal(await list.locator("[data-chosen], button, a").count(), 0);
     assert.doesNotMatch(await list.innerText(), /Bea Soto|@/);
@@ -488,5 +489,56 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await page.reload();
     await page.locator(".ok-now.is-lacking").waitFor();
     assert.equal(await clear.count(), 0, "a missing answer cannot be called empty");
+  });
+
+  open("client sharing explains other permissions, personal lists and Plane before the press and after undo", "dueno", async ({ page, api, origin, writes, named, calm, done }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "Taller del Prado" })).body;
+    const at = "/api/bff/v1/clients/" + id + "/sharing", { version, people } = (await api(at)).body;
+    const luis = people.find(row => row.display_name === "Luis Pardo"), hugo = people.find(row => row.display_name === "Hugo Olmo");
+    const grant = (person, app, clients) => ({ kind: "persona", user_id: person.id, app, action: "leer", clients });
+    const changes = [{ kind: "rol", role: hugo.role, app: "clientes", action: "leer", clients: [] },
+      grant(hugo, "clientes", null), grant(luis, "clientes", []), ...["context", "crm", "anuncios"].map(app => grant(luis, app, "*"))];
+    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes })).status, 200);
+    // The test company has no project for this new client. Only add the last-known membership to the read.
+    await page.route("**" + at, async route => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch(), json = await response.json();
+      json.people.find(row => row.id === luis.id).in_plane_project = true;
+      await route.fulfill({ response, json });
+    });
+    await page.goto(origin + "/next/clientes/?cliente=" + id);
+    const area = page.locator(".ok-first-people"), effects = area.locator("#ok-first-effects"), face = area.getByTitle(luis.display_name, { exact: true });
+    const warning = await effects.innerText();
+    assert.match(warning, /Si eliges a Hugo, tendrá una lista propia/);
+    assert.doesNotMatch(warning, /Si eliges a Luis/);
+    assert.match(warning, /Si das acceso a Luis,.*Anuncios.*CRM.*Lo que sabemos/);
+    assert.match(await face.innerText(), /Por Plane/);
+    assert.equal(writes.includes(at), false);
+    await face.click();
+    assert.match(await done.innerText(), /También puede usar .*Anuncios.*CRM.*Lo que sabemos/);
+    await calm();
+    await named("Deshacer", done).click();
+    await done.getByText(/sigue viendo la página y los contactos por el proyecto/).waitFor();
+    assert.doesNotMatch(await done.innerText(), /deja de ver/);
+    assert.match(await face.innerText(), /Por Plane/);
+    assert.equal(writes.filter(path => path === at).length, 2);
+  });
+
+  open("a sole reader of the texts is warned that others can open the card and contacts", "dueno", async ({ page, api, go, as }) => {
+    const at = "/api/bff/v1/clients/" + id, name = "María Olmo";
+    assert.equal((await api(at + "/contacts/" + randomUUID(), "PUT", { version: 0, name, role: "Pedidos", phone: null, email: null })).status, 200);
+    const { version, people } = (await api(at + "/sharing")).body;
+    const nora = people.find(person => person.display_name === "Nora Vidal");
+    const changes = people.map(person => ({ kind: "persona", user_id: person.id, app: "context", action: "leer", clients: [] }));
+    changes.push({ kind: "persona", user_id: nora.id, app: "clientes", action: "leer", clients: [id] });
+    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes })).status, 200);
+    await go();
+    const crowd = page.locator(".ok-readers");
+    assert.match(await crowd.innerText(), /Solo tú puedes leer «Lo que sabemos»/);
+    assert.match(await crowd.innerText(), /Otras personas podrían ver la página y los contactos/);
+    assert.doesNotMatch(await crowd.innerText(), /Solo lo ves tú/);
+    await as("nora");
+    assert.equal((await api(at + "/context")).status, 403);
+    assert.ok((await api(at + "/card")).body.contacts.some(person => person.name === name));
   });
 });

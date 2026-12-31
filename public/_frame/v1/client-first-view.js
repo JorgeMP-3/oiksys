@@ -8,6 +8,7 @@ import { MOST } from "./client-card-model.js";
 import { readLogo } from "./company-logo.js";
 import { momentOf } from "./clients-context.js";
 import F from "./es-client-first.js";
+import R from "./es-client-readers.js";
 import C from "./es-client.js";
 import K from "./es-context.js";
 import P from "./es-proposed.js";
@@ -135,20 +136,44 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
     if (!rows) return nothing;
     const call = callsOf(rows.map(row => row.display_name));
     const label = row => call(row.display_name) || F.someone;
+    const editable = rows.filter(row => row.editable), inherited = editable.filter(row => row.inherited), project = rows.filter(row => row.in_plane_project);
+    // Keep the one-press faces. Describe identical grants together, before the buttons.
+    const groups = new Map();
+    for (const row of editable) {
+      if (row.sees || !row.opens.length) continue;
+      const key = JSON.stringify(row.opens);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    const warnings = [...groups.values()].map(group => F.opens(group.map(label), group[0].opens));
+    if (!manages && !rows.length) warnings.push(R.card);
+    if (inherited.length) warnings.push(F.own(inherited.map(label)));
+    if (project.length) warnings.push(F.throughPlane(project.map(label)));
+    const status = row => {
+      if (!manages) return R.reads;
+      if (row.all) return F.all;
+      if (row.in_plane_project) return row.sees ? F.alsoProject : F.project;
+      return row.sees ? F.granted : F.denied;
+    };
     const entry = row => {
-      const shown = html`${face(people.of(row), "l")}<b>${label(row)}</b><small>${row.all ? F.all : row.sees ? F.granted : F.denied}</small>`;
+      const shown = html`${face(people.of(row), "l")}<b>${label(row)}</b><small>${status(row)}</small>`;
       return row.editable ? html`<button type="button" class="ok-first-person" title=${row.display_name} aria-pressed=${String(row.sees)}
-        ?disabled=${state.busy} @click=${() => first.change(state, row)}>${shown}</button>`
+        aria-describedby=${warnings.length ? "ok-first-effects" : nothing} ?disabled=${state.busy} @click=${() => first.change(state, row)}>${shown}</button>`
         : html`<div class="ok-first-person" title=${row.display_name}>${shown}</div>`;
     };
-    return html`<section class="ok-cl-part ok-first-people"><h3 class="ok-cl-h">${F.who(rows.filter(row => row.sees).map(label))}</h3>
-      ${rows.some(row => row.editable) ? html`<p>${F.hint}</p>` : nothing}<div>${rows.map(entry)}</div></section>`;
+    const title = manages ? F.who(rows.filter(row => row.sees || row.in_plane_project).map(label)) : rows.length ? R.also(rows.length) : R.solo;
+    return html`<section class="ok-cl-part ok-first-people"><h3 class="ok-cl-h">${title}</h3>
+      ${editable.length ? html`<p>${F.hint}</p>` : nothing}
+      ${warnings.length ? html`<p id="ok-first-effects">${warnings.map(line => html`<span>${line}</span>`)}</p>` : nothing}
+      <div>${rows.map(entry)}</div></section>`;
   }
   function notice() {
     const state = first.current(), done = state?.notice;
     if (!done) return null;
-    const name = done.issue ? F[done.issue] : (done.give ? F.gave : F.took)(callsOf(state.sharing.people.map(row => row.display_name))(done.person.display_name), state.client.name);
-    return doneLine({ done: { title: "" }, name, undo: done.undo, dismiss: () => { state.notice = null; draw(); } });
+    const change = done.person?.in_plane_project ? (done.give ? F.listed : F.unlisted) : (done.give ? F.gave : F.took);
+    const name = done.issue ? F[done.issue] : change(callsOf(state.sharing.people.map(row => row.display_name))(done.person.display_name), state.client.name);
+    const title = done.give && done.person.opens.length ? F.opened(done.person.opens) : "";
+    return doneLine({ done: { title }, name, undo: done.undo, dismiss: () => { state.notice = null; draw(); } });
   }
   function work({ client }, app, figures) {
     const link = (item, href, [title, line], out = false) => html`<a href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener noreferrer" : nothing}>

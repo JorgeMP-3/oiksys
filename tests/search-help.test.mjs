@@ -37,6 +37,14 @@ test("«invitar», «permisos» and «contraseña» lead to an answer, each pers
   assert.ok(ids(boss, "a").length <= 3);
 });
 
+test("the former menu editor's search terms lead to the current profile guide", () => {
+  const answers = answersOf(about, data(), session(true));
+  for (const { title, about, steps, also } of answers) assert.doesNotMatch([title, about, ...steps, also].join(" "), /tu menú/i);
+  const [guide] = answersFor(answers, "ordenar tu menú");
+  assert.equal(guide.title, "Consultar tus permisos");
+  assert.deepEqual(guide.open, ["Abrir Mi perfil", "perfil"]);
+});
+
 test("the bar can be found by either kind of portrait and the guide names the one in use", () => {
   for (const [photo, mark] of [[null, "tus iniciales"], [{ src: "/photo" }, "tu foto"]]) {
     const answers = answersOf(about, { ...data(), person: { photo } }, session(true));

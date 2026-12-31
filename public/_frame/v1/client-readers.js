@@ -1,11 +1,11 @@
-// OikSys frame v1 · who else sees this client. The list comes from the same rule as the agent's. Only what the
+// OikSys frame v1 · who else can read this client's texts. The list comes from the same rule as the agent's. Only what the
 // viewer already has on this page says who did what here (docs/contracts/oiksys-context-v1.md).
 import { callsOf, dayOf, onDay } from "./client-model.js";
 import T from "./es-client-readers.js";
 
 const PERSON = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** It has to be the whole list for this client. Only then can it say that nobody else sees it. */
+/** Only a complete list can establish a sole reader of the texts. The card and contacts have a wider audience. */
 export function colleaguesOf(body, client) {
   const valid = (one) => PERSON.test(one?.id ?? "") && typeof one.name === "string" && one.name.trim() && !one.name.normalize("NFKC").includes("@");
   if (body?.schema_version !== "oiksys.client-colleagues.v1" || body.client_id !== client || !Array.isArray(body.people) ||

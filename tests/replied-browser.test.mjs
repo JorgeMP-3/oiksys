@@ -2,14 +2,15 @@
 // of that person is told the same as their page.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, describe, test } from "node:test";
+import { after, describe, test } from "node:test";
 import { agencyWithAgents } from "../test-support/agency-agents.mjs";
 import { companyWithApplications } from "../test-support/company-with-applications.mjs";
 import { browsers, homeReady, openOn } from "../test-support/work-browser.mjs";
 
-const closers = [], together = { after: (close) => closers.push(close) }, start = await companyWithApplications(together), shots = process.env.OIKSYS_SHOTS, ANSWER = "Hasta el 4 de enero a las 14:00.\nDespués, solo en la tienda.";
+const closers = [], together = { after: (close) => closers.push(close) }, shots = process.env.OIKSYS_SHOTS, ANSWER = "Hasta el 4 de enero a las 14:00.\nDespués, solo en la tienda.";
 let f;
-before(async () => { f = await agencyWithAgents(together, start, { hold: 0 }); });
+// Only once there is a test to run: when the ones of the iPhone are asked for there is none here, and what was started would never be closed.
+const office = async () => (f ??= await agencyWithAgents(together, await companyWithApplications(together), { hold: 0 }));
 after(async () => { for (const close of closers.reverse()) await close(); });
 
 /** Luis asks and Marta answers, by the routes of their pages. */
@@ -22,7 +23,8 @@ async function answered(question) {
   return id;
 }
 for (const { name, launch, context, wide } of browsers().filter((one) => one.name.startsWith("chromium"))) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
-  test("an answer is over what waits and is not counted; opening it reads it, it stays, and the next time it is gone", { timeout: 110_000 }, async (t) => {
+  test("an answer is over what waits and is not counted; opening it reads it, it stays, and the next time it is gone", { timeout: 150_000 }, async (t) => {
+    await office();
     const question = `¿Hasta cuándo se encarga el roscón, en ${wide ? "la tienda" : "el teléfono"}?`, id = await answered(question), agent = await f.connect("luis"), home = async () => { const { status, body } = await f.look(agent); assert.equal(status, 200, JSON.stringify(body)); return body; };
     const key = "requests:" + id, keyOf = ({ url }) => new URL(url, f.address).searchParams.get("abre"), { answers, count, notices, waits } = await home(), browser = await launch(), plain = (text) => text.replace(/\s+/g, " ").trim();
     t.after(() => browser.close());

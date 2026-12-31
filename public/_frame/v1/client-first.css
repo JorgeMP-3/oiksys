@@ -36,6 +36,7 @@
 .ok-first-people h3 { overflow-wrap: anywhere; }
 .ok-work .ok-first-people > .ok-cl-h { margin-bottom: 1.375rem; }
 .ok-first-people > p { margin: -0.625rem 0 1.25rem !important; }
+#ok-first-effects { display: grid; gap: 0.5rem; overflow-wrap: anywhere; }
 .ok-first-people > div { display: flex; flex-wrap: wrap; gap: 0.875rem; }
 .ok-work .ok-first-person { display: grid; align-content: start; justify-items: center; text-align: center; gap: 0.125rem; width: 8.25rem; padding: 0.875rem 0.5rem 0.75rem; border-radius: var(--ok-r-ctl); border: none; font: inherit; background: none; color: inherit; overflow-wrap: anywhere; }
 .ok-work button.ok-first-person { cursor: pointer; }

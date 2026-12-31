@@ -18,7 +18,6 @@ export default catalogue({
   notices: { name: "Avisos por correo", on: "Sí", off: "No", saving: "Guardando…", failed: "No se sabe si se ha guardado.", check: "Comprobar" },
   unknown: ["Eso no está en tu perfil", "Elige otra cosa de la lista."],
   look: { title: "Aspecto", mode: "Claro u oscuro", light: "Claro", dark: "Oscuro", opens: (name) => `Se abre en ${name}` },
-  menu: { title: "Tu menú" },
   account: { code: "Código de esta versión", saved: "Tu nombre, tu correo y tu puesto", mode: "Si lo ves claro u oscuro", activity: "De qué cliente ha leído tu agente, y cuándo. También lo ve quien administra." },
   post: {
     title: "Tu puesto", none: "Sin elegir", choose: "Elegir", confirmed: "Confirmado", waiting: (name) => `Pedido: ${name}`, ask: "Pide tu puesto", asks: "Elige el tuyo y {who} lo confirma.",

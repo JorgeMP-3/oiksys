@@ -39,7 +39,7 @@ export function readersView({ clients, data, people, asking, questionsForReaders
   if (!count) {
     if (wholeTeam) return nothing;
     const give = data.can?.includes("own_permissions") ? T.own : asking(T.give);
-    return html`<div class="ok-readers"><b>${T.solo}</b><small>${give[0].toUpperCase() + give.slice(1)}</small></div>`;
+    return html`<div class="ok-readers"><b>${T.solo}</b><small>${T.card} ${give[0].toUpperCase() + give.slice(1)}</small></div>`;
   }
   const also = wholeTeam ? nothing : T.also(count), portrait = (reader) => face(people.of(reader));
   const visible = rows.slice(0, count > 12 ? 11 : 12), more = count - visible.length;
