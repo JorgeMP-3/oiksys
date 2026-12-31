@@ -300,6 +300,17 @@ export function crmCostsOf(body, totals) {
 /** Whether a block says something also of a client that this person only has in the list: what is written of it, and the applications. */
 export const ofAnyClient = (id) => ["context", "reads", "card", "colleagues"].includes(id) || id.startsWith("app:");
 
+/** Keep the first picture. Fit others at the same height while their combined width stays under 1.95 times that height. */
+export function besideFirst(pictures) {
+  let width = 0;
+  return pictures.filter(({ width: w, height: h }, index) => {
+    const ratio = w / h;
+    if (index && !(width + ratio < 1.95)) return false;
+    width += ratio;
+    return true;
+  });
+}
+
 // What looks like a telephone is one number, as in the portal search. Words must match the same contact.
 export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()) {
   const text = seen(query.trim()), words = text.split(/\s+/).filter(Boolean), number = numberIn(text);
@@ -327,7 +338,9 @@ export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()
     const next = ({ rows }) => rows[0]?.due ? rows[0].due + (rows[0].row.shows?.hour || "") : "9";
     groups.active.sort((a, b) => next(a).localeCompare(next(b)));
   }
-  return { ...groups, results };
+  // Only the full directory, without the office, can give its waiting cards more room on a wide screen.
+  const count = groups.waiting.length, waitingColumns = text || results.length > 6 || !count ? null : [1, 2, 4].includes(count) ? 2 : 3;
+  return { ...groups, results, waitingColumns };
 }
 
 const comparable = (name) => seen(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
