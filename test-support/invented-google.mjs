@@ -15,8 +15,8 @@ const READERS = [SCOPE + "gmail.readonly", SCOPE + "gmail.modify", "https://mail
 const NEEDS = { search_threads: READERS, get_thread: READERS, get_message: READERS, send_message: SENDERS }, COST = { search_threads: 10 };
 
 /** What Marta has, the same as in the other invented mailboxes, and a long conversation in which only the last letter is new. */
-const lettersOf = (now, marta) => {
-  const luis = { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, nuria = { name: "Nuria Sáez", address: "nuria@imprenta-sur.example" }, me = { name: "Marta", address: marta };
+const lettersOf = (now, address) => {
+  const luis = { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, nuria = { name: "Nuria Sáez", address: "nuria@imprenta-sur.example" }, me = { name: "Marta", address };
   return [
     { id: "m-poster", at: now - 26 * HOUR, from: luis, subject: t.letters.poster, plain: t.letters.posterText, files: ["cartel-reyes-notas.pdf"] },
     { id: "m-orders", at: now - 3 * HOUR, from: luis, subject: t.letters.meeting, plain: `${t.letters.meetingText}\n\nPD: ${ORDERS}` },
@@ -25,8 +25,8 @@ const lettersOf = (now, marta) => {
     { id: "m-ancient", at: now - 200 * DAY, from: luis, subject: t.letters.summer, plain: t.letters.summerText },
     // Luis wrote it, and Marta put it away: it is not in the inbox.
     { id: "m-away", at: now - 4 * DAY, from: luis, subject: t.letters.away, plain: t.letters.summerText, labels: [] },
-    ...Array.from({ length: 7 }, (_, n) => ({ id: "m-budget-" + n, thread: "t-budget", at: now - (80 - n * 11) * DAY, from: n % 2 ? me : nuria, to: [n % 2 ? nuria.address : marta], subject: t.letters.budget, plain: t.letters.budgetText(n), labels: [n % 2 ? "SENT" : "INBOX"] })),
-  ].map((one) => ({ thread: "t-" + one.id.slice(2), to: [marta], labels: ["INBOX"], files: [], ...one }));
+    ...Array.from({ length: 7 }, (_, n) => ({ id: "m-budget-" + n, thread: "t-budget", at: now - (80 - n * 11) * DAY, from: n % 2 ? me : nuria, to: [n % 2 ? nuria.address : address], subject: t.letters.budget, plain: t.letters.budgetText(n), labels: [n % 2 ? "SENT" : "INBOX"] })),
+  ].map((one) => ({ thread: "t-" + one.id.slice(2), to: [address], labels: ["INBOX"], files: [], ...one }));
 };
 
 /** What this program asks of Gmail to find something. Any other thing is not understood, so that nobody writes a question in a name. */
@@ -51,12 +51,12 @@ function finderOf(query, now, folds) {
  *   and `spent`, what was asked of it; `faults`, by the name of an action, what goes wrong; `events`, whether it answers with events
  */
 export async function inventedGoogle({ now = Date.now, domain = "tejado.test", host = "127.0.0.1", port = 0, origin } = {}) {
-  const [marta, luis, info] = ["marta", "luis", "info"].map((who) => `${who}@${domain}`), grants = new Map(), codes = new Map(), access = new Map(), saved = new Set(), asks = new Map();
-  const google = { mail: { marta, luis, info }, registration: { ...REGISTRATION, back: null, agent: true, wrong: null }, grants, calls: [], sent: [], spent: 0, faults: {}, events: false, folds: true, tells: true,
+  const mail = Object.fromEntries(["marta", "luis", "info"].map((who) => [who, `${who}@${domain}`])), grants = new Map(), codes = new Map(), access = new Map(), saved = new Set(), asks = new Map();
+  const google = { mail, registration: { ...REGISTRATION, back: null, agent: true, wrong: null }, grants, calls: [], sent: [], spent: 0, faults: {}, events: false, folds: true, tells: true,
     // `allow`, `ask`, `each` (with no answer that lasts) or `block`.
     policy: { read: "allow", send: "ask" }, pages: [], extra: [], omits: false,
-    accounts: { [marta]: lettersOf(now(), marta), [luis]: [{ id: "m-l1", thread: "t-l1", at: now() - 5 * HOUR, from: { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, to: [luis], subject: t.letters.other, plain: t.letters.otherText, labels: ["INBOX"], files: [] }],
-      [info]: [{ id: "m-i1", thread: "t-i1", at: now() - 7 * HOUR, from: { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, to: [info], subject: t.letters.web, plain: t.letters.webText, labels: ["INBOX"], files: [] }] } };
+    accounts: { [mail.marta]: lettersOf(now(), mail.marta), [mail.luis]: [{ id: "m-l1", thread: "t-l1", at: now() - 5 * HOUR, from: { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, to: [mail.luis], subject: t.letters.other, plain: t.letters.otherText, labels: ["INBOX"], files: [] }],
+      [mail.info]: [{ id: "m-i1", thread: "t-i1", at: now() - 7 * HOUR, from: { name: "Luis Ferrer", address: "luis@panaderia-sol.example" }, to: [mail.info], subject: t.letters.web, plain: t.letters.webText, labels: ["INBOX"], files: [] }] } };
   /** Everything that this account allowed to the registration ends: a change of password, or taking it away there. */
   google.forget = (account) => { for (const all of [grants, access]) for (const [key, one] of all) if (one.account === account) all.delete(key); };
 
