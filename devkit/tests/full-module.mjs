@@ -8,10 +8,11 @@ import { prepare } from "../bin/prepare.mjs";
 
 export const DEVKIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-export function clientFixture(t) {
+export function clientFixture(t, scope) {
   const tool = mkdtempSync(path.join(tmpdir(), 'devkit-review-'));
   t.after(() => rmSync(tool, { recursive: true, force: true }));
   cpSync(path.join(DEVKIT, 'templates/full-module'), tool, { recursive: true });
+  if (scope === 'cliente') cpSync(path.join(DEVKIT, 'screens/clients'), path.join(tool, 'src'), { recursive: true }); // as `crear --alcance cliente`
   prepare(tool);
   return tool;
 }

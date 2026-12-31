@@ -1,44 +1,53 @@
-import { useEffect, useState } from "react";
-import { OikSysError, callOwnApi } from "@oiksys/client";
-import { Button, EmptyState, Skeleton } from "@oiksys/ui";
-import manifest from "../oiksys-modulo.json";
+// Template: a list that the page keeps in its own database (records.ts and server/). Change it for your screen: with other
+// fields in Item, the rest is the same.
+import { useState, type FormEvent } from "react";
+import { Button, Checkbox, EmptyState, Input, Label, Skeleton } from "@oiksys/ui";
 import es from "./es";
+import { useRecords } from "./records";
 
-type Note = { id: string; text: string };
+type Item = { text: string; done: boolean };
 
-/** Template: notes kept in the module's own database (server/). With scope "cliente", the ones of one client. */
 export function App() {
-  const [notes, setNotes] = useState<Note[] | null>(null);
-  const [error, setError] = useState<OikSysError | null>(null);
+  const { records, error, retry, add, change, remove } = useRecords<Item>();
   const [text, setText] = useState("");
-  const [client, setClient] = useState("");
-  const [revision, setRevision] = useState(0);
-  const perClient = manifest.datos_propios.alcance === "cliente";
-  const query: Record<string, string> = perClient ? { cliente: client } : {};
-  const refresh = () => setRevision((value) => value + 1);
-  useEffect(() => {
-    if (perClient && !client) { setNotes([]); return; }
-    const controller = new AbortController();
-    setNotes(null); setError(null);
-    callOwnApi<{ notes: Note[] }>("/notes", { query: perClient ? { cliente: client } : {}, signal: controller.signal })
-      .then((value) => setNotes(value.notes)).catch((e: unknown) => { if ((e as Error).name !== "AbortError") setError(e as OikSysError); });
-    return () => controller.abort();
-  }, [client, revision]);
-  async function save() {
-    try { await callOwnApi("/notes", { method: "POST", query: query, body: { text } }); setText(""); refresh(); }
-    catch (e) { setError(e as OikSysError); }
+  const [failed, setFailed] = useState(false);
+
+  async function keep(work: Promise<void>) {
+    setFailed(false);
+    try { await work; return true; } catch { setFailed(true); return false; }
   }
-  async function remove(id: string) {
-    try { await callOwnApi(`/notes/${id}`, { method: "DELETE", query: query }); refresh(); }
-    catch (e) { setError(e as OikSysError); }
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (text.trim() && await keep(add({ text: text.trim(), done: false }))) setText("");
   }
-  return <div className="grid gap-section px-page py-8">
-    <header><p className="text-caps text-fg-3">{es.label}</p><h1 className="text-display">{es.title}</h1><p>{es.lede}</p></header>
-    {perClient && <label>{es.clientId} <input className="border" value={client} onChange={(e) => setClient(e.target.value)} /></label>}
-    {error ? <EmptyState tone="error" {...(error.noAccess ? es.noAccess : es.down)} /> : notes === null ? <Skeleton className="h-40" /> : <>
-      {notes.length === 0 ? <EmptyState title={es.none.title} description={es.none.description} /> : <ul>{notes.map((note) => <li key={note.id}>{note.text} <Button onClick={() => remove(note.id)}>{es.remove}</Button></li>)}</ul>}
-      <label>{es.newNote} <input className="border" value={text} onChange={(e) => setText(e.target.value)} /></label>
-      <Button disabled={!text.trim() || (perClient && !client)} onClick={save}>{es.save}</Button>
-    </>}
-  </div>;
+
+  return (
+    <div className="grid gap-section px-page py-8">
+      <header className="grid gap-1">
+        <h1 className="text-display">{es.title}</h1>
+        <p className="text-body text-fg-2">{es.lede}</p>
+      </header>
+      {!records && error ? <EmptyState tone="error" {...(error.noAccess ? es.noAccess : es.down)} action={<Button onClick={retry}>{es.retry}</Button>} />
+        : !records ? <Skeleton className="h-40" />
+        : <div className="grid max-w-2xl gap-6">
+            <form className="flex items-end gap-2" onSubmit={save}>
+              <Label className="flex-1">{es.newNote}<Input value={text} maxLength={500} onChange={(e) => setText(e.target.value)} /></Label>
+              <Button type="submit" variant="primary" disabled={!text.trim()}>{es.save}</Button>
+            </form>
+            {failed && <p role="alert" className="text-body text-bad">{es.failed}</p>}
+            {error && <p role="status" className="text-body text-fg-2">{es.old}</p>}
+            {records.length === 0 ? <EmptyState {...es.none} /> : (
+              <ul className="grid gap-3">
+                {records.map((record) => (
+                  <li key={record.id} className="flex items-center gap-3">
+                    <Checkbox aria-label={`${es.done}: ${record.text}`} checked={record.done} onCheckedChange={(on) => keep(change(record.id, { done: on === true }))} />
+                    <span className={record.done ? "flex-1 text-fg-3 line-through" : "flex-1"}>{record.text}</span>
+                    <Button variant="ghost" size="sm" aria-label={`${es.remove}: ${record.text}`} onClick={() => keep(remove(record.id))}>{es.remove}</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>}
+    </div>
+  );
 }

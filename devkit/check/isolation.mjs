@@ -50,6 +50,16 @@ try {
     console.error(es.wrongNotes);
     process.exitCode = 1;
   }
+  // The rows of all the clients together, if the module has that route: only those of the clients that the person sees.
+  if (scope === 'cliente') {
+    const all = await fetch(`${base}/all`, { headers: { cookie: 'oiksys_sim_persona=bruno' }, signal: AbortSignal.timeout(10000) });
+    let rows;
+    try { rows = (await all.json()).notes; } catch {}
+    if (all.status !== 404 && (!all.ok || !Array.isArray(rows) || rows.length !== 1 || rows[0]?.text !== 'North note')) {
+      console.error(es.wrongAll);
+      process.exitCode = 1;
+    }
+  }
   for (const method of ['GET', 'POST']) {
     const before = method === 'POST' ? await state() : null;
     const response = await request(method, 'bruno', client('02'), 'Denied note');
