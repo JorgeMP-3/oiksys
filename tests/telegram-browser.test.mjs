@@ -38,6 +38,16 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       await chosen("Correo");
       assert.equal(await row.getByRole("link").count(), 0, "putting it is of whoever administers");
       await shoot(page, "profile-no-bot");
+      // What cannot be read has the shape of the other rows, and comes back when they ask for it.
+      await page.route("**" + NOTICES, (route) => route.abort());
+      await page.reload();
+      const unread = page.getByRole("alert").filter({ hasText: "No se ha podido leer" }).first();
+      await unread.waitFor();
+      assert.ok((await unread.boundingBox()).height < 30, "in one line");
+      await shoot(page, "profile-unread");
+      await page.unroute("**" + NOTICES);
+      await page.getByRole("button", { name: "Comprobar", exact: true }).press("Enter");
+      await chosen("Correo");
     }));
 
     await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=dueno", ready: "body" }, seen(async ({ page }) => {

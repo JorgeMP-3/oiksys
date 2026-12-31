@@ -77,8 +77,8 @@ export function noticePreference(draw) {
 
   return (session, set) => {
     if (!session?.capabilities?.work_notices) return nothing;
-    if (failed) return html`<li class="ok-row is-set"><span role="alert">${current ? words.failed : T.unread}</span>
-      <button type="button" class="ok-btn" @click=${() => { change(); draw(); }}>${words.check}</button></li>`;
+    if (failed) return html`<li class="ok-row is-set ok-telegram"><span class="ok-row-source">${icon("notice")}</span><b class="ok-set-name">${N.name}</b><div class="ok-telegram-now"><span role="alert">${current ? words.failed : T.unread}</span>
+      <button type="button" class="ok-btn" @click=${() => { change(); draw(); }}>${words.check}</button></div></li>`;
     if (!current && !busy) change();
     const saving = busy && current;
     if (!current?.telegram) return set("notice", saving ? words.saving : words.name, words.name, [[true, words.on], [false, words.off]], current?.enabled, (enabled) => change({ enabled }));
