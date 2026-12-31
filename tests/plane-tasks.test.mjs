@@ -912,6 +912,8 @@ test("what is read before a yes says all that would be created, and with somethi
   for (const html of ['<p title="x">a</p>', '<a href="https://example.test/a" class="x">a</a>', '<mention-component entity_identifier="x" entity_name="issue_mention"></mention-component>', '<img src="x">']) assert.throws(() => told(html, () => "x"), /would not be read/, html);
   // The emojis are as they are drawn; what hides beside them is not.
   assert.equal(textFor("<p>❤️ 1️⃣ 👍🏽 a\ufe0f\u{e0101}b\u200bc\u2800</p>", { outside: "https://plane.example.test/demo", people: new Map() }), "<p>❤️ 1️⃣ 👍🏽 abc</p>");
+  // Many spaces are drawn as one, so their number would be read by nobody. In what is drawn as it is written, they stay.
+  assert.equal(textFor("<p>1\ufe0f❤️\ufe0f a \u2003\u2009 b&nbsp;€</p><pre>a   b</pre>", { outside: "https://plane.example.test/demo", people: new Map() }), "<p>1❤️ a b&nbsp;€</p><pre>a   b</pre>");
 });
 
 /** Who may also hand over in the client where it is created. */
