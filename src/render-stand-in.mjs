@@ -17,9 +17,9 @@ ${text.join("\n")}
 
 /** @param {{ site: object, lockup: string, section: { id: string, label: string, href: string } }} o */
 export function unavailablePage({ site, lockup, section }) {
-  const u = t.unavailable, named = (text) => text.replace("{name}", section.label), [before, link, after] = u.issues;
+  const u = t.unavailable, named = (text) => text.replace("{name}", section.label), issues = site?.issuesEnabled, [before, link, after] = issues ? u.issues : u.tell;
   return page({ site, lockup, title: named(u.title), current: section.id, heading: named(u.heading),
-    text: [...u.text.map((line) => `<p>${esc(line)}</p>`), ...(site?.issuesEnabled ? [`<p>${esc(before)}<a class="ok-link" href="${PAGES.incidencias}">${esc(link)}</a>${esc(after)}</p>`] : [])],
+    text: [...u.text.map((line) => `<p>${esc(line)}</p>`), `<p>${esc(before)}<a class="ok-link" href="${issues ? PAGES.incidencias : `${PAGES.guias}?ver=problemas#crear`}">${esc(link)}</a>${esc(after)}</p>`],
     actions: `<a class="ok-btn is-primary" href="${esc(section.href)}">${esc(u.retry)}</a><a class="ok-btn" href="${PAGES.home}">${esc(t.home)}</a>` });
 }
 

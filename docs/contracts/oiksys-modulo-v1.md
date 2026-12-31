@@ -98,8 +98,11 @@ The page works as in a B1. A B2 adds a server at `/api/m/<nombre>/` and its own 
 - `anuncios`, `crm`, `tableros`, or an application of the installation that is by client and has `leer`: only who may read that
   client there. It is for what comes from that application, and a company without it cannot use the tool.
 
-**It does not change in a tool already published,** because its rows would be seen by people who did not see them:
-`client_list_changed`. For another list, publish another tool.
+**A tool has one list in all its versions,** because its rows stay and another list would show them to people who did not see
+them: `client_list_changed`. It is the same after a version without rows of clients, after going back to an older one and under
+another name. If an earlier version cannot be read to compare it, it is a no too: `earlier_version_unreadable`. For another
+list, publish another tool. One that is withdrawn and published again is another: it has a new UUID, and never the database
+of the one before.
 
 **Storing never widens what someone sees.** `herramienta` rows hold only what people write in the tool, never the
 result of a read nor something worked out from it. A result is stored under `cliente` only if the capability's one
@@ -246,7 +249,9 @@ The standalone server reserves the page path `/source/` for the release archive.
   with the bearer credential in `/run/secrets/service`. It covers only this application. Check the exact action
   and client on each request. Deny when identity or permissions cannot be verified. An empty `clientes` is not yet a
   no: [how to tell it from having no permission](oiksys-work-v1.md#installed-applications).
-- **An application learns the identifier of a client, never its name.** Its rows in Inicio may go
+- **An application gets the identifier of a client, and learns its name only by what somebody searches.** One that declares `busqueda` gets [each word that somebody looks for, with the
+  clients that are called so](oiksys-work-v1.md#what-an-application-finds), also the ones that this person does not have in that application: with time, whole names. And whatever else is written in
+  the box, as the name or the telephone of a contact. The ones of OikSys neither keep it nor write it in a log. Its rows in Inicio may go
   [without it](oiksys-work-v1.md#installed-applications), and its page can read the names of the clients that the visitor sees in
   [`/api/bff/v1/my-clients`](oiksys-bff-my-clients-v1.md). [Citas](../../deploy/appointments) does both.
 - The exact health GET must answer 200 without a pass. Return no private data. The installer checks for 401 without

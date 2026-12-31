@@ -476,14 +476,15 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.getByRole("heading", { name: "Aún no hay piezas" }).waitFor();
       assert.deepEqual([there(), await piece(page).count(), new URL(page.url()).search], [[false, 1], 0, ""]);
 
-      // The answer is lost, and it is done once.
-      const card = add("Tarjeta"), sign = add("Rótulo"), menu = add("Carta");
-      await page.route("**/api/campanas/v1/retirada", unheard);
+      // The answer is lost twice, and it is done once: the same press once more says that it was.
+      const card = add("Tarjeta"), sign = add("Rótulo"), menu = add("Carta"), cover = add("Sobre");
+      let times = 0;
+      await page.route("**/api/campanas/v1/retirada", (route) => (++times > 2 ? route.fallback() : unheard(route)));
       await enter("nora", "/campanas/?item=" + card);
       await withdraw();
       await sent(page);
       await page.getByText("Retirada: Tarjeta").waitFor();
-      assert.equal(db.withdrawals().length, 2);
+      assert.deepEqual([db.withdrawals().length, times], [2, 3]);
       await page.unroute("**/api/campanas/v1/retirada");
       // Somebody has approved it while she was being asked: it stays.
       await enter("nora", "/campanas/?item=" + sign);
@@ -505,6 +506,17 @@ for (const { name, wide, launch, context } of browsers()) {
       await sent(page);
       await page.getByText("Carta: la ha retirado quien la subió. No se ha enviado nada.").waitFor();
       assert.deepEqual([await piece(page).count(), await page.getByRole("link", { name: /Carta/ }).count()], [0, 0]);
+
+      // Nothing arrives, and meanwhile whoever pressed no longer sees its client: the piece is still there, and nobody says that it went.
+      await enter("nora", "/campanas/?item=" + cover);
+      const { id: choir } = await tools.client("Coro Marea"), sees = (clients) => tools.put([{ ...all("leer"), role: "admin", clients }]);
+      await shot(page).waitFor();
+      await page.route("**/api/campanas/v1/retirada", (route) => route.abort());
+      await withdraw();
+      await sees([choir]);
+      await sent(page);
+      await page.getByText("Sobre: no ha llegado la respuesta y no se sabe si se ha guardado. Ya no puedes abrir esa pieza.").waitFor();
+      assert.deepEqual([db.find(cover) !== null, db.withdrawals().length, await page.getByText("Retirada").count(), await page.getByText("la ha retirado").count()], [true, 3, 0, 0]);
     });
 
     if (!wide) open("on a phone what decides is at hand, over the field when the keyboard is open, and nothing is wider than the screen", async (tools) => {
