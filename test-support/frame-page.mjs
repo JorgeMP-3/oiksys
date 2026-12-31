@@ -36,6 +36,11 @@ export function fakePage({ rolesDown = false, session = null, matrix = null, vie
       append: (...kids) => { for (const kid of kids.map(asNode)) { kid.parent = self; kid.isConnected = true; self.children.push(kid); } }, prepend: (kid) => { kid.parent = self; kid.isConnected = true; self.children.unshift(kid); },
       replaceChildren: (...kids) => { self.children = []; self.text = ""; self.append(...kids); },
       contains: (other) => { for (let at = other; at; at = at.parent) if (at === self) return true; return false; },
+      closest(selector) {
+        if (!/^\.[\w-]+$/.test(selector)) throw new Error(`Unsupported frame selector: ${selector}`);
+        for (let at = self; at; at = at.parent) if (at.classList.contains(selector.slice(1))) return at;
+        return null;
+      },
       remove: () => { self.isConnected = false; if (self.parent) self.parent.children = self.parent.children.filter((child) => child !== self); },
       // A part of the page has no parent here: what is put before it goes to `page.before`, in order.
       before: (...kids) => { for (const kid of kids.map(asNode)) { if (self.parent) { kid.parent = self.parent; self.parent.children.splice(self.parent.children.indexOf(self), 0, kid); } else page.before.push(kid); } },

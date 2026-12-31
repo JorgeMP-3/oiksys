@@ -539,6 +539,11 @@ test("the search box in a page: hidden without the signal, nothing asked until i
     // The mouse on the list does not take the focus; closing takes back what was being asked.
     page.key("/");
     assert.equal(page.panel.fire("mousedown").prevented, true);
+    // Inside the form for a missing answer a click must be free to focus its field.
+    const empty = document.createElement("div"), question = document.createElement("textarea");
+    empty.classList.add("ok-search-empty");
+    empty.append(question);
+    assert.equal(page.panel.fire("mousedown", { target: question }).prevented, false);
     page.type("moto");
     t.mock.timers.tick(200);
     assert.deepEqual([page.asked.length, page.asked[2].url], [3, "/api/bff/v1/buscar?q=moto"]);
