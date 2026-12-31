@@ -6,7 +6,7 @@ import { AGENTS } from "../public/_frame/v1/agents-model.js";
 
 const client = { id: "cl_" + "a".repeat(26), name: "Café de la Plazuela" };
 const schema_version = "oiksys.client-sharing.v1";
-const nora = { id: "00000000-0000-4000-8000-000000000003", display_name: "Nora Vidal", role: null, all: false, inherited: true, sees: false, editable: true };
+const nora = { id: "00000000-0000-4000-8000-000000000003", display_name: "Nora Vidal", role: null, all: false, inherited: true, sees: false, editable: true, opens: [], in_plane_project: false };
 const zoe = { ...nora, id: "00000000-0000-4000-8000-000000000002", display_name: "Zoe Mesa", all: true, sees: true, editable: false };
 const shared = { schema_version, client, people: [nora, zoe], version: 3, created_by_me_at: null };
 const wait = () => new Promise(resolve => setImmediate(resolve));
@@ -22,7 +22,9 @@ test("the first line supplies the title of a first note, ending at a word", () =
 });
 
 test("incomplete or misplaced reads never say who sees the new client", async () => {
-  for (const body of [null, {}, { ...shared, people: null }, { ...shared, people: [{ ...zoe, editable: true }] }, { ...shared, people: [null] }]) {
+  for (const body of [null, {}, { ...shared, people: null }, { ...shared, people: [{ ...zoe, editable: true }] }, { ...shared, people: [null] },
+    { ...shared, people: [{ ...nora, opens: null }] }, { ...shared, people: [{ ...nora, opens: [{ id: "crm" }] }] },
+    { ...shared, people: [{ ...nora, in_plane_project: undefined }] }]) {
     assert.equal(sharingOf(body, client), null);
   }
   assert.equal(sharingOf(shared, { ...client, name: "Renamed" }), null);
