@@ -1,0 +1,7 @@
+# The same single compiler as tools.yaml. No collector, publisher or storage of published tools.
+services:
+  portal:
+    environment:
+      OIKSYS_PAGE_DRAFTS: "1"
+    volumes:
+      - build-socket:/run/rebuild:ro

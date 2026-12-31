@@ -20,7 +20,7 @@ const unique = (values, valid, max = 50) => Array.isArray(values) && values.leng
 // A root path also owns /api/<path>/. Never let an application take an existing
 // route, an identity purpose or a built-in permission even when it has no page.
 const reserved = new Set([...RESERVED, ...BUILT_INS.flatMap(m => [m.id, m.path]),
-  "bff", "proxy", "oiksys", "oiksys-home", "oiksys-sonda", "oiksys-mcp-connect", "oiksys-plane-mcp-credential", "herramienta",
+  "bff", "proxy", "oiksys", "oiksys-home", "oiksys-pages", "oiksys-sonda", "oiksys-mcp-connect", "oiksys-plane-mcp-credential", "herramienta",
   "capacidades", "whatsapp-binding", "kit", "inicio", "movil", "bienvenida", "art", "ads", "boards",
   "next", "apps", "clients", "clientes", "sections", "views", "company", "conectar", "conexiones", "brand", "vendor", "webs", "app-webs", "guia-webs",
   "login", "logout", "healthz", "herramientas", "shell", "aplicaciones", "guias", "noticias", "incidencias", "tu-proyecto",
