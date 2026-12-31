@@ -27,6 +27,13 @@ checks its own permission on every request.
 - `clientes` only has `leer`. Its `editar` and `borrar` are always empty.
 - It carries no name, address, identifier or role of the person, nor where each permission comes from.
 
-401 without a session, 403 for a guest, 400 with parameters, 405 with another method, and 503 if the person, their list
+For Mi perfil only, a team session can ask for `GET /api/bff/v1/profile-permissions`. Every granted action then also has
+`origin: {kind: "role" | "team" | "personal"}`, in the same snapshot. The team default applies where there is
+no role. A personal exception includes `at` (last update in Unix milliseconds) and `by` (the writer's visible
+name under the rules of [people](oiksys-bff-people-v1.md), or null). It describes who set the current scope,
+not who first granted each individual client. No actor ID, address, history or role name. Probes cannot ask for
+this variant and the tool capability continues to return scopes alone.
+
+401 without a session, 403 for a guest, 400 with any parameters, 405 with another method, and 503 if the person, their list
 `clientes` or the registry cannot be read: never a part. Any other permission that cannot be read is a no here, as it is in
 every application, and [Administración](oiksys-permisos-v1.md) names it. The answer is private and is not stored.

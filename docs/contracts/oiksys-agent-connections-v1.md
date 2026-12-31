@@ -73,7 +73,7 @@ With the session of the portal; the writes carry `Origin` and `X-CSRF-Token`.
 |---|---|---|
 | `GET /api/bff/v1/agents` | The team | Their own, and the address to connect one |
 | `GET /api/bff/v1/agents/claude.mcpb` | Team session with current `mcp · leer` | [The unsigned Desktop extension](oiksys-mcp-connect-v1.md#claude-desktop) with a new installation ID per download. Attachment, no store, no query parameters, no credentials. Available even during a connector outage |
-| `PUT /api/bff/v1/agents/<id>/reads/<stamp>`, `DELETE` there | The team | [Allow one declared read or withdraw it](oiksys-app-reads-v1.md#consent). Only the person’s own list may include `reads`, with `id`, `purpose`, `stamp`, `allowed` and optionally the program name `disabled` for each choice |
+| `PUT /api/bff/v1/agents/<id>/reads/<stamp>`, `DELETE` there | The team | [Allow one declared read or withdraw it](oiksys-app-reads-v1.md#consent). Only the person’s own list may include `reads`, with `id`, `app` (program name), `purpose`, `stamp`, `allowed` and optionally the program name `disabled` for each choice |
 | `PUT /api/bff/v1/agents/<id>/proposals/<stamp>`, `DELETE` there | The team | [Allow proposals or withdraw consent](oiksys-proposals-v1.md#2-consent-and-preparation) on one's own connection. Only its own list may include `proposals`, with the same fields as `reads` and `proposal: true` |
 | `DELETE /api/bff/v1/agents/<id>` | The team | Ends one of their own |
 | `GET /api/admin/agents` | Whoever administers | Everybody's, with the name of each person |
