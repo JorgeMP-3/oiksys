@@ -67,8 +67,8 @@ test("a standalone owner can grant an application without a menu its first clien
   await employee.goto("/next/perfil/?ver=permisos");
   const own = employee.locator(".ok-panel"), place = own.locator(".is-places li").filter({ hasText: "Citas" });
   await place.waitFor();
-  assert.match(await place.textContent(), /Leer/);
-  assert.doesNotMatch(await place.textContent(), /Confirmar/);
+  assert.match(await place.textContent(), /Puedes leer/);
+  assert.doesNotMatch(await place.textContent(), /confirmar/i);
   assert.ok((await place.locator("details").textContent()).includes(initial[0].name));
   assert.doesNotMatch(await own.textContent(), /Plane|Anuncios|CRM|Tableros|MCP/);
 
