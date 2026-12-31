@@ -69,8 +69,13 @@ read, 503.
   img-src <origen>/m/<nombre>/ data:; font-src <origen>/m/<nombre>/ <origen>/brand/ <origen>/_frame/v1/fonts/ data:; media-src <origen>/m/<nombre>/;
   connect-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; object-src 'none';
   form-action 'none'; base-uri 'none'; frame-ancestors <origen>; sandbox allow-scripts allow-forms;
-  report-uri /api/bff/v1/csp-informes
+  report-uri /api/bff/v1/csp-informes?m
   ```
+
+- **What that policy refuses is told to the portal with the rule alone.** Whoever administers reads which rule some tool has
+  broken (`GET /api/admin/csp-informes`), and neither the address that was asked for, nor the tool, the hour or how many
+  times: a page could write there what whoever opened it reads. Who is looking at the page gets the notice of
+  [What stops, and what it says](#what-stops-and-what-it-says), and its console has the address.
 
 - That policy does not reach **name lookups**: a link with `dns-prefetch`, `preconnect` or `prerender` makes the browser
   ask for the name of a server, and the name can carry data. So does an address that the policy refuses to open. For them

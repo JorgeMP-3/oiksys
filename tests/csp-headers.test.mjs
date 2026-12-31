@@ -11,9 +11,9 @@ test("the CSPs of the BFF report without altering their other directives", () =>
   assert.equal(REPORTING_ENDPOINTS, 'csp="/api/bff/v1/csp-informes"');
   assert.equal(CSP, shell + CSP_REPORTS);
   assert.equal(toolPageCsp(CSP, origin, name), shell.replace("frame-src 'none'", `frame-src ${origin}/m/${name}/`) + CSP_REPORTS);
-  assert.equal(toolCsp(origin, name), tool + "; report-uri /api/bff/v1/csp-informes");
+  assert.equal(toolCsp(origin, name), tool + "; report-uri /api/bff/v1/csp-informes?m");
   // The sheet that prints: it may open dialogs, so of the tool it takes no script.
   const paper = tool.replace(/script-src [^;]+/, `script-src ${origin}/herramientas/guarda.js ${origin}/herramientas/paper.js`).replace(`${origin}/nexo-ui.css`, "$& 'unsafe-inline'").replace("allow-forms", "allow-modals");
-  assert.equal(paperCsp(origin, name), paper + "; report-uri /api/bff/v1/csp-informes");
-  assert.equal(FILE_CSP, "default-src 'none'; sandbox; report-uri /api/bff/v1/csp-informes");
+  assert.equal(paperCsp(origin, name), paper + "; report-uri /api/bff/v1/csp-informes?m");
+  assert.equal(FILE_CSP, "default-src 'none'; sandbox; report-uri /api/bff/v1/csp-informes?m");
 });
