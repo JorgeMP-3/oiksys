@@ -95,6 +95,17 @@ export function readable(bytes, { type, charset, truncated, has }) {
   return { origin: type === "text/html" ? "html" : "plain", truncated: truncated || text.length > TEXT, body: start(text, TEXT) };
 }
 
+const IDENTIFIER = /^<[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+>$/;
+/**
+ * With what a reply is tied to its letter, `{ id, references }`, or null: only one author, who is the `address` that is shown, and only one good identifier.
+ * `headers`, the ones of the letter in one line each, `[name, value]`.
+ */
+export function threadOf(address, headers) {
+  const values = (name) => headers.filter(([one]) => one.trim().toLowerCase() === name).map(([, value]) => value.trim()), [author, ...others] = values("from"), [id, ...ids] = values("message-id");
+  if (!address || address !== lineOf(address, 254) || !author || others.length || author !== address && !(/^[^<>@,]*<[^<>]+>$/.test(author) && author.endsWith("<" + address + ">")) || !id || ids.length || id.length > 254 || !IDENTIFIER.test(id)) return null;
+  return { id, references: values("references").join(" ").split(/\s+/).filter((one) => IDENTIFIER.test(one) && one.length <= 254).slice(-20) };
+}
+
 /** One header `Authentication-Results` (RFC 8601): who writes it and each result, `{ method, result, props }`. What is between quotes or in a comment is not a result. */
 export function resultsOf(value) {
   const parts = [[""]];
