@@ -76,8 +76,9 @@ export class ContextStore {
 
   /** Read candidates in small batches in one snapshot. Stop as soon as the box knows it has more.
    * A cursor closes with the transaction, even if a read fails or the time runs out. `only`: of the clients whose texts this person
-   * reads now, no more than these. */
-  async searchable(person, patterns, deadline, enough, only = null, first = patterns) {
+   * reads now, no more than these.
+   * @param {{ all: string[], some: string[], first: string[] }} patterns  every one of `all` in a text or in the name of its client, and one of `some` in the text itself. Those with more of `first` go first */
+  async searchable(person, { all, some, first }, deadline, enough, only = null) {
     return this.permissions.snapshot(async tx => {
       // Include time queued for a connection. PostgreSQL treats a timeout of zero as unlimited.
       async function limit() {
@@ -95,9 +96,9 @@ export class ContextStore {
           k.version AS k_version, k.title AS k_title, CASE WHEN k.version <> v.version THEN k.body END AS k_body, ${LOOK.replace(/\w+/g, "l.$&")}
         ${VERSIONS} JOIN oiksys_clients o ON o.id = c.client_id LEFT JOIN oiksys_client_cards l ON l.client_id = c.client_id
         WHERE c.client_id = ANY($1) AND (
-          (v.title || ' ' || v.body) COLLATE "C" ~* ALL($2::text[]) OR
-          (k.version <> v.version AND (k.title || ' ' || k.body) COLLATE "C" ~* ALL($2::text[])))
-        ORDER BY ((v.title || ' ' || v.body) COLLATE "C" ~* ALL($3::text[])) DESC, lower(o.name), c.client_id, c.created_at, c.id`, [clients.map(one => one.id), patterns, first]);
+          (o.name || ' ' || v.title || ' ' || v.body) COLLATE "C" ~* ALL($2::text[]) AND (v.title || ' ' || v.body) COLLATE "C" ~* ANY($3::text[]) OR
+          k.version <> v.version AND (o.name || ' ' || k.title || ' ' || k.body) COLLATE "C" ~* ALL($2::text[]) AND (k.title || ' ' || k.body) COLLATE "C" ~* ANY($3::text[]))
+        ORDER BY (SELECT count(*) FROM unnest($4::text[]) AS word WHERE (o.name || ' ' || v.title || ' ' || v.body) COLLATE "C" ~* word) DESC, lower(o.name), c.client_id, c.created_at, c.id`, [clients.map(one => one.id), all, some, first]);
       const batch = 32;
       while (true) {
         await limit();

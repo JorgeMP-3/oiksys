@@ -42,7 +42,7 @@ export default {
   next: (n) => `${n === 1 ? "Hay una persona" : `Hay ${n} personas`} sin invitar. Cuando quieras escribirles, ejecuta oiksys invite.`,
   forget: "La lista lleva datos de personas. Cuando ya no la necesites, bórrala de este servidor.",
   invite: {
-    none: "No hay nadie esperando su invitación.", noneOf: (email) => `${email} no está esperando su invitación. Mira en Administración si ya la tiene.`,
+    none: "No hay nadie sin invitar. Si a alguien le ha caducado el enlace, se le envía otro desde su página, en Administración.", noneOf: (email) => `${email} no está sin invitar. Mira en Administración si ya tiene su invitación: desde su página se le envía otra.`,
     who: (n) => `${n === 1 ? "Queda una persona" : `Quedan ${n} personas`} sin invitar:`,
     note: "El enlace de cada correo caduca en 24 horas. Un correo enviado no se puede recoger.",
     ask: (n) => `¿Se ${n === 1 ? "envía 1 invitación" : `envían ${n} invitaciones`}? Escribe ${n}: `,

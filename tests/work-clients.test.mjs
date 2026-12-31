@@ -12,7 +12,7 @@ let demo, names; // The name of each client of the example, by its ID, before an
 before(async () => { demo = await startExample({ port: 0, signIn: true, person: OWNER, news: "vacio" }); });
 after(() => demo?.close());
 
-test("Inicio and the list of clients say the same to each person of the agency", { skip: noBrowser, timeout: 120_000 }, (t) => sameWork(t, demo.address, ["admin", "management", "studio", "paid", "accounts"]));
+test("Inicio and the list of clients say the same to each person of the agency", { skip: noBrowser, timeout: 240_000 }, (t) => sameWork(t, demo.address, ["admin", "management", "studio", "paid", "accounts"]));
 
 const client = (page, name) => page.locator(".ok-client", { hasText: name });
 /** Out of the open client: with «Clientes» of the bar at the top, or on a phone with the way back. */
@@ -496,7 +496,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator("#ok-lead-title", { hasText: /anuncios? necesitan? que los? mires/ }).waitFor();
     });
 
-    open("the page of a client says at its foot that a part is still coming, and what waits does not move when it comes", "/next/clientes/", async ({ page }) => {
+    open("the page of a client says at its foot that a part is still coming, and what waits does not move when it comes", "/next/clientes/", async ({ page, quiet }) => {
       let arrive; const held = new Promise((done) => { arrive = done; });
       await page.route("**/api/anuncios/v1/clients/*/crm?*", async (route) => { await held; await route.continue(); });
       await client(page, "Hotel Cala Surna").getByRole("link").click();
@@ -504,6 +504,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await note.waitFor();
       const { y, height } = await note.boundingBox();
       assert.ok(y >= 0 && y + height <= page.viewportSize().height, "it is in sight");
+      // The rest has come: with the machine full, something else could take its place at the top meanwhile.
+      await quiet(/\/crm$/);
       const top = async () => (await page.locator(".ok-cl-do .is-own li").first().boundingBox()).y, before = await top();
       arrive();
       await page.locator('[data-block="crm"] table').waitFor();

@@ -11085,6 +11085,17 @@
             }
           },
           {
+            "name": "pregunta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "description": "What was written whole, when q is one word of it. Of many results, those with more of its words are given."
+          },
+          {
             "name": "fuentes",
             "in": "query",
             "required": false,

@@ -127,9 +127,12 @@
 .ok-bar a[aria-current] { color: var(--ok-accent); }
 .ok-bar a[aria-current]::before { content: ""; position: absolute; top: -1px; width: 2.25rem; height: 2px; background: var(--ok-accent); }
 .ok-bar a:focus-visible { outline-offset: -4px; }
+/* What the foot of the window is taken by, for the answers that stay in sight there: the bar, while there is one (`--ok-on-bar`), or the edge of the telephone (`--ok-on-edge`). */
+.ok-work { --ok-on-bar: 0px; --ok-on-edge: env(safe-area-inset-bottom); }
 
 @media (max-width: 59.99rem) {
   .ok-work { --ok-bar-row: min(3.5rem, 80px); --ok-bar-h: calc(var(--ok-bar-row) + 1px + env(safe-area-inset-bottom)); }
+  .ok-work { --ok-on-bar: var(--ok-bar-h); --ok-on-edge: 0px; }
   .ok-page { padding-bottom: var(--ok-bar-h); }
   .ok-work { --ok-gutter: 1rem; --ok-title-size: 1.375rem; }
   .ok-crown > .ok-brand { min-height: 2.75rem; }
@@ -144,7 +147,7 @@
   .ok-work[data-ok-open] :is(.ok-band-count, .ok-band-end, .ok-views, .ok-bar, .ok-crown) { display: none; }
   .ok-work[data-ok-open] .ok-band-title { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
   .ok-work[data-ok-open] .ok-band-back { display: inline-flex; }
-  .ok-work[data-ok-open] { --ok-band-top: 0px; }
+  .ok-work[data-ok-open] { --ok-band-top: 0px; --ok-on-bar: 0px; --ok-on-edge: env(safe-area-inset-bottom); }
   .ok-work[data-ok-open] .ok-band { padding-top: env(safe-area-inset-top); min-height: calc(var(--ok-band) + env(safe-area-inset-top)); }
 }
 
@@ -629,7 +632,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-known-before { display: grid; gap: 0.25rem; min-width: 0; padding: 0.625rem 0.75rem; border-left: 3px solid var(--ok-line-strong); background: var(--ok-surface-2); overflow-wrap: anywhere; }
 .ok-mail-reply { display: grid; gap: 0.5rem; overflow-wrap: anywhere; min-width: 0; }
 /* The yes and the no of a list of changes are always in sight, however long it is: what they do goes with them where there is room for both. On a phone
-   there is no bar at the bottom while something is open. */
+   they go over the bar of the foot, which is there when the only thing that waits is read in Inicio without opening it. */
 /* What the provider of a mailbox asks before a letter leaves: it goes before the letter, on its own ground. */
 .ok-mail-asks { display: grid; gap: 0.5rem; padding: 1rem 1.25rem; background: var(--ok-surface-2); overflow-wrap: anywhere; font-size: 1rem; }
 .ok-mail-asks > h3 { margin: 0; font-size: 1.125rem; }
@@ -638,9 +641,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-change-foot { display: contents; }
 .ok-apart { background: none; color: inherit; font-weight: 650; text-decoration: underline 2px var(--ok-accent); text-underline-offset: 0.2em; }
 .ok-panel:has(> .ok-change-foot) { padding-bottom: 0; }
-.ok-change-foot > .ok-known-do { position: sticky; z-index: 3; bottom: 0; margin-inline: calc(-1 * var(--ok-gutter)); padding: 0.75rem var(--ok-gutter) calc(0.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
+.ok-change-foot > .ok-known-do { position: sticky; z-index: 3; bottom: var(--ok-on-bar); margin-inline: calc(-1 * var(--ok-gutter)); padding: 0.75rem var(--ok-gutter) calc(0.75rem + var(--ok-on-edge)); border-top: 1px solid var(--ok-line); background: var(--ok-surface); }
 @media (min-width: 45rem) {
-  .ok-change-foot { position: sticky; z-index: 3; bottom: 0; display: grid; gap: 0.75rem; margin-inline: calc(1px - 1.5rem) -1.5rem; padding: 0.875rem 1.5rem 1.25rem calc(1.5rem - 1px); border-top: 1px solid var(--ok-line); background: var(--ok-surface-2); }
+  .ok-change-foot { position: sticky; z-index: 3; bottom: var(--ok-on-bar); display: grid; gap: 0.75rem; margin-inline: calc(1px - 1.5rem) -1.5rem; padding: 0.875rem 1.5rem 1.25rem calc(1.5rem - 1px); border-top: 1px solid var(--ok-line); background: var(--ok-surface-2); }
   .ok-change-foot > .ok-known-do { position: static; margin: 0; padding: 0; border: 0; background: none; }
 }
 .ok-panel:has(.ok-mail-reply) .ok-known-do .ok-btn { min-height: 2.75rem; }

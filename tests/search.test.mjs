@@ -134,7 +134,7 @@ test('HTTP search checks current permissions and publication', async t => {
   assert.equal(await markOf(), before, 'what others are given, or a client they do not see, does not show in it');
   assert.equal((await registry.update(OWNER, unseen.id, {version:unseen.version, state:'archived'}, async () => true)).state, 'archived');
   assert.equal(await markOf(), before, 'nor that it has been archived');
-  for (const path of ['/api/bff/v1/buscar?q=x','/api/bff/v1/buscar?q='+ 'a'.repeat(101),PATH+'&fuentes=clientes,clientes',PATH+'&bad=1'])
+  for (const path of ['/api/bff/v1/buscar?q=x','/api/bff/v1/buscar?q='+ 'a'.repeat(101),PATH+'&fuentes=clientes,clientes',PATH+'&bad=1',PATH+'&pregunta=x',PATH+'&pregunta='+'a'.repeat(101),PATH+'&pregunta=ab&pregunta=ab'])
     assert.equal((await f.request(path,cookie)).status,400);
   f.server.permisosStore.clients=async()=>{throw Error('private');};
   const partial=await (await f.request(PATH,cookie)).json();
@@ -180,6 +180,9 @@ test('who to call at a client is found only by who sees that client now, with it
   assert.deepEqual([await found(ANA, 'ines'), await found(ANA, 'lumbre', 'clientes')], [{fuente:'contactos', estado:'ok', resultados:[]}, {fuente:'clientes', estado:'ok', resultados:[]}]);
   await give([other.id, bakery.id]);
   assert.deepEqual(await names(ANA, 'ines'), ['Inés Mora', 'Inés Prado']);
+  // With the whole question behind that word, first the one that has more of it.
+  const asked = await f.request('/api/bff/v1/buscar?fuentes=contactos&q=ines&pregunta=' + encodeURIComponent('¿Qué Inés es la dueña de la panadería?'), people[ANA]);
+  assert.deepEqual((await asked.json()).fuentes[0].resultados.map(one => one.titulo), ['Inés Prado', 'Inés Mora']);
   assert.notEqual(await found(GUEST, 'ines'), 200);
 });
 
