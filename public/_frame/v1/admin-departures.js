@@ -113,7 +113,7 @@ export function departurePanel({ admin, read, send, redraw, leads, leaving }) {
   function form() {
     const app = editing, custom = !app.id || app.custom;
     const field = (name, title, value = "", url = false) => html`<label>${title}<input type=${url ? "url" : "text"}
-      name=${name} required maxlength=${url ? 512 : 60} .value=${value} autocomplete="off"></label>`;
+      name=${name} required maxlength=${url ? 512 : 60} .value=${value} @input=${event => { app[name] = event.target.value; }} autocomplete="off"></label>`;
     const save = event => {
       event.preventDefault();
       const values = Object.fromEntries([...new FormData(event.currentTarget)].map(([key, text]) => [key, text.trim()]));
@@ -131,21 +131,21 @@ export function departurePanel({ admin, read, send, redraw, leads, leaving }) {
     const app = data?.programs.find(one => one.id === id || one.application?.id === id);
     return app ? html`<small>${T.all.kinds[app.kind]}</small>` : nothing;
   }
-  function list() {
+  function list(catalogue = false) {
     if (data === undefined) return nothing;
     if (!data) return warning();
-    const exits = data.departures.filter(exit => exit.programs.some(pending));
+    const exits = catalogue ? [] : data.departures.filter(exit => exit.programs.some(pending));
     return html`<div class="adm-exits">
       ${exits.length ? html`<h2 class="ok-group">${D.title}</h2><ul class="ok-todos is-own">${exits.map(exit => {
         const person = admin.one(exit.user_id);
         return html`<li><span><b>${leads(person ?? { id: exit.user_id, name: exit.user_id }, "people")}</b>
           <small>${A.list(exit.programs.filter(pending).map(label))}</small></span></li>`;
       })}</ul>` : nothing}
-      ${data.projects.length ? html`<h2 class="ok-group">${D.projects}</h2><ul class="ok-todos is-own">${data.projects.map(row => {
+      ${!catalogue && data.projects.length ? html`<h2 class="ok-group">${D.projects}</h2><ul class="ok-todos is-own">${data.projects.map(row => {
         const person = admin.one(row.person);
         return person ? html`<li><span><b>${leads(person, "people")}</b><small>${row.name ?? D.hidden}</small></span></li>` : nothing;
       })}</ul>` : nothing}
-      <details class="ok-more-of"><summary>${D.applications}</summary><p>${D.detail}</p>
+      <details class="ok-more-of" ?open=${catalogue}><summary>${D.applications}</summary><p>${D.detail}</p>
         <ul class="ok-todos">${data.programs.map(app => html`<li><span>
           <b>${app.manage ? open(app, app.application ? app.application.name + " · " + label(app) : label(app)) : label(app)}</b>
           <small>${T.all.kinds[app.kind]} · ${T.all.access[app.kind]}</small>

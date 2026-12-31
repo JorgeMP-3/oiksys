@@ -302,3 +302,15 @@ test("an agent whose end is not known is looked for again, and only the list say
   await admin.check();
   assert.deepEqual([admin.state().form, admin.state().done.action, server.writes.map(([method]) => method)], [null, "disconnect", ["DELETE"]]);
 });
+
+test("the two new tabs only show their own topics and settings keeps both", async () => {
+  const { admin } = page({ agents: true, more: {
+    "/api/admin/config": () => ({ settings: [{ key: "agent_program.sample", group: "agent_programs" }, { key: "mfa.roles" }] }),
+  } });
+  await admin.start();
+  for (const [view, ids] of [["programs", ["programs"]], ["agents", ["connected"]], ["settings", ["factor", "programs", "connected"]]]) {
+    admin.go({ view, open: null });
+    assert.deepEqual(admin.topics().map(topic => topic.id), ids);
+    assert.equal(admin.one("factor")?.id, view === "settings" ? "factor" : undefined);
+  }
+});
