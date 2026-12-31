@@ -96,7 +96,7 @@ export function mountClients(place, { clients, first, context, proposed, card, p
   /** What nobody has written is written at the foot of the column, with its name already there. What was half written goes before it. */
   function write(client, title) {
     if (!context.noted(client)) context.note(client, { title });
-    document.querySelector(".ok-known-new textarea")?.focus();
+    document.querySelector(".ok-known-new textarea, .ok-first-quick textarea")?.focus();
   }
   const offered = proposedView({ proposed, me: data.person ?? {}, people, nameOf, timeZone: data.time_zone, draw: () => draw(), textOf: (client, id) => clients.said(client, "context")?.texts?.find((one) => one.id === id),
     note: { of: context.noted, type: context.note, save: context.noteSave, confirms, write,
@@ -215,7 +215,7 @@ export function mountClients(place, { clients, first, context, proposed, card, p
     const link = location.origin + location.pathname + clients.link(one.id), copy = (what, did) => navigator.clipboard.writeText(what).then(() => clients.tell(did, one.name), () => clients.tell(did === "link" ? "notCopied" : "notCopiedReference", what));
     return [...(manages ? ["rename", "archive"] : []).map((id) => ({ id, label: t[id], run: () => clients.ask(id) })), { id: "link", label: t.link_, run: () => copy(link, "link") }, { id: "reference", label: t.reference, hint: one.id, run: () => copy(one.id, "reference") }];
   }
-  const starting = firstView({ first, clients, known, asked, offered, proposed, card, context, people, data, admin, draw: () => draw() });
+  const starting = firstView({ first, clients, manages, known, asked, offered, proposed, card, context, people, data, admin, draw: () => draw() });
   const client = clientView({ clients, starting, data, blocks, known, office: asked.office, companyLogo: place.dataset.companyLogo, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, asking: named, fits, acts, open, draw: () => draw() });
   /** What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. */
   function page(one) {

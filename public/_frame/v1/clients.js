@@ -150,7 +150,7 @@ top.offer(false);
 addEventListener("popstate", clients.moved);
 // In the bar at the top, «Clientes» goes back to the list without loading the page again.
 document.querySelector('.ok-topnav [aria-current="page"]')?.addEventListener("click", (event) => { if (plain(event) && clients.state().chosen.kind !== "list") { event.preventDefault(); clients.open(null); } });
-returned((sure) => { if (has("context")) proposed.again(clients.client()?.id); return fresh = clients.fresh(sure); });
+returned((sure) => { first.refresh(); if (has("context")) proposed.again(clients.client()?.id); return fresh = clients.fresh(sure); });
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);

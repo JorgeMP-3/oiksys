@@ -207,10 +207,10 @@ function bffRoutes(routers) {
   assert.match(server, /if \(cardRoute\(path\) \|\| photoRoute\(path\)\) \{/);
   const { clientCard, photos } = routers, card = clientCard.match(/contact \? \[([^\]]+)\] : logo \? \[([^\]]+)\] : \[([^\]]+)\]/); assert.ok(card);
   const cardParts = new RegExp(capture(clientCard, /const ROUTE = \/(.*)\/;/, 'card routes'));
-  ['/contacts/{id}', '/logo/{id}.png', '/card', '/sharing'].forEach((rest, i) => {
+  for (const [rest, methods] of [['/contacts/{id}', card[1]], ['/logo/{id}.png', card[2]], ['/card', card[3]], ['/sharing', card[3]]]) {
     assert.ok(cardParts.test('/api/bff/v1/clients/{client}' + rest));
-    for (const m of card[Math.min(i + 1, 3)].matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/clients/{client}' + rest);
-  });
+    for (const m of methods.matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/clients/{client}' + rest);
+  }
   const onePhoto = '/api/bff/v1/people/{person}/photo/{id}.png';
   assert.ok(new RegExp(capture(photos, /ONE = \/(.*)\/;/, 'a photo')).test(onePhoto));
   add(capture(photos, /if \(path !== MINE\) \{\s+if \(method !== "([A-Z]+)"\)/, 'method of a photo'), onePhoto);

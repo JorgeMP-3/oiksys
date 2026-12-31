@@ -2,7 +2,7 @@
 const names = new Intl.ListFormat("es", { type: "conjunction" });
 export default {
   title: "Todavía no sabemos nada de ellos",
-  call: "¿A quién llamamos allí?", name: "Su nombre", role: "Qué hace allí", phone: "Su teléfono", save: "Guardar",
+  call: "¿A quién llamamos allí?", name: "Su nombre", role: "Qué hace allí", phone: "Su teléfono", save: "Guardar", saved: "Guardado. Lo lee quien ve lo que sabemos de ellos.",
   made: when => `Lo has creado ${when}`, logo: "Poner su logo", replace: "Cambiar su logo",
   starts: "Tu agente puede empezar por ti", give: "Dale una conversación con ellos: un correo, un chat o tus notas.",
   prompt: name => `Lee la conversación que te pego debajo. Propón hasta diez datos que convenga saber para trabajar con ${name}: quién aprueba, qué tono les gusta, cómo pagan. Una frase cada uno, con quién lo dijo y cuándo. Solo lo que siga siendo verdad dentro de unos meses.`,

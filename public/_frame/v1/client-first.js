@@ -7,7 +7,7 @@ const SCHEMA = "oiksys.client-sharing.v1";
 const at = (client) => `/api/bff/v1/clients/${encodeURIComponent(client)}/sharing`;
 
 export function firstTitle(text) {
-  const line = clean(text).split(/[\n\r\u2028\u2029]/u)[0];
+  const line = clean(text).split(/[\n\r\u2028\u2029]/u)[0].replaceAll("\t", " ").trimEnd();
   return line.length <= 60 ? line : line.slice(0, 61).replace(/\S+$/u, "").trimEnd();
 }
 
@@ -23,22 +23,27 @@ export function sharingOf(body, client) {
 export function createFirst({ read, send, manages, draw, now = Date.now }) {
   let front = null;
   async function readers(state) {
+    const turn = state.turn;
     const body = await read(at(state.client.id)).catch(() => null);
-    if (state !== front) return;
+    if (state !== front || turn !== state.turn) return;
     state.sharing = sharingOf(body, state.client);
     draw();
   }
-  function seen(client) {
-    if (!client) { front = null; return; }
-    if (client.id === front?.client.id && client.name === front.client.name) return front;
-    const state = front = { client, agent: null, sharing: null, busy: null, notice: null, readyAt: 0 };
-    if (manages) readers(state);
+  function request(state) {
+    const turn = ++state.turn;
+    if (manages && !state.busy) readers(state);
     read(AGENTS).then(body => ({ status: 200, body }), error => ({ status: error?.status })).then(answer => {
-      if (state !== front) return;
+      if (state !== front || turn !== state.turn) return;
       const agents = agentsView(answer);
       state.agent = agents.kind === "ready" ? { connects: agents.may, has: agents.may && agents.connected.some(one => one.areas.mcp === "write" && one.areas.context === "write") } : {};
       draw();
     });
+  }
+  function seen(client) {
+    if (!client) { front = null; return; }
+    if (client.id === front?.client.id && client.name === front.client.name) return front;
+    const state = front = { client, agent: null, sharing: null, busy: null, notice: null, readyAt: 0, turn: 0 };
+    request(state);
     return state;
   }
   async function change(state, person, inherit = false) {
@@ -66,5 +71,12 @@ export function createFirst({ read, send, manages, draw, now = Date.now }) {
     setTimeout(() => { if (state === front && state.notice === notice) { state.notice = null; draw(); } }, 6_000)?.unref?.();
     draw();
   }
-  return { seen, change, current: () => front };
+  function refresh() {
+    if (!front || front.busy) return;
+    front.sharing = null;
+    front.notice = null;
+    request(front);
+    draw();
+  }
+  return { seen, change, refresh, current: () => front };
 }

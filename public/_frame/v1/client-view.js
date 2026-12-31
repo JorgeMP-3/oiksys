@@ -161,14 +161,15 @@ export function clientView({ clients, starting, data, blocks, known, office, com
     const others = own.filter(({ id }) => { const answer = clients.answer(id); return !["context", "reads", "card"].includes(id) && !["omit", "link"].includes(answer?.kind) && !answer?.work && answer; }), dated = others.filter(({ id }) => ["ads", "attention", "crm"].includes(id));
     const sees = context && !["omit", "link"].includes(said?.kind), unclear = clients.workUnclear(one), tell = clients.workMore(), deciding = Boolean(context) && offered.deciding(one.id);
     if (isCompany(one.name) && !deciding) return officePage(one, own, now, said, whole);
-    const cardNow = clients.answer("card");
+    // A figures block (including the example agency's sample spend) comes even with a newly registered client.
+    const cardNow = clients.answer("card"), figures = others.filter(({ id }) => id === "app:adverts" || dated.some(block => block.id === id));
     const start = starting.seen(whole && !deciding && !isCompany(one.name) && !clients.state().list.old &&
       cardNow?.kind === "ready" && cardNow.writes && !cardNow.contacts.length && said?.kind === "ready" && said.writes && !said.texts.length &&
-      !said.deleted.length && !others.length && (!now.lead || now.lead.row.proposal) &&
+      !said.deleted.length && others.length === figures.length && (!now.lead || now.lead.row.source === "proposed") &&
       ![now.others, now.arrived, now.pieces, now.tasks, now.next, now.last, now.off].some(rows => rows.length) ? one : null);
     if (start) return html`<article class="ok-cl ok-first" aria-labelledby="ok-client-title" data-known>
       ${who(one, now, false, start)}
-      <div class="ok-cl-main">${starting.main(start, app)}
+      <div class="ok-cl-main">${starting.main(start, app, figures.length ? html`<div class="ok-blocks">${dated.length ? period() : nothing}${repeat(figures, ({ id }) => id, block => blockOf(block, one))}</div>` : nothing)}
         ${lacking(one, own)}${away(one)}
         ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
       </div>${reading(own)}

@@ -11,7 +11,9 @@
 [data-ok-mode="dark"] .ok-work .ok-first-call input { background: var(--ok-surface-2); }
 .ok-work .ok-first-call input::placeholder { color: inherit; opacity: 0.92; }
 .ok-work .ok-first-call input:focus { outline: 3px solid currentColor; outline-offset: 0; }
-.ok-first-call .ok-btn { min-height: 2.875rem; }
+.ok-work .ok-first-call .ok-btn, .ok-work .ok-first-quick .ok-btn { min-height: 2.875rem; padding-inline: 1.25rem; font-weight: 650; }
+.ok-work .ok-first-start .ok-btn { min-height: 3.125rem; padding-inline: 1.25rem; font-weight: 650; }
+.ok-first-start .ok-known-do { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .ok-first-date { margin-top: auto !important; padding-top: 1.5rem; font-size: 1rem; }
 
 .ok-first-start { min-height: clamp(26.875rem, calc(100dvh - 21.25rem), 38.75rem); padding: 2.75rem var(--pad); align-content: center; background: var(--cl-lead); }
@@ -32,6 +34,7 @@
 .ok-work .ok-first-write textarea { min-height: 8.25rem; max-height: 30rem; field-sizing: content; }
 .ok-work .ok-first-write :is(textarea, input):focus { outline: 3px solid var(--ok-focus); outline-offset: 0; }
 .ok-first-people h3 { overflow-wrap: anywhere; }
+.ok-work .ok-first-people > .ok-cl-h { margin-bottom: 1.375rem; }
 .ok-first-people > p { margin: -0.625rem 0 1.25rem !important; }
 .ok-first-people > div { display: flex; flex-wrap: wrap; gap: 0.875rem; }
 .ok-work .ok-first-person { display: grid; align-content: start; justify-items: center; text-align: center; gap: 0.125rem; width: 8.25rem; padding: 0.875rem 0.5rem 0.75rem; border-radius: var(--ok-r-ctl); border: none; font: inherit; background: none; color: inherit; overflow-wrap: anywhere; }
@@ -41,14 +44,15 @@
 .ok-first-person[aria-pressed="true"] .ok-face { box-shadow: 0 0 0 4px var(--cl-ground), 0 0 0 7px var(--ok-accent); }
 .ok-first-person b { font-weight: 680; }
 .ok-first-work { padding-bottom: 3.5rem; }
-.ok-first-work > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-.ok-work .ok-first-work a { display: flex; align-items: center; gap: 0.875rem; color: inherit; text-decoration: none; line-height: 1.25; }
-.ok-first-work a:hover b { text-decoration: underline; text-underline-offset: 0.25rem; }
+.ok-first-work .ok-blocks { margin-top: 2.75rem; }
+.ok-first-apps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.ok-work .ok-first-apps a { display: flex; align-items: center; gap: 0.875rem; color: inherit; text-decoration: none; line-height: 1.25; }
+.ok-first-apps a:hover b { text-decoration: underline; text-underline-offset: 0.25rem; }
 .ok-first-work small { display: block; margin-top: 0.25rem; color: var(--ok-fg-2); }
-.ok-first-icon { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; background: var(--ok-surface-2); }
+.ok-first-icon { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; }
 .ok-work .ok-first-icon .ok-ic { width: 60%; height: 60%; }
 .ok-first-cues { margin-top: 1rem; }
-.ok-first-cues p { color: var(--ok-fg-2); margin-bottom: 0.75rem !important; }
+.ok-first-cues p { text-wrap: wrap; color: var(--ok-fg-2); margin-bottom: 0.75rem !important; }
 .ok-work .ok-first-cues button { display: block; width: 100%; padding: 0.9375rem 0; border: 0; border-top: 1px solid var(--ok-line); color: inherit; background: none; text-align: left; font: 700 1.15625rem / 1.3 var(--ok-font); cursor: pointer; }
 .ok-first-cues button:last-child { border-bottom: 1px solid var(--ok-line); }
 .ok-first-cues button:hover { text-decoration: underline; text-underline-offset: 0.25rem; }
@@ -59,10 +63,13 @@
 /* The first note also fits in a single line, at the foot of what is known. */
 .ok-first-quick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; padding: 0.625rem 0.875rem 0.625rem 1.75rem; border-top: 1px solid var(--ok-line); background: var(--first-field); }
 .ok-work .ok-first-quick :is(textarea, input) { min-width: 0; width: 100%; min-height: 2.875rem; border: 0; padding: 0.625rem 0; resize: none; field-sizing: content; max-height: 12rem; background: none; color: inherit; font: inherit; }
-.ok-first-quick > :is(input, .ok-problem, .ok-known-before) { grid-column: 1 / -1; }
+.ok-first-quick > :is(input, .ok-problem, .ok-known-before, .is-quiet) { grid-column: 1 / -1; }
 .ok-first .ok-cl-main > :is(.ok-quiet, .ok-now) { margin: 1rem var(--pad) !important; }
 @media (max-height: 51.875rem) and (min-width: 62.5rem) {
   .ok-first-start { padding-block: 1.625rem; }
+  .ok-first .ok-cl-who { padding-top: 0; }
+  .ok-work .ok-first-logo .ok-logo { --s: 3.75rem; }
+  .ok-work .ok-first .ok-cl-name { margin-top: 0.625rem; }
   .ok-work .ok-first-start h3 { font-size: 2.125rem; }
   .ok-first-paper > p:nth-child(2) { margin: 0.625rem 0 0.75rem !important; font-size: 1rem; }
   .ok-first-call { margin-top: 0.875rem; gap: 0.375rem; }
@@ -87,8 +94,8 @@
   .ok-work .ok-first-person { width: 13.125rem; padding: 1.25rem 0.625rem; }
   .ok-work .ok-first-person .ok-face { --s: 9.375rem; margin-bottom: 1rem; }
   .ok-first-person b { font-size: 1.4375rem; }
-  .ok-first-work > div { gap: 1.75rem; }
-  .ok-work .ok-first-work a { font-size: 1.375rem; gap: 1.125rem; }
+  .ok-first-apps { gap: 1.75rem; }
+  .ok-work .ok-first-apps a { font-size: 1.375rem; gap: 1.125rem; }
   .ok-first-icon { width: 4.25rem; height: 4.25rem; }
   .ok-first .ok-first-work small { font-size: 1.125rem; }
   .ok-first-call { margin-top: 3.25rem; gap: 0.75rem; }
@@ -98,13 +105,15 @@
   .ok-work .ok-first-logo .ok-logo { --s: 7.5rem; }
   .ok-first-date { font-size: 1.125rem; }
   .ok-first-cues { font-size: 1.25rem; }
+  .ok-first-quick { min-height: 4.875rem; padding-left: 2.125rem; }
   .ok-work .ok-first-cues button { padding: 1.375rem 0; font-size: 1.3125rem; }
   .ok-work .ok-first .ok-cl-name { font-size: clamp(1.25rem, calc((var(--c1) - 2 * var(--pad)) / var(--n)), calc(var(--c1) * 0.148)); }
 }
-@container ok-cl (max-width: 32rem) { .ok-first-work > div { grid-template-columns: minmax(0, 1fr); } }
+@container ok-cl (max-width: 32rem) { .ok-first-apps { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 51.24rem) {
   .ok-work:has(.ok-first) .ok-crown, .ok-work:has(.ok-first) .ok-crown::before { background: var(--ok-hero); }
   .ok-work:has(.ok-first) .ok-crown > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); color: var(--ok-on-hero); }
+  .ok-work:has(.ok-first) .ok-brand-company { color: inherit; }
   .ok-first-start { padding: 1.75rem 1.25rem; min-height: 0; }
   .ok-first-people > div { gap: 0.25rem; }
   .ok-work .ok-first-person { width: 5.25rem; }

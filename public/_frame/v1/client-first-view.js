@@ -1,7 +1,7 @@
 // The same client while there is no work, person to call or text yet. Its own editors keep the drafts.
 import { html, nothing } from "./lib/lit-html.js";
 import { agentFace, face, logo } from "./faces.js";
-import { button, doneLine, icon, loading, problemLine } from "./work-controls.js";
+import { button, doneLine, icon, loading, problemLine, programIcon } from "./work-controls.js";
 import { callsOf } from "./client-model.js";
 import { firstTitle } from "./client-first.js";
 import { MOST } from "./client-card-model.js";
@@ -13,7 +13,7 @@ import K from "./es-context.js";
 import P from "./es-proposed.js";
 import PAGES from "./pages.js";
 
-export function firstView({ first, clients, known, asked, offered, proposed, card, context, people, data, admin, draw }) {
+export function firstView({ first, clients, manages, known, asked, offered, proposed, card, context, people, data, admin, draw }) {
   // A file can take long enough for the client, the form or what was in it to have changed.
   async function picture(event, state) {
     const input = event.target, [file] = input.files, { id } = state.client, before = card.form();
@@ -48,7 +48,7 @@ export function firstView({ first, clients, known, asked, offered, proposed, car
       card.save();
     };
     return html`<form class="ok-first-call" data-ok-kept @submit=${save}><b>${F.call}</b>
-      ${field("name", F.name)}${field("role", F.role)}${field("phone", F.phone)}${fields.email !== undefined ? field("email", C.contact.email) : nothing}
+      ${field("name", F.name)}${field("role", F.role)}${field("phone", F.phone)}${fields.email ? field("email", C.contact.email) : nothing}
       ${button({ label: F.save, type: "submit", disabled: current?.saving })}</form>
       ${made ? html`<p class="ok-first-date">${F.made(made)}</p>` : nothing}`;
   }
@@ -61,7 +61,7 @@ export function firstView({ first, clients, known, asked, offered, proposed, car
       event.preventDefault();
       if (!text.trim()) return event.target.querySelector("textarea").focus();
       if (!title.trim()) context.note(id, { title: firstTitle(text) || F.known });
-      context.noteSave(id, false);
+      context.noteSave(id, false, F.saved);
     };
     const bad = problem?.kind === "noTitle" || problem?.kind === "longTitle";
     return html`<form class=${big ? "ok-first-write" : "ok-first-quick"} data-ok-kept @submit=${save}>
@@ -70,13 +70,14 @@ export function firstView({ first, clients, known, asked, offered, proposed, car
       <textarea rows="1" ?readonly=${saving} aria-label=${big ? F.known : F.write} placeholder=${big ? F.example : F.another}
         .value=${text} @input=${change} @keydown=${event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) save(event); }}></textarea>
       ${button({ label: saving ? K.busy.saving : F.save, type: "submit", variant: "primary", disabled: saving })}
+      ${!big && own && !title && !state.edit ? button({ label: F.change, variant: "quiet", disabled: saving, click: () => { state.edit = true; draw(); document.querySelector(".ok-first-quick input")?.focus(); } }) : nothing}
       ${problem ? known.why(own) : nothing}
     </form>`;
   }
   function notes(state) {
     const { id } = state.client, own = context.noted(id);
     const cue = title => {
-      if (!own?.title) context.note(id, { title });
+      if (!own?.title || (!own.text && F.cues.includes(own.title))) context.note(id, { title });
       document.querySelector(".ok-first-quick textarea")?.focus();
     };
     const missing = offered.missing(id);
@@ -107,7 +108,8 @@ export function firstView({ first, clients, known, asked, offered, proposed, car
     };
     const manual = () => { state.manual = true; draw(); document.querySelector(".ok-first-write textarea")?.focus(); };
     const has = connected?.has && location.hash !== "#sin-agente";
-    const mine = !has || (state.manual ?? (location.hash === "#a-mano" || Boolean(context.noted(id))));
+    state.manual ??= location.hash === "#a-mano" || Boolean(context.noted(id));
+    const mine = !has || state.manual;
     if (waiting) return html`<section class="ok-first-start is-proposed"><div><h3>${P.title(waiting)}</h3>
       <p class="ok-first-hint">${agent()}${F.proposals}</p>${button({ label: F.open, click: offered.review })}</div></section>`;
     return html`<section class="ok-first-start"><div><h3>${F.title}</h3>
@@ -124,8 +126,12 @@ export function firstView({ first, clients, known, asked, offered, proposed, car
   }
 
   function readers(state) {
-    if (!state.sharing) return nothing;
-    const rows = state.sharing.people, call = callsOf(rows.map(row => row.display_name));
+    // Only the administrator gets possible additions. Others see the same readers as on the ordinary page.
+    const group = !manages && clients.answer("colleagues");
+    const rows = state.sharing?.people ?? (group?.kind === "ready" && !group.unnamed
+      ? group.people.map(row => ({ id: row.id, display_name: row.name, sees: true })) : null);
+    if (!rows) return nothing;
+    const call = callsOf(rows.map(row => row.display_name));
     const label = row => call(row.display_name) || F.someone;
     const entry = row => {
       const shown = html`${face(people.of(row), "l")}<b>${label(row)}</b><small>${row.all ? F.all : row.sees ? F.granted : F.denied}</small>`;
@@ -142,9 +148,9 @@ export function firstView({ first, clients, known, asked, offered, proposed, car
     const name = done.issue ? F[done.issue] : (done.give ? F.gave : F.took)(callsOf(state.sharing.people.map(row => row.display_name))(done.person.display_name), state.client.name);
     return doneLine({ done: { title: "" }, name, undo: done.undo, dismiss: () => { state.notice = null; draw(); } });
   }
-  function work({ client }, app) {
+  function work({ client }, app, figures) {
     const link = (item, href, [title, line], out = false) => html`<a href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener noreferrer" : nothing}>
-      <span class="ok-first-icon">${icon(item?.icon ?? "tasks")}</span><span><b>${title}</b><small>${line}</small></span></a>`;
+      <span class="ok-programs-sign ok-first-icon">${programIcon(item?.icon ?? "tasks", item?.label ?? F.tasks)}</span><span><b>${title}</b><small>${line}</small></span></a>`;
     const first = ["campaigns", "appointments"].flatMap(id => {
       const item = app(id);
       return item?.href ? [link(item, item.href + "?client=" + encodeURIComponent(client.id), F[id])] : [];
@@ -153,7 +159,7 @@ export function firstView({ first, clients, known, asked, offered, proposed, car
     if (client.plane && root) first.push(link(tasks, root + "projects/" + encodeURIComponent(client.plane) + "/issues/", [F.tasks, F.plane], true));
     else if (root && admin) first.push(link(tasks, admin, [F.tasks, F.link]));
     else if (tasks || root) first.push(link(tasks, tasks?.href ?? root, [F.tasks, F.plane], !tasks));
-    return first.length ? html`<section class="ok-cl-part ok-first-work"><h3 class="ok-cl-h">${F.work}</h3><div>${first}</div></section>` : nothing;
+    return first.length || figures !== nothing ? html`<section class="ok-cl-part ok-first-work"><h3 class="ok-cl-h">${F.work}</h3><div class="ok-first-apps">${first}</div>${figures}</section>` : nothing;
   }
-  return { seen: first.seen, mark, contact, notes, notice, main: (state, app) => html`${lead(state)}${readers(state)}${work(state, app)}` };
+  return { seen: first.seen, mark, contact, notes, notice, main: (state, app, figures) => html`${lead(state)}${readers(state)}${work(state, app, figures)}` };
 }

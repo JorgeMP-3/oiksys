@@ -16,6 +16,7 @@ test("the first line supplies the title of a first note, ending at a word", () =
   assert.equal(firstTitle(" \n Los miércoles no abre.\r\nPoner el cartel"), "Los miércoles no abre.");
   assert.equal(firstTitle("1234 ".repeat(11) + "cinco lunes"), "1234 ".repeat(11) + "cinco");
   assert.equal(firstTitle("1234 ".repeat(11) + "semanas y media"), "1234 ".repeat(11).trimEnd());
+  assert.equal(firstTitle("Llama\tantes  \nOtra cosa"), "Llama antes");
   assert.equal(firstTitle("x".repeat(61)), "");
 });
 
