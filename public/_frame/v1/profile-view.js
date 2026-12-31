@@ -6,7 +6,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import W from "./es-work.js";
 import T from "./es-profile.js";
 import { noticePreference } from "./profile-notices.js";
-import { apart, LINES, mayDo, missing, serverName, when } from "./agents-model.js";
+import { apart, lacksMail, LINES, mayDo, missing, serverName, when } from "./agents-model.js";
 import { quoted, twins } from "./agent-reads.js";
 import { named } from "./agent-record.js";
 import { recordView } from "./agent-record-view.js";
@@ -232,8 +232,8 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
     };
     /** One permission: what it is for, in the words of its application, whether it is given, and its button. */
     const permit = (one, others) => (read) => {
-      const label = read.allowed ? d.stopRead : d.allowRead;
-      return html`<li><span><b>${read.purpose}</b>${read.allowed ? html`<small class=${read.disabled ? nothing : "ok-let-on"}><span>${icon("check")}${d.allowed}</span></small>` : others && apart(read) && !read.disabled ? html`<small>${d.apart}</small>` : nothing}</span>
+      const label = read.allowed ? d.stopRead : d.allowRead, note = lacksMail(read, one.reads) ? d.lacksMail : others && apart(read) && !read.allowed && !read.disabled ? d.apart : null;
+      return html`<li><span><b>${read.purpose}</b>${read.allowed ? html`<small class=${read.disabled ? nothing : "ok-let-on"}><span>${icon("check")}${d.allowed}</span></small>` : nothing}${note ? html`<small>${note}</small>` : nothing}</span>
         <button type="button" class="ok-btn ${read.allowed ? "is-quiet" : ""}" aria-label=${label + " · " + read.purpose} ?disabled=${!!busy} @click=${press(one, read)}>${label}</button></li>`;
     };
     /** `give`: what one press gives of these, each one as with its own button. Whoever only hears the button hears what they are too. */

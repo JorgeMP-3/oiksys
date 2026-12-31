@@ -48,7 +48,7 @@ export default catalogue({
       proposalNote: "También necesita permiso para leer lo que va a cambiar. Solo tú puedes aprobarlo, en Inicio.",
       allowRead: "Permitir", stopRead: "Quitar permiso", allowAll: (n) => (n === 1 ? "Permitir el que falta" : `Permitir los ${n} que faltan`),
       // Reading one's mail is not given among other things.
-      apart: "Tu correo va aparte, para que no lo permitas sin darte cuenta.",
+      apart: "Se decide aparte, porque es tu correo.", lacksMail: "Para contestar, también tiene que poder leer tu correo.",
       left: (names, some) => `No se ha podido permitir ${names}.${some ? " Lo demás, sí." : ""}`, leftAll: "No se ha podido permitir nada. Prueba otra vez.",
       readNote: "Salir del portal no detiene al agente. Para impedir que siga leyendo, quita el permiso o desconecta el agente.", stays: "Lo que lea puede quedar en el chat.",
       readFailed: "No se pudo confirmar el permiso. Vuelve a mirar la lista.",

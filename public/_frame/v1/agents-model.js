@@ -37,6 +37,9 @@ export function agentOf(value) {
  * without a name does not go among others either.
  */
 export const apart = ({ id, proposal }) => !proposal && (typeof id !== "string" || id.startsWith("mail."));
+const given = (reads, name) => reads.some((read) => read.allowed && read.id?.startsWith(name + "@"));
+/** An answer to a letter that is allowed, by whoever has not let their agent read the mail: it is not offered to the agent until then (`list` in app-reads.mjs). */
+export const lacksMail = ({ id, allowed, disabled }, reads) => allowed && !disabled && id?.startsWith("mail.reply@") === true && !given(reads, "mail.written-by");
 /**
  * What the button of a group gives, of what is written in it: what is not allowed yet and does not go apart. With only one thing in the group
  * there is nothing to give at once, and its own button is that one press.

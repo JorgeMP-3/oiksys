@@ -17,7 +17,7 @@ const DAY = 86_400, now = Math.floor(Date.now() / 1000);
 const ALL = READS.length + PROPOSALS.length;
 /** The company of these tests has no application, so the permissions of the invented agency are put in the answer. `given` keeps what is allowed, and the server says no to `refused`. */
 async function offer(page, given, refused = new Set()) {
-  const line = (purpose, i) => ({ id: purpose.startsWith("Leer en tu correo") ? "mail.written-by@1" : `app.line-${i}@1`, purpose, stamp: i.toString(16).repeat(64), allowed: given.has(purpose) });
+  const line = (purpose, i) => ({ id: purpose.startsWith("Leer en tu correo") ? "mail.written-by@1" : purpose.startsWith("Preparar una respuesta") ? "mail.reply@1" : `app.line-${i}@1`, purpose, stamp: i.toString(16).repeat(64), allowed: given.has(purpose) });
   const lines = () => [...READS, ...PROPOSALS].map((purpose, i) => ({ ...line(purpose, i + 1), ...(i < READS.length ? {} : { proposal: true }) }));
   await page.route("**/api/bff/v1/agents", async (route) => {
     const answer = await route.fetch(), body = await answer.json();
@@ -151,7 +151,7 @@ for (const { name, launch, context } of browsers()) {
       assert.deepEqual([await whole("Leer").innerText(), await whole("Preparar cambios").innerText()], ["Permitir los 2 que faltan", `Permitir los ${PROPOSALS.length} que faltan`]);
       // Whoever only hears the button hears what it gives.
       assert.equal(await whole("Leer").getAttribute("aria-description"), READS.slice(0, 2).join(". "));
-      assert.match(await group("Leer").getByRole("listitem").last().innerText(), /^Leer en tu correo[^]*Tu correo va aparte/);
+      assert.match(await group("Leer").getByRole("listitem").last().innerText(), /^Leer en tu correo[^]*Se decide aparte, porque es tu correo\./);
       await look("nothing-given");
       await whole("Leer").press("Enter");
       await done.filter({ hasText: "Permisos concedidos" }).waitFor();
@@ -166,6 +166,12 @@ for (const { name, launch, context } of browsers()) {
       await whole("Preparar cambios").click();
       await done.filter({ hasText: "Permiso concedido" }).waitFor();
       assert.deepEqual([given.size, await whole("Preparar cambios").count(), await part.getByRole("alert").count()], [ALL - 1, 0, 0]);
+      // The answer to a letter is given and does not work yet: its line says what it lacks, until that is given too.
+      const answer = group("Preparar cambios").getByRole("listitem").filter({ hasText: "Preparar una respuesta" }), lacks = "Para contestar, también tiene que poder leer tu correo.";
+      assert.match(await answer.innerText(), new RegExp(`Permitido\\s+${lacks}`));
+      await group("Leer").getByRole("button", { name: /^Permitir · Leer en tu correo/ }).click();
+      await part.getByText(`Le has dado los ${ALL} permisos.`).waitFor();
+      assert.equal(await part.getByText(lacks).count(), 0);
     });
 
     open("the two that any company has are kept by the server with one press, and each one is taken away alone", async ({ go, part, done, button }) => {
