@@ -636,7 +636,11 @@ that is not right; the picture that has not loaded, or is another one.
 | What | Read or write |
 |---|---|
 | The list | `GET /api/bff/v1/my-clients` |
+| The people to call | One parallel `GET /api/bff/v1/my-contacts`, [as on their cards](oiksys-client-card-v1.md) |
+| The office | The client named exactly `La oficina`, outside the count. Its readable context gives the latest text, more titles and matches in search |
+| Archived clients and the last archive of each one | `GET /api/bff/v1/archived-clients`, administrators only |
 | What waits for this person, beside each client | The same `sources` as Inicio |
+| The next visit after today, only when this person has Citas in both Inicio and Clientes | One `GET /api/citas/v1/lista?dias=31` of the calendar. Show the earliest future visit per client in these 31 days, unchanged permissions. |
 | The version of a client, and how many there are when the list comes empty, only with `clients` in `can` | `GET /api/admin/client-registry` |
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` |
 | The figures and each block | Anuncios, CRM, and the `endpoint` of each installed application, also of a client that is only in the registry. |
@@ -644,10 +648,11 @@ that is not right; the picture that has not loaded, or is another one.
 **Invented figures say so.** Anuncios marks each group of its figures with `data_origin`, and the answer of the CRM may carry the
 same field. With `synthetic`, the list and the block say «Datos de ejemplo». Without the field nothing is said.
 
-**The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
-the order of Inicio, and how many more there are: what is theirs to do and, last, what has arrived. A client with nothing says nothing.
-Of an appointment it says «Cita», and not «Te toca», and whose it is when somebody else noted it.
-A source that fails, whole or in part, is said once above the list, with «Reintentar»; one that has more than what is here, with a link to Inicio.
+**The list says what Inicio says.** It groups the same rows by client. Those with something to do or a visit today come
+first, then ongoing work and future visits by date (undated work last by name), then the rest by name. A visit today precedes the other rows in the preview.
+The selected client shows its first rows, contacts and pictures, with a link to the whole page. Only the selection asks
+Campañas for further pictures. A source that fails, whole or in part, is said once with «Reintentar». One that has more
+than what is here has a link to Inicio.
 While one has not answered, a line at the foot says that something may be missing beside a name; it moves none of them.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
 next page does not wait for them, also with a client open. The figures of the list are not
@@ -676,10 +681,9 @@ more than a minute away it is not: it starts empty.
 answered, and over the work «Falta por leer: tus tareas y CRM», with one «Reintentar» for all of it,
 when something could not be read, whole or in part, and each block says it in its place. **The page never says that nothing
 is left to do.** Without the link with Plane it says that what is there is missing, with «Conectar con Plane», or whom to ask, instead of «Reintentar».
-**What the list leaves out is said above it:** that Anuncios did not answer, with «Reintentar»; that, because the account
+**What the list leaves out is said with it:** that Anuncios did not answer, with «Reintentar»; that, because the account
 has no link with Plane, what waits there is not beside the names and some client may be missing, with «Conectar con Plane» for whoever can do it (`plane_connectable` in the session);
-and which clients also have figures in another currency or counted in another way, which are on their page. The filter is there
-with more than four clients, and with any number while the address has `buscar`.
+and which clients also have figures in another currency or counted in another way, which are on their page. The filter is always there, by name, line, contact or telephone. It keeps what is typed in `#q=`, and still reads `?buscar=`.
 
 **Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, when they see no client, and, in the page of one, when what is known and every
 application answer 403 or 404: «De este cliente solo puedes ver quién es». A client with nothing yet is another thing, and says that.
@@ -687,13 +691,13 @@ Whoever has Tareas never reads it, because Tareas gives rows and no block that c
 The names are the ones of [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), without the person who is looking;
 until they come, and without them, «quien administra», or «un propietario» for whoever administers too. A role without the block of Anuncios is told nothing.
 
-**What the adverts add up to is the first row**, with more than one client and nothing filtered: spend, leads and cost per lead of the
+**What the adverts add up to is the first row of «Cifras de Anuncios»**, with more than one client and nothing filtered: spend, leads and cost per lead of the
 last 30 days, each with its change, and of how many clients, with how many did not answer. It is what the adverts count, and not what
 enters the CRM. Each currency has its own total and two are never added; when one currency is counted in different ways there is no
 total and the page says so.
 
 **Nothing moves under a finger.** A row grows when what waits for its client arrives. What arrives while something is pressed is drawn
-once it is released, or a second after the last press began: a press that begins on a client opens that client.
+once it is released, or a second after the last press began: a press that begins on a client selects it, or opens it on a phone. Intro, a double click or «Abrir su página» opens the selection on a computer.
 
 **Still to be built:** one read of the server, «what waits for this person, by client», in place of one for each source. It
 gives for each client the first thing, its place and how many more, with the permissions and the order of Inicio.
@@ -707,6 +711,11 @@ permission to see it: whoever creates one they may not see is told so until a li
 **A change whose answer was lost is not somebody else's.** While the page is open it remembers what this person sent about each client
 and got no answer to. When a `409` comes, or a form is opened, the page reads the registry: if the name or the state it has now is one
 of those, it was their own change and it takes it as saved, or puts the new one over it. Otherwise it was another person, and it says so.
+
+**The directory holds each write for six seconds with «Deshacer».** This includes creating, archiving, restoring and asking
+for clients. The name and line of a new client and the message asking for access are drafts of this person in this tab.
+With no clients and no registry access, a person can ask the administrators through the existing problems channel,
+or copy the message when it is off. Sending uses the same request identifier on retry.
 
 **An empty list is not a company without clients.** `my-clients` says which clients this person sees; whether there is any that they do
 not, only the registry, and only to whoever registers them. It is asked apart, and its answer, or its failure, changes nothing else:

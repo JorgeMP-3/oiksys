@@ -5740,6 +5740,15 @@
                             "type": "string"
                           },
                           "group": { "type": "string", "description": "agent_programs for company switches" },
+                          "proposals": { "type": "boolean", "description": "Whether a configured action can prepare changes" },
+                          "stopped": {
+                            "type": "object",
+                            "required": ["by", "at"],
+                            "properties": {
+                              "by": { "type": "string" },
+                              "at": { "type": "integer", "description": "Unix milliseconds" }
+                            }
+                          },
                           "actions": { "type": "string", "description": "Only for a program with an MCP of its own: where its actions are read and accepted (oiksys.outside-mcp.v1)" },
                           "bot": { "type": "string", "description": "Only for a program with a bot of the company: the page where its key is put (oiksys.telegram.v1)" },
                           "value": {}
@@ -6242,6 +6251,7 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "line": { "type": ["string", "null"], "maxLength": 100 },
                   "plane_project_id": {
                     "type": [
                       "string",
@@ -7224,7 +7234,11 @@
                     "programs": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "type": "object",
+                        "properties": {
+                          "responsible": { "type": "string" },
+                          "responsible_id": { "type": "string", "format": "uuid" }
+                        }
                       }
                     },
                     "departures": {
@@ -7464,6 +7478,11 @@
                   },
                   "responsible": {
                     "type": "string"
+                  },
+                  "responsible_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "On save, an active team member whose display name matches responsible. Omit for a free-text assignment."
                   },
                   "person": {
                     "type": "string"
@@ -13029,6 +13048,25 @@
         }
       }
     },
+    "/api/bff/v1/agents/claude.mcpb": {
+      "get": {
+        "operationId": "agent.downloadClaude",
+        "summary": "Download the Claude Desktop extension for this installation",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "Personal setup for a team member allowed to connect an agent.",
+        "responses": {
+          "200": { "description": "Unsigned MCP bundle without credentials", "content": {
+            "application/octet-stream": { "schema": { "type": "string", "format": "binary" } }
+          } },
+          "400": { "description": "Unexpected query" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Cannot connect an agent" },
+          "404": { "description": "Door closed" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
     "/api/bff/v1/agents": {
       "get": {
         "operationId": "agent.listOwn",
@@ -15122,6 +15160,216 @@
             },
             "503": {
               "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/my-contacts": {
+        "get": {
+          "operationId": "clientCard.directory",
+          "summary": "All contacts of the active clients this person can see",
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Private portal read containing personal data, unavailable to agents or tools.",
+          "responses": {
+            "200": {
+              "description": "All contacts of the active clients this person can see",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "contacts",
+                      "may_write"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.my-contacts.v1"
+                      },
+                      "contacts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "client_id",
+                            "name",
+                            "role",
+                            "phone",
+                            "email"
+                          ],
+                          "properties": {
+                            "client_id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "role": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "may_write": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Parameters are not accepted"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "Not permitted"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "The list could not be read"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/archived-clients": {
+        "get": {
+          "operationId": "clientRegistry.archived",
+          "summary": "Archived clients with their last archive entry, for administrators",
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Private portal read containing personal data, unavailable to agents or tools.",
+          "responses": {
+            "200": {
+              "description": "Archived clients with their last archive entry, for administrators",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "clients"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.archived-clients.v1"
+                      },
+                      "clients": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "name",
+                            "state",
+                            "version",
+                            "archived"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "const": "archived"
+                            },
+                            "version": {
+                              "type": "integer"
+                            },
+                            "archived": {
+                              "oneOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "by",
+                                    "at"
+                                  ],
+                                  "properties": {
+                                    "by": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "id",
+                                        "display_name"
+                                      ],
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "display_name": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Parameters are not accepted"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "Not permitted"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "The list could not be read"
             }
           }
         }
@@ -18506,6 +18754,10 @@
                       "confirms": {
                         "type": "boolean",
                         "description": "Whether their yes also confirms it"
+                      },
+                      "whole_team": {
+                        "type": "boolean",
+                        "description": "Only for the office. Every active team member may read the entry and its texts."
                       },
                       "readers": {
                         "oneOf": [

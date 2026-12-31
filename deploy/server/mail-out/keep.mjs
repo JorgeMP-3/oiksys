@@ -39,6 +39,7 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     CREATE TABLE IF NOT EXISTS lost (person TEXT PRIMARY KEY, address TEXT NOT NULL, provider TEXT NOT NULL, why TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS lasting (connection TEXT NOT NULL REFERENCES connections ON DELETE CASCADE, label TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (connection, label));
     CREATE TABLE IF NOT EXISTS gone_by_others (n INTEGER PRIMARY KEY REFERENCES gone ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS outside_in (n INTEGER PRIMARY KEY REFERENCES outside ON DELETE CASCADE, provider TEXT NOT NULL, account TEXT, client TEXT);
     BEGIN IMMEDIATE;
     DROP VIEW IF EXISTS people;
     CREATE VIEW people AS SELECT m.address AS email, c.since AS since, c.state AS state FROM connections c JOIN mailboxes m ON m.id = c.mailbox WHERE c.does = 'read';
@@ -189,10 +190,19 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
       for (const name of readdirSync(folder)) if (WRITTEN.test(name) && !right.has(name) || name.startsWith(REGISTERED) && name.endsWith(".new")) rmSync(join(folder, name), { force: true });
     },
 
-    /** What may still work outside, until its owner changes it there, or its provider says that it ended (`unleave`, with what this gives). */
-    leave: ({ person, address: email }, reason) => run("INSERT INTO outside (person, email, reason, at) VALUES (?, ?, ?, ?)", person, email, reason, now()).lastInsertRowid,
-    unleave: (n) => run("DELETE FROM outside WHERE n = ?", n),
-    left: () => all("SELECT * FROM outside ORDER BY n"),
+    /** What may still work outside, until its owner changes it there, or its provider says that it ended (`unleave`, with what this gives). `client`, the registration of the company that it was given to. */
+    leave({ person, address: email, provider = null, signed = null }, reason, client = null) {
+      return together(() => {
+        const { lastInsertRowid: n } = run("INSERT INTO outside (person, email, reason, at) VALUES (?, ?, ?, ?)", person, email, reason, now());
+        if (provider) run("INSERT INTO outside_in VALUES (?, ?, ?, ?)", n, provider, signed, client);
+        return n;
+      });
+    },
+    /** A provider with a page of its own ends at once all that an account gave to one registration, so what was left of it before goes too. */
+    unleave: (n) => run("DELETE FROM outside WHERE n = ? OR n IN (SELECT a.n FROM outside_in a JOIN outside_in b ON b.n = ? AND a.provider = b.provider AND a.account = b.account AND a.client = b.client)", n, n),
+    left: () => all("SELECT o.*, i.provider FROM outside o LEFT JOIN outside_in i ON i.n = o.n ORDER BY o.n"),
+    /** Its owner has ended it there, and whoever administers says so: the lines of that address in that provider, until the one that they read. */
+    settled: (n) => run("DELETE FROM outside WHERE n IN (SELECT o.n FROM outside o LEFT JOIN outside_in i ON i.n = o.n WHERE o.n <= ? AND o.email = (SELECT email FROM outside WHERE n = ?) AND i.provider IS (SELECT provider FROM outside_in WHERE n = ?))", n, n, n),
     note: (actor, box, what, detail = null) => run("INSERT INTO record VALUES (?, ?, ?, ?, ?)", now(), actor, box, what, detail),
     record: () => all("SELECT * FROM record ORDER BY rowid"),
     rounded() {

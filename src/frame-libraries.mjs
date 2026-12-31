@@ -5,7 +5,7 @@ import ICONS from "./work-icons.mjs";
 
 // In Node the package answers with the copy for servers: the browser's is one folder up.
 const LIT = new URL("../", import.meta.resolve("lit-html")), BASECOAT = new URL("./", import.meta.resolve("basecoat-css/basecoat.min"));
-const DRAWS = ["lit-html.js", "directive.js", "directive-helpers.js", "directives/repeat.js", "directives/keyed.js", "directives/unsafe-html.js", "directives/unsafe-svg.js"];
+const DRAWS = ["lit-html.js", "directive.js", "directive-helpers.js", "directives/repeat.js", "directives/guard.js", "directives/keyed.js", "directives/unsafe-html.js", "directives/unsafe-svg.js"];
 const FILES = {
   // lit-html (BSD-3-Clause): draws a list again touching only what has changed.
   ...Object.fromEntries(DRAWS.map((name) => [`lib/${name}`, new URL(name, LIT)])), "lib/lit-html-LICENSE.txt": new URL("LICENSE", LIT),

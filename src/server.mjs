@@ -58,7 +58,8 @@ import { AgentHome } from "./agent-home.mjs";
 import { AgentSearch } from "./agent-search.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { homePortal } from "./home-portal.mjs";
-import { Agents, agentsRoute, connectorClient, handleAgents, readConsent } from "./agents.mjs";
+import { Agents, agentsRoute, CLAUDE, connectorClient, handleAgents, readConsent } from "./agents.mjs";
+import { claudeBundle } from "./claude/bundle.mjs";
 import { Proposals, createListService, createMailGoneService, handleList, listRoute } from "./proposals.mjs";
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
@@ -237,9 +238,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const proposedTexts = new ProposedTexts(context, cards, requests);
   const agentReads = new AgentReads(context, TIME_ZONE, async person => (changes ? changes.list(person) : { proposals: [] }));
   const problems = problemStore(db, now);
-  const contextService = createContextService({ store: context, cards, services: config.permissions?.services ?? null,
+  const agentRequests = new AgentRequests(requests);
+  const contextService = createContextService({ store: context, cards, requests: agentRequests, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
-  const requestsService = createRequestsService({ store: new AgentRequests(requests), services: config.permissions?.services ?? null,
+  const requestsService = createRequestsService({ store: agentRequests, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const proposedTextsService = createProposedTextsService({ store: proposedTexts, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
@@ -253,7 +255,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }),
     portal: homePortal({ db, membership, permissions, context, requests, proposedTexts, problems, changes: () => changes, handedIn: () => handedIn }) });
   // A list of changes of any program that declares them (oiksys.proposals.v1).
-  const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold }) : null;
+  const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold, requests }) : null;
   const listService = createListService({ store: changes, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   const mailGoneService = createMailGoneService({ store: changes, services: config.permissions?.services ?? null,
@@ -1462,9 +1464,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         // The agents people have connected (oiksys.agent-connections.v1).
         if (agentsRoute(path)) {
           try {
-            return json(res, 200, await handleAgents(agents, { path, consent, search: url.search, method: req.method, identity, personId: () => ownId(session),
+            const result = await handleAgents(agents, { path, consent, search: url.search, method: req.method, identity, personId: () => ownId(session),
               authorized: async tx => Boolean(await currentActor(tx, roles, identity, session.id, now(),
-                () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) }));
+                () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))) });
+            if (path === CLAUDE) {
+              const file = await claudeBundle(result, company.live().company.name);
+              return res.writeHead(200, { "content-type": "application/octet-stream", "cache-control": "private, no-store",
+                "content-disposition": 'attachment; filename="claude.mcpb"', "x-content-type-options": "nosniff" }).end(file);
+            }
+            return json(res, 200, result);
           } catch (error) { throw [400, 403, 404, 405, 503].includes(error.status) ? new OAuthError(error.status, error.code) : error; }
         }
         if (listRoute(path)) {
@@ -1576,6 +1584,22 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           try { result = await myClients(permissions, identity, session.planeIdentity === true); } catch { throw new OAuthError(503, "unavailable"); }
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
+        }
+        if (path === "/api/bff/v1/my-contacts") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          res.setHeader("Cache-Control", "private, no-store");
+          try { return json(res, 200, await cards.directory(identity, session.planeIdentity === true)); }
+          catch { throw new OAuthError(503, "unavailable"); }
+        }
+        if (path === "/api/bff/v1/archived-clients") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || !identity.can_manage_roles || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          res.setHeader("Cache-Control", "private, no-store");
+          try { return json(res, 200, await registry.archived(context)); }
+          catch { throw new OAuthError(503, "unavailable"); }
         }
         if (path === "/api/bff/v1/administrators") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
@@ -1780,9 +1804,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           try {
             if (req.method === "GET") return json(res, 200, clientId ? await registry.history(clientId) : await registry.list());
             const body = await requestBody(req);
-            if (req.method === "POST") return json(res, 201, { ...await registry.create(identity.id, body, authorized), schema_version: "oiksys.client-registry.cliente.v1" });
+            if (req.method === "POST") {
+              const { line, ...fields } = body ?? {};
+              const first = line === undefined ? undefined : (tx, id, at) => cards.firstLine(tx, { identity, planeKnown: session.planeIdentity === true }, id, at, line);
+              return json(res, 201, { ...await registry.create(identity.id, fields, authorized, undefined, first), schema_version: "oiksys.client-registry.cliente.v1" });
+            }
             return json(res, 200, { ...await registry.update(identity.id, clientId, body, authorized), schema_version: "oiksys.client-registry.cliente.v1" });
           } catch (error) {
+            if (error instanceof ContextError) return json(res, error.status === 400 ? 400 : 403, { error: { code: "client_line" } });
             if (!(error instanceof RegistryError)) throw error;
             return json(res, error.status, { error: { code: error.code }, ...error.extra });
           }

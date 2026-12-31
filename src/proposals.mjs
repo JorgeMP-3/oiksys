@@ -8,13 +8,14 @@ import { mayPropose, version } from "./app-reads.mjs";
 import { claimed } from "./characters.mjs";
 import { agentDoor, connected, ContextError, exactly, fail, invalid, iso, plain } from "./context.mjs";
 import T from "./es.mjs";
-import { letterNow, repeatOf, WRITE } from "./first-letter.mjs";
+import { contactsLike, letterNow, repeatOf, WRITE } from "./first-letter.mjs";
 import { LETTERS, questionOf, REPLY } from "./mail-reply.mjs";
 import { corrected, ownWords, sealed, textOf, titleOf } from "./own-words.mjs";
 import { personalOf, wordsOf } from "./personal-change.mjs";
 import { keepsMail } from "./permissions.mjs";
 import { personCalled } from "./person-called.mjs";
 import { photosOf } from "./photos.mjs";
+import { byName } from "./requests.mjs";
 import { UUID } from "./roles.mjs";
 
 const PREPARE = "/internal/proposals/v1/prepare", MAIL_GONE = "/internal/proposals/v1/mail-gone", OWN = "/api/bff/v1/proposals";
@@ -22,6 +23,8 @@ const DAY = 86_400_000, WEEK = 7 * DAY;
 // How many can wait for the same person, and how many can be prepared in a day: of all their agents, and of each one. A whole morning of work fits, and an
 // agent gone mad does not fill Inicio. What a program refuses says something of what is there, so of that there are fewer (`refused`).
 const LIMITS = { waiting: 15, day: 80, refused: 20, connectionWaiting: 10, connectionDay: 40, connectionRefused: 10 };
+// How many of the contacts that a name could be of are told, to ask which one.
+const WHICH = 5, asWhich = found => (found.length ? { contacts: found.slice(0, WHICH).map(({ name, client }) => ({ name, client })), ...(found.length > WHICH ? { more: found.length - WHICH } : {}) } : {});
 // How long a part belongs to the request that is asking for it, and how long the answer is waited for.
 const LEASE = 30_000, ANSWER = 13_000;
 // How often it is looked at whether the company has turned the program on again.
@@ -114,6 +117,10 @@ function preparedOf(body, op, named, people) {
   return body;
 }
 
+/** Whom the program can give it to in each client where it refused somebody, or null when it does not say it: one of before does not. */
+const ableOf = (body, named) => (list(body?.able, 40, one => exact(one, ["client", "people"]) && exact(one.client, ["id"]) && named.has(one.client.id)
+  && list(one.people, 500, id => typeof id === "string" && UUID.test(id))) && body.able.length ? body.able : null);
+
 /** What became of each thing of a part, in its order, or null if the answer is not one. An empty list is that nothing was begun. */
 const outcomeOf = (body, things) => (!Array.isArray(body?.items) ? null : !body.items.length ? Array(things).fill("none")
   : body.items.length === things && body.items.every(one => OUTCOMES.includes(one)) ? body.items : null);
@@ -128,9 +135,9 @@ export class Proposals {
   // When each mailbox was disconnected, by its person and its address: what was being prepared from it then is not kept.
   #gone = new Map();
 
-  /** `reads`: who may ask and how a program is called (app-reads.mjs). `hold`: how long after a yes it begins. */
-  constructor(reads, { hold = HOLD } = {}) {
-    this.reads = reads; this.hold = hold; this.context = reads.context;
+  /** `reads`: who may ask and how a program is called (app-reads.mjs). `hold`: how long after a yes it begins. `requests`: the RequestStore, that says who else sees a client. */
+  constructor(reads, { hold = HOLD, requests = null } = {}) {
+    this.reads = reads; this.hold = hold; this.context = reads.context; this.requests = requests;
     const { db, now, permissions } = this.context;
     Object.assign(this, { db, now, permissions });
   }
@@ -178,14 +185,37 @@ export class Proposals {
     return new Map(named.flatMap(({ id, project, does }) => (now.has(id) && now.get(id).project === project && (reading || now.get(id).does || !does) ? [[id, now.get(id)]] : [])));
   }
 
-  /** Everybody who can be named: who is of the company now, each with the name that is seen here. */
+  /** Everybody who can be named: who is of the company now, each with the name that is seen here. Whoever is only prepared is not yet, and does not make the name of another one doubtful. */
   #everybody = tx => tx.query(`SELECT u.id, COALESCE(NULLIF(i.name, ''), p.name) AS name FROM oiksys_users u
-    LEFT JOIN identities i ON i.user_id=u.id LEFT JOIN identities p ON p.user_id=u.plane_user_id WHERE u.status='active'`);
+    LEFT JOIN identities i ON i.user_id=u.id LEFT JOIN identities p ON p.user_id=u.plane_user_id
+    WHERE u.status='active' AND NOT EXISTS (SELECT 1 FROM invitations v WHERE v.user_id=u.id AND v.state='prepared')`);
   /** Whether somebody of the team reaches this client in the program now, with the same project. It looks at everything each time, so that how long it takes does not say where it ended. */
   async #reaches(tx, person, op, { id, project }) {
     const who = await this.permissions.person(person, tx), sees = await this.permissions.check(person, "clientes", "leer", id, tx);
     const { clientes, proyectos } = await this.permissions.clients(person, op.dueno, "leer", tx, op.leaves);
     return who?.member_type === "team" && sees.permitido && clientes.includes(id) && (!op.leaves || proyectos?.[id] === project);
+  }
+  /** Whom this person can name instead, in each client where the program refused somebody (`able`: whom it can give it to there). **Only colleagues who see that client, as for any
+   * question of their agent** (`colleagues`, requests.mjs), and only by a name that this same change would find: one that leads to another refusal is worse than none.
+   * It is asked after the refusal, and only for whoever still may do this there. Without an answer it is not known, and that is not nobody. `known`: this agent may read what is known of a client. */
+  async #instead(call, able, named, known) {
+    const { given: { person_id: person }, op } = call;
+    if (!able || !known || !this.requests) return {};
+    return this.requests.turns.few(() => this.permissions.snapshot(async tx => {
+      await this.reads.current(tx, call);
+      const all = await this.#everybody(tx), names = new Map(all.map(({ id, name }) => [id, name])), instead = [];
+      for (const { client: { id: client }, people } of able) {
+        const theirs = [], others = await this.requests.colleagues(tx, person, client);
+        // They see the client and not what is known of it: whoever does is not told to them.
+        if (!others) return {};
+        for (const one of others) {
+          const name = names.get(one.id);
+          if (people.includes(one.id) && name && personCalled(all, name)?.id === one.id && await this.#reaches(tx, one.id, op, named.get(client))) theirs.push({ ...one, name });
+        }
+        instead.push({ client: named.get(client).name, ...byName(theirs) });
+      }
+      return { instead };
+    }));
   }
   /** The people that an agent named, `[{ id, name, client }]`, and in `nobody` how many of the names are of nobody that can be: those go as null. */
   async #found(tx, person, op, asked) {
@@ -331,6 +361,11 @@ export class Proposals {
     if (waits.length >= LIMITS.waiting) fail(429, "proposal_limit", { reason: "waiting", waiting: waits.length });
   }
 
+  /** What an agent is told of who could be meant is written down where everything that it is given of a client is. */
+  async #named(tx, given, found) {
+    for (const [client, all] of Map.groupBy(found.slice(0, WHICH), one => one.client_id)) await this.context.record(tx, given.person_id, given, client, all.map(({ id, version: which }) => ({ id, version: which })));
+  }
+
   async prepare(given) {
     const op = this.reads.actions.get(given.operation), person = given.person_id, personal = personalOf(op);
     if (!op) hidden();
@@ -338,8 +373,8 @@ export class Proposals {
     this.#preparing.add(person);
     const began = this.now();
     try {
-      const { active, one: writer } = await this.connection(given), named = new Map(), asked = [], id = randomUUID();
-      let input, digest, grant, programVersion, people = [], nobody = 0, between = null, who = null;
+      const { active, one: writer } = await this.connection(given), named = new Map(), asked = [], id = randomUUID(), whom = () => this.#instead(call, able, named, known);
+      let input, digest, grant, programVersion, people = [], nobody = 0, between = null, who = null, able = null;
       await this.db.tx(async tx => {
         await this.permissions.lock(tx);
         const reads = op.id === REPLY || op.id === WRITE && Boolean(given.input?.ref), letters = reads && this.reads.reads.get(LETTERS);
@@ -376,14 +411,18 @@ export class Proposals {
         digest = version([op.id, unordered(input)]);
         await this.withinLimit(tx, given, active, digest);
       });
+      // Who a contact is goes with «Lo que sabemos»: an agent without it is told that there are two, and of one whose name is only like that, nothing.
+      const known = writer.areas.context !== "none";
       if (who?.why) {
+        const reason = who.why === "perhaps" && !known ? "no_contact" : who.why, found = known && who.found || [];
         // Written down before it is answered. A name of nobody is a guess, and the answer that there are two says something of what there is.
         await this.db.tx(async tx => {
           await this.permissions.lock(tx);
-          if (who.why === "no_contact") await this.#guess(tx, given, 1);
-          else await this.record(tx, { ...given, id, program: given.program, operation: op.id }, "not_prepared", null, who.why);
+          if (reason === "no_contact") await this.#guess(tx, given, 1);
+          else await this.record(tx, { ...given, id, program: given.program, operation: op.id }, "not_prepared", null, reason);
+          await this.#named(tx, given, found);
         });
-        fail(409, "refused", { reason: who.why });
+        fail(409, "refused", { reason, ...asWhich(found) });
       }
       const kept = [...named.values()].map(({ id, project, does }) => ({ id, project, does })).sort((a, b) => a.id.localeCompare(b.id));
       // For a name of nobody the same is looked at too, of whoever asks: the time of the answer does not tell it from a colleague.
@@ -399,6 +438,7 @@ export class Proposals {
         if (response.status === 403) { await response.body?.cancel(); hidden(); }
         const body = await answerOf(response, [404, 409, 422]).catch(error => { if (error instanceof ContextError) throw error; return unavailable(); });
         const reason = body?.error?.code;
+        if (reason === "cannot_receive") able = ableOf(body, named);
         if (nobody && (response.status === 200 || response.status === 409 && reason === "cannot_receive")) return null;
         // One answer for a name of nobody, of two, and of who has not linked theirs, and each one counts: nobody learns who works here by asking.
         if (between && (response.status === 200 ? !between.to : response.status === 409 && reason === "not_linked")) return null;
@@ -409,13 +449,21 @@ export class Proposals {
         // It is written down before it is answered, without any word of it.
         if (error instanceof ContextError && error.code === "refused" && !SETUP.has(error.extra.reason))
           await this.db.tx(tx => this.record(tx, { ...given, id, program: given.program, operation: op.id }, "not_prepared", null, error.extra.reason));
+        if (error instanceof ContextError && error.code === "refused" && able) fail(409, "refused", { ...error.extra, ...await whom() });
         throw error;
       });
       if (!answer) {
-        await this.db.tx(async tx => { await this.permissions.lock(tx); await this.#guess(tx, given, between ? 1 : nobody); });
-        if (between) fail(409, "refused", { reason: "not_linked" });
-        // Everything else has been looked at and is right, the client too: only the name of a person is of nobody, and why is not said.
-        fail(404, "not_found", { reason: "no_person" });
+        // «Escríbele a Inés» may be a contact of a client. It is the same whether that name is of somebody here or not, so nothing is learnt of the company.
+        const found = await this.db.tx(async tx => {
+          await this.permissions.lock(tx);
+          await this.#guess(tx, given, between ? 1 : nobody);
+          const all = between && known ? await contactsLike(tx, this.permissions, person, personal.names(input)) : [];
+          await this.#named(tx, given, all);
+          return all;
+        });
+        if (between) fail(409, "refused", { reason: "not_linked", ...asWhich(found) });
+        // Everything else has been looked at and is right, the client too: only the name of a person is of nobody, and why is not said. Whom they can name is the same for any name.
+        fail(404, "not_found", { reason: "no_person", ...await whom() });
       }
       if (personal) digest = personal.digest(op, answer.parts[0], input);
       const mailbox = (answer.parts[0].reply ?? answer.parts[0].letter)?.from;

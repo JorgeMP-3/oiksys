@@ -72,12 +72,12 @@ describe("webkit, phone", { skip: launch ? false : "the engine is not installed"
       await text.getByText("Lo confirmaste hoy", { exact: true }).waitFor();
       assert.equal(await theirs(), 5);
 
-      // Clientes says the same beside each client, and there it opens in its own page.
+      // The office has its own strip, outside the clients and their count.
       await page.goto(company.address + HOME + "clientes/");
-      const beside = page.locator(".ok-client", { hasText: OFFICE });
-      await beside.getByText("Nota 1").waitFor();
-      assert.equal(await read(beside), "La oficina Te toca: Nota 1 y 2 más");
-      await beside.locator("a").first().click();
+      const officeLink = page.locator(".ok-directory-office-title", { hasText: OFFICE });
+      await officeLink.waitFor();
+      assert.equal(await page.locator(".ok-client", { hasText: OFFICE }).count(), 0);
+      await officeLink.click();
       const third = page.locator(".ok-known", { hasText: "Nota 3" });
       await third.getByRole("button", { name: /^Confirmar/ }).click();
       await third.getByText("Lo confirmaste hoy", { exact: true }).waitFor();

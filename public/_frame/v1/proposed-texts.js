@@ -16,7 +16,8 @@ export function proposedOf(body, client) {
   if (body?.schema_version !== SCHEMA || body.client?.id !== client || !Array.isArray(body.waiting) || !Array.isArray(body.missing)) throw Object.assign(new Error("proposed_invalid"), { status: 502 });
   // What contradicts something that is known already goes before the rest.
   const waiting = [...body.waiting.filter(({ over }) => over), ...body.waiting.filter(({ over }) => !over)];
-  return { kind: "ready", waiting, missing: body.missing, keeps: body.may_keep === true, confirms: body.confirms === true, readers: Number.isInteger(body.readers) ? body.readers : null };
+  return { kind: "ready", waiting, missing: body.missing, keeps: body.may_keep === true, confirms: body.confirms === true, readers: Number.isInteger(body.readers) ? body.readers : null,
+    ...(body.whole_team === true ? { wholeTeam: true } : {}) };
 }
 
 /** What a person looks at twice before everybody reads it: a telephone or an address, which go in the card of the client, or words that are often about somebody's own life. */
@@ -59,6 +60,7 @@ export function createProposed({ read, send, drafts, kept, stale = () => {}, rea
     if (turns.get(client) !== turn) return;
     // What was in front stays there while it cannot be read again.
     if (answer.kind !== "down" || all.get(client).kind !== "ready") all.set(client, answer);
+    else if (all.get(client).wholeTeam) all.set(client, { ...all.get(client), wholeTeam: false });
     if (answer.kind === "ready") visit(client, answer.waiting);
     if (front.client === client) face(client);
     tell();
