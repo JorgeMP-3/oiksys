@@ -196,11 +196,15 @@ The agent calls `prepare_change("mail.write@1", {to, client, subject, text})` or
 
 For the live preparation pass `/me.input` has the address of the contact, `to`, or the `ref`. The way out gives `{from, to, name, check, received_at, stamp, send}`, and `own_name` as in a reply: the last three of whoever wrote are null for a contact. The stamp binds the connection and all of that.
 
-**Before the yes, its person reads the whole address and who that is,** which are not the same thing. The part has `letter: {from, to, contact, wrote, ready, why}`. `contact` is `{name, role, client}`, as the team wrote it in the card. `wrote` is `{name, check, received_at, known}`: the name that a stranger gave, the check of the sender as in a reply, and in `known` the contact with that same address in the card of a client that this person sees, or null. They can correct the subject and the text, and send both with the yes. Not the address: another one is written by the person, in their mailbox.
+**Before the yes, its person reads the whole address and who that is,** which are not the same thing. The part has `letter: {from, to, contact, wrote, ready, why, repeats}`. `contact` is `{name, role, client}`, as the team wrote it in the card. `wrote` is `{name, check, received_at, known}`: the name that a stranger gave, the check of the sender as in a reply, and in `known` the contact with that same address in the card of a client that this person sees, or null. If more have that address, the others are in `known.also`, and the page says them all. They can correct the subject and the text, and send both with the yes. Not the address: another one is written by the person, in their mailbox.
 
 **It is looked at again** each time that it is shown, before it leaves and after the mail server asks for the words. If the contact is not there or has another name or address, `why` is `contact`. If the person does not see that client any more, `why` is `client`, and nothing else of the letter is said: neither the subject nor the text. One with `why` can only be discarded, and one that was on its way stops with that reason. A contact who is corrected back is the same again.
 
 It leaves [once](#submitting-once), with the receipt of a reply, and without `In-Reply-To` or `References`. The letter that a `ref` names is not marked as answered by it.
+
+**The same letter twice is said, and is not refused.** With the same address, subject and words, while one waits another is `already_proposed`, whether the agent said a name or a `ref`; that counts as a name of nobody, because it says that two are of one address. Once it has left, or nobody knows whether it did, another one can be prepared: `repeats` is `{state, at}`, `sent` or `maybe` and when, Inicio says it above the address, and `prepare_change` gives `repeated: true`. It is of what the agent prepared: a letter that its person corrected before sending it counts as the one that was prepared.
+
+**One with the key of the mailbox in its words does not leave,** and its reason is `has_key`. Its subject and its words are erased at that moment, and what stays until it is read is who it was for and why it did not go.
 
 ### Submitting once
 

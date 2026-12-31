@@ -78,7 +78,7 @@ export function letterOf(body, input, op, { contact }) {
 
 /**
  * The same letter as it is now, with `why` it cannot go any more: the `contact` is not there or has another name or address, or this person does not see
- * that `client`. Of one who wrote, `known` is the contact of a client that they see who has that address.
+ * that `client`. Of one who wrote, `known` is the contact of a client that they see who has that address, with the others who have the same one in `also`.
  */
 export async function letterNow(tx, permissions, person, { contact, wrote, ...letter }) {
   const clients = await clientsOf(tx, permissions, person), of = id => clients.find(client => client.id === id);
@@ -89,8 +89,16 @@ export async function letterNow(tx, permissions, person, { contact, wrote, ...le
     const same = row?.name === contact.name && row.email === letter.to;
     return { ...letter, contact: { name: contact.name, role: same ? row.role : contact.role, client }, wrote: null, why: same ? null : "contact" };
   }
-  const [known] = await tx.query("SELECT name, client_id FROM oiksys_client_contacts WHERE lower(email)=lower($1) AND client_id = ANY($2) ORDER BY id LIMIT 1", [letter.to, clients.map(({ id }) => id)]);
-  return { ...letter, contact: null, wrote: { ...wrote, known: known ? { name: known.name, client: of(known.client_id) } : null }, why: null };
+  const rows = await tx.query("SELECT name, client_id FROM oiksys_client_contacts WHERE lower(email)=lower($1) AND client_id = ANY($2) ORDER BY name, id LIMIT 20", [letter.to, clients.map(({ id }) => id)]);
+  const [known, ...also] = rows.map(row => ({ name: row.name, client: of(row.client_id) }));
+  return { ...letter, contact: null, wrote: { ...wrote, known: known ? { ...known, also } : null }, why: null };
+}
+
+/** When a letter with these same words went to that address, `{ state, at }`: `sent`, or `maybe` if nobody knows whether it left. Of one that was read only its `digest` is left, and that is enough. */
+export async function repeatOf(tx, { person_id: person, digest }) {
+  const [last] = await tx.query(`SELECT l.ended, p.outcome FROM oiksys_proposals l JOIN oiksys_proposal_parts p ON p.proposal_id=l.id WHERE l.person_id=$1 AND l.operation=$2 AND l.digest=$3 AND l.result='ended'
+    AND p.outcome IN ('["done"]','["unknown"]') ORDER BY p.outcome, l.ended DESC LIMIT 1`, [person, WRITE, digest]);
+  return last ? { state: last.outcome === '["done"]' ? "sent" : "maybe", at: new Date(Number(last.ended)).toISOString() } : null;
 }
 
 /** As a kind of personal change (personal-change.mjs). `finds`: who it is for is looked for in the portal before the program hears of it. */
@@ -99,8 +107,8 @@ export const firstLetter = {
   finds: contactCalled,
   asks: ({ ref }, { contact }) => (contact ? { to: contact.email } : { ref }),
   prepared: letterOf,
-  // Two letters to the same person are two. The same one is not prepared twice.
-  digest: (op, { letter: { contact, to }, items: [{ seal }] }, { subject, text }) => version([op.id, contact?.id ?? seal.stamp, to, subject, text]),
+  // Two letters to the same person are two. The same one is not prepared twice, whether they were called by their name or by a letter of theirs.
+  digest: (op, { letter: { to } }, { subject, text }) => version([op.id, to.toLowerCase(), subject, text]),
   approve(op, { letter }) {
     if (letter?.why) fail(409, "changed");
     if (op?.smtp !== 465 || !letter?.ready) fail(409, "send_not_connected");

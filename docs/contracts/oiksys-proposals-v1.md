@@ -372,5 +372,5 @@ Whoever receives it is in the same request that creates it, and Plane tells nobo
 ## 5. What is kept
 
 The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. After that, only who, with which connection, which change, in which
-clients, how many things, who received it and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T). There is also each one that a program refused to prepare, with its reason.
+clients, how many things, who received it and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T). Of its words there is only a digest, that says whether [a new letter](oiksys-mail-v1.md#writing-first) is the same as one that left, and cannot be read back. There is also each one that a program refused to prepare, with its reason.
 Its person and whoever administers [read it](oiksys-agent-reads-v1.md#the-changes-that-it-proposed), of the clients that they see. A personal change, only its person.

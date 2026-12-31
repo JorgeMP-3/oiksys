@@ -14,6 +14,7 @@ export function firstLetter(list, words, changes, disabled) {
   if (why === "client") return nothing;
   const address = html`<strong><bdi dir="ltr">${to}</bdi></strong>`, known = wrote?.known;
   return html`<section class="ok-mail-reply">
+    ${waits && letter.repeats ? html`<p class="ok-alert is-warn"><span>${words.repeats[letter.repeats.state](letter.repeats.on)}</span></p>` : nothing}
     ${contact ? html`<p class="ok-message-to">${face({ name: contact.name }, "l")}<span>${address}<br><bdi>${why ? words.before : words.card(contact)}</bdi></span></p>`
       : html`<p>${words.to} ${address}</p>
         <p>${words.wrote(wrote.name)} <time datetime=${wrote.received_at} title=${wrote.received}>${wrote.received}</time>. ${words.check[wrote.check]}.</p>

@@ -43,6 +43,8 @@ export default {
   agentSearch: { purpose: "Buscar en OikSys lo mismo que encuentro yo", program: "Búsqueda", known: "Lo que sabemos" },
   // Inicio, read by the agent of a person (agent-home.mjs). `became`: how it is called when it could not be read.
   agentHome: { purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", program: "Inicio", became: "qué ha pasado con lo que prepararon tus agentes" },
+  // What is left of a letter that had the key of the mailbox inside.
+  erasedLetter: { subject: "Asunto borrado", text: "Texto borrado." },
   notFound: "No encontrado",
   previewGone: "Esta vista previa se ha retirado. Pide un nuevo enlace a quien te la envió.",
   secondFactor: {
