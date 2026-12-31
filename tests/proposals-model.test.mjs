@@ -46,7 +46,7 @@ test("nothing is believed of an answer that is not one, and a character that is 
     { proposals: [waiting({ parts: [part("a", "B", { items: [item("one", ["Mateo"]), item("two")] })] })] }, { proposals: [{ ...over(done, done), yes_at: undefined }] }, { proposals: [{ ...over(done, done), begins_at: "soon" }] }]) assert.throws(() => changeRows(wrong), { message: "proposals_invalid" });
   const [row] = rowsOf(waiting({ subject: "Car\u202Etel\nx", parts: [part("a", "Benimar", { text: "uno\ndos\u200B\u0007", items: [item("a\u2066b", [person("Ma\u200Dteo", "p1", { src: "/photo", version: 2 })]), item("c")] })] }));
   assert.equal(row.title, "Car tel x, para Benimar");
-  assert.deepEqual([row.list.parts[0].text, row.list.parts[0].items[0].title, row.list.parts[0].items[0].who], ["uno\ndos  ", "a b", [{ name: "Ma teo", id: "p1", photo: { src: "/photo", version: 2 } }]]);
+  assert.deepEqual([row.list.parts[0].text, row.list.parts[0].items[0].title, row.list.parts[0].items[0].who], ["uno\ndos", "a b", [{ name: "Ma teo", id: "p1", photo: { src: "/photo", version: 2 } }]]);
 });
 
 const talk = (text, own = {}, more = {}) => waiting({ operation: "canales.say@1", leaves: "Canales", subject: "Obrador Lumbre", parts: [{ client: null, things: 1, text, message: { program: "Canales", account: "marta", place: "Canal", where: "Obrador Lumbre", everybody: ["@canal", "@todos"], ...own }, items: [item("Obrador Lumbre", [])], without: [], ...more }] });
