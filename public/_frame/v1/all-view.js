@@ -68,6 +68,7 @@ function plan(app, plane, answer, status, whom) {
   const connect = link ? app.href + "_key/" : can ? connectHref("/auth/plane/connect") : null;
   return html`<section class="ok-plan">
     ${title(which, disconnected ? "" : which.out ? t.apart : t.inside)}
+    ${app.responsible ? html`<small>${H.responsible(app.responsible)}</small>` : nothing}
     ${disconnected ? html`<h2>${t.notYet}</h2><p>${can ? t.once : whom(t.nameFirst)}</p>
       ${can ? linkButton({ label: t.connect, href: connect, variant: "primary" }) : connect ? html`<a class="ok-app-more" href=${connect}>${t.who}</a>` : nothing}`
     : html`${status(app)}

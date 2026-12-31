@@ -6,7 +6,7 @@ import { browsers, openOn, patient } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after }), ALL = "/next/todo/", TODAY = "**/api/citas/v1/inicio";
 const computer = browsers(["computer"])[0], phone = browsers(["phone"])[0];
-describe("Aplicaciones", { skip: computer.launch ? false : "the engine is not installed" }, () => {
+describe("the applications page", { skip: computer.launch ? false : "the engine is not installed" }, () => {
   let company, browser;
   before(async () => { [company, browser] = await Promise.all([start(), computer.launch()]); await firstWeek(company); });
   after(async () => { await browser?.close(); await company?.close(); });
@@ -46,8 +46,13 @@ describe("Aplicaciones", { skip: computer.launch ? false : "the engine is not in
 
   for (const [who, size] of [["dueno", computer], ["empleado", phone]]) {
     open("the whole catalogue remains reachable for " + who, who, size, async ({ page, go }) => {
+      const read = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/tareas/v1/inicio");
       await go();
-      await page.locator(".ok-app-task").first().waitFor();
+      const response = await read;
+      await page.locator(".ok-plan h2, .ok-plan .ok-app-failed").first().waitFor();
+      const text = await page.locator(".ok-plan").innerText();
+      assert.equal(response.status(), 200, text);
+      assert.ok(await page.locator(".ok-app-task").count(), text);
       const names = await page.evaluate(() => JSON.parse(document.querySelector("#ok-data").textContent).catalogue.flatMap(({ items }) => items));
       assert.equal(names.some((one) => one.id === "administration"), who === "dueno");
       assert.equal(await page.locator('a[href="/equipo/"]').count() > 0, who === "dueno");

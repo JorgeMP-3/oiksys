@@ -38,15 +38,22 @@ for (const app of apps) {
 }
 if (plan) reads.set(plan, data.notes.includes("connect_plane") ? async () => ({ connect: (await session()).plane_connectable === true }) : sources.tasks);
 
-const decisions = createDecisions({ ready: session, run: ({ press, id }) => perform(send, "answer", { id, press }) });
+const find = (key) => state.get(campaign)?.rows?.find((one) => one.key === key);
+const decisions = createDecisions({ ready: session, run: ({ key, press, id }) => {
+  // A refresh may have shown another version or taken this piece away during the six seconds.
+  const row = find(key);
+  if (!row?.answering) return { ok: false, problem: { kind: "gone" } };
+  if (row.answering.revision !== press.revision) return { ok: false, problem: { kind: "changed" } };
+  return perform(send, "answer", { id, press });
+} });
 sentOnLeaving(decisions, { out: leaving });
 const whom = asking({ names: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person.name), T.clients.admins),
   anyone: T.clients.anyone, tell: draw });
 const team = teamTools({ tools, gallery, draw });
-const find = (key) => state.get(campaign)?.rows?.find((one) => one.key === key);
 const visible = (row) => !["held", "sending", "done"].includes(decisions.of(row.key)?.kind);
 async function open(key, back) {
   const { openLayer } = await import("./layer.js");
+  if (document.querySelector(".ok-layer[open]")) return;
   const series = state.get(campaign)?.rows?.filter(visible) ?? [];
   if (series.some((one) => one.key === key)) await openLayer({ series, at: key, decisions, back, find,
     reread: async () => { await latest.get(campaign); return (id) => Boolean(find(id)); } });
@@ -88,6 +95,10 @@ function load(app) {
   const task = work(app).catch(() => ({ down: true })).then((answer) => {
     if (latest.get(app) !== task) return;
     state.set(app, answer);
+    if (app === campaign) for (const row of answer.rows ?? []) {
+      const prior = decisions.of(row.key);
+      if (prior?.kind === "done" && row.answering && prior.press.revision !== row.answering.revision) decisions.forget(row.key);
+    }
     draw();
   });
   latest.set(app, task);
