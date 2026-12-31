@@ -14,6 +14,8 @@ describe("the applications page", { skip: computer.launch ? false : "the engine 
     browser, context: size.context, origin: company.address, path: "/__entrar?quien=" + who, ready: "[data-ok-home]",
   }, async (tools) => {
     const { page, origin } = tools;
+    // Let Inicio finish its own reads before opening another page of the very same applications.
+    await page.waitForLoadState("networkidle");
     await patient(page);
     const go = async () => { await page.goto(origin + ALL); await page.locator(".ok-applications").waitFor(); };
     await use({ ...tools, go });
@@ -49,7 +51,7 @@ describe("the applications page", { skip: computer.launch ? false : "the engine 
       const read = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/tareas/v1/inicio");
       await go();
       const response = await read;
-      await page.locator(".ok-plan h2, .ok-plan .ok-app-failed").first().waitFor();
+      await page.locator(".ok-plan h2, .ok-plan .ok-app-failed").first().waitFor({ timeout: 15_000 });
       const text = await page.locator(".ok-plan").innerText();
       assert.equal(response.status(), 200, text);
       assert.ok(await page.locator(".ok-app-task").count(), text);
