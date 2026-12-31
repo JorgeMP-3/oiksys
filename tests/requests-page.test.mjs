@@ -513,4 +513,111 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await block(page).getByText(`Contesta a tu pregunta: «${QUESTION}»`).waitFor();
     assert.deepEqual([await block(page).getByText("La encargada.").count(), await block(page).locator(".ok-asked").count(), (await olga.api(one)).body.request.state], [1, 0, "answered"]);
   });
+
+  open("whoever presses again because the yes takes long does not approve the question that comes in its place", "accounts", async ({ page, as }) => {
+    const ASKED = ["¿Qué día cierran?", "¿Qué día reparten?"], olga = await as("admin"), desk = olga.page, other = await as("admin"), touch = Boolean(context.hasTouch), sent = [];
+    // Two clients with nothing written, and two answers of the same size: the yes of the second one comes exactly where the first one was.
+    for (const [n, question] of ASKED.entries()) {
+      await page.goto(demo.address + LIST);
+      const at = `/api/bff/v1/clients/${await client(page, [EMPTY, QUICK][n])}/context`;
+      for (const { id, version } of (await olga.api(at)).body.texts) assert.equal((await olga.api(`${at}/${id}`, "DELETE", { version })).status, 200);
+      await page.reload();
+      await asks(page, [EMPTY, QUICK][n], question);
+    }
+    const waits = async () => (await other.api("/api/bff/v1/requests")).body.to_answer.filter(({ question }) => ASKED.includes(question));
+    for (const { id, question } of await waits()) assert.equal((await other.api(`/api/bff/v1/requests/${id}/draft`, "PUT", { draft_id: null, title: question.slice(1, -1), text: "El lunes." })).status, 200);
+    // Only questions wait for her, so that when one goes the other one leads.
+    await desk.route((url) => !/^\/(api\/bff|auth)\//.test(url.pathname), (route) => (route.request().resourceType() === "fetch" ? route.abort() : route.continue()));
+    await desk.route((url) => url.pathname === "/api/bff/v1/requests", async (route) => { const response = await route.fetch(), body = await response.json(); await route.fulfill({ response, json: { ...body, to_answer: body.to_answer.filter(({ question }) => ASKED.includes(question)) } }); });
+    await desk.goto(demo.address + HOME);
+    await desk.locator(".ok-list-area[aria-busy=false]").waitFor();
+    const title = desk.locator("#ok-lead-title"), led = async () => (await title.innerText()).replace(/\s+/g, " ");
+    if (touch) await desk.locator(".ok-list-area .ok-row-main").first().click();
+    await title.waitFor();
+    const approve = button(panel(desk), "Aprobar"), first = await led();
+    assert.ok(ASKED.includes(first), first);
+    await approve.waitFor();
+    desk.on("request", (own) => own.method() !== "GET" && own.url().includes("/requests/") && sent.push(own.method()));
+    await desk.route("**/approve", async (route) => { const response = await route.fetch(); await new Promise((done) => setTimeout(done, 1200)); await route.fulfill({ response }); });
+    await approve.scrollIntoViewIfNeeded();
+    await calm(desk);
+    const at = await middle(approve);
+    // The second press comes as soon as there is something else to press there, or a second after the page has changed.
+    const again = desk.evaluate(([x, y]) => new Promise((done) => {
+      const now = () => document.querySelector("#ok-lead-title, #ok-panel-title")?.textContent, before = now();
+      let since = null;
+      const timer = setInterval(() => {
+        const one = document.elementFromPoint(x, y), key = one?.closest("a, button, label")?.textContent.trim() ?? "";
+        if (now() !== before) since ??= performance.now();
+        if (since === null || (!key && performance.now() - since < 1000)) return;
+        clearInterval(timer);
+        one?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, detail: 1, clientX: x, clientY: y }));
+        done([key, Math.round(performance.now() - since)]);
+      }, 20);
+    }), at);
+    await presses(desk, touch, 0, at);
+    const [key, ms] = await again;
+    await calm(desk);
+    if (!touch) assert.equal(key, "Aprobar", "the yes of the other one is under the finger");
+    assert.deepEqual([sent, (await waits()).length], [["POST"], 1], `«${key}», ${ms} ms after`);
+    // Once it has been read, the same place is for it.
+    if (touch) return;
+    await reads(desk);
+    await desk.mouse.click(...at);
+    await panel(desk).waitFor({ state: "detached" });
+    assert.deepEqual([sent, (await waits()).length], [["POST", "POST"], 0]);
+  });
+
+  open("the keyboard goes on in what has just been read, and closing a form shows what changed behind it", "accounts", async ({ page, as }) => {
+    const QUESTION = "¿Quién lleva las llaves?", olga = await as("admin"), desk = olga.page, other = await as("admin"), lines = (word) => Array.from({ length: 30 }, (_, n) => `${word} ${n + 1}.`).join("\n");
+    await asks(page, EMPTY, QUESTION);
+    await opens(desk, QUESTION);
+    await writes(desk, lines("Antes"));
+    const one = "/api/bff/v1/requests/" + new URL(desk.url()).searchParams.get("abre").split(":")[1], read = button(panel(desk), "He leído el cambio");
+    const change = async (word) => { const { draft } = (await other.api(one)).body.request; assert.equal((await other.api(one + "/draft", "PUT", { draft_id: draft.id, title: "Llaves", text: lines(word) })).status, 200); const again = desk.waitForResponse((answer) => answer.url().endsWith(one)); await desk.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await again; };
+    await change("Ahora");
+    await read.waitFor();
+    await read.focus();
+    await desk.keyboard.press("Enter");
+    await read.waitFor({ state: "detached" });
+    assert.equal(await focused(desk), "Esto es lo que se guardará");
+    // From there, Tab goes to what can be done with it.
+    await desk.keyboard.press("Tab");
+    assert.ok(await panel(desk).evaluate((it) => it.contains(document.activeElement) && document.activeElement.matches("a, button, input")));
+
+    const edit = button(panel(desk), "Cambiar");
+    await edit.scrollIntoViewIfNeeded();
+    await edit.click();
+    await form(desk).locator("textarea").waitFor();
+    await change("Después");
+    await calm(desk);
+    await leaves(desk);
+    await closed(desk);
+    await read.waitFor();
+    const seen = await panel(desk).locator("#ok-changed").evaluate((it) => { const { top, bottom } = it.getBoundingClientRect(); return [top >= 0 && bottom <= innerHeight, document.activeElement === it]; });
+    assert.deepEqual(seen, [true, true]);
+  });
+
+  open("an answer that is further down is not taken as read until it is in sight", "accounts", async ({ page, as }) => {
+    const ASKED = ["¿Dónde se aparca?", "¿Dónde se descarga?"], olga = await as("admin"), id = await client(page, KNOWN), told = () => page.evaluate(() => JSON.parse(Object.entries(localStorage).find(([key]) => key.startsWith("ok:answers-read:"))?.[1] ?? "[]"));
+    const made = [];
+    for (const question of ASKED) {
+      await asks(page, KNOWN, question);
+      const { id: one } = (await olga.api("/api/bff/v1/requests")).body.to_answer.find((it) => it.question === question), at = "/api/bff/v1/requests/" + one;
+      assert.equal((await olga.api(at + "/draft", "PUT", { draft_id: null, title: question.slice(1, -1), text: Array.from({ length: 40 }, (_, n) => `Paso ${n + 1}.`).join("\n") })).status, 200);
+      const { draft, review } = (await olga.api(at)).body.request;
+      assert.equal((await olga.api(at + "/approve", "POST", { draft_id: draft.id, known: review.known, choice: "new", text_id: null })).status, 200);
+      made.push(one);
+    }
+    await page.goto(`${demo.address}${LIST}?cliente=${id}`);
+    const lines = page.locator("[data-ok-answer]"), mine = (one) => page.locator(`[data-ok-answer="${one}"]`);
+    for (const one of made) await mine(one).waitFor({ state: "attached" });
+    await page.waitForLoadState("networkidle");
+    const inSight = (one) => mine(one).evaluate((it) => { const { top, bottom } = it.getBoundingClientRect(); return top < innerHeight && bottom > 0; }), before = [];
+    for (const one of made) before.push(await inSight(one));
+    assert.ok(before.includes(false), "one of the two is out of the screen");
+    assert.deepEqual(made.map((one, n) => [before[n], before[n]]), await Promise.all(made.map(async (one, n) => [before[n], (await told()).includes(one)])));
+    for (const one of made) { await mine(one).scrollIntoViewIfNeeded(); await page.waitForFunction((which) => Object.entries(localStorage).some(([key, value]) => key.startsWith("ok:answers-read:") && value.includes(which)), one); }
+    assert.equal(await lines.count() >= 2, true);
+  });
 });

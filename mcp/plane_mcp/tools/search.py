@@ -36,6 +36,8 @@ FAILED = ' Could not look in {names}: say so, and never that there is nothing th
 PARTIAL = ' Only a part of {names} was looked in: say so, and search with one more word, or again in a moment.'
 OFF_THERE = ' The company has turned off {names} for agents, so it was not looked in: say so if what they ask may be there.'
 CLOSED = f' The person has not allowed you to look in {{names}}: if what they ask may be there, say so. They allow it in «Mi perfil», «Tu agente», at {PROFILE}.'
+NOT_YET = (' The installed version of {names} does not let an agent search there, so it was not looked in: say so if what they ask may be there, and never that there is nothing. '
+           'The person does find it with the search of the portal.')
 SOURCES = {'clients': 'the clients', 'contacts': 'the contacts', 'known': 'what is known of the clients', 'tools': 'the tools of the team', 'people': 'the people'}
 TEXTS = ('kind', 'title', 'text', 'phone', 'app', 'state', 'for_day', 'time', 'asks')
 MARKS = ('before', 'administers', 'left')
@@ -54,7 +56,7 @@ def told(body):
     """What the agent has to know of this answer, besides what was found."""
     kinds = {one['kind'] for one in body['found']}
     message = DATA + ''.join(text for kind, text in (('known', KNOWN), ('contact', CONTACT), ('work', WORK)) if kind in kinds) if kinds else NOTHING
-    for key, text in (('more', MORE), ('failed', FAILED), ('partial', PARTIAL), ('disabled', OFF_THERE), ('not_allowed', CLOSED)):
+    for key, text in (('more', MORE), ('failed', FAILED), ('partial', PARTIAL), ('disabled', OFF_THERE), ('not_allowed', CLOSED), ('not_offered', NOT_YET)):
         if names := [SOURCES.get(str(name), f'«{name}»') for name in body[key]]:
             message += text.format(names=', '.join(names))
     return message
@@ -90,7 +92,7 @@ def register(server, bridge):
                 raise ToolError(UNAVAILABLE)
             found = [row(one) for one in body['found']]
             noun = {'client_noun': {key: str(body['client_noun'][key]) for key in ('singular', 'plural', 'gender')}} if 'client_noun' in body else {}
-            return {'result': 'found' if found else 'nothing_found', 'message': told(body) + (' Use client_noun for client labels. Keep names and titles unchanged.' if noun else ''),
+            return {'result': 'found' if found else 'nothing_found', 'message': told({'not_offered': [], **body}) + (' Use client_noun for client labels. Keep names and titles unchanged.' if noun else ''),
                     'time_zone': installation.TIME_ZONE, 'found': found, **noun}
         except (httpx.HTTPError, AttributeError, KeyError, TypeError, ValueError, RecursionError):
             raise ToolError(UNAVAILABLE) from None

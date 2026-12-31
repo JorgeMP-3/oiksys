@@ -361,6 +361,8 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 - **Where nobody else can answer, it is said before they write.** The page reads `request-areas` with what is known of the client. When
   there is none, that takes the place of «Preguntar»: the owner reads which permission somebody else needs, with the link to
   Administración, and the others, whom to ask. What was already half written can still be opened. If it cannot be read, the button stays.
+- **Nobody is chosen in place of who they chose.** Only one is already chosen when there is only one and they had chosen nobody. When whoever they chose stops being able to answer, the page says so
+  and they choose again. If they press «Preguntar» before the names are there, the page waits for them, and sends nothing without somebody chosen.
 - **A page that stays open finds the answer by itself.** While a question of theirs waits, what they asked is read again every 30 seconds, not
   with the tab out of sight nor with a form open. When it could not be read, what is on the screen stays.
 - **It is answered in** [Inicio](oiksys-work-v1.md), by whoever has `your_turn`. The question opens in a panel of its own, which
@@ -382,17 +384,20 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 - **Whoever asked finds in Inicio what they are asked back,** under their own question, and it leaves when they write or press «Visto». The area has it again. «Visto» is the first button when nothing is asked of them.
 - **It ends from the reply that answers it.** Under the last thing that the area said is «Esto lo contesta: guardarlo y terminar», which opens the answer with those words, to be corrected and approved as always.
 - **What was said is folded under the text that was kept,** in the page of the client, for whoever asked and for seven days, which is when they are told of the answer. For whoever answered it is not there: no list says which text came from which question to them.
-- **Whoever asked is told in «Avisos»,** for seven days since it was answered. That it has been read is noted in that browser only, so
+- **Whoever asked is told in «Avisos»,** for seven days since it was answered. It counts as read when it has been in sight,
+  not when the page of the client opens with it further down. That it has been read is noted in that browser only, so
   another one says it again. In the page of the client, the text says which question of theirs it answers, those same days.
 - **Nothing is sent again by itself.** What is half written stays in that tab, and when no answer came the page says that it is not known
   whether it was kept: pressing again repeats nothing. If a question that did arrive was withdrawn since, the page says so, and pressing again asks another one.
-- **Withdrawing reads the question before it deletes it.** If it has just been answered, nothing is withdrawn: the page says that it has an answer, and shows it.
+- **Withdrawing reads the question before it deletes it.** If it has just been answered, nothing is withdrawn: the page says that it has an answer, and shows it. When it is not found,
+  the page asks whether they still read that client before it says that it was withdrawn: if somebody took the client away from them, the question is still there, and nothing says the contrary.
 - **What is approved or thrown away is what was on the screen.** The page reads the question again by itself. When the answer, what
   is written of the client or what was said is another one, it says so, and nothing can be approved or thrown away before they press «He leído el cambio»:
   also when the other one comes with the refusal of a press (`409`). Each press sends the `draft_id` and the `known` that were drawn. The
   same in the form: an answer that somebody else wrote meanwhile is shown in it, and is replaced only after pressing that. In the panel, the
   notice and that button are above what is new, and the page goes to them: whoever goes on pressing where «Aprobar» was presses nothing.
-  Where that button comes out under the finger, as on a phone, a press in the same place counts only after a second without pressing.
+  Where that button comes out under the finger, as on a phone, a press in the same place counts only after a second without pressing. The same when
+  the question of the panel gives its place to the next one: the second is counted from when it came, so who presses again because the yes takes long does not approve what they have not read.
 - **A form that is open stays** until whoever writes closes it, with their words and with what became of the question, also when it no longer waits for them.
 - **When the question is out of their reach** (`403` or `404` on reading it), of what they had read nothing stays, also with something half written: not the client, who asked, the
   question, what was said or the words that the form began with. What they had touched stays, in the row, in the panel and in the form, until they

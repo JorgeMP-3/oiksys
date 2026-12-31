@@ -684,13 +684,27 @@ test("where nobody else can answer it is known before anything is written, and i
   assert.equal(one.asking.half(HOTEL.id), true);
 });
 
-test("an area that can no longer answer is chosen again, and with one alone there is nothing to choose", async () => {
-  const store = company(), one = page(store);
+test("an area that can no longer answer is chosen again, and nobody takes the place of who they had chosen", async () => {
+  const LEFT = [{ id: "management", name: "Gerencia", people: [LUIS] }], store = company(), one = page(store);
   await one.fill();
   store.way.next.push(no(409, "cannot_be_answered"));
-  store.way.areas = [{ id: "management", name: "Gerencia", people: [LUIS] }];
+  store.way.areas = LEFT;
   await one.asking.submit();
-  assert.deepEqual([one.asking.form().problem.kind, one.asking.form().question, one.asking.form().area], ["area", ASKED, "management"]);
+  assert.deepEqual([one.asking.form().problem.kind, one.asking.form().question, one.asking.form().area, one.asking.form().busy], ["area", ASKED, null, false]);
+  // The same when it is known by reading, with what was half written, or after it was withdrawn from another place.
+  const kept = page(store, new Map(one.tab));
+  store.way.areas = [{ id: "admin", name: "Administrador", people: [OLGA] }, ...LEFT];
+  await kept.fill();
+  store.way.areas = LEFT;
+  const again = page(store, kept.tab);
+  await again.asking.ask(HOTEL.id);
+  assert.deepEqual([again.asking.form().question, again.asking.form().area], [ASKED, null]);
+  await again.asking.submit();
+  assert.deepEqual([again.asking.form().problem.kind, store.all.size], ["noArea", 0]);
+  // With one alone, and nobody chosen before, there is nothing to choose.
+  const fresh = page(store);
+  await fresh.asking.ask(HOTEL.id);
+  assert.equal(fresh.asking.form().area, "management");
   store.way.refuse = (url) => url.endsWith("/request-areas") && 503;
   one.asking.close();
   one.asking.ask(HOTEL.id);
@@ -699,6 +713,90 @@ test("an area that can no longer answer is chosen again, and with one alone ther
   store.way.refuse = (url) => url.endsWith("/request-areas") && 403;
   await one.asking.areas();
   assert.equal(one.asking.form().problem.kind, "denied");
+});
+
+test("whoever presses before the names are there waits for them, and is not told that somebody has to be chosen", async () => {
+  const early = async (areas) => {
+    const store = company(), one = page(store), { read } = store.as(BEA, new Map());
+    store.way.areas = areas;
+    let free;
+    const held = new Promise((done) => { free = done; }), asking = createAsking({ ...store.as(BEA, one.tab), read: async (url) => { if (url.endsWith("/request-areas")) await held; return read(url); }, done: () => {} });
+    asking.ask(HOTEL.id);
+    asking.type({ question: ASKED });
+    const sent = asking.submit();
+    await tick();
+    assert.deepEqual([asking.form().busy, asking.form().problem, store.all.size], [true, null, 0]);
+    free();
+    await sent;
+    return { store, asking };
+  };
+  // The only one there is answers it, and the question goes with that one press.
+  const alone = await early([{ id: "management", name: "Gerencia", people: [LUIS] }]);
+  assert.deepEqual([alone.asking.form(), alone.store.way.writes.length, alone.store.all.size], [null, 1, 1]);
+  // Among several, they choose, and it is said once they can.
+  const several = await early();
+  assert.deepEqual([several.asking.form().problem.kind, several.asking.form().areas.list.length, several.asking.form().busy, several.store.all.size], ["noArea", 2, false, 0]);
+  // What could not be read says so by itself, and pressing reads it again.
+  const store = company(), one = page(store);
+  store.way.refuse = () => 503;
+  await one.asking.ask(HOTEL.id);
+  one.asking.type({ question: ASKED });
+  await one.asking.submit();
+  assert.deepEqual([one.asking.form().areas.kind, one.asking.form().problem, one.asking.form().busy], ["down", null, false]);
+  store.way.refuse = null;
+  store.way.areas = [{ id: "admin", name: "Administrador", people: [OLGA] }];
+  await one.asking.submit();
+  assert.deepEqual([one.asking.form(), store.all.size], [null, 1]);
+});
+
+test("a question of a client that was taken away meanwhile is not said to be withdrawn: it is still there", async () => {
+  const store = company(), one = page(store);
+  store.ask();
+  await one.asking.load(HOTEL.id);
+  const [mine] = one.asking.of(HOTEL.id).waiting;
+  one.known.length = 0;
+  // Without the client, or only without what is known of it: the question answers the same.
+  for (const status of [404, 403]) {
+    store.way.refuse = (url) => (url.endsWith("/request-areas") ? status : 404);
+    store.way.next.push(no(404, "not_found"));
+    await one.asking.withdraw(HOTEL.id, mine);
+    assert.deepEqual([one.done, store.all.size, one.asking.busy("one")], [[], 1, false], String(status));
+  }
+  assert.ok(one.known.length, "the page reads what became of the client");
+  // Nobody knows which of the two it is: it is not said either.
+  store.way.refuse = null;
+  await one.asking.load(HOTEL.id);
+  store.way.next.push(no(404, "not_found"));
+  store.way.refuse = (url) => url.endsWith("/request-areas") && 503;
+  await one.asking.withdraw(HOTEL.id, mine);
+  assert.deepEqual([one.done, one.asking.problem("one"), store.all.size], [[], "unknown", 1]);
+  // Withdrawn from another place, and the client in sight: it is withdrawn, as they asked.
+  store.way.refuse = null;
+  store.write(BEA, "/requests/one", {}, "DELETE");
+  await one.asking.withdraw(HOTEL.id, mine);
+  assert.deepEqual([one.done, store.all.size], [[["withdrawn", ASKED, HOTEL.id]], 0]);
+});
+
+test("after reading a change, and after closing a form over one, they go on where there is something to read", async () => {
+  const store = company(), luis = (text) => store.write(LUIS, "/requests/one/draft", { draft_id: store.all.get("one").draft?.id ?? null, title: ASKED, text }, "PUT");
+  store.ask();
+  const one = await panel(store);
+  luis("A 30 días.");
+  await one.answers.look();
+  assert.deepEqual([one.answers.eyes(), one.answers.eyes()], ["ok-changed", null]);
+  one.answers.accept();
+  assert.equal(one.answers.eyes(), "ok-kept");
+  // Behind the form nothing moves. When it is closed, the notice is what comes first.
+  one.answers.write();
+  luis("A 90 días.");
+  await one.answers.look();
+  assert.equal(one.answers.eyes(), null);
+  one.answers.close();
+  assert.deepEqual([one.answers.eyes(), one.now().changed, one.now().form], ["ok-changed", "draft", null]);
+  one.answers.accept();
+  one.answers.write();
+  one.answers.close();
+  assert.equal(one.answers.eyes(), "ok-kept", "with nothing new, closing moves nothing");
 });
 
 test("one's own questions: withdrawn, answered, and what could not be read is not that there are none", async () => {
