@@ -124,6 +124,23 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
   }, viewport);
 
+  open("the phone agent and the company stay visible on the blue header", "/next/clientes/", ".is-directory", async ({ page }) => {
+    const colours = () => page.locator(".ok-crown").evaluate(header => {
+      const company = getComputedStyle(header.querySelector(".ok-brand-company")), mark = getComputedStyle(header.querySelector(".is-agent"));
+      return { bar: getComputedStyle(header).backgroundColor, name: company.color, piece: mark.color, square: mark.backgroundColor };
+    });
+    const light = await colours();
+    assert.equal(light.bar, light.piece);
+    assert.equal(light.square, light.name);
+    assert.notEqual(light.square, light.bar);
+    await page.locator(".ok-crown .ok-agent-menu summary").tap();
+    assert.deepEqual(await colours(), light);
+    await page.evaluate(() => { document.documentElement.dataset.okMode = "dark"; });
+    const dark = await colours();
+    assert.notEqual(dark.bar, dark.square);
+    assert.notEqual(dark.piece, dark.square);
+  }, { width: 390, height: 844 });
+
   open("the four words fit at the foot and stay when the account scrolls away", "/next/", ".ok-row", async ({ page }) => {
     const words = page.locator(".ok-bar li > a, .ok-bar .ok-search-open");
     assert.deepEqual(await words.allInnerTexts(), ["Inicio", "Clientes", "Aplicaciones", "Buscar"]);
