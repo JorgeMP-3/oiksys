@@ -648,7 +648,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-mail-reply .ok-panel-text { white-space: pre-wrap; margin-block-start: 1rem; }
 /* What is about to leave with somebody's name is read at the size of what is read, also in a very wide window. */
 .ok-mail-reply, .ok-mail-reply textarea.ok-input { font-size: 1rem; }
-.ok-change-foot > .ok-known-do > .ok-alert { flex: 1 0 100%; margin: 0; }
+.ok-change-foot > .ok-known-do > :is(.ok-alert, .ok-problem) { flex: 1 0 100%; margin: 0; }
 .ok-known-do, .ok-known-half { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .ok-known-half > p { flex: 1 0 100%; color: var(--ok-warn); font-weight: 500; overflow-wrap: anywhere; }
 .ok-known-first > p { max-width: 32rem; color: var(--ok-fg-2); }

@@ -66,6 +66,20 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       await field.fill("Una línea larga con el texto entero. ".repeat(55));
       assert.ok(await field.evaluate(node => node.scrollHeight <= node.clientHeight + 1), "the whole draft is in the page");
       await field.fill(corrected);
+      // Inicio reads again by itself after two minutes, and meanwhile the connector says who the agent is. Her words stay in the box, and she is told.
+      agency.mine.verified = true;
+      await page.evaluate(() => { const { now } = Date; Date.now = () => now() + 121_000; });
+      const told_ = panel.getByText("Algo ha cambiado mientras escribías."), size = page.viewportSize();
+      await told_.waitFor({ timeout: 20_000 });
+      assert.equal(await field.inputValue(), corrected);
+      // Beside the yes, so it is in sight also in a low window and with a long answer.
+      await field.fill(corrected + "\nOtra línea.".repeat(30));
+      if (wide) await page.setViewportSize({ width: 1280, height: 720 });
+      await page.evaluate(() => scrollTo(0, 0));
+      assert.ok(await told_.evaluate(node => { const { top, bottom, left } = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(left + 4, (top + bottom) / 2)); }), "the notice is in sight");
+      if (shots) await page.screenshot({ path: `${shots}/told-${wide ? 1280 : 390}.png` });
+      await page.setViewportSize(size);
+      await field.fill(corrected);
       const send = panel.getByRole("button", { name: "Enviar respuesta" });
       assert.ok((await send.boundingBox()).height >= 44);
       assert.deepEqual(smtp.received, []);
