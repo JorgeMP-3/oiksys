@@ -282,9 +282,10 @@
 }
 @media (min-width: 60rem) and (max-width: 69.99rem) {
   .ok-topbar .ok-band:has(.ok-band-action:not([hidden])) { min-width: 11.5rem; }
-  .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-box { min-width: 3rem; }
-  .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-open { gap: 0; }
-  .ok-work .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-box kbd { display: none; }
+  /* Only its sign, and not two letters of its name. */
+  .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-box { flex: none; width: 2.875rem; min-width: 0; }
+  .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-open { justify-content: center; padding: 0; }
+  .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-open > :is(span, kbd) { display: none; }
 }
 @media (min-width: 60rem) and (max-width: 63.99rem) {
   .ok-topbar .ok-search-box { flex-basis: 8rem; }

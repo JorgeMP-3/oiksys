@@ -436,6 +436,11 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     for (const [from, to] of [[20, 12], [12, 9]]) {
       await put(lines(from, "Antes"));
       await opens(desk, QUESTION);
+      // On a computer the yes is in sight before anything is moved, however long the answer is.
+      if (wide && from === 20) for (const [width, height] of [[1440, 900], [1280, 720], [context.viewport.width, context.viewport.height]]) {
+        await desk.setViewportSize({ width, height });
+        assert.equal(await approve.evaluate((it) => { const { left, right, top, bottom } = it.getBoundingClientRect(); return scrollY === 0 && top > 0 && bottom <= innerHeight && [top + 2, bottom - 2].every((y) => it.contains(document.elementFromPoint((left + right) / 2, y))); }), true, `${width} × ${height}`);
+      }
       await panel(desk).getByRole("radio", { name: "Como un texto más" }).check();
       await approve.evaluate((it) => it.scrollIntoView({ block: "end" }));
       await calm(desk);

@@ -100,8 +100,7 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
         ${review ? html`<p>${Q.kept.where(client.name, review.readers)}</p>` : nothing}`, rest = html`
       ${several ? html`<div class="ok-fill"><fieldset><legend>${Q.kept.place}</legend>${may.approve.new ? pick("new", null, Q.kept.another) : nothing}${texts.map((one) => pick("replaces", one, Q.kept.instead(one.title)))}</fieldset></div>` : known({ review, may: { ...may, draft: true } }, state)}
       ${could.approve.new || could.approve.replaces ? nothing : quiet(Q.kept.stuck)}
-      ${told(state)}
-      ${acts.length ? html`<div class="ok-known-do">${acts}</div>` : nothing}`;
+      ${/* What is wrong goes with the buttons, which stay in sight in the sheet of Inicio (home.css). */ acts.length ? html`<div class="ok-known-do">${told(state)}${acts}</div>` : told(state)}`;
     return said ? html`<section class="ok-talk-paper is-kept" aria-labelledby="ok-kept">${kept}${rest}</section>` : html`<section class="ok-kept" aria-labelledby="ok-kept">${kept}</section>${rest}`;
   }
   const askDiscard = (draft, front) => ask({ title: Q.discard.title, text: Q.discard.text, body: (shut) => html`${box("", draft)}${askEnd(shut, button({ label: Q.discard.yes, variant: "primary", click: () => { shut(); answers.discard(front); } }))}` });
@@ -136,13 +135,13 @@ export function answersView({ answers, me, name, timeZone, people, close }) {
     return html`${differs(state)}${said}${drafts && !state.box?.ready ? html`${drafted(request, state)}${talk.box(request, state)}` : talked && !drafts ? talk.box(request, state, waiting(request, state)) : html`${talk.box(request, state)}${drafts ? drafted(request, state) : waiting(request, state)}`}`;
   }
   function panel(row) {
-    const state = answers.open(row.id), { request } = state, href = clientPageOf(row.client?.id, PAGES.clients), talked = Boolean(request?.messages?.length);
+    const state = answers.open(row.id), { request } = state, talked = Boolean(request?.messages?.length);
     return html`<article class="ok-panel is-request" ?data-talk=${talked} aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
       ${talked && request.state !== "answered" ? talk.turn(request) : nothing}
       ${request && lineOf(request.question) !== request.question.trim() ? html`<p class="ok-panel-text">${request.question}</p>` : nothing}
-      ${facts([[T.home.facts.client, href ? html`<a href=${href}>${row.client.name}</a>` : row.client?.name], [Q.by, request && row.kind !== "notice" && !talked && Q.asked(whoOf(request.asked_by), when(request.asked_at), request.asked_program)]])}
+      ${/* Its client is over the name of what leads, with its page. */ facts([[Q.by, request && row.kind !== "notice" && !talked && Q.asked(whoOf(request.asked_by), when(request.asked_at), request.asked_program)]])}
       ${inside(state)}
     </article>`;
   }
