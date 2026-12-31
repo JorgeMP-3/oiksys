@@ -227,7 +227,8 @@ export function facts(items) {
   const known = items.filter(([, value]) => value);
   return known.length ? html`<dl class="ok-about">${known.map(([name, value, late]) => html`<div><dt>${name}</dt><dd ?data-late=${late}>${value}</dd></div>`)}</dl>` : nothing;
 }
-export const askEnd = (close, yes) => html`<div class="ok-ask-end">${button({ label: T.cancel, click: close })}${yes}</div>`;
+// Keep the way out first for initial focus, especially when confirming a deletion. The primary action is drawn on the left.
+export const askEnd = (close, yes, label = T.cancel) => html`<div class="ok-ask-end">${button({ label, variant: "quiet", click: close })}${yes}</div>`;
 
 const narrow = matchMedia("(max-width: 45rem)");
 /** Whether this is a screen of one column, as a phone has. */

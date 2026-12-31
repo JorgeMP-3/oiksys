@@ -298,6 +298,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForFunction((title) => document.querySelector("#ok-client-title")?.textContent === title, alba);
       for (const again of [true, false]) {
         await act(page, wide, "Archivar");
+        const cancel = page.getByRole("dialog").getByRole("button", { name: "Cancelar" });
+        assert.ok(await cancel.evaluate((button) => document.activeElement === button), "the first Enter cannot archive a client");
         await page.getByRole("dialog").getByRole("button", { name: "Archivar" }).click();
         await client(page, alba).waitFor({ state: "detached" });
         if (!again) break;
