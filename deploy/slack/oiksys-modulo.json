@@ -2,9 +2,9 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "slack",
   "tipo": "aplicacion",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "titulo": "Slack",
-  "descripcion": "Pregunta a tu agente qué se ha dicho en un canal de Slack y contesta con tu nombre, después de leerlo.",
+  "descripcion": "Ve tus mensajes con los contactos de cada cliente en su ficha. Pregunta a tu agente por un canal de Slack y contesta con tu nombre, después de leerlo.",
   "ruta": "/slack/",
   "dueno": { "nombre": "OikSys", "correo": "slack@oiksys.example" },
   "capacidades": [],
@@ -110,6 +110,29 @@
         },
         "send": { "action": "slack_send_message", "say": { "channel_id": "{id}", "message": "{text}" }, "sent": "message_context.message_ts" }
       }
+    },
+    {
+      "id": "slack.recent", "version": "1", "dueno": "slack", "tipo": "lectura",
+      "purpose": "Leer tus últimos 5 mensajes con los contactos de un cliente en el canal de Slack con su nombre, de las últimas 4 semanas",
+      "permisos": ["slack:leer"], "por_cliente": true, "datos_personales": true,
+      "method": "GET", "path": "/api/slack/v1/mensajes",
+      "input": { "client": { "type": "string", "maxLength": 200, "help": "The client name, never a channel name or a message." } },
+      "output": {
+        "maxItems": 5,
+        "statuses": ["complete", "incomplete", "no_match", "several", "not_connected", "reconnect", "not_ready", "action_closed", "try_later", "unreachable"],
+        "fields": {
+          "date": { "type": "date" }, "time": { "type": "time" },
+          "direction": { "type": "string", "maxLength": 8 },
+          "contact": { "type": "string", "maxLength": 200, "outside": true },
+          "where": { "type": "string", "maxLength": 200, "outside": true },
+          "text": { "type": "string", "maxLength": 160, "nullable": true, "outside": true },
+          "open": { "type": "string", "maxLength": 200 }
+        }
+      },
+      "mcp": {
+        "channel": "slack.channel@1",
+        "members": { "action": "slack_list_channel_members", "say": { "channel_id": "{id}", "response_format": "detailed", "limit": 30 } }
+      }
     }
   ],
   "datos_propios": null,
@@ -134,6 +157,7 @@
       "actions": {
         "slack_list_user_channels": { "words": "Ver en qué canales estás", "writes": false },
         "slack_read_channel": { "words": "Leer los mensajes de un canal", "writes": false },
+        "slack_list_channel_members": { "words": "Ver quién está en el canal y comparar sus direcciones con las de los contactos del cliente", "writes": false },
         "slack_send_message": { "words": "Escribir un mensaje en un canal", "writes": true }
       },
       "steps": [
@@ -149,5 +173,5 @@
     "por_cliente": false,
     "acciones": { "leer": "Conectar una cuenta y leer sus canales con un agente", "escribir": "Escribir en esos canales tras revisar cada mensaje" }
   },
-  "interfaz": { "menu": true }
+  "interfaz": { "menu": true, "cliente": "/api/slack/v1/mensajes" }
 }

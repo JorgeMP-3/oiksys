@@ -89,7 +89,7 @@ function readIdentity(identity) {
 // session without deleting its row yet (a removal in the map of the own login) counts on the next request.
 // `capabilities(userId)`, if given, returns the current capability reading only the BFF's database: withdrawing
 // the administration counts on the next request, without waiting for the 15 s assertion to expire.
-export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, clientMail, b2, personalTokenActive, appReads, changes, now = Date.now }) {
+export function createIdentityHandler({ sessions, signer, authenticate, isInternalRequest, revalidate, secondFactor, secondFactorHolder, capabilities, membership, membershipMode, clientsPanel = '0', panelClients, applicationAllowed, clientMessages, b2, personalTokenActive, appReads, changes, now = Date.now }) {
   // `secondFactor(session, userId, hermes)`: false when that person must not enter Agentes from that session without the
   // second factor. Asked on every assertion of the agente audience, fresh or cached; without it, Agentes stays
   // closed. `hermes`: Hermes's panel (/agentes/hermes/), where the proof is required whatever the grant says right now.
@@ -204,9 +204,11 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
       if (target !== null && claims.aud !== 'equipo') fail(404, 'not_found');
       if (req.method !== 'GET') fail(405, 'method_not_allowed');
       // forward_auth preserves the original query; authority comes only from forwarded URI/session.
-      // Only a browser pass of the installed mailbox can ask about one client. An agent's client is bound to its live call.
-      const client = path === ME && claims.aud === 'mail' && claims.canal === undefined && !claims.membership_check
-        && INSTALLED.get('mail')?.mail && INSTALLED.get('mail').manifest.interfaz.cliente && req.url.startsWith(ME + '?client=')
+      // Only a personal browser pass of these installed sources. An agent's client is bound to its live call.
+      const source = INSTALLED.get(claims.aud);
+      const client = path === ME && claims.canal === undefined && !claims.membership_check && !claims.herramienta && !claims.intento
+        && (claims.aud === 'mail' && source?.mail || claims.aud === 'slack' && source?.mcp)
+        && source.manifest.interfaz.cliente && req.url.startsWith(ME + '?client=')
         ? req.url.slice((ME + '?client=').length) : null;
       if ((path === ME || target !== null) && req.url !== path && !CLIENT_ID.test(client)) fail(400, 'invalid_request');
       if (target !== null && !UUID.test(target)) fail(400, 'invalid_request');
@@ -375,7 +377,7 @@ export function createIdentityHandler({ sessions, signer, authenticate, isIntern
           value.capabilities = { manage_people: manage, see_clients: manage && value.capabilities?.see_clients === true && live.see_clients === true };
         }
         if (client !== null) {
-          const current = await clientMail(claims.sub, client);
+          const current = await clientMessages(claims.sub, client, claims.aud);
           if (!current) fail(404, 'not_found');
           Object.assign(value, current, { clientes: [{ id: client, nivel: 'read' }] });
         }

@@ -4,6 +4,8 @@
 import { createCipheriv, createDecipheriv, createHash, createPublicKey, hkdfSync, randomBytes, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { bare, UNSEEN } from "../mail-out/letter.mjs";
+import { WEEKS } from "../mail-out/recent.mjs";
+import { forAgent, fromChannel, withMembers } from "./recent.mjs";
 import { repeated } from "../way-out/way-out.mjs";
 import { conversation, textOf } from "./client.mjs";
 import { Failure } from "./failure.mjs";
@@ -129,8 +131,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     return { generation: said.agents_generation, may: said.member_type === "team" && said.permisos[application]?.leer === "*" };
   }
   /** Who asks and what, from the portal and while the call goes on: the agent cannot say another thing. */
-  async function live(pass) {
-    const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token });
+  async function live(pass, query = "") {
+    const me = await portal("identity/v1/me" + query, { "X-Oiksys-Identity": pass.token });
     if (me?.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version || !UUID.test(me.agents_generation) || pass.exp * 1000 <= now()) no(403, "forbidden");
     return me;
   }
@@ -222,7 +224,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
   // ---- One operation in the program
 
   /** Enters with the account of a person, and gives `work` how to call an action. Every one of the operation has to be the one that was accepted, and it is looked at before each call: it may be turned off or change while the one before is done. */
-  async function inside(one, actions, signal, work) {
+  async function inside(one, actions, signal, work, privateRead = false) {
     if (stateOf(one) !== "connected") throw new Failure(stateOf(one));
     const secret = keep.secretOf(keep.registration());
     const enter = async (keys) => {
@@ -242,7 +244,7 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     return work((name, say) => {
       const known = keep.actions();
       if (!actions.every((one_) => found.has(one_) && known.get(one_)?.state === "on" && known.get(one_).accepted.print === found.get(one_).print)) throw new Failure("action_closed", { undone: true });
-      return telling(name, talk.call(name, say));
+      return privateRead ? talk.call(name, say) : telling(name, talk.call(name, say));
     }, found);
   }
   /** Keeps what the program says of its actions. What changed closes for everybody. */
@@ -251,9 +253,10 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     tellOnce({ offers: [...found.keys()].filter((name) => /^[\w.-]{1,80}$/.test(name)).sort().slice(0, 60), missing: names.filter((name) => !found.has(name)) });
   }
   /** The rows of an answer, and whether the program says that it has more. They are in a list, or in a text that the card says how to read. */
-  function rowsOf(said, { action, list, prose, more }) {
+  function rowsOf(said, { action, list, prose, more }, quiet = false) {
     const found = pick(said, list), sentence = more && pick(said, more), { rows, wrong, more: left, next = null } = prose ? readers.get(prose)(found) ?? {} : { rows: found, more: Boolean(sentence) };
     if (!Array.isArray(rows) || !rows.every((row) => row && typeof row === "object")) {
+      if (quiet) throw new Failure("unreachable");
       // If the text is not where the card says, it may be in another field.
       const texts = typeof found === "string" ? [[list, found]] : Object.entries(said ?? {}).filter(([, value]) => typeof value === "string" && value.includes("\n")).slice(0, 3);
       tellOnce({ not_understood: action }, { ...wrong, fields: fieldsOf(said, "", 1), layout: Object.fromEntries(texts.map(([name, text]) => [nameOf(name), layoutOf(text, prose)])) });
@@ -261,14 +264,14 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     }
     // Beside a text, a sentence says whether this is all. If it is not one of the known ones, it may not be.
     if (!prose || !more || typeof sentence !== "string" || !sentence.trim() || prose.end.some((one) => sentence.trim().startsWith(one))) return { rows, more: left, next };
-    tellOnce({ more: action }, { layout: { [nameOf(more)]: layoutOf(sentence, prose) } });
+    if (!quiet) tellOnce({ more: action }, { layout: { [nameOf(more)]: layoutOf(sentence, prose) } });
     return { rows, more: true, next };
   }
   /** The places of this person, as the program calls them, among which `find` looks: page after page, until there are no more or until the one that is `sought`. `more`: some have not come. */
-  async function placesOf(call, find, where, sought = () => false) {
+  async function placesOf(call, find, where, sought = () => false, quiet = false) {
     const all = new Map();
     for (let page = 0, from = null; page < PAGES; page++) {
-      const { rows, more, next } = rowsOf(await call(find.action, { ...filled(find.say, { where }), ...(from === null ? {} : { [find.next]: from }) }), find);
+      const { rows, more, next } = rowsOf(await call(find.action, { ...filled(find.say, { where }), ...(from === null ? {} : { [find.next]: from }) }), find, quiet);
       for (const row of rows) {
         const key = pick(row, find.id), called = cleaned(pick(row, find.name), 200)?.text;
         // A place may move from one page to the next one while they are asked for.
@@ -292,6 +295,52 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
   const failureOf = (error) => { if (error instanceof Refused) throw error; return error instanceof Failure ? error : new Failure("unreachable"); };
   /** Whether it is still the same connection at the end. */
   const same = (one) => { const current = keep.own(one.person); return current?.id === one.id && stateOf(current) === "connected"; };
+
+  // ---- A client card and the same read with a separate agent grant
+
+  const recent = operations.get("slack.recent@1");
+  async function exchange(pass, me, one, closed) {
+    const empty = status => ({ messages: [], status });
+    if (stateOf(one) !== "connected") return empty(stateOf(one));
+    if (!me.contacts.length) return empty("complete");
+    const { channel, members } = recent.mcp, { find, read } = operations.get(channel).mcp;
+    try {
+      charge(pass.sub);
+      return await inside(one, [find.action, read.action, members.action], within(closed, wait.work), async call => {
+        // Never send the client's name or addresses to Slack. No partial channel names or guesses on an unfinished list.
+        const { all, more } = await placesOf(call, find, undefined, undefined, true);
+        const name = plain(me.client_name), matches = all.filter(place => name && plain(place.name) === name);
+        if (more || matches.length > 1) return empty("several");
+        if (!matches.length) return empty("no_match");
+        const [place] = matches, { id } = place, since = now() - WEEKS * 7 * DAY;
+        if (!/^[CG][A-Z0-9]{2,30}$/.test(id) || place.name.length >= 200) return empty("unreachable");
+        const said = await call(read.action, { ...filled(read.say, { id }), oldest: String(Math.floor(since / 1000)) });
+        if (typeof said?.messages !== "string" || said.messages.split("\n", 1)[0].trimEnd() !== `Channel: #${place.name} (${id})`) return empty("unreachable");
+        const rows = rowsOf(said, read, true);
+        const names = withMembers(one.account, me.contacts, await call(members.action, filled(members.say, { id })));
+        return fromChannel({ ...rows, place, account: one.account, names, since, now: now(), momentOf });
+      }, true);
+    } catch (error) { return empty(failureOf(error).code); }
+  }
+
+  async function messages(req, pass, closed) {
+    const agent = pass.canal === "agent", client = /^\?client=(cl_[0-9a-hjkmnp-tv-z]{26})$/.exec(req.url.slice(recent.path.length))?.[1];
+    if (req.method !== "GET" || ["herramienta", "intento", "approval", "membership_check"].some(key => Object.hasOwn(pass, key))) no(403, "forbidden");
+    if (agent) {
+      if (pass.operation !== "slack.recent@1" || !UUID.test(pass.connection_id) || req.url !== recent.path) no(403, "forbidden");
+      once(pass);
+    } else if (pass.canal !== undefined || pass.operation !== undefined || !client) no(403, "forbidden");
+    const query = agent ? "" : "?client=" + client, me = await live(pass, query), target = me.clientes?.[0]?.id;
+    if (!target || me.clientes.length !== 1 || !agent && target !== client || typeof me.client_name !== "string" || !Array.isArray(me.contacts)) no(403, "forbidden");
+    const one = alive(pass.sub, me.agents_generation);
+    const result = await exchange(pass, me, one, closed), after = await live(pass, query);
+    if (after.agents_generation !== me.agents_generation || after.clientes?.[0]?.id !== target || after.client_name !== me.client_name
+        || JSON.stringify(after.contacts) !== JSON.stringify(me.contacts) || keep.own(pass.sub)?.id !== one?.id || result.messages.length && !same(one)) no(403, "forbidden");
+    if (agent) return forAgent(target, result, when);
+    if (["not_connected", "reconnect", "not_ready"].includes(result.status)) no(404, "not_found");
+    if (!["complete", "incomplete", "no_match"].includes(result.status)) no(503, "unavailable");
+    return { schema_version: "oiksys-work.v1", client_id: target, messages: result.messages, ...(result.status === "incomplete" ? { incomplete: true } : {}) };
+  }
 
   // ---- What an agent reads
 
@@ -503,6 +552,10 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (me?.user?.id !== by || me.user.member_type !== "team" || !may || !generation) no(403, "forbidden");
     const administers = me.capabilities?.manage_people === true, [what, name, ...rest] = route.slice(api.length).split("/");
     if (rest.length) no(404, "not_found");
+    if (recent && what === "connected" && name === undefined && method === "GET") {
+      const one = keep.own(by);
+      return json(200, { connected: Boolean(one && one.generation === generation && stateOf(one) === "connected") });
+    }
     if (what === "me" && name === undefined) {
       if (method === "POST") return json(200, begin(by, generation, await bodyOf(req, "mark")));
       if (method === "PUT") await finish(by, generation, await bodyOf(req, "code", "state", "secret"));
@@ -548,7 +601,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       else if (key) out = await keyPage(req, route);
       else {
         const pass = passOf(req, application);
-        if (pass.canal !== undefined) out = json(200, await operate(req, closed.signal));
+        if (recent && route === recent.path) out = json(200, await messages(req, pass, closed.signal));
+        else if (pass.canal !== undefined) out = json(200, await operate(req, closed.signal));
         else if (pass.herramienta !== undefined) no(403, "forbidden");
         else if (!["GET", "HEAD"].includes(req.method)) no(405, "method_not_allowed");
         else if (route === manifest.ruta) out = { status: 302, headers: { location: `/${path}/_key/` } };
