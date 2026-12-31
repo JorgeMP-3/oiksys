@@ -360,6 +360,10 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 
 - **It is asked from «Lo que sabemos»,** in the page of the client, by whoever reads it. They choose among people, with the name of
   their role under them. Their questions that wait stay there, with who can answer them, and can be withdrawn.
+  [A search with no results](oiksys-busqueda-v1.md#what-the-person-sees) can open the same form on the spot with the full query.
+  The draft for that person and client takes precedence. Selecting a client sends nothing. The same read of `request-areas`
+  and the same checks on sending apply. For the office, «Escribirlo yo» opens the office with that query only if the
+  [context](oiksys-context-v1.md) read grants `may_write`.
 - **Where nobody else can answer, it is said before they write.** The page reads `request-areas` with what is known of the client. When
   there is none, that takes the place of «Preguntar»: the owner reads which permission somebody else needs, with the link to
   Administración, and the others, whom to ask. What was already half written can still be opened. If it cannot be read, the button stays.
@@ -386,8 +390,8 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 - **Whoever asked finds in Inicio what they are asked back,** under their own question, and it leaves when they write or press «Visto». The area has it again. «Visto» is the first button when nothing is asked of them.
 - **It ends from the reply that answers it.** Under the last thing that the area said is «Esto lo contesta: guardarlo y terminar», which opens the answer with those words, to be corrected and approved as always.
 - **What was said is folded under the text that was kept,** in the page of the client, for whoever asked and for seven days, which is when they are told of the answer. For whoever answered it is not there: no list says which text came from which question to them.
-- **Whoever asked is told in «Avisos»,** for seven days since it was answered. It counts as read when it has been in sight,
-  not when the page of the client opens with it further down. That it has been read is noted in that browser only, so
+- **Whoever asked is told in «Avisos»,** for seven days since it was answered. It counts as read when they press «Visto»
+  in «Avisos» or when the answer comes into sight on the client's page. That it has been read is noted in that browser only, so
   another one says it again. In the page of the client, the text says which question of theirs it answers, those same days.
 - **Nothing is sent again by itself.** What is half written over a question that is there, its answer or a message in it, is there [in any page of theirs](oiksys-unsent-v1.md), and a question that they are asking stays in that tab. When no answer came the page says that it is not known
   whether it was kept: pressing again repeats nothing. If a question that did arrive was withdrawn since, the page says so, and pressing again asks another one.
