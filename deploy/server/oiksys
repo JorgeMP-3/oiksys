@@ -843,7 +843,10 @@ def fill(args, lock):
     for kind in ("clients", "people"):
         path = getattr(args, kind)
         if path:
-            data = path.read_bytes()
+            try:
+                data = path.read_bytes()
+            except OSError as error:
+                raise OperatorError(TEXT["fillUnread"].format(name=path)) from error
             if len(data) > LIST_BYTES:
                 sys.exit(TEXT["fillLong"].format(name=path.name))
             files[kind] = {"name": path.name, "data": base64.b64encode(data).decode()}

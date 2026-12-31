@@ -73,6 +73,7 @@
   "companyUnknown": "No se sabe si el cambio se ha hecho. Míralo en Administración, en Empresa, antes de repetirlo.",
   "companyOlder": "La versión que está funcionando no sabe cambiar la empresa con el portal abierto. Ejecuta antes oiksys update.",
   "fillWhat": "Di qué listas se cargan: --clients con la de clientes, --people con la de personas, o las dos.",
+  "fillUnread": "No se ha podido leer {name}. Mira que el nombre y la carpeta sean esos.",
   "fillLong": "{name} es demasiado larga. Pártela en varias.",
   "fillOlder": "La versión que está funcionando no sabe cargar listas. Ejecuta antes oiksys update.",
   "fillFailed": "No se ha podido leer cómo está la empresa, y no se ha cambiado nada. El portal tiene que estar abierto: mira oiksys status.",

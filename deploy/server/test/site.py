@@ -443,6 +443,8 @@ class Installation(unittest.TestCase):
         self.assertRegex(self.order("sí", clients=None)[1], "--clients")
         (self.state.parent / "larga.csv").write_bytes(b"a" * 1_000_001)
         self.assertRegex(self.order("sí", clients=self.state.parent / "larga.csv")[1], "larga.csv es demasiado larga")
+        with self.assertRaisesRegex(self.ops["OperatorError"], "No se ha podido leer .*/otra.csv"):
+            self.ops["fill"](SimpleNamespace(clients=self.state.parent / "otra.csv", people=None), None)
 
     def test_a_list_that_cannot_be_read_or_whose_answer_is_lost_says_which(self):
         asks = {"text": "", "code": 0, "question": "", "answers": ["sí"], "yes": "mark"}
