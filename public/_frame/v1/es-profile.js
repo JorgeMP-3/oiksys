@@ -62,11 +62,11 @@ export default catalogue({
       readNote: "Salir del portal no detiene al agente. Para impedir que siga leyendo, quita el permiso o desconecta el agente.", stays: "Lo que lea puede quedar en el chat.",
       readFailed: "No se pudo confirmar el permiso. Vuelve a mirar la lista.",
       text: "Un agente es tu programa de inteligencia artificial. Entra con tu cuenta y nunca puede más que tú.", down: "Los agentes no responden ahora: no podemos saber cuáles tienes conectados.", list: "Conectados", connect: "Conectar tu agente", another: "Conectar otro agente", which: "Qué programa usas",
-      select: "¿Qué programa usas?", other: "¿Qué otro programa usas?", start: "Conecta tu agente",
+      select: "¿Qué programa usas?", other: "¿Qué otro programa usas?",
       intro: "Tu agente es tu programa de inteligencia artificial, con tu cuenta. Lee lo que tú ves y te propone: decides tú.",
       desktop: "Se conecta desde el ordenador donde lo usas. Abre allí esta página.",
       windows: {
-        claude: ["Claude", "Claude", "La aplicación de tu ordenador", "Descargar para Claude"],
+        claude: ["Claude", "Claude", "Solo para la aplicación de Claude del ordenador", "Descargar para Claude"],
         chatgpt: ["chatgpt.com", "ChatGPT", "En el navegador, en chatgpt.com", "Ver los pasos"],
         terminal: ["Terminal", "El terminal", "Con Claude Code o Codex. Si no sabes qué es, no es el tuyo", "Ver la línea"],
       },

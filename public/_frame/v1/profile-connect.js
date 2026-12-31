@@ -4,11 +4,12 @@ import { button } from "./work-controls.js";
 import { LINES, serverName } from "./agents-model.js";
 import T from "./es-profile.js";
 
-const d = T.agent.door;
+const d = T.agent.door, DOWNLOAD = "/api/bff/v1/agents/claude.mcpb";
 export function connections({ profile, about, draw }) {
-  // The download is absent from the document until this installation serves the file.
+  // The connection is made on the computer where the program runs.
   const guide = about.guides?.find(one => one.href.endsWith("/conectar/plane/"));
-  const many = !!(guide || about.claude);
+  const desktop = matchMedia("(min-width: 821px)");
+  desktop.addEventListener("change", draw);
   let choice, program = Object.keys(LINES)[0], copied = false;
   function show(id) {
     choice = id;
@@ -22,8 +23,8 @@ export function connections({ profile, about, draw }) {
     return html`<li data-window=${id} ?data-chosen=${choice === id}>
       <span class="ok-window" aria-hidden="true"><i>${window}</i>${id === "terminal" ? html`<code>$ claude</code>` : html`<u></u><u></u><b></b>`}</span>
       <h3>${title}</h3><p>${aboutIt}</p>
-      ${id === "chatgpt" ? html`<a class="ok-btn" href=${guide.href + "#chatgpt"}>${label}</a>`
-        : id === "claude" ? html`<a class="ok-btn" href=${about.claude} download @click=${() => show(id)}>${label}</a>`
+      ${!desktop.matches ? nothing : id === "chatgpt" ? html`<a class="ok-btn" href=${guide.href + "#chatgpt"}>${label}</a>`
+        : id === "claude" ? html`<a class="ok-btn" href=${DOWNLOAD} download @click=${() => show(id)}>${label}</a>`
         : button({ label, click: () => show(id) })}
     </li>`;
   }
@@ -42,16 +43,16 @@ export function connections({ profile, about, draw }) {
       <ol>${[d.paste(name), ...d.steps].map(text => html`<li>${text}</li>`)}</ol>`;
   }
   return {
-    title: many ? d.select : d.start,
+    title: d.select,
     view(address, problem, another) {
       return html`<div class="ok-connect">
-        ${another ? html`<h3>${many ? d.other : d.start}</h3>` : nothing}
+        ${another ? html`<h3>${d.other}</h3>` : nothing}
         <p class="ok-connect-there">${d.desktop}</p>
-        <ul class="ok-program-choice" ?data-single=${!many}>${about.claude ? card("claude") : nothing}${guide ? card("chatgpt") : nothing}${card("terminal")}</ul>
-        ${many && !choice ? nothing : html`<section class="ok-connect-steps" tabindex="-1" aria-live="polite">
+        <ul class="ok-program-choice">${card("claude")}${guide ? card("chatgpt") : nothing}${card("terminal")}</ul>
+        ${!desktop.matches || !choice ? nothing : html`<section class="ok-connect-steps" tabindex="-1" aria-live="polite">
           ${choice === "claude" ? html`<h3>${d.install}</h3>
             <ol>${d.gestures.map(([title, detail]) => html`<li><b>${title}</b><small>${detail}</small></li>`)}</ol>
-            <a class="ok-btn" href=${about.claude} download>${d.again}</a>` : terminal(address)}
+            <a class="ok-btn" href=${DOWNLOAD} download>${d.again}</a>` : terminal(address)}
           ${button({ label: d.check, variant: "primary", click: () => profile.readAgents({ asked: true }) })}
           <p role="status" class="ok-quiet">${problem?.action === "look" ? d.notYet : nothing}</p>
         </section>`}

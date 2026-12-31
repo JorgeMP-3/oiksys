@@ -63,14 +63,20 @@ for (const { name, launch, context } of browsers()) {
 
     open("with none, it says how to connect one, and finds it as soon as the person comes back", async ({ page, origin, go, look, part, done, button, back }) => {
       await page.goto(origin + "/next/perfil/");
-      await part.getByText("Conecta tu agente", { exact: true }).waitFor();
+      await part.getByText("¿Qué programa usas?", { exact: true }).waitFor();
       await go();
       if (context.viewport.width <= 820) {
         await part.getByText("Se conecta desde el ordenador donde lo usas.", { exact: false }).waitFor();
         assert.equal(await button("Copiar").count(), 0);
+        assert.equal(await part.locator("[download]").count(), 0);
         await look("none");
         return;
       }
+      const download = page.waitForEvent("download");
+      await part.getByRole("link", { name: "Descargar para Claude", exact: true }).click();
+      assert.equal((await download).suggestedFilename(), "claude.mcpb");
+      await part.getByText(/Ábrelo con doble clic/).waitFor();
+      await button("Ver la línea").click();
       const line = part.locator(".ok-secret code");
       assert.equal(await line.innerText(), `claude mcp add --scope user --transport http gestoria-alameda ${AGENTS.address}; claude mcp logout gestoria-alameda; claude mcp login gestoria-alameda`);
       await look("none");
@@ -121,6 +127,7 @@ for (const { name, launch, context } of browsers()) {
         await part.locator(".ok-connect-there").waitFor();
         return;
       }
+      await button("Ver la línea").click();
       await part.locator(".ok-secret code").waitFor();
       const asked = wire.asked.length;
       await back();
@@ -268,7 +275,7 @@ for (const { name, launch, context } of browsers()) {
       wire.fails = () => null;
       await button("Reintentar").click();
       await done.filter({ hasText: "Agente desconectado" }).filter({ hasText: "Claude Code" }).waitFor();
-      await part.getByText("Conecta tu agente", { exact: true }).waitFor();
+      await part.getByText("¿Qué programa usas?", { exact: true }).waitFor();
       assert.equal(await button(/^Desconectar/).count(), 0);
     });
 
