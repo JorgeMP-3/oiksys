@@ -377,7 +377,7 @@ def test_a_message_in_a_program_waits_for_its_person_and_its_place_does_not_come
     result = call()['structuredContent']
     assert set(result) == {'result', 'things', 'message'} and 'Nothing sent' in result['message'] and 'Inicio' in result['message'] and 'outside' not in str(result)
     for reason, said in (('no_match', 'may not exist or not be theirs'), ('several', 'whole name'), ('not_connected', 'has not connected'), ('reconnect', 'connect it again'),
-                         ('not_ready', 'Whoever administers'), ('action_closed', '«Programas para agentes»'), ('unreachable', 'could not be looked at')):
+                         ('not_ready', 'Whoever administers'), ('not_linked', 'without guessing which'), ('sender_name', 'who it is from'), ('action_closed', '«Programas para agentes»'), ('unreachable', 'could not be looked at')):
         answers.append(httpx.Response(409, json={'error': {'code': 'refused'}, 'reason': reason}))
         refused = call()
         assert refused['isError'] and 'No change prepared' in refused['content'][0]['text'] and said in refused['content'][0]['text']
