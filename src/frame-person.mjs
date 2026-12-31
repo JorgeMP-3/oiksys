@@ -24,9 +24,8 @@ export const initialsOf = (name) => String(name).split(/\s+/).filter(Boolean).sl
 // One sentence goes without its full stop, as the second line of every other list.
 const line = (about) => (/^[^.]*\.$/.test(about) ? about.slice(0, -1) : about);
 // `note`: why the tools are not there, that a list without them would not say.
-const kindOf = kind => T.all.kinds[kind] ? ` <span class="ok-app-kind" title="${esc(T.all.access[kind])}">${esc(T.all.kinds[kind])}</span>` : "";
 const groupOf = (make, notes) => ({ id, items }) => `<section class="ok-all-group" aria-labelledby="ok-all-${esc(id)}" data-ok-all-group><h2 class="ok-group" id="ok-all-${esc(id)}">${esc(T.all.groups[id] ?? id)}</h2>
-${notes[id] ?? ""}<ul>${items.map(({ label, href, icon, kind, about = "", out = false, health = "" }) => `<li><a href="${esc(href)}"${health ? ` data-ok-health="${esc(health)}"` : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span><b>${esc(label)}</b>${kindOf(kind)}${about ? `<small>${esc(line(about))}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
+${notes[id] ?? ""}<ul>${items.map(({ label, href, icon, about = "", out = false, health = "" }) => `<li><a href="${esc(href)}"${health ? ` data-ok-health="${esc(health)}"` : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span><b>${esc(label)}</b>${about ? `<small>${esc(line(about))}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
 
 /**
  * The bar at the top: Inicio, Clientes and, in one list that opens, each application and tool of this person, in their order, and

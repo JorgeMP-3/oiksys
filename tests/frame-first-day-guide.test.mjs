@@ -57,11 +57,11 @@ test("the parts of the first day, in their order, with the names of the menu and
   assert.equal([...html.matchAll(/<h2 class="ok-h2" id="ok-s-[a-z]+">([^<]+)<\/h2>/g)].map((m) => m[1]).join(" | "),
     "Entrar | El menú | Inicio y Tu menú | Para qué sirve cada aplicación | Si ves «Sin acceso» | Si algo falla | Tu agente de IA | Si ya usabas {marca}");
   // Entering: one account, the entry page's own button and the menu button of a phone.
-  assert.ok(text.includes(`pulsa «${T.entry.login}»`) && text.includes(`«${W.frame.allShort}» abre todo lo demás`));
+  assert.ok(text.includes(`pulsa «${T.entry.login}»`) && text.includes(`«${W.frame.allShort}» reúne tus aplicaciones y herramientas`));
   assert.ok(text.includes("Tu cuenta de {marca} sirve para todo {marca}"));
-  // The menu: what each role uses, «Menú completo», Ayuda, and at the foot Administración and the name.
+  // The menu: what each role uses, «Aplicaciones», Ayuda, and at the foot Administración and the name.
   assert.ok(text.includes("Arriba, en el ordenador: Inicio, Clientes y «Aplicaciones», que abre las tuyas y las herramientas del equipo."));
-  assert.ok(text.includes(W.frame.all + "Todo lo que puedes abrir, por grupos y con un filtro: páginas, aplicaciones y herramientas del equipo."));
+  assert.ok(text.includes(W.frame.all + "Qué pasa hoy en cada aplicación y para qué sirve cada herramienta del equipo."));
   assert.ok(text.includes("Respuestas cortas y guías. Ahí están también Aplicaciones, Novedades, Problemas y Cómo se conecta."));
   assert.ok(text.includes("arriba a la derecha: Administración, si administras, el modo claro u oscuro, Mi perfil y «Salir»."));
   assert.deepEqual(HELP.map(([id]) => T.frame.help[id]), ["Aplicaciones", "Guías", "Noticias", "Incidencias", "Cómo se conecta"]);

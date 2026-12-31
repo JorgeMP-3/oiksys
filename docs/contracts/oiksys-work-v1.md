@@ -1,9 +1,9 @@
 # What the application receives: `oiksys-work.v1`
 
-> **State: in force.** It is what the frame, Inicio, Clientes and Menú completo read and write. Every address in it exists today.
+> **State: in force.** It is what the frame, Inicio, Clientes and Aplicaciones read and write. Every address in it exists today.
 > The actions that are still to come are in the [plan](../interface-plan.md#6-the-construction), and no page offers them.
 
-The pages of the application (the frame, Inicio, Clientes and Menú completo) decide nothing about permissions. The server says who
+The pages of the application (the frame, Inicio, Clientes and Aplicaciones) decide nothing about permissions. The server says who
 the person is, what they may open and what they may do with each row, and the page draws it. This contract has three parts:
 
 1. [the page the server writes](#1-the-page-the-server-writes): menu, name and what the scripts read;
@@ -29,13 +29,13 @@ writeFrame(html, { person, menu, foot, search, data })
 | Field | What it is |
 |---|---|
 | `person` | `{ name, role }`: the visible name, and the name of the role or `""` |
-| `menu` | The entries of this person **in their order**, already filtered. A phone has the first four at its foot, and on a computer it is the order of «Aplicaciones» ([the bar](oiksys-frame-v1.md#the-bar-at-the-top)). Everything is in Menú completo |
-| `foot` | `all` (Menú completo), `help` (Ayuda) and, only for who administers (`can_manage_roles`), `administration` |
+| `menu` | The entries of this person **in their order**, already filtered. A phone has the first four at its foot, and on a computer it is the order of «Aplicaciones» ([the bar](oiksys-frame-v1.md#the-bar-at-the-top)). The whole list is in `catalogue` |
+| `foot` | `all` (Aplicaciones), `help` (Ayuda) and, only for who administers (`can_manage_roles`), `administration` |
 | `search` | Whether the installation has the search box |
 | `data` | What the scripts read, below |
 
 An **entry** is `{ id, label, href, icon, out, about, health }`. `id` is that of the section (`home`, `clients`, `ads`…) or
-`tool:<name>`. `label` follows the installation (`menuLabels`). `out` is `true` only if it leaves the portal. `about` is the line Menú completo has
+`tool:<name>`. `label` follows the installation (`menuLabels`). `out` is `true` only if it leaves the portal. `about` is the line Aplicaciones has
 under it, or `""`. `health`, only where the installation gives it, is the address that says whether the module answers.
 
 **How the list is made.** For each request, everything this person may open **now**: the levels of their role as
@@ -54,7 +54,7 @@ a current Plane project. With `1`, it takes the effective read grant for all cli
 A personal decision prevails over a role grant, including when the role's section level is `none`. People without
 a role can also receive personal grants. The foot and the full catalogue are independent of the order.
 
-In Menú completo, each group has first what is in the menu of the person, in their order, then the rest, and last Administración
+In the catalogue, each group has first what is in the menu of the person, in their order, then the rest, and last Administración
 and Mi perfil.
 
 The optional reads (tools, active view, team links, the photo) have a time limit of 1 second between them. Without them the menu comes out with the rest,
@@ -88,14 +88,14 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
-| `partial` | Only when something of this page did not arrive in time: `tools`, `order`, `links`, `photo`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools and team links, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
-| `catalogue` | **The whole list, not only their menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
+| `partial` | Only when something of this page did not arrive in time: `tools`, `order`, `links`, `photo`. Coming back to the tab does not compare it with a page that lacks something else. Aplicaciones says it of the tools and team links, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
+| `catalogue` | **The whole list, not only their menu**, in three groups: `pages`, `applications` and `tools`. Aplicaciones and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
 
 ### Who controls access
 
-Each item in the `applications` group has a `kind`. Menú completo and Administración use the same meanings.
+Each item in the `applications` group has a `kind`. Administración uses these labels. Aplicaciones only mentions a separate account where one is needed.
 
 | Value | Label | Who controls personal access |
 |---|---|---|
@@ -108,6 +108,27 @@ in the team's full menu as `link:<id>`, with the public label and HTTPS destinat
 They have `out:true` and open beside the portal. A link gives no permission, menu position or module pass.
 Management addresses, responsibility and departure history stay out of this catalogue. A failed list read leaves
 the rest of the menu available and sets `partial` with `links`.
+
+### Aplicaciones
+
+`PAGES.all` stays at `/next/todo/`. The former full menu has no separate page. The bar and the account menu
+keep Inicio, Clientes, Mi perfil, Ayuda, Contar un problema and, where allowed, Administración. The page keeps
+all permitted applications and tools, the creation guide where available and the administrator's Herramientas link.
+The search still finds the page by «Menú completo». The server writes the catalogue links even without scripts.
+
+Each application with `home` in the catalogue uses its own Inicio read below, except the adverts panel, which
+keeps just its link. A failure or partial answer is local to that application and can be retried on its own.
+Campañas opens the waiting pieces in the shared layer, Citas shows the company's day, and Tareas uses the same
+personal rows and `aviso.*` connection notices as Inicio. If only the legacy Plane integration is present, the
+page uses its existing personal plan or its session's connection state. Other installed applications show their
+mark, name and description in catalogue order before the separate programs, even when they send no work.
+
+Two optional fields on catalogue entries come from the already authorised installation or tool:
+- `responsible` is the [displayable name claimed in the file](oiksys-handed-in-v1.md#the-names-that-are-claimed)
+  (`dueno.nombre`) of the installed application or active version of the tool. A missing or unsuitable name
+  and the built-in OikSys publisher are omitted. No address, verified person, photo or authorship is inferred.
+- `program` on a readable `plane-tasks` entry with Inicio gives the public HTTPS address of its configured
+  Plane workspace, never a private route. It opens separately. The entry's own `href` still opens Tareas here.
 
 ### Installed applications
 
@@ -348,7 +369,7 @@ A document of the build has marks (`<!--ok:pages-->`, `foot`, `tabs`, `name`, `r
 
 - **It is of one person.** The answer is always the whole document, `Cache-Control: private, no-store`, also to a
   conditional or a range request. A guest never gets it.
-- **Nothing of it is asked again.** The menu, the name and Menú completo are on screen before any script. The scripts start what is
+- **Nothing of it is asked again.** The menu, the name and the links of Aplicaciones are on screen before any script. The scripts start what is
   pressed (`work-frame.js`), and a page that has not changed yet goes on calling `startFrame()` of `shell.js`, which on a
   written page draws neither the menu nor the person.
 - **The end of the session** is the rule of [`oiksys-frame.v1`](oiksys-frame-v1.md#the-end-of-the-session), and `session.js` is the

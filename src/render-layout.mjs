@@ -119,8 +119,7 @@ export const toolPage = (o) => workDocument({ ...o, current: "tool:[[tool]]", ti
  * asks (aroundModule, src/frame-person.mjs), and public/_frame/v1/mount.js puts the page of the module in its place.
  */
 export const moduleFrame = (o) => workDocument({ ...o, current: "[[current]]", title: "[[title]]", script: "/_frame/v1/mount.js", fresh: false, main: "<!--ok:module-->" }).replace('<div class="ok-frame ', '<div class="ok-frame is-module ');
-/** Todo: everything this person may open. The server writes the list (src/frame-person.mjs), so it needs no reads. */
-export const allPage = (o) => workDocument({ ...o, current: "all", title: T.titles.all, script: "/_frame/v1/all.js", styles: ["/_frame/v1/applications.css"],
-  main: `<div class="ok-all"><p class="ok-all-filter"><label><span class="ok-sr">${esc(T.all.filter)}</span><input type="search" placeholder="${esc(T.all.filter)}" autocomplete="off" spellcheck="false" enterkeyhint="done" data-ok-all-filter></label></p>
-<!--ok:catalogue-->
-<p class="ok-none" role="status" data-ok-all-none hidden><b>${esc(T.all.none)}</b></p></div>` });
+/** Aplicaciones. The links still work if the script that brings today's work never arrives. */
+export const allPage = (o) => workDocument({ ...o, sheet: false, ground: "hero", current: "all", title: T.titles.all, script: "/_frame/v1/all.js",
+  styles: ["/_frame/v1/pieces.css", "/_frame/v1/home.css", "/_frame/v1/applications.css"],
+  main: `<div class="ok-all" data-ok-applications><!--ok:catalogue--></div>` });

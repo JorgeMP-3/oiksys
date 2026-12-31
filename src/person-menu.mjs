@@ -7,6 +7,7 @@ import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 import K from "../public/_frame/v1/es-context.js";
 import H from "../public/_frame/v1/es-help.js";
+import { claimed } from "./characters.mjs";
 import words from "./person-menu.es.mjs";
 
 // A slow directory or a broken view must not hold up the rest of the page. All the reads start together and share a deadline.
@@ -66,11 +67,15 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   for (const [id, icon] of [["correo", "mail"], ["vault", "vault"]]) if (SERVICES[id]) applications.push(entry(id, T.search.pages["app-" + id], INSTALLATION[id] + "/", icon, "", true));
   for (const { id, name, url } of links) applications.push(entry("link:" + id, name, url, "apps", new URL(url).host, true));
   for (const item of applications) {
+    // A name claimed in the file, never a verified identity. The built-in publisher is not a team member.
+    const responsible = claimed(INSTALLED.get(item.id)?.manifest.dueno.nombre);
+    if (responsible && responsible !== "OikSys") item.responsible = responsible;
     item.kind = item.out ? item.id === "plane" && INSTALLED.get("plane-tasks")?.outside ? "connected" : "link"
       : applicationKind(INSTALLED.get(item.id));
   }
   for (const tool of tools) {
     const item = entry("tool:" + tool.nombre, tool.titulo, tool.ruta, "tool", tool.descripcion);
+    if (tool.responsible) item.responsible = tool.responsible;
     published.push(item);
     stable.set("tool:" + tool.id, item);
   }
@@ -78,7 +83,7 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   // Views refer to stable registry IDs. Reusing the retired name of a tool never restores its old place.
   const lookup = id => order && id.startsWith("tool:") ? stable.get(id) : index.get(id);
   const menu = (order ?? role?.menu)?.map(lookup).filter(Boolean) ?? [...index.values()];
-  // Todo lists first what this person uses, in their order, and last who administers and their own account.
+  // The catalogue lists first what this person uses, in their order, and last who administers and their own account.
   const place = new Map(menu.map((item, i) => [item.id, i])), last = ["administration", "perfil"];
   const rank = ({ id }) => place.get(id) ?? menu.length + 1 + last.indexOf(id);
   for (const list of [pages, applications, published]) list.sort((a, b) => rank(a) - rank(b));
@@ -113,6 +118,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
     if (busqueda?.includes("leer")) item.search = `/api/${app.path}/v1/buscar`;
     if (home && inicio) {
       item.home = inicio;
+      // Only a reader of Tareas gets its public workspace. No gateway or management addresses.
+      if (item.id === "plane-tasks" && !app.privateOutside && app.outside?.startsWith("https://")) item.program = app.outside + "/";
       sources.push(id);
     }
     if (cliente) blocks.push({ id, label: item.label, href: item.href, endpoint: cliente });

@@ -63,15 +63,14 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.locator(".ok-list-area[aria-label=Novedades]").waitFor();
     });
 
-    open("Todo leaves what is written in its filter, and Enter opens the first", "/next/todo/", async ({ page }) => {
-      const input = page.getByRole("searchbox", { name: "Filtrar" });
-      await input.fill("zzz");
-      await page.getByText("Nada con ese nombre").waitFor();
-      await input.fill("guia");
-      assert.ok(await page.locator(".ok-all li:visible").count() < 5);
-      await input.fill("clientes trabajo");
-      await input.press("Enter");
-      await page.waitForURL(/\/next\/clientes\/$/);
+    open("the old full menu address opens applications with the links the server gives", "/next/todo/", async ({ page }) => {
+      await page.locator(".ok-applications").waitFor();
+      const missing = await page.evaluate(() => {
+        const { catalogue } = JSON.parse(document.querySelector("#ok-data").textContent);
+        const links = [...document.querySelectorAll("a[href]")].map((link) => link.getAttribute("href"));
+        return catalogue.flatMap(({ items }) => items).filter((entry) => !links.includes(entry.href)).map((entry) => entry.id);
+      });
+      assert.deepEqual(missing, []);
     });
 
     open("light and dark are chosen in the menu of the person and stay", "/next/todo/", async ({ page }) => {
