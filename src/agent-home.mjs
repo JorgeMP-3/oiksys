@@ -1,0 +1,158 @@
+// The agent of a person reads what that person finds in Inicio, and what became of what their agents prepared (oiksys.agent-home.v1). The rows, their order and
+// their words are made by the same modules as in the page (home-reads.js, home-state.js, home-model.js, home-words.js): here there is only what goes out, and to whom.
+import { AgentLook, hidden } from "./agent-look.mjs";
+import { HOME, programs, programState, requireProgram } from "./agent-programs.mjs";
+import { answerOf } from "./app-read-schema.mjs";
+import { permitted, version } from "./app-reads.mjs";
+import { fail } from "./context.mjs";
+import T from "./es.mjs";
+import { searchRateLimit } from "./search-rate-limit.mjs";
+import { counted, saidOf } from "../public/_frame/v1/agent-record.js";
+import { readsOf } from "../public/_frame/v1/agent-reads.js";
+import { addressOf, countOf, listed, localDay, notedBy, ofDay } from "../public/_frame/v1/home-model.js";
+import { homeReads } from "../public/_frame/v1/home-reads.js";
+import { createHome } from "../public/_frame/v1/home-state.js";
+import { homeWords, isGone, labelOf, nameOf } from "../public/_frame/v1/home-words.js";
+import PAGES from "../public/_frame/v1/pages.js";
+import { PROPOSALS, whyOf } from "../public/_frame/v1/proposals-model.js";
+import { longMoment } from "../public/_frame/v1/work-dates.js";
+
+export const AGENT_HOME_SCHEMA = "oiksys.agent-home.v1", HOME_READ = HOME + ".read@1";
+const DAY = 86_400_000;
+// How long an application has to answer, how long it is left to wake up before it is asked once more, and when the agent gets what there is. What has not answered by then was not read.
+const ANSWERS = 5_000, WAKES = 1_500, LIMIT = 12_000;
+// How many more readings each person has each second, for all their agents, after ten.
+const PER_SECOND = 0.2;
+// How much fits: the rest is counted. A text of a piece is there to know which one it is.
+const MOST = { waits: 50, day: 40, next: 10, notices: 20, prepared: 30, text: 600 };
+// For how many days what became of a change is news.
+const NEWS = 7 * DAY;
+// What goes with «Lo que sabemos», and what only the session of that person in Plane, or their browser, can open.
+const KNOWN = new Set(["requests", "context", "unconfirmed", "proposed"]), OF_SESSION = new Set(["tasks", "reception", "signals", "notifications", "agents", "clients"]);
+const cut = (text, most) => { const all = Array.from(text); return all.length > most ? all.slice(0, most - 1).join("").trimEnd() + "…" : text; };
+const only = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined && value !== null && value !== "" && value !== false && !(Array.isArray(value) && !value.length)));
+
+/** What an application sends to Inicio, for an agent: with one thing of a client that it was not asked for, nothing is believed. */
+function sentIn(body, clients) {
+  const names = new Set(clients.map(({ id }) => id)), all = ["items", "recent", "withdrawn"].flatMap(list => (Array.isArray(body?.[list]) ? body[list] : []));
+  if (all.some(one => one?.client != null && !names.has(one.client.id))) fail(503, "unavailable");
+  return body;
+}
+
+export class AgentHome extends AgentLook {
+  /**
+   * @param {{ page: (identity: object) => Promise<object | null>, portal: Record<string, (identity: object, params: URLSearchParams) => Promise<object>>, did: AgentReads, timeZone: string, now: () => number, limit?: number, wakes?: number }} o
+   *   `page`: what the server says in the page of that person (person-menu.mjs). `portal`: what it answers to each read of Inicio that is its own. `did`: what their agents have done
+   */
+  constructor(reads, { page, portal, did, timeZone, now, limit = LIMIT, wakes = WAKES }) {
+    super(reads, { id: HOME_READ, dueno: HOME, purpose: T.agentHome.purpose });
+    Object.assign(this, { page, portal, did, timeZone, now, limit, wakes, may: searchRateLimit(now, PER_SECOND) });
+  }
+
+  /** Whether what their agents prepared in a program is for this one: its person lets it read there or, where nothing is read, prepare there. */
+  async #opens(tx, { who, has }, app) {
+    const reads = [...this.reads.reads.values()].filter(({ dueno }) => dueno === app), lines = reads.length ? reads : [...this.reads.actions.values()].filter(({ dueno }) => dueno === app);
+    if (!lines.some(op => permitted(who, op) && has(op))) return "not_allowed";
+    return (await programState(tx, app)).enabled ? "open" : "disabled";
+  }
+  /** Everything that decides what comes out, and one text that is another when any of it changes. */
+  async scope(tx, given, { areas }) {
+    const person = given.person_id, allowed = await this.allowed(tx, given), program = await requireProgram(tx, HOME), effective = await this.reads.context.permissions.roles.effective({ id: person, is_guest: false }, tx);
+    const clients = await this.clients(tx, person), known = areas.context !== "none", apps = [], prepared = {}, closed = { disabled: [], not_allowed: [], not_offered: [] };
+    for (const op of this.reads.homes.values()) {
+      const { why, ...own } = await this.inside(tx, given, allowed, op);
+      if (!why) apps.push({ op, ...own });
+      else if (why !== "none") closed[why].push(programs.get(op.app.id).label);
+    }
+    // Its page sends rows to Inicio, and nobody has told this agent how to ask for them: that is said, or it would be taken for nothing.
+    for (const one of this.reads.unhomed) if (permitted(allowed.who, one) && (one.por_cliente === false || (await this.clients(tx, person, one.dueno)).length)) closed.not_offered.push(one.label);
+    for (const app of new Set([...this.reads.actions.values()].map(({ dueno }) => dueno))) prepared[app] = await this.#opens(tx, allowed, app);
+    return { identity: { id: person, is_guest: false, ...effective }, clients, known, apps, prepared, closed,
+      mark: version([allowed.who.role, allowed.who.permisos, effective, allowed.grants, program, known, clients, prepared, closed, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
+  }
+
+  /** What one application sends to Inicio of this person. It asks the portal who it is for: the same is looked at again then, so what was taken away meanwhile closes it. */
+  #ask(given, { op, clients, programVersion }) {
+    const access = async tx => {
+      const allowed = await this.allowed(tx, given);
+      await requireProgram(tx, HOME);
+      return (await this.inside(tx, given, allowed, op)).clients ?? hidden();
+    };
+    return this.reads.ask({ given, op, programVersion, access }, clients, op.url, null, async response => sentIn(await answerOf(response), clients), ANSWERS);
+  }
+
+  /** What became of what their agents prepared these days, as «Lo que ha hecho tu agente» says it in «Mi perfil». Of a program that is closed for this agent, only its place, because there is something. */
+  async #became(given, { prepared }, closed) {
+    const person = given.person_id, all = readsOf({ status: 200, body: await this.turn(() => this.did.own(person, person, { agent: null, client: null })) });
+    if (all.kind !== "ready") throw new Error("agent_reads_invalid");
+    const when = at => longMoment(at, new Date(this.now()), this.timeZone), recent = all.changes.lines.filter(({ at }) => Date.parse(at) >= this.now() - NEWS), mine = recent.filter(({ app }) => prepared[app.id] === "open");
+    for (const { app } of recent) if (prepared[app.id] !== "open") closed[prepared[app.id] ?? "not_allowed"].push(app.name);
+    const shown = mine.slice(0, MOST.prepared), stopped = await this.#stopped(person, shown.map(({ id }) => id));
+    return { more: mine.length - shown.length, rows: shown.map(one => {
+      const said = saidOf(one, when), clients = one.personal ? [] : one.clients, { things, made } = counted(one);
+      const part = made < things ? (stopped.get(one.id) ?? []).find(({ client_id: client }) => client === null || clients.some(({ id }) => id === client)) : null;
+      return { id: one.id, ...only({ what: said.what, clients: clients.map(({ id, name }) => ({ id, name })), prepared: when(one.prepared), by: one.agent.program, by_you: one.agent.id === given.connection_id, waiting: one.state === "waiting",
+        answer: `${said.yes}. ${said.when}.`, result: said.result, why: part ? whyOf(one.change, part.reason, { leaves: programs.get(one.app.id)?.label }) : "" }) };
+    }) };
+  }
+  /** Why each part of those changes stopped. */
+  async #stopped(person, ids) {
+    const rows = ids.length ? await this.reads.context.db.query(`SELECT a.proposal_id, a.client_id, a.reason FROM oiksys_proposal_parts a JOIN oiksys_proposals p ON p.id=a.proposal_id
+      WHERE p.person_id=$1 AND p.id=ANY($2) AND a.state='stopped' AND a.reason IS NOT NULL ORDER BY a.proposal_id, a.n`, [person, ids]) : [];
+    return Map.groupBy(rows, row => row.proposal_id);
+  }
+
+  /** Inicio as its page puts it together, with what this agent may read, and what is missing. */
+  async #inicio(given, scope, data) {
+    const apps = new Map(scope.apps.map(one => [one.op.path, one])), closed = structuredClone(scope.closed), items = data.catalogue.find(({ id }) => id === "applications")?.items ?? [], names = new Map();
+    const outside = data.sources.filter(id => OF_SESSION.has(id)), shut = scope.known ? [] : data.sources.filter(id => KNOWN.has(id));
+    const itsOwn = id => !id.startsWith("app:") || apps.has(items.find(item => "app:" + item.id === id)?.home), stateOf = ({ operation }) => scope.prepared[operation.split(".")[0]] ?? "not_allowed";
+    const read = async url => {
+      if (apps.has(url)) return this.#ask(given, apps.get(url));
+      const { pathname, searchParams } = new URL(url, "http://portal"), own = this.portal[pathname] ?? fail(404, "not_found"), body = await this.turn(() => own(scope.identity, searchParams));
+      if (pathname !== PROPOSALS) return body;
+      for (const { id, operation, subject } of body.proposals) if (stateOf({ operation }) === "open") names.set(id, subject); else closed[stateOf({ operation })].push(programs.get(operation.split(".")[0])?.label ?? operation.split(".")[0]);
+      return { proposals: body.proposals.filter(one => stateOf(one) === "open") };
+    };
+    const now = () => new Date(this.now()), { sources } = homeReads({ data: { ...data, sources: data.sources.filter(id => !outside.includes(id) && !shut.includes(id) && itsOwn(id)) }, read, pages: PAGES, store: null });
+    // Nobody is looking at a page, so what comes late goes to its place.
+    const home = createHome({ sources, address: { search: () => "" }, timeZone: this.timeZone, calm: () => true, now, pause: () => new Promise(done => { setTimeout(done, this.wakes); }) });
+    let became = null, timer;
+    const both = Promise.all([home.start(), this.#became(given, scope, closed).then(found => { became = found; }, () => {})]);
+    await Promise.race([both, new Promise(done => { timer = setTimeout(done, this.limit); })]).finally(() => clearTimeout(timer));
+    const words = homeWords({ data, timeZone: this.timeZone, now }), lacks = home.lacks(), state = Object.entries(home.state().sources);
+    // An application that this person has and that is not in their page: who may read it could not be known.
+    const unread = data.sources.includes("requests") ? scope.apps.filter(({ op }) => op.app.menu && !items.some(({ home: at }) => at === op.path)).map(({ op }) => op.app.label) : [];
+    return { lists: home.lists(), beyond: home.beyond().mine, words, became, names, closed: { ...closed, not_allowed: [...closed.not_allowed, ...(shut.length ? [T.agentSearch.known] : [])], not_offered: [...closed.not_offered, ...words.sourceNames(outside)] },
+      failed: [...words.sourceNames([...lacks.missing, ...state.filter(([, { kind }]) => kind === "loading").map(([id]) => id)]), ...unread, ...(became ? [] : [T.agentHome.became])],
+      partial: words.sourceNames([...lacks.partial, ...lacks.more.map(({ id }) => id), ...home.lacking()]) };
+  }
+
+  async look(given) {
+    if (!this.may(given.person_id)) fail(429, "try_later");
+    const before = await this.held(given, (_, scope) => scope), { data } = await this.page(before.identity) ?? hidden(), seen = await this.#inicio(given, before, data);
+    const { lists, words, became, names } = seen, today = localDay(new Date(this.now()), this.timeZone), all = listed(lists, "mine"), count = countOf(lists) + seen.beyond, waits = all.slice(0, MOST.waits);
+    const at = (one, view = "mine") => PAGES.home + addressOf("", { view, open: one.key }), clientOf = ({ client }) => (client?.name ? only({ id: client.id, name: client.name }) : null);
+    const line = (one, view) => {
+      const stopped = one.list?.parts.find(({ state, reason }) => state === "stopped" && reason);
+      return only({ title: nameOf(one), says: words.lineOf(one).map(({ text }) => text).join(""), from: labelOf(one), client: clientOf(one), for_day: one.due, late: one.urgency === "late", urgent: one.urgent, withdrawn: isGone(one),
+        wrote: words.talkOf(one).filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), text: cut(one.body, MOST.text), since: words.since(one.shows?.since ?? one.at), by_agent: one.proposal?.program,
+        why: stopped ? whyOf(one.list.operation, stopped.reason, { leaves: one.list.leaves, message: stopped.message }) : "", url: at(one, view) });
+    };
+    const date = one => only({ time: one.shows.hour, title: nameOf(one), ...(one.due === today ? {} : { for_day: one.due }), client: clientOf(one), noted_by: notedBy(one, data.person)?.name, past: one.urgency === "past", text: cut(one.body, MOST.text), url: at(one) });
+    const day = ofDay(lists, today).sort((a, b) => (a.shows.hour < b.shows.hour ? -1 : 1)).slice(0, MOST.day), next = lists.coming.filter(({ due }) => due > today).slice(0, MOST.next), notices = lists.arrived.filter(({ source }) => source !== "changes").slice(0, MOST.notices);
+    const out = [...waits, ...day, ...next, ...notices];
+    await this.held(given, async (tx, after) => {
+      // It is only for whoever may still read it. With anything changed meanwhile, it is asked for again.
+      if (after.mark !== before.mark) fail(503, "unavailable");
+      this.reads.check({ given });
+      const known = out.filter(({ source, client }) => ["unconfirmed", "context"].includes(source) && client?.id).map(({ id, version: which, client }) => ({ client: client.id, id, version: which }));
+      await this.record(tx, given, [...out.flatMap(({ client, list }) => [client?.id, ...(list?.parts ?? []).map(part => part.client?.id)]), ...(became?.rows ?? []).flatMap(({ clients = [] }) => clients.map(({ id }) => id))], known);
+    });
+    this.reads.check({ given });
+    const once = list => [...new Set(list)], noun = this.reads.noun();
+    return { schema_version: AGENT_HOME_SCHEMA, today, count, waits: waits.map(one => line(one)), more: Math.max(0, count - waits.filter(one => !isGone(one)).length), day: day.map(date), next: next.map(date), notices: notices.map(one => line(one, "arrived")),
+      prepared: (became?.rows ?? []).map(({ id, ...one }) => ({ ...one, ...only({ about: names.get(id) }) })), prepared_more: became?.more ?? 0,
+      failed: once(seen.failed), partial: once(seen.partial), disabled: once(seen.closed.disabled), not_allowed: once(seen.closed.not_allowed), not_offered: once(seen.closed.not_offered), ...(noun ? { client_noun: noun } : {}) };
+  }
+}

@@ -3,7 +3,7 @@
 // What it means is in agent-record.js and the style in agent-record.css.
 import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
-import { chosenOf, consulted, counted, doubtOf, marksOf, shownDays, told } from "./agent-record.js";
+import { chosenOf, consulted, counted, doubtOf, marksOf, saidOf, shownDays, told, whatOf } from "./agent-record.js";
 import { quoted } from "./agent-reads.js";
 import { agentFace, face, logo } from "./faces.js";
 import { icon } from "./work-controls.js";
@@ -68,15 +68,14 @@ export function recordView({ redraw, client, person }) {
     }
     const p = D.picked, sentence = (part) => (part.app ? p.at(part.purpose ?? part.app.name, part.times, hour(part.at)) : part.known && part.questions ? p.both(part.known, part.questions, hour(part.at)) : part.known ? p.at(p.known, part.known, hour(part.at)) : p.at(part.questions > 1 ? p.questions : p.question, part.questions, hour(part.at)));
 
-    const what = (one) => D.what({ ...one, app: one.app.name, things: counted(one).things, to: one.to?.name });
-    const words = (one) => [what(one), one.app.name, whose(one), one.person?.name, one.agent.program, ...one.clients.map(({ name }) => name)].join(" ");
+    const words = (one) => [whatOf(one), one.app.name, whose(one), one.person?.name, one.agent.program, ...one.clients.map(({ name }) => name)].join(" ");
     function row(one) {
-      const { yes, result } = told(one), many = counted(one), when = longMoment(yes.at), all = marksOf(many), names = one.clients.map(({ name }) => name), answered = ["yes", "no"].includes(yes.what);
+      const { yes, result } = told(one), said = saidOf(one, longMoment, who(one)), all = marksOf(counted(one)), names = one.clients.map(({ name }) => name), answered = ["yes", "no"].includes(yes.what);
       return html`<li data-tone=${result.tone} data-state=${one.state}>${agentFace(faceOf(one), "l")}
-        <div class="ok-rec-what"><b>${one.href ? html`<a href=${one.href}>${what(one)}</a>` : what(one)}</b><small><time datetime=${one.prepared}>${first(longMoment(one.prepared))}</time>${apart.has(one.agent.id) ? html` · ${called(one.agent)}` : nothing}</small></div>
+        <div class="ok-rec-what"><b>${one.href ? html`<a href=${one.href}>${said.what}</a>` : said.what}</b><small><time datetime=${one.prepared}>${first(longMoment(one.prepared))}</time>${apart.has(one.agent.id) ? html` · ${called(one.agent)}` : nothing}</small></div>
         <div class="ok-rec-of">${one.clients.slice(0, 4).map((each) => placeOf(each, client))}<span>${D.list(names)}${one.personal ? html`<small>${D.own.alone}</small>` : nothing}</span></div>
-        <div class="ok-rec-yes" data-answered=${String(answered)}>${answered ? face(faceOf(one), "l") : html`<span class="ok-rec-nobody" aria-hidden="true"></span>`}<span><b>${D.yes[yes.what](who(one))}</b><small>${D.when[yes.what]?.(when) ?? first(when)}</small></span></div>
-        <div class="ok-rec-end"><span class="ok-rec-marks" ?data-one=${all.length === 1} aria-hidden="true">${all.length <= MARKS ? marks(all) : nothing}</span><b>${D.result[result.what]({ ...many, change: one.change, personal: one.personal, app: one.app.name })}</b></div></li>`;
+        <div class="ok-rec-yes" data-answered=${String(answered)}>${answered ? face(faceOf(one), "l") : html`<span class="ok-rec-nobody" aria-hidden="true"></span>`}<span><b>${said.yes}</b><small>${said.when}</small></span></div>
+        <div class="ok-rec-end"><span class="ok-rec-marks" ?data-one=${all.length === 1} aria-hidden="true">${all.length <= MARKS ? marks(all) : nothing}</span><b>${said.result}</b></div></li>`;
     }
     function asked() {
       const found = chosenOf(changes, { tone, text }, words), shown = wholeChanges || text ? found : found.slice(0, CHANGES);

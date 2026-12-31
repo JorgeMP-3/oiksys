@@ -361,6 +361,8 @@ export const pageOf = ({ catalogue = [], person, can }, id) => {
 export const flat = (lists, view) => (view === "mine" ? inOrder(lists.mine.flatMap((group) => group.rows)) : lists[view]);
 /** The same as they are read, and as the arrows walk them: in «Te toca», also what was withdrawn, in the place that it had. */
 export const listed = (lists, view) => (view === "mine" ? inOrder([...lists.mine.flatMap((group) => group.rows), ...lists.withdrawn]) : lists[view]);
+/** The appointments of a day, in no order: what comes, what is past and what was left for later. `later`: the rows that somebody left for later. */
+export const ofDay = (lists, day, later = []) => [...lists.coming, ...lists.past, ...later].filter((row) => row.shows?.hour && row.due === day);
 /** Whether a key is the one of something that was withdrawn, also once its row is not here. */
 export const isWithdrawn = (key) => /^app:[^:]*:withdrawn:/.test(key);
 
