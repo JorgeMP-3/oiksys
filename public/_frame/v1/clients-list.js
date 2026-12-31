@@ -163,7 +163,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     const complete = !state.list.missing && clients.hasWork() && !clients.workReading() && !clients.workDown() && !clients.workUnclear(one) && !clients.workMore() && !clients.workUnseen(one.id).length;
     return html`<div class="ok-directory-say">
       <span class="ok-directory-logo">${logo(one, "l")}</span>
-      <h1>${one.name}${refOf(one.id)}${hour ? html`, <span>${hour}</span>` : nothing}</h1>
+      <h2 class="ok-directory-title">${one.name}${refOf(one.id)}${hour ? html`, <span>${hour}</span>` : nothing}</h2>
       ${one.line ? html`<p>${one.line}</p>` : nothing}
       ${ordered.length ? html`<div class="ok-directory-work">${ordered.slice(0, 3).map((item) => work(entry, item))}${ordered.length > 3 ? html`<a href=${href} @click=${follow}>${t.andMore(ordered.length - 3)}</a>` : nothing}</div>`
         : clients.workUnclear(one) ? html`<p>${T.home.which.unsure}</p>` : complete ? html`<p>${L.noWork}</p>` : nothing}
@@ -205,7 +205,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     ui.current = one?.id;
     const ready = clients.state().archived?.kind;
     return {
-      lead: one ? html`<div class="ok-directory-say"><h1>${label(one)}</h1>
+      lead: one ? html`<div class="ok-directory-say"><h2 class="ok-directory-title">${label(one)}</h2>
           <div class="ok-directory-work"><p>${past ? face(people.of(past.by), "l") : logo(one)}
             <span><b>${past ? L.archivedBy(past.by.id === me.id ? "" : first(past.by.display_name), day(past.at)) : L.archivedOne}</b><small>${L.archivedNote}</small></span></p></div>
           <div class="ok-directory-buttons">${restore(one, true)}</div></div>${wall(one)}` : nothing,
@@ -223,7 +223,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     const waiting = own.saving || inFlight(), existing = clients.state().list.clients;
     return html`<div class="ok-directory">
       <section class="ok-directory-lead"><div class="ok-directory-say"><span class="ok-directory-logo">${logo(draft)}</span>
-        <h1 ?data-example=${!own.name.trim()}>${name}</h1><p>${own.line}</p>
+        <h2 class="ok-directory-title" ?data-example=${!own.name.trim()}>${name}</h2><p>${own.line}</p>
         <div class="ok-directory-detail">${face(me, "l")}${L.details}</div></div>${wall(draft)}</section>
       <form class="ok-directory-new ok-writes-in" autocomplete="off" @submit=${(e) => {
         e.preventDefault();
@@ -271,7 +271,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     const apps = data.catalogue?.find(({ id }) => id === "applications")?.items ?? [];
     const save = (text) => { ui.copied = false; own.changed = true; own.text = text; drafts.set(requestKey, JSON.stringify(own)); };
     return html`<div class="ok-directory-empty">
-      <section><div><h1>${sent ? L.sent : L.empty}</h1><p>${sent ? L.sentDetail : L.givenBy(names)}</p>${sent || !names.length ? nothing : html`<small>${L.administers(names.length > 1, company)}</small>`}${notices}</div>
+      <section><div><h2 class="ok-directory-title">${sent ? L.sent : L.empty}</h2><p>${sent ? L.sentDetail : L.givenBy(names)}</p>${sent || !names.length ? nothing : html`<small>${L.administers(names.length > 1, company)}</small>`}${notices}</div>
         <div class="ok-directory-paper">${names.slice(0, 2).map((name) => face({ name }, "l"))}
           <div><b>${sent ? L.sent : L.ask(name)}</b> <span>${sent ? L.sentDetail : channel ? L.reaches(names.length === 1) : L.manually}</span>
           <textarea aria-label=${L.text} rows="4" maxlength=${LIMITS.text} ?readOnly=${locked} .value=${own.text} @input=${(e) => save(e.target.value)}></textarea>

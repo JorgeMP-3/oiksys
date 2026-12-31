@@ -27,8 +27,8 @@ for (const { name, launch, context } of browsers(["computer"])) {
           seen.push(await page.evaluate(() => {
             const box = (node) => { const { x, y } = node.getBoundingClientRect(); return [Math.round(x), Math.round(y)]; }, shown = document.querySelector("[data-ok-search-open]");
             const bar = Boolean(document.querySelector(".ok-topbar")) && innerWidth >= 960;
-            // On a phone the name of Aplicaciones is in its tab, without an extra title below the brand.
-            const tab = !bar && document.querySelector("[data-ok-applications]");
+            // On a phone the names of Aplicaciones and Clientes are in their tabs, without an extra title below the brand.
+            const tab = !bar && document.querySelector("[data-ok-applications], [data-ok-clients]");
             const title = document.querySelector(bar ? ".ok-topnav a" : tab ? ".ok-bar [aria-current]" : ".ok-band-title");
             return { bar, title: tab ? title.innerText : box(title), search: Math.round(shown.getBoundingClientRect().y), wide: document.documentElement.scrollWidth - innerWidth };
           }));
@@ -36,7 +36,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
         // The pages with the bar at the top are the same among them, and so are the ones with the menu at the side.
         for (const [i, one] of seen.entries()) {
           const first = seen.find(({ bar }) => bar === one.bar);
-          assert.deepEqual(one, { ...first, ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), wide: 0 }, `${PAGES[i]} at ${width}`);
+          assert.deepEqual(one, { ...first, ...(!one.bar && PAGES[i] === "/next/todo/" && { title: "Aplicaciones" }), ...(!one.bar && PAGES[i] === "/next/clientes/" && { title: "Clientes" }), wide: 0 }, `${PAGES[i]} at ${width}`);
         }
       }
     });
