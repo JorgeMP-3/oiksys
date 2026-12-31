@@ -20,7 +20,7 @@ export const itemOf = ({ ref, mailbox, at, secret, from, sender_check, signed_by
       subject: subject || null, text: text?.body || null, attachments: joined(attachments, 2048) }) });
 
 /** What Inicio shows to whoever administers, while there is something: a registration of the company that ends in less than a month, or that its provider does not take any more. */
-export const rowOf = ({ provider, name, what, until, stopped }, today) => ({ id: `aviso.registro.${provider}.${what}`, title: stopped ? t.registration.stopped[what](name) : until <= today ? t.registration.over[what](name) : t.registration.ends[what](name, until), due: today, context: t.registration.about(name) });
+export const rowOf = ({ provider, name, what, until, stopped }) => ({ id: `aviso.registro.${provider}.${what}`, title: t.registration[stopped ? "stopped" : "ends"][what](name), due: stopped ? null : until, context: t.registration[stopped ? "again" : "about"](name) });
 
 /** @param {{ app: string, issuer: string, jwk: object, authorization: string, base?: string, mail?: string, now?: () => number }} o `authorization`, the credential of this application; `mail`, where its way out listens */
 export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:8081/internal/", mail = "http://way-out:8082/letters", now = Date.now }) {
@@ -47,7 +47,7 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
     const response = await fetch(new URL("/home", mail), { headers: { "X-Oiksys-Identity": req.headers["x-oiksys-identity"] }, redirect: "error", signal: AbortSignal.timeout(READ) });
     if (response.status === 404) refuse(404, "not_found");
     if (!response.ok) throw Error();
-    return { schema_version: "oiksys-work.v1", items: (await response.json()).registrations.map((one) => rowOf(one, when(now()).date)) };
+    return { schema_version: "oiksys-work.v1", items: (await response.json()).registrations.map(rowOf) };
   }
   // The program never supplies the recipient, the letter or the text to the way out.
   async function send(req, pass, path) {

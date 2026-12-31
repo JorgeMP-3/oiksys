@@ -169,9 +169,10 @@ function registering({ id, name, registration: all, connected, wants = [], apart
   } }, el("ol", {}, (c.steps[own] ?? []).map((step, n, those) => el("li", {}, step, n === those.length - 1 && el("code", { class: "mail-back" }, back))), el("li", {}, c.lasts[own] ?? c.last)),
   el("div", { class: "mail-fields" }, Object.entries(boxes).map(([field, box]) => el("div", { class: "ok-field" }, el("label", { for: box.id }, label[field]), box)),
     known && connected > 0 && el("p", { class: "ok-meta" }, sends ? c.endsSend : c.ends(connected)), el("div", { class: "mail-do" }, button(c.save, null, "is-primary"))));
-  const soon = known?.until && c.soon(name, known.until), says = known ? [sends ? c.registeredSend(known.since) : c.registered(known.since), known.until && !soon && c.until(known.until)].filter(Boolean).join(" ") : sends ? c.missingSend(name) : c.missing(name);
-  return el("div", { class: "mail-registration" }, known?.stopped ? alert(sends ? c.stoppedSend(name) : c.stopped(name), "is-bad") : soon ? alert(soon) : null, !known?.stopped && el("p", {}, says),
-    el("details", { open: known ? known.stopped || Boolean(soon) : !sends }, el("summary", {}, known ? c.change : sends ? c.howSend : c.how), form), apart && !sends && all && registering({ id, name, registration: all, connected, wants, apart }, back, "send"));
+  const soon = known?.until && c.soon(name, known.until, sends), says = known ? [sends ? c.registeredSend(known.since) : c.registered(known.since), known.until && !soon && c.until(known.until)].filter(Boolean).join(" ") : sends ? c.missingSend(name) : c.missing(name);
+  const part = el("div", { class: "mail-registration" }, known?.stopped ? alert(sends ? c.stoppedSend(name) : c.stopped(name), "is-bad") : el("p", {}, says), !known?.stopped && soon && alert(soon),
+    el("details", { open: known ? known.stopped || Boolean(soon) : !sends }, el("summary", {}, known ? (sends ? c.changeSend : c.change) : sends ? c.howSend : c.how), form));
+  return apart && !sends && all ? [part, ...registering({ id, name, registration: all, connected, wants, apart }, back, "send")] : [part];
 }
 /** Which providers the people can choose. Whoever administers reads their servers, and what ends with each one before taking it off. */
 function allowing({ providers, return_address: back }, note, pressed) {
@@ -181,7 +182,7 @@ function allowing({ providers, return_address: back }, note, pressed) {
     const id = "provider-" + one.id, where = one.servers.join(" · "), box = el("input", { type: "checkbox", checked: one.allowed, "aria-labelledby": id, "aria-describedby": id + "-at" });
     const row = el("div", { class: "mail-provider" }, el("label", {}, box, el("span", {}, el("b", { id }, one.name), where !== one.name && el("small", { id: id + "-at" }, where))), one.connected > 0 && el("span", { class: "ok-meta" }, c.connected(one.connected)));
     if (note && pressed === one.id) row.append(note);
-    if (one.page && one.allowed) row.append(registering(one, back));
+    if (one.page && one.allowed) row.append(...registering(one, back));
     const send = (yes) => press("providers/" + one.id, yes ? "PUT" : "DELETE", null, yes ? one.page && !one.registration ? null : c.on(one.name) : c.off(one.name), t.mail, one.id);
     box.addEventListener("change", () => {
       if (box.checked || !one.connected) return send(box.checked);

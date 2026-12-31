@@ -219,7 +219,7 @@ test("disconnecting leaves no key anywhere, and from one provider to the other n
 });
 
 test("whoever administers knows it a month before the registration ends, and nobody loses their key when it does", async (t) => {
-  const world = await installed(t), { there } = world, at = world.clock, soon = dayOf(at + 45 * DAY), today = () => dayOf(world.clock), title = async () => { const all = await world.home(ada); return Array.isArray(all) ? all.map((one) => rowOf(one, today()).title) : all; };
+  const world = await installed(t), { there } = world, at = world.clock, soon = dayOf(at + 45 * DAY), rows = async () => { const all = await world.home(ada); return Array.isArray(all) ? all.map(rowOf).map(({ title, due }) => [title, due]) : all; }, CHANGE = "Cambiar el secreto con el que se lee el correo de Microsoft 365";
   await world.sign(owner);
   there.apps.read.until = Date.parse(soon);
   await world.register("read", { until: soon });
@@ -227,20 +227,20 @@ test("whoever administers knows it a month before the registration ends, and nob
   world.clock += 16 * DAY;
   assert.deepEqual(await world.home(ada), [{ provider: "microsoft", name: "Microsoft 365", what: "read", until: soon, stopped: false }]);
   assert.deepEqual([await world.home(owner), (await world.ask("/home", ada)).status], [404, 403], "nobody else is told, and an agent does not ask for it");
-  assert.match((await title())[0], /^El correo de Microsoft 365 se para el \d+ de \p{L}+ de \d{4}$/u);
+  assert.deepEqual(await rows(), [[CHANGE, soon]]);
   world.clock = Date.parse(soon) + HOUR;
   assert.deepEqual([await world.read(owner), (await world.me(owner)).state, (await world.me(owner)).provider.stopped], [["registration_expired", []], "connected", true]);
-  assert.deepEqual(await title(), ["Microsoft 365 no acepta el registro de tu empresa, y nadie puede leer su correo"]);
+  assert.deepEqual(await rows(), [["El correo de Microsoft 365 está parado para todos", null]]);
   // After a restart nobody has heard Microsoft yet, and the day says it.
   await world.start();
-  assert.deepEqual(await title(), ["Ha acabado el secreto con el que se lee el correo de Microsoft 365"]);
+  assert.deepEqual(await rows(), [[CHANGE, soon]]);
   there.apps.read = Object.assign(there.apps.read, { secret: "new~of-the-test-0123456789", until: world.clock + 700 * DAY });
   await world.register("read", { secret: there.apps.read.secret, until: dayOf(there.apps.read.until) });
   assert.deepEqual([await world.home(ada), await world.read(owner), (await world.me(owner)).provider.stopped], [404, ["complete", LETTERS], false], "with another secret everybody goes on, without going in again");
   // The one to send is another one, with its own day.
   await world.register("send", { until: dayOf(world.clock + 5 * DAY) });
   assert.deepEqual((await world.home(ada)).map(({ what }) => what), ["send"]);
-  assert.match((await title())[0], /^Los envíos de Microsoft 365 se paran el /);
+  assert.deepEqual(await rows(), [["Cambiar el secreto con el que se envía desde Microsoft 365", dayOf(world.clock + 5 * DAY)]]);
   // Off, it is of nobody.
   await world.key("providers/microsoft", ada, "DELETE");
   assert.equal(await world.home(ada), 404);

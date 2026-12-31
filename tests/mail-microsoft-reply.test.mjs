@@ -99,7 +99,7 @@ test("Inicio tells whoever administers that a registration ends, and is as it wa
   assert.equal((await register(day(20))).status, 200);
   const { status, body } = await owner.api(HOME);
   assert.deepEqual([status, body.schema_version, body.items.length, Object.keys(body.items[0]).sort()], [200, "oiksys-work.v1", 1, ["context", "due", "id", "title"]]);
-  assert.match(body.items[0].title, /^El correo de Microsoft 365 se para el \d+ de \p{L}+ de \d{4}$/u);
+  assert.deepEqual([body.items[0].title, body.items[0].due], ["Cambiar el secreto con el que se lee el correo de Microsoft 365", day(20)]);
   assert.equal((await member.api(HOME)).status, 404);
   const { applicationRows, asksToRepair } = await import("../public/_frame/v1/home-model.js"), [row] = applicationRows(body, { id: "mail", name: "Buzón", href: "/buzon/", home: HOME });
   assert.deepEqual([row.title, asksToRepair(row)], [body.items[0].title, true], "Inicio takes it for something to repair");
