@@ -326,17 +326,18 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     // Neither the key to send nor the one to read: they are not the same one where the provider gives one for each thing.
     const key = keep.keyOf(outgoing), has = key && holds(key, [keep.keyOf(one), ...keep.secrets()].filter(Boolean)), messageId = "<" + part + "@" + one.address.split("@")[1] + ">";
     if (!key || has(seal.text) || subject && has(subject)) no(409, answers ? "cannot_reply" : "has_key");
+    let claimed = false;
     /** Two different answers to one letter go one after the other: if the first one did not leave, the second one does not find it. */
     const sendInTurn = (work) => {
       const send = async () => {
         try {
           const said = await room(work);
           // It asks first: nothing has left.
-          if (said?.question) keep.release(part);
+          if (claimed && said?.question) keep.release(part);
           return said;
         } catch (error) {
-          // The provider says that it did nothing: only it can take the receipt back.
-          if (error.undone === true) keep.release(part);
+          // The provider says that it did nothing: only it can take the receipt back, and only the one of this call. The same yes may be asked for twice.
+          if (claimed && error.undone === true) keep.release(part);
           throw error;
         }
       };
@@ -352,6 +353,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
           // From here to the receipt there is no wait: of two answers to the same letter, the second finds the first.
           if (answers && unseen(answerTo(pass.sub, one, letter))) no(409, "answered");
           if (!keep.claim(part, pass.sub, messageId, answers ? markOf(one, letter) : null)) no(409, "already_asked");
+          claimed = true;
         } }));
       if (asked?.question) {
         // Its person reads it in Inicio, beside the letter.
