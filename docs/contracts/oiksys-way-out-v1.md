@@ -384,3 +384,15 @@ may have changed hands. A separate
 [human confirmation](oiksys-team-v1.md#confirming-an-inconclusive-plane-check) is a portal record only. The checking account must be present
 and active. Truncation (including more than 1000 entries), duplicate IDs, reassignment, missing mapping, wrong generation,
 a refused key, timeout or other failure means unknown. The portal keeps the line with the first failure time.
+
+A key that Plane refused is asked about again here too, once a minute at most, as when its person opens the application.
+If Plane takes it, it is connected again and the check goes on. If not, the answer is `409 no_key` and the portal says whose
+key it is.
+
+`membership_check.recent`, only ever `true`, says that the page looks by itself and nobody pressed a button. Then:
+
+- The members of a workspace or project, and the owner of the key, may be up to 20 seconds old, for the same administrator
+  with the same key. They stay in memory. The permissions, the pass and the other person's mapping are read each time.
+- When the administrator has spent 30 of their 60 requests of that minute, whatever they were for, the answer is
+  `429 try_later` without a request to Plane. The other half is for their own work in Tareas.
+- Without `recent` everything is read again, up to the limit of the minute.

@@ -89,7 +89,7 @@ already has. It never looks for a key where the JWT says.
 | `member_type` | `team` or `client`, a guest. The module checks it too |
 | `email`, `email_verified`, `language` | Always `null`, `false` and `"es"` |
 | `authorization_version` | A SHA-256 that names what the portal knew of the person when it signed the pass. It gives no permission |
-| `membership_check` | On a fresh, uncached `clave:plane-tasks` pass only, the portal binds the other person, their generation and optionally the client’s current project for [one read-only check](oiksys-way-out-v1.md#membership-checks). No tool, agent, or browser-supplied target |
+| `membership_check` | On a fresh, uncached `clave:plane-tasks` pass only, the portal binds the other person, their generation and optionally the client’s current project and `recent`, that the page looks by itself, for [one read-only check](oiksys-way-out-v1.md#membership-checks). No tool, agent, or browser-supplied target |
 | `iat`, `nbf`, `exp` | Seconds. `nbf` is `iat`, and `exp` is 15 seconds later at most. No margin is added |
 | `jti` | A UUID of this pass |
 | `canal`, `herramienta` | `canal: "herramienta"` with the UUID of the [tool that proposed the action](oiksys-caja-v1.md). `canal: "token_personal"`, without `herramienta`, in a read with a [personal key](oiksys-token-personal-v1.md). They give no permission |
@@ -128,7 +128,7 @@ a server that is a peer of the module of `aud` gets an answer.
 
 | Field | Meaning |
 |---|---|
-| `clientes` | The active clients that the person may `leer` in the application of this module, sorted. Empty for a guest, and in a module that has no permission by client. In a [full module](oiksys-modulo-v1.md#full-modules-b2), those of its `clientes_de` |
+| `clientes` | The active clients that the person may `leer` in the application of this module, sorted. Empty for a guest, and in a module that has no permission by client. In a [full module](oiksys-modulo-v1.md#full-modules-b2), those of its `clientes_de`, which can also be `clientes`, the list itself |
 | `clients` | **Deprecated.** The projects of Plane that the person sees. Empty in a full module, in an application of the installation, with a personal key and without Plane. Use `clientes` |
 | `capabilities.manage_people` | They administer. Never with a personal key |
 | `capabilities.see_clients` | They administer, and the setting `personas.incluir_clientes` lets them see guests. Never with a personal key |

@@ -63,9 +63,9 @@ Fill in `oiksys-modulo.json` with the person: `descripcion`, `dueno` (who answer
 |---|---|
 | `persona` (by default) | Of whoever writes it. Nobody else reads or changes it |
 | `herramienta` | Of everyone who may use the tool |
-| `cliente` | Of a client. Only who sees that client in the application of `clientes_de` reads it |
+| `cliente` | Of a client. Whoever of the team sees that client reads it |
 
-If each row is about a client, use `cliente`. The rest is in «Full modules», below.
+If each row is about a client, use `cliente`. The manifest then says `"clientes_de": "clientes"`, the list that every company has. Change it for an application (`anuncios`, `crm`) only if the rows come from what that application says, and before the tool is published: afterwards it stays. The rest is in «Full modules», below.
 
 ## Read from OikSys
 
@@ -156,14 +156,16 @@ Faults: `identidad` (503 in everything), `crm` (503 in `crm.resultados`), `servi
 ## Full modules
 
 - The page calls its own API with `callOwnApi("/notes", { method: "POST", body: { text: "…" } })` or `useOwnApi("/notes")`. It still reads OikSys with `readCapability()`.
+- **What it keeps is one text in each row,** of 4,000 characters at most. For several fields, `src/records.ts` keeps them as JSON: `useRecords()` reads, adds, changes and takes away, and reads again every few seconds. A new field needs no migration.
+- **With scope `cliente`, `useClientRecords(clients)` gives the rows of all the clients that the person sees, in one read,** each with its `client`. The list comes from `useCapability("bff.my-clients", {})`. `records` is null until all of them have arrived, so a total is a total. `missing` are the clients of your list whose rows this person may not see here: say it on the screen. Do not ask client by client.
 - The server is `server/index.ts`. It uses the library `oiksys/server`, which is not edited, and reaches only its database and, with scope `cliente`, the portal to ask which clients the person sees. It cannot call other services, use `fetch`, open connections or import other network modules.
 - `pnpm dev` starts the server once, with a new database in memory. After a change in `server/`, `migrations/` or the manifest, stop it and start it again.
 - **It checks the scope in each request.** With `cliente`, both when it reads and when it writes.
 - **Who wrote a row is their `id`, never their name:** the server receives it in each request (`claims.sub`, in `server/index.ts`), and the page puts the name with `bff.my-team` («Say who is looking»). A name sent by the page can be anybody's.
 - Migrations go in `migrations/`, numbered from `0001` without gaps, and only add. The template has `0001_initial.sql`: yours starts at `0002`.
-- The server deletes each day what is older than `retencion_dias`.
+- The server deletes each day what is older than `retencion_dias`, 365 in the template. Whoever asked for the tool does not know: tell them, and ask how long it has to stay.
 - **Storing something never widens who can see it.** Rows of `herramienta` hold only what people write in the tool, never the result of `readCapability()` or something worked out from it. A result goes in `cliente` only if the one permission of its capability is `<clientes_de>:leer`; otherwise, only in `persona`. The kit cannot see where a value comes from: try it with two people.
-- **Keep `GET` and `POST /notes` working,** also if the module does something else: `comprobar` uses them to try that nobody reaches the rows of another. `GET` answers `{ notes: [{ id, text }] }`. `POST` takes `{ text }`, keeps one note and answers 201 with that note, `{ id, text }`.
+- **Keep `GET` and `POST /notes` working,** also if the module does something else: `comprobar` uses them to try that nobody reaches the rows of another. `GET` answers `{ notes: [{ id, text }] }`. `POST` takes `{ text }`, keeps one note and answers 201 with that note, `{ id, text }`. With scope `cliente` it also tries `GET /notes/all`, which answers `{ clients, notes: [{ id, client, text }], next }`: if you change it, ask `visibleClients()` in each request and give rows of those clients only.
 - `comprobar` says that its cover is partial: write tests for the other routes in `server/index.test.mjs`. That file has to keep a test of «isolation» and one of «retention», with those words in their names. A comment or a test with nothing inside does not count.
 - Publishing a full module needs the installation administrator's approval and a separate server, database and proxy configuration for its UUID.
 - The data belongs to the publication, not to the name: using the name of a retired tool again does not bring its data back.
@@ -213,7 +215,7 @@ A capability that does not exist, a component that is not in `@oiksys/ui`, somet
 
 | What | Where |
 |---|---|
-| The templates | `templates/light-tool/`, `templates/full-module/` |
+| The templates | `templates/light-tool/`, `templates/full-module/`, and the screen of `--alcance cliente`, `screens/clients/` |
 | Simple example, with its states and tests | `examples/client-summary/` |
 | Example with filters, tabs, a chart and a dialog | `examples/client-dashboard/` |
 | The catalogue, in OpenAPI | `catalogue/capabilities.openapi.json` |

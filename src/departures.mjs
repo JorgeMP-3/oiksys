@@ -1,7 +1,7 @@
 // The identity audit is the source. Reading, checking Plane and keeping reminders all happen after the cut.
 import D from "../public/_frame/v1/es-departures.js";
 import { planeMembership } from "./plane-membership.mjs";
-import { checkProject, projectDepartures, publicProject } from "./project-departures.mjs";
+import { checkProject, isDue, projectDepartures, publicProject } from "./project-departures.mjs";
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
 import { legible } from "./characters.mjs";
@@ -14,7 +14,7 @@ export const programs = [
   ...[...INSTALLED.values()].filter(app => applicationKind(app) === "integrated")
     .map(app => ({ id: app.id, name: app.label, kind: "integrated" })),
   ...(workspace ? [{ id: "plane", name: "Plane", kind: tasks?.outside ? "connected" : "link",
-    ...(tasks?.outside ? { application: { id: tasks.id, name: tasks.label } } : {}), url: workspace, manage: workspace + "/settings/members" }] : []),
+    ...(tasks?.outside ? { application: { id: tasks.id, name: tasks.label, key: `/${tasks.path}/_key/` } } : {}), url: workspace, manage: workspace + "/settings/members" }] : []),
   ...["correo", "vault"].filter(id => INSTALLATION[id]).map(id => ({ id, kind: "link", url: INSTALLATION[id], manage: INSTALLATION[id] })),
 ];
 const invalid = { status: 400, body: { error: "invalid_request" } };
@@ -101,11 +101,20 @@ export async function handleDepartures({ db, permissions, actor, authorized, inp
   });
   if (input === undefined) return transact(async tx => {
     const { entries, version } = await readList(tx);
-    const projects = (await projectDepartures(tx, permissions, actor)).map(publicProject);
+    const at = now(), projects = (await projectDepartures(tx, permissions, actor)).map(row => publicProject(row, at)), exits = [];
+    for (const { generation, ...exit } of await departures(tx)) {
+      const mine = await permissions.roles.mayManage(tx, actor, { people: [exit.user_id] });
+      exits.push({ ...exit, programs: exit.programs.map(app => (app.kind !== "connected" || app.finished ? app : { ...app, due: mine && isDue(at, app) })) });
+    }
     return ok({ schema_version: "oiksys.departures.v1", version, programs: combined(programs, entries),
       projects: projects.filter(row => !row.finished), confirmedProjects: projects.filter(row => row.finished),
-      departures: (await departures(tx)).map(({ generation, ...rest }) => rest) });
+      departures: exits });
   });
+  // Whoever may take that person out closes what is left of them, and nobody else.
+  const own = async (tx, event) => {
+    const [exit] = await departures(tx, event);
+    return exit && await permissions.roles.mayManage(tx, actor, { people: [exit.user_id] }) ? [exit] : [];
+  };
   // Only after an inconclusive check, and only for the same attempt that the administrator saw.
   if (input?.action === "confirm") return transact(async tx => {
     let withdrawal, person, client = null, project = null;
@@ -114,7 +123,7 @@ export async function handleDepartures({ db, permissions, actor, authorized, inp
       if (!row?.failed_since || Number(row.checked_at) !== input.checked) return changed;
       ({ id: withdrawal, person, client, project } = row);
     } else if (typeof input.event === "string" && /^\d{1,20}$/.test(input.event) && input.id === undefined) {
-      const [exit] = await departures(tx, input.event);
+      const [exit] = await own(tx, input.event);
       const plane = exit?.programs.find(app => app.id === "plane" && app.kind === "connected");
       if (!plane?.failed || plane.finished || plane.checked !== input.checked) return changed;
       withdrawal = exit.event;
@@ -129,7 +138,7 @@ export async function handleDepartures({ db, permissions, actor, authorized, inp
   if (["save", "remove"].includes(input?.action)) return transact(tx => edit(tx, input, actor, now()));
   if (!["check", "done"].includes(input?.action) || typeof input.event !== "string" || !/^\d{1,20}$/.test(input.event)) return invalid;
   const find = async tx => {
-    const [exit] = await departures(tx, input.event);
+    const [exit] = await own(tx, input.event);
     const app = exit?.programs.find(one => one.id === input.program);
     if (!app || app.kind !== (input.action === "check" ? "connected" : "link")) return null;
     return { exit, app };
@@ -143,9 +152,10 @@ export async function handleDepartures({ db, permissions, actor, authorized, inp
   if (lookup.status) return lookup;
   const { exit, app } = lookup;
   // No lock or transaction is held during either network call.
-  const member = app.kind === "connected"
-    ? app.url === tasks?.outside ? await planeMembership(issue, fetchImpl, { person: exit.user_id, generation: exit.generation }) : null
-    : false;
+  const { member, why } = app.kind !== "connected" ? { member: false } : app.url !== tasks?.outside ? { member: null }
+    : await planeMembership(issue, fetchImpl, { person: exit.user_id, generation: exit.generation, ...(input.auto === true ? { recent: true } : {}) });
+  // Nobody has looked, so nothing is written: it waits for another visit.
+  if (why === "try_later") return ok({ saved: false });
   return transact(async tx => {
     const current = await find(tx);
     if (!current) return changed;
@@ -155,6 +165,6 @@ export async function handleDepartures({ db, permissions, actor, authorized, inp
       VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT(event,program) DO UPDATE SET checked_at=excluded.checked_at,
       failed_since=excluded.failed_since,finished_by=excluded.finished_by,finished_name=excluded.finished_name`,
       [exit.event, app.id, at, member === null ? app.failed ?? at : null, member === false ? actor : null, member === false ? person?.name ?? null : null]);
-    return ok({ saved: true });
+    return ok({ saved: true, ...(why ? { why } : {}) });
   });
 }

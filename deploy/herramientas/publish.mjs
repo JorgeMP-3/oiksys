@@ -99,6 +99,9 @@ export async function publish({ db, root, b2 = false }, { command, id, source, d
     } else {
       const current = await reader.active(name, tx);
       if (current?.manifest.id !== id || current.manifest.tipo !== manifest.tipo) throw new Error("tool_identity_mismatch");
+      // Its rows of each client are already there: with another list, people who did not see them would.
+      const before = current.manifest.datos_propios?.clientes_de, now = manifest.datos_propios?.clientes_de;
+      if (before && now && before !== now) throw new Error("client_list_changed");
     }
     await checkArea(dir, name, manifest.area);
   }

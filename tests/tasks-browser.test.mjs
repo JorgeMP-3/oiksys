@@ -117,10 +117,25 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.ok(!company.received.some((line) => line.includes("_key")));
 
       await page.getByRole("link", { name: "Ir a la aplicación" }).click();
-      await page.locator(".tar-list li").first().waitFor();
-      assert.deepEqual(await page.locator(".tar-list b").allInnerTexts(), ["Factura de noviembre", "Revisar el presupuesto de la estantería", "Pedir las fotos nuevas", "Cartel de Reyes", "Ideas para la primavera"]);
-      await page.locator(".tar-list small", { hasText: "Librería Papel de Río" }).first().waitFor();
+      await page.locator(".tar-task").first().waitFor();
+      assert.deepEqual(await page.locator(".tar-name").allInnerTexts(), ["Factura de noviembre", "Revisar el presupuesto de la estantería", "Pedir las fotos nuevas", "Cartel de Reyes", "Ideas para la primavera"]);
+      await page.locator(".tar-client", { hasText: "Librería Papel de Río" }).first().waitFor();
       assert.equal(await wide(page), 0);
+      // The one that leads is opened in Plane from here, at the address that its own page has, asked for once and only when it is pressed. If it does not come, its page opens.
+      const place = `${company.plane.address}/demo/browse/${shortName(bookshop)}-${company.plane.projects[bookshop].tasks[3].created}/`, inPlane = page.getByRole("link", { name: "Abrir en Plane" }), asked = [], went = [];
+      page.on("request", (request) => { if (request.url().includes("/v1/tarea?")) asked.push(request.url()); if (request.url() === place) went.push(request.headers().referer); });
+      await page.route(place, (route) => route.fulfill({ contentType: "text/html", body: "<title>Plane</title>" }));
+      await inPlane.dblclick();
+      await page.waitForURL(place);
+      assert.deepEqual([asked.length, went], [1, [undefined]]);
+      await go("/tareas/");
+      assert.equal(asked.length, 1);
+      await page.route("**/api/tareas/v1/tarea?*", (route) => route.abort(), { times: 1 });
+      await inPlane.click();
+      await page.locator(".tar-one").getByRole("heading", { name: "Factura de noviembre" }).waitFor();
+      await go("/tareas/");
+      await page.locator(".tar-first").click();
+      await page.locator(".tar-one").waitFor();
 
       await go("/next/");
       // On a computer it leads already, and a press on its row would open it at once.
@@ -128,8 +143,8 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await page.locator(".ok-lead").getByRole("heading", { name: "Factura de noviembre" }).waitFor();
       await page.locator(".ok-lead").getByRole("link", { name: "Abrir", exact: true }).click();
       await page.locator(".tar-one").waitFor();
-      assert.match(await said(page.locator(".tar-one")), /Factura de noviembre Cliente Librería Papel de Río Fecha Venció el .* Estado Por hacer Prioridad Urgente/);
-      assert.equal(await page.getByRole("link", { name: "Abrir en Plane" }).getAttribute("href"), `${company.plane.address}/demo/browse/${shortName(bookshop)}-${company.plane.projects[bookshop].tasks[3].created}/`);
+      assert.match(await said(page.locator(".tar-one")), /Factura de noviembre Cliente Librería Papel de Río(?: L)? Fecha Venció el .* Estado Por hacer Prioridad Urgente/);
+      assert.equal(await inPlane.getAttribute("href"), place);
       await page.getByRole("link", { name: "Todas mis tareas" }).click();
       await page.locator(".tar-list").waitFor();
     });
@@ -142,7 +157,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.equal(await page.getByText("Quién es quién").count(), 0);
       await connect("plane_api_member");
       await go("/tareas/");
-      assert.deepEqual(await page.locator(".tar-list b").allInnerTexts(), ["Llamar al transportista"]);
+      assert.deepEqual(await page.locator(".tar-name").allInnerTexts(), ["Llamar al transportista"]);
       await enter("invitado");
       assert.doesNotMatch((await page.goto(company.address + "/tareas/")).url(), /\/tareas\//);
     });
@@ -213,7 +228,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await connect("plane_api_owner");
       company.plane.fault = ({ project }) => (project === cafe ? 500 : null);
       await go("/tareas/");
-      assert.match(await said(page.locator(".tar")), /Faltan tareas: no se han podido leer las de Café de la Plazuela\..*3 tareas abiertas/);
+      assert.match(await said(page.locator(".tar")), /3 tareas abiertas.*Faltan tareas: no se han podido leer las de Café de la Plazuela\./);
       assert.equal(await page.getByText("No tienes tareas abiertas").count(), 0);
     });
 
@@ -345,7 +360,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     });
 
     open("a step appears in Inicio when the one it waits for is finished inside Plane, with since when and where", async ({ page, company, api, owner, name, connect, go, first }) => {
-      const { version } = (await api("/api/admin/permisos")).body, tasks = company.plane.projects[bookshop].tasks, row = page.locator(".ok-row", { hasText: "Publicar · Cartel" }), item = page.locator(".tar-list li", { hasText: "Publicar · Cartel" });
+      const { version } = (await api("/api/admin/permisos")).body, tasks = company.plane.projects[bookshop].tasks, row = page.locator(".ok-row", { hasText: "Publicar · Cartel" }), item = page.locator(".tar-task", { hasText: "Publicar · Cartel" });
       assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: ["crear", "terminar"].map((action) => ({ kind: "persona", user_id: owner, app: "plane-tasks", action, clients: "*" })) })).status, 200);
       await name(owner, "lucia@example.test");
       await connect("plane_api_owner");
@@ -367,7 +382,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.equal(await wide(page), 0);
       await picture("home");
       await go("/tareas/");
-      assert.match(await said(page.locator(".tar-list li").first()), /^Publicar · Cartel .*Te espera desde el \d+ de \p{L}+(?: de \d{4})? · web/u);
+      assert.match(await said(page.locator(".tar-task").first()), /^Publicar · Cartel .*Te espera desde el \d+ de \p{L}+(?: de \d{4})? · web/u);
       assert.equal(await wide(page), 0);
       await picture("list");
     }, false, [{ steps: ["Diseño gráfico", "Publicar"], waits: { Publicar: ["Diseño gráfico"] } }]);
@@ -377,7 +392,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       task.target_date = "2021-01-07";
       await finishes(tools);
       await go("/tareas/");
-      const list = page.locator(".tar-list li", { hasText: task.name });
+      const list = page.locator(".tar-task", { hasText: task.name });
       await list.waitFor();
       assert.match(await said(list), /Venció el 7 de enero de 2021/);
       await page.getByText(/Ahora no se pueden guardar cambios/).waitFor();
@@ -386,7 +401,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
         await page.emulateMedia({ colorScheme });
         await page.screenshot({ fullPage: true, path: `${process.env.TASKS_SCREENSHOTS}/read-only-${computer ? "desk" : "phone"}-${colorScheme}.png` });
       }
-      await list.getByRole("link").click();
+      await list.click();
       await page.getByText("Venció el 7 de enero de 2021").waitFor();
       await go("/next/");
       await openRow(page, task.name);
@@ -557,7 +572,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await question.getByLabel("Persona").selectOption({ label: "Mateo" });
       await twice(page, question.getByRole("button", { name: "Pasar", exact: true }), 100);
       await page.getByText(`«${title}» es ahora de Mateo.`).waitFor();
-      assert.deepEqual([new URL(page.url()).search, await page.locator(".tar-list", { hasText: title }).count(), sent(), tasks[0].assignees], ["", 0, 2, [memberThere]]);
+      assert.deepEqual([new URL(page.url()).search, await page.locator(".tar-task", { hasText: title }).count(), sent(), tasks[0].assignees], ["", 0, 2, [memberThere]]);
       await go(here);
       await page.getByText("Esa tarea ya no es tuya.").waitFor();
       // One of several people is not handed over from here.

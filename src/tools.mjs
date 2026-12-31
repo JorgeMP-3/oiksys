@@ -6,7 +6,7 @@
 // go back is to point it at the previous one), and the operator publishes it without deploying the BFF again.
 // The reads do not go through here: the shell's browser makes them with the session of whoever is looking
 // (public/herramientas/rele.js), and the owning module checks the permission again.
-import { RESERVED_NAMES, CLIENT_MODULES, ACTION_OWNERS } from "./modules.mjs";
+import { RESERVED_NAMES, CLIENT_LIST, CLIENT_MODULES, ACTION_OWNERS } from "./modules.mjs";
 import { readDocument } from "../devkit/modules/document.mjs";
 import { boxOf, esc, readBoxCatalogue as readCatalogue } from "../devkit/modules/box.mjs";
 import es from "./es.mjs";
@@ -42,7 +42,7 @@ export function validateManifest(m, { b2 = false } = {}) {
       || d.base !== "postgres" || typeof d.que !== "string" || d.que.length < 1 || d.que.length > 280 || typeof d.datos_personales !== "boolean"
       || !Number.isInteger(d.retencion_dias) || d.retencion_dias < 1 || d.retencion_dias > 3650
       || !["persona", "herramienta", "cliente"].includes(d.alcance)
-      || (client && !CLIENT_MODULES.includes(d.clientes_de))
+      || (client && ![CLIENT_LIST, ...CLIENT_MODULES].includes(d.clientes_de))
       || !exactKeys(m.servidor, ["memoria_mb"]) || !Number.isInteger(m.servidor.memoria_mb)
       || m.servidor.memoria_mb < 64 || m.servidor.memoria_mb > 512) return null;
   }

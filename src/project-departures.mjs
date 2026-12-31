@@ -2,10 +2,14 @@ import { CLIENT_ID } from "./clients.mjs";
 import { INSTALLED } from "./modules.mjs";
 import { UUID } from "./roles.mjs";
 import { planeMembership } from "./plane-membership.mjs";
+import { teamNow } from "./administrators.mjs";
 
 const workspace = INSTALLED.get("plane-tasks")?.outside;
 const changed = { status: 409, body: { error: "changed" } };
 const ok = body => ({ status: 200, body });
+const READS = [["clientes", "leer"], ["plane-tasks", "leer"]];
+/** Whether the page looks at a line by itself now: not one that somebody has looked at in the last five minutes, or in the last one if it could not be. */
+export const isDue = (now, { checked = null, failed = null }) => checked === null || now - checked >= (failed === null ? 5 : 1) * 60_000;
 const url = project => workspace + "/settings/projects/" + project + "/members";
 
 // Snapshot only the effective client list, including grants inherited from a role. No request leaves the portal.
@@ -52,20 +56,42 @@ export async function projectDepartures(tx, permissions, actor, id = null) {
     LEFT JOIN oiksys_client_plane_links l ON l.client_id=d.client AND l.valid_to IS NULL
     WHERE d.finished_at IS NULL AND d.workspace=$1 AND ($2::uuid IS NULL OR (d.id=$2 AND m.actor IS NULL)) ORDER BY d.removed_at DESC`, [workspace, id]);
   if (!pending.length) return [];
-  const [clients, tasks] = await permissions.reaches(actor, [["clientes", "leer"], ["plane-tasks", "leer"]], tx);
-  const list = [], grants = new Map();
+  const [clients, tasks] = await permissions.reaches(actor, READS, tx);
+  const list = [], grants = new Map(), who = lookers(tx, permissions);
   for (const row of pending) {
-    if (!clients.has(row.client) || row.person === actor) continue;
-    row.can_check = tasks.has(row.client);
-    if (!row.can_check && (id || row.confirmed_by)) continue;
+    if (row.person === actor) continue;
+    row.named = clients.has(row.client);
+    row.can_check = row.named && tasks.has(row.client);
+    row.mine = await permissions.roles.mayManage(tx, actor, { people: [row.person] });
+    if (!row.can_check && (id || row.confirmed_by) || !row.mine && (id || !row.named)) continue;
     if (!grants.has(row.person)) grants.set(row.person, (await permissions.clients(row.person, "clientes", "leer", tx)).clientes);
-    if (!grants.get(row.person).includes(row.client)) list.push(row);
+    if (grants.get(row.person).includes(row.client)) continue;
+    if (!row.can_check) row.who = await who(row.person, row.client);
+    list.push(row);
   }
   return list;
 }
 
-export const publicProject = row => ({ id: row.id, person: row.person, client: row.client, name: row.name,
-  manage: row.can_check ? url(row.project) : null,
+/** Who can look at a client in Plane for somebody who cannot, by name: whoever administers, may manage that person and has the client in Tareas. */
+function lookers(tx, permissions) {
+  const { roles } = permissions, reads = new Map();
+  let team;
+  return async (person, client) => {
+    const who = [];
+    team ??= (await teamNow(tx, roles.membership, roles)).filter(one => one.can_manage_roles);
+    for (const { id, name } of team) {
+      if (id === person || !await roles.mayManage(tx, id, { people: [person] })) continue;
+      if (!reads.has(id)) reads.set(id, await permissions.reaches(id, READS, tx));
+      if (reads.get(id).every(clients => clients.has(client))) who.push(name);
+    }
+    return who;
+  };
+}
+
+/** Whoever may manage the person and does not have the client knows that a line is left, and not of which client. */
+export const publicProject = (row, now) => ({ id: row.id, person: row.person, client: row.named ? row.client : null, name: row.named ? row.name : null,
+  manage: row.can_check ? url(row.project) : null, ...(row.who ? { who: row.who } : {}),
+  ...(row.confirmed_by ? {} : { due: row.can_check && row.mine && isDue(now, { checked: row.checked_at, failed: row.failed_since }) }),
   ...(row.can_check && row.project !== row.live_project ? { previous: true } : {}),
   checked: !row.can_check || row.checked_at === null ? null : Number(row.checked_at),
   failed: !row.can_check || row.failed_since === null ? null : Number(row.failed_since),
@@ -86,19 +112,26 @@ export async function checkProject({ input, transact, permissions, actor, now, i
       [input.person, input.client]);
     return row && { ...row, person: input.person, project };
   };
-  const lookup = await transact(async tx => (await find(tx)) ?? changed);
+  // They may take away a client that they do not have. That this person has it is in front of them; what they do not know is that nobody has looked.
+  const unseen = async tx => {
+    if (!preview || !await permissions.roles.mayManage(tx, actor, { people: [input.person] })) return null;
+    if (!(await permissions.clients(input.person, "clientes", "leer", tx, true)).proyectos[input.client]) return null;
+    return (await visible(tx, permissions, actor))[input.client] ? null : ok({ member: null, who: await lookers(tx, permissions)(input.person, input.client) });
+  };
+  const lookup = await transact(async tx => (await find(tx)) ?? (await unseen(tx)) ?? changed);
   if (lookup.status) return lookup;
   const { person, generation, project } = lookup;
   const sameTarget = preview || (generation === lookup.live_generation && project === lookup.live_project);
-  const member = sameTarget ? await planeMembership(issue, fetchImpl, { person, generation, project }) : null;
+  const { member, why } = sameTarget ? await planeMembership(issue, fetchImpl, { person, generation, project, ...(input.auto === true ? { recent: true } : {}) }) : { member: null };
+  if (why === "try_later" && !preview) return ok({ saved: false });
   return transact(async tx => {
     const current = await find(tx);
     if (current?.generation !== generation || current.project !== project || current.link_version !== lookup.link_version
         || current.live_generation !== lookup.live_generation || current.live_link !== lookup.live_link) return changed;
-    if (preview) return ok({ member, ...(member === true ? { manage: url(project) } : {}) });
+    if (preview) return ok({ member, ...(member === true ? { manage: url(project) } : {}), ...(why === "no_key" ? { why } : {}) });
     const at = now();
     if (current.checked_at === lookup.checked_at) await tx.run(`UPDATE project_departures SET checked_at=$2,failed_since=$3,finished_at=$4 WHERE id=$1`,
       [input.id, at, member === null ? current.failed_since ?? at : null, member === false ? at : null]);
-    return ok({ saved: true });
+    return ok({ saved: true, ...(why ? { why } : {}) });
   });
 }
