@@ -28,6 +28,7 @@ export const ICONS = {
   plane: '<path d="m4 6.5 1.5 1.5L8 5.5M4 12.5 5.5 14 8 11.5M4 18.5 5.5 20 8 17.5"/><path d="M11 7h9M11 13h9M11 19h9"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7.5 8 6 8-6"/>',
   channel: '<path d="M10 4 8 20M16 4l-2 16M4.5 9h16M3.5 15h16"/>',
+  design: '<circle cx="9" cy="9" r="5.5"/><rect x="11" y="11" width="9.5" height="9.5" rx="1.5"/>',
   vault: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.5"/>',
   task: '<path d="M9 6.2H5.5V20h13V6.2H15"/><path d="M9 4h6v4H9z"/><path d="M9 12.4h6M9 15.9h4"/>',
   piece: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="m3.5 16 4.6-4.4 3.6 3.4 3.2-3 5.6 5"/><circle cx="15.6" cy="8.8" r="1.3"/>',
@@ -38,7 +39,7 @@ export const ICONS = {
 export const APP_ICONS = {
   plane: "plane", anuncios: "ads", crm: "results", tableros: "boards", administracion: "administration",
   mcp: "connections", correo: "mail", vault: "vault", clickup: "source", webs: "webs", issues: "issues",
-  "plane-tasks": "task", appointments: "calendar", campaigns: "piece", adverts: "ads", mail: "mail", slack: "channel",
+  "plane-tasks": "task", appointments: "calendar", campaigns: "piece", adverts: "ads", mail: "mail", slack: "channel", canva: "design",
 };
 
 /** The name of the drawing of an installed application: the one its company chose, the one it has here, or the generic one. Always one of these. */
