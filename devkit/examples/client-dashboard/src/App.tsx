@@ -11,18 +11,12 @@ const display = (value: string | number | null | undefined) => value == null ? "
 export function App() {
   const clients = useCapability("bff.clientes", {});
   const [client, setClient] = useState("");
-  const [period, setPeriod] = useState<Period>(() => {
-    try { const saved = localStorage.getItem("panel-cliente-period"); return periods.some(p => p.value === saved) ? saved as Period : "month"; } catch { return "month"; }
-  });
-  function choosePeriod(value: string) {
-    setPeriod(value as Period);
-    try { localStorage.setItem("panel-cliente-period", value); } catch { /* Preferences are optional. */ }
-  }
+  const [period, setPeriod] = useState<Period>("month");
   return <main className="grid gap-section px-page py-8">
     <header><p className="text-caps text-fg-3">{es.label}</p><h1 className="text-display">{es.title}</h1><p className="text-body text-fg-2">{es.lede}</p></header>
     <ClientView state={clients}>{list => {
       const selected = list.some(c => c.id === client) ? client : list[0].id;
-      return <><FilterBar sticky={false}><FilterSelect label={es.client} value={selected} onValueChange={setClient} options={list.map(c => ({ value: c.id, label: c.name }))} /><Segmented label={es.period} value={period} onValueChange={choosePeriod} options={periods} /></FilterBar>
+      return <><FilterBar sticky={false}><FilterSelect label={es.client} value={selected} onValueChange={setClient} options={list.map(c => ({ value: c.id, label: c.name }))} /><Segmented label={es.period} value={period} onValueChange={value => setPeriod(value as Period)} options={periods} /></FilterBar>
         <ClientTabs key={`${selected}:${period}`} client={selected} period={period} /></>;
     }}</ClientView>
   </main>;

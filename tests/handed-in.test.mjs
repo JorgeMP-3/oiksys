@@ -84,9 +84,9 @@ test("from the repository to Ana: opened, published with its permission, changed
 
   // It opens in the same box, from an address of its own, and asks for its files there.
   const page = await olga.get(first.open), html = await page.text();
-  assert.equal(page.status, 200); assert.match(html, /Estás probando la versión 0\.1\.0/); assert.match(html, /sandbox="allow-scripts"/); assert.ok(html.includes(`data-src="${first.open}index.html"`));
+  assert.equal(page.status, 200); assert.match(html, /Estás probando la versión 0\.1\.0/); assert.match(html, /sandbox="allow-scripts allow-forms"/); assert.ok(html.includes(`data-src="${first.open}index.html"`));
   const document = await olga.document(first.open);
-  assert.ok(document.text.includes(`src="${first.open}assets/app-AbCd1234.js"`)); assert.match(document.csp, /connect-src 'none'/); assert.match(document.csp, /sandbox allow-scripts/);
+  assert.ok(document.text.includes(`src="${first.open}assets/app-AbCd1234.js"`)); assert.match(document.csp, /connect-src 'none'/); assert.match(document.csp, /sandbox allow-scripts allow-forms;/);
   assert.ok(!document.csp.includes("/m/gasto/ "), "it cannot load the files of the published one");
   assert.match(await (await env.request(`${first.open}assets/app-AbCd1234.js`)).text(), /Primera/);
   assert.deepEqual(await (await olga.get(`${API}/${first.digest}`)).json(), { schema_version: "oiksys-herramientas.acceso.v1", id: first.digest, nombre: "gasto", version: "0.1.0" });

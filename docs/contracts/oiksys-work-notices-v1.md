@@ -46,6 +46,9 @@ checking access. A missing application or a failed read leaves question notices 
 the default. The PUT takes exactly that object, with the usual Origin and CSRF checks. Team members
 with their own login only. No person identifier, query, address or message is accepted.
 
+In a company with [Telegram](oiksys-telegram-v1.md#4-where-a-person-wants-their-notices) there is also `way`, `mail` or
+`telegram`. Only the last step below changes for whoever chose it. What waits, the ten minutes, the marks and the attempts are the same.
+
 ## Delivery
 
 The [accounts gateway](oiksys-invitaciones-v1.md#the-accounts-gateway) alone has access to SMTP.
@@ -63,4 +66,4 @@ expires for mail, even across a day offline. A lost reply, an interruption after
 ambiguous SMTP result can cost one notice. It cannot cause a second one. The gateway has 90 seconds
 for this call and handles account commands separately.
 
-Checked by `tests/work-notices.test.mjs`, `tests/poster-notices.test.mjs`, the Campañas tests and `python3 deploy/server/test/work_mail_test.py`.
+Checked by `tests/work-notices.test.mjs`, `tests/telegram-notices.test.mjs`, `tests/poster-notices.test.mjs`, the Campañas tests and `python3 deploy/server/test/work_mail_test.py`.

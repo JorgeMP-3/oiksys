@@ -23,6 +23,7 @@ if (host) {
     const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
     root.dataset.theme = dark ? "light" : "dark";
     try { localStorage.setItem("oiksys-sim-tema", root.dataset.theme); } catch { /* no storage: only until it reloads */ }
+    if (document.querySelector("iframe[data-caja]")) location.reload(); // the frame of a tool is told once, when it opens
   });
   const notice = document.createElement("p");
   notice.className = "sim-notice";
