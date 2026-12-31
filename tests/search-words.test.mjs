@@ -28,9 +28,12 @@ test("first what is called as it was written, and last what only has the words i
   const order = orderOf("Los paquetes"), rank = (name, all) => order(fold(name), fold(`${name} ${all ?? ""}`));
   assert.deepEqual([rank("Los paquetes grandes"), rank("Paquetes"), rank("Envíos", "Tres paquetes"), rank("Un paquete"), rank("Envíos", "Un paquete")], [4, 3, 2, 1, 0]);
   assert.equal(orderOf(" ")("paquetes"), 0);
-  // It is called so with all the words that count, in any order and number.
+  // It is called so with all the words that count, in any order and number, and first what has no other in its name.
   const named = namesOf("los paquetes de Reyes");
-  assert.deepEqual(["Reyes: un paquete", "Paquetes de Reyes", "Paquetes"].map((name) => named(fold(name))), [true, true, false]);
+  assert.deepEqual(["Reyes: un paquete", "Paquetes de Reyes", "Los paquetes de Reyes para Nora", "Paquetes"].map((name) => named(fold(name))), [2, 2, 1, 0]);
+  // Whoever names the client too: it is in the line under each thing, and something has to be in its own name.
+  const hours = namesOf("horario autoescuela"), line = fold("De Autoescuela Timón");
+  assert.deepEqual([["Horario", line], ["Primera semana del horario nuevo", line], ["Sergio Calvo", fold("Lleva los horarios de Autoescuela Timón")], ["Cómo paga", line], ["Horario", fold("De Obrador Lumbre")]].map(([name, under]) => hours(fold(name), under)), [2, 1, 0, 0, 0]);
 });
 
 test("the second look: first what has more of the question, and with as much, what has it in its name", () => {

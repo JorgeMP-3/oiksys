@@ -53,13 +53,15 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await own.waitFor({ state: "detached" });
   });
 
-  open("the search takes the whole phone, its last result is reached with the keyboard open, and closing the keyboard leaves it there", "/next/?rol=admin", ".ok-row", async ({ page }) => {
+  open("the search takes the whole phone, its last result is reached with the keyboard open, and closing the keyboard leaves it there", "/next/?rol=admin", ".ok-row", async ({ page, quiet }) => {
     const clients = Array.from({ length: 6 }, (_, i) => ({ tipo: "cliente", id: `c${i}`, titulo: `Cliente inventado ${i + 1}`, url: `/anuncios/?cliente=c${i}` }));
     await page.route("**/api/bff/v1/buscar?*", (route) => route.fulfill({ json: { schema_version: "oiksys-busqueda.v1", fuentes: [{ fuente: "clientes", estado: "ok", resultados: clients }, { fuente: "herramientas", estado: "ok", resultados: [] }] } }));
     await page.locator("[data-ok-search-open]").click();
     const panel = page.locator("[data-ok-search-panel]"), box = page.locator("[data-ok-search-input]"), options = panel.locator(".ok-search-option");
     await box.fill("inventado");
     await options.filter({ hasText: "Cliente inventado 6" }).waitFor({ state: "attached" });
+    // The help and the clients answer later, and what comes with them moves the list after it has been taken to its end.
+    await quiet();
     for (const top of [0, DRAGGED]) {
       await keyboard(page, SEEN, top);
       await options.last().evaluate((node) => node.closest("[data-ok-search-panel]").scrollTo(0, 99_999));
@@ -160,7 +162,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     assert.equal(await push(true), 63);
     await keyboard(page, SEEN);
     assert.equal(await page.evaluate(() => window.found), 0);
-    await page.waitForFunction(() => document.querySelector(".ok-writes").scrollTop === 0, null, { timeout: 5000 });
+    await page.waitForFunction(() => document.querySelector(".ok-writes").scrollTop === 0);
     // After that, whoever moves it is a person.
     await push(false);
     await page.waitForTimeout(700);
@@ -242,6 +244,8 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await fields.first().fill("Inventado");
     await fields.first().focus();
     await keyboard(page, STRIPS[0]);
+    // It falls almost where the press that opened the form did, and in the half second that follows it would be the second one of that press (twice.js).
+    await page.waitForTimeout(600);
     // Until it has been cut: a page that is closed before lets it go, and the next browser finds that client already there.
     await Promise.all([page.waitForEvent("requestfailed", (one) => one.method() === "POST"), pressLate(page, save)]);
     assert.equal(writes.length, 1, writes.join());

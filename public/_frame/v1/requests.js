@@ -31,8 +31,11 @@ export function titleOf(question) {
   if (title && title.length <= MAX_TITLE) return title;
   return all.length <= MAX_TITLE && !all.includes("\n") ? all : "";
 }
-/** The question in one line, for where there is only one. */
-export const lineOf = (question, most = 140) => { const [first] = question.trim().split("\n"); return first.length > most || first !== question.trim() ? `${first.slice(0, most).replace(/[.…\s]+$/u, "")}…` : first; };
+/** The question in one line, for where there is only one. It is cut at the end of a word, and only if what is left out says something: the last word and its sign do not. */
+export const lineOf = (question, most = 140) => {
+  const [first] = question.trim().split("\n"), long = first.length > most + 20;
+  return long || first !== question.trim() ? `${(long ? first.slice(0, most + 1).replace(/\s+\S*$/u, "").slice(0, most) : first).replace(/[.…\s]+$/u, "")}…` : first;
+};
 const isRecent = (one, now) => one.answered && now - Date.parse(one.answered.at) < TOLD;
 
 const KINDS = { draft_changed: "draft", context_changed: "context", already_answered: "gone", cannot_be_answered: "area", already_sent: "sent", different_request: "different", different_message: "different", conversation_changed: "said", message_gone: "taken", conversation_full: "full" };

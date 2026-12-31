@@ -9,7 +9,7 @@ import { ownWords } from "./own-words.js";
 import { momentOf } from "./clients-context.js";
 import { longDay, namedDay } from "./work-dates.js";
 import { agentFace, face, logo } from "./faces.js";
-import { apartIn, callsIn, dayOf, whyOf } from "./proposals-model.js";
+import { apartIn, callsAll, callsIn, dayOf, whyOf } from "./proposals-model.js";
 import T, { kindOf, letterKind, messageKind } from "./es-proposals.js";
 
 const said = (one, program) => (typeof one === "function" ? one(program) : one);
@@ -132,7 +132,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
   function letter(row, { waits, held, doing, off, wrong, does, closes, where }) {
     const { list } = row, { state, all, leaves, parts: [part] } = list, { message } = part, first_ = part.letter, kind = message ? messageKind(message) : first_ ? letterKind(first_) : kindOf(list.operation), gone = waits && first_?.why, blocked = gone || (part.reply ?? first_)?.ready === false, calls = waits && !off && message ? callsIn(message, changes.draft(list)) : [], quiet = (label, decision) => button({ label, variant: "quiet", disabled: doing, click: press(does(decision)) }), first = (label, decision, disabled = doing) => button({ label: doing ? T.busy : label, variant: "primary", disabled, click: press(does(decision)) });
     const { question, answer } = part, denies = question?.choices.some((one) => one.denies);
-    const answers = (one, n) => button({ label: doing ? T.busy : one.label, variant: n ? one.denies ? "quiet" : undefined : "primary", disabled: doing || off, click: press(() => changes.decide(row, "answer", one.id)) });
+    const answers = (one, n) => button({ label: doing ? T.busy : one.label, variant: n ? undefined : "primary", disabled: doing || off, click: press(() => changes.decide(row, "answer", one.id)) });
     return html`<article class="ok-panel is-changes" data-state=${state} ?data-asks=${question !== null} aria-labelledby="ok-panel-title" @keydown=${closes}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1"><bdi>${row.title}</bdi></h2>
@@ -142,7 +142,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
       ${(message ? outsideMessage : first_ ? firstLetter : mailReply)(list, kind, changes, doing || off)}
       ${state === "approved" && !held ? wrong : html`<footer class="ok-change-foot">
         ${waits && !gone ? html`<p class="ok-panel-text">${off ? T.off.note(leaves ?? kind.app) : blocked ? kind.offline(part.reply ?? first_) : question ? T.question.how : kind.will(all, where)}</p>` : nothing}
-        <div class="ok-known-do">${wrong}${calls.length ? html`<p class="ok-alert is-warn" role="alert"><span>${kind.calls(calls)}</span></p>` : nothing}${held ? quiet(T.undo, "undo") : waits ? html`${blocked ? nothing : question ? question.choices.map(answers) : first(kind.yes(all, calls.length > 0), "approve", doing || off)}${denies && !blocked && !off ? nothing : quiet(T.discard, "discard")}` : first(T.understood, "read")}</div>
+        <div class="ok-known-do">${wrong}${calls.length ? html`<p class="ok-alert is-warn" role="alert"><span>${kind.calls(calls, callsAll(message, calls))}</span></p>` : nothing}${held ? quiet(T.undo, "undo") : waits ? html`${blocked ? nothing : question ? question.choices.map(answers) : first(kind.yes(all, calls.length > 0, calls.length > 0 && callsAll(message, calls)), "approve", doing || off)}${denies && !blocked && !off ? nothing : quiet(T.discard, "discard")}` : first(T.understood, "read")}</div>
       </footer>`}
     </article>`;
   }

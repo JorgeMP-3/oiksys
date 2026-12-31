@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { justInstalled } from "../test-support/just-installed.mjs";
-import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
+import { apiOf, browsers, homeReady, openOn } from "../test-support/work-browser.mjs";
 
 const HOME = "/next/", OFFICE = "La oficina", TITLE = "Cómo se piden las vacaciones", ENGINES = browsers().filter(({ name }) => ["webkit, phone", "chromium, computer"].includes(name));
 const OLD = "Por correo, a Lucía.", NEW = "En la hoja de la entrada.\nContesta el mismo día.";
@@ -33,7 +33,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=empleado", ready: ".ok-list-area" }, async ({ page, api, writes }) => {
       const list = page.locator(".ok-list-area"), line = list.locator(".ok-row"), panel = page.locator(".ok-panel"), views = page.getByRole("link", { name: /^Avisos/ });
       const read = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
-      const arrived = async () => { await page.goto(company.address + HOME + "?ver=llegado"); await page.locator('.ok-list-area[aria-busy="false"]').waitFor(); };
+      const arrived = async () => { await page.goto(company.address + HOME + "?ver=llegado"); await homeReady(page); };
       const opens = async () => { await line.locator(".ok-row-main").click(); await panel.locator(".ok-kept-text").waitFor(); return read(panel); };
       // On a phone what opens takes the place of the list, and the page goes back. On a computer the list is beside it, and nothing leads until one is chosen.
       const shut = async () => { await (wide ? views : page.locator("[data-ok-back]")).click(); await panel.waitFor({ state: "detached" }); };

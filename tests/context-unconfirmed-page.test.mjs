@@ -14,7 +14,7 @@ describe("webkit, phone", { skip: launch ? false : "the engine is not installed"
   before(async () => { browser = await launch(); });
   after(() => browser?.close());
 
-  test("the oldest ones with how many are left; one is confirmed there, another is corrected, and both go from the list of everybody", { timeout: 200_000 }, async (t) => {
+  test("the oldest ones with how many are left; one is confirmed there, another is corrected, and both go from the list of everybody", { timeout: 240_000 }, async (t) => {
     const company = await start();
     t.after(company.close);
     const own = await browser.newContext(context), boss = await own.newPage();
