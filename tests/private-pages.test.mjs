@@ -203,4 +203,23 @@ test("the upgrade forgets old box reports and preserves compiler errors, also af
   assert.deepEqual(await db.query("SELECT writer_grant, source_grant FROM oiksys_private_pages WHERE state='ready'"),
     [{ writer_grant: null, source_grant: null }]);
   assert.deepEqual(await rows(), [{ state: "invalid", diagnostic: "Line 3" }, { state: "ready", diagnostic: null }]);
+
+  await copy(history.find(one => one.version === 74));
+  await assert.rejects(db.tx(async tx => { await migrate(tx, dir); throw new Error("interrupted"); }), /interrupted/);
+  assert.deepEqual(await migrate(db, dir), [74]);
+  assert.deepEqual(await migrate(db, dir), []);
+  const day = 86400000;
+  const expiry = () => db.query("SELECT personal_revision, personal_grant, expires FROM oiksys_private_pages WHERE state='ready'");
+  assert.deepEqual(await expiry(), [{ personal_revision: null, personal_grant: null, expires: 1 + 7 * day }]);
+  // Old opening writes still renew the correct lifetime. A change of display never inherits the choice.
+  await db.run("UPDATE oiksys_private_pages SET personal_revision=revision WHERE state='ready'");
+  await db.run("UPDATE oiksys_private_pages SET opened=42, displayed=gen_random_uuid() WHERE state='ready'");
+  assert.equal((await expiry())[0].expires, 42 + 60 * day);
+  const { pruneDrafts } = await import("../src/private-pages.mjs");
+  await pruneDrafts(db, 1 + 7 * day);
+  assert.deepEqual(await rows(), [{ state: "ready", diagnostic: null }]);
+  await pruneDrafts(db, 41 + 60 * day);
+  assert.equal((await rows()).length, 1);
+  await pruneDrafts(db, 42 + 60 * day);
+  assert.deepEqual(await rows(), []);
 });

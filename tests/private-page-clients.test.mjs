@@ -102,12 +102,29 @@ test("the author alone switches one document to the writer's scope, prints, find
   const button = page.locator("[data-with-clients]"), bar = page.locator("[data-private-draft]");
   const root = page.frameLocator("iframe[data-caja]").locator("#root[data-ready]");
   const read = async key => JSON.parse(await root.getAttribute("data-" + key));
+  const list = async () => f.ok(await f.api.nora(API)).pages;
+  const applications = async () => {
+    await page.goto(f.address + "/next/todo/");
+    await page.locator(".ok-my-page").first().waitFor();
+    await page.waitForLoadState("networkidle");
+  };
+  const cover = page.locator(".ok-my-page").first();
+  const day = 86400000;
+  const age = days => f.db.run("UPDATE oiksys_private_pages SET opened=$2 WHERE id=$1", [id, Date.now() - days * day]);
+  const term = async () => {
+    const [{ opened, expires }] = await f.db.query("SELECT opened, expires FROM oiksys_private_pages WHERE id=$1", [id]);
+    return (expires - opened) / day;
+  };
+  const personal = async () => {
+    await bar.locator("button[aria-pressed=true]").waitFor();
+    assert.ok((await bar.innerText()).includes(words.personal));
+    assert.equal(await bar.locator("[data-draft-until]").textContent(), "");
+    await root.waitFor();
+  };
   const real = async (keyboard = false) => {
     if (keyboard) await button.press("Enter");
     else await button.click();
-    await bar.locator("button[aria-pressed=true]").waitFor();
-    assert.ok((await bar.innerText()).includes(words.personal));
-    await root.waitFor();
+    await personal();
   };
   const simulated = async () => {
     await bar.locator('a[aria-current="page"]').waitFor();
@@ -121,8 +138,11 @@ test("the author alone switches one document to the writer's scope, prints, find
   const before = await snapshot();
   await button.evaluate(one => one.click());
   assert.equal(await bar.locator("button[aria-pressed=true]").count(), 0);
+  assert.equal(await term(), 7);
+  assert.ok(await bar.locator("[data-draft-until]").textContent());
   await shot("01-vera");
   await real();
+  assert.equal(await term(), 60);
   assert.deepEqual(await read("clients"), expected);
   assert.equal((await read("me")).id, f.people.nora);
   assert.deepEqual(await read("team"), [{ id: f.people.nora, name: "Nora Vidal" }]);
@@ -133,9 +153,42 @@ test("the author alone switches one document to the writer's scope, prints, find
   assert.deepEqual(sheets, [expected.map(one => one.name)]);
   assert.equal(await snapshot(), before);
   await page.reload();
+  await personal();
+  assert.deepEqual(await read("clients"), expected);
+  await page.goto(path + "?como=leo");
+  await bar.locator('a[aria-current="page"]').waitFor();
+  assert.equal((await read("clients")).length, 3);
+  assert.notDeepEqual(await read("clients"), expected);
+  // The next month, with a fresh login, Applications opens the author's clients directly.
+  await age(30);
+  const oldExpiry = (await list())[0].expires;
+  await page.goto(f.address + "/__entrar?quien=nora");
+  await applications();
+  assert.equal(await cover.locator("time").count(), 0);
+  assert.equal((await list())[0].expires, oldExpiry);
+  assert.equal(await snapshot(), before);
+  await cover.getByText("Abrirla", { exact: true }).click();
+  await personal();
+  assert.deepEqual(await read("clients"), expected);
+  assert.ok((await list())[0].expires > oldExpiry + 29 * day);
+  assert.equal(await snapshot(), before);
+  // Eight days left, then exactly the last week. Neither poll nor list renews it.
+  await age(52);
+  const status = async () => f.ok(await f.api.nora(API + "/" + id));
+  assert.equal((await status()).expiry_notice, undefined);
+  await age(53);
+  const hint = (await status()).expiry_notice;
+  assert.ok(hint);
+  await bar.getByText(hint, { exact: true }).waitFor();
+  const due = (await list())[0].expires;
+  await applications();
+  assert.equal(Date.parse(await cover.locator("time").getAttribute("datetime")), due);
+  assert.equal((await list())[0].expires, due);
+  await page.goto(path + "?como=vera");
   await simulated();
+  assert.equal(await bar.locator("[data-draft-until]").textContent(), "");
   await real(true);
-  // Lose one client before another press on Print. Even the sheet already on screen is unusable.
+  // Lose two clients before another press on Print. Even the sheet already on screen is unusable.
   await f.give("nora", [expected[0].id], "context.leer");
   await root.getByRole("button").click();
   await simulated();
@@ -146,8 +199,11 @@ test("the author alone switches one document to the writer's scope, prints, find
   await root.evaluate(el => el.ownerDocument.defaultView.dispatchEvent(new Event("refresh-list")));
   await simulated();
   assert.equal(await button.count(), 0, "another active connection does not substitute for the writer");
+  await page.goto(path);
+  await simulated();
+  assert.equal(await button.count(), 0, "reopening also checks the effective policy");
   writer.draft_clients = true;
-  await page.reload();
+  await page.goto(path + "?como=vera");
   await real();
   await f.consent(writer, words.purpose, "DELETE");
   await simulated();
@@ -162,21 +218,16 @@ test("the author alone switches one document to the writer's scope, prints, find
   assert.equal(await button.count(), 0);
   const renewed = await ask("write", { ...source, id, base: changed.revision }, other);
   await page.goto(path);
+  await simulated();
   await real();
   await ask("write", { id, base: renewed.revision, edits: [{ file: "es.ts", find: "{}", replace: "{ }" }] }, other);
   await simulated();
   assert.equal(await button.count(), 1);
   assert.equal((await f.api.nora(erase, "DELETE")).status, 404);
-  const list = async () => f.ok(await f.api.nora(API)).pages;
-  const applications = async () => {
-    await page.goto(f.address + "/next/todo/");
-    await page.locator(".ok-my-page").first().waitFor();
-    await page.waitForLoadState("networkidle");
-  };
   await applications();
-  const cover = page.locator(".ok-my-page").first();
   assert.equal(await cover.locator("h3").textContent(), source.title);
-  assert.equal(Date.parse(await cover.locator("time").getAttribute("datetime")), (await list())[0].expires);
+  assert.equal(await term(), 60, "a new build resets only the personal choice");
+  assert.equal(await cover.locator("time").count(), 0);
   await shot("03-aplicaciones");
   assert.ok(await page.evaluate(() => navigator.onLine), "the portal keeps this page in place while the browser is offline");
   await cover.getByText("Abrirla", { exact: true }).click();

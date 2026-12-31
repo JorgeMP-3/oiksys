@@ -5,7 +5,7 @@ import { button, linkButton } from "./work-controls.js";
 import { face, agentFace } from "./faces.js";
 import words from "./es-my-pages.js";
 
-const API = "/api/bff/v1/private-pages";
+const API = "/api/bff/v1/private-pages", WEEK = 7 * 86400000;
 export function myPages(draw) {
   const date = new Intl.DateTimeFormat("es-ES", { timeZone: data.time_zone, day: "numeric", month: "long" });
   let rows = [], pending, sending = false, down = false, message, turn = 0;
@@ -43,7 +43,7 @@ export function myPages(draw) {
       </div>
       <div class="ok-my-person">
         <div>${face(data.person, "l")}<p><b>${words.title}</b><small>${words.private}</small></p></div>
-        <p>${words.until}<time datetime=${expires.toISOString()} title=${day}>${day}</time>.</p>
+        ${row.expires - Date.now() <= WEEK ? html`<p>${words.until}<time datetime=${expires.toISOString()} title=${day}>${day}</time>.</p>` : nothing}
         ${row.state === "ready" ? nothing : html`<p>${row.href ? words.prior : words.waiting}</p>`}
         ${pending === row.revision ? html`<p role="alert">${words.question(row.title)}</p>
           <div>${button({ label: words.cancel, disabled: sending, click: () => choose(null) })}

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { boxConfig, DRAFT_CHECK, draftCsp, esc, NO_LOOKUPS, PAPER, toolPageCsp, withGuard } from "../devkit/modules/box.mjs";
 import { PEOPLE, inventedAnswer, inventedBox, inventedPerson } from "./invented.mjs";
-import { draftPath, liveAfter, expiresAt } from "./private-pages.mjs";
+import { draftPath } from "./private-pages.mjs";
 import { toolInFrame } from "./tools.mjs";
 import { UUID } from "./roles.mjs";
 import { CSP } from "./serve.mjs";
@@ -16,7 +16,7 @@ const API = "/api/bff/v1/private-pages", NAME = "mi-herramienta";
 const capabilities = ["bff.my-clients", "bff.my-name", "bff.my-team"].map(id => ({ id, version: "1" }));
 const hash = text => createHash("sha256").update(text).digest("base64");
 const access = id => API + "/" + id;
-const words = T.privatePages;
+const words = T.privatePages, WEEK = 7 * 86400000;
 // More names and widths for the draft, without changing the simulator's linked ads and projects.
 // Stable ids keep the original three names recognisable across upgrades and reordering.
 const lists = Object.fromEntries(PEOPLE.map(({ alias }) => [alias, words.clients[alias].map(([number, name]) =>
@@ -27,9 +27,9 @@ function notice(id, person, offer, active, until) {
   const button = active ? `<button type="button" aria-pressed="true" disabled>${esc(words.mine)}</button>`
     : offer ? `<button type="button" data-with-clients="${offer}">${esc(words.mine)}</button>` : "";
   return `<div class="caja-prueba" data-private-draft><p><b>${esc(words.private)}</b> ${esc(active ? words.personal : words.invented)}
-${offer ? `<span data-before-clients>${esc(words.explain)}</span>` : ""} ${esc(words.until(date.format(until)))}
-<span role="status" data-warn data-draft-warning><span hidden data-unreadable>${esc(words.unreadable)}</span> <span hidden data-overflow>${esc(words.overflow)}</span> <span hidden data-error>${esc(words.error)}</span> <span hidden data-tell>${esc(words.tell)}</span></span></p>
-<form action="${draftPath(id)}" method="post" class="ok-seg" aria-label="${esc(words.as)}">${PEOPLE.map(one => `<a href="${draftPath(id)}?como=${one.alias}"${!active && one === person ? ' aria-current="page"' : ""}>${esc(one.name)}</a>`).join("")}${button}</form></div>`;
+${offer ? `<span data-before-clients>${esc(words.explain)}</span>` : ""} <span data-draft-until>${until ? esc(words.until(date.format(until))) : ""}</span></p>
+<form action="${draftPath(id)}" method="post" class="ok-seg" aria-label="${esc(words.as)}">${PEOPLE.map(one => `<a href="${draftPath(id)}?como=${one.alias}"${!active && one === person ? ' aria-current="page"' : ""}>${esc(one.name)}</a>`).join("")}${button}</form>
+<span role="status" hidden data-warn data-draft-warning><span hidden data-unreadable>${esc(words.unreadable)}</span> <span hidden data-overflow>${esc(words.overflow)}</span> <span hidden data-error>${esc(words.error)}</span> <span hidden data-tell>${esc(words.tell)}</span></span></div>`;
 }
 
 function documentOf({ script, style }) {
@@ -52,9 +52,10 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
 
   async function mine(session, id, code = false) {
     if (!UUID.test(id) || !author(session)) return null;
-    const where = " WHERE person_id=$1 AND id=$2 AND displayed IS NOT NULL AND opened>$3";
-    const columns = "id, title, displayed, opened" + (code ? ", script, style" : "");
-    const [row] = await db.query("SELECT " + columns + " FROM oiksys_private_pages" + where, [session.user.id, id, liveAfter(now())]);
+    const where = " WHERE person_id=$1 AND id=$2 AND displayed IS NOT NULL AND expires>$3";
+    const columns = `id, title, displayed, opened, expires,
+      (personal_revision=displayed AND personal_grant=writer_grant) AS remembered` + (code ? ", script, style" : "");
+    const [row] = await db.query("SELECT " + columns + " FROM oiksys_private_pages" + where, [session.user.id, id, now()]);
     return row;
   }
 
@@ -77,12 +78,13 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
         const manifest = { id, nombre: NAME, titulo: row.title, version: row.displayed, ruta: "/m/" + folder + "/", capacidades: capabilities };
         const known = await catalogue(), mine = { ...boxConfig(manifest, known), acceso: access(id) };
         const top = req.headers["sec-fetch-dest"] === "document";
-        const active = !url.search && req.method === "POST" && await personal?.open(req, session, row);
-        if (req.method === "POST" && !active) return res.writeHead(303, { location: draftPath(id) }).end();
-        const offer = top && req.method === "GET" && await personal?.offer(session, row);
+        const active = top && !url.search && await personal?.open(req, session, row);
+        if (req.method === "POST" && !active) return res.writeHead(303, { location: draftPath(id) + "?como=vera" }).end();
+        const offer = top && !active && req.method === "GET" && await personal?.offer(session, row);
         const own = inventedBox(mine, known, row.displayed, active ? { alias: "mine" } : person, access(id));
         if (active) own.draftView = active;
-        const until = expiresAt(active ? row.opened : now());
+        // This opening renews the term. A page used with personal data has sixty days left.
+        const until = !active && row.expires - row.opened <= WEEK ? now() + WEEK : null;
         res.setHeader("Content-Security-Policy", toolPageCsp(CSP, origin, folder));
         html = await render(session, built => toolInFrame(built, manifest, own, notice(id, person, offer, active, until)));
       } else {
@@ -100,8 +102,8 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
       if (page && req.method === "GET" && req.headers["sec-fetch-dest"] === "document") {
         const at = now();
         const [opened] = await db.query(`UPDATE oiksys_private_pages SET opened=$4, first_opened=coalesce(first_opened,$4)
-          WHERE person_id=$1 AND id=$2 AND displayed=$3 AND opened>$5 RETURNING id`,
-          [session.user.id, id, row.displayed, at, liveAfter(at)]);
+          WHERE person_id=$1 AND id=$2 AND displayed=$3 AND expires>$4 RETURNING id`,
+          [session.user.id, id, row.displayed, at]);
         if (!opened) return notFound();
       }
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(html) });
@@ -110,11 +112,11 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
 
     async list(session) {
       if (!author(session)) return null;
-      const rows = await db.query(`SELECT id, revision, displayed, title, source, opened, state FROM oiksys_private_pages
-        WHERE person_id=$1 AND opened>$2 ORDER BY opened DESC, id`, [session.user.id, liveAfter(now())]);
+      const rows = await db.query(`SELECT id, revision, displayed, title, source, expires, state FROM oiksys_private_pages
+        WHERE person_id=$1 AND expires>$2 ORDER BY opened DESC, id`, [session.user.id, now()]);
       return { pages: rows.map(row => {
         const { title, purpose } = JSON.parse(row.source);
-        return { id: row.id, revision: row.revision, title: row.title ?? title, purpose, expires: expiresAt(row.opened),
+        return { id: row.id, revision: row.revision, title: row.title ?? title, purpose, expires: row.expires,
           ...(row.displayed ? { href: draftPath(row.id) } : {}), state: row.state };
       }) };
     },
@@ -122,8 +124,8 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
     async erase(session, id, revision) {
       if (!author(session) || !UUID.test(id) || !UUID.test(revision)) return false;
       // Do not remove a new revision that arrived while its author decided. Build costs stay spent.
-      return await db.run("DELETE FROM oiksys_private_pages WHERE person_id=$1 AND id=$2 AND revision=$3 AND opened>$4",
-        [session.user.id, id, revision, liveAfter(now())]) === 1;
+      return await db.run("DELETE FROM oiksys_private_pages WHERE person_id=$1 AND id=$2 AND revision=$3 AND expires>$4",
+        [session.user.id, id, revision, now()]) === 1;
     },
 
     async answer(session, path, search, key, offer) {
@@ -138,6 +140,8 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
       }
       if (!version) {
         const body = { id, nombre: NAME, version: row.displayed };
+        // The tab may have stayed open into the last week or another tab renewed the page.
+        if (row.expires - now() <= WEEK) body.expiry_notice = words.until(date.format(row.expires));
         if (offer) body.offered = Boolean(await personal?.offered(session, row, offer));
         return { status: 200, body };
       }
