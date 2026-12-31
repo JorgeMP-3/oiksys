@@ -24,7 +24,7 @@
 .cit-week .is-icon:first-child { margin-left: -0.75rem; }
 .cit-lead > h3 { margin-bottom: 1.5rem; font: 500 1.125rem / 1.3 var(--ok-font); }
 .cit-lead a { color: inherit; }
-.cit-lead :focus-visible { outline-color: currentColor; }
+.cit-lead :focus-visible { outline-color: var(--ok-on-hero); }
 .cit-lead .ok-btn { border: 1.5px solid color-mix(in srgb, var(--ok-on-hero) 70%, transparent); background: transparent; color: var(--ok-on-hero); }
 .cit-lead .ok-btn:is(.is-quiet, .is-icon) { border-color: transparent; }
 .cit-lead .ok-btn:hover { background: color-mix(in srgb, var(--ok-on-hero) 13%, transparent); }
