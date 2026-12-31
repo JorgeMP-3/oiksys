@@ -204,9 +204,13 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 - A passkey belongs to the name of the sign-in, without its port. Several companies on one name share what the phone offers,
   and each one only takes its own.
 - It takes `company` and keeps the name, so a restart of the service does not bring back the one of the site folder.
-- It takes `invita`. The mail says who invites, to which company and what for, and before the button that it is opened on the
-  phone and what the phone will ask. For the first owner and without a name it invites in nobody's name. The
-  one of `recover` says that the access is being recovered, and to whoever never entered it is the invitation again.
+- It takes `invita`. The plain text and HTML invitation greet the recipient by their first name if known, say who
+  invited them, to which company and what the device will ask. The button is followed by the single-use deadline
+  in the installation's time zone and who can confirm the invitation. No external resources load. The name of
+  the last inviter and the company form the display name of the sender. The SMTP address never changes.
+  The gateway keeps that name and the issue time beside this invitation's expiry. A resend replaces them.
+  With no inviter, including the first owner, it attributes the invitation to nobody. A recovery keeps its own
+  warning and never names a previous inviter. For somebody who never entered, recovery sends a first invitation.
 - Its links work once and last 24 hours, and are only in the mail: no log or event keeps them. Opening one spends nothing.
   **Continuar** spends it, and only one browser can. Every step looks again at whether the enrolment comes from the last
   link, so the earlier one stops working when another goes out.

@@ -30,7 +30,9 @@ from authentik.stages.user_write.models import UserWriteStage
 from work_mail import EMAIL
 
 TEXT = json.loads(Path("/app/es.json").read_text())
-SITE_NAME = json.loads(Path("/site.json").read_text())["installation"]["name"]
+SITE = json.loads(Path("/site.json").read_text())["installation"]
+SITE_NAME = SITE["name"]
+ZONE = SITE.get("timeZone", "UTC")
 PORTAL = "https://" + os.environ["PORTAL"]
 CLIENT = "oiksys-app"
 SCOPES = ["goauthentik.io/providers/oauth2/scope-" + s for s in ("openid", "email", "profile")]

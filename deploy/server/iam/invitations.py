@@ -24,7 +24,8 @@ from authentik.stages.authenticator_totp.models import TOTPDevice
 from authentik.stages.authenticator_webauthn.models import WebAuthnDevice
 
 sys.path.insert(0, "/app")
-from configure import company, configure, rename, TEXT, PORTAL
+from configure import company, configure, rename, TEXT, PORTAL, ZONE
+from invitation_mail import invitation
 from work_mail import deliver
 from relay import relay
 
@@ -50,13 +51,10 @@ def identifier(value):
         raise Rejected() from None
 
 
-def send(address, url, who=None, recovery=False):
-    if recovery:
-        subject, reason, button = TEXT["recoverSubject"], TEXT["recover"], TEXT["recoverButton"]
-    else:
-        subject, reason, button = TEXT["subject"], TEXT["invited" if who else "ready"], TEXT["button"]
+def recovery_message(address, url):
+    subject, reason, button = TEXT["recoverSubject"], TEXT["recover"], TEXT["recoverButton"]
     name = company()
-    lines = [reason.format(who=who, company=name), TEXT["app"], TEXT["time"]]
+    lines = [reason.format(company=name), TEXT["app"], TEXT["time"]]
     message = EmailMessage()
     message["From"] = os.environ["SMTP_FROM"]
     message["To"] = address
@@ -71,8 +69,7 @@ def send(address, url, who=None, recovery=False):
 {"".join(f"<p>{escape(line)}</p>" for line in lines)}
 <a href="{escape(url)}" style="display:inline-block;padding:10px 18px;background:#0047ff;color:white;font-weight:600;text-decoration:none">{escape(button)}</a>
 </main></body></html>""", subtype="html")
-    with relay() as smtp:
-        smtp.send_message(message)
+    return message
 
 
 def reset(user):
@@ -104,8 +101,11 @@ def issue(user, request_id, who=None, recovery=False):
     if user.attributes.get("delivery") == request_id:
         return
     reset(user)
-    expires = now() + timedelta(hours=24)
+    sent = now()
+    expires = sent + timedelta(hours=24)
     user.attributes.update(delivery=request_id, grant={"expires": expires.timestamp()})
+    if who and not recovery:
+        user.attributes["grant"].update(inviter=who, sent=sent.timestamp())
     if recovery:
         sign_out(user)
         user.attributes["grant"]["recovery"] = now().timestamp()
@@ -119,8 +119,14 @@ def issue(user, request_id, who=None, recovery=False):
     token = FlowToken.objects.create(identifier="invite-" + str(user.uuid), user=user, flow=flow, expires=expires,
                                      _plan=FlowToken.pickle(FlowPlan(flow.pk.hex)))
     # Whoever never entered has nothing to recover: theirs is still the invitation.
-    send(user.email, "https://" + os.environ["LOGIN"] + "/if/flow/company-activate/?invitation_token=" + token.key, who,
-         recovery and user.last_login is not None)
+    url = "https://" + os.environ["LOGIN"] + "/if/flow/company-activate/?invitation_token=" + token.key
+    if recovery and user.last_login is not None:
+        message = recovery_message(user.email, url)
+    else:
+        message = invitation(TEXT, sender=os.environ["SMTP_FROM"], address=user.email, recipient=user.name,
+                             company=company(), who=who, expires=expires, zone=ZONE, url=url)
+    with relay() as smtp:
+        smtp.send_message(message)
 
 
 @transaction.atomic

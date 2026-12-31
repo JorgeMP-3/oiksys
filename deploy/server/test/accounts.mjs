@@ -44,7 +44,12 @@ async function invitation(email) {
       assert.ok(HTML.includes("#0047ff") && HTML.includes(url.href));
       assert.ok(!/<img\b|\bsrc=|url\(/i.test(HTML));
       // What the person needs comes before the button.
-      assert.ok(Text.includes(copy.app) && Text.includes(copy.time) && HTML.indexOf(copy.time) < HTML.indexOf(url.href));
+      if (HTML.includes(copy.recoverButton)) {
+        assert.ok(Text.includes(copy.app) && Text.includes(copy.time) && HTML.indexOf(copy.time) < HTML.indexOf(url.href));
+      } else {
+        assert.ok(Text.includes(copy.openOn) && HTML.indexOf(copy.openOn) >= 0 && HTML.indexOf(copy.openOn) < HTML.indexOf(url.href));
+        assert.ok(Text.includes(copy.until.split("{weekday}")[0]) && HTML.includes(copy.button));
+      }
       letters.set(email, Text);
       keys.add(url.searchParams.get("invitation_token"));
       return url.href;
