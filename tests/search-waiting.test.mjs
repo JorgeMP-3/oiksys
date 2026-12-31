@@ -284,6 +284,10 @@ test("of what comes together, what is called as they wrote goes before what only
   // Campañas took too long: what is on screen stays where it is, and stays.
   assert.deepEqual(ids(inPlace(all, ["clientes", "app:telegram"], named)), ["clientes", "app:telegram", "app:campaigns", "respuestas"]);
   assert.deepEqual(ids(inPlace(all, ["app:telegram"], named, false)), ["app:telegram", "clientes", "app:campaigns"]);
+  // With the client named, what is called just so of it goes before an appointment that says it in its name with more, and neither waits for who has not answered.
+  const visit = group("app:visits", { title: "Primera semana del horario nuevo", context: "Cita de Autoescuela Timón. El lunes 4, a las 10:00" }), told = group("app:telegram", { title: "Mensaje para Marta", context: "«El horario de la autoescuela ya está.»" });
+  const hours = group("respuestas", { name: "Horario", title: "Horario. Desde el 7 de enero, de nueve a dos.", context: "Lo que sabemos de Autoescuela Timón" }), who = group("contactos", { title: "Sergio Calvo", context: "Lleva los horarios de Autoescuela Timón" });
+  for (const [whole, last] of [[true, ["app:telegram"]], [false, []]]) assert.deepEqual(ids(inPlace([who, told, visit, hours], [], namesOf("horario autoescuela"), whole)), ["contactos", "respuestas", "app:visits", ...last]);
 });
 
 test("the second look has one order for everything, and what comes later is ordered after it", () => {

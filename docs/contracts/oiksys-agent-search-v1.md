@@ -24,7 +24,8 @@ named, or which client asks for something. The [connector](oiksys-mcp-connect-v1
 `POST /internal/app-reads/v1/search`, with the service credential, the scope `apps:read`, the four fields of the connection that go in
 [any other read](oiksys-app-reads-v1.md#delivery) and `words`: 2 to 100 characters after trimming, without control or format characters, and at least two of them without counting the accents that are loose or written apart. No other field is accepted, and none says
 which clients, sources or person. Each word has to be in the same thing, whole or in part, in any order, ignoring case and accents:
-[the words that count](oiksys-busqueda-v1.md#the-words), as when the person looks. What says nothing by itself, «hasta», «de», does not, and a plural finds its singular.
+[the words that count](oiksys-busqueda-v1.md#the-words), as when the person looks. What says nothing by itself, «hasta», «de», does not, and a plural finds its singular. Of what is known of a client, some
+of them can be in the name of the client.
 
 ```json
 { "schema_version": "oiksys.agent-search.v1",

@@ -98,6 +98,9 @@ test("Inicio lists what this person can take further, and for a week the answers
   // An answer of another shape could not be read: it is not that nobody asks anything.
   for (const other of [null, {}, { ...body, schema_version: "other" }, { ...body, mine: null }]) assert.throws(() => requestRows(other, { me: "olga", read: () => false }), { status: 502 });
   assert.deepEqual([lineOf("  ¿Cómo paga? "), lineOf("Uno\nDos"), lineOf("Uno.\nDos"), lineOf("x".repeat(200), 10)], ["¿Cómo paga?", "Uno…", "Uno…", "xxxxxxxxxx…"]);
+  // With only the last letters left out it is whole, and longer it ends with a word.
+  const long = "¿Quién lleva la cuenta de Autoescuela Timón en la agencia y puede llamar para confirmar las fotos de los coches antes del viernes 8 de enero?";
+  assert.deepEqual([long.length > 140, lineOf(long), lineOf(long, 60), lineOf(long, 57)], [true, long, "¿Quién lleva la cuenta de Autoescuela Timón en la agencia y…", "¿Quién lleva la cuenta de Autoescuela Timón en la agencia…"]);
   // Who can answer: each name once, and whoever has none, or the same one, is counted.
   assert.deepEqual([["Ana"], ["Ana", "Luis", "Eva"], ["Ana", "Luis", "Eva", "León"], ["Ana", "Ana"], ["Ana", "", ""], ["", ""]].map((all) => Q.ask.names(all)), ["Ana", "Ana, Luis o Eva", "Ana, Luis y 2 más", "Ana y 1 más", "Ana y 2 más", "alguien del equipo"]);
   assert.equal(Q.ask.names([""], "Administración"), "Administración");
