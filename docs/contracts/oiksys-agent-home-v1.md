@@ -50,11 +50,11 @@ what somebody withdrew today is told each time and not once. What is on the page
 { "schema_version": "oiksys.agent-home.v1", "today": "2026-12-31", "count": 6,
   "waits": [
     { "title": "Cartel de Reyes", "says": "Nora lo necesita mañana", "asks": "Nora Vidal espera tu visto bueno", "from": "Campañas", "client": { "id": "cl_…", "name": "Obrador Lumbre" }, "for_day": "2027-01-01",
-      "wrote": [{ "by": "Bea Soto", "text": "El precio, a 18 €. Y el roscón, más grande.", "when": "Lo pidió Bea Soto, hace 2 días" }], "since": "Desde ayer", "url": "/next/?abre=…" }],
+      "wrote": [{ "by": "Bea Soto", "text": "El precio, a 18 €. Y el roscón, más grande.", "when": "Lo pidió Bea Soto el martes a las 16:20" }], "since": "Hoy a las 9:05", "url": "/next/?abre=…" }],
   "more": 0,
   "day": [{ "time": "11:30", "title": "Prueba de la carta", "client": { "id": "cl_…", "name": "Obrador Lumbre" }, "noted_by": "Luis Pardo", "past": true, "url": "/next/?abre=…" }],
   "next": [], "notices": [],
-  "prepared": [{ "what": "Mover una cita", "clients": [{ "id": "cl_…", "name": "Obrador Lumbre" }], "prepared": "ayer, a las 9:10", "by": "Claude Code", "by_you": true, "answer": "Dijiste que sí. Ayer, a las 9:12.", "result": "…", "about": "el lunes, a las 11:00" }],
+  "prepared": [{ "what": "Mover una cita", "clients": [{ "id": "cl_…", "name": "Obrador Lumbre" }], "prepared": "hoy, 10:29", "by": "Claude Code", "by_you": true, "answer": "Dijiste que sí. Hoy, 10:31.", "result": "Hecho", "about": "del miércoles 20 de enero de 2027, de las 10:00 a las 13:00" }],
   "prepared_more": 0,
   "failed": [], "partial": [], "disabled": [], "not_allowed": ["Citas"], "not_offered": [] }
 ```
@@ -65,7 +65,7 @@ what somebody withdrew today is told each time and not once. What is on the page
   - **`wrote`, what somebody wrote of it, in their very words,** with who and when: the change that they ask for, or the one that was asked for the version before. It is always apart from what the portal says.
 - **`day`**, the appointments of today by their hour, of every client at once: also the ones whose hour is `past` and nobody has marked as arrived. `noted_by`, who noted it when it was somebody else. **`next`**, the ones after today that the page has, and **`notices`**, the news that ask for nothing.
 - **`prepared`** is what became of [the changes](oiksys-proposals-v1.md) that the agents of this person prepared for the last seven days, the last one first and thirty at most, in the words of [«Lo que ha hecho tu agente»](oiksys-agent-reads-v1.md). **Only what says `waiting: true` still waits.** `answer` is
-  what its person decided and when, `result` how it ended, `why` what stopped it, and `about` which one it was, while [that is kept](oiksys-proposals-v1.md). `by` is the program that prepared it, and `by_you`, that it was this connection. No code goes in any of them.
+  what its person decided and when, or until when it waits, `result` how it ended, `why` what stopped it, and `about` which one it was, while [that is kept](oiksys-proposals-v1.md). `by` is the program that prepared it, and `by_you`, that it was this connection. No code goes in any of them.
   What an agent leaves in «Lo que sabemos» or as a question has its own tools: here it is in `waits` while it waits, and nowhere when it ends.
 - **What could not be read is named, and never passed off as nothing:** `failed`, what did not answer, is asleep or answered badly; `partial`, what came by halves; `disabled`, what the company turned off for the agents; `not_allowed`, what this person has not allowed to this one;
   and `not_offered`, what has something in the page that no agent can read yet: an application whose installed card is of before this contract, or a source that only the session of that person in Plane opens.

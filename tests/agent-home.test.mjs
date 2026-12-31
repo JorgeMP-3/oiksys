@@ -143,6 +143,7 @@ test("what became of what it prepared: it waits, it was refused or it was done, 
   const waiting = await answer(agent), [one] = await lists(), row = waiting.waits.find(({ by_agent }) => by_agent);
   assert.deepEqual([waiting.prepared.length, waiting.prepared[0].waiting, waiting.prepared[0].by_you, waiting.prepared[0].by, waiting.prepared[0].clients[0].name], [1, true, true, "Claude Code", "Autoescuela Timón"]);
   assert.match(row.title, /^Mover la cita /);
+  assert.equal(row.by_agent, "Claude Code");
   assert.ok(!JSON.stringify(waiting).includes("Fotos de los coches"), "what the appointment is for was not told to whoever prepared it, and it is not here either");
   // Any of her agents that may read there is told, and that it was another one.
   assert.deepEqual((await answer(other)).prepared.map(({ by, by_you }) => [by, by_you]), [["Claude Code", undefined]]);

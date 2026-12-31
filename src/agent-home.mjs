@@ -139,7 +139,7 @@ export class AgentHome extends AgentLook {
       const stopped = one.list?.parts.find(({ state, reason }) => state === "stopped" && reason);
       const alone = Boolean(one.list) && ofNobody(one.list), says = words.lineOf(one).map(({ text }) => text).join(""), said = words.talkOf(one);
       return only({ title: alone ? names.get(one.id)?.purpose || labelOf(one) : nameOf(one), says: alone ? "" : says, asks: isGone(one) ? "" : said.filter(({ text, quote }) => text && !quote && text !== says).map(({ text }) => text).join(" · "), from: labelOf(one), client: clientOf(one), for_day: one.due, late: one.urgency === "late", urgent: one.urgent, withdrawn: isGone(one),
-        wrote: said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), text: one.shows?.picture ? "" : cut(one.body, MOST.text), since: words.since(one.shows?.since ?? one.at), by_agent: one.proposal?.program,
+        wrote: said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), text: one.shows?.picture ? "" : cut(one.body, MOST.text), since: words.since(one.shows?.since ?? one.at), by_agent: names.get(one.id)?.program ?? one.proposal?.program,
         why: stopped ? whyOf(one.list.operation, stopped.reason, { leaves: one.list.leaves }) : "", url: at(one, view) });
     };
     const date = one => only({ time: one.shows.hour, title: nameOf(one), ...(one.due === today ? {} : { for_day: one.due }), client: clientOf(one), noted_by: notedBy(one, data.person)?.name, past: one.urgency === "past", text: cut(one.body, MOST.text), url: at(one) });

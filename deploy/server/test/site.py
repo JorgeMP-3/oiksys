@@ -2479,7 +2479,7 @@ class Installation(unittest.TestCase):
 
     @patch("os.fchown")
     @patch("os.chown")
-    def test_what_an_agent_reads_of_inicio_is_read_before_the_yes_with_what_leaves_for_it(self, *_):
+    def test_what_an_agent_reads_of_the_home_is_read_before_the_yes_with_what_leaves_for_it(self, *_):
         module, _ = self.going_out()
         text = self.way_out.TEXT
         for name, leaves in (("campaigns", False), ("appointments", False), ("plane-tasks", True)):
