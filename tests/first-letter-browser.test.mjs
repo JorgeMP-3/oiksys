@@ -63,7 +63,9 @@ test("a new letter says the whole address and who it is, and leaves with the sub
     // The role of the contact changes while he writes, and the page reads again by itself: his words stay, and it is said.
     await contact(BAKERY, "Inés Lumbre", "ines@obrador-lumbre.example", { id: ines, version: 1, role: "Gerente" });
     await page.evaluate(() => { const { now } = Date; Date.now = () => now() + 121_000; });
-    await panel.getByText("Algo ha cambiado mientras escribías.").waitFor({ timeout: 20_000 });
+    const changed = panel.getByText("Algo ha cambiado mientras escribías.");
+    await changed.waitFor({ timeout: 20_000 });
+    assert.ok(await changed.evaluate(node => { const { top, bottom, left } = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(left + 4, (top + bottom) / 2)); }), "the notice is in sight");
     await panel.getByText("Gerente, en la ficha de Obrador Lumbre").waitFor();
     assert.deepEqual([await subject.inputValue(), await text.inputValue()], ["Fotos: viernes 8 a las diez", "Hola, Inés.\n\nVamos el viernes 8 a las diez."]);
     await picture("kept");
