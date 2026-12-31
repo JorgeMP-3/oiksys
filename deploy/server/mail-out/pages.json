@@ -1,0 +1,3 @@
+[
+  { "id": "google", "name": "Google", "servers": ["accounts.google.com", "oauth2.googleapis.com", "gmailmcp.googleapis.com"] }
+]

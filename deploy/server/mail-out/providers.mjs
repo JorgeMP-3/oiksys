@@ -2,9 +2,15 @@
 // by the list that comes with the release and by what whoever installed accepted. Nothing that a person, a letter or an agent writes is an address here.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { google } from "./google.mjs";
 import { imap } from "./imap.mjs";
 import { smtp } from "./smtp.mjs";
 
+/**
+ * The ones of the release where each person signs in with the page of the provider. The installer reads who they are in pages.json.
+ * With Google nothing is sent yet: it can ask a person before a letter leaves, and there is no place where they read that question.
+ */
+const PAGES = [() => google({ sends: false })];
 /** The one of `--outside`. What was connected before there were several is of it, and says nothing of any provider. */
 export const OWN = "own";
 /**
@@ -20,7 +26,7 @@ export const stampOf = ({ name, tie }) => createHash("sha256").update(JSON.strin
 // No name of a server has «_», so two addresses never give the same id. Until 6d4c1899 it was a hyphen, that they can have (`was`, keep.mjs).
 const nameOf = (address) => new URL(address).hostname, placeOf = (address, sign = "_") => "at-" + new URL(address).host.replace(":", sign);
 /**
- * One that is reached by IMAP and SMTP. Another way of signing in, with its own page and its own keys, is another function that gives the same.
+ * One that is reached by IMAP and SMTP. Another way of signing in, with its own page and its own keys, is another function that gives the same (google.mjs).
  * `tie`: what its keys are tied to (keep.mjs), so that one does not open for any other server.
  */
 function byPassword({ id, was = null, name, read, send, signs, spaces = true, accepted = false }, { tie = `${read} ${send}`, sends, tls }) {
@@ -29,15 +35,15 @@ function byPassword({ id, was = null, name, read, send, signs, spaces = true, ac
     ...imap({ address: read, receiver: signs, tls }), send: sends ? smtp({ host, port: Number(port) || 465, tls }) : null };
 }
 /**
- * @param {{ outside?: string | null, more?: { name: string, read: string, send?: string }[], list?: object[], sends: boolean, tls?: object }} o
- *   `outside`, the server accepted with `--outside`; `more`, the ones accepted with `--mail`; `sends`, whether anything may be submitted; `tls`, how the accepted ones are checked. The ones of the list, always with the authorities that everybody trusts
+ * @param {{ outside?: string | null, more?: { name: string, read: string, send?: string }[], list?: object[], pages?: Function[], sends: boolean, tls?: object }} o
+ *   `outside`, the server accepted with `--outside`; `more`, the ones accepted with `--mail`; `sends`, whether anything may be submitted; `tls`, how the accepted ones are checked. The ones of the list, always with the authorities that everybody trusts. `pages`, the ones with a page of their own
  */
-export function providersOf({ outside = null, more = [], list = LIST, sends, tls }) {
+export function providersOf({ outside = null, more = [], list = LIST, pages = PAGES, sends, tls }) {
   // It submits with the name that it reads from, and its keys are tied as they were when it was the only one.
   const alone = (read) => "smtps://" + nameOf(read);
   const all = [...outside ? [byPassword({ id: OWN, name: nameOf(outside), read: outside, send: alone(outside), signs: nameOf(outside), accepted: true }, { tie: outside, sends, tls })] : [],
     ...more.map(({ name, read, send }) => byPassword({ id: placeOf(read), was: placeOf(read, "-"), name, read, send: send ?? alone(read), signs: null }, { sends, tls })),
-    ...list.map((one) => byPassword(one, { sends }))];
+    ...list.map((one) => byPassword(one, { sends })), ...pages.map((one) => one({ sends }))];
   // Each one is asked for by its id, and a key would go to the last of two. It does not start, before it asks anybody for one.
   if (new Set(all.map(({ id }) => id)).size !== all.length) throw Error("two providers of mail with one id");
   return all;

@@ -1,0 +1,167 @@
+// The mail of Google: a company with Workspace, or an account that only signs in with the page of Google (docs/contracts/oiksys-mail-v1.md, «Google»). It is a provider as the ones of
+// a password (providers.mjs), with a page of its own. It reads and sends by the door that Google has made for agents, with four of its actions and no other.
+import { Failure } from "./failure.mjs";
+import { doorOf } from "./google-door.mjs";
+import { askedOf, isFrom, lineOf, readable } from "./letter.mjs";
+import { pageOf } from "./sign-in.mjs";
+
+const DAY = 86400_000, SCOPE = "https://www.googleapis.com/auth/";
+/** Where it goes, from the pages of Google, and nowhere else. The first one is only opened by the browser of the person. */
+export const PLACES = { authorize: "https://accounts.google.com/o/oauth2/v2/auth", token: "https://oauth2.googleapis.com/token", revoke: "https://oauth2.googleapis.com/revoke", door: "https://gmailmcp.googleapis.com/mcp/v1" };
+/** How many pages of conversations are looked at and how many come in each one, how many long conversations are asked for whole, how many letters are asked for at a time, and how much of the text of each one is read. */
+const LOOK = { pages: 3, page: 50, whole: 10, together: 5, bytes: 128 * 1024 };
+/** What Google counts for each action, and how much of the day one mailbox may take. Google gives 5,000 a day to the whole company, so an agent that does not stop asking leaves the others without mail. */
+const COSTS = { search_threads: 10 }, SHARE = 1500;
+
+/** What Google is asked for. It finds whole words, and nobody knows whether it minds the accents: it is asked with them and without. Which letters are of whom is decided here, with what comes. Null: nobody is called that. */
+export function queryOf(who, days) {
+  const asked = who.trim().toLowerCase(), since = `in:inbox newer_than:${days}d `;
+  // Nothing of what is asked gets out of its quotes: there are only letters, numbers and what an address has.
+  if (asked.includes("@")) return /^[a-z0-9._+-]+@[a-z0-9.-]+$/.test(asked) ? since + `from:"${asked}"` : null;
+  const count = new Set(askedOf(who)), terms = asked.normalize("NFC").split(/[^\p{L}\p{M}\p{N}]+/u).flatMap((word) => {
+    const ways = [...new Set([word, ...askedOf(word)])].filter(Boolean);
+    return ways.some((way) => count.has(way)) ? [ways.length > 1 ? `{${ways.map((way) => `from:"${way}"`).join(" ")}}` : `from:"${ways[0]}"`] : [];
+  });
+  return terms.length ? since + [...new Set(terms)].join(" ") : null;
+}
+
+const listOf = (value) => (Array.isArray(value) ? value.filter((one) => one && typeof one === "object") : []), has = (one, label) => Array.isArray(one.labelIds) && one.labelIds.includes(label), same = (one, other) => String(one ?? "").toLowerCase() === String(other ?? "").toLowerCase();
+/** Who sends it: the address, and the name that they gave themselves. */
+const senderOf = ({ sender, addressDisplayNames }) => ({ address: String(sender ?? ""), name: String(listOf(addressDisplayNames).find(({ emailAddress }) => same(emailAddress, sender))?.displayName ?? "") });
+/** When it came, by the clock of Google if it says it. */
+function atOf({ internalDate, date }) {
+  const at = /^\d{1,15}$/.test(String(internalDate ?? "")) ? Number(internalDate) : Date.parse(date);
+  if (!Number.isFinite(at)) throw new Failure("unreachable");
+  return at;
+}
+
+/**
+ * @param {{ id?: string, name?: string, sends: boolean, accepted?: boolean, places?: object, fetchImpl?: Function, now?: () => number, look?: object }} o
+ *   `sends`, whether anything may be submitted; `share`, how much of the day of the company one mailbox may take; `places`, another Google, for a rehearsal
+ */
+export function google({ id = "google", name = "Google", sends, accepted = false, places = PLACES, fetchImpl, now = Date.now, look = {}, share = SHARE }) {
+  const { pages, page: most, whole: long, together, bytes } = { ...LOOK, ...look }, call = doorOf({ address: places.door, fetchImpl });
+  const page = pageOf({ ...places, issuers: ["https://accounts.google.com", "accounts.google.com"], does: { read: SCOPE + "gmail.readonly", send: SCOPE + "gmail.send" }, client: /^[\w-]{1,200}\.apps\.googleusercontent\.com$/, fetchImpl, now,
+    // So that the key lasts, and it comes also the second time.
+    more: { access_type: "offline", prompt: "consent" } });
+  /** Everything has to fit in one question of an agent, so it is not asked for one after another. */
+  const inGroups = async (all, work) => { for (let n = 0; n < all.length; n += together) await Promise.all(all.slice(n, n + together).map(work)); };
+  const taken = new Map();
+  /** Counts what is asked for a mailbox to be read, by the day. What its person sends is not counted. */
+  function count(account, action) {
+    const day = Math.floor(now() / DAY), one = taken.get(account), spent = (one?.day === day ? one.spent : 0) + (COSTS[action] ?? 1);
+    if (spent > share) throw new Failure("try_later");
+    taken.set(account, { day, spent });
+  }
+  const until = (time, signal) => (signal ? AbortSignal.any([AbortSignal.timeout(time), signal]) : AbortSignal.timeout(time));
+  /** Enters to read. Google may want to ask its person first: an agent does not wait for that. */
+  async function enter({ account, key, registration, signal, may }) {
+    const { access } = await page.renew({ registration, key, what: "read", signal, may });
+    return async (action, values) => { count(account, action); const { said, asks } = await call(action, values, { access, signal, may }); if (asks) throw new Failure("needs_confirmation"); return said; };
+  }
+
+  return {
+    id, name, accepted, page, key: "renewable", limit: "provider", names: true, tie: [...new Set([places.token, places.door].map((one) => new URL(one).origin))].join(" "),
+    servers: [...new Set([places.authorize, places.token, places.door].map((one) => new URL(one).hostname))], tidy: (key) => key,
+    /** Whether a key that has just come opens the mailbox by the door, before it is kept. Whose it is was said by the page. */
+    async connect({ account, key, time, registration, may }) {
+      const use = await enter({ account, key, registration, signal: until(time), may });
+      // If Google wants to ask something first, the key is good, and its person answers it afterwards (`question`).
+      await use("search_threads", { query: "in:inbox", pageSize: 1, view: "THREAD_VIEW_IDS_ONLY" }).catch((error) => { if (error.code !== "needs_confirmation") throw error; });
+      return { account };
+    },
+    /** Gives `work` what can be done inside. `has`, what looks for the key in what comes from outside. */
+    async open({ account, key, time, signal, has: found, registration, may }, work) {
+      const use = await enter({ account, key, registration, signal: until(time, signal), may }), threads = new Map(), ahead = new Map();
+      const whole = async (thread) => { const { messages } = await use("get_thread", { threadId: thread, messageFormat: "METADATA_ONLY" }); threads.set(thread, listOf(messages)); return threads.get(thread); };
+      async function contentOf(messageId) {
+        try { return await use("get_message", { messageId, messageFormat: "FULL_CONTENT" }); } catch (error) {
+          if (!error.large) throw error;
+          // Longer than what is read of a letter: how it begins, that says that there is more.
+          const { snippet, ...rest } = await use("get_message", { messageId, messageFormat: "MINIMAL" });
+          return { ...rest, plaintextBody: snippet, cut: true };
+        }
+      }
+      return work({
+        /** Which letters are from `who` in these days, the newest first. `complete`: there are no more. */
+        async search({ who, days, most: wanted }) {
+          const query = queryOf(who, days), since = now() - days * DAY, letters = [];
+          if (!query) return { refs: [], complete: true };
+          let complete = true, next;
+          const longer = [];
+          for (let n = 0; n < pages && (n === 0 || next); n++) {
+            const said = await use("search_threads", { query, pageSize: most, view: "THREAD_VIEW_METADATA_ONLY", ...(next ? { pageToken: next } : {}) });
+            next = typeof said.nextPageToken === "string" ? said.nextPageToken : null;
+            // Google keeps some to itself (what it takes for a fraud, or a rule of the company), and says how many at least.
+            if (said.omittedContent) complete = false;
+            for (const { id: thread, messages, messageCount } of listOf(said.threads)) {
+              threads.set(thread, listOf(messages));
+              // Of a long conversation only some come. Without the rest, one of theirs could be missing.
+              if (messageCount > threads.get(thread).length) longer.push(thread);
+            }
+          }
+          if (longer.length > long) complete = false;
+          await inGroups(longer.slice(0, long), (thread) => whole(thread).catch((error) => { if (error.code !== "gone") throw error; threads.delete(thread); complete = false; }));
+          for (const [thread, messages] of threads) for (const one of messages) if (has(one, "INBOX") && isFrom(who, senderOf(one)) && atOf(one) >= since) letters.push({ ref: { thread, message: String(one.id) }, at: atOf(one) });
+          const refs = letters.sort((a, b) => b.at - a.at).slice(0, wanted).map(({ ref }) => ref);
+          await inGroups(refs, async ({ message }) => ahead.set(message, await contentOf(message).then((said) => ({ said }), (error) => ({ error }))));
+          return { refs, complete: complete && !next && letters.length <= wanted };
+        },
+        /** One letter, whole but for what is attached. It is `gone` if it is not in the inbox any more. */
+        async read(ref, reply = false) {
+          const around = threads.get(ref.thread) ?? await whole(ref.thread), known = around.find((one) => one.id === ref.message);
+          if (!known || !has(known, "INBOX")) throw new Failure("gone");
+          const { said, error } = ahead.get(ref.message) ?? { said: await contentOf(ref.message) };
+          if (error) throw error;
+          if (said.id !== ref.message) throw new Failure("unreachable");
+          const from = senderOf(said), at = atOf({ internalDate: said.internalDate ?? known.internalDate, date: said.date ?? known.date }), letter = { ref, conversation: ref.thread, at: new Date(at).toISOString() };
+          const files = listOf(said.attachments).map(({ filename }) => filename), html = !said.plaintextBody?.trim() && said.htmlBody, body = Buffer.from(String((html ? said.htmlBody : said.plaintextBody) ?? ""));
+          const text = body.length ? readable(body.subarray(0, bytes), { type: html ? "text/html" : "text/plain", charset: "utf-8", truncated: body.length > bytes || Boolean(said.cut), has: found }) : null;
+          // As in any other mail: one with the key of this mailbox inside is not given to anybody.
+          if (body.length && !text || found && [said.subject, from.name, from.address, ...files, said.plaintextBody, said.htmlBody].some((one) => typeof one === "string" && found(one))) return { ...letter, secret: true };
+          return { ...letter, from: { name: lineOf(from.name, 200), address: lineOf(from.address, 254) },
+            // By this door the signature that Google checked comes only with some letters, and nobody has seen how Google calls itself there. So none is said to be checked.
+            sender_check: "unknown", signed_by: null, subject: lineOf(said.subject, 300), text, attachments: files.map((one) => lineOf(one, 120) ?? "sin nombre"), message: ref.message,
+            // Google does not mark what was answered. That its person wrote to them after it, in the same conversation, is the same.
+            answered: around.some((one) => has(one, "SENT") && atOf(one) > at && [...one.toRecipients ?? [], ...one.ccRecipients ?? []].some((to) => same(to, from.address))),
+            ...(reply ? { thread: { conversation: ref.thread } } : {}) };
+        },
+      });
+    },
+    /**
+     * What Google wants to ask its person before an agent can read, or null: it tries the same three things as an agent, in Spanish. `answer`, `{ again, choice }`, what they chose of the question before.
+     * Only the answers that last are of use here, because an agent asks again. Without any, the company wants one for each letter.
+     */
+    async question({ account, key, time, days, registration, may, answer = null }) {
+      const signal = until(time), { access } = await page.renew({ registration, key, what: "read", signal, may }), say = (action, values, more = null) => { count(account, action); return call(action, values, { access, signal, may, language: "es", answer: more }); };
+      const shown = ({ text, title, choices, state }, action, values) => ({ text, title, choices: choices.filter(({ id: one }) => one.endsWith("_ALWAYS")), again: { action, values, state } });
+      if (answer) {
+        const { action, values, state } = answer.again, { asks } = await say(action, values, { state, choice: answer.choice });
+        if (asks) return shown(asks, action, values);
+      }
+      const values = { query: `in:inbox newer_than:${days}d`, pageSize: 20, view: "THREAD_VIEW_METADATA_ONLY" }, { said, asks } = await say("search_threads", values);
+      if (asks) return shown(asks, "search_threads", values);
+      const letters = listOf(said.threads).flatMap(({ id: thread, messages }) => listOf(messages).map((one) => ({ ...one, thread }))).filter((one) => has(one, "INBOX")), own = "@" + account.split("@")[1];
+      // The ones that come from another company are the ones that Google asks about.
+      const one = letters.find(({ sender }) => !String(sender).toLowerCase().endsWith(own)) ?? letters[0];
+      // Each action can have its own question. The whole conversation is for a long one, and to prepare a reply.
+      for (const [action, read] of one ? [["get_thread", { threadId: one.thread, messageFormat: "METADATA_ONLY" }], ["get_message", { messageId: one.id, messageFormat: "FULL_CONTENT" }]] : []) {
+        const opened = await say(action, read);
+        if (opened.asks) return shown(opened.asks, action, read);
+      }
+      return null;
+    },
+    /** Without a letter it only signs in. Google writes who sends it and its identifier: it takes neither from us. */
+    send: sends ? async ({ key, time, signal, registration, may, message, beforeData }) => {
+      const stop = until(time, signal), { access } = await page.renew({ registration, key, what: "send", signal: stop, may });
+      if (!message) return;
+      const values = { to: [message.to], subject: message.subject, body: message.text, ...(message.thread ? { replyThreadId: message.thread.conversation } : {}) };
+      // This call may send it already: whether Google asks is of the company, and is not known before.
+      await beforeData();
+      const { said, asks } = await call("send_message", values, { access, signal: stop, may });
+      // Only its person answers Google, and nobody has shown them its question. Nothing has left.
+      if (asks) throw new Failure("needs_confirmation", { undone: true });
+      if (typeof said.id !== "string" || !said.id) throw new Failure("unreachable");
+    } : null,
+  };
+}

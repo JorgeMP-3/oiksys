@@ -2,7 +2,7 @@
 
 Marta asks her agent «¿Qué me ha escrito Luis?» and it answers from her own mailbox. She connected it herself, on a page of OikSys.
 
-**State** Buzón 1.4 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. Tested with invented mail servers only: no real provider has been tried. Signing in with the page of Google or Microsoft is outside this version.
+**State** Buzón 1.4 reads through IMAP and submits replies and new letters through SMTP, with any provider that has both and a password. With Google it can also be with [its own page](#google) and without a password. Tested with invented servers only: no real provider has been tried. Signing in with the page of Microsoft is outside this version.
 
 | Piece | What it does | Where |
 |---|---|---|
@@ -21,6 +21,7 @@ The manifest has `servidor.correo` in the place of `salida`: `{"programa", "paso
 | Provider | Who accepts it | Its servers | At first |
 |---|---|---|---|
 | The ones of the [list](#the-list) | They come with the release | In the list | Off |
+| [Google](#google), with its own page | It comes with the release | Its own (`pages.json`) | Off, and nobody can choose it until the company is registered there |
 | `--outside imaps://NAME[:PORT]` | Whoever installs, once and for ever | It reads and sends with that name. Its name for the people is that one | On |
 | `--mail "NAME" imaps://NAME[:PORT] [smtps://NAME[:PORT]]`, in `add-app` or later in `update-app`, up to eight | Whoever installs | It sends with the second one or, without it, with the first | Off |
 
@@ -39,7 +40,7 @@ An address has nothing behind and is a name, not a number. Without a port, 993 a
 | **Reader** | A person to whom whoever administers gave a shared mailbox |
 
 - A person has one mailbox of their own. One address is of one person or of the company, never of two.
-- **An address goes back to its person.** Whoever knows a key, or a provider that lets people in with the address of another, can connect one that is not theirs. If the person who [proved that address to the portal](oiksys-permisos-v1.md) connects it, with a key that opens it, the connection of the other one ends, with its sending, and the administrator sees whose key may still work there. For anybody else, and for one of the company, it is `account_taken`. Until then, what the other one sends carries their own name beside that address.
+- **An address goes back to its person.** Whoever knows a key, or a provider that lets people in with the address of another, can connect one that is not theirs. If the person who [proved that address to the portal](oiksys-permisos-v1.md) connects it, with a key that opens it, the connection of the other one ends, with its sending, and the administrator sees whose key may still work there. For anybody else, and for one of the company, it is `account_taken`. Until then, what the other one sends carries their own name beside that address. If both used the page of the same provider, the one before is not ended there, because the provider would end the new one with it: its key is deleted here, and nobody else has it.
 - **Nobody else reads the mailbox of a person,** and neither does whoever administers. They see the shared ones, and connect them.
 - The keys are files in `/var/lib/oiksys-keys/mail`, that no copy takes, with AES-256-GCM. The encryption key comes from the credential of the application. Each file is tied to the servers of its provider, its connection, mailbox and person: moved to another place, it does not open. Root of the server can open them. Its name is the id of the connection. The round of each hour deletes the ones of no connection, and leaves any file with another kind of name: it is of a later version.
 - The rest is in `/var/lib/oiksys/way-out/mail`, without a key: the three things, a record of who connected and ended what (400 days), and which keys may still work outside.
@@ -81,9 +82,71 @@ How one signs in is apart from what is read. A provider is `{id, name, servers, 
 
 `signs` is the name with which the servers of a provider write `Authentication-Results`. **It is null while nobody has seen it in a letter of there, and then every sender is `unknown`:** another name, or a guess, would let a stranger pass for checked. It is filled in after seeing it, with where. Of `--mail` it is always null. Only the one of `--outside` signs with its name.
 
-A provider that signs in with a page of its own, with a registration of the company or with reading and sending apart is another function beside `byPassword`, with the same shape. `key` is already `fixed`, `renewable` or `replaced`, and `read` and `send` are two connections.
+A provider that signs in with [a page of its own](#with-the-page-of-the-provider) is another function beside `byPassword`, with the same shape.
 
 A letter is `{ref, conversation, at, from: {name, address}, sender_check, signed_by, subject, text: {origin, truncated, body}, attachments, message, answered}`. `message` is its Message-ID, or null, and does not leave the way out. `answered` is whether the mailbox has it marked as answered. `conversation` is null when the provider has none. `origin` is `plain` or `html`. `attachments` has names only: what is attached is never asked for.
+
+### With the page of the provider
+
+Some providers take no password: each person signs in with their page and says yes there. Such a provider has a `page` too (`sign-in.mjs`, `own-page.mjs`), and it is OAuth 2.0 with a code, PKCE and an identity token. It is the same for any of them. What is only of one is in its file.
+
+**The company is registered there once.** Whoever administers creates the registration in the account of the company, and pastes its identifier and its secret in Buzón, with `https://PORTAL/buzon/_key/return` as the address to come back to. The secret is one more key: a file with the others, encrypted, tied to its provider, and in no answer, record or log. Until there is a registration, nobody can choose that provider. Another secret for the same identifier changes nothing for anybody. **Another identifier ends every connection of that provider,** because what each person allowed was to the one of before.
+
+**What comes back is good for the person who left, in that tab, once, for ten minutes.**
+
+1. The page makes a secret, keeps it in `sessionStorage` and sends only its hash. The way out remembers who left, for what, which mailbox was expected and with which registration, and gives the address of the provider.
+2. Whoever comes back brings `code` and `state`, which leave the address bar and the history at once. The page sends them with its secret. Another person, another tab, a second time or a restart of the way out is `sign_in_over`, and nothing is asked for.
+3. The way out exchanges the code, with the verifier that never left it.
+4. **Before keeping anything,** it compares the account that signed in there with the mailbox that was expected (`another_account`, which says which one it was), and what was given with what was asked for. Less is `less_given`, with which part: `read` or `send`, `account` (whose it is) or `lasting` (that it is good when they are not there). More is `more_given`, and is not kept either.
+5. It opens the mailbox once. Then, as with a password, it asks the portal again, and keeps the key.
+
+**What was half way is over when the provider is taken off,** also if it is on again when the person comes back: `sign_in_over`. `may()` is asked right before each request that carries the code, the secret of the company or a key, in the page and in the door, so whoever waited for their turn sends nothing. The page sends the `stamp` of what the person read when they leave for the provider, as with a password.
+
+What is not kept is ended there too, unless that account is connected here: the provider would end that one as well.
+
+**A yes to reading does not allow sending.** Each one is asked for on its own, with its own permission and its own key. The way out renews a key only for the one thing that it is for, and refuses it if the provider no longer says that permission. Taking the sending off deletes its key and leaves the reading. Disconnecting the mailbox ends there everything that its person allowed. If the provider does not confirm it, the page says that it has to be taken away there.
+
+**When a provider wants to ask its person** before an agent reads, the agent gets `needs_confirmation` and does not wait. Buzón shows the question to its person, in the words of the provider, with only the answers that last. An answer is for the question that they read, once. With Google there can be three, one for each action that reads: to search, to open a conversation and to open a letter.
+
+**What Microsoft will need and is not built.** Its key is replaced at each renewal: `renew` already gives the new one, which has to be on the disk before the access is used, one renewal at a time for each connection. Its registration has an end date for everybody at once: a field beside the secret, and a notice before it. `registration_expired` already marks nobody's key as refused.
+
+### Google
+
+For a company with Google Workspace, and for an account that signs in only with the page of Google. A loose Gmail with an application password is in the [list](#the-list). Read in the public pages of Google on 31 December 2026. **Nothing of this has been tried against Google.**
+
+**The door: the MCP that Google has made for agents,** `https://gmailmcp.googleapis.com/mcp/v1`, with four of its actions (`search_threads`, `get_thread`, `get_message`, `send_message`) and no other.
+
+| Door | Permission to read | Why, or why not |
+|---|---|---|
+| **MCP of Gmail** | `gmail.readonly` | From 1 February 2027 the [terms for AI tools](https://workspace.google.com/terms/ai-tools) ask that whatever an agent does in Workspace goes through it. The company governs it in its console, with a page made for that |
+| Gmail API | `gmail.readonly` | The same permissions, simpler, and it gives all the headers. Those terms leave it to programs of a company for itself, declared by its administrator, and never to a personal account. If a company were that case, only `google-door.mjs` would change |
+| IMAP and SMTP with a token | `https://mail.google.com/` | It has one permission for everything: reading, sending and deleting. A yes to reading would allow sending |
+
+- **Permissions:** `gmail.readonly` to read, `gmail.send` to send, and `openid email` to know whose the mailbox is. One registration for the company. Two would separate nothing: Google ends a permission for the whole project.
+- **Never the delegation of a whole domain,** nor a service account. There is no code for it. Each key is of who said yes.
+- **Reading.** `in:inbox newer_than:90d from:"…"`, with whole words, with accents and without. What Google finds is compared again here, as by IMAP. Google shows five letters of each conversation: the longer ones are asked for whole, ten at most. If something was left, or Google says that it kept some to itself, the answer is `incomplete`. A letter over 2 MiB gives only its beginning, `truncated`.
+- **Every sender is `unknown`.** This door gives the headers only of letters with nothing attached, and nobody has seen here with which name Google signs them. The same rule as `signs` in the list.
+- `answered` is `outside` if its person wrote to that sender later in the same conversation. Google has no mark for it.
+- **Sending.** Google sets who sends it and its identifier. A reply goes in its conversation with `replyThreadId`. What is irreversible is written before the first call, because Google may not ask anything. If Google says that it did nothing, the receipt is taken back (`none`). Any other failure is `unknown`, and it is never sent again.
+- **Google may ask before sending too, and only its person answers it,** in the words of Google and with every choice that it offers. The yes in Inicio is to the letter, and does not answer that question. The [guide of Google](https://developers.google.com/workspace/guides/mcp-elicitation) says that a program shows it always, also if it has a confirmation of its own. **Inicio does not show it yet, so for now the release does not send by Google** (`sends`, in `providers.mjs`): its person only connects the reading. In the code, a question while sending is `needs_confirmation`, and nothing leaves.
+- **The name of who sends is the one that Google has.** Its door takes no other, and does not say which one it is. So the preview has `own_name: true`, and Inicio shows the address alone.
+
+**What has to be done once in Google,** in the project of the company: enable the Gmail API and the Gmail MCP API; a consent screen `Internal` (Workspace, without review by Google) or, for personal accounts, `External`; a client of the type web, with the address to come back to and marked as of an agent. With `External` in testing each key ends after 7 days, and without the review of Google 100 accounts at most can say yes.
+
+**What it costs to keep.** It is free. Google counts 5,000 a day for each project: a search counts 10 and the rest 1, so a question is between 11 and 50, and a company has a few hundred a day at best. Over that, `try_later`. Reading one mailbox takes at most 1,500 of them each day, so that an agent that does not stop asking leaves nobody else without mail. Four actions and the version `2026-07-28` of the protocol are what can change under us. A key ends if its person changes their password, takes it away there or does not use it in six months, and if the company forbids it.
+
+**Those terms also forbid keeping what was read after a disconnection.** No letter is ever copied here. What does stay is [a prepared reply](oiksys-proposals-v1.md#5-what-is-kept): its address, subject and hour, until it expires or for a week after it ends, also if the mailbox was disconnected meanwhile. It cannot be sent, and it is not deleted at that moment. That is missing.
+
+**What nobody can know without an account:**
+
+- The exact shape of each answer, whether it has `internalDate`, and whether the scopes of the answer say only what was asked for.
+- Whether the search minds accents, and whether `from:` finds a piece of an address.
+- With which defaults a new Workspace asks its people, for which letters, and whether the questions come in Spanish.
+- Whether a reply has `In-Reply-To` for whoever does not use Gmail, and from which address it goes when the account has others.
+- Whether Google takes an address to come back to that is only of a private network.
+- With which name it writes `Authentication-Results`.
+
+Sources: [setting it up](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server), [its actions](https://developers.google.com/workspace/gmail/api/reference/mcp), [questions](https://developers.google.com/workspace/guides/mcp-elicitation), [what it counts](https://developers.google.com/workspace/guides/quota-pricing), [permissions](https://developers.google.com/workspace/gmail/api/auth/scopes), [signing in](https://developers.google.com/identity/protocols/oauth2/web-server), [clients](https://support.google.com/cloud/answer/15549257), [who can say yes](https://support.google.com/cloud/answer/15549945).
 
 ## 4. Reading by IMAP
 
@@ -103,7 +166,7 @@ Only on its person's request, a writing agent with both consents calls `prepare_
 
 For the live preparation pass, the portal gives the reference in `/me.input.ref`. Buzón passes the identity to `POST /reply` on the way out. It reopens that letter only in the person's own connection. Gone, shared and somebody else's references give the same 404. No single unambiguous original From matching the envelope, no usable Message-ID, a letter too old or one containing the key gives `cannot_reply`. Only simple ASCII addresses and message identifiers are supported. Reply-To, display names, copied addresses and instructions in the letter have no say. Two letters with the same Message-ID remain distinct.
 
-The preview is `{from, to, subject, check, received_at, answered, answered_at, stamp, send}`. The original's arrival time comes from IMAP `INTERNALDATE` in UTC. Neither the agent nor the sender's `Date` header supplies it. The stamp binds the connection, provider reference, arrival time, thread and preview. The portal keeps the addresses, subject, arrival time and draft for the [lifetime of a proposal](oiksys-proposals-v1.md#5-what-is-kept), never a copy of the original body. In Inicio the owner sees which message they are answering by the day and time in the company zone, alongside both addresses, signature status and text. With `send: null` the draft can only be discarded.
+The preview is `{from, to, subject, check, received_at, answered, answered_at, stamp, send}`, and `own_name: true` from a provider that [writes by itself](#google) the name of who sends. Then the draft has none. The original's arrival time comes from IMAP `INTERNALDATE` in UTC. Neither the agent nor the sender's `Date` header supplies it. The stamp binds the connection, provider reference, arrival time, thread and preview. The portal keeps the addresses, subject, arrival time and draft for the [lifetime of a proposal](oiksys-proposals-v1.md#5-what-is-kept), never a copy of the original body. In Inicio the owner sees which message they are answering by the day and time in the company zone, alongside both addresses, signature status and text. With `send: null` the draft can only be discarded.
 
 **A letter that was already answered says so,** and it can still be answered again. `answered` is null or one of three:
 
@@ -131,7 +194,7 @@ The agent calls `prepare_change("mail.write@1", {to, client, subject, text})` or
 - **The agent gets nothing of the letter back** when it prepares it: neither the address, nor the whole name, nor the client. Only that something waits. What it reads later is what [Inicio](oiksys-agent-home-v1.md#which-one-it-is) tells the agent of that person, never with the address nor with what they corrected.
 - `subject` is one line of up to 200 characters, and `text` is as in a reply. Both by [the rule of every text that somebody says yes to](oiksys-context-v1.md#in-the-portal). The subject leaves as encoded words, so nothing in it can be another header.
 
-For the live preparation pass `/me.input` has the address of the contact, `to`, or the `ref`. The way out gives `{from, to, name, check, received_at, stamp, send}`: the last three of whoever wrote are null for a contact. The stamp binds the connection and all of that.
+For the live preparation pass `/me.input` has the address of the contact, `to`, or the `ref`. The way out gives `{from, to, name, check, received_at, stamp, send}`, and `own_name` as in a reply: the last three of whoever wrote are null for a contact. The stamp binds the connection and all of that.
 
 **Before the yes, its person reads the whole address and who that is,** which are not the same thing. The part has `letter: {from, to, contact, wrote, ready, why}`. `contact` is `{name, role, client}`, as the team wrote it in the card. `wrote` is `{name, check, received_at, known}`: the name that a stranger gave, the check of the sender as in a reply, and in `known` the contact with that same address in the card of a client that this person sees, or null. They can correct the subject and the text, and send both with the yes. Not the address: another one is written by the person, in their mailbox.
 
@@ -158,9 +221,9 @@ One closed list for every provider, and none of them is «there is no mail».
 | `not_connected` | They have no mailbox here | How to connect it |
 | `reconnect` | The key was refused, ended, or cannot be opened. **It is tried once.** Insisting can lock the account | «Tu correo se ha desconectado. Conéctalo otra vez» |
 | `not_allowed` | The company does not allow it there | «Tu empresa no permite leer el correo desde aquí» |
-| `registration_expired` | The registration of OikSys ended, for everybody. Not used by IMAP | «El correo está parado para todos» |
+| `registration_expired` | The registration of OikSys in the provider is not good, for everybody. Nobody's key is given up. Not used by IMAP | «El correo está parado para todos» |
 | `try_later` | Too many questions, or the server is busy | «Prueba en unos minutos» |
-| `needs_confirmation` | The provider asks the person first. Not used by IMAP | That they confirm it there |
+| `needs_confirmation` | The provider asks the person first. Not used by IMAP | That they answer it in Buzón |
 | `unreachable` | It does not answer, it breaks half way or its certificate is not good | «No he podido mirar tu correo» |
 | `gone` | That letter is not there any more, or the server counts again. The rest is given, as `incomplete` | |
 
@@ -173,13 +236,17 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 | Address | Who | What |
 |---|---|---|
 | `/buzon/_key/` | Whoever has `mail · leer` | The page |
-| `GET /api/buzon/_key/me` | The same | `address`, `state` (`not_connected`, `connected`, `reconnect`), `since`, `until`, the shared ones they read, the steps, `suggested` (the address that they proved to the portal, or null), `provider` (`{id, name}` of what is connected, or null), `providers` (the ones that can be chosen now, `{id, name, servers, limit, stamp}`), `taken` and `send` (`not_connected`, `connected`, `reconnect`, `not_allowed` or `unavailable`). Never a key. `taken` is null, or `{address, by}` when the address that this person proved is connected by somebody else (`person`) or as a mailbox of the company that they do not read (`company`). It does not say who, and it is only told here |
+| `GET /api/buzon/_key/me` | The same | `address`, `state` (`not_connected`, `connected`, `reconnect`), `since`, `until`, the shared ones they read, the steps, `suggested` (the address that they proved to the portal, or null), `provider` (`{id, name}` of what is connected, or null; with a page of its own also `page`, `asks`, if it has a question waiting, and `stopped`, if its registration was refused), `providers` (the ones that can be chosen now, `{id, name, servers, limit, stamp}`, and `page` if each person signs in with its page: those only when the company is registered there), `taken` and `send` (`not_connected`, `connected`, `reconnect`, `not_allowed` or `unavailable`). Never a key. `taken` is null, or `{address, by}` when the address that this person proved is connected by somebody else (`person`) or as a mailbox of the company that they do not read (`company`). It does not say who, and it is only told here |
 | `PUT …/me` `{provider, stamp, address, key}` | The same | Signs in once and keeps it. `invalid_address`, `key_refused` (422), `choose_provider`, `not_allowed`, `another_account`, `account_taken` (409), `try_later`, `outside_unavailable` (503): nothing was kept |
 | `DELETE …/me` | The same | Ends it. `still_works` says that the key is still good there |
 | `PUT`, `DELETE …/send` | The owner with `responder` or `escribir` | Enable or disable the sending with the current personal mailbox. No address or key in the request |
 | `POST http://way-out:8082/reply` | Buzón with the live preparation or approved pass | Preview for preparation, submission for the approved part |
 | `GET http://way-out:8082/reply` | Buzón with the signed approved part pass | The receipt only. Never opens a mailbox |
 | `GET …/providers` | Whoever administers | Every provider: `{id, name, servers, limit, stamp, allowed, connected}`, with how many mailboxes and never whose |
+| `PUT …/providers/ID/registration` `{client, secret}` | Whoever administers | How the company is registered in a provider with a page of its own. `invalid_registration` (422). In the list it says `{client, since, stopped}` or null, and never the secret. The list also has `return_address` |
+| `POST …/sign-in` `{use, provider, stamp, address, mark}` | For `me`, the same as `…/me`. For `send`, whoever may send. For `shared`, whoever administers | `{go}`, the address of the provider to open. With `send`, the mailbox is the one that they have, whatever the request says. `choose_provider`, `not_connected`, `registration_expired` (409) |
+| `PUT …/sign-in` `{code, state, secret}` | The person who began it, in the same tab | Ends it and keeps the key. Gives what `…/me` gives, with `use` and `still_works`. `sign_in_over`, `another_account` with `account`, `less_given` with `missing`, `more_given`, `registration_expired`, `not_allowed`, `account_taken` (409), `try_later`, `outside_unavailable` (503): nothing was kept |
+| `GET`, `PUT …/question` `{question, choice}` | Whoever has the mailbox, and in `…/shared/ID/question` whoever administers | What the provider wants to ask before an agent reads: `{question}`, with `{id, title, text, choices}`, or null when there is nothing left to ask. With no `choices`, the company wants an answer for each letter. `question_over` (409) |
 | `PUT`, `DELETE …/providers/ID` | Whoever administers | The people can choose it, or not any more: what was connected with it ends |
 | `GET`, `PUT …/shared` `{provider, stamp, address, key}` | Whoever administers | The mailboxes of the company, who reads each one and which keys may still work outside |
 | `DELETE …/shared/ID` | Whoever administers | Takes it out |
@@ -192,4 +259,4 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 - An agent that believes a stranger. OikSys marks what they wrote and gives the agent nothing to send with, but the person decides.
 - A sender that is who they say and lies.
 
-**Tests:** `tests/mail-providers.test.mjs` (where a key goes, with two providers), `tests/mail-providers-browser.test.mjs` (how it is chosen), `tests/mail-replies.test.mjs` and `tests/mail-reply-browser.test.mjs` (one reply and interrupted submission), `tests/first-letter.test.mjs` (a new letter), `tests/mail.test.mjs` (the way out, against a real IMAP server with TLS), `tests/mail-company.test.mjs` (from the agent to the mailbox, with the real portal), `deploy/server/test/site.py` (the installer), `mcp/tests/test_client_context.py` (the connector).
+**Tests:** with Google, against an invented one, `tests/mail-google.test.mjs` (the provider by itself), `tests/mail-google-company.test.mjs` (who comes back, whose each key is, and the registration), `tests/mail-google-reply.test.mjs` (from the agent to one reply, with the real portal) and `tests/mail-google-browser.test.mjs` (the page). With a password, `tests/mail-providers.test.mjs` (where a key goes, with two providers), `tests/mail-providers-browser.test.mjs` (how it is chosen), `tests/mail-replies.test.mjs` and `tests/mail-reply-browser.test.mjs` (one reply and interrupted submission), `tests/first-letter.test.mjs` (a new letter), `tests/mail.test.mjs` (the way out, against a real IMAP server with TLS), `tests/mail-company.test.mjs` (from the agent to the mailbox, with the real portal), `deploy/server/test/site.py` (the installer), `mcp/tests/test_client_context.py` (the connector).

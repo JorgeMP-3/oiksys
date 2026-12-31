@@ -113,7 +113,7 @@ test("a key opens for the servers it was given for and for no others, and changi
 });
 
 test("no two addresses are the same provider, and what was connected with the id of before goes on", async (t) => {
-  const world = await installed(t), { house, mill, out, post } = world, ids = (...reads) => providersOf({ more: reads.map((read, n) => ({ name: "N" + n, read })), list: [], sends: true }).map(({ id }) => id);
+  const world = await installed(t), { house, mill, out, post } = world, ids = (...reads) => providersOf({ more: reads.map((read, n) => ({ name: "N" + n, read })), list: [], pages: [], sends: true }).map(({ id }) => id);
   const all = ids("imaps://a.test:1993", "imaps://a.test-1993", "imaps://a.test", "imaps://a.test:993", "imaps://a.test-1993:1993", "imaps://a.test-1993-1993");
   assert.throws(() => ids("imaps://a.test", "imaps://a.test"), /one id/, "and with two that are the same it does not start");
   assert.deepEqual([new Set(all).size, all.every((id) => !["own", ...LIST.map((one) => one.id)].includes(id))], [6, true], all.join());
@@ -314,7 +314,7 @@ test("the authority of the private servers never says who a provider of the list
   assert.deepEqual(code(await world.connect(owner, "listed", HOUSE, keyOf(house, "marta"))), [503, "outside_unavailable"]);
   assert.equal(came, 0, "the key did not leave");
   // The same servers, with an authority that is trusted: what they write of the sender counts for nothing while nobody has seen how they sign.
-  const trusted = providersOf({ more: [], outside: null, list: [], sends: true }).length, [seen] = providersOf({ more: [{ name: MILL, read: house.address, send: look.send }], list: [], sends: true, tls: { ca: house.ca } });
+  const trusted = providersOf({ more: [], outside: null, list: [], pages: [], sends: true }).length, [seen] = providersOf({ more: [{ name: MILL, read: house.address, send: look.send }], list: [], sends: true, tls: { ca: house.ca } });
   assert.equal(trusted, 0);
   const checks = (one) => one.open({ account: HOUSE, key: keyOf(house, "marta"), time: 5000 }, async ({ search, read }) => (await read((await search({ who: "Luis", days: 90, most: 10 })).refs[1])).sender_check);
   assert.deepEqual([await checks(world.providers[0]), await checks(seen)], ["passed", "unknown"]);
@@ -329,5 +329,6 @@ test("the list of the release: names and not numbers, encrypted from the first b
   const made = providersOf({ outside: "imaps://mail.example.test", more: [{ name: MILL, read: "imaps://imap.example.test:1993" }], sends: false });
   assert.deepEqual(made.map(({ id, accepted, servers, tie, send }) => [id, accepted, servers, tie, send]), [
     ["own", true, ["mail.example.test"], "imaps://mail.example.test", null], ["at-imap.example.test_1993", false, ["imap.example.test"], "imaps://imap.example.test:1993 smtps://imap.example.test", null],
-    ["ionos", false, ["imap.ionos.es", "smtp.ionos.es"], "imaps://imap.ionos.es smtps://smtp.ionos.es", null], ["gmail", false, ["imap.gmail.com", "smtp.gmail.com"], "imaps://imap.gmail.com smtps://smtp.gmail.com", null]]);
+    ["ionos", false, ["imap.ionos.es", "smtp.ionos.es"], "imaps://imap.ionos.es smtps://smtp.ionos.es", null], ["gmail", false, ["imap.gmail.com", "smtp.gmail.com"], "imaps://imap.gmail.com smtps://smtp.gmail.com", null],
+    ["google", false, ["accounts.google.com", "oauth2.googleapis.com", "gmailmcp.googleapis.com"], "https://oauth2.googleapis.com https://gmailmcp.googleapis.com", null]]);
 });

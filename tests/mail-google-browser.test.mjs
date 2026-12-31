@@ -1,0 +1,115 @@
+// The page where Marta connects her mail of Google (docs/contracts/oiksys-mail-v1.md, «With the page of the provider»), in a real browser: Lucía registers the company, Mateo chooses Google by
+// its name, goes to its page, says yes and comes back connected. What he did not give there and what Google wants to ask him. For now he only reads.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { allowMail, companyWithMail } from "../test-support/company-with-mail.mjs";
+import { REGISTRATION } from "../test-support/invented-google.mjs";
+import { opened } from "../test-support/mail-agency.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+
+const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS, SIZES = [[3440, 1409], [1440, 900], [1280, 720], [390, 844]];
+const chromium = browsers().find(({ name, wide }) => name.startsWith("chromium") && wide) ?? browsers()[0];
+test("a person goes to the page of Google and comes back connected, and what they gave there is all that there is", { skip: !chromium.launch, timeout: 100_000 }, async (t) => {
+  const { address, owner, member, keep, mail, google: there, ask, agentOf } = await opened(t, (options) => start({ ...options, google: "reads" })), HIS = mail.mail.marta, SECRET = "secret of the company";
+  await allowMail(owner.api, owner.id, member.id);
+  const { version } = (await owner.api("/api/admin/permisos")).body;
+  assert.equal((await owner.api("/api/admin/permisos", "PUT", { version, changes: [["mail", "responder"], ["mcp", "editar"]].map(([app, action]) => ({ kind: "persona", user_id: member.id, app, action, clients: "*" })) })).status, 200);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const on = (who, work) => openOn(t, { browser, context: chromium.context, origin: address, path: "/__entrar?quien=" + who, ready: "[data-ok-home]" }, async ({ page }) => {
+    await page.goto(address + "/buzon/");
+    await work(page, async (name) => {
+      if (shots) for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        for (const mode of ["dark", "light"]) {
+          await page.evaluate((to) => { document.documentElement.dataset.theme = to; document.documentElement.dataset.okMode = to; }, mode);
+          await page.emulateMedia({ colorScheme: mode });
+          await page.screenshot({ path: `${shots}/${name}-${width}-${mode}.png`, fullPage: true });
+        }
+      }
+      for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width}`); }
+      await page.setViewportSize({ width: 1440, height: 900 });
+    });
+  });
+
+  await on("dueno", async (page, picture) => {
+    await page.getByRole("checkbox", { name: "Google", exact: true }).press("Space");
+    await page.getByText("Falta registrar tu empresa en Google.", { exact: false }).waitFor();
+    await page.getByText("/buzon/_key/return", { exact: false }).waitFor();
+    assert.equal(await page.getByRole("radio").count(), 0, "nobody can choose it yet");
+    assert.equal(await page.getByText("Ya se puede conectar", { exact: false }).count(), 0, "and nobody says that they can");
+    assert.ok((await page.getByLabel("Secreto del cliente").boundingBox()).width > 250, "there is room for what is pasted");
+    await picture("registration");
+    const [client, secret] = ["Identificador del cliente", "Secreto del cliente"].map((name) => page.getByLabel(name));
+    // One in the place of the other: the identifier is shown, and the secret never.
+    await client.fill(REGISTRATION.secret);
+    await secret.fill(REGISTRATION.client);
+    await secret.press("Enter");
+    await page.getByText("El identificador acaba en", { exact: false }).waitFor();
+    await client.fill(REGISTRATION.client);
+    await secret.fill(REGISTRATION.secret);
+    await secret.press("Enter");
+    await page.getByText("Registro guardado. Ya se puede elegir Google.").waitFor();
+    await page.getByText("Tu empresa está registrada desde el", { exact: false }).waitFor();
+    assert.ok(!(await page.content()).includes(REGISTRATION.secret), SECRET);
+    assert.deepEqual(await page.locator("input").evaluateAll((all, value) => all.filter((one) => one.value === value).length, REGISTRATION.secret), 0, SECRET);
+    await picture("registered");
+  });
+
+  await on("empleado", async (page, picture) => {
+    const enter = page.getByRole("button", { name: "Entrar con Google" }), box = page.getByLabel("Tu dirección de correo"), yes = page.getByRole("button", { name: "Permitir", exact: true }), alert = (text) => page.getByRole("status").filter({ hasText: text }).waitFor();
+    await page.getByRole("radio", { name: "Google", exact: true }).check();
+    await page.getByText("Entras en la página de Google y le dices que OikSys puede leer tu correo. OikSys no ve tu contraseña.").waitFor();
+    assert.equal(await page.getByLabel("Pega aquí la clave").count(), 0, "there is no place for a key");
+    await picture("enter");
+    const go = async () => { await box.fill(HIS); await enter.click(); await page.waitForURL(there.places.authorize + "?*"); };
+    // He thinks better of it, he leaves the box empty, and he goes in with another account.
+    await go();
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await alert("No has dado permiso en Google. No se ha guardado nada.");
+    assert.deepEqual([new URL(page.url()).pathname, new URL(page.url()).search, await box.inputValue(), await page.getByRole("radio", { name: "Google", exact: true }).isChecked()], ["/buzon/_key/", "", HIS, true], "what he wrote is there, and nothing of Google stays in the address");
+    await go();
+    await page.getByRole("checkbox").uncheck();
+    await yes.click();
+    await alert("No has marcado en Google el permiso para leer tu correo.");
+    await go();
+    await page.getByLabel("Cuenta").selectOption(mail.mail.info);
+    await yes.click();
+    await alert(`Has entrado con ${mail.mail.info}, que no es el buzón que habías escrito.`);
+    await picture("another");
+    assert.deepEqual([keep.connections(), there.grants.size], [[], 0]);
+    // The company wants its people to be asked, and he is: here, when he comes back.
+    there.policy.read = "ask";
+    await go();
+    await yes.click();
+    await page.getByRole("heading", { name: "¿Permitir que OikSys use search_threads?" }).waitFor();
+    await alert("Permiso guardado.");
+    await page.getByText(`${HIS} está conectado.`, { exact: true }).waitFor();
+    assert.deepEqual([page.url().includes("code"), await page.evaluate(() => [Object.keys(sessionStorage).filter((one) => one.startsWith("oiksys.sign-in")).length, history.length > 0])], [false, [0, true]]);
+    await picture("question");
+    await page.getByRole("button", { name: "Permitir siempre esta herramienta" }).click();
+    for (const action of ["get_thread", "get_message"]) {
+      await page.getByRole("heading", { name: `¿Permitir que OikSys use ${action}?` }).waitFor();
+      await page.getByRole("button", { name: "Permitir siempre esta herramienta" }).press("Enter");
+    }
+    await alert("Respondido. Tu agente ya puede leer este correo.");
+    await picture("connected");
+    const agent = await agentOf(member, true), { body } = await ask(agent, { operation: "mail.written-by@1", who: "Luis" });
+    assert.deepEqual(body.items.map(({ written_outside: { subject } }) => subject), ["Reunión del martes", "El cartel de Reyes"]);
+    await page.getByText("Con Google todavía no se puede enviar desde OikSys.").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Conectar el envío" }).count(), 0);
+    // Coming back again with the same address does nothing.
+    await page.goto(address + "/buzon/_key/return?code=x&state=y");
+    await alert("ya no vale");
+    await page.getByText(`${HIS} está conectado.`).waitFor();
+    there.registration.wrong = "invalid_client";
+    await ask(agent, { operation: "mail.written-by@1", who: "Luis" });
+    await page.reload();
+    await alert("El correo de Google está parado para todos.");
+    there.registration.wrong = null;
+    await page.getByRole("button", { name: "Desconectar", exact: true }).click();
+    await alert("Desconectado. OikSys ya no puede abrir tu correo de Google.");
+    assert.deepEqual([keep.connections(), there.grants.size], [[], 0]);
+  });
+  assert.equal(there.wrong, undefined);
+});

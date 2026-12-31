@@ -77,6 +77,7 @@
   "mailGoes": "Esta aplicación entra en los buzones de {program}, en {address}. Lee la bandeja de entrada. No borra ni marca nada como leído.",
   "mailServer": "Otro servidor de correo, «{name}»: se lee en {read} y se envía por {send}. Nadie lo usa hasta que quien administra lo permita en Buzón.",
   "mailList": "Quien administra puede permitir además, en Buzón, los que trae esta versión: {names}.",
+  "mailPage": "Y el de {name}, sin contraseñas: cada persona entra en la página de {name}, dice allí que sí a leer y, aparte, a enviar. Antes, quien administra registra la empresa en {name} y pega en Buzón el identificador y el secreto. Va a {servers}.",
   "mailShape": "Di cada servidor con --mail, su nombre entre comillas y su dirección, imaps://NOMBRE. Si envía con otro, añade smtps://NOMBRE.",
   "mailName": "El nombre de un correo no puede estar vacío ni llevar signos que no se ven. Escríbelo a mano.",
   "mailSame": "Ese servidor ya está aceptado, con el nombre «{name}». Cada uno se acepta una vez.",
