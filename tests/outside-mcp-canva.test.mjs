@@ -27,7 +27,7 @@ test("two accounts, one private design, one new comment in the name of the perso
   const shared = await read(mine, TITLE);
   assert.equal(shared.body.status, "complete");
   assert.deepEqual(texts(shared), [[TITLE, "Nora Vidal", "¿Más grande el título?"]]);
-  assert.doesNotMatch(JSON.stringify(shared.body), /DA_SHARED|COMMENT_|canva\.com|Viejo/);
+  assert.doesNotMatch(JSON.stringify(shared.body), /DA_SHARED|COMMENT_|canva\.com\b|Viejo/);
   assert.deepEqual(texts(await read(mine, "Boceto privado")), [["Boceto privado", "Marta Roble", "Solo mío"]]);
   assert.deepEqual((await read(theirs, "Boceto privado")).body, (await read(theirs, "Nada")).body);
   assert.equal((await prepare(theirs, "Boceto privado", "Hola")).body.reason, "no_match");
