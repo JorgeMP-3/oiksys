@@ -783,6 +783,104 @@ test("an upgrade closes legacy trials until the pinned files have passed a rebui
   assert.equal(builds, 2);
 });
 
+// A first publication that was cut has its permission and no page. A press is what puts it in use, and only one that is accepted.
+async function cut(t, more = to("paid"), by = OWNER) {
+  const all = await start(t), { hand, env, as, interrupt, activated } = all, owner = await as(OWNER), db = env.server.db;
+  const people = Object.fromEntries(await Promise.all(Object.entries({ ana: ANA, bea: BEA, studio: STUDIO, admin: ADMIN }).map(async ([name, id]) => [name, await as(id)])));
+  const only = async () => (await (await owner.get(API)).json()).tools.find((one) => one.name === "gasto");
+  const next = async (version, content, delivery) => { const commit = await hand("gasto", version, files("gasto", version, version, content), delivery); await owner.look(); return { ...await only(), commit }; };
+  const first = await next("0.1.0", more);
+  interrupt();
+  assert.equal((await (await as(by)).publish(first)).status, 503);
+  // Everything that a press could change: what is in use, who may, what is registered, and what each person meets.
+  const state = async () => ({ activated: [...activated], folders: (await readdir(env.toolsRoot)).filter((name) => name !== ".handed-in").map((name) => name.replace(/-.*/, "")),
+    grants: await db.query("SELECT role, permitido FROM permisos_herramientas_rol ORDER BY role"), versions: await db.query("SELECT version, published_by FROM tool_bundles ORDER BY version"),
+    menus: await Promise.all([owner, ...Object.values(people)].map((one) => one.menu())), opens: [(await people.ana.document("/m/gasto/")).status, (await people.studio.document("/m/gasto/")).status], published: (await only()).published });
+  return { ...all, ...people, owner, db, only, next, first, state };
+}
+
+const refuses = (state, before) => async (who, tool, more, error, status = 409) => {
+  assert.deepEqual(await who.publish(tool, more), { status, body: { error } });
+  assert.deepEqual(await state(), before, error);
+};
+test("a press with a page of before leaves a publication that was cut half way as it was, and an accepted one never puts it in use", { timeout: 120_000 }, async t => {
+  const { owner, ana, studio, next, first, state, activated } = await cut(t), before = await state(), refused = refuses(state, before);
+  assert.deepEqual([before.activated, before.folders, before.published, before.opens, before.menus.flat()], [[], [".pending"], null, [404, 404], []]);
+  // Its next version is for others: a page that does not say so, or that says another thing.
+  const second = await next("0.2.0", to("studio"));
+  assert.ok(second.who);
+  for (const who of [undefined, null, "0".repeat(64)]) await refused(owner, second, { who }, "who_changed");
+  assert.equal((await owner.publish(second)).status, 200);
+  assert.deepEqual([activated, await ana.menu(), await studio.menu()], [["0.2.0"], [], ["gasto"]]);
+  assert.deepEqual(await owner.publish(first), { status: 409, body: { error: "older_version" } });
+});
+
+test("a press of somebody who may not decide it, or of one made from another version, leaves the cut one as it was", { timeout: 120_000 }, async t => {
+  const { owner, ana, admin, next, first, state } = await cut(t), refused = refuses(state, await state());
+  await refused(ana, first, {}, "forbidden", 403);
+  await refused(admin, await next("0.2.0", to("paid", "admin")), {}, "own_permissions", 403);
+  await refused(owner, await next("0.3.0", to("paid"), { base: "a".repeat(40), requested: "Ana", by: "Bea" }), {}, "base_changed");
+});
+
+test("the page says that a publication was cut, who will have it, and never that somebody has it or published it", { timeout: 120_000 }, async t => {
+  const { owner, only, next } = await cut(t), CUT = "La publicación de la 0.1.0 se cortó antes de terminar. Ahora no la tiene nadie.";
+  const first = await only();
+  assert.ok(rowOf(first).lines.includes(CUT)); assert.deepEqual([rowOf(first).alert, alerts(first), first.history[0].published], [[], [CUT], null]);
+  // The same people, and another maker. Nobody is using it, so nobody «goes on» using it.
+  const second = await next("0.2.0", { dueno: { nombre: "Otra Persona", correo: "otra@oiksys.example" } });
+  assert.deepEqual([second.state, second.unfinished, second.published, second.stops.roles, second.begins.roles.map((one) => one.id)], ["update", "0.1.0", null, [], ["paid"]]);
+  const said = [...rowOf(second).lines, ...rowOf(second).alert].join(" ");
+  for (const text of [said, alerts(second).join(" ")]) { assert.match(text, /se cortó antes de terminar.*Al publicarla la tendrá Paid Media\.|Al publicarla la tendrá Paid Media\..*se cortó/); assert.match(text, /De la 0\.1\.0, que no llegó a usarse, responde Nora Ejemplo/); assert.doesNotMatch(text, /se usa ahora|los mismos que ahora/); }
+  assert.equal(rowOf(second).publish, "Publicar la 0.2.0");
+  assert.equal((await owner.publish(second)).status, 200);
+  const done = await only();
+  assert.deepEqual([done.state, done.unfinished, done.history.map((one) => [one.version, Boolean(one.published), one.recoverable])], ["published", undefined, [["0.2.0", true, true], ["0.1.0", false, false]]]);
+});
+
+test("an earlier version is not put in use because the publication of a later one was cut", { timeout: 120_000 }, async t => {
+  const { owner, interrupt, only, next, first, state, activated } = await cut(t), second = await next("0.2.0", to("studio"));
+  interrupt();
+  assert.equal((await owner.publish(second)).status, 503);
+  const before = await state();
+  assert.deepEqual([before.activated, before.published, before.menus.flat()], [[], null, []]);
+  assert.deepEqual(await owner.publish(first), { status: 409, body: { error: "older_version" } });
+  assert.deepEqual(await state(), before);
+  assert.equal((await owner.publish(second, { who: undefined })).status, 200, "for whoever its file says, as its page said");
+  assert.deepEqual([activated, (await only()).history.map((one) => [one.version, Boolean(one.published)])], [["0.2.0"], [["0.2.0", true], ["0.1.0", false]]]);
+});
+
+test("the version whose publication was cut is put in use by whoever approves it again, for the people that they read", { timeout: 120_000 }, async t => {
+  const { owner, ana, bea, admin, db, only, state, activated } = await cut(t), [{ id }] = await db.query("SELECT id FROM tool_registry");
+  // Nothing has moved: its page says for whom it is, and it is true.
+  const same = await only();
+  assert.deepEqual([same.state, same.unfinished, same.who, rowOf(same).publish], ["new", "0.1.0", null, "Publicar para Paid Media"]);
+  // Between the cut and the press, somebody else is given it. Whoever read the page of before has not read that.
+  await db.run("INSERT INTO permisos_herramientas_persona VALUES ($1,$2,true,$3,0)", [BEA, id, OWNER]);
+  await db.run("UPDATE permisos_herramientas_rol SET permitido=false WHERE role='paid'");
+  const before = await state();
+  assert.deepEqual(await owner.publish(same), { status: 409, body: { error: "who_changed" } });
+  assert.deepEqual(await state(), before);
+  const moved = await only();
+  assert.deepEqual([moved.begins.roles, moved.begins.people.map((one) => one.id), moved.stops], [[], [BEA], { roles: [], people: [] }]);
+  assert.equal((await admin.publish(moved)).status, 200);
+  assert.deepEqual([activated, await ana.menu(), await bea.menu(), (await only()).unfinished], [["0.1.0"], [], ["gasto"], undefined]);
+  assert.deepEqual(await db.query("SELECT published_by FROM tool_bundles"), [{ published_by: ADMIN }], "it was published by whoever put it in use");
+});
+
+test("what an owner was giving to those who administer is not finished by one of them", { timeout: 120_000 }, async t => {
+  const { owner, admin, only, state } = await cut(t, { publicacion: { nivel: "general" } }), before = await state();
+  assert.deepEqual(await admin.publish(await only()), { status: 403, body: { error: "own_permissions" } });
+  assert.deepEqual(await state(), before);
+  assert.equal((await owner.publish(await only())).status, 200); assert.deepEqual(await admin.menu(), ["gasto"]);
+});
+
+test("a later version that was approved goes on if the one that was cut is finished in the same moment", { timeout: 120_000 }, async t => {
+  const { owner, ana, studio, next, first, activated, env } = await cut(t), second = await next("0.2.0", to("studio"));
+  const answers = await Promise.all([owner.publish(first), owner.publish(second)]);
+  assert.deepEqual(answers.map((one) => one.status), [200, 200], JSON.stringify(answers));
+  assert.deepEqual([activated.at(-1), await readlink(join(env.toolsRoot, "gasto/actual")), await ana.menu(), await studio.menu()], ["0.2.0", "0.2.0", [], ["gasto"]]);
+});
+
 test("a later delivery can finish an interrupted first publication and concurrent publications grant once", async t => {
   const { hand, env, as, interrupt, upgrade, activated } = await start(t), olga = await as(OWNER);
   await hand("gasto", "0.1.0", files("gasto", "0.1.0", "one"));
