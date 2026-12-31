@@ -1,0 +1,68 @@
+/* Keep the same space while the personal read is in flight, empty or unavailable. */
+.ok-messages-phone, .ok-message-all { display: none; }
+.ok-message-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.25rem; height: 6.125rem; padding: 0 var(--pad); border-bottom: 1px solid var(--ok-line); }
+.ok-work .ok-cl .ok-message-strip .ok-btn { min-height: 2.75rem; padding-inline: 1rem; font-size: 1rem; }
+.ok-message { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; align-items: center; min-width: 0; line-height: 1.32; text-align: left; }
+.ok-message .ok-face { width: 2.75rem; height: 2.75rem; }
+.ok-work a.ok-message, .ok-ask a.ok-message { color: var(--ok-fg); text-decoration: none; }
+.ok-message-words, .ok-message-strip > div { min-width: 0; }
+.ok-message-words > span, .ok-message-status { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ok-message[data-mine] .ok-message-words, .ok-message time, .ok-message-status, .ok-message-all header > span { color: var(--ok-fg-2); }
+.ok-message-status { white-space: normal; overflow-wrap: anywhere; }
+.ok-message-words time { margin-left: 0.375rem; font-size: 0.9375rem; }
+.ok-message-text b { font-weight: 640; }
+.ok-message-status button { min-height: 2.75rem; padding: 0 0.25rem; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.ok-message-strip .ok-message { grid-template-columns: auto minmax(0, 1fr); }
+:is(.ok-message-strip, .ok-messages-phone) .ok-message-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+.ok-message-strip:has(.ok-message + .ok-message-status) .ok-message-text { display: none; }
+.ok-message-list ol { margin: 0; padding: 0; list-style: none; }
+.ok-ask .ok-message-list { font-size: 1rem; }
+.ok-message-list li, .ok-message-wait { border-top: 1px solid var(--ok-line); }
+.ok-message-list li:last-child { border-bottom: 1px solid var(--ok-line); }
+.ok-message-list .ok-message, .ok-message-wait { min-height: 4.375rem; padding-block: 0.5rem; }
+.ok-message-list .ok-message-words time, .ok-message-when u { display: none; }
+.ok-message-when { display: flex; align-items: center; gap: 0.875rem; white-space: nowrap; color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok-message-when .ok-ic { width: 1.625rem; height: 1.625rem; }
+a.ok-message:is(:focus-visible, :hover) .ok-message-when time { display: none; }
+a.ok-message:is(:focus-visible, :hover) .ok-message-when u { display: inline; text-underline-offset: 0.25em; color: var(--ok-fg); }
+.ok-message-wait { display: grid; align-content: center; gap: 0.5rem 1rem; grid-template-columns: 2.75rem 1fr; }
+.ok-message-wait::before, .ok-message-wait i { content: ""; background: var(--ok-surface-2); }
+.ok-message-wait::before { width: 2.75rem; height: 2.75rem; border-radius: 50%; grid-row: span 2; }
+.ok-message-wait i { height: 0.8125rem; width: 34%; align-self: end; }
+.ok-message-wait i + i { width: 78%; align-self: start; }
+@media (min-width: 51.25rem) {
+  .ok-ask:has(.ok-message-list) { max-width: 45rem; padding: 1.875rem 2rem; }
+}
+@media (max-height: 51.875rem) and (min-width: 51.25rem) {
+  .ok-message-strip { height: 4.5rem; }
+  .ok-message-strip .ok-message-text { -webkit-line-clamp: 1; }
+}
+@media (max-width: 51.24rem) {
+  .ok-messages { display: none; }
+  .ok-messages-phone { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; height: 6rem; margin-top: 1.375rem; border-block: 1px solid color-mix(in srgb, currentColor 34%, transparent); }
+  .ok-messages-phone > button { border: 0; padding: 0.5rem 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+  .ok-messages-phone .ok-message { display: block; }
+  .ok-messages-phone .ok-face, .ok-messages-phone:has(.ok-message-status) .ok-message-text, .ok-message-when { display: none; }
+  .ok-messages-phone .ok-message[data-mine] .ok-message-words, .ok-messages-phone time, .ok-messages-phone .ok-message-status { color: inherit; }
+  .ok-ask:has(.ok-message-list) { width: 100%; max-width: none; max-height: 86dvh; inset: auto 0 0; margin: 0; }
+  .ok-message-list .ok-message { grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; }
+  .ok-message-list .ok-message-words time { display: inline; }
+  .ok-message-list .ok-message-text { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-message-strip { display: none; }
+  .ok-message-all { display: block; padding: 1.25rem var(--pad) 0; height: 28rem; overflow: auto; }
+  .ok-message-all header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 1rem; }
+  .ok-message-all :is(.ok-message-when, header > span) { font-size: 1.0625rem; }
+  .ok-first .ok-cl-main:has(> .ok-messages) { grid-template-rows: minmax(min-content, 1fr) auto minmax(min-content, 1fr); }
+  .ok-first .ok-cl-main > .ok-messages { grid-area: 2 / 2; }
+  .ok-first .ok-messages ~ .ok-first-start { grid-row: 1 / 4; }
+  .ok-first .ok-messages ~ .ok-first-work { grid-row: 3; }
+  /* Let work scroll above the five lines. At this width tasks have their own column beside them. */
+  .ok-work .ok-cl .ok-cl-main > .ok-cl-do:has(> .ok-messages) { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto; align-content: start; }
+  .ok-work .ok-cl .ok-cl-main > .ok-cl-do:has(> .ok-messages) > * { grid-column: 1 / -1; grid-row: auto; }
+  .ok-cl-do:has(> .ok-messages) > .is-work { order: 1; max-height: max(16rem, var(--full) - 30.25rem); overflow: auto; scrollbar-width: thin; }
+  .ok-work .ok-cl .ok-cl-main > .ok-cl-do:has(> .ok-messages) > .ok-messages { order: 2; grid-column: 1; }
+  .ok-work .ok-cl .ok-cl-main > .ok-cl-do:has(> .ok-messages) > [aria-labelledby="ok-p-tasks"] { order: 2; grid-column: 2; padding-top: 1.25rem; padding-left: 0; }
+  .ok-cl-do > .ok-messages ~ :not(.is-work) { order: 3; }
+}
