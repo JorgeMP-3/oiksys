@@ -123,7 +123,7 @@
 .ok-turn-see > :is(.ok-shot + .ok-face, .ok-ic + .ok-agent) { position: absolute; right: -0.5rem; bottom: -0.375rem; box-shadow: 0 0 0 2px var(--ok-around); }
 /* The mark of the agent, without the face of its person: it is theirs. */
 .ok-work .ok-turn-see > .ok-ic + .ok-agent > .ok-face { display: none; }
-.ok-work .ok-turn[data-open] .ok-ic + .ok-agent { background: var(--on-lead); color: var(--lead); }
+.ok-work .ok-turn[data-open] .ok-ic + .ok-agent { background: var(--ok-hero-piece-apps); color: var(--lead); }
 .ok-turn-see.is-many { grid-template-columns: auto auto; place-content: center; gap: 0.25rem; }
 .ok-turn-see > .ok-ic { width: 1.75rem; height: 1.75rem; color: var(--ok-fg-2); }
 .ok-date { display: grid; grid-template-rows: auto 1fr; width: 3.25rem; height: 3.75rem; background: var(--ok-raised); color: var(--ok-fg); text-align: center; box-shadow: 0 0 0 1px var(--ok-line); }

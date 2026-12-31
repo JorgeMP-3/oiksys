@@ -67,7 +67,7 @@ It goes in the answer of `read_app`, because Codex does not show its model the d
 
 ## What is kept, for how long, and who reads it
 
-**Only its person reads it,** and their agents as above. Whoever administers does not, nor finds it in [what the agents did](oiksys-agent-reads-v1.md): there is only one row, for its person alone, that says that the agent left something in Inicio, and not what. It is in the database of the portal, `oiksys_left_waiting`, and in its copies, as the rest.
+**Only its person reads it,** and their agents as above. Whoever administers does not, nor finds in [what the agents did](oiksys-agent-reads-v1.md) that there is any. Each time is one row in [`oiksys_app_reads`](oiksys-app-reads-v1.md), with the person, the connection and when, and never what. No page shows it: the row in Inicio says which agent left it, and when. It is in the database of the portal, `oiksys_left_waiting`, and in its copies, as the rest.
 
 | What | Until when |
 |---|---|

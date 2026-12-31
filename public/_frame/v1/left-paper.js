@@ -9,5 +9,5 @@ export const leftPaper = ({ left, icon: sign }, me) => html`<div class="ok-lead-
   <p class="ok-left-place">${icon(sign)}<span><b>${left.mail ? left.subject || L.noSubject : left.place || left.app}</b><small>${left.mail ? L.mail(left.place) : L.channel(left.app)}</small></span></p>
   ${left.quote ? html`<blockquote ?data-long=${left.quote.length > 120}><q>${left.quote}</q></blockquote>` : nothing}
   ${left.address ? html`<p class="ok-left-from"><small>${[L.from(left.address), left.check].filter(Boolean).join(" · ")}</small></p>` : nothing}
-  <p class="ok-left-by">${agentFace(me, "m")}<span>${L.by}<small>${L.alone(left.program)}</small></span></p>
+  <p class="ok-left-by">${agentFace(me, "m")}<span>${L.by(left.program)}<small>${L.alone}</small></span></p>
 </div></div>`;
