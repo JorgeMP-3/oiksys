@@ -53,6 +53,21 @@ for (const { name, launch, context } of browsers(["computer"])) {
       }
     });
 
+    open("a writing dialog keeps the page type, the whole title and the draft across widths", "/next/guias/?rol=admin#crear", async ({ page }) => {
+      const dialog = page.getByRole("dialog", { name: "Contar un problema" }), field = dialog.getByLabel("Qué ha pasado");
+      await field.fill("No me deja guardar");
+      for (const [width, height, size, title, body] of [[3440, 1409, 1080, 66, 23], [1440, 900, 720, 38, 17], [390, 844, 390, 27, 17]]) {
+        await page.setViewportSize({ width, height });
+        assert.deepEqual(await dialog.evaluate((node) => {
+          const head = node.querySelector("h2"), style = getComputedStyle(head), input = node.querySelector("textarea");
+          return [node.offsetWidth, parseFloat(style.fontSize), parseFloat(getComputedStyle(input).fontSize), Number(style.fontWeight) >= 800, node.scrollWidth - node.clientWidth, getComputedStyle(node).borderRadius];
+        }), [size, title, body, true, 0, "0px"], String(width));
+        assert.equal(await field.inputValue(), "No me deja guardar");
+      }
+      await dialog.getByRole("button", { name: "Cancelar" }).click();
+      await dialog.waitFor({ state: "detached" });
+    });
+
     open("the bar starts at the tabs and only opening the agent asks for its last three activities", "/next/todo/", async ({ page, origin }) => {
       const agent = { id: "a", program: "Assistant" }, day = "2026-12-30";
       const lines = ["Uno", "Dos", "Tres", "Cuatro"].map((name, i) => ({
