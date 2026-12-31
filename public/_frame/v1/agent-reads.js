@@ -44,6 +44,11 @@ function personalChangeOf(one) {
   const own = { things: 1, made: Number(one?.state === "done"), unknown: Number(one?.state === "unknown") }, line = appOf(one?.app) && one.state !== "partly" ? changeOf({ ...one, clients: [{ ...one.app, ...own }] }) : null;
   return line && { ...line, clients: [programIn(line.app, own)], personal: true };
 }
+/** One that waits, of a client that they do not see any more: how many things it was, and nothing of whom. */
+function lostOf(one) {
+  const line = count(one?.things) && one.things > 0 && one.state === "waiting" ? changeOf({ ...one, closed: true, clients: [{ id: "", name: "", things: one.things, made: 0, unknown: 0 }] }) : null;
+  return line && { ...line, clients: [], things: one.things };
+}
 /** Two lists as one, the last ones first. Where one was cut the other one ends too: a day would look as if nothing else had happened. */
 function together(...lists) {
   const when = (one) => Date.parse(one.at), from = Math.max(0, ...lists.filter(({ lines, total }) => total > lines.length).map(({ lines }) => (lines.length ? when(lines.at(-1)) : 0)));
@@ -59,9 +64,10 @@ export function readsOf(read) {
   const { schema_version: schema, lines, total, agents = [], clients = [], ...rest } = read?.status === 200 ? read.body ?? {} : {}, down = { kind: "down", ...none() };
   if (schema !== "oiksys.agent-reads.v1" || !Array.isArray(lines) || !count(total) || !Array.isArray(agents) || !Array.isArray(clients)) return down;
   const all = { lines: lines.map(lineOf), agents: agents.map((one) => { const agent = agentOf(one); return agent && moment(one.last_at) ? { ...agent, person: personOf(one.person), last: one.last_at } : null; }), clients: clients.map(clientOf) };
-  const asked = listOf(rest.asked, askedOf), changes = listOf(rest.changes, changeOf), { personal = {} } = rest, own = [listOf(personal?.asked, personalAskedOf), listOf(personal?.changes, personalChangeOf)];
+  const asked = listOf(rest.asked, askedOf), changes = listOf(rest.changes, changeOf), { personal = {} } = rest, gone = rest.changes?.lost,
+    own = [listOf(personal?.asked, personalAskedOf), listOf(personal?.changes, personalChangeOf), listOf(gone && { lines: gone, total: gone.length }, lostOf)];
   if (personal === null || [...Object.values(all), asked.lines, changes.lines, ...own.map(({ lines: each }) => each)].some((list) => list.includes(null))) return down;
-  return { kind: "ready", total, ...all, asked: together(asked, own[0]), changes: together(changes, own[1]) };
+  return { kind: "ready", total, ...all, asked: together(asked, own[0]), changes: together(changes, own[1], own[2]) };
 }
 /** The name of an agent, as every page draws it. Any program can say any name, a whole sentence too: between quotes that it cannot close, it reads as a name. */
 export const quoted = (program) => `«${program.replace(/[«»≪≫⟪⟫《》]/gu, "'")}»`;

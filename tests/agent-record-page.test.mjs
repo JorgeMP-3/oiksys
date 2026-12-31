@@ -154,6 +154,14 @@ test("an answer that is not understood is not that nobody has done anything, and
   assert.equal(answer({ changes: { total: 1, lines: [proposed({ href: "javascript:alert(1)" })] } }).changes.lines[0].href, null);
 });
 
+test("what waits of a client that they do not see any more is one more change, without saying whose, and one that is not understood is not that there is none", () => {
+  const { clients, href, to, ...own } = proposed(), lost = (more) => ({ ...own, id: "l", state: "waiting", yes_at: null, closed: true, things: 2, at: "2026-12-30T10:00:00.000Z", ...more }), read = (one) => answer({ changes: { total: 1, lines: [proposed()], lost: [one] } });
+  const { changes } = read(lost()), [first] = changes.lines;
+  assert.deepEqual([changes.total, first.id, first.clients, first.closed, counted(first)], [2, "l", [], true, { things: 2, made: 0, unknown: 0 }]);
+  assert.equal(D.yes[told(first).yes.what](null), "Ahora no puedes contestar");
+  for (const wrong of [{ things: 0 }, { things: undefined }, { state: "done" }, { agent: null }]) assert.equal(read(lost(wrong)).kind, "down", JSON.stringify(wrong));
+});
+
 test("what is only of the person goes with the rest by its day, and one that is not understood is not that there is nothing", () => {
   const app = { id: "canales", name: "Canales" }, read = (own = {}) => ({ day: "2026-12-30", agent: { id: "a", program: "Codex" }, app, read: "canales.channel@1", purpose: "Leer un canal", times: 2, last_at: "2026-12-30T09:00:00.000Z", ...own });
   const sent = (own = {}) => ({ id: "m", day: "2026-12-30", agent: { id: "a", program: "Codex" }, app, change: "canales.say@1", purpose: null, prepared_at: AT, yes_at: AT, state: "unknown", at: "2026-12-30T09:00:00.000Z", ...own });

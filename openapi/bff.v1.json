@@ -12559,6 +12559,29 @@
                       ],
                       "description": "The changes that the agents proposed, with the yes and the result apart",
                       "properties": {
+                        "lost": {
+                          "type": "array",
+                          "description": "What waits of a client that this person does not see any more, and that they cannot answer now. Nothing says of whom. Empty when a client is chosen",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["id", "day", "agent", "app", "change", "purpose", "things", "closed", "prepared_at", "yes_at", "state", "at"],
+                            "properties": {
+                              "id": { "type": "string", "format": "uuid" },
+                              "day": { "type": "string", "format": "date" },
+                              "agent": { "type": "object", "additionalProperties": false, "required": ["id", "program"], "properties": { "id": { "type": "string", "format": "uuid" }, "program": { "type": "string" } } },
+                              "app": { "type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+                              "change": { "type": "string", "description": "The identifier of the change, with its version" },
+                              "purpose": { "type": ["string", "null"] },
+                              "things": { "type": "integer", "minimum": 1, "description": "How many it was going to change" },
+                              "closed": { "const": true },
+                              "prepared_at": { "type": "string", "format": "date-time" },
+                              "yes_at": { "type": ["string", "null"], "format": "date-time" },
+                              "state": { "const": "waiting" },
+                              "at": { "type": "string", "format": "date-time" }
+                            }
+                          }
+                        },
                         "total": {
                           "type": "integer",
                           "minimum": 0,

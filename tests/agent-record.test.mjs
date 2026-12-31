@@ -46,7 +46,7 @@ test("an agent asks for the tasks, finishes one and has another refused: its per
   assert.doesNotMatch(JSON.stringify([body, all]), /transportista|Cartel|moldes/, "never a word of a task");
   // Lucía has no agent, and what the one of Mateo did is not hers.
   const hers = await f.ok(f.owner(OWN));
-  assert.deepEqual([hers.asked, hers.changes], [{ total: 0, lines: [] }, { total: 0, lines: [] }]);
+  assert.deepEqual([hers.asked, hers.changes], [{ total: 0, lines: [] }, { total: 0, lines: [], lost: [] }]);
 });
 
 test("a yes whose answer was lost says that it is not known, and one that Plane refused, that it was not done", async t => {
@@ -189,6 +189,13 @@ test("a list with one yes is one line, with how many things of each client are t
   await set([inTasks(member.id, [a, b])]);
   const closed = await only();
   assert.deepEqual([await lists(), closed.state, closed.closed, counts(closed), JSON.stringify(closed).includes("Cierzo")], [[], "waiting", true, [[names[0], 4, 0, 0]], false]);
+  // Without any of them it is no line of any client, and only its person is told that there is one, for how many things.
+  await set([inTasks(member.id, [a])]);
+  const { changes } = (await member.api(OWN)).body, [lost] = changes.lost;
+  assert.deepEqual([changes.total, changes.lost.length, lost.id, lost.state, lost.closed, lost.things, lost.change], [0, 1, waiting.id, "waiting", true, 8, COPY]);
+  assert.doesNotMatch(JSON.stringify(lost), /Cierzo|Benimar|cl_|otoño/);
+  assert.deepEqual(apart(OWN, (await member.api(OWN)).body), []);
+  assert.deepEqual((await member.api(OWN + "?client=" + b)).body.changes.lost, [], "nor asking for it");
   await set([inTasks(member.id, "*")]);
   assert.deepEqual(await only(), waiting);
   assert.equal((await decide(member, (await lists())[0], "approve")).status, 200);
