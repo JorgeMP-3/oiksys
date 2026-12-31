@@ -17,7 +17,7 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       await row.press("Enter");
       const reply = panel.locator(".ok-mail-reply");
       await reply.waitFor();
-      assert.deepEqual(await reply.locator("bdi").allTextContents(), ["luis@panaderia-sol.example", "marta@tejado.test"]);
+      assert.deepEqual(await reply.locator("bdi").allTextContents(), ["luis@panaderia-sol.example", "Mateo Lino", "marta@tejado.test"]);
       assert.equal(await reply.locator(".ok-panel-text").textContent(), ANSWER);
       assert.match(await panel.innerText(), /Remitente sin comprobar/);
       assert.equal(await panel.getByRole("button", { name: /Enviar/ }).count(), 0);
