@@ -402,7 +402,7 @@ export default catalogue({
     failed: "El vídeo no se ha podido cargar. Cierra y vuelve a intentarlo.",
   },
   apps: {
-    pageTitle: "Aplicaciones · {marca}",
+    pageTitle: "Guía de aplicaciones · {marca}",
     // The document title of the sheet of one application ({name}), which several pages would otherwise share with
     // the page of the same name (the guides of the MCP and of Correo).
     sheetTitle: "Ficha de {name}",
