@@ -56,6 +56,13 @@ export default catalogue({
     didTake: (first, name) => `${first} ya no ve ${name}`, didGive: (first, name) => `${first} vuelve a ver ${name}`, planeMaybe: "Puede que siga en su proyecto de Plane",
     onlyOf: (names) => `De ${list(names)} verá el nombre y nada más: ninguna de sus aplicaciones da nada de ${names.length > 1 ? agree("ellos", "ellas") : thisClient}.`, takeAll: (n) => `Quitar ${theClients(n)}`,
     only: `Verá su nombre y nada más: ninguna de sus aplicaciones da nada de ${thisClient}.`, pick: (first, name) => `Quitar ${name} a ${first}`, offer: (first, name) => `Dar ${name} a ${first}`,
+    // The same words when the page is one's own.
+    mine: {
+      chosen: `${agree("Los", "Las")} eliges tú: ${aNew} no te sale hasta que te ${it} des`, chosenBy: `${agree("Elegidos", "Elegidas")} para ti: ${aNew} no te sale hasta que te ${it} den`, roleSome: `${agree("Los", "Las")} que da tu puesto`, his: agree("Los que ves", "Las que ves"),
+      you: (when) => `Te ${it} quitaste ${when}.`, who: (who, when) => `${who} te ${it} quitó ${when}.`, effect: "No te sale en OikSys.", effectAgent: "No te sale en OikSys, ni a tu agente.", back: `Devolvérte${it}`, give: `Dárte${it}`, take: `Quitárte${it}`,
+      willLose: (_, name) => `Dejas de ver ${name} al pulsar`, willSee: (_, name) => `Verás ${name} al pulsar`, choose: `Desde ahora ${agree("los", "las")} eliges tú: ${aNew} no te saldrá hasta que te ${it} des.`,
+      didTake: (_, name) => `Ya no ves ${name}`, didGive: (_, name) => `Vuelves a ver ${name}`, only: `Verás su nombre y nada más: ninguna de tus aplicaciones da nada de ${thisClient}.`, pick: (_, name) => `Quitarte ${name}`, offer: (_, name) => `Darte ${name}`,
+    },
   },
   opens: {
     title: "Lo que puede abrir", yours: "Lo que puedes abrir", later: "Lo que abrirá si vuelve", why: { role: "Por su puesto", more: "Más que su puesto", less: "Menos que su puesto", other: "Distinto de su puesto", own: "Solo suyo" }, whyYours: { role: "Por tu puesto", more: "Más que tu puesto", less: "Menos que tu puesto", other: "Distinto de tu puesto", own: "Solo tuyo" },

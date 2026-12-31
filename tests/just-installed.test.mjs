@@ -315,10 +315,11 @@ for (const { name, launch, context } of browsers()) {
       await none.waitFor();
       assert.match(await read(none), /^Hay un cliente y no lo ves No tienes permiso para verlo\. Dátelo en Administración, en tu nombre o en tu puesto\./);
       await none.getByRole("link", { name: "Abrir Administración" }).click();
-      const taken = panel.locator("[data-why=taken]");
-      await taken.getByText("Su puesto lo da, pero se le ha quitado").waitFor();
-      await taken.getByRole("button", { name: "Devolver" }).click();
-      await page.locator(".ok-done", { hasText: "Permiso devuelto" }).waitFor();
+      await panel.getByRole("heading", { name: "No ves ningún cliente" }).waitFor();
+      const taken = panel.locator(".adp-lack", { hasText: "Panadería Trigal" });
+      assert.match(await read(taken), /Te lo quitaste .+\. No te sale en OikSys/);
+      await taken.getByRole("button", { name: "Devolvértelo" }).click();
+      await page.locator(".ok-done", { hasText: "Vuelves a ver Panadería Trigal" }).waitFor();
       await page.goto(origin + "/next/clientes/");
       await page.locator(".ok-client").getByText("Panadería Trigal", { exact: true }).waitFor();
     });

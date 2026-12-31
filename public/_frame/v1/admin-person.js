@@ -13,7 +13,7 @@ import D from "./es-departures.js";
 import T from "./es-work.js";
 import P from "./es-admin-people.js";
 
-const S = P.sees, C = P.clients, O = P.opens, W = P.which1, some = (value) => value === "*" || value.length > 0;
+const S = P.sees, O = P.opens, W = P.which1, some = (value) => value === "*" || value.length > 0;
 /** Of a list of a permission, more than three are named by whoever asks for them. */
 const NAMED = 3;
 /** With more clients taken away than these, each one has its square and not a band of its own. */
@@ -63,6 +63,8 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
   const dot = (text) => (/[.!?]$/.test(text) ? text : text + ".");
 
   // ── Their clients ──
+  /** What is said about clients, to oneself or of somebody else. */
+  const said = (one) => (one.mine ? { ...P.clients, ...P.clients.mine } : P.clients);
   /** What the list «Clientes» gives this person now, and which of the ones there are it leaves out. */
   function clientsOf(one) {
     const { permits, clients, archived, has } = state(), thing = thingOf(permits, LIST);
@@ -84,7 +86,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
   const shows = (one, id) => showing(state().permits, one, id);
   /** One client more, or one less. `now`: without another question, because it is only going back. */
   function askClient(one, { id, name: label }, taking, now = false) {
-    const { permits, clients } = state(), thing = thingOf(permits, LIST), { value } = valueOf(permits, one, thing, "leer"), first = firstOf(one);
+    const { permits, clients } = state(), thing = thingOf(permits, LIST), { value } = valueOf(permits, one, thing, "leer"), first = firstOf(one), C = said(one);
     const next = taking ? (value === "*" ? clients.map((each) => each.id) : value).filter((each) => (permits.owners.get(each) ?? each) !== id) : union(value, [id]);
     admin.ask("permit", { target: one, thing: LIST, actions: ["leer"], changes: [permitChange(permits, one, thing, "leer", next)], taking, giving: !taking, title: taking ? C.pick(first, label) : C.offer(first, label), did: [taking ? C.didTake(first, label) : C.didGive(first, label), ""], client: id, quiet: true });
     if (now) settle(admin.save(), id); else setTimeout(() => { const place = document.querySelector(".adp-mini"); place?.scrollIntoView({ block: "nearest" }); place?.querySelector("button")?.focus({ preventScroll: true }); });
@@ -92,7 +94,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
   const marks = (one, apps) => html`<p class="adp-marks">${oiksys()}${apps.map((app) => mark(app.id, app.label))}${hasAgent(one) ? agentMark(one) : nothing}<span class="ok-sr">${P.list(["OikSys", ...apps.map((app) => app.label), ...(hasAgent(one) ? [O.agent] : [])])}</span></p>`;
   const hasAgent = (one) => { const { permits } = state(), agent = thingOf(permits, "mcp"); return Boolean(admin.agentsDoor && agent && some(valueOf(permits, one, agent, "leer").value)); };
   function mini(one, form, value) {
-    const { clients } = state(), id = form.client, label = clients.find((each) => each.id === id)?.name ?? clientName(id), first = firstOf(one), apps = shows(one, id), { rows, reading } = d.preview();
+    const { clients } = state(), id = form.client, label = clients.find((each) => each.id === id)?.name ?? clientName(id), first = firstOf(one), apps = shows(one, id), { rows, reading } = d.preview(), C = said(one);
     const yes = button({ label: form.taking ? C.take : C.give, variant: "primary", disabled: form.saving || form.problem?.kind === "unknown", click: () => settle(admin.save(), id) }), no = button({ label: form.taking ? C.leave : C.notNow, disabled: form.saving, click: () => settle(admin.closeForm(), id) });
     return html`<div class="adp-mini" @keydown=${(event) => { if (event.key === "Escape" && !form.saving) { event.preventDefault(); settle(admin.closeForm(), id); } }}>
       <div class="adp-closes"><h4>${(form.taking ? C.willLose : C.willSee)(first, label)}</h4>${!form.taking && !apps.length ? html`<p>${C.only}</p>` : marks(one, apps)}${form.taking && value === "*" ? html`<p>${C.choose}</p>` : nothing}${trouble(form)}<div class="adp-do">${yes}${no}</div></div>
@@ -100,7 +102,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
   }
   /** One client that is missing: since when, whether the project of Plane goes on open, and the way back. */
   function band(one, each, row, may) {
-    const { form } = state(), entry = takenAt(one, each), held = row && d.held(row.id), off = Boolean(row) && (held || d.busy(row.id) || d.writing()), title = C.gone(each.name);
+    const C = said(one), { form } = state(), entry = takenAt(one, each), held = row && d.held(row.id), off = Boolean(row) && (held || d.busy(row.id) || d.writing()), title = C.gone(each.name);
     const plane = !row ? "" : d.busy(row.id) ? D.reading : row.failed ? C.planeUnknown(when(row.failed)) : row.checked ? C.planeIn(when(row.checked)) : C.planeNotYet;
     return html`<li class="adp-lack" data-key=${each.id}>${each.logo === null ? nothing : client(each, "l")}<div><b>${each.name}</b>
         <small role="status">${[entry && (entry.actor?.id === admin.me.id ? C.you(when(entry.at)) : C.who(whoDid(entry), when(entry.at))), hasAgent(one) ? C.effectAgent : C.effect, plane, row?.previous && C.planeOld, held && P.gone.holding, may && !shows(one, each.id).length && C.only].filter(Boolean).join(" ")}</small></div>
@@ -111,7 +113,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
   /** Without the names it is known how many they are: that comes with the permission. */
   const held = (one) => { const value = listOf(state().permits, one); return value === "*" ? value : value.length; };
   function itsClients(one, list) {
-    const { clients, has } = state(), may = admin.may(one).permit, form = quietly(one), first = firstOf(one), open = d.projects(one), closed = d.closed(one), key = d.ownKey();
+    const C = said(one), { clients, has } = state(), may = admin.may(one).permit, form = quietly(one), first = firstOf(one), open = d.projects(one), closed = d.closed(one), key = d.ownKey();
     if (!list) return has.clients !== "ready" && !one.guest && !one.unknown && !one.waiting ? html`<section class="adp-its">${problemLine(`${C.unread}${one.mine ? "" : ` ${C.still(first, held(one))}`}`, html`<button type="button" @click=${admin.start}>${T.retry}</button>`)}</section>` : nothing;
     const taken = list.lacks.filter((each) => takenAt(one, each)), rows = new Map(open.filter((row) => row.name).map((row) => [row.client, row])), bands = [...(taken.length <= BANDS ? taken : []), ...list.lacks.filter((each) => rows.has(each.id) && !(taken.length <= BANDS && taken.includes(each)))], rest = list.lacks.filter((each) => !bands.includes(each));
     // Of a client that whoever looks does not have, its name is not theirs to know.
@@ -250,7 +252,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
       ${lately(one)}${account(one)}`;
   }
   /** What somebody without access would have again: it can be changed before letting them in. */
-  const later = (one) => html`${one.guest ? nothing : html`<details class="adp-rest"><summary>${O.later}</summary>${canOpen(one)}${admin.may(one).permit && state().has.clients === "ready" ? html`<p class="adp-small"><button type="button" class="adp-text" @click=${() => admin.pick(LIST, { target: one, give: false, actions: ["leer"] })}>${C.change}</button></p>` : nothing}</details>`}
+  const later = (one) => html`${one.guest ? nothing : html`<details class="adp-rest"><summary>${O.later}</summary>${canOpen(one)}${admin.may(one).permit && state().has.clients === "ready" ? html`<p class="adp-small"><button type="button" class="adp-text" @click=${() => admin.pick(LIST, { target: one, give: false, actions: ["leer"] })}>${P.clients.change}</button></p>` : nothing}</details>`}
     ${lately(one)}${account(one)}${acts(one) === nothing ? nothing : html`<div class="adp-do">${acts(one)}</div>`}`;
   const agent = (one) => html`${hero(one, { title: one.name, about: one.paused ? A.kinds.paused : A.kinds.agent, acts: button({ label: A.permits.give, variant: "primary", click: () => admin.pick(null, { target: one, give: true }) }) })}${agentPermits(one)}`;
 
