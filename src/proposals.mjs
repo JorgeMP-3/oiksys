@@ -39,6 +39,8 @@ const SETUP = new Set(["no_key", "no_kinds", "kinds_unreadable", "sending_off"])
 const REFUSALS = 3;
 const KINDS = ["person", "label", "pictures", "mentions", "links"], OUTCOMES = ["done", "differs", "unknown", "none"];
 const REASON = /^[a-z_]{1,40}$/;
+// Why something is not done when the application has changed the words of a line that its person had allowed. Any line: the one of the change, or the one of the letters that it answers.
+const REWORDED = "words_changed";
 const hidden = () => fail(404, "not_found");
 const unavailable = () => fail(503, "unavailable");
 const isHidden = error => error instanceof ContextError && error.status === 404;
@@ -140,6 +142,7 @@ export class Proposals {
     this.reads = reads; this.hold = hold; this.context = reads.context; this.requests = requests;
     const { db, now, permissions } = this.context;
     Object.assign(this, { db, now, permissions });
+    reads.rewording = (tx, person, active) => this.#reword(tx, person, active);
   }
 
   async connection(given) {
@@ -153,23 +156,22 @@ export class Proposals {
   // ---- Who may, and where
 
   /** Whether this agent may still prepare this change for its person. With `grant`, only by the consent that it was prepared with. `reads`: it names a
-   * letter that somebody wrote to them, so it needs the one to read them too. */
-  async allowed(tx, given, op, grant, reads = op?.id === REPLY || Boolean(grant?.mail_read_grant)) {
+   * letter that somebody wrote to them, so it needs the one to read them too. With `lines`, a consent that is there and was given to other words than the
+   * ones of now is not a no: that line is left in it, and whoever asks does nothing with the change but say so. */
+  async allowed(tx, given, op, grant, reads = op?.id === REPLY || Boolean(grant?.mail_read_grant), lines = null) {
     const who = await this.reads.holder(tx, given);
-    const [found] = await tx.query(`SELECT id FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND generation=$3
-      AND operation=$4 AND stamp=$5`, [given.person_id, given.connection_id, given.agents_generation, op?.id ?? "", op?.stamp ?? ""]);
-    if (!op || !found || grant !== undefined && String(grant.grant_id) !== String(found.id) || !who?.role || !mayPropose(who, op, { areas: { mcp: "write" } })
-      || op.por_cliente !== false && !who.permisos.clientes?.leer || !who.permisos[op.dueno]?.leer) hidden();
-    let mail_read_grant = null;
-    if (reads) {
-      const read = this.reads.reads.get(LETTERS) ?? hidden();
-      const [consent] = await tx.query(`SELECT id FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND generation=$3
-        AND operation=$4 AND stamp=$5`, [given.person_id, given.connection_id, given.agents_generation, read.id, read.stamp]);
-      if (!consent || grant && String(grant.mail_read_grant) !== String(consent.id)) hidden();
-      mail_read_grant = consent.id;
-    }
+    const consent = async (line, by) => {
+      const [found] = await tx.query(`SELECT id, stamp FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND generation=$3
+        AND operation=$4`, [given.person_id, given.connection_id, given.agents_generation, line?.id ?? ""]);
+      if (!found || by !== undefined && String(by) !== String(found.id) || found.stamp !== line.stamp && !(lines && by !== undefined)) hidden();
+      if (found.stamp !== line.stamp) lines.push(line.purpose);
+      return found.id;
+    };
+    const grant_id = await consent(op, grant?.grant_id);
+    if (!who?.role || !mayPropose(who, op, { areas: { mcp: "write" } }) || op.por_cliente !== false && !who.permisos.clientes?.leer || !who.permisos[op.dueno]?.leer) hidden();
+    const mail_read_grant = reads ? await consent(this.reads.reads.get(LETTERS), grant ? grant.mail_read_grant : undefined) : null;
     this.reads.check({ given });
-    return { grant_id: found.id, mail_read_grant };
+    return { grant_id, mail_read_grant };
   }
   /** Every client that this person reaches in the program now. `does`: whether they may do this change there. */
   async clients(tx, person, op) {
@@ -499,18 +501,40 @@ export class Proposals {
 
   // ---- What its person sees, and decides
 
-  /** Whether a list that waits can be seen now: all of it, or none. */
-  async #open(tx, active, row) {
+  /** Whether a list that waits can be seen now: all of it, or none. `lines`, as in `allowed`. */
+  async #open(tx, active, row, lines = null) {
     const given = identity(row), one = this.#writer(active, given), op = this.reads.actions.get(row.operation), named = JSON.parse(row.named);
     if (!one || !op || this.now() - row.made >= DAY) return null;
     try {
-      await this.allowed(tx, given, op, row);
+      await this.allowed(tx, given, op, row, undefined, lines);
       const clients = await this.still(tx, row.person_id, op, named);
       if (clients.size !== named.length) return null;
       const people = await tx.query("SELECT people, seals FROM oiksys_proposal_parts WHERE proposal_id=$1 AND people IS NOT NULL", [row.id]);
       if (op.bot && !await this.#signs(tx, row.person_id, people[0]?.seals)) return null;
       return await this.#same(tx, op, people.flatMap(part => JSON.parse(part.people)), clients) ? { op, one, clients } : null;
     } catch (error) { if (isHidden(error)) return null; throw error; }
+  }
+  /** Whether something that waits hangs from a consent to other words than the ones of now. It is asked often, and nearly always it is no. */
+  async #outdated(db, person) {
+    const rows = await db.query(`SELECT DISTINCT g.operation, g.stamp FROM oiksys_proposals p JOIN oiksys_app_read_grants g ON g.id=p.grant_id OR g.id=p.mail_read_grant
+      WHERE p.person_id=$1 AND p.result='prepared'`, [person]);
+    return rows.some(({ operation: id, stamp }) => { const line = this.reads.actions.get(id) ?? this.reads.reads.get(id); return line && line.stamp !== stamp; });
+  }
+  /**
+   * An application that changes the words of a line has to be allowed again (oiksys.app-reads.v1), and what waited because of the words of before cannot go on. It ends here, with its reason
+   * and the lines, and stays in Inicio with its words until its person has read it: nothing of it was done, and nothing is. What also lacks anything else goes as it always has, without a word.
+   */
+  async #reword(tx, person, active) {
+    if (!await this.#outdated(tx, person)) return;
+    for (const row of await tx.query("SELECT * FROM oiksys_proposals WHERE person_id=$1 AND result='prepared' ORDER BY made FOR UPDATE", [person])) {
+      const lines = [];
+      if (!await this.#open(tx, active, row, lines) || !lines.length) continue;
+      for (const { id, things, shown } of await tx.query("SELECT id, things, shown FROM oiksys_proposal_parts WHERE proposal_id=$1", [row.id]))
+        await tx.run("UPDATE oiksys_proposal_parts SET state='stopped', outcome=$2, reason=$3, next=NULL, body=NULL, seals=NULL, people=NULL, shown=$4 WHERE id=$1",
+          [id, JSON.stringify(Array(things).fill("none")), REWORDED, JSON.stringify({ ...JSON.parse(shown), lines, waited: true })]);
+      await tx.run("UPDATE oiksys_proposals SET result='ended', decided=COALESCE(decided, $2), ended=$2 WHERE id=$1", [row.id, this.now()]);
+      await this.record(tx, row, "expired", null, REWORDED);
+    }
   }
   /** A list as it is shown. What was already said yes to stays, but of a client that this person no longer has only how many things there are is said. */
   async view(tx, active, row) {
@@ -545,8 +569,8 @@ export class Proposals {
           ...(words?.reply ? { reply: words.reply } : {}), ...(words?.message ? { message: words.message } : {}), ...(words?.letter ? { letter: words.letter } : {}),
           // What the provider asks before it leaves. Once it is answered, what they chose.
           ...(!words?.question || row.result === "ended" ? {} : waits ? { question: { ...words.question, answer: undefined } } : words.question.answer ? { answer: { from: words.question.from, ...words.question.answer } } : {}),
-          ...(waits ? {} : { state: part.state, made: outcome ? madeOf(outcome) : 0, outcome, reason: part.reason }) };
-      }) };
+          ...(waits ? {} : { state: part.state, made: outcome ? madeOf(outcome) : 0, outcome, reason: part.reason }), ...(words?.lines ? { lines: words.lines } : {}) };
+      }), ...([...texts.values()].some(words => words?.waited) ? { waited: true } : {}) };
     // The name of the piece was read in one client. Without that one, it is not said.
     shown.subject = !lost && JSON.parse(row.named).every(({ id }) => clients.has(id)) ? row.subject : null;
     // While the company has the program turned off for agents it is seen, and nobody can say yes to it.
@@ -561,11 +585,16 @@ export class Proposals {
     return found;
   }
   async list(person) {
-    const rows = await this.db.query("SELECT * FROM oiksys_proposals WHERE person_id=$1 AND (result IN ('prepared','approved') OR result='ended' AND subject IS NOT NULL) ORDER BY made", [person]);
+    const all = () => this.db.query("SELECT * FROM oiksys_proposals WHERE person_id=$1 AND (result IN ('prepared','approved') OR result='ended' AND subject IS NOT NULL) ORDER BY made", [person]);
+    let rows = await all();
     if (!rows.length) return { proposals: [] };
     const { cuts, client } = this.reads.agents;
     // What was approved is told also while nobody knows how the connection is.
     const active = await cuts.read(() => client.of(person)).catch(error => { if (rows.every(row => row.result === "prepared")) throw error; return []; });
+    if (active.length && await this.#outdated(this.db, person)) {
+      await this.db.tx(async tx => { await this.permissions.lock(tx); await this.#reword(tx, person, active); });
+      rows = await all();
+    }
     return { proposals: await this.permissions.snapshot(async tx => {
       const found = [];
       for (const row of rows) { const one = await this.view(tx, active, row); if (one) found.push(one); }
@@ -689,13 +718,14 @@ export class Proposals {
       await (part.state === "stopping" ? this.#leftOf(row, part) : this.#do(row, part));
     }
   }
-  /** Whether this part may still be done: what is needed to ask for it, or `{ why }`, for which the part stops, and with `all` everything that is left. With `off` it waits. */
+  /** Whether this part may still be done: what is needed to ask for it, or `{ why }`, for which the part stops, and with `all` everything that is left. With `off` it waits. `lines`, the ones of `REWORDED`. */
   async #may(row, part) {
     const op = this.reads.actions.get(row.operation), given = identity(row), needs = JSON.parse(part.needs);
     try {
       await this.connection(given);
       return await this.permissions.snapshot(async tx => {
-        await this.allowed(tx, given, op, row);
+        const lines = [];
+        await this.allowed(tx, given, op, row, undefined, lines);
         const clients = await this.still(tx, row.person_id, op, needs);
         if (!needs.every(({ id }) => clients.has(id))) return { why: "client" };
         if (op.bot && !await this.#signs(tx, row.person_id, part.seals)) return { why: "sender_name" };
@@ -703,6 +733,7 @@ export class Proposals {
         if (why) return { why };
         // Whoever was going to receive it does not reach that client any more, has left, or is not called the same.
         if (part.people && !await this.#same(tx, op, JSON.parse(part.people), clients)) return { why: "cannot_receive" };
+        if (lines.length) return { why: REWORDED, all: true, lines };
         const { enabled, version: programVersion } = await programState(tx, op.dueno);
         return { op, needs, programVersion, off: !enabled };
       });
@@ -718,7 +749,7 @@ export class Proposals {
     if (personal && part.tries > 1) return this.#stop(row, part, "interrupted");
     let may;
     try { may = await this.#may(row, part); } catch { return personal ? this.#stop(row, part, "unavailable") : later("unavailable"); }
-    if (may.why) return this.#stop(row, part, may.why, may.all);
+    if (may.why) return this.#stop(row, part, may.why, may);
     if (may.off) return personal ? this.#stop(row, part, "program_off") : again("program_off", OFF, 0);
     let status, body;
     try {
@@ -734,7 +765,7 @@ export class Proposals {
     if (personal && status === 403) {
       // The program asked who this is before anything left, and the answer was no: what was lost meanwhile is what its person reads.
       const now = await this.#may(row, part).catch(() => ({}));
-      return this.#stop(row, part, now.why ?? (now.off ? "program_off" : "refused"), now.all);
+      return this.#stop(row, part, now.why ?? (now.off ? "program_off" : "refused"), now);
     }
     if (personal) return this.#stop(row, part, code ?? "interrupted");
     if (outcome && body.done === false) {
@@ -791,9 +822,12 @@ export class Proposals {
   // ---- How a part ends
 
   /** It is not going to be done. What is there is asked before saying it. With `all`, neither is anything else of its list. */
-  async #stop(row, part, reason, all = false) {
-    await this.db.run(`UPDATE oiksys_proposal_parts SET state='stopping', reason=$2, tries=0, next=$3 WHERE state='waiting' AND ${all ? "proposal_id" : "id"}=$1`,
-      [all ? row.id : part.id, reason, this.now()]);
+  async #stop(row, part, reason, { all = false, lines = null } = {}) {
+    await this.db.tx(async tx => {
+      const over = await tx.query(`UPDATE oiksys_proposal_parts SET state='stopping', reason=$2, tries=0, next=$3 WHERE state='waiting' AND ${all ? "proposal_id" : "id"}=$1 RETURNING id, shown`,
+        [all ? row.id : part.id, reason, this.now()]);
+      if (lines) for (const { id, shown } of over) await tx.run("UPDATE oiksys_proposal_parts SET shown=$2 WHERE id=$1", [id, JSON.stringify({ ...JSON.parse(shown), lines })]);
+    });
   }
   /** What there is of a part that has stopped. The program says it from what it wrote down, so no permission is needed any more, and nothing leaves. */
   async #leftOf(row, part) {

@@ -20,8 +20,8 @@ export default {
   // Why «Mirar ahora» brought nothing new. What was there stays.
   silence: {
     unreachable: "GitHub no responde ahora. Sigue lo que ya había.",
-    key_refused: "GitHub ya no deja leer la organización de las herramientas. Un propietario puede volver a conectarla en Administración, en «Ajustes», «GitHub». Sigue lo que ya había.",
-    not_connected: "No hay ninguna organización de GitHub conectada, así que no llegan herramientas nuevas. Un propietario la conecta en Administración, en «Ajustes», «GitHub».",
+    key_refused: "GitHub ya no deja leer la organización de las herramientas. Un propietario puede volver a conectarla en Administración, en «Aplicaciones», «GitHub». Sigue lo que ya había.",
+    not_connected: "No hay ninguna organización de GitHub conectada, así que no llegan herramientas nuevas. Un propietario la conecta en Administración, en «Aplicaciones», «GitHub».",
     disk_low: "Queda poco espacio en el servidor. Pide a quien lo administra que libere espacio y pulsa «Mirar ahora». Las herramientas publicadas siguen disponibles.",
     failed: "No se ha podido mirar. Sigue lo que ya había.",
   },

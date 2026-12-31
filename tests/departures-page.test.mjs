@@ -90,12 +90,12 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
         await catalogue.getByText(/OneDrive/).first().waitFor();
         await page.goto(company.address + "/__entrar?quien=empleado");
         await page.goto(company.address + "/next/todo/");
-        const apps = page.locator("#ok-all-applications + ul");
-        for (const [label, kind] of [["Citas", "Integrada"], ["Tareas", "Conectada"], ["Slack", "Enlace"], ["OneDrive", "Enlace"]]) {
-          const badge = apps.locator("a").filter({ hasText: label }).locator(".ok-app-kind");
-          assert.ok(await badge.isVisible());
-          assert.equal(await badge.innerText(), kind);
+        const apps = page.locator(".ok-applications");
+        await apps.waitFor();
+        for (const href of ["/citas/", "/tareas/", "https://chat.example.test/", "https://files.example.test/"]) {
+          assert.ok(await apps.locator(`a[href="${href}"]`).first().isVisible(), href);
         }
+        assert.doesNotMatch(await apps.innerText(), /Integrada|Conectada|Enlace/);
         const link = apps.locator("a").filter({ hasText: "OneDrive" });
         assert.equal(await link.getAttribute("href"), "https://files.example.test/");
         assert.equal(await link.getAttribute("target"), "_blank");
