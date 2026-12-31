@@ -151,6 +151,57 @@ test("the yes is only for the channel that was read, and with the same account",
   assert.equal(chat.messages.length, 0);
 });
 
+test("what is turned off or changes while a message is on its way stops it", async (t) => {
+  const company = await talking(t, start), { chat, owner, member, connect, accept, agentOf, read, keep } = company, send = sender(company);
+  const program = async (on) => { const { version } = (await owner.api("/api/admin/config")).body; assert.equal((await owner.api("/api/admin/config", "PUT", { version, values: { "agent_program.canales": on } })).status, 200); };
+  /** Between the search of the place and the message: `work` is done once, when the search of the yes arrives. */
+  const during = async (text, work) => {
+    let searches = 0;
+    chat.before = async (name) => { if (name === "slack_search_channels" && ++searches === 2) { chat.before = null; await work(); } };
+    return send(text);
+  };
+  assert.deepEqual(await during("Con la acción apagada", () => owner.api("/api/canales/_key/actions/slack_send_message", "PUT", { on: false, print: null })), ["none", "action_closed", 0]);
+  await accept();
+  await connect(owner, "nora");
+  const theirs = await agentOf(owner);
+  assert.deepEqual(await during("Con la acción cambiada", async () => { chat.tools[2].description = "Send a message to everybody"; await read(theirs, "Obrador Lumbre"); }), ["none", "action_closed", 0]);
+  assert.equal(keep.actions().get("slack_send_message").state, "changed");
+  await accept();
+  assert.deepEqual(await during("Con el programa apagado", () => program(false)), ["none", "program_off", 0]);
+  await program(true);
+  assert.deepEqual(await during("Sin la cuenta", () => member.api("/api/canales/_key/me", "DELETE")), ["none", "changed", 0]);
+});
+
+test("a registration that changes in the middle, a slow renewal and an account of nobody leave no key that is not of now", async (t) => {
+  const { chat, member, owner, mine, read, register, connect, keep, keys } = await talking(t, start, { times: { work: 900 } });
+  const other = () => register({ client_id: "another", client_secret: "of-the-test" }), rows = () => [...keep.connections(), keep.registration()].map(({ id }) => id).sort(), state = async () => (await member.api("/api/canales/_key/me")).body.state;
+  const ended = () => { const [one] = chat.grants.values(); chat.grants.delete(one.access); chat.grants.set("old", { ...one, access: "old" }); };
+  /** What happens when the program has just given keys, once. */
+  const once = (work) => { chat.signed = async (given) => { chat.signed = null; await work(given); }; };
+  chat.write("C01", "nora", "Hola");
+  // The question gives up before the program has answered with the new key, and that key is kept.
+  ended();
+  once(() => new Promise((resolve) => setTimeout(resolve, 1400)));
+  assert.equal((await read(mine, "Obrador Lumbre")).body.status, "unreachable");
+  assert.equal((await read(mine, "Obrador Lumbre")).body.status, "complete");
+  // OikSys is registered again while a key is renewed, and while somebody connects.
+  ended();
+  once(other);
+  assert.equal((await read(mine, "Obrador Lumbre")).body.status, "reconnect");
+  assert.deepEqual([keys().sort(), await state()], [rows(), "not_connected"]);
+  await register();
+  once(other);
+  assert.equal((await connect(member, "marta")).body.error.code, "sign_in_over");
+  assert.deepEqual([keys().sort(), await state()], [rows(), "not_connected"]);
+  await register();
+  // The card says where the account comes, and it does not.
+  for (const who of [member, owner]) {
+    once((given) => { delete given.user_id; });
+    assert.equal((await connect(who, "marta")).body.error.code, "refused");
+  }
+  assert.equal(keep.connections().length, 0);
+});
+
 test("the keys stay in the way out, are renewed there, and end with their person", async (t) => {
   const { chat, member, owner, mine, read, prepare, keys, keep, folder, db, went, permit, round } = await talking(t, start);
   chat.write("C01", "nora", "Hola");

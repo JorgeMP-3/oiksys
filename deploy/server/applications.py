@@ -1127,6 +1127,8 @@ def configure(state, revision, door=None):
                 state, name, policies[name], app, keys,
                 mail=way_out.is_mail(read(state / "site/modules" / name / MANIFEST)))
             services[way_out.service(name)]["environment"]["TZ"] = zone
+            # Only for the order of stopping: the application finishes first, with its way out still there.
+            services[app]["depends_on"] = [way_out.service(name)]
     services["portal"] = {
         "environment": {"OIKSYS_IDENTITY_PEERS": json.dumps(peers), "OIKSYS_IDENTITY_KID": "installation",
                         "OIKSYS_IDENTITY_KEY_FILE": "/identity/signing",
