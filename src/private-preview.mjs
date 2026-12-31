@@ -11,7 +11,7 @@ import { CSP } from "./serve.mjs";
 import T from "./es.mjs";
 
 const API = "/api/bff/v1/private-pages", NAME = "mi-herramienta";
-const capacidades = ["bff.my-clients", "bff.my-name", "bff.my-team"].map(id => ({ id, version: "1" }));
+const capabilities = ["bff.my-clients", "bff.my-name", "bff.my-team"].map(id => ({ id, version: "1" }));
 const hash = text => createHash("sha256").update(text).digest("base64");
 const access = id => API + "/" + id;
 const words = T.privatePages;
@@ -71,7 +71,7 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet }
       const folder = name + "/" + row.displayed;
       let html;
       if (page) {
-        const manifest = { id, nombre: NAME, titulo: row.title, version: row.displayed, ruta: "/m/" + folder + "/", capacidades };
+        const manifest = { id, nombre: NAME, titulo: row.title, version: row.displayed, ruta: "/m/" + folder + "/", capacidades: capabilities };
         const known = await catalogue(), mine = { ...boxConfig(manifest, known), acceso: access(id) };
         const own = inventedBox(mine, known, row.displayed, person, access(id));
         res.setHeader("Content-Security-Policy", toolPageCsp(CSP, origin, folder));
@@ -113,7 +113,7 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet }
       const row = id && await mine(session, id);
       if (!row || version && version !== row.displayed) return null;
       if (!version) return { status: 200, body: { id, nombre: NAME, version: row.displayed } };
-      return inventedAnswer({ manifest: { capacidades }, person: inventedPerson(alias), capability, catalogue: await catalogue(), search, now: new Date(now()) });
+      return inventedAnswer({ manifest: { capacidades: capabilities }, person: inventedPerson(alias), capability, catalogue: await catalogue(), search, now: new Date(now()) });
     },
   };
 }

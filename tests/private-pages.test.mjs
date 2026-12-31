@@ -25,6 +25,7 @@ test("only the connected author can build and see a read-only private draft", as
   });
 
   assert.equal((await ask(agent, "list")).status, 404);
+  assert.equal((await f.lines("nora", agent)).reads.find(row => row.purpose === line).app, T.privatePages.program);
   await f.consent(agent, line);
   const catalogue = f.ok(await ask(agent, "list"));
   assert.ok(catalogue.available.some(one => one.kind === "applications"));
@@ -44,10 +45,10 @@ test("only the connected author can build and see a read-only private draft", as
   assert.equal((await f.api.marta(path)).status, 404);
   assert.equal(f.ok(await f.api.nora(path)).version, revision);
   const clients = async alias => f.ok(await f.api.nora(path + "/" + revision + "/" + alias + "/bff.my-clients")).clients;
-  const vera = await clients("vera"), leo = await clients("leo");
-  assert.equal(vera.length, 2);
-  assert.equal(leo.length, 1);
-  assert.ok(!vera.some(one => one.id === leo[0].id));
+  const firstClients = await clients("vera"), secondClients = await clients("leo");
+  assert.equal(firstClients.length, 2);
+  assert.equal(secondClients.length, 1);
+  assert.ok(!firstClients.some(one => one.id === secondClients[0].id));
   for (const last of ["me/bff.my-clients", "vera/bff.my-tools", "vera/bff.my-apps"])
     assert.equal((await f.api.nora(path + "/" + revision + "/" + last)).status, 404);
   const inspection = path + "/" + revision + "/inspection";
@@ -60,7 +61,7 @@ test("only the connected author can build and see a read-only private draft", as
   assert.equal((await f.api.nora(inspection, "POST", report)).status, 200);
   const { browser } = await read(id);
   assert.equal(browser.status, "checked");
-  assert.ok(vera.some(client => client.name === browser.examples[0]));
+  assert.ok(firstClients.some(client => client.name === browser.examples[0]));
   assert.equal(browser.low_contrast, 2);
   assert.equal(browser.horizontal_overflow, true);
   assert.equal(browser.errors, 1);

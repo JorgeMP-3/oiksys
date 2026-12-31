@@ -2,7 +2,7 @@
 import { LETTERS, REPLY } from "./mail-reply.mjs";
 import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
-import { OURS, programs, programLabel, programState, requireProgram } from "./agent-programs.mjs";
+import { OURS, programLabel, programState, requireProgram } from "./agent-programs.mjs";
 import { ACTION_LABELS, INSTALLED } from "./modules.mjs";
 import { clientCalled, INPUTS, inputOf, resultOf } from "./app-read-schema.mjs";
 
@@ -127,8 +127,8 @@ export class AppReads {
       return (one, may) => choices.flatMap(op => {
         const allowed = grants.some(g => g.connection_id === one.id && g.generation === one.agents_generation && g.stamp === op.stamp);
         const readsProgram = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op);
-        return allowed || readsProgram && mayPropose(who, op, one) ? [{ id: op.id, app: programs.get(op.dueno).label, purpose: op.purpose, stamp: op.stamp, allowed,
-          ...(readsProgram && disabled.has(op.dueno) ? { disabled: programs.get(op.dueno).label } : {}),
+        return allowed || readsProgram && mayPropose(who, op, one) ? [{ id: op.id, app: programLabel(op.dueno), purpose: op.purpose, stamp: op.stamp, allowed,
+          ...(readsProgram && disabled.has(op.dueno) ? { disabled: programLabel(op.dueno) } : {}),
           ...(op.tipo === "accion" ? { proposal: true } : {}) }] : [];
       });
     });
@@ -258,7 +258,7 @@ export class AppReads {
     const who = await this.holder(tx, given), grants = await tx.query(`SELECT operation, stamp FROM oiksys_app_read_grants
       WHERE person_id=$1 AND connection_id=$2 AND generation=$3`, [given.person_id, given.connection_id, given.agents_generation]);
     const granted = op => grants.some(g => g.operation === op.id && g.stamp === op.stamp), op = ops.find(own => !granted(own));
-    return op && lacksLine(who, op, one, granted) && (await programState(tx, op.dueno)).enabled ? { app: programs.get(op.dueno).label, purpose: op.purpose } : null;
+    return op && lacksLine(who, op, one, granted) && (await programState(tx, op.dueno)).enabled ? { app: programLabel(op.dueno), purpose: op.purpose } : null;
   }
 
   async list(given) {
@@ -279,7 +279,7 @@ export class AppReads {
         const enabled = new Set(), disabled = new Set();
         for (const id of new Set(may.map(op => op.dueno))) {
           if ((await programState(tx, id)).enabled) enabled.add(id);
-          else if (visible.has(id)) disabled.add(programs.get(id).label);
+          else if (visible.has(id)) disabled.add(programLabel(id));
         }
         const result = { operations: [], changes: [] };
         for (const op of allowed) if (enabled.has(op.dueno)) {
