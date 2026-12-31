@@ -120,7 +120,8 @@ The search still finds the page by «Menú completo». The server writes the cat
 Each application with `home` in the catalogue uses its own Inicio read below, except the adverts panel, which
 keeps just its link. A failure or partial answer is local to that application and can be retried on its own.
 Campañas opens the waiting pieces in the shared layer, Citas shows the company's day, and Tareas uses the same
-personal rows and `aviso.*` connection notices as Inicio. If only the legacy Plane integration is present, the
+personal rows and `aviso.*` connection notices as Inicio. The fragment `#sin-conectar` points to that section
+without changing the real state of the account. If only the legacy Plane integration is present, the
 page uses its existing personal plan or its session's connection state. Other installed applications show their
 mark, name and description in catalogue order before the separate programs, even when they send no work.
 

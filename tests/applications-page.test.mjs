@@ -17,7 +17,7 @@ describe("the applications page", { skip: computer.launch ? false : "the engine 
     // Let Inicio finish its own reads before opening another page of the very same applications.
     await page.waitForLoadState("networkidle");
     await patient(page);
-    const go = async () => { await page.goto(origin + ALL); await page.locator(".ok-applications").waitFor(); };
+    const go = async (hash = "") => { await page.goto(origin + ALL + hash); await page.locator(".ok-applications").waitFor(); };
     await use({ ...tools, go });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }));
@@ -41,8 +41,8 @@ describe("the applications page", { skip: computer.launch ? false : "the engine 
     assert.deepEqual(seen.sort(), ["/api/campanas/v1/inicio", "/api/citas/v1/inicio", "/api/citas/v1/inicio", "/api/tareas/v1/inicio"]);
     // Once the administrator has named the account the same read offers the real connection, even if it is incomplete.
     await page.route("**/api/tareas/v1/inicio", (route) => route.fulfill({ json: { schema_version: "oiksys-work.v1", incomplete: true, items: [{ id: "aviso.conectar", title: "Conectar" }] } }));
-    await go();
-    await page.getByRole("link", { name: "Conectar mi cuenta" }).tap();
+    await go("#sin-conectar");
+    await page.locator("#sin-conectar").getByRole("link", { name: "Conectar mi cuenta" }).tap();
     await page.waitForURL("**/tareas/_key/");
   });
 

@@ -114,7 +114,12 @@ root.replaceChildren();
 root.classList.add("is-live");
 draw();
 startFrame();
-refresh();
+// The profile can point here before the section exists or the work above it has its height.
+refresh().then(() => {
+  if (location.hash === "#sin-conectar" && document.activeElement === document.body) {
+    root.querySelector(".ok-plan")?.scrollIntoView({ block: "nearest" });
+  }
+});
 returned(refresh);
 setInterval(() => { if (!document.hidden) day === today() ? draw() : refresh(); }, 60_000);
 document.addEventListener("keydown", (event) => {

@@ -66,7 +66,7 @@ function plan(app, plane, answer, status, whom) {
   const heading = late.length === 1 ? I.has.late(dayOf(late[0])) : late.length ? t.late(late.length) : t.tasks(rows.length);
   const which = plane ?? app, can = link ? link.id === "aviso.conectar" : answer?.connect;
   const connect = link ? app.href + "_key/" : can ? connectHref("/auth/plane/connect") : null;
-  return html`<section class="ok-plan">
+  return html`<section class="ok-plan" id="sin-conectar">
     ${title(which, disconnected ? "" : which.out ? t.apart : t.inside)}
     ${app.responsible ? html`<small>${H.responsible(app.responsible)}</small>` : nothing}
     ${disconnected ? html`<h2>${t.notYet}</h2><p>${can ? t.once : whom(t.nameFirst)}</p>
