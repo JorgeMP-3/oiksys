@@ -101,18 +101,18 @@ def rehearse(client):
     control("reset")
     control("register", CALLBACK)
     login(client, "deny")
-    marta = login(client, "marta")
-    access = marta["access_token"]
+    sender_grant = login(client, "marta")
+    access = sender_grant["access_token"]
     asyncio.run(official(access))
-    luis = login(client, "luis")["access_token"]
-    assert len(result(invoke(client, luis, "slack_search_channels"))["channels"]) == 4
+    other_access = login(client, "luis")["access_token"]
+    assert len(result(invoke(client, other_access, "slack_search_channels"))["channels"]) == 4
     for action, args in [(READ, {}), (SEND, dict(message="test")), ("slack_read_thread", dict(thread_ts="1")),
                          ("slack_delete_message", dict(ts="1")), ("slack_list_channel_members", {})]:
         for key in ["D01", "C04", "C05", "missing"]:
-            assert result(invoke(client, luis, action, channel_id=key, **args)) == dict(error="channel_not_found")
+            assert result(invoke(client, other_access, action, channel_id=key, **args)) == dict(error="channel_not_found")
     assert client.get(PAGE + "/?as=luis&channel=D01").text == client.get(PAGE + "/?as=luis&channel=missing").text
     key = result(invoke(client, access, "slack_create_channel", name="General"))["channel"]["id"]
-    assert result(invoke(client, luis, READ, channel_id=key)) == dict(error="channel_not_found")
+    assert result(invoke(client, other_access, READ, channel_id=key)) == dict(error="channel_not_found")
     sent = result(invoke(client, access, SEND, channel_id=key, message="x" * 4000))["message"]["ts"]
     assert result(invoke(client, access, "slack_delete_message", channel_id=key, ts=sent))["deleted"] == sent
     assert result(invoke(client, access, SEND, channel_id=key, message="x" * 4001)) == dict(error="invalid_arguments")
@@ -125,7 +125,7 @@ def rehearse(client):
     control("normal")
     control("expire", "marta")
     assert invoke(client, access).status_code == 401
-    refresh = dict(grant_type="refresh_token", refresh_token=marta["refresh_token"])
+    refresh = dict(grant_type="refresh_token", refresh_token=sender_grant["refresh_token"])
     auth = (CLIENT["client_id"], CLIENT["client_secret"])
     access = client.post(TOKEN, data=refresh, auth=auth).json()["access_token"]
     assert client.post(TOKEN, data=refresh, auth=auth).status_code == 400
@@ -146,9 +146,9 @@ def rehearse(client):
             assert result(future.result()) == dict(error="channel_not_found")
     control("normal")
     assert result(invoke(client, access, READ, channel_id="C01")) == dict(error="channel_not_found")
-    assert invoke(client, luis, READ, channel_id="C01").status_code == 200
+    assert invoke(client, other_access, READ, channel_id="C01").status_code == 200
     control("revoke", "luis")
-    assert invoke(client, luis).status_code == 401
+    assert invoke(client, other_access).status_code == 401
     control("reset")
     assert invoke(client, access).status_code == 401
     login(client, "marta")

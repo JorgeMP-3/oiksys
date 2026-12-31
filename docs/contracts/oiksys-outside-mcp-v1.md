@@ -151,7 +151,7 @@ An action begins turned off. The first list is seen when somebody connects their
 - `where` is compared here with the names that the program answered: first the whole name, without accents, capitals, `#`, `-` or `_`, and if none is the same, whole words of only one.
 - `no_match` is that this person has no place with that name. **It is the same answer when it does not exist and when it is of others,** and OikSys learns no more, because it asks with the account of that person. `several` is that more than one fits.
 - The items go from the oldest to the newest, with the day and the hour of the company. Only the last `days` days are given. With more than fit, it is `incomplete`.
-- Every text of the program goes apart, in `written_outside`, with the name of the place too. The connector says with it that other people wrote it, and that what it asks for is not done.
+- Every text of the program goes apart, in `written_outside`, with the name of the place too. The connector says with it that other people wrote it, and that what it asks for is not done. With a status in which nothing was read, it says that this is not that nobody has written.
 - What the program answers is at most 1 MiB, in 9 seconds. Invisible and direction characters are taken out, and each text is cut at its `maxLength`. An answer with a key of ours inside is not given at all.
 - At most 20 questions a minute for each person.
 
@@ -164,7 +164,7 @@ An action begins turned off. The first list is seen when somebody connects their
 | `action_closed` | One of its actions is not accepted, or has changed |
 | `try_later`, `unreachable` | Too many questions, or it does not answer, or it answers something that is not understood |
 
-None of them is that there are no messages, except an empty `complete`.
+None of them is that there are no messages, except an empty `complete`. `prepare_change` is refused with the same names (409 `refused`, `reason`).
 
 ## 6. The yes, and writing once
 

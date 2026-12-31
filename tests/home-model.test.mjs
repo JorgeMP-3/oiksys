@@ -1,7 +1,7 @@
 // The rows of Inicio, from what each source answers: which button each one may have, and in which list it is.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressOf, agentRows, applicationRows, byClient, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notificationRows, placeOf, receptionRows, signalRows, taskRows, unclear } from "../public/_frame/v1/home-model.js";
+import { addressOf, agentRows, applicationRows, byClient, countOf, flat, inboxRows, incomingReader, listsOf, nextTo, notedBy, notificationRows, placeOf, receptionRows, signalRows, taskRows, unclear } from "../public/_frame/v1/home-model.js";
 import { refsOf } from "../public/_frame/v1/client-id.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -87,16 +87,21 @@ const CL = (n) => "cl_" + String(n).padStart(26, "0"), SOL = { id: CL(1), name: 
 
 test("the order of what waits: first what somebody waits for, then what is only theirs", () => {
   const on = (key, more) => ({ key, source: "app:pieces", kind: "decision", today: "2026-12-30", due: null, ...more }), own = (key, due, more) => on(key, { source: "tasks", kind: "work", due, ...more }), piece = (key, due) => on(key, { due, shows: { person: { name: "Nora" }, asks: "ha subido la versión 2" } });
-  const rows = [own("undated", null), own("next week", "2027-01-05"), own("today", "2026-12-30"), own("late", "2026-12-29"), own("urgent", "2027-01-08", { urgent: true }), on("unconfirmed", { source: "unconfirmed" }), on("signal", { kind: "signal" }),
+  const rows = [own("undated", null), own("next week", "2027-01-05"), on("piece that comes back to be changed, for next week", { due: "2027-01-08", shows: { person: { name: "Luis" }, asks: "pide cambios", back: "Más grande" } }), own("today", "2026-12-30"), own("late", "2026-12-29"), own("urgent", "2027-01-08", { urgent: true }), on("unconfirmed", { source: "unconfirmed" }), on("signal", { kind: "signal" }),
     on("question, newer", { source: "requests", waits: true, at: "2026-12-30T09:00:00Z" }), on("question, older", { source: "requests", waits: true, at: "2026-12-29T09:00:00Z" }), piece("piece for tomorrow", "2026-12-31"), piece("piece for today", "2026-12-30"), piece("piece that is late", "2026-12-28"), piece("piece for later", "2027-01-04"),
     on("piece for tomorrow, with what was asked for", { due: "2026-12-31", shows: { person: { name: "Nora" }, asks: "ha subido la versión 2", before: { version: 1, text: "Más grande" } } }), on("appointment of this morning", { due: "2026-12-30", shows: { hour: "09:30", person: { name: "Inés" } } }),
     on("task of an application, late", { due: "2026-12-27" }), on("task of an application, no day", {}), on("asks to connect", { id: "aviso.conectar", due: "2026-12-30" })];
   assert.deepEqual(flat(listsOf(rows, { now: new Date("2026-12-30T10:00:00Z"), timeZone: "Europe/Madrid" }), "mine").map(({ key }) => key),
-    ["piece that is late", "piece for today", "piece for tomorrow, with what was asked for", "piece for tomorrow", "question, older", "question, newer", "task of an application, late", "late", "urgent", "today", "appointment of this morning", "signal", "piece for later", "next week", "unconfirmed", "undated", "task of an application, no day", "asks to connect"]);
+    ["piece that is late", "piece for today", "piece for tomorrow, with what was asked for", "piece for tomorrow", "piece that comes back to be changed, for next week", "question, older", "question, newer", "task of an application, late", "late", "urgent", "today", "signal", "piece for later", "next week", "unconfirmed", "undated", "task of an application, no day", "asks to connect"]);
 });
-test("an appointment whose hour has not come waits for nobody: it is what comes next", () => {
-  const visit = (key, due, hour) => ({ key, source: "app:appointments", kind: "decision", due, shows: { hour } }), lists = listsOf([visit("tomorrow", "2026-12-31", "10:00"), visit("17:15", "2026-12-30", "17:15"), visit("9:30", "2026-12-30", "09:30")], { now: new Date("2026-12-30T10:20:00+01:00"), timeZone: "Europe/Madrid" });
-  assert.deepEqual([flat(lists, "mine").map(({ key }) => key), lists.coming.map(({ key }) => key), countOf(lists)], [["9:30"], ["17:15", "tomorrow"], 1]);
+test("an appointment waits for nobody: until its hour is past it is what comes next, and then it can only be marked", () => {
+  const visit = (key, due, hour) => ({ key, source: "app:appointments", kind: "decision", due, shows: { hour } }), lists = listsOf([visit("tomorrow", "2026-12-31", "10:00"), visit("17:15", "2026-12-30", "17:15"), visit("9:30", "2026-12-30", "09:30"), visit("8:00", "2026-12-30", "08:00"), visit("yesterday", "2026-12-29", "18:00"), visit("now", "2026-12-30", "10:20")], { now: new Date("2026-12-30T10:20:00+01:00"), timeZone: "Europe/Madrid" });
+  assert.deepEqual([flat(lists, "mine"), lists.coming.map(({ key }) => key), lists.past.map(({ key }) => key), countOf(lists)], [[], ["now", "17:15", "tomorrow"], ["9:30", "8:00", "yesterday"], 0]);
+});
+
+test("an appointment is of whoever noted it", () => {
+  const visit = (person, hour = "09:30") => ({ shows: { hour, person } }), luis = { id: "b", name: "Luis" };
+  assert.deepEqual([notedBy(visit(luis), { id: "a" }), notedBy(visit(luis), { id: "b" }), notedBy(visit(null), { id: "a" }), notedBy(visit(luis, ""), { id: "a" }), notedBy({}, { id: "a" }), notedBy(visit(luis), null)], [luis, null, null, null, null, luis]);
 });
 
 test("the end of a reference is as long as it takes to be different", () => {

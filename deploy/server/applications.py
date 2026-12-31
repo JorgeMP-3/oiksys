@@ -50,8 +50,9 @@ def time_zone(site):
 
 
 def services(state, name):
-    """What runs for one application: its gateway, itself and, if it goes out, its way out."""
-    return ["gateway-" + name, "app-" + name, *([way_out.service(name)] if name in way_out.names(policy(state / "site")) else [])]
+    """What runs for one application: its gateway, itself and, if it goes out, its way out. For a program with an MCP the last two are the same."""
+    entry = policy(state / "site").get(name, {})
+    return ["gateway-" + name, "app-" + name, *([way_out.service(name)] if "outside" in entry and "sign_in" not in entry else [])]
 
 
 def installed(state):
@@ -109,7 +110,7 @@ def check_private_routes(site, *, removing=None):
     for name, entry in policies.items():
         if "private_outside" in entry and name != removing:
             try:
-                way_out.private_target(site.parent, name, entry.get("outside"))
+                way_out.private_target(site.parent, name, entry)
             except ValueError as error:
                 raise ValueError(f"{application_label(site, name)}: {error}") from error
     return policies
@@ -202,6 +203,10 @@ def digest(content, server):
 
     header(MANIFEST, len(content))
     result.update(content)
+    if only_card(content):
+        if server.is_symlink() or server.exists():
+            raise ValueError("This application is only its manifest. Take its server folder out.")
+        return result.hexdigest()
     for file in server_files(server):
         header("server/" + file.relative_to(server).as_posix(), file.stat().st_size)
         with file.open("rb") as stream:
@@ -273,6 +278,12 @@ def released_digest(state, revision, directory):
     return expected
 
 
+def only_card(content):
+    """A program with an MCP of its own is only its manifest: what runs is of the release (docs/contracts/oiksys-outside-mcp-v1.md)."""
+    manifest = json.loads(content)
+    return isinstance(manifest, dict) and isinstance(manifest.get("servidor"), dict) and way_out.is_mcp(manifest)
+
+
 def copy_server(source, target):
     for file in server_files(source):
         destination = target / file.relative_to(source)
@@ -334,6 +345,8 @@ def describe_change(key, op, manifest):
     way_out.package_line(text["changeShows"].format(shows=", ".join(text["shows"][what] for what in op["shows"]), count=op["maxItems"]))
     if key == "mail.reply@1":
         way_out.package_line(text["mailReply" if op.get("smtp") == 465 else "mailDraft"])
+    elif "mcp" in op:
+        way_out.package_line(text["mcpSay"].format(program=visible(manifest["servidor"]["mcp"]["programa"])))
     elif op["leaves"]:
         way_out.package_line(text["changeLeaves"].format(program=visible(manifest["servidor"]["salida"]["programa"])))
         for when, title in (("prepare", "changePrepare"), ("do", "changeDo")):
@@ -450,6 +463,10 @@ def additions(previous, manifest):
         if old_actions[key] != label:
             changes.texts.append(way_out.TEXT["rename"].format(action=key, before=visible(old_actions[key]), after=label))
     actions.update(old_actions)
+    if way_out.is_mcp(previous) and way_out.is_mcp(kept) and kept["servidor"]["mcp"] != previous["servidor"]["mcp"]:
+        # Whoever installs reads all of it again. Each action is still accepted in the portal, by what the program says of it.
+        changes.texts.extend(way_out.mcp_lines(manifest))
+        kept["servidor"]["mcp"] = previous["servidor"]["mcp"]
     before = previous["servidor"].get("salida")
     routes = []
     if "salida" in kept["servidor"]:
@@ -544,8 +561,10 @@ def prepare(state, revision, args):
         content = manifest_bytes(args.directory)
         package = pending / "package"
         package.mkdir()
-        copy_server(args.directory / "server", package / "server")
-        if digest(content, package / "server") != args.digest:
+        card = only_card(content)
+        if not card:
+            copy_server(args.directory / "server", package / "server")
+        if digest(content, (args.directory if card else package) / "server") != args.digest:
             raise ValueError("Package differs from the reviewed SHA-256 digest. Check with the reviewer.")
         manifest = package_manifest(content)
         name = manifest.get("nombre")
@@ -557,7 +576,8 @@ def prepare(state, revision, args):
         if adding and (name in policies or module.exists()):
             raise ValueError("This name already belongs to an application.")
         accepted, private_ip = way_out.accept(manifest, args.outside, read(state / "settings.json")["LAB"] == "1",
-                                              state / "release", private_outside=args.private_outside, current=policies.get(name, {}))
+                                              state / "release", private_outside=args.private_outside, current=policies.get(name, {}),
+                                              sign_in=getattr(args, "sign_in", None))
         if updating:
             previous = read(module / MANIFEST)
             address = accepted.get("outside")
@@ -615,7 +635,7 @@ def prepare(state, revision, args):
             os.chown(data, 1000, 1000)
         store(package / "credential", secrets.token_hex(40).encode(), private=True)
         if "outside" in route:
-            way_out.describe(manifest, route["outside"], private_ip=private_ip)
+            way_out.describe(manifest, route["outside"], private_ip=private_ip, sign_in=accepted.get("sign_in"))
     # The name of the retired folder is chosen once: a change that is cut and resumed leaves one.
     store(pending / "plan", json.dumps({"id": name, "add": adding, "path": route["path"], "retired": name + "-" + secrets.token_hex(8),
                                         "page": route["page"], "digest": args.digest if adding else None}).encode())
@@ -663,15 +683,16 @@ def apply(state, compose, recovering=False):
         # Before the overlay exists the new application has never been live.
         retire = not plan["add"] and (not cancelled or (
             (state / OVERLAY).exists() and "app-" + name in read(state / OVERLAY)["services"]))
-        running = read(state / OVERLAY)["services"] if (state / OVERLAY).exists() else {}
-        going = [way_out.service(name)] if way_out.service(name) in running else []
+        overlay = read(state / OVERLAY) if (state / OVERLAY).exists() else {"services": {}}
+        going = [way_out.service(name)] if way_out.service(name) in overlay["services"] else []
+        leaves = bool(going) or "out-" + name in overlay.get("networks", {})
         targets = ["gateway-" + name, *going, "app-" + name] if retire else []
         compose("rm", "-sf", "proxy", "portal", *targets)
         if retire:
             compose("up", "-d", "--wait", "--wait-timeout", "180", "postgres")
             compose("run", "--rm", "--no-deps", "-T", "portal", "node", OPERATOR, "revoke", name)
             # Even a targeted Compose run can create every network of the old project.
-            subprocess.run(["docker", "network", "rm", "--force", "oiksys_app-" + name, *(["oiksys_out-" + name] if going else [])], check=True)
+            subprocess.run(["docker", "network", "rm", "--force", "oiksys_app-" + name, *(["oiksys_out-" + name] if leaves else [])], check=True)
         store(stopped, b"")
         flush_directory(pending)
     if plan["add"]:
@@ -793,12 +814,21 @@ def try_update(state, revision, compose, door):
         flush_directory(state)
         (pending / "pages/dist").rename(state / "dist")
         configure(state, revision, door)
+    card = only_card((state / module).read_bytes())
+    if card:
+        # It is the application and its way out: it is tried without looking at anybody's account.
+        store(state / module, (pending / module).read_bytes())
+        folder = state / way_out.KEEP / name
+        store(folder / ".trial", b"")
+        flush_directory(folder)
     compose("up", "-d", "--no-deps", app)
     probe_service(state, revision, app, f"http://{app}:8080{route['health']}", route["timeout"], 200)
+    if card:
+        probe_service(state, revision, app, "http://way-out:8082/_account", 5, 401)
     if "additions" in route:
         # Load the new catalogue while the public listener is still down.
         compose("up", "-d", "--wait", "--wait-timeout", "120", "portal")
-        if "outside" in route:
+        if "outside" in route and not card:
             # The probe starts the real service, including its startup timer, with the gateway closed.
             folder = state / way_out.KEEP / name
             store(folder / ".trial", b"")
@@ -844,10 +874,11 @@ def finish_update(state, compose, confirmed, revision, door):
                 way_out.erase(state, name)
             configure(state, revision, door)
         flush_filesystem(state)
-    if "outside" in route and "additions" in route:
+    card = only_card((state / "site/modules" / name / MANIFEST).read_bytes())
+    if "outside" in route and ("additions" in route or card):
         # A fresh start runs the first due round against the chosen data, also after repair.
         if confirmed:
-            compose("rm", "-sf", way_out.service(name))
+            compose("rm", "-sf", "app-" + name if card else way_out.service(name))
         folder = state / way_out.KEEP / name
         if folder.exists():
             (folder / ".trial").unlink(missing_ok=True)
@@ -925,6 +956,11 @@ def configure(state, revision, door=None):
             "environment": {"APP": app, "TIMEOUT": str(timeout) + "s", "HEALTH": route["health"]},
             "networks": {"front": {}, app: {"aliases": ["proxy"]}},
         }
+        if "sign_in" in policies[name]:
+            networks["out-" + name] = {}
+            services[app] = way_out.configure(state, name, policies[name], app, keys, mcp=True)
+            services[app]["environment"]["TZ"] = zone
+            continue
         mounts = [f"{package}/server:/server:ro", f"{package}/credential:/run/secrets/service:ro",
                   f"{keys}/public.jwk:/run/identity.jwk:ro"]
         if (package / "data").is_dir():
@@ -938,7 +974,7 @@ def configure(state, revision, door=None):
             services[app]["environment"]["OIKSYS_OUTSIDE"] = route["outside"]
             networks["out-" + name] = {}
             services[way_out.service(name)] = way_out.configure(
-                state, name, route["outside"], app, keys, private_host="private_outside" in policies[name],
+                state, name, policies[name], app, keys,
                 mail=way_out.is_mail(read(state / "site/modules" / name / MANIFEST)))
             services[way_out.service(name)]["environment"]["TZ"] = zone
     services["portal"] = {
