@@ -139,7 +139,7 @@
   .ok-crown { min-height: calc(4rem + env(safe-area-inset-top)); padding-inline: 1.25rem 1rem; }
   .ok-work .ok-crown summary .ok-avatar { width: 2.375rem; height: 2.375rem; }
   /* The same mark as hero-whole on the desktop, only where the phone header shares that ground. */
-  .ok-work:is([data-ok-current="all"], :has(.is-directory, .ok-office)) .ok-crown { --ok-topbar-me-ground: var(--ok-hero); --crown-piece: var(--ok-hero-piece-apps); --crown-ink: var(--ok-hero); --crown-name: var(--ok-on-hero); }
+  .ok-work:is([data-ok-current="all"], [data-ok-current="perfil"]:not([data-ok-open]), :has(.is-directory, .ok-office)) .ok-crown { --ok-topbar-me-ground: var(--ok-hero); --crown-piece: var(--ok-hero-piece-apps); --crown-ink: var(--ok-hero); --crown-name: var(--ok-on-hero); }
   .ok-work .ok-crown > .ok-brand .ok-brand-company { color: var(--crown-name, var(--ok-fg-3)); }
   .ok-crown .ok-agent-menu .is-agent { width: 2rem; height: 2rem; background: var(--crown-piece, var(--ok-accent)); color: var(--crown-ink, var(--ok-on-accent)); }
   .ok-who-menu { top: calc(100% + 0.625rem); }
