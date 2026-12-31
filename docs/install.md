@@ -580,6 +580,35 @@ The keys are in `/var/lib/oiksys-keys/mail`, outside the installation, and **no 
 A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail` comes first.
 Google and Microsoft accounts that no longer take a key by IMAP cannot be connected yet. [The contract](contracts/oiksys-mail-v1.md) says the rest.
 
+### A program with an MCP of its own
+
+An agent can read and write in a program of outside that has an MCP, with the account of each person and after their yes. The package is **only a card**, one `oiksys-modulo.json` with no `server/`: what runs is of the release.
+[The contract](contracts/oiksys-outside-mcp-v1.md) says what a card has. It needs [the door for agents](#the-door-for-agents) open.
+**It has been tested with Canales, an invented program, and never with a real one.** The release brings no card.
+
+```sh
+deploy/server/oiksys review-app /root/canales
+sudo deploy/server/oiksys backup /root/before-canales.tar.gz
+printf 'Reviewed digest of the card? '
+read -r REVIEWED_SHA256
+sudo deploy/server/oiksys add-app /root/canales --digest "$REVIEWED_SHA256" --roles admin member \
+  --outside https://mcp.example.test/mcp --sign-in https://chat.example.test
+```
+
+- `--outside` is the whole address of the MCP. `--sign-in` is where people sign in, without anything behind. If the program gives the keys in another name, write both: first the one that the browser opens, and then the one of the keys. **They cannot be changed later.**
+- On a private network it goes [as in Tareas](#tareas-the-tasks-of-plane), with `--private-outside`, and `private-outside/<name>/host` has one line for each name that is called: the one of the MCP and the one of the keys.
+
+Then, in this order:
+
+1. In **Administración**, give whoever is going to use it the permission of reading, and the one of writing apart. Whoever administers needs the first one too.
+2. Whoever administers opens the page of the program in the portal, registers OikSys in the program with the steps and the return address that it shows, and pastes the identifier and the secret there.
+3. They connect their own account. Only then is it known what the program says of its actions.
+4. In **Administración → Programas para agentes** they turn on the actions, one by one. **Until then nothing can be read or written.** If the program changes one, it closes for everybody until somebody reads it again there.
+5. Each person connects their account in the same page, and allows their agent in **Mi perfil → Tu agente**.
+
+The keys and the registration are in `/var/lib/oiksys-keys/<name>`, outside the installation, and **no copy has them**: after restoring on another server, OikSys is registered again and everybody connects again.
+A release from before this does not open with one installed: `remove-app` comes first.
+
 ### Campañas, what somebody has to approve
 
 The release also brings **Campañas**, in `deploy/campaigns`. Somebody uploads the picture of a piece, a poster for example, for a client. Who

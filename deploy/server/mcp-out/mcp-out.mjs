@@ -120,7 +120,9 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
     if (one && one.generation !== generation) { end(one, "access_ended"); return null; }
     return one;
   }
-  const stateOf = (one) => (!keep.registration() ? "not_ready" : !one ? "not_connected" : one.state === "refused" || one.until <= now() || !keep.keysOf(one) ? "reconnect" : "connected");
+  // A copy of the installation has no key, and then not the secret either: OikSys has to be registered again.
+  const registered = () => { const one = keep.registration(); return one && keep.secretOf(one) !== null ? one : null; };
+  const stateOf = (one) => (!registered() ? "not_ready" : !one ? "not_connected" : one.state === "refused" || one.until <= now() || !keep.keysOf(one) ? "reconnect" : "connected");
   /** Looks at everybody. If the portal does not answer whole, nothing is erased. */
   async function round() {
     for (const { person: who } of keep.connections()) await inTurn(who, async () => {
@@ -138,12 +140,12 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
 
   /** Asks for keys where they are given. `refused`: the program said no, and asking again is of no use. */
   async function keysFrom(form, signal) {
-    const registered = keep.registration(), secret = registered && keep.secretOf(registered);
+    const known = registered(), secret = known && keep.secretOf(known);
     if (!secret) throw new Failure("not_ready");
     let said;
     try {
       const response = await fetchImpl(exchange, { method: "POST", redirect: "manual", signal, headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ ...form, client_id: registered.client, client_secret: secret, resource: outside }).toString() });
+        body: new URLSearchParams({ ...form, client_id: known.client, client_secret: secret, resource: outside }).toString() });
       if (response.status === 429 || response.status >= 500 || response.status >= 300 && response.status < 400 || response.status < 200) { await response.body?.cancel(); throw Error(); }
       said = JSON.parse(await textOf(response));
       if (!response.ok) return { refused: true };
@@ -333,15 +335,15 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
 
   /** The address to open. Only the tab that has the secret of this mark can end what begins here. */
   function begin(who, generation, { mark }) {
-    const registered = keep.registration();
-    if (!registered) no(409, "not_ready");
+    const known = registered();
+    if (!known) no(409, "not_ready");
     if (typeof mark !== "string" || !B64.test(mark)) no(422, "invalid_request");
     for (const [one, { until }] of signing) if (until <= now()) signing.delete(one);
     const own = [...signing].filter(([, one]) => one.who === who);
     if (own.length >= BEGUN) signing.delete(own[0][0]);
     const state = randomBytes(32).toString("base64url"), verifier = randomBytes(32).toString("base64url");
-    signing.set(state, { who, generation, mark, verifier, client: registered.id, until: now() + SIGNING_IN });
-    return { go: authorize + "?" + new URLSearchParams({ response_type: "code", client_id: registered.client, redirect_uri: back, scope: card.sign_in.scope, state, code_challenge: sha(verifier), code_challenge_method: "S256", resource: outside }) };
+    signing.set(state, { who, generation, mark, verifier, client: known.id, until: now() + SIGNING_IN });
+    return { go: authorize + "?" + new URLSearchParams({ response_type: "code", client_id: known.client, redirect_uri: back, scope: card.sign_in.scope, state, code_challenge: sha(verifier), code_challenge_method: "S256", resource: outside }) };
   }
   async function finish(who, generation, { code, state, secret }) {
     const begun = typeof state === "string" ? signing.get(state) : null;
@@ -436,8 +438,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       keep.register(client.trim(), secret.trim());
       keep.note(by, "registered");
     } else if (method !== "GET") no(405, "method_not_allowed");
-    const registered = keep.registration();
-    return json(200, { schema_version: "oiksys.outside-mcp.v1", client_id: registered?.client ?? null, since: day(registered?.since), return_address: back, steps: card.steps });
+    const known = registered();
+    return json(200, { schema_version: "oiksys.outside-mcp.v1", client_id: known?.client ?? null, since: day(known?.since), return_address: back, steps: card.steps });
   }
   const json = (status, body, headers = {}) => ({ status, type: "application/json", body: JSON.stringify(body), headers });
 
