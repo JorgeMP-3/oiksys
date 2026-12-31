@@ -25,5 +25,5 @@ Drawn on 31 December 2026. That morning three agents who had never seen OikSys p
 ## Not drawn
 
 - The office with nothing written: the box says what it is for, and offers «Apuntar algo».
-- The phone was only looked at so that nothing sticks out.
+- On a phone every page has below the words of the bar and Buscar, and at the top right your agent and your face. If Jorge wants La oficina in the bar, it is the fifth below, between Clientes and Aplicaciones: the five words fit at 320 px if each column takes the width of its word.
 - «La oficina» as a fourth word of the bar. It is recommended to Jorge, and it is built only if he says so.

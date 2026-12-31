@@ -1,4 +1,5 @@
 const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)],B=document.body;
+{const f=u=>u.split('/').pop()||'index.html',h=f(location.pathname);$$('.tabs a').forEach(x=>{if(f(x.pathname)===h)x.setAttribute('aria-current','page')})}
 const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),esc=s=>s.replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
 const VB=id=>document.getElementById(id).getAttribute('viewBox').split(' '),wide=id=>{const v=VB(id);return +v[2]>=+v[3]};
 const pic=(id,label='')=>`<svg class="${wide(id)?'wide':''}" viewBox="${VB(id).join(' ')}" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}><use href="#${id}"/></svg>`;

@@ -87,7 +87,9 @@ def nav(cur, admin=False):
 
 
 ME = f'''<div class="me"><time><b>Miércoles</b>30 de diciembre</time><button popovertarget="ag" aria-label="Tu agente">{ag(40)}</button><button popovertarget="yo" aria-label="Tu cuenta">{fc("bea", 44)}</button></div>'''
-TABS = f'''<nav class="tabs" aria-label="Principal"><a href="index.html">{ico("casa")}Inicio</a><a href="{at("clientes.html", "index.html#clientes")}">{ico("clientes")}Clientes</a><button data-find>{ico("buscar")}Buscar</button><button popovertarget="ag">{ag(26)}Tu agente</button><button popovertarget="yo">{fc("bea", 28)}Tú</button></nav>'''
+# On a phone: below, the words of the bar and the search, on every page. Above on the right, your agent and your face, where they are on a computer.
+TABS = f'''<nav class="tabs" aria-label="Principal"><a href="index.html">{ico("casa")}Inicio</a><a href="{at("clientes.html", "index.html#clientes")}">{ico("clientes")}Clientes</a><a href="{at("aplicaciones.html", "index.html#aplicaciones")}">{ico("apps")}Aplicaciones</a><button data-find>{ico("buscar")}Buscar</button></nav>
+<div class="arriba"><button popovertarget="ag" aria-label="Tu agente">{ag(26)}</button><button popovertarget="yo" aria-label="Tu cuenta">{fc("bea", 28)}</button></div>'''
 
 
 def yo(face, name, admin=False, mio='href="perfil.html"', dice=None, mas=""):
