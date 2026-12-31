@@ -5,7 +5,7 @@
 #     tools/ask-a-page/make.sh            from the worktree whose kit you want. With two containers, the last one (beside.sh)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd -P); repo=$(cd "$here/../.." && pwd -P)
-base=oiksys-ask-a-page
+base=${ASK_BASE:-oiksys-ask-a-page}
 box=$(incus list -c n -f csv | grep -E "^$base-[0-9]{8}$" | sort | tail -1 || true)
 [ -z "${ASK_NEW:-}" ] || box=
 # Where a container that is already there has its things. ASK_… gives it others.

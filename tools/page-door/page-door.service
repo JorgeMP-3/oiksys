@@ -1,0 +1,15 @@
+[Unit]
+Description=Tejado trial, page builder and disposable browser
+
+[Service]
+RuntimeDirectory=page-door
+WorkingDirectory=/srv/app
+Environment=HOME=/home/ubuntu TZ=Europe/Madrid OIKSYS_SIM_DATABASE=/srv/place/cache/empty-database
+NoNewPrivileges=yes
+MemoryMax=1900M
+TasksMax=512
+ExecStart=/usr/bin/unshare --net /bin/sh -ec "ip link set lo up && chown ubuntu:ubuntu /run/page-door && exec setpriv --reuid=ubuntu --regid=ubuntu --clear-groups /usr/local/bin/node /srv/app/door.mjs"
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
