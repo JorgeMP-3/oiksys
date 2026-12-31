@@ -95,7 +95,7 @@ async function withAds(permissions, personId, tx) {
 /** The older capability `bff.clientes` is only of Ads. */
 export async function visibleClients(permissions, personId) {
   return permissions.snapshot(async tx => {
-    await permissions.checkCatalogue(personId, tx);
+    await permissions.checkCatalogue(personId, tx, ['anuncios']);
     const ads = await withAds(permissions, personId, tx);
     return (await tx.query("SELECT id, name FROM oiksys_clients WHERE state = 'active' ORDER BY id")).filter(({id}) => ads.has(id)).map(({id, name}) => ({id, name}));
   });

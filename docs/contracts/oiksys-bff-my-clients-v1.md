@@ -40,5 +40,9 @@ administration alone confer no access. Taking the client out of the list
 - The order is by name, without regard to capitals, and then by `id`. An empty list means that they see none.
 - The permissions and the registry are read at one moment.
 
-401 without a session, 403 for a guest, 400 with parameters, 405 with another method, and 503 if anything cannot be
+- **One permission of an application that cannot be read is a no** and takes nobody else out: with `anuncios` or `crm` like
+  that, the client stays by 3 or 4. Their list `clientes` is another matter: without it nobody knows whom they see, and it is
+  503, not an empty list.
+
+401 without a session, 403 for a guest, 400 with parameters, 405 with another method, and 503 if anything else cannot be
 read: never a part of the list. The answer is private and is not stored.
