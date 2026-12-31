@@ -4,7 +4,7 @@ import { agree, catalogue, phrase } from "./client-words.js";
 
 export default catalogue({
   who: "Quiénes son", write: "Escribirle", call: (name) => `Llamar a ${name}`, mail: (name) => `Escribir a ${name}`,
-  lead: { due: (name, day) => `${name}, para ${day}`, late: (name, day) => `${name}, era para ${day}`, asks: (who, what) => `${who} ${what}`, large: "Verlo en grande", answer: "Contestar", see: "Verlo", open: (app) => `Verlo en ${app}`, others: "También te espera", arrived: "Lo último que ha pasado", rest: (n) => `Ver ${n} más` },
+  lead: { due: (name, day) => `${name}, para ${day}`, late: (name, day) => `${name}, era para ${day}`, asks: (who, what) => `${who} ${what}`, large: "Verlo en grande", answer: "Contestar", see: "Verlo", open: (app) => `Verlo en ${app}`, others: "También te espera", waits: "Te espera", arrived: "Lo último que ha pasado", rest: (n) => `Ver ${n} más` },
   work: { name: "El trabajo", all: "Todo", going: "En marcha", done: "Terminado", show: "Qué trabajo se ve", none: { going: "No hay nada en marcha.", done: "Todavía no hay nada terminado." },
     empty: phrase`Todavía no hay piezas de ${agree("este", "esta")} cliente.`, first: (app) => `Subir la primera en ${app}`, rest: (n) => (n === 1 ? "Ver la que falta" : `Ver las ${n} que faltan`), more: (n, app) => `${n} más en ${app}` },
   piece: { on: (state, day) => `${state} ${day}`, due: (state, day) => `${state}, para ${day}`, late: (state, day) => `${state}. Era para ${day}` },
