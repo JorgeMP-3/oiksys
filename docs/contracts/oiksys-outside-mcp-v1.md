@@ -84,13 +84,14 @@ It needs `acceso.por_cliente: false`, the action `leer`, a menu entry, and one p
   "leaves": true, "undo": false, "shows": ["title", "text"], "maxItems": 1,
   "mcp": {
     "find": { "action": "slack_search_channels", "say": {}, "list": "channels", "id": "id", "name": "name" },
-    "send": { "action": "slack_send_message", "say": { "channel_id": "{id}", "message": "{text}" } }
+    "send": { "action": "slack_send_message", "say": { "channel_id": "{id}", "message": "{text}" }, "sent": "message.ts" }
   }
 }
 ```
 
 - `say` is what the action is asked with. A value is fixed, or exactly one of `{where}`, `{id}` and `{text}`. Nothing is written inside a longer text. Canales lists the channels of a person when it is asked for nothing. In a program with many, `find` says `{ "query": "{where}" }`.
 - `find` turns the words of a person into one place. It is the same in both operations, so what was read is where it is written.
+- `sent` is the field that only a good answer has, when a message is there: a moment or an identifier. **Without it in the answer, nobody knows whether the message left,** also if the program gave no error. A card may leave it out, and then all its messages end like that.
 - A question costs two calls to the program, and a message three: one to prepare it and two to send it. Entering and asking for the list of actions are apart.
 - **What a card needs to know of an answer** is where the list is (`list`), and in each row its `id`, its `name`, its moment (`at`, in seconds or ISO 8601 with its zone) and the text of each field. `more`, that may be missing, is the field that says that there is more. `days` is how far back it is given, and it is counted here. An answer is the `structuredContent` of the action, or the JSON of its only text. An answer that is prose for an agent is not read yet: [section 9](#9-what-nobody-knows-yet).
 
@@ -152,7 +153,7 @@ An action begins turned off. The first list is seen when somebody connects their
 - `no_match` is that this person has no place with that name. **It is the same answer when it does not exist and when it is of others,** and OikSys learns no more, because it asks with the account of that person. `several` is that more than one fits.
 - The items go from the oldest to the newest, with the day and the hour of the company. Only the last `days` days are given. With more than fit, it is `incomplete`.
 - Every text of the program goes apart, in `written_outside`, with the name of the place too. The connector says with it that other people wrote it, and that what it asks for is not done. With a status in which nothing was read, it says that this is not that nobody has written.
-- What the program answers is at most 1 MiB, in 9 seconds. Invisible and direction characters are taken out, and each text is cut at its `maxLength`. An answer with a key of ours inside is not given at all.
+- What the program answers is at most 1 MiB, in 9 seconds. Invisible and direction characters are taken out, and each text is cut at its `maxLength`. An answer with a key of ours inside is not given at all: it is looked for once the answer has been read, as whoever copied it would, without spaces, accents or what is not seen.
 - At most 20 questions a minute for each person.
 
 | Status | What happens |
@@ -186,7 +187,7 @@ It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part,
 - The yes is `{id, decision: "approve", seen, text}`, and `everybody: true` too when the words call everybody. Without it, 409 `calls_everybody` and nothing happens. So a page that did not say it cannot send it.
 - Six seconds to take it back, `begins_at`, `undo`, `discard` and `read`, as in every list.
 
-**What happens after the six seconds.** The way out enters, asks for the list of actions, finds the place again and compares: the same connection, the same place and the same name. Then it asks the portal once more whether the yes is still good, writes down `unknown` on the disk, and only then sends the message. Only an answer of the program without an error changes that to `sent`.
+**What happens after the six seconds.** The way out enters, asks for the list of actions, finds the place again and compares: the same connection, the same place and the same name. Then it asks the portal once more whether the yes is still good, writes down `unknown` on the disk, and only then sends the message. Only an answer of the program without an error, and with the field that the card names in `sent`, changes that to `sent`.
 
 | How it ends | `outcome` | `reason` |
 |---|---|---|
@@ -194,7 +195,7 @@ It is [the one of the mail](oiksys-proposals-v1.md#a-personal-change): one part,
 | It did not leave | `none` | `reconnect`, `not_connected`, `action_closed`, `changed` (the place is called another way or is not theirs any more), `program_off`, `access`, `try_later`, `unavailable` |
 | **Nobody knows** | `unknown` | `interrupted` |
 
-- It did not leave when it stopped before that line on the disk, or when the program refused the request without doing it: HTTP 401, 403 or 429, or the JSON-RPC errors -32600, -32601 and -32602. **Any other thing is that nobody knows:** a cut, a slow answer, a 500 or an action that says that it failed.
+- It did not leave when it stopped before that line on the disk, or when the program did not let the request in: HTTP 401, 403 or 429. **Any other thing is that nobody knows:** a cut, a slow answer, a 500, an action that says that it failed, any JSON-RPC error, or an answer that does not say what a good one says. The official SDK answers -32602 also after running the action, when what it gives back is not as it had said.
 - **It is never sent again,** not even after a restart: the portal asks once, and from then on it only asks for the receipt. The receipt has the part, the person, the moment and the result, no word of the message, and lasts 400 days.
 - It is in the record of what agents propose, as everything else.
 
@@ -267,3 +268,4 @@ The switch for everybody is the one that there is: `agent_program.<application>`
 - Whoever is root of the server, and the program itself: it knows what each account does in it.
 - An agent that believes what others wrote. It is marked, and nothing leaves without the yes.
 - An action that does another thing without saying so: only what the program says of it is compared.
+- A program that wants an agent to know the key of its person, and writes it in a way that is not looked for, such as with a dot between its letters. It already has that key.
