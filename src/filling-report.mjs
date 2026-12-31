@@ -22,13 +22,13 @@ export function reporter({ roles, files }) {
   const sees = ({ role, scope, byRole }) => role === "client" ? T.guest : scope === "*" ? T.seesAll : scope.length ? T.sees(scope.map((one) => plain(one.name)))
     : byRole === "*" ? T.seesRole(T.scope.all) : byRole?.length ? T.seesRole(T.scope.some(byRole.map(plain))) : T.seesNone;
   /** What is not as the list says, of a client and of a person that are there. */
-  const clientDiffers = ({ contact, there }) => [there.archived ? T.archived : there.differs && T.contact(wordsOf(contact))].filter(Boolean);
+  const clientDiffers = ({ contact, there }) => [there.renamed && T.renamed(plain(there.renamed)), there.archived ? T.archived : there.differs && T.contact(wordsOf(contact)), there.unlinked && T.unlinked].filter(Boolean);
   function personDiffers({ name, role, scope, there }) {
     const now = there.owner ? T.owner : roleOf(there.role), different = [["name", plain(name), plain(there.name)], ["role", roleOf(role), now],
       ...(role === "member" && there.role === "member" ? [["clients", namesOf(scope), namesOf(there.scope)]] : [])].filter(([, listed, has]) => listed !== has);
     return [there.out && there.state === "rejected" ? T.refused : there.out && T.out, ...different.map(([field, listed, has]) => T.differs(T.fields[field], listed, has))].filter(Boolean);
   }
-  const lineOf = { clients: (one) => [plain(one.name), one.contact && wordsOf(one.contact)], people: (one) => [plain(one.name), one.email, roleOf(one.role), sees(one), one.again && T.again, one.sameName && T.sameName(and(one.sameName.filter(Boolean)))] };
+  const lineOf = { clients: (one) => [plain(one.name), one.contact && wordsOf(one.contact), one.project && T.linked], people: (one) => [plain(one.name), one.email, roleOf(one.role), sees(one), one.again && T.again, one.sameName && T.sameName(and(one.sameName.filter(Boolean)))] };
   const differs = { clients: clientDiffers, people: personDiffers }, thereOf = (list, one) => [plain(one.name), one.email, ...differs[list](one)].filter(Boolean).join(" · ");
   const counts = (plan) => ["clients", "people"].map((list) => plan[list].filter((one) => !one.there).length);
   const toDecide = (plan) => ["clients", "people"].some((list) => plan[list].some((one) => one.there && differs[list](one).length));
