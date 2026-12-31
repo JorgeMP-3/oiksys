@@ -1,7 +1,7 @@
 [
   {
-    "titulo": "Quién más ve un cliente",
-    "cambia": "En la página del cliente salen las caras de los compañeros que también lo ven. Lo que ya aceptaste no se mueve.",
+    "titulo": "La página de un cliente",
+    "cambia": "Salen las caras de quien también lo ve, su carpeta está junto al logo y «Preguntar» al lado del buscador. Lo demás no se mueve.",
     "hoy": "hoy/cliente-31.png",
     "abre": "cliente-equipo.html#tres"
   },
@@ -28,5 +28,23 @@
     "cambia": "Lo dice, y quién puede dárselo a alguien más.",
     "hoy": "hoy/cliente-31.png",
     "abre": "cliente-equipo.html#solo"
+  },
+  {
+    "titulo": "Lo que te espera fuera de OikSys",
+    "cambia": "Si alguien te espera en Slack o en tu correo, sale en la misma lista. Lo deja tu agente, y se abre allí.",
+    "hoy": "hoy/ya-inicio-marta.png",
+    "abre": "inicio-fuera.html#c=pago"
+  },
+  {
+    "titulo": "Un correo sin contestar",
+    "cambia": "Quién, cuándo y qué escribió. «Hecho» lo quita de la lista.",
+    "hoy": "hoy/ya-inicio-marta.png",
+    "abre": "inicio-fuera.html#c=invitaciones"
+  },
+  {
+    "titulo": "Te han contestado",
+    "cambia": "La respuesta a una pregunta tuya sale la primera hasta que la abres.",
+    "hoy": "hoy/ya-inicio-marta.png",
+    "abre": "inicio-fuera.html#c=respuesta"
   }
 ]

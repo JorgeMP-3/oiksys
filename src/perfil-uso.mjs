@@ -5,9 +5,12 @@ const { chromium } = require('playwright-core');
 const dir = 'file://' + process.cwd() + '/d/', b = await chromium.launch({ headless: true });
 let bien = 0; const mal = [];
 const es = (que, a, c) => { JSON.stringify(a) === JSON.stringify(c) ? bien++ : mal.push(`${que}: ${JSON.stringify(a)}, y no ${JSON.stringify(c)}`); };
-const flow = async (name, url, steps, w = 1440, ht = 900, mode = 'light') => {
+// five at a time: the machine is shared
+let libre = 5; const turno = [];
+const flow = async (...a) => { if (libre) libre--; else await new Promise(r => turno.push(r)); try { await una(...a); } finally { turno.length ? turno.shift()() : libre++; } };
+const una = async (name, url, steps, w = 1440, ht = 900, mode = 'light') => {
   const c = await b.newContext({ viewport: { width: w, height: ht }, colorScheme: mode, locale: 'es-ES' }), p = await c.newPage();
-  p.setDefaultTimeout(4000); p.on('pageerror', e => mal.push(name + ': ERROR ' + e.message));
+  p.setDefaultTimeout(12000); p.on('pageerror', e => mal.push(name + ': ERROR ' + e.message));
   const G = {
     ve: s => p.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.checkVisibility() && e.getClientRects().length).map(e => e.innerText.replace(/\s+/g, ' ').trim()), s),
     dado: g => p.evaluate(g => [...document.querySelectorAll(`#${g} .sw`)].filter(x => x.getAttribute('aria-pressed') === 'true').map(x => x.dataset.deja), g),
@@ -20,6 +23,17 @@ const flow = async (name, url, steps, w = 1440, ht = 900, mode = 'light') => {
 const CORREO = 'Leer en tu correo lo que te ha escrito alguien en los últimos 90 días', PIDE = 'Para contestar, también tiene que poder leer tu correo.';
 try {
   await Promise.all([
+    flow('sin agente', 'perfil.html#sin-agente', async (p, G, y) => {
+      y('tres para elegir', await G.ve('.cual h3'), ['Claude', 'ChatGPT', 'El terminal']); y('nada más todavía', await G.ve('.pasos'), []); y('sin lo que le dejas', await p.locator('.deja').isVisible(), false);
+      await p.click('[data-prog=claude] .btn'); y('Claude: tres gestos', await G.ve('.pasos ol b'), ['Doble clic en el archivo', 'Pulsa «Instalar»', 'Di que sí en el navegador']); y('señalada', await G.ve('.cual .es h3'), ['Claude']); y('el foco va a los pasos', await p.evaluate(() => document.activeElement.className), 'pasos'); y('los pasos, a la vista', await p.evaluate(() => { const r = document.querySelector('.pasos ol').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), true);
+      await p.click('[data-prog=terminal] .btn'); y('el terminal: su línea', (await G.ve('.lineas code'))[0].slice(0, 14), 'claude mcp add'); await p.click('[data-linea=codex]'); y('o la de Codex', (await G.ve('.lineas code'))[0].slice(0, 13), 'codex mcp add'); y('dos gestos', (await G.ve('.pasos ol li')).length, 2);
+      await p.click('[data-prog=chatgpt] .btn'); y('ChatGPT abre su guía', [await G.ve('.pasos'), await G.ve('.toast span')], [[], ['Aquí se abre la guía de ChatGPT, con la dirección para copiar.']]);
+      await p.click('[data-prog=claude] h3'); y('la tarjeta entera vale', await G.ve('.cual .es h3'), ['Claude']); await p.click('[data-mira]'); await p.waitForFunction(() => document.body.classList.contains('recien')); y('conectado, se elige qué puede', await G.ve('.con h2'), ['¿Qué le dejas a tu agente?']); }),
+    flow('sin agente, en el móvil', 'perfil.html#sin-agente', async (p, G, y) => { y('se dice dónde', await G.ve('.alli'), ['Se conecta desde el ordenador donde lo usas. Abre allí esta página.']); y('sin botones', await G.ve('.cual .btn'), []); y('las tres', (await G.ve('.cual h3')).length, 3); }, 390, 844),
+    flow('al cortarlo', 'perfil.html#cortar', async (p, G, y) => { await p.click('[data-si]'); y('se elige otra vez', await G.ve('.agente h2'), ['¿Qué programa usas?']); }),
+    ...[[390, 844], [820, 1180], [1024, 768], [1280, 720], [1440, 900], [1920, 1080], [2560, 1440], [3440, 1409]].flatMap(([w, h], i) => ['sin-agente', 'sin-agente-claude', 'sin-agente-terminal'].map(s => flow(`${s} a ${w}`, 'perfil.html#' + s, async (p, G, y) => {
+      y('nada se sale', await p.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, ...[...document.querySelectorAll('.sin *')].filter(e => e.checkVisibility() && !e.closest('svg')).filter(e => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' && !e.matches('.sig, .fc, .fc *, .ag, .ag *, .ven, .ven *'); }).slice(0, 3).map(e => e.tagName + '.' + e.className)]), [true]);
+      if (w >= 1280) y('los tres programas, sin bajar', await p.evaluate(() => document.querySelector('.cual').getBoundingClientRect().bottom <= innerHeight), true); }, w, h, i % 2 ? 'dark' : 'light'))),
     flow('un día cualquiera', 'perfil.html', async (p, G, y) => {
       y('cerrados', await p.evaluate(() => [...document.querySelectorAll('.gr')].map(g => g.open)), [false, false]);
       y('dicen cuántos', await G.ve('.gr summary'), ['Leer 3 de 6 Inicio, Citas y Plane', 'Preparar cambios 3 de 10 Citas y Plane']);

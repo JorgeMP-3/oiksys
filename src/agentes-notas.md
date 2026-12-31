@@ -82,3 +82,14 @@ The bar is the one of `administracion.py`, with its rules taken from `administra
 ## The walk
 
 `agentes_recorrido.mjs` presses the buttons of all these pages, with the six seconds, in the browser of `fotos/shot.mjs`.
+
+## Added on the night of 31 December: a row opens
+
+`agentes.html#leido` (as Marta) · `#mio-correo` (Bea, her own mail)
+
+- **Pressing a row of «Lo que han pedido cambiar» opens what that person had in front when they said yes or no:** the same card, word by word, without its buttons. «Esto leyó Bea antes de decir que sí». If nobody answered: «Esto proponía, y nadie lo contestó».
+- With several things, each one with what it came to: done, not done, not known. It is the same mark as in the row, beside its name.
+- **What is only of a person stays closed.** Its row has no arrow, does not open, and says why: «Desde su buzón. Lo que decía solo lo ve Bea». The text does not come from the server either: it is not hidden in the page.
+- For that person it does open, in Mi perfil: to whom, the subject and the words.
+- One open at a time. The arrow is a button of its own, for the keyboard.
+- **Where from:** the card is the one of the proposal, that is already kept with its answer. If the text of an old one is no longer kept, its row does not open and says «Ya no se guarda lo que decía».

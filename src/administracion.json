@@ -1,16 +1,106 @@
 [
-  {"titulo": "Alguien se ha ido, y aún puede entrar en otros sitios", "cambia": "Ve de qué programas falta sacar a Hugo, a quién le toca y desde cuándo, y lo cierra desde ahí.", "hoy": "~/oiksys/notes/who-is-still-in/exit-company-3440-dark.png", "abre": "administracion.html"},
-  {"titulo": "Alguien se va: antes de pulsar", "cambia": "Ve qué se cierra al momento y qué se queda abierto, y a quién le toca, antes de quitarle el acceso.", "hoy": null, "por_que": "Hoy es una pregunta con una frase: «Se cierran sus sesiones y no podrá volver a entrar». Nadie la ha fotografiado.", "abre": "administracion.html#baja"},
-  {"titulo": "No se ha podido mirar en Plane", "cambia": "Ve que OikSys no ha podido mirarlo, y puede volver a mirar o decir que lo ha visto con sus ojos.", "hoy": "~/oiksys/notes/who-is-still-in/exit-return-3440-dark.png", "abre": "administracion.html#sin-mirar"},
-  {"titulo": "Parar un programa para todos los agentes", "cambia": "Para Plane con un botón y ve quién deja de entrar, quién sigue y qué pasa con lo que estaba propuesto.", "hoy": "~/oiksys/notes/who-is-still-in/switch-3440-dark.png", "abre": "administracion.html#plane-parado"},
-  {"titulo": "Las aplicaciones, y quién responde de cada una", "cambia": "Ve cuáles se cierran solas si alguien se va, cuáles se cierran a mano, quién está dentro y quién responde de cada una.", "hoy": "~/oiksys/notes/who-is-still-in/kinds-admin-wide-light.png", "abre": "administracion.html#aplicaciones"},
-  {"titulo": "Ha entrado alguien, y nadie ha dicho quién es", "cambia": "Dice si Bruno es del equipo o de fuera viendo lo que podrá abrir en cada caso.", "hoy": "hoy/admin-personas-d.png", "abre": "administracion.html#bruno"},
-  {"titulo": "Lo que una persona no ve", "cambia": "Ve que a Luis le falta un cliente de los 31, desde cuándo, y se lo devuelve con un botón; al lado, lo que puede abrir y por qué.", "hoy": "hoy/admin-personas-d.png", "abre": "administracion.html#luis"},
-  {"titulo": "Quitar un solo cliente", "cambia": "Pulsa el cliente, ve de dónde desaparece y que en Plane sigue, y se lo quita.", "hoy": "~/oiksys/notes/who-is-still-in/project-before-wide-light.png", "abre": "administracion.html#quitar-cliente"},
-  {"titulo": "Dar un permiso a una sola persona", "cambia": "Pulsa «Cambiar» en Campañas y le deja a Nora aprobar piezas, sin salir de su página y sin tocar el puesto de nadie más.", "hoy": "~/oiksys/notes/agency/walk-2030/shots/t2-give.png", "abre": "administracion.html#permiso"},
-  {"titulo": "Los puestos, y lo que da cada uno", "cambia": "Ve quién tiene cada puesto y qué abre con él; quién administra y a quién se le pide segundo factor también están aquí.", "hoy": "hoy/admin-puestos-d.png", "abre": "administracion.html#puestos"},
-  {"titulo": "Quién cambió qué", "cambia": "Lee por días quién dio o quitó algo y a quién, y lo busca por un nombre.", "hoy": "hoy/admin-registro-d.png", "abre": "administracion.html#registro"},
-  {"titulo": "Mi perfil", "cambia": "Bea ve qué le propone su agente. Le deja leer con un botón y preparar cambios con otro, o elige uno a uno. Al lado, qué clientes y qué aplicaciones abre.", "hoy": "hoy/perfil-d.png", "abre": "perfil.html"},
-  {"titulo": "Tu agente, recién conectado", "cambia": "Bea ve los dieciséis permisos que hay hoy y los da con dos botones. Leer su correo se decide aparte.", "hoy": "~/oiksys/notes/agency/tour/after/2-agente-permitir.png", "abre": "perfil.html#recien"},
-  {"titulo": "Mi perfil, con Plane parado para los agentes", "cambia": "Bea ve que lo ha parado la empresa y no ella, que lo que eligió se guarda y vuelve solo, y que la propuesta de Plane no se puede aceptar mientras tanto.", "hoy": "~/oiksys/notes/agency/walk-2030/shots/t1-luis-agent-off.png", "abre": "perfil.html#plane-parado"}
+  {
+    "titulo": "Alguien se ha ido, y aún puede entrar en otros sitios",
+    "cambia": "Ve de qué programas falta sacar a Hugo, a quién le toca y desde cuándo, y lo cierra desde ahí.",
+    "hoy": "~/oiksys/notes/who-is-still-in/exit-company-3440-dark.png",
+    "abre": "administracion.html"
+  },
+  {
+    "titulo": "Alguien se va: antes de pulsar",
+    "cambia": "Ve qué se cierra al momento y qué se queda abierto, y a quién le toca, antes de quitarle el acceso.",
+    "hoy": null,
+    "por_que": "Hoy es una pregunta con una frase: «Se cierran sus sesiones y no podrá volver a entrar». Nadie la ha fotografiado.",
+    "abre": "administracion.html#baja"
+  },
+  {
+    "titulo": "No se ha podido mirar en Plane",
+    "cambia": "Ve que OikSys no ha podido mirarlo, y puede volver a mirar o decir que lo ha visto con sus ojos.",
+    "hoy": "~/oiksys/notes/who-is-still-in/exit-return-3440-dark.png",
+    "abre": "administracion.html#sin-mirar"
+  },
+  {
+    "titulo": "Parar un programa para todos los agentes",
+    "cambia": "Para Plane con un botón y ve quién deja de entrar, quién sigue y qué pasa con lo que estaba propuesto.",
+    "hoy": "~/oiksys/notes/who-is-still-in/switch-3440-dark.png",
+    "abre": "administracion.html#plane-parado"
+  },
+  {
+    "titulo": "Las aplicaciones, y quién responde de cada una",
+    "cambia": "Ve cuáles se cierran solas si alguien se va, cuáles se cierran a mano, quién está dentro y quién responde de cada una.",
+    "hoy": "~/oiksys/notes/who-is-still-in/kinds-admin-wide-light.png",
+    "abre": "administracion.html#aplicaciones"
+  },
+  {
+    "titulo": "Ha entrado alguien, y nadie ha dicho quién es",
+    "cambia": "Dice si Bruno es del equipo o de fuera viendo lo que podrá abrir en cada caso.",
+    "hoy": "hoy/admin-personas-d.png",
+    "abre": "administracion.html#bruno"
+  },
+  {
+    "titulo": "Lo que una persona no ve",
+    "cambia": "Ve que a Luis le falta un cliente de los 31, desde cuándo, y se lo devuelve con un botón; al lado, lo que puede abrir y por qué.",
+    "hoy": "hoy/admin-personas-d.png",
+    "abre": "administracion.html#luis"
+  },
+  {
+    "titulo": "Quitar un solo cliente",
+    "cambia": "Pulsa el cliente, ve de dónde desaparece y que en Plane sigue, y se lo quita.",
+    "hoy": "~/oiksys/notes/who-is-still-in/project-before-wide-light.png",
+    "abre": "administracion.html#quitar-cliente"
+  },
+  {
+    "titulo": "Dar un permiso a una sola persona",
+    "cambia": "Pulsa «Cambiar» en Campañas y le deja a Nora aprobar piezas, sin salir de su página y sin tocar el puesto de nadie más.",
+    "hoy": "~/oiksys/notes/agency/walk-2030/shots/t2-give.png",
+    "abre": "administracion.html#permiso"
+  },
+  {
+    "titulo": "Los puestos, y lo que da cada uno",
+    "cambia": "Ve quién tiene cada puesto y qué abre con él; quién administra y a quién se le pide segundo factor también están aquí.",
+    "hoy": "hoy/admin-puestos-d.png",
+    "abre": "administracion.html#puestos"
+  },
+  {
+    "titulo": "Quién cambió qué",
+    "cambia": "Lee por días quién dio o quitó algo y a quién, y lo busca por un nombre.",
+    "hoy": "hoy/admin-registro-d.png",
+    "abre": "administracion.html#registro"
+  },
+  {
+    "titulo": "Mi perfil",
+    "cambia": "Bea ve qué le propone su agente. Le deja leer con un botón y preparar cambios con otro, o elige uno a uno. Al lado, qué clientes y qué aplicaciones abre.",
+    "hoy": "hoy/perfil-d.png",
+    "abre": "perfil.html"
+  },
+  {
+    "titulo": "Tu agente, recién conectado",
+    "cambia": "Bea ve los dieciséis permisos que hay hoy y los da con dos botones. Leer su correo se decide aparte.",
+    "hoy": "~/oiksys/notes/agency/tour/after/2-agente-permitir.png",
+    "abre": "perfil.html#recien"
+  },
+  {
+    "titulo": "Mi perfil, con Plane parado para los agentes",
+    "cambia": "Bea ve que lo ha parado la empresa y no ella, que lo que eligió se guarda y vuelve solo, y que la propuesta de Plane no se puede aceptar mientras tanto.",
+    "hoy": "~/oiksys/notes/agency/walk-2030/shots/t1-luis-agent-off.png",
+    "abre": "perfil.html#plane-parado"
+  },
+  {
+    "titulo": "Alguien se va, y un cliente se queda sin nadie",
+    "cambia": "Marta lo sabe antes de pulsar, y elige quién lo ve desde ese momento.",
+    "hoy": null,
+    "por_que": "Hoy la pregunta no dice nada de sus clientes.",
+    "abre": "administracion.html#baja-cliente"
+  },
+  {
+    "titulo": "Conectar tu agente",
+    "cambia": "Eliges el programa que usas y ves solo los pasos de ese.",
+    "hoy": "hoy/perfil-d.png",
+    "abre": "perfil.html#sin-agente"
+  },
+  {
+    "titulo": "Si usas Claude",
+    "cambia": "Descargas un archivo y quedan tres gestos.",
+    "hoy": "hoy/perfil-d.png",
+    "abre": "perfil.html#sin-agente-claude"
+  }
 ]

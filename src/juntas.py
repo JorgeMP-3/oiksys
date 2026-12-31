@@ -13,13 +13,13 @@ T = {x["abre"]: x for g in ("clientes", "administracion", "primer-dia", "agentes
 CL = "img/pc-light-cliente.png"
 # Decided by the Home chat on 31 December, at 19:20, inside «de forma autónoma, sin depender de mí»: they are built that night as they are drawn, in this order. What is whole at 5:00 goes into the agency at 7:30.
 CUANDO = {"1": ("Lo primero de esta noche", []), "2": ("Personas, después. Lo demás, al final", []), "3": ("Después. El correo de invitación, al final", []),
-          "4": ("Ya está construido", [("31 dic", "3:45", "En la agencia")]), "5": ("Para saber a quién pasarle una llamada", [])}
+          "4": ("Ya está construido", [("31 dic", "3:45", "En la agencia")]), "5": ("Lo que echaron en falta tres agentes que pasaron un día como Marta, Bea y Nora", [])}
 # group, its place in CUANDO, and its screens: (page, its other states, the picture of today when it is not the one of the list)
 G = [
     ("Clientes y Aplicaciones", "1", [
         ("clientes.html", ["clientes.html#q=ines", "clientes.html#nuevo=Mes%C3%B3n%20Migas", "clientes.html#archivados"], None),
-        ("oficina.html", ["primer-dia.html#b=plotter"], None),
-        ("aplicaciones.html", ["aplicaciones.html#sin-conectar", "aplicaciones.html#m-cara"], None)]),
+        ("oficina.html", ["oficina.html#vacia", "primer-dia.html#b=plotter"], None),
+        ("aplicaciones.html", ["aplicaciones.html#sin-conectar", "aplicaciones.html#nada", "aplicaciones.html#m-cara"], None)]),
     ("Administración", "2", [
         ("administracion.html", ["administracion.html#baja", "administracion.html#sin-mirar"], None),
         ("administracion.html#luis", ["administracion.html#bruno", "administracion.html#quitar-cliente"], None),
@@ -39,13 +39,20 @@ G = [
         ("conversacion.html#te-toca", ["conversacion.html#guardar", "conversacion.html#visto", "conversacion-cliente.html#te-toca"], "hoy/ya-conversacion.png"),
         ("agentes.html#todos", ["agentes.html#bea", "agentes.html#apagadas"], "hoy/ya-agentes.png")]),
     ("Añadido el 31 de diciembre", "5", [
-        ("cliente-equipo.html#tres", ["cliente-equipo.html#tres.luis", "cliente-equipo.html#nueve", "cliente-equipo.html#uno", "cliente-equipo.html#solo"], None)]),
+        ("inicio-fuera.html#c=pago", ["inicio-fuera.html#c=invitaciones", "inicio-fuera.html#c=respuesta"], None),
+        ("cliente-equipo.html#tres", ["cliente-equipo.html#tres.luis", "cliente-equipo.html#nueve", "cliente-equipo.html#uno", "cliente-equipo.html#solo"], None),
+        ("administracion.html#baja-cliente", [], None),
+        ("agentes.html#leido", [], None),
+        ("perfil.html#sin-agente", ["perfil.html#sin-agente-claude"], None)]),
 ]
 # what exists today and changes place or goes away: his yes covers it, so he reads it beside the screen
 VA = {"oficina.html": "Hoy sale como un cliente, y tres agentes que hacían de empleados nuevos no la habrían buscado ahí. Yo la pondría además en la barra de arriba. Esta noche se construye sin eso, porque la barra la aceptaste con tres palabras.",
       "aplicaciones.html": "«Menú completo» deja de ser una página: lo que tenía está aquí y en el menú de tu cara.",
       "perfil.html": "Se va «Colores», porque el portal lleva siempre los de OikSys, y «Tu menú», porque ya no hay menú lateral. «Qué ve cada puesto» pasa a Administración.",
       "administracion.html#puestos": "«Ajustes» desaparece: lo que tenía está en Puestos y en Agentes."}
+# What is really in the agency that Jorge opens, written on the morning of the 1st and only after opening each one there: {"clientes.html": "/next/clientes/"}
+AG, _YA = "https://development.tail225518.ts.net:8491", AQUI / "en-la-agencia.json"
+YA = json.loads(_YA.read_text(encoding="utf-8")) if _YA.exists() else {}
 slug = lambda a: re.sub(r"[^a-z0-9]+", "-", a.replace(".html", "").replace("%C3%B3", "o").replace("%20", "-").lower()).strip("-")
 G = [(g, s, [(a, [o for o in otros if o in T], h or T[a].get("hoy")) for a, otros, h in ps if a in T]) for g, s, ps in G]
 PARES = [(g, s, *p) for g, s, ps in G for p in ps]
@@ -67,7 +74,7 @@ if sys.argv[1:] == ["lista"]:
 N = len(PARES)
 img = lambda n, alt: f'<img src="img/juntas/{n}.webp" alt="{alt}" width="1720" height="704" loading="lazy">'
 cuando = lambda s: "".join(f'<p class="cuando"><time>{d}</time><time>{h}</time><span>{q}</span></p>' for d, h, q in CUANDO[s][1])
-mapa = "".join(f'<section><div><h2 class="h2">{g}</h2><p>{CUANDO[s][0]}</p>{cuando(s)}</div><ul>' + "".join(f'<li><a href="#{slug(a)}">{img(slug(a), "")}<b>{T[a]["titulo"]}</b></a></li>' for a, _, _ in ps) + "</ul></section>" for g, s, ps in G)
+mapa = "".join(f'<section><div><h2 class="h2">{g}</h2><p>{CUANDO[s][0]}</p>{cuando(s)}</div><ul>' + "".join(f'<li><a href="#{slug(a)}">{img(slug(a), "")}<b>{T[a]["titulo"]}</b>{"<small>Ya en la agencia</small>" if a in YA else ""}</a></li>' for a, _, _ in ps) + "</ul></section>" for g, s, ps in G)
 
 
 def par(i, g, s, a, otros, h):
@@ -75,15 +82,16 @@ def par(i, g, s, a, otros, h):
     ir = lambda j, t: f'<a href="#{slug(PARES[j][2])}">{t}</a>' if 0 <= j < N else ""
     antes = f'<a href="img/juntas/{hoy(h)}.png">{img(hoy(h), "Hoy")}</a>' if h else f'<p class="nada">{x["por_que"]}</p>'
     mas = "".join(f'<li><a href="{o}">{img(slug(o), "")}<b>{T[o]["titulo"]}</b><small>{T[o]["cambia"]}</small></a></li>' for o in otros)
-    return f'''<section class="par" id="{slug(a)}"><header><div><p class="donde">{g} · {i + 1} de {N}</p><h2 class="big">{x["titulo"]}</h2><p>{x["cambia"]}</p>{f'<p class="va">{VA[a]}</p>' if a in VA else ""}</div><nav>{ir(i - 1, "Anterior")}{ir(i + 1, "Siguiente")}<a href="#todas">Todas</a><a class="btn p" href="{a}">Abrirla y probarla</a></nav></header>
+    return f'''<section class="par" id="{slug(a)}"><header><div><p class="donde">{g} · {i + 1} de {N}</p><h2 class="big">{x["titulo"]}</h2><p>{x["cambia"]}</p>{f'<p class="va">{VA[a]}</p>' if a in VA else ""}</div><nav>{ir(i - 1, "Anterior")}{ir(i + 1, "Siguiente")}<a href="#todas">Todas</a>{f'<a href="{a}">Abrir el dibujo</a><a class="btn p" href="{AG}{YA[a]}">Abrirla en la agencia</a>' if a in YA else f'<a class="btn p" href="{a}">Abrirla y probarla</a>'}</nav></header>
 <div class="dos"><figure><figcaption>{"Construida esta noche" if s == "4" else "Hoy"}</figcaption>{antes}</figure><figure><figcaption>Dibujada</figcaption><a href="{a}">{img(slug(a), "Dibujada")}</a></figure></div>{f'<ul class="mas">{mas}</ul>' if mas else ""}</section>'''
 
 
-body = f'''<main class="jt"><div id="todas"><header><div><h1 class="big">Lo que faltaba del portal, dibujado</h1><p>Se construye esta noche, tal como está dibujado. Lo que esté entero a las 5:00 lo abres en la agencia desde las 7:30.</p></div><p>Pulsa una y la ves al lado de la de hoy. Con las flechas ← → pasas a otra.<br>Desde ahí se abre y se prueba con el ratón.</p><p class="pide"><strong>¿Algo no te gusta?</strong><br>Dilo en la ficha de Orca o en el chat, y se cambia.</p></header>{mapa}</div>
+ENTRA = f"{len(YA)} de estas {N} pantallas ya se usan en la agencia: son las que lo dicen debajo. Las demás siguen en el dibujo, y se construyen hoy." if YA else "Se construye esta noche, tal como está dibujado. Lo que esté entero a las 5:00 lo abres en la agencia desde las 7:30."
+body = f'''<main class="jt"><div id="todas"><header><div><h1 class="big">Lo que faltaba del portal, dibujado</h1><p>{ENTRA}</p></div><p>Pulsa una y la ves al lado de la de hoy. Con las flechas ← → pasas a otra.<br>Desde ahí se abre y se prueba con el ratón.</p><p class="pide"><strong>¿Algo no te gusta?</strong><br>Dilo en la ficha de Orca o en el chat, y se cambia.</p></header>{mapa}</div>
 {"".join(par(i, *p) for i, p in enumerate(PARES))}<p class="pie">También: <a href="aprendido.html">lo que he copiado de otros</a> y <a href="antes.html">lo de antes</a>.</p></main>
 <script>addEventListener('keydown',e=>{{const d={{ArrowRight:1,ArrowLeft:-1}}[e.key];if(!d||e.altKey||e.ctrlKey||e.metaKey)return;const s=[document.getElementById('todas'),...document.querySelectorAll('.par')],y=scrollY+60;let i=s.findLastIndex(x=>x.offsetTop<=y);i=Math.max(0,Math.min(s.length-1,i+d));e.preventDefault();s[i].scrollIntoView()}})</script>'''
 CSS = """
-html{scroll-padding-top:var(--top)}.jt{padding:0 var(--pad)}.jt img{display:block;width:100%;height:auto;background:var(--soft)}.jt a:hover b,.jt nav a:not(.btn):hover{text-decoration:underline;text-underline-offset:4px}
+html{scroll-padding-top:var(--top)}#todas li small{display:block;font-size:15px;margin-top:3px;color:light-dark(#0047ff,#19e3f0)}.jt{padding:0 var(--pad)}.jt img{display:block;width:100%;height:auto;background:var(--soft)}.jt a:hover b,.jt nav a:not(.btn):hover{text-decoration:underline;text-underline-offset:4px}
 #todas>header{display:flex;align-items:end;gap:20px 64px;flex-wrap:wrap;padding:26px 0 24px}#todas>header>div{margin-right:auto}#todas h1{font-size:clamp(38px,2.5vw,86px);margin-bottom:12px}#todas>header p{font-size:19px;color:var(--ink2)}#todas .pide{color:var(--ink);padding-left:22px;border-left:4px solid var(--blue)}
 #todas>section{display:grid;grid-template-columns:calc(var(--c1) - var(--pad)) 1fr;gap:20px 36px;padding:18px 0 20px;border-top:1px solid var(--line)}#todas section p{color:var(--ink2);margin-top:6px}#todas .cuando{display:grid;grid-template-columns:52px 50px 1fr;gap:0 6px;font-size:16px;line-height:1.3;margin-top:7px}#todas .cuando time{font:500 14px/1.5 var(--mono)}#todas .cuando span{color:var(--ink)}#todas ul{display:grid;grid-template-columns:repeat(6,1fr);gap:18px 24px}#todas b{display:block;margin-top:9px;font-weight:620;line-height:1.25}
 .par{padding:30px 0 40px;border-top:1px solid var(--line);min-height:calc(100vh - var(--top))}.par>header{display:flex;align-items:end;gap:16px 48px;flex-wrap:wrap;margin-bottom:22px}.par>header>div{margin-right:auto}.par h2{font-size:clamp(32px,1.9vw,64px);margin:6px 0 8px}.par header p{font-size:21px;color:var(--ink2);max-width:120ch}.par .donde{font-size:16px}.par header .va{color:var(--ink);margin-top:4px}.par nav{display:flex;align-items:center;gap:26px;font-weight:620}

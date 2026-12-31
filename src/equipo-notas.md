@@ -38,3 +38,13 @@ The list of all opens beside the column, with that person marked. On a phone, fr
 ## Not worth building
 
 Who had it before, who is in charge, a page of who sees what, and whether somebody is at their desk.
+
+## Added on the night of 31 December: its folder, and to ask
+
+Both come from the day of Bea and Nora (`~/oiksys/notes/night-0101/bea-nora.md`): four times in a day they needed a file and nobody knew where it was, and Bea passed «Preguntar» three times before seeing it.
+
+- **«Su carpeta»,** beside the logo. There is room there in the four windows, and nothing of the column moves. In the page that is built, the three dots are above, at the right: the link goes at the foot of the logo.
+  - It is the address of the last confirmed note of this client called «Su carpeta». Only if it begins with `https://`. The title of the link says where it goes, so that it is seen before pressing.
+  - OikSys stores nothing and asks the store nothing: whoever has no access there sees it there.
+  - With no note, nothing comes out. «Su carpeta» is one more of «Aún no sabemos», with «Escribirlo», and that is how it is learned that it can be put.
+- **«Preguntar»,** beside the search of «Lo que sabemos». One asks what one has looked for and not found, and there it is always in sight. What was written in the search goes into the question. The question itself, and to whom, is the one that exists.

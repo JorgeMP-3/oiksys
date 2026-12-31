@@ -6,7 +6,7 @@ const inis=n=>n.split(' ').map(x=>x[0]).slice(0,2).join(''),face=(p,s)=>D.per[p]
 const agent=(p,s)=>`<span class="ag" style="--s:${s}px">${pic('agente')}${fc(p,Math.round(s*.5))}</span>`;
 
 /* lo que hay ahora. Cada # abre la página en un momento distinto */
-const st={hugo:'fuera',cuando:'el lunes a las\u00a018:45',lleva:'Hace dos días',plane:{e:'dentro',w:'hoy a las 10:20'},slack:{e:'mano'},claves:{e:'mano'},visto:0,bruno:'',quita:null,quitado:{},para:{},resp:{plane:'marta',slack:'marta',claves:'luis'},ve:{luis:{brizal:0}},per:{},camb:{},pu:'',fue:true};
+const st={hugo:'fuera',cuando:'el lunes a las\u00a018:45',lleva:'Hace dos días',plane:{e:'dentro',w:'hoy a las 10:20'},slack:{e:'mano'},claves:{e:'mano'},visto:0,bruno:'',quita:null,quitado:{},para:{},resp:{plane:'marta',slack:'marta',claves:'luis'},ve:{luis:{brizal:0}},cede:[],per:{},camb:{},pu:'',fue:true};
 const FUERA=['plane','slack','claves'],DENTRO=['oiksys','citas','campanas','tiradas'],faltan=()=>FUERA.filter(a=>st[a].e!=='fuera');
 let open='hugo',scr='personas',filtro='todo';
 const hecho=(m,undo)=>{say(m,undo);clearTimeout(tt);tt=setTimeout(hush,8000)};
@@ -32,13 +32,18 @@ function hugoFuera(){const f=faltan().map(a=>AP[a].n),duda=st.plane.e==='nose';
 return[`<div class="quien">${face('hugo',72)}<p><b>Hugo Olmo ya no entra en OikSys</b><small>Le quitaste el acceso ${st.cuando}</small></p></div>
 <h2 class="big">${f.length?`Falta sacar a Hugo de ${Y(f)}`:'Hugo ya está fuera de todo'}</h2><ul class="puertas${f.length?'':' hechas'}">${FUERA.map(puerta).join('')}</ul>${f.length?'':'<div class="do"><button class="btn p" data-ir="bruno">Siguiente: Bruno Olmo</button></div>'}`,
 `<h2 class="h2">Cerrado ${st.cuando}</h2><ul class="cerr">${DENTRO.map(a=>`<li>${lgo(a,44)}<b>${AP[a].n}</b>${ic('ok')}</li>`).join('')}<li>${`<span class="ag" style="--s:44px">${pic('agente')}</span>`}<b>Su agente</b>${ic('ok')}</li></ul>
-<div class="nota"><h3>Lo que hizo se queda</h3><p>Con su nombre. Su foto se ha borrado.</p></div>
+${quedan('hugo')}<div class="nota"><h3>Lo que hizo se queda</h3><p>Con su nombre. Su foto se ha borrado.</p></div>
 <div class="nota"><h3>Si vuelve</h3><p>Recupera su puesto y lo que veía. La foto y el agente tendrá que ponerlos otra vez.</p><button class="btn o" data-vuelve>Devolverle el acceso</button></div>
 ${FUERA.filter(a=>st[a].e!=='fuera'&&st.resp[a]!=='marta').slice(0,1).map(a=>`<div class="falta"><i>Por construir</i><p>Que a ${G[st.resp[a]].c} le salga en su Inicio que le toca quitarle ${AP[a].n}. Hoy se lo tienes que decir tú.</p></div>`).join('')}`]}
 
+/* ---- los clientes que se quedan sin nadie cuando alguien se va: solo los ve esa persona, y quien administra. Sin ninguno, no sale nada */
+const LETRA=['','Un','Dos','Tres','Cuatro','Cinco','Seis'],solos=p=>Object.keys(CL).filter(c=>st.ve[p]?.[c]!==0&&['bea','luis','nora'].every(x=>x===p||st.ve[x]?.[c]===0));
+function quedan(p){const l=solos(p),n=l.length,uno=n===1,ya=st.hugo==='fuera';if(!n)return'';
+return`<div class="solos"><div class="cs">${l.slice(0,5).map(c=>cli(c,56)).join('')}${n>5?`<b>+${n-5}</b>`:''}</div><h3>${uno?`${CL[l[0]].n} se queda sin nadie`:`${LETRA[n]||n} clientes se quedan sin nadie`}</h3><p>${ya?`Solo ${uno?'lo':'los'} ves tú, que administras.`:`Solo ${uno?'lo':'los'} veis ${G[p].c} y tú, que administras.`} ¿A quién se ${uno?'lo':'los'} das?</p><div class="da">${['bea','luis','nora'].map(x=>`<button data-cede="${x}" aria-pressed="${st.cede.includes(x)}">${face(x,56)}<small>${G[x].c}</small></button>`).join('')}</div></div>`}
+
 /* ---- Hugo, antes de pulsar: lo que se cierra y lo que no */
 function hugoSale(){const l=(a,t)=>`<li>${lgo(a,64)}<span><b>${AP[a].n}</b>${t?`<small>${t}</small>`:''}</span></li>`;
-return[`<div class="sale"><div class="que">${face('hugo',220)}<h2 class="big">Hugo se va</h2><div class="do"><button class="btn p" data-saca>Quitarle el acceso</button><button class="btn o" data-ir="hugo">Ahora no</button></div><p class="pie">Si vuelve, recupera su puesto y lo que veía. La foto y el agente tendrá que ponerlos otra vez.</p></div>
+return[`<div class="sale${solos('hugo').length?' con':''}"><div class="que">${face('hugo',220)}<h2 class="big">Hugo se va</h2>${quedan('hugo')}<div class="do"><button class="btn p" data-saca>Quitarle el acceso</button><button class="btn o" data-ir="hugo">Ahora no</button></div><p class="pie">Si vuelve, recupera su puesto y lo que veía. La foto y el agente tendrá que ponerlos otra vez.</p></div>
 <div class="cierra"><h3>Se cierra al pulsar</h3><ul>${l('oiksys','En todos sus ordenadores y en su teléfono')}${l('citas','')}${l('campanas','')}${l('tiradas','')}<li><span class="ag" style="--s:64px">${pic('agente')}${fc('hugo',32)}</span><span><b>Su agente</b><small>No vuelve aunque Hugo vuelva</small></span></li></ul></div>
 <div class="sigue"><h3>Sigue abierto hasta que alguien se lo quite</h3><ul>${FUERA.map(a=>`<li>${lgo(a,64)}<span><b>${AP[a].n}</b><small>${MIRA[a]?'OikSys mirará si ya está fuera':'OikSys no puede mirarlo'}</small></span><span class="lo">${face(st.resp[a],48)}<small>${st.resp[a]==='marta'?'Se lo quitas tú':'Se lo quita '+G[st.resp[a]].c}</small></span></li>`).join('')}</ul></div></div>`,null]}
 
@@ -79,15 +84,17 @@ $('.abre',S).innerHTML=`<h2 class="big">Si alguien se va, tres se cierran solas 
 
 /* ---- agentes: un programa, parado para los de todos */
 const AG=[['bea','Claude Code','Entró hoy a las 10:02'],['luis','ChatGPT','Entró ayer a las 18:20'],['marta','Claude Code','Entró el lunes a las 9:12']];
-const PR=[['plane','Leen las tareas de su persona y proponen cambios',1],['citas','Ven la próxima cita de un cliente',0]];
-function prog([a,t,pro]){const off=st.para[a],n=AP[a].n,sq=AG.map(x=>agent(x[0],64)).join('');
-return`<section class="prog${off?' off':''}"><div class="cab">${lgo(a,160)}<div><h3>${n}</h3><p>${off?`<b>Parado para los agentes</b> · ${off===AHORA?'Lo has parado ahora mismo':'Lo paraste '+off}`:t}</p></div></div><div class="do"><button class="btn ${off?'p':'o'}" data-para="${a}">${off?`Volver a dejarles ${n}`:`Parar ${n} para todos los agentes`}</button></div>
-<ul><li><span class="gr${off?' x':''}">${sq}</span><span><b>${off?`Ningún agente entra en ${n}`:`Si lo paras, ningún agente entra en ${n}`}</b><small>${off?'Ni termina lo que tenía a medias':'Ni termina lo que tenga a medias'}</small></span></li>
-<li><span class="gr">${EQ.map(p=>face(p,56)).join('')}</span><span><b>Las personas lo siguen usando</b><small>Para ellas no cambia nada</small></span></li>
-${pro?`<li><span class="gr"><span class="mini h24"><i>espera</i><strong>24 h</strong></span></span><span><b>Lo que ya habían propuesto espera</b><small>Se puede descartar. A las 24 horas de pedirlo, caduca</small></span></li>`:''}</ul></section>`}
+const PR=[['plane','Ven las tareas de su persona y preparan cambios'],['citas','Buscan citas y preparan nuevas o cambios'],['campanas','Buscan piezas y ven cuáles esperan'],['buscar','Buscan lo mismo que encuentra su persona'],['inicio','Leen lo que espera a su persona']];
+const NUM=['','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez'];
+function prog([a,t]){const off=st.para[a],n=AP[a].n;
+return`<section class="prog${off?' off':''}"><div class="cab">${lgo(a,160)}<div><h3>${n}</h3><p>${off?`<b>Parado para los agentes</b><br>${off===AHORA?'Lo has parado ahora mismo':'Lo paraste '+off}`:t}</p></div></div><div class="do"><button class="btn ${off?'p':'o'}" data-para="${a}">${off?`Volver a dejarles ${n}`:`Parar ${n} para todos los agentes`}</button></div></section>`}
+/* lo que pasa al parar uno es lo mismo en todos: se dice una vez, encima */
+const EFEC=()=>`<div class="efec"><div><span class="gr">${AG.map(x=>agent(x[0],64)).join('')}</span><span><b>Si paras uno, ningún agente entra en él</b><small>Ni termina lo que tenga a medias</small></span></div>
+<div><span class="gr">${EQ.map(p=>face(p,56)).join('')}</span><span><b>Las personas lo siguen usando</b><small>Para ellas no cambia nada</small></span></div>
+<div><span class="gr"><span class="mini h24"><i>espera</i><strong>24 h</strong></span></span><span><b>Lo que ya habían propuesto espera</b><small>Se puede descartar. A las 24 horas de pedirlo, caduca</small></span></div></div>`;
 function agentes(){const S=$('[data-scr=agentes]'),off=PR.filter(p=>st.para[p[0]]).map(p=>AP[p[0]].n),on=PR.filter(p=>!st.para[p[0]]).map(p=>AP[p[0]].n);
-S.innerHTML=`<aside class="gente"><div class="bar2"><h1 class="h2">Agentes</h1></div><p class="intro">Tres conectados. El último en entrar, el de Bea, hoy a las 10:02.</p><div class="lista"><h2>Conectados</h2>${AG.map(([p,n,w])=>`<a class="gp pide" href="agentes.html#${p}">${agent(p,64)}<span><b>El de ${p==='marta'?'Marta <i>tú</i>':G[p].c}</b><small>«${n}». ${w}</small></span></a>`).join('')}<h2>Cortados</h2><div class="gp fijo"><span class="ag gris" style="--s:52px">${pic('agente')}</span><span><b>El de Hugo</b><small>Se cortó al quitarle el acceso</small></span></div></div><a class="btn o ancha" href="agentes.html#todos">Qué ha hecho cada uno</a></aside>
-<main class="abre progs"><h2 class="big">${off.length?`Ningún agente entra en ${off.join(' ni en ')}`:`Los agentes entran en ${Y(on)}`}</h2><div class="dosp">${PR.map(prog).join('')}</div></main>`}
+S.innerHTML=`<aside class="gente"><div class="bar2"><h1 class="h2">Agentes</h1></div><p class="intro">Tres conectados. Cada uno usa solo lo que le deja su persona.</p><div class="lista"><h2>Conectados</h2>${AG.map(([p,n,w])=>`<a class="gp pide" href="agentes.html#${p}">${agent(p,64)}<span><b>El de ${p==='marta'?'Marta <i>tú</i>':G[p].c}</b><small>«${n}». ${w}</small></span></a>`).join('')}<h2>Cortados</h2><div class="gp fijo"><span class="ag gris" style="--s:52px">${pic('agente')}</span><span><b>El de Hugo</b><small>Se cortó al quitarle el acceso</small></span></div></div><button class="lk pie1" data-say="Aquí sale cada agente con lo que puede, y el botón para desconectarlo.">Qué pueden hacer y cómo se desconectan</button><a class="btn o ancha" href="agentes.html#todos">Qué ha hecho cada uno</a></aside>
+<main class="abre progs"><h2 class="big">${off.length?`Ningún agente entra en ${off.join(' ni en ')}`:on.length>3?`Los agentes entran en ${NUM[on.length]} sitios`:`Los agentes entran en ${Y(on)}`}</h2>${EFEC()}<div class="dosp">${PR.map(prog).join('')}</div></main>`}
 
 /* ---- puestos: lo que da cada uno, y quién lo tiene. Aquí viven también los ajustes que hablan de un puesto */
 function puestos(){const S=$('[data-scr=puestos]'),eq=['bea','luis','nora',...(st.hugo==='dentro'?['hugo']:[]),...(st.bruno==='equipo'?['bruno']:[])],l=(t,s,on,k)=>`<button class="sw" ${k?`data-aj="${k}"`:'disabled'} aria-pressed="${on}"><span><b>${t}</b><small>${s}</small></span><i></i></button>`;
@@ -106,6 +113,7 @@ m.innerHTML=a;m.dataset.que=open==='hugo'&&st.hugo==='fuera'?'fuera':open;v.hidd
 const AHORA='ahora mismo';
 /* cada # es un momento */
 function ruta(h,first){const[k]=h.split('=');
+if(/^baja-clientes?$/.test(k)){for(const c of k==='baja-cliente'?['plazuela']:['plazuela',...Object.keys(CL).filter(c=>c!=='plazuela'&&!CL[c].l).slice(0,2)])for(const x of ['bea','luis','nora'])(st.ve[x]??={})[c]=0;st.hugo='dentro';return ruta('baja')}
 if(k==='empresa'&&!first){history.replaceState(null,'','#'+(scr==='personas'?open:scr));return say('Empresa sigue donde está: el nombre, el logo y los colores.')}
 if(first){if(k==='sin-mirar')st.plane={e:'nose',w:'hoy a las 9:05'};if(k==='baja'||k==='antes')st.hugo='dentro';if(k==='quitar-cliente'||k==='falta-cliente'){st.quita={p:'nora',c:'papel'};if(k==='falta-cliente'){st.ve.nora={papel:0};st.quitado.nora='papel';st.cq='hoy a las 10:20';nota('nora','Marta le quitó Librería Papel de Río');LOG.unshift(['Hoy','10:20','marta','Quitaste <b>Librería Papel de Río</b> a Nora Vidal','c:papel','personas'])}}if(k==='permiso')st.pu='campanas';if(k==='todo-fuera')for(const a of FUERA)st[a]={e:'fuera',q:a==='plane'?'plane':'marta',w:'hoy a las 10:20'};if(k==='plane-parado')st.para.plane='hoy a las 10:19'}
 scr=['aplicaciones','agentes','puestos','registro'].includes(k)?k:k==='plane-parado'?'agentes':'personas';
@@ -113,15 +121,17 @@ if(scr==='personas')open=G[k]||k==='baja'?k:k.endsWith('-cliente')||k==='permiso
 if(k==='baja'&&st.hugo==='fuera')st.hugo='dentro';
 $$('.scr').forEach(s=>s.hidden=s.dataset.scr!==scr);$$('.secs a').forEach(a=>a.dataset.s===scr?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 if(scr==='personas')pinta();else ({aplicaciones,agentes,puestos,registro})[scr]?.()}
+const dalos=(l,a)=>{for(const x of a)for(const c of l){(st.ve[x]??={})[c]=1;apunta(`Diste <b>${CL[c].n}</b> a ${G[x].n}`,'c:'+c,'personas')}};
 const ir=p=>{if(location.hash==='#'+p)ruta(p);else location.hash=p};
 /* los momentos que no nacen de un botón de aquí empiezan de cero */
 let sigue=0; /* el aviso con «Deshacer» no se va al cambiar de momento */
-addEventListener('hashchange',()=>{if(/^(sin-mirar|todo-fuera|quitar-cliente|falta-cliente|plane-parado|permiso|antes)$/.test(location.hash.slice(1)))return location.reload();if(!sigue)hush();sigue=0;ruta(location.hash.slice(1))});
+addEventListener('hashchange',()=>{if(/^(sin-mirar|todo-fuera|quitar-cliente|falta-cliente|plane-parado|permiso|antes|baja-clientes?)$/.test(location.hash.slice(1)))return location.reload();if(!sigue)hush();sigue=0;ruta(location.hash.slice(1))});
 document.addEventListener('input',e=>{if(e.target.closest('.adm .ask1')){e.stopPropagation();if(scr==='personas')lista();else ({aplicaciones,agentes,puestos,registro})[scr]?.(1)}},true);
 
 ADM.addEventListener('click',e=>{const q=s=>e.target.closest(s);let x;if(x=q('[data-ir]')){if('otra' in x.dataset)st.bruno='';if(x.dataset.ir!=='hugo'||open!=='baja')st.quita=null;st.pu='';return ir(x.dataset.ir)}
 if(x=q('[data-g]')){filtro=filtro===x.dataset.g?'todo':x.dataset.g;$$('[data-g]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===filtro));return lista()}
-if(x=q('[data-saca]')){if(twice(e))return;Object.assign(st,{hugo:'fuera',cuando:AHORA,lleva:'ahora',plane:{e:'dentro',w:AHORA},slack:{e:'mano'},claves:{e:'mano'}});rest();apunta('Quitaste el acceso a <b>Hugo Olmo</b>','p:hugo','personas');sigue=location.hash!=='#hugo';ir('hugo');return hecho('Hugo ya no entra en OikSys, ni su agente.')}
+if(x=q('[data-saca]')){if(twice(e))return;Object.assign(st,{hugo:'fuera',cuando:AHORA,lleva:'ahora',plane:{e:'dentro',w:AHORA},slack:{e:'mano'},claves:{e:'mano'}});rest();apunta('Quitaste el acceso a <b>Hugo Olmo</b>','p:hugo','personas');const l=solos('hugo'),a=st.cede;if(l.length&&a.length)dalos(l,a);st.cede=[];sigue=location.hash!=='#hugo';ir('hugo');return hecho('Hugo ya no entra en OikSys, ni su agente.'+(l.length&&a.length?` ${l.length>1?`Sus ${l.length} clientes los ve`:CL[l[0]].n+' lo ve'}${a.length>1?'n':''} ${Y(a.map(x=>G[x].c))}.`:''))}
+if(x=q('[data-cede]')){const p=x.dataset.cede;if(st.hugo==='fuera'){if(twice(e))return;const l=solos('hugo');dalos(l,[p]);pinta();rest();return hecho(`${G[p].c} ya ve ${l.length>1?`los ${l.length} clientes`:CL[l[0]].n}.`,()=>{for(const c of l)st.ve[p][c]=0;for(const c of l)borra();hush();pinta()})}st.cede=st.cede.includes(p)?st.cede.filter(x=>x!==p):[...st.cede,p];pinta();return $(`[data-cede="${p}"]`)?.focus({preventScroll:true})}
 if(q('[data-vuelve]')){st.hugo='dentro';pinta();return hecho('Hugo puede volver a entrar.',()=>{st.hugo='fuera';hush();pinta()})}
 if(x=q('[data-abre]')){st.visto=1;return say(`Aquí se abre ${AP[x.dataset.abre].n}, en sus personas. Cuando vuelvas, ${x.dataset.abre==='plane'?'OikSys lo mira solo':'márcalo aquí'}.`)}
 if(x=q('[data-mira]')){st.plane=st.visto?{e:'fuera',q:'plane',w:AHORA}:{e:'dentro',w:AHORA};pinta();return say(st.visto?'Plane dice que Hugo ya no está.':'Plane dice que Hugo sigue dentro.')}

@@ -55,7 +55,13 @@ body = f'''<div class="mio"><aside class="id on-blue" aria-label="Tú">{pc.BRAND
 <section class="agente" id="agente"><div class="con"><div class="sig">{ag(200)}</div><div><h2 class="big">Tu agente te propone dos cosas</h2><p class="lin">«Claude Code». Entró hoy a las 10:02, y lo conectaste el 2 de noviembre.</p></div>
 <ul class="hoy">{"".join(f'<li><a href="{h}"><time>{t}</time>{p}<span><b>{a}</b><small>{b}</small></span></a></li>' for t, a, b, h, p in HOY)}</ul>
 <a class="todo" href="agentes.html#mio"><span><b>Todo lo que ha hecho</b><small>Qué clientes ha consultado, qué ha pedido cambiar y qué contestaste tú</small></span></a></div>
-<div class="sin" hidden><div class="sig">{ag(200)}</div><div><h2 class="big">No tienes ningún agente</h2><p class="lin">Es tu programa de inteligencia artificial, con tu cuenta. Lee lo que tú ves y te propone: decides tú.</p><div class="do"><button class="btn p" data-say="Aquí sale la línea que se pega en Claude Code.">Conectar Claude Code</button><button class="btn o" data-say="Aquí sale la dirección que se pega en ChatGPT.">Conectar ChatGPT</button></div></div></div></section>
+<div class="sin" hidden><div class="sig">{ag(200)}</div><div><h2 class="big">¿Qué programa usas?</h2><p class="lin">Tu agente es tu programa de inteligencia artificial, con tu cuenta. Lee lo que tú ves y te propone: decides tú.</p></div>
+<p class="alli">Se conecta desde el ordenador donde lo usas. Abre allí esta página.</p>
+<ul class="cual">
+<li data-prog="claude"><span class="ven" aria-hidden="true"><i>Claude</i><u></u><u></u><b></b></span><h3>Claude</h3><p>La aplicación de tu ordenador</p><button class="btn o">Descargar para Claude</button></li>
+<li data-prog="chatgpt"><span class="ven" aria-hidden="true"><i>chatgpt.com</i><u></u><u></u><b></b></span><h3>ChatGPT</h3><p>En el navegador, en chatgpt.com</p><button class="btn o" data-say="Aquí se abre la guía de ChatGPT, con la dirección para copiar.">Ver los pasos</button></li>
+<li data-prog="terminal"><span class="ven ter" aria-hidden="true"><i>Terminal</i><code>$ claude</code></span><h3>El terminal</h3><p>Con Claude Code o Codex. Si no sabes qué es, no es el tuyo</p><button class="btn o">Ver la línea</button></li></ul>
+<section class="pasos" hidden tabindex="-1" aria-live="polite"></section></div></section>
 <section class="sec deja" id="deja"><header><h2 class="h2">Lo que le dejas</h2><p><b>Nunca</b> aprueba, envía ni borra. Y nunca ve más que tú.</p></header><div class="grs">{"".join(grupo(*g) for g in DEJA)}</div>
 <div class="corta"><p>Si lo cortas, deja de entrar al momento. Para volver tendrás que conectarlo otra vez.</p><div class="do"><button class="btn o" data-corta>Cortar mi agente</button></div></div></section></main>
 <aside class="know puedo" aria-label="Lo que puedes abrir">{ad.me("bea")}<div class="sc"><h2 class="h2">Ves los {len(K.todos())} clientes</h2><div class="cinco">{"".join(map(uno, K.todos()))}</div>

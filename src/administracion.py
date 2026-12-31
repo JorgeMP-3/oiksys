@@ -31,6 +31,7 @@ DATA = {
         "oiksys": {"n": "OikSys", "l": "marca"}, "citas": {"n": "Citas", "l": "a-citas"}, "campanas": {"n": "Campañas", "l": "a-campanas"},
         "tiradas": {"n": "Tiradas", "l": "a-tiradas"}, "plane": {"n": "Plane", "l": "a-tareas"}, "slack": {"n": "Slack", "l": "a-slack"},
         "claves": {"n": "Contraseñas", "l": "a-claves"},
+        "buscar": {"n": "Búsqueda", "l": "a-buscar"}, "inicio": {"n": "Inicio", "l": "a-inicio"},
     },
 }
 

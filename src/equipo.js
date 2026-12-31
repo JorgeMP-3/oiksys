@@ -11,3 +11,5 @@ const x=uno?$(`li[data-p="${uno}"]`,H):$('li',H);x.scrollIntoView({block:'neares
 box.addEventListener('click',e=>{const b=e.target.closest('[data-de]');if(b)H.matches(':popover-open')?H.hidePopover():abre(b)});
 /* para las fotos: #tres.luis, #nueve.lista */
 const q=hs.find(x=>EQ.g[x]||x==='lista');if(q&&P.length)document.fonts.ready.then(()=>{const v=$$('[data-de]',box).filter(x=>x.offsetHeight);abre(v.find(x=>x.dataset.de===q)||v[0],q==='lista'?'':q,false)})}
+/* preguntar: con lo que se haya escrito en el buscador ya puesto */
+document.addEventListener('click',e=>{if(!e.target.closest('[data-pregunta]'))return;const v=$('.busca input').value.trim();say(v?`Aquí se abre la pregunta, con «${v}» ya escrito, y eliges a quién.`:'Aquí se abre la pregunta, y eliges a quién. Su respuesta te sale la primera en Inicio.')});

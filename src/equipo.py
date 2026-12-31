@@ -31,9 +31,17 @@ G = {p: {"n": M.PERSONAS[p]["nombre"], "c": M.PERSONAS[p]["corto"], "cara": cara
 HOJA = '<div id="equipo" popover role="dialog" tabindex="-1" class="pop eq-h" aria-labelledby="eq-t"><h2 class="h2" id="eq-t">Quién más lo ve</h2><ul></ul></div>'
 
 
+CARPETA = '<a class="carp" href="#" title="drive.agenciatejado.example/obrador-lumbre" data-say="Aquí se abre su carpeta, en el Drive de la agencia."><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.500h6.500l2 2.500H21v11H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><u>Su carpeta</u></a>'
+PREGUNTA = '<button class="btn o" data-pregunta>Preguntar</button>'
+
+
 def pagina():
     """The accepted page, with the group between whom to call there and the next appointments. Nothing else of it changes."""
     a, b = pc.cliente.split('<div class="when">', 1)
+    # beside the logo there is room in every window: nothing moves. The question goes with the search, because one asks what one has not found
+    i = a.index("<h1", a.index('class="flame"'))
+    a = a[:i].replace('<span class="flame">', '<div class="alto"><span class="flame">', 1) + CARPETA + "</div>" + a[i:]
+    b = b.replace('<label class="ask1">', '<div class="busca"><label class="ask1">', 1).replace('</label><ul class="facts">', "</label>" + PREGUNTA + '</div><ul class="facts">', 1) if '</label><ul class="facts">' in b else b.replace('<label class="ask1">', '<div class="busca"><label class="ask1">', 1).replace("</label>", "</label>" + PREGUNTA + "</div>", 1)
     return a + '<div class="eq" data-eq></div><div class="when">' + b.replace('<div class="toast"', HOJA + '<div class="toast"', 1)
 
 

@@ -22,8 +22,19 @@ PIDE = [
     ("bea", "Crear 8 tareas", ["lumbre", "brizal"], "Hoy, 10:12", ("si", "Bea dijo que sí", "Hoy, 10:20"), "dddddd?n", "6 están. 1 no está. De 1 no se sabe", "medias"),
     ("luis", "Dar una tarea por hecha", ["lumbre"], "Ayer, 18:25", ("si", "Luis dijo que sí", "Ayer, 18:31"), "d", "Hecho", "hecho"),
     ("bea", "Dar una tarea por hecha", ["papel"], "Ayer, 16:31", ("no", "Bea dijo que no", "Ayer, 16:40"), "n", "No se hizo", "no"),
+    ("bea", "Enviar un correo", [], "Ayer, 12:02", ("si", "Bea dijo que sí", "Ayer, 12:04"), "d", "Enviado", "hecho"),
     ("luis", "Pasar una tarea a Nora", ["timon"], "Ayer, 9:10", ("no", "Nadie contestó", "Caducó hoy, 9:10"), "n", "No se hizo", "no"),
     ("marta", "Dar una tarea por hecha", ["brizal"], "El lunes, 9:15", ("si", "Marta dijo que sí", "El lunes, 9:21"), "d", "Hecho", "hecho"),
+]
+# What that person had in front when they said yes or no: the same card, word by word. One for each row of PIDE. The mail is only of its person: whoever administers does not get its text.
+LEYO = [
+    [("lumbre", [("Cartel de Reyes en las tres tiendas", "2 ene", "d"), ("Avisar del horario de enero", "2 ene", "d"), ("Publicar el horario en la web", "4 ene", "d"), ("Preparar las fotos del obrador", "7 ene", "d")]),
+     ("brizal", [("Imprimir 60 invitaciones", "4 ene", "d"), ("Confirmar quién lleva la comida", "5 ene", "d"), ("Probar las luces", "7 ene", "?"), ("Carta de la inauguración", "8 ene", "n")])],
+    ("lumbre", "Carteles de Navidad en las tres tiendas", "Darla por hecha en Plane. Vencía el 29 de diciembre."),
+    ("papel", "Factura de noviembre", "Darla por hecha en Plane. Vencía el 29 de diciembre."),
+    {"para": "Inés Lumbre", "asunto": "Los carteles de enero", "dice": "Hola, Inés: mañana a las 12:30 te llevamos los carteles de enero para que los veas impresos. ¿Te viene bien en la tienda de la calle Real?"},
+    ("timon", "Fotos del coche nuevo", "Pasarla de Luis a Nora en Plane. Vence el 4 de enero."),
+    ("brizal", "Contrato de la cocina", "Darla por hecha en Plane. Vencía el 28 de diciembre."),
 ]
 CU = {"d": '<i class="d"></i>', "?": '<i class="q">?</i>', "n": '<i class="n"></i>'}
 logo = lambda c, s: sg(c, s)
@@ -37,8 +48,21 @@ def celda(p, d):
 
 tabla = '<div class="ma"><span></span>' + "".join(f'<b class="{"hoy" if n == 4 else ""}">{t}</b>' for n, (_, t) in enumerate(DIAS)) + "".join(
     f'<button class="qui" data-solo1="{p}" data-p="{p}" aria-pressed="false">{ag(44, p)}<span>El agente<br>de {CORTO[p]}</span></button>' + "".join(celda(p, d).replace('class="ce', f'data-p="{p}" class="ce', 1) for d in range(5)) for p in QUIEN) + "</div>"
-pide = "".join(f'''<li data-p="{p}" data-e="{e}" data-b="{q} {" ".join(C[c]["nombre"] for c in cs)} {CORTO[p]}">{ag(44, p)}<div class="q1a"><b>{q}</b><small>{a}</small></div><div class="lgs">{"".join(logo(c, 34) for c in cs)}<small>{" y ".join(C[c]["nombre"] for c in cs)}</small></div>
-<div class="si {s[0]}">{fc(p, 34) if s[1] != "Nadie contestó" else '<span class="nadie"></span>'}<span><b>{s[1]}</b><small>{s[2]}</small></span></div><div class="re {e}"><span class="cu" aria-hidden="true">{"".join(CU[k] for k in r)}</span><b>{t}</b></div></li>''' for p, q, cs, a, s, r, t, e in PIDE)
+def leyo(p, s, x):
+    """The card that this person had in front, with what each thing came to."""
+    n = CORTO[p]
+    cab = {"si": f"Esto leyó {n} antes de decir que sí", "no": f"Esto leyó {n} antes de decir que no"}[s[0]] if s[1] != "Nadie contestó" else "Esto proponía, y nadie lo contestó"
+    if isinstance(x, dict):
+        return f'<h3 data-yo="Esto leíste antes de decir que sí">{cab}</h3><div class="carta"><p><small>Para</small><b>{x["para"]}</b></p><p><small>Asunto</small><b>{x["asunto"]}</b></p><q>{x["dice"]}</q></div>'
+    if isinstance(x, list):
+        return f'<h3>{cab}</h3><div class="varias">' + "".join(f'<section><h4>{sg(c, 32)}{C[c]["nombre"]}</h4><ul>' + "".join(f'<li><span class="cu">{CU[k]}</span><span>{q}</span><time>{d}</time></li>' for q, d, k in l) + "</ul></section>" for c, l in x) + "</div>"
+    c, q, d = x
+    return f'<h3>{cab}</h3><div class="una">{sg(c, 52)}<p><b>{q}</b><small>{d}</small></p></div>'
+
+
+SOLO = lambda p: f'{lg("a-buzon", 34)}<small class="priv"><b><i data-ad>Desde su buzón</i><i data-yo1>Desde tu buzón</i></b><span data-ad>Lo que decía solo lo ve {CORTO[p]}</span><span data-yo1>Solo lo ves tú</span></small>'
+pide = "".join(f'''<li data-p="{p}" data-e="{e}" data-b="{q} {" ".join(C[c]["nombre"] for c in cs)} {CORTO[p]}"{" data-priv" if not cs else ""}>{ag(44, p)}<div class="q1a"><b>{q}</b><small>{a}</small></div><div class="lgs">{"".join(logo(c, 34) for c in cs) + f'<small>{" y ".join(C[c]["nombre"] for c in cs)}</small>' if cs else SOLO(p)}</div>
+<div class="si {s[0]}">{fc(p, 34) if s[1] != "Nadie contestó" else '<span class="nadie"></span>'}<span><b>{s[1]}</b><small>{s[2]}</small></span></div><div class="re {e}"><span class="cu" aria-hidden="true">{"".join(CU[k] for k in r)}</span><b>{t}</b></div><button class="mas1" aria-expanded="false" aria-label="{q}, {a}: lo que leyó">{ico("atras")}</button><div class="leyo" hidden>{leyo(p, s, x)}</div></li>''' for (p, q, cs, a, s, r, t, e), x in zip(PIDE, LEYO))
 ocho = "".join(f'<div>{lg(C[c]["logo"], 64)}{"".join(CU[k] for k in r)}</div>' for c, r in (("lumbre", "dddd"), ("brizal", "dd?n")))
 # GET /api/admin/agents: whose it is, areas, created_at and last_used_at. DELETE there ends it, and what it did stays.
 FICHA = {"bea": ("Claude Code", "2 de noviembre", "hoy a las 10:02"), "luis": ("ChatGPT", "16 de noviembre", "ayer a las 18:20"), "marta": ("Claude Code", "3 de noviembre", "el lunes a las 9:12")}

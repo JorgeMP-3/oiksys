@@ -43,9 +43,21 @@
     "abre": "aplicaciones.html#sin-conectar"
   },
   {
+    "titulo": "Aplicaciones, si no te espera ninguna pieza",
+    "cambia": "Ves las tres últimas piezas, quién contestó y cuándo, en vez de media página vacía.",
+    "hoy": null,
+    "abre": "aplicaciones.html#nada"
+  },
+  {
     "titulo": "Lo que cuelga de tu cara, en vez de Menú completo",
     "cambia": "Marta abre su perfil, la ayuda y Administración desde su cara, en cualquier página, y ve si hay algo nuevo.",
     "hoy": "hoy/menu-d.png",
     "abre": "aplicaciones.html#m-cara"
+  },
+  {
+    "titulo": "La oficina, con nada escrito",
+    "cambia": "Se llena con lo que preguntáis: la primera pregunta ya tiene su sitio.",
+    "hoy": "hoy/oficina-l.png",
+    "abre": "oficina.html#vacia"
   }
 ]

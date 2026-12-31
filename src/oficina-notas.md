@@ -22,8 +22,15 @@ Drawn on 31 December 2026. That morning three agents who had never seen OikSys p
 | «Nadie ha escrito nada sobre «plotter»» | Two ways out: ask the team, or write it, with the word already in the title |
 | «Es de la oficina», `primer-dia.html#b=plotter` | It opens the office with the word already in its search. It comes before the clients, also for somebody who has none (`clientes-vacio.html`) |
 
+## Added on the night of 31 December
+
+- **The answer is read before it is sent,** `oficina.html#ver`. The box asks only for the answer, and its button says «Ver cómo queda». In its place comes what will be kept, word by word: the title, which is the question without its marks, the text, and whose name confirms it. Then «Contestar a Nuria», and «Cambiar», which brings back the box with the title over it. The press that answers does not count until half a second after: the two buttons may fall in the same place.
+- **With nothing written,** `oficina.html#vacia` and, without any question, `#vacia-sin`. The page says that it fills with what people ask. The first question has its place waiting, with a dashed border: when it is answered, the answer is there. The search stays, because writing there is how somebody asks: «Nadie ha escrito nada sobre «plotter»», and «Preguntárselo al equipo».
+- **Only whoever sees the question sees its place:** who asked it, and who can answer it. To whoever asked it says «Lo has preguntado tú. Aquí irá la respuesta». To the rest the page says only how it fills.
+- On a phone, with nothing written, the question goes before «Lo que sabemos».
+- The box in Clientes, with nothing written: «Se llena con lo que preguntáis», and the button of always. It is not drawn.
+
 ## Not drawn
 
-- The office with nothing written: the box says what it is for, and offers «Apuntar algo».
 - On a phone every page has below the words of the bar and Buscar, and at the top right your agent and your face. If Jorge wants La oficina in the bar, it is the fifth below, between Clientes and Aplicaciones: the five words fit at 320 px if each column takes the width of its word.
 - «La oficina» as a fourth word of the bar. It is recommended to Jorge, and it is built only if he says so.

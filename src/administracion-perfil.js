@@ -33,8 +33,16 @@ if(q('[data-corta]')){if(wait)wait.end();hush();corta.classList.add('seguro');co
 if(q('[data-no]')){corta.classList.remove('seguro');corta.innerHTML=era;$('[data-corta]').focus()}
 if(q('[data-si]')&&!twice(e)){corte(true);luego('Tu agente ya no entra en OikSys.');scrollTo({top:0,behavior:soft()})}
 setTimeout(modo)});
-if(h==='sin-agente')corte(true);if(h==='iniciales')solo(true);if(h==='cortar')$('[data-corta]').click();if(h==='plane-parado')para();
+/* sin agente: primero cuál usas, y después solo lo de ese */
+const CU=$('.cual'),PA=$('.pasos'),gestos=(...l)=>`<ol>${l.map(([a,b])=>`<li><b>${a}</b><small>${b}</small></li>`).join('')}</ol>`,mira='<div class="do"><button class="btn p" data-mira>Ver si ya está conectado</button>',
+LIN={claude:'claude mcp add --scope user --transport http agencia-tejado https://agentes.agenciatejado.example/mcp',codex:'codex mcp add agencia-tejado --url https://agentes.agenciatejado.example/mcp'},
+PASOS={claude:()=>`<h3>Ya se descarga. Quedan tres gestos</h3>${gestos(['Doble clic en el archivo','Está en tus descargas'],['Pulsa «Instalar»','Te lo pregunta Claude'],['Di que sí en el navegador','Se abre solo: pulsa «Conectar»'])}${mira}<button class="btn o" data-otra>Descargarlo otra vez</button></div>`,
+terminal:(p='claude')=>`<h3>Copia la línea de tu programa</h3><div class="lineas"><div class="do" role="group" aria-label="Tu programa"><button aria-pressed="${p==='claude'}" data-linea="claude">Claude Code</button><button aria-pressed="${p==='codex'}" data-linea="codex">Codex</button></div><code>${LIN[p]}</code><button class="btn o" data-say="Copiada.">Copiar</button></div>${gestos(['Pégala en el terminal','En Windows, PowerShell. Y pulsa Intro'],['Di que sí en el navegador','Se abre solo: pulsa «Conectar»'])}${mira}</div>`},
+elige=(p,...m)=>{$$('li',CU).forEach(l=>l.classList.toggle('es',l.dataset.prog===p));CU.classList.toggle('ya',!!PASOS[p]);PA.hidden=!PASOS[p];if(PASOS[p])PA.innerHTML=PASOS[p](...m)};
+document.addEventListener('click',e=>{const q=s=>e.target.closest(s);let x;if(x=q('.cual li')){elige(x.dataset.prog);if(!PA.hidden){PA.focus({preventScroll:true});PA.scrollIntoView({block:'nearest',behavior:soft()})}}
+if(x=q('[data-linea]'))elige('terminal',x.dataset.linea);if(q('[data-otra]'))say('Se descarga otra vez.');if(q('[data-mira]'))location.hash='recien'});
+if(/^sin-agente/.test(h)){corte(true);if(h.length>10)elige(h.slice(11))}if(h==='iniciales')solo(true);if(h==='cortar')$('[data-corta]').click();if(h==='plane-parado')para();
 /* recién conectado: no ha hecho nada y no se le deja nada */
 if(h==='recien'){B.classList.add('recien');$('.con h2').textContent='¿Qué le dejas a tu agente?';$('.con .lin').textContent='«Claude Code», conectado hace un minuto. Todavía no puede leer ni prepararte nada.';$('.hoy').hidden=$('.todo').hidden=true;deja($$('.deja .sw'),false);abre();$$('[data-todo]').forEach(b=>b.classList.replace('o','p'))}
 if(h==='uno-no'){$('#preparar').open=true;$('#preparar [data-todo]').click()}
-addEventListener('hashchange',()=>{if(/^(sin-agente|iniciales|cortar|plane-parado|recien|uno-no)?$/.test(location.hash.slice(1)))location.reload()});
+addEventListener('hashchange',()=>{if(/^(sin-agente(-claude|-terminal)?|iniciales|cortar|plane-parado|recien|uno-no)?$/.test(location.hash.slice(1)))location.reload()});

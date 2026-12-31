@@ -24,4 +24,4 @@ SABE = [
     s("Te pones malo", "Llama a Marta antes de las 9:30. El papel del médico, cuando vuelvas.", "marta", "marta", "2026-11-18"),
 ]
 CITAS = [("4 ene", "Reunión de todos, a las 9:30"), ("7 ene", "Viene el técnico del plotter, a las 11:00")]
-PREGUNTA = {"de": "Nuria Vega", "corto": "Nuria", "texto": "¿Cómo se usa el plotter?", "cuando": "Hace 5 minutos"}
+PREGUNTA = {"de": "Nuria Vega", "corto": "Nuria", "texto": "¿Cómo se usa el plotter?", "titulo": "Cómo se usa el plotter", "cuando": "Hace 5 minutos"}

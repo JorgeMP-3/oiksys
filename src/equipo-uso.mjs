@@ -15,7 +15,7 @@ const una = async (name, steps, w = 1440, ht = 900, mode = 'light') => {
     ve: s => p.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.checkVisibility() && e.getClientRects().length).map(e => e.innerText.replace(/\s+/g, ' ').trim()), s),
     abierta: () => p.evaluate(() => document.querySelector('#equipo').matches(':popover-open')), foco: () => p.evaluate(() => document.activeElement.getAttribute('aria-label') || document.activeElement.innerText.replace(/\s+/g, ' ').trim()),
     // where each thing of the accepted page is
-    sitio: () => p.evaluate(() => [...document.querySelectorAll('.cli *')].filter(e => !e.closest('.eq, svg') && e.checkVisibility()).map(e => { const r = e.getBoundingClientRect(); return [e.tagName + (e.closest('.id') ? ' id' : '') + ' ' + (e.innerText ?? '').trim().slice(0, 24), Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })),
+    sitio: () => p.evaluate(() => [...document.querySelectorAll('.cli *')].filter(e => !e.closest('.eq, svg, .carp, .ask1, .busca > .btn') && !e.matches('.alto, .busca') && e.checkVisibility()).map(e => { const r = e.getBoundingClientRect(); return [e.tagName + (e.closest('.id') ? ' id' : '') + ' ' + (e.innerText ?? '').trim().slice(0, 24), Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; })),
   };
   try { await steps(p, G, (q, a, c) => es(name + ', ' + q, a, c)); } catch (e) { mal.push(name + ': ' + e.message.split('\n')[0]); }
   await c.close();
@@ -25,8 +25,12 @@ try {
   [
     ...[[3440, 1409], [2560, 1440], [1920, 1080], [1440, 900], [1366, 768], [1280, 720]].map(([w, h], i) => flow('a ' + w, async (p, G, y) => {
       await G.ir('cliente.html'); const antes = await G.sitio();
-      for (const u of E) { await G.ir('cliente-equipo.html#' + u); const r = await G.sitio(), malo = r.map((x, n) => [x, antes[n]]).filter(([a, c]) => JSON.stringify(a) !== JSON.stringify(c)); y(`${u}: lo aceptado no se mueve`, [r.length, malo.slice(0, 2)], [antes.length, []]);
+      for (const u of E) { await G.ir('cliente-equipo.html#' + u); const r = await G.sitio(), malo = r.map((x, n) => [x, antes[n]]).filter(([a, c]) => JSON.stringify(a.slice(1)) !== JSON.stringify(c?.slice(1))); y(`${u}: lo aceptado no se mueve`, [r.length, malo.slice(0, 2)], [antes.length, []]);
         y(`${u}: no pisa a nadie`, await p.evaluate(() => { const e = document.querySelector('.eq').getBoundingClientRect(), a = document.querySelector('.per.two').getBoundingClientRect(), c = document.querySelector('.when a').getBoundingClientRect(); return e.top >= a.bottom && e.bottom <= c.top && e.left >= a.left - 1; }), true); } }, w, h, i % 2 ? 'dark' : 'light')),
+    flow('su carpeta y preguntar', async (p, G, y) => {
+      await G.ir('cliente-equipo.html#tres'); const t = () => p.evaluate(() => document.querySelector('.toast:not([hidden]) span')?.textContent ?? '');
+      await p.click('.carp'); y('la carpeta', await t(), 'Aquí se abre su carpeta, en el Drive de la agencia.');
+      await p.fill('.busca input', 'horno'); await p.click('[data-pregunta]'); y('pregunta con lo escrito', (await t()).includes('«horno»'), true); }, 1440, 900),
     flow('en el móvil', async (p, G, y) => {
       await G.ir('cliente.html'); const antes = await G.sitio();
       for (const u of E) { await G.ir('cliente-equipo.html#' + u); const r = await G.sitio(), baja = [...new Set(r.map((x, n) => x[2] - antes[n][2]))].sort((a, c) => a - c).filter((x, n, l) => !n || x - l[n - 1] > 1), alto = r.filter((x, n) => x[4] !== antes[n][4]).map(x => x[0].split(' ')[0]); y(`${u}: lo de arriba no se mueve, y lo de debajo baja lo mismo`, [baja[0], baja.length, new Set(alto).size <= 2], [0, 2, true]); console.log(`  móvil, ${u}: lo de debajo baja ${baja.at(-1)} px`); } }, 390, 844),

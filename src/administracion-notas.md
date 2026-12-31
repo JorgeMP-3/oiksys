@@ -35,10 +35,26 @@ Drawn on 30 December 2026. `administracion.html` is `src/administracion.{py,js,c
 
 ## Mi perfil
 
-`#agente` · `#recien` · `#uno-no` · `#cortar` · `#sin-agente` · `#iniciales` · `#plane-parado`
+`#agente` · `#recien` · `#uno-no` · `#cortar` · `#sin-agente` · `#sin-agente-claude` · `#sin-agente-terminal` · `#iniciales` · `#plane-parado`
 
 - **Plane, for whoever has not connected their account:** «Ves tus tareas» is false. The row says «Falta conectar tu cuenta» and opens `aplicaciones.html#sin-conectar`.
 - **`#plane-parado`:** the grants of the connection do not change, so the switches keep what she chose. The proposal carries `disabled: true`: a yes is 409 `program_off`, she can discard it, and its 24 hours go on. Nobody but an administrator can read who stopped it or when (`GET` of the configuration is 403), so the page says «la empresa».
+
+### Whoever has no agent: first which program is theirs (31 December, at night)
+
+«¿Qué programa usas?», and three to choose from. Nobody has to know what a connector is: what tells them apart is the name and how their window looks. Only then comes what to do, and only for that one.
+
+| | The button | What comes under it |
+|---|---|---|
+| **Claude,** the application of the computer | «Descargar para Claude»: the same press downloads the file (`/api/bff/v1/agents/claude.mcpb`) and shows the three gestures | Double click on the file, «Instalar», and yes in the browser |
+| **ChatGPT,** the application of the computer | «Ver los pasos» opens its guide | Only where that guide is installed |
+| **The terminal** | «Ver la línea» | The line of today for Claude Code or for Codex, and «Copiar» |
+
+- **The window that Claude shows when it installs the file is not drawn,** because nobody has seen it. The three gestures are only words.
+- **One that cannot be used does not come out.** With two, each keeps its width. With only the terminal there is nothing to choose: the heading is «Conecta tu agente», and the line is already there.
+- **«Ver si ya está conectado» leads to `#recien`,** «¿Qué le dejas a tu agente?». Without a yes there, Claude reads nothing, not even Inicio.
+- «Conectar otro agente» opens the same choice.
+- On a phone the three are read, without buttons, under «Se conecta desde el ordenador donde lo usas. Abre allí esta página».
 
 ### «Lo que le dejas», with everything an agent can be given today (31 December)
 
@@ -79,3 +95,20 @@ Buzón and Telegram arrived after the drawing, and any other can: its mark, its 
 | Luis sees in his Inicio that Contraseñas is his to take away | One item of `oiksys.work.v1` for the `responsible` of an open departure |
 | A person reads why they have each permission | The same reading that the administrator has, of oneself |
 | Mi perfil knows that a program is stopped | The names of the stopped programs in the session's reading of connections. Today only the agent gets them, in `disabled` |
+
+## Added on the night of 31 December
+
+### When somebody leaves: the clients that are left with nobody
+
+`#baja-cliente` (one) · `#baja-clientes` (three). It comes out only when there is one: with none, the page is the one that Jorge accepted.
+
+- **Which ones:** the clients that only this person sees, apart from whoever administers. The portal knows it by itself, from who sees each client. Neither appointments nor tasks: those are not known here.
+- **What it says:** «Café de la Plazuela se queda sin nadie» / «Solo lo veis Hugo y tú, que administras. ¿A quién se lo das?», and the faces of the team that do not see it. With several, «Tres clientes se quedan sin nadie», and what is chosen is for all of them. More than one face can be pressed.
+- **Before the press, nothing changes:** the faces are only marked. «Quitarle el acceso» does the two things, and says it: «Hugo ya no entra en OikSys, ni su agente. Café de la Plazuela lo ve Nora.»
+- **Choosing is not compulsory.** Taking the access away cannot wait for that. If nobody was chosen, the same block goes on in the page of Hugo, already out, and there one press gives it at once, with «Deshacer».
+- Two presses, two lines in Registro: who lost the access, and who was given the client.
+- If several administer, «Solo lo ven Hugo y quien administra».
+
+### Registro on a phone
+
+One column: the filters in a row that moves sideways, the search, the last thing that happened with its circle at 72 px, and the days. A row has who, the sentence and the hour below: the second face or logo goes away, because the sentence names it. «Qué ha hecho cada agente», at the end.
