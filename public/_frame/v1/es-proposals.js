@@ -63,6 +63,14 @@ const KINDS = {
     doing: () => "Moviendo la cita", done: () => "Cita movida", part: (n) => n ? "Cita movida" : "No se ha podido mover la cita",
     outcomes: { done: ["Movida"], differs: ["La cita ha cambiado"], unknown: ["No se sabe", "Comprueba en Citas si se ha movido"], none: ["Sin mover"] },
   },
+  "appointments.make": {
+    app: "Citas", icon: "calendar", label: "Cita propuesta", title: (when) => when ? `Cita ${when}` : "Una cita nueva",
+    asks: () => "Tu agente propone apuntar una cita",
+    things: () => "Citas", made: (n) => n ? "Cita apuntada" : "Cita nueva", yes: () => "Apuntar la cita",
+    will: () => "Quedará a tu nombre. Puedes moverla o anularla en Citas.",
+    doing: () => "Apuntando la cita", done: () => "Cita apuntada", part: (n) => n ? "Cita apuntada" : "No se ha podido apuntar la cita",
+    outcomes: { done: ["Apuntada"], differs: ["La cita ha cambiado"], unknown: ["No se sabe", "Comprueba en Citas si está apuntada"], none: ["Sin apuntar"] },
+  },
   "plane-tasks.copy": {
     label: "Copia preparada", compares: true,
     starts: "Las copias empiezan de cero: no llevan la fecha del original, ni su estado, su prioridad, sus archivos, sus comentarios o el texto de sus pasos.",
@@ -195,7 +203,7 @@ export default catalogue({
   stops: {
     appointment_moved: "Alguien ya ha cambiado el día o la hora de la cita.", appointment_cancelled: "Alguien ha anulado la cita.",
     appointment_arrived: "Ya se ha apuntado la llegada.", past_slot: "La hora propuesta ya ha pasado.",
-    slot_taken: "Alguien ha apuntado otra cita a esa hora. Pide a tu agente que prepare el cambio de nuevo si quieres que coincidan.",
+    slot_taken: "Alguien ha apuntado otra cita a esa hora. Pide a tu agente que lo prepare de nuevo si quieres que coincidan.",
     client: phrase`Ya no tienes permiso para esto en ${agree("este", "esta")} cliente, así que no se ha seguido.`, access: "Ya no tienes el permiso, o el agente ya no está conectado, así que no se ha seguido.",
     program_off: (program) => `La empresa desactivó ${program ?? "este programa"} para los agentes y no se ha podido terminar en un día.`, late: "No se ha podido terminar en un día.", unavailable: (program) => `${program ?? "El programa"} no ha respondido en un día.`, no_key: (program) => `Tu cuenta${program ? ` de ${program}` : ""} ha estado un día sin conectar.`,
     cannot_receive: "Esa persona ya no puede recibirla.", already_copied: "Esta pieza ya se copió aquí después de prepararlo, y no se ha copiado otra vez.", changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,

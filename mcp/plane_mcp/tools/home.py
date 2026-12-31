@@ -30,6 +30,7 @@ LATER = 'What they left for later in their browser is here too: if they say that
 PREPARED = ('`prepared` is what became of what their agents left prepared these days; `by_you`, what you did. Only what says `waiting` still waits for their yes. The rest is over: '
             'never tell it as pending, and do not advise with it. `result` says how it ended and, if something was not done, `why`. '
             'If nobody knows whether it left or was done, it may be: say it so, with what `result` says to do, and do not offer to prepare it again before the person has looked. ')
+WHICH = 'Where there is no `about`, which one it was is not kept here any more: say so if you tell it, and never take for it another one of the same client that you see here or read somewhere else. '
 MORE = 'There are {count} more that did not fit: say how many wait in all, `count`. '
 MORE_PREPARED = 'There are {count} more changes before these. '
 FAILED = 'Could not read {names}: say so, and never that there is nothing there. '
@@ -84,6 +85,8 @@ def told(body):
         message += LATER
     if body['prepared']:
         message += PREPARED
+        if any('about' not in one and one.get('waiting') is not True for one in body['prepared']):
+            message += WHICH
     for key, text in (('more', MORE), ('prepared_more', MORE_PREPARED)):
         if body[key]:
             message += text.format(count=int(body[key]))

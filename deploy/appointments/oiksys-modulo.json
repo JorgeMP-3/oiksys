@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "appointments",
   "tipo": "aplicacion",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "titulo": "Citas",
   "descripcion": "Quién viene cada día, a qué hora y para qué.",
   "ruta": "/citas/",
@@ -28,6 +28,19 @@
       "time": { "type": "string", "maxLength": 5, "help": "New time, HH:MM on the company clock" },
       "from_date": { "type": "date", "optional": true, "help": "Leave both from_date and from_time out for the next appointment. For another one, give the original date and time the person named" },
       "from_time": { "type": "string", "maxLength": 5, "optional": true, "help": "Original time, HH:MM, only with from_date" }
+    },
+    "prepare": "/api/citas/v1/propuesta", "do": "/api/citas/v1/aprobada", "check": "/api/citas/v1/hecha",
+    "leaves": false, "undo": false, "shows": ["title"], "maxItems": 1
+  }, {
+    "id": "appointments.make", "version": "1", "dueno": "appointments", "tipo": "accion",
+    "purpose": "Preparar una cita nueva con un cliente",
+    "permisos": ["appointments:editar"], "por_cliente": true, "datos_personales": true,
+    "input": {
+      "client": { "type": "client", "action": "editar" },
+      "date": { "type": "date", "help": "YYYY-MM-DD" },
+      "time": { "type": "string", "maxLength": 5, "help": "HH:MM on the company clock. Ask for it if the person did not say it" },
+      "reason": { "type": "string", "maxLength": 120, "help": "What it is for, in a few words of the person, as a title: «Cerrar el presupuesto»" },
+      "both_at": { "type": "string", "maxLength": 5, "optional": true, "help": "Leave it out. Only after a refusal because that time has another appointment, if the person then says that they want both: that time again, HH:MM" }
     },
     "prepare": "/api/citas/v1/propuesta", "do": "/api/citas/v1/aprobada", "check": "/api/citas/v1/hecha",
     "leaves": false, "undo": false, "shows": ["title"], "maxItems": 1
