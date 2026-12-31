@@ -34,19 +34,19 @@ const folded = (text) => text.normalize("NFKC").toLowerCase();
 /** The words of a message that call everybody in its place, compared as the server does. */
 export const callsIn = ({ everybody }, text) => everybody.filter((one) => folded(text).includes(folded(one)));
 /** A letter that answers none: who it is for, by the card of a client or because they wrote. With `why` it cannot go any more, and of a client that is not seen there is nothing else. */
-function letterOf({ from, name = null, asks = null, to, contact, wrote, ready, why } = {}, timeZone) {
+function letterOf({ from, name = null, to, contact, wrote, ready, why } = {}, timeZone) {
   const client = (one) => words(one?.id) && words(one.name), lost = why === "client";
-  if (!words(from) || name !== null && !words(name) || asks !== null && !words(asks) || typeof ready !== "boolean" || ![null, "contact", "client"].includes(why) || (lost ? to !== null || contact !== null || wrote !== null : !words(to) || (contact === null) === (wrote === null))
+  if (!words(from) || name !== null && !words(name) || typeof ready !== "boolean" || ![null, "contact", "client"].includes(why) || (lost ? to !== null || contact !== null || wrote !== null : !words(to) || (contact === null) === (wrote === null))
     || contact && (!words(contact.name) || contact.role !== null && !words(contact.role) || !client(contact.client))
     || wrote && (wrote.name !== null && typeof wrote.name !== "string" || !["passed", "failed", "unknown"].includes(wrote.check) || !moment(wrote.received_at) || wrote.known !== null && !(words(wrote.known?.name) && client(wrote.known.client)))) invalid();
   const named = (one) => one && { name: clean(one.name), role: one.role ? clean(one.role) : null, client: { id: one.client.id, name: clean(one.client.name) } };
-  return { from, name, asks: asks && clean(asks), to, contact: named(contact), wrote: wrote && { ...wrote, name: clean(wrote.name ?? ""), known: named(wrote.known), received: arrival(wrote.received_at, timeZone, "long") }, ready, why };
+  return { from, name, to, contact: named(contact), wrote: wrote && { ...wrote, name: clean(wrote.name ?? ""), known: named(wrote.known), received: arrival(wrote.received_at, timeZone, "long") }, ready, why };
 }
 function partOf(part, waits, mail, timeZone) {
   const reply = mail ? part?.reply : null, message = part?.message ? messageOf(part.message) : null, letter = part?.letter ? letterOf(part.letter, timeZone) : null, lost = letter?.why === "client";
   if (letter && (mail || message || part.client !== null || part.things !== 1 || !lost && !words(part.text))) invalid();
   if (message && (mail || part.client !== null || part.things !== 1 || waits && !words(part.text))) invalid();
-  if (mail && (!words(reply?.from) || reply.name != null && !words(reply.name) || reply.asks != null && !words(reply.asks) || !words(reply.to) || !words(part.text) || part.client !== null
+  if (mail && (!words(reply?.from) || reply.name != null && !words(reply.name) || !words(reply.to) || !words(part.text) || part.client !== null
     || reply.received_at != null && !moment(reply.received_at)
     || ![undefined, null, "outside"].includes(reply.answered) && !(["sent", "maybe"].includes(reply.answered) && moment(reply.answered_at))
     || !["passed", "failed", "unknown"].includes(reply.check) || typeof reply.ready !== "boolean")) invalid();
@@ -56,7 +56,7 @@ function partOf(part, waits, mail, timeZone) {
     || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due)) && (one.notes === undefined || Array.isArray(one.notes) && one.notes.every(words))))
     || without !== null && !Array.isArray(without) || text !== null && typeof text !== "string"
     || (waits ? !client && !mail && !message && !letter || !items && !lost : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
-  return { ...(reply ? { reply: { ...reply, asks: reply.asks ? clean(reply.asks) : null, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), ...(letter ? { letter } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
+  return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), ...(letter ? { letter } : {}), client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
     items: items?.map((one) => ({ title: clean(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, notes: one.notes?.map(clean) ?? [] })) ?? null,
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }

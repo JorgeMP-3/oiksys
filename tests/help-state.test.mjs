@@ -301,6 +301,8 @@ test("connecting an agent, saying yes to what it prepares and taking somebody ou
   assert.deepEqual([/Conectarlo/.test(last("agente", {}, { agents: true })), /Conectarlo/.test(last("agente", {}, { agents: true, guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }] }))], [false, true]);
   // Until a permission is given an agent reads nothing of the applications: it is said where there is one to give. And where a task ends, only where there are tasks.
   assert.deepEqual([/«Permitir»/.test(last("agente", { sources: ["changes"] }, { agents: true })), /«Permitir»/.test(last("agente", {}, { agents: true }))], [true, false]);
+  // One press gives a whole list, except the mail, that only whoever has it here reads about.
+  assert.deepEqual([{}, { catalogue: [{ items: [{ id: "mail" }] }] }].map((data) => { const said = last("agente", { ...data, sources: ["changes"] }, { agents: true }); return [/junto a «Leer» o a «Preparar cambios»/.test(said), /correo se permite aparte/.test(said)]; }), [[true, false], [true, true]]);
   assert.deepEqual([/en Plane/.test(last("aprobar", { sources: ["changes"], catalogue: [{ items: [{ id: "plane-tasks" }] }] })), /en Plane/.test(last("aprobar", { sources: ["changes"] }))], [true, false]);
   // None of the three is longer than ten lines.
   for (const one of of({ ...admin, sources: ["changes"] }, { agents: true, guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }] }).filter((one) => ["agente", "aprobar", "baja"].includes(one.id))) assert.ok(one.steps.length <= 9, one.id);

@@ -6,7 +6,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import W from "./es-work.js";
 import T from "./es-profile.js";
 import { noticePreference } from "./profile-notices.js";
-import { LINES, mayDo, serverName, when } from "./agents-model.js";
+import { apart, lacksMail, LINES, mayDo, missing, serverName, when } from "./agents-model.js";
 import { quoted, twins } from "./agent-reads.js";
 import { named } from "./agent-record.js";
 import { recordView } from "./agent-record-view.js";
@@ -216,31 +216,49 @@ export function mountProfile(place, { profile, about, data, who, inMenu, role, s
   /** Connecting an agent, the ones there are and how each one is disconnected. It is said that one has ended only when the server has. */
   function doorPart({ agents, busy, problem }) {
     if (agents.kind === "loading") return waits;
-    const look = () => profile.readAgents(), wrong = ["allowRead", "stopRead"].includes(problem?.action) ? problemLine(d.readFailed, retry(look)) : problem?.action === "end" ? problemLine(d[problem.kind](problem.title), problem.kind === "unknown" ? retry(look) : nothing) : nothing;
-    if (agents.kind === "down") return wrong === nothing ? problemLine(d.down, retry(look)) : wrong;
+    /** What one press could not give, by its name. It is said in its group and, if nothing of that group is offered any more, above. */
+    const leftOf = ({ left, some }) => problemLine(some || left.length === 1 ? d.left(T.list(left.map((purpose) => `«${purpose}»`)), some) : d.leftAll);
+    const inGroup = (one, { proposal, disabled }) => problem?.kind === "left" && problem.agent === one.id && problem.proposal === Boolean(proposal) && !disabled;
+    const look = () => profile.readAgents(), wrong = problem?.kind === "left" ? leftOf(problem) : ["allowRead", "allowAll", "stopRead"].includes(problem?.action) ? problemLine(d.readFailed, retry(look)) : problem?.action === "end" ? problemLine(d[problem.kind](problem.title), problem.kind === "unknown" ? retry(look) : nothing) : nothing;
+    if (agents.kind === "down") return wrong === nothing || problem.kind === "left" ? problemLine(d.down, retry(look)) : wrong;
     const { connected, ended, may, address } = agents, end = (one) => ask({ title: d.ask(one.program), text: d.askText, body: (close) => askEnd(close, button({ label: d.end, variant: "primary", click: () => { close(); profile.endAgent(one); } })) });
     // While it is being kept no button can be pressed, and the one that was loses the focus: it has it again.
     const press = (one, read) => async ({ currentTarget }) => { await profile.readAccess(one, read); if (currentTarget.isConnected && document.activeElement === document.body) currentTarget.focus({ preventScroll: true }); };
+    /** The button of a group goes when nothing is left to give: who pressed it with a key goes on from the name of the group. */
+    const pressAll = (one, reads) => async ({ currentTarget }) => {
+      const group = currentTarget.closest(".ok-let");
+      await profile.allowAll(one, reads);
+      if (document.activeElement === document.body) (currentTarget.isConnected ? currentTarget : group.querySelector("h4"))?.focus({ preventScroll: true });
+    };
     /** One permission: what it is for, in the words of its application, whether it is given, and its button. */
-    const permit = (one) => (read) => {
-      const label = read.allowed ? d.stopRead : d.allowRead;
-      return html`<li><span><b>${read.purpose}</b>${read.allowed ? html`<small class=${read.disabled ? nothing : "ok-let-on"}><span>${icon("check")}${d.allowed}</span></small>` : nothing}</span>
+    const permit = (one, others) => (read) => {
+      const label = read.allowed ? d.stopRead : d.allowRead, note = lacksMail(read, one.reads) ? d.lacksMail : others && apart(read) && !read.allowed && !read.disabled ? d.apart : null;
+      return html`<li><span><b>${read.purpose}</b>${read.allowed ? html`<small class=${read.disabled ? nothing : "ok-let-on"}><span>${icon("check")}${d.allowed}</span></small>` : nothing}${note ? html`<small>${note}</small>` : nothing}</span>
         <button type="button" class="ok-btn ${read.allowed ? "is-quiet" : ""}" aria-label=${label + " · " + read.purpose} ?disabled=${!!busy} @click=${press(one, read)}>${label}</button></li>`;
     };
-    const permits = (one, title, rows, note) => (rows.length ? html`<div class="ok-let" role="group" aria-label=${title}><h4>${title}</h4>${note ? html`<p class="ok-quiet">${note}</p>` : nothing}<ul class="ok-todos">${rows.map(permit(one))}</ul></div>` : nothing);
+    /** `give`: what one press gives of these, each one as with its own button. Whoever only hears the button hears what they are too. */
+    const permits = (one, title, rows, note, give = []) => {
+      if (!rows.length) return nothing;
+      const name = d.allowAll(give.length);
+      return html`<div class="ok-let" role="group" aria-label=${title}>
+        <div class="ok-let-head"><h4 tabindex="-1">${title}</h4>${give.length ? html`<button type="button" class="ok-btn is-primary" aria-label=${name + " · " + title} aria-description=${give.map((read) => read.purpose).join(". ")} ?disabled=${!!busy} @click=${pressAll(one, give)}>${name}</button>` : nothing}</div>
+        ${note ? html`<p class="ok-quiet">${note}</p>` : nothing}${inGroup(one, rows[0]) ? leftOf(problem) : nothing}<ul class="ok-todos">${rows.map(permit(one, rows.length > 1))}</ul></div>`;
+    };
     /** What reads apart from what prepares a change, and first what the company has turned off. Of several agents, only the first one has it unfolded. */
     const lets = (one, i) => {
       if (!one.reads) return nothing;
       const off = [...new Set(one.reads.map((read) => read.disabled).filter(Boolean))], on = one.reads.filter((read) => !read.disabled), given = one.reads.filter((read) => read.allowed).length;
+      // What goes apart is the last one, out of what the button of its group has under it.
+      const toRead = on.filter((read) => !read.proposal).sort((a, b) => apart(a) - apart(b)), toPrepare = on.filter((read) => read.proposal);
       const all = html`<div class="ok-lets">${off.map((name) => permits(one, d.programOff(name), one.reads.filter((read) => read.disabled === name)))}
-        ${permits(one, d.toRead, on.filter((read) => !read.proposal), d.stays)}${permits(one, d.toPrepare, on.filter((read) => read.proposal), d.proposalNote)}</div>`;
+        ${permits(one, d.toRead, toRead, d.stays, missing(toRead))}${permits(one, d.toPrepare, toPrepare, d.proposalNote, missing(toPrepare))}</div>`;
       return html`<p><b>${d.given(given, one.reads.length)}</b>${given || i ? nothing : ` ${d.giveOne}`}</p>${i ? html`<details class="ok-more-of"><summary>${d.permits}</summary>${all}</details>` : all}`;
     };
     const line = (one, i) => html`<li data-key=${one.id}><span><b>${one.program}</b><small><span>${d.since(when(one.since))}</span><span>${one.used === null ? d.never : d.used(when(one.used))}</span></small><small><span>${one.goesTo ? d.from(one.goesTo) : d.device}</span>${one.verified ? nothing : html`<span>${d.unverified}</span>`}</small></span>
       <button type="button" class="ok-btn" aria-label=${d.endOf(one.program, when(one.since))} ?disabled=${busy === "end"} @click=${() => end(one)}>${d.end}</button>
       <p>${mayDo(one, may)}</p>${lets(one, i)}</li>`;
     const first = connected.slice(0, 5), rest = connected.slice(5);
-    return html`${wrong}
+    return html`${connected.some((one) => one.reads?.some((read) => inGroup(one, read))) ? nothing : wrong}
       ${connected.length ? block(d.list, html`<ul class="ok-todos is-agents">${repeat(first, (one) => one.id, line)}</ul>${rest.length ? html`<details class="ok-more-of"><summary>${d.more(rest.length)}</summary><ul class="ok-todos is-agents">${repeat(rest, (one) => one.id, (one) => line(one, 1))}</ul></details>` : nothing}${connected.some((one) => one.reads) ? quiet(d.readNote) : nothing}${connected.some((one) => !one.verified) ? quiet(d.unverifiedNote) : nothing}`) : nothing}
       ${!may ? html`<p class="ok-note">${owner && desk ? html`${d.deniedYou} <a href=${desk.href}>${desk.label}</a>.` : asked(d.denied)}</p>` : connected.length ? html`<details class="ok-more-of"><summary>${d.another}</summary>${connectPart(address, problem)}</details>` : block(d.connect, connectPart(address, problem))}
       ${ended.length ? html`<details class="ok-more-of"><summary>${d.ended} <span>${ended.length}</span></summary><ul class="ok-panel-list">${ended.map((one) => html`<li>${one.program} <span class="ok-quiet">${[d.endedBy[one.by] ?? d.endedOther, one.ended !== null && when(one.ended)].filter(Boolean).join(", ")}</span></li>`)}</ul></details>` : nothing}`;

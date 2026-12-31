@@ -46,7 +46,11 @@ export default catalogue({
       given: (n, all) => (n === 0 ? "Todavía no le has dado ningún permiso." : n === all ? (n === 1 ? "Le has dado su permiso." : `Le has dado los ${all} permisos.`) : `Le has dado ${n} de ${all} permisos.`), giveOne: "Pulsa «Permitir» en lo que quieras que lea o prepare.",
       permits: "Ver sus permisos", toRead: "Leer", toPrepare: "Preparar cambios", allowed: "Permitido",
       proposalNote: "También necesita permiso para leer lo que va a cambiar. Solo tú puedes aprobarlo, en Inicio.",
-      allowRead: "Permitir", stopRead: "Quitar permiso", readNote: "Salir del portal no detiene al agente. Para impedir que siga leyendo, quita el permiso o desconecta el agente.", stays: "Lo que lea puede quedar en el chat.",
+      allowRead: "Permitir", stopRead: "Quitar permiso", allowAll: (n) => (n === 1 ? "Permitir el que falta" : `Permitir los ${n} que faltan`),
+      // Reading one's mail is not given among other things.
+      apart: "Se decide aparte, porque es tu correo.", lacksMail: "Para contestar, también tiene que poder leer tu correo.",
+      left: (names, some) => `No se ha podido permitir ${names}.${some ? " Lo demás, sí." : ""}`, leftAll: "No se ha podido permitir nada. Prueba otra vez.",
+      readNote: "Salir del portal no detiene al agente. Para impedir que siga leyendo, quita el permiso o desconecta el agente.", stays: "Lo que lea puede quedar en el chat.",
       readFailed: "No se pudo confirmar el permiso. Vuelve a mirar la lista.",
       text: "Un agente es tu programa de inteligencia artificial. Entra con tu cuenta y nunca puede más que tú.", down: "Los agentes no responden ahora: no podemos saber cuáles tienes conectados.", list: "Conectados", connect: "Conectar tu agente", another: "Conectar otro agente", which: "Qué programa usas",
       paste: (program) => `Abre esta página en el ordenador donde usas ${program}. Copia esta línea, pégala en el terminal (en Windows, PowerShell) y pulsa Intro:`,
@@ -58,7 +62,7 @@ export default catalogue({
       // Of what is known, an agent changes nothing: it asks and drafts, and a person approves.
       asks: "ver y preparar preguntas y respuestas", neverApproves: "No puede enviar, aprobar, cambiar ni borrar nada.", asYou: "Nunca más que tú.", onlyReads: "No puede cambiar ni borrar nada.", nothing: "Ahora no puede nada: tu cuenta no tiene permiso para usar agentes.", notAllowed: "No puede nada: al conectarlo no le diste ningún permiso.",
       end: "Desconectar", endOf: (program, since) => `Desconectar ${program}, conectado ${since}`, ask: (program) => `¿Desconectar ${program}?`, askText: "Dejará de entrar y no se puede deshacer. Para volver a usarlo tendrás que conectarlo otra vez.",
-      still: (program) => `${program} sigue conectado: no se ha podido desconectar.`, unknown: (program) => `No sabemos si ${program} se ha desconectado, porque los agentes no responden. Vuelve a mirarlo antes de darlo por hecho.`, did: { allowRead: "Permiso concedido", stopRead: "Permiso quitado", end: "Agente desconectado", arrived: "Agente conectado" },
+      still: (program) => `${program} sigue conectado: no se ha podido desconectar.`, unknown: (program) => `No sabemos si ${program} se ha desconectado, porque los agentes no responden. Vuelve a mirarlo antes de darlo por hecho.`, did: { allowRead: "Permiso concedido", allowAll: "Permisos concedidos", stopRead: "Permiso quitado", end: "Agente desconectado", arrived: "Agente conectado" },
       ended: "Desconectados en los últimos 30 días", endedBy: { person: "Lo desconectaste tú", administrator: "Lo desconectó quien administra", program: "Se desconectó desde el programa", expired: "Llevaba 90 días sin entrar", access: "Se cortó porque cambió tu acceso o se recuperó una copia de seguridad" }, endedOther: "Desconectado",
     },
     plugins: "Para tu puesto", how: "Cómo se instalan", soon: "Más adelante", studio: "Antes necesitas invitación a GitHub, cuenta de Claude y estar en el proyecto de Plane.",

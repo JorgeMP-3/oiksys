@@ -18,15 +18,15 @@ export function replyInput(input) {
   return { ref: input.ref, text: replyText(input.text) };
 }
 
-/** What the way out says of a letter, and `asks` apart: the provider that may ask this person again before an agent sends, by its name. Only one that does brings it. */
+/** What the way out says of a letter, and `own_name` apart: its provider writes the name of who sends by itself. Only one that does brings it. */
 export function apart(body) {
-  const { asks, ...rest } = body ?? {};
-  if (asks !== undefined && !(typeof asks === "string" && asks.length <= 60 && legible(asks))) fail(503, "unavailable");
-  return { rest, asks: asks === undefined ? {} : { asks } };
+  const { own_name, ...rest } = body ?? {};
+  if (![undefined, true].includes(own_name)) fail(503, "unavailable");
+  return { rest, own: own_name ? { own_name } : {} };
 }
 
 export function replyOf(body, { ref, text }) {
-  const { rest, asks } = apart(body);
+  const { rest, own } = apart(body);
   const day = value => typeof value === "string" && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
   if (!exact(rest, ["from", "to", "subject", "check", "received_at", "answered", "answered_at", "stamp", "send"]) || !mailAddress(body.from) || !mailAddress(body.to)
     || !day(body.received_at) || !(["sent", "maybe"].includes(body.answered) ? day(body.answered_at) : [null, "outside"].includes(body.answered) && body.answered_at === null)
@@ -35,6 +35,6 @@ export function replyOf(body, { ref, text }) {
     || body.send !== null && (typeof body.send !== "string" || !UUID.test(body.send))) fail(503, "unavailable");
   const { from, to, subject, check, received_at, answered, answered_at } = body;
   // The text is sealed only on approval. The agent gets no view of that seal or of subsequent edits.
-  return { subject, parts: [{ client: { id: null }, do: {}, text, without: [], reply: { from, to, check, received_at, answered, answered_at, ...asks, ready: body.send !== null },
+  return { subject, parts: [{ client: { id: null }, do: {}, text, without: [], reply: { from, to, check, received_at, answered, answered_at, ...own, ready: body.send !== null },
     items: [{ title: to, who: [], due: null, labels: [], seal: { ...body, ref } }] }] };
 }

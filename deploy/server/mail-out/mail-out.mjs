@@ -226,8 +226,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const outgoing = keep.sending(who);
     return open(one.provider)?.send && outgoing?.mailbox === one.mailbox && outgoing.provider === one.provider && outgoing.generation === generation && shown(outgoing).state === "connected" ? outgoing : null;
   }
-  /** A provider that may ask its person again before an agent sends, and that writes the name of whoever sends. They read it before their yes, which answers it. The others say nothing. */
-  const asking = ({ provider }) => (known.get(provider)?.asks ? { asks: known.get(provider).name } : {});
+  /** A provider that writes the name of whoever sends by itself: nobody is told before their yes that it will be the one of here. The others say nothing. */
+  const naming = ({ provider }) => (known.get(provider)?.names ? { own_name: true } : {});
   async function original(pass, generation, reference, closed, wrong = "cannot_reply") {
     const { id, ref } = refersTo(pass.sub, reference), one = alive(pass.sub, generation);
     if (!one || id !== one.id) no(404, "not_found");
@@ -239,7 +239,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     // A stable identity for two different opaque references to the same letter. Message-ID alone is not unique.
     const stamp = createHmac("sha256", hide).update(JSON.stringify([id, ref, letter.at, thread, visible])).digest("hex");
     // IMAP INTERNALDATE, already bound by the stamp. Never trust a Date header or the agent's clock.
-    return { one, thread, letter, preview: { ...visible, received_at: letter.at, ...answerTo(pass.sub, one, letter), ...asking(one), stamp, send: sendingFrom(pass.sub, one, generation)?.id ?? null } };
+    return { one, thread, letter, preview: { ...visible, received_at: letter.at, ...answerTo(pass.sub, one, letter), ...naming(one), stamp, send: sendingFrom(pass.sub, one, generation)?.id ?? null } };
   }
   /** A letter that is not an answer. Its address comes from the portal, that has it in the card of a client, or from the letter that somebody wrote. */
   async function first(pass, generation, { to = null, ref = null }, closed) {
@@ -254,7 +254,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       if (!mailAddress(to) || !mailAddress(one.address)) no(409, "cannot_write");
     }
     const visible = { from: one.address, to, ...from };
-    return { one, preview: { ...visible, ...asking(one), stamp: createHmac("sha256", hide).update(JSON.stringify(["first", one.id, visible])).digest("hex"), send: sendingFrom(pass.sub, one, generation)?.id ?? null } };
+    return { one, preview: { ...visible, ...naming(one), stamp: createHmac("sha256", hide).update(JSON.stringify(["first", one.id, visible])).digest("hex"), send: sendingFrom(pass.sub, one, generation)?.id ?? null } };
   }
   // Once an outside submission is possible, an interrupted request can only look up its receipt.
   function result(pass) {

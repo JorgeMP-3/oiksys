@@ -218,6 +218,61 @@ test("an agent has ended when the server says so, and when nobody knows only the
   assert.deepEqual([blind.profile.state().problem, blind.profile.state().done.action], [null, "end"]);
 });
 
+/** An agent with three things to read and two to prepare. `answer(stamp, given)` is what the server says to each yes: it is kept only with a 200. */
+async function asking(answer = () => ({ status: 200, body: { allowed: true } })) {
+  const given = new Set(), more = [], line = (stamp, own = {}) => ({ id: "app." + stamp, purpose: "Purpose " + stamp, stamp: stamp.repeat(64), allowed: given.has(stamp.repeat(64)), ...own });
+  const list = () => door([{ ...AGENT, reads: ["a", "b", "c", ...more].map((stamp) => line(stamp)), proposals: ["d", "e"].map((stamp) => line(stamp, { proposal: true })) }]);
+  const own = page({ capabilities: { agents: true }, answers: { [DOOR]: list }, write: (method, url) => {
+    const stamp = url.split("/").at(-1), said = answer(stamp[0], given);
+    if (said?.status === 200) given.add(stamp);
+    if (!said) throw new Error("lost");
+    return said;
+  } });
+  await own.profile.start();
+  const agent = () => own.profile.state().agents.connected[0], rows = (proposal = false) => agent().reads.filter((read) => Boolean(read.proposal) === proposal);
+  return { ...own, given, more, agent, rows, asked: () => own.sent.map(([method, url]) => [method, url.replace(`${DOOR}/${AGENT.id}/`, "").replace(/(.)\1+$/, "$1")].join(" ")), allowed: () => agent().reads.filter((read) => read.allowed).map((read) => read.stamp[0]).join("") };
+}
+
+test("one press asks for each thing that was missing on that screen, one by one, and for nothing that came later", async () => {
+  const { profile, more, agent, rows, asked, allowed } = await asking((stamp) => { if (stamp === "a") more.push("f"); return { status: 200, body: { allowed: true } }; });
+  assert.equal(await profile.allowAll(agent(), rows()), true);
+  assert.deepEqual([asked(), allowed(), profile.state().done, profile.state().problem], [["PUT reads/a", "PUT reads/b", "PUT reads/c"], "abc", { action: "allowAll", title: "Codex" }, null]);
+  assert.deepEqual(rows().filter((read) => !read.allowed).map((read) => read.purpose), ["Purpose f"], "the new one waits for its own yes");
+  // What prepares a change has an address of its own. And one alone is one permission.
+  await profile.allowAll(agent(), rows(true));
+  assert.deepEqual([asked().slice(3), allowed()], [["PUT proposals/d", "PUT proposals/e"], "abcde"]);
+  await profile.allowAll(agent(), rows().filter((read) => !read.allowed));
+  assert.deepEqual([asked().at(-1), profile.state().done.action], ["PUT reads/f", "allowRead"]);
+});
+
+test("each one is seen given as soon as the server says so", async () => {
+  const { profile, agent, rows, allowed } = await asking(), seen = [];
+  profile.subscribe(() => { if (profile.state().busy) seen.push(allowed()); });
+  await profile.allowAll(agent(), rows());
+  assert.deepEqual([...new Set(seen)], ["", "a", "ab", "abc"]);
+});
+
+test("one that is refused is said by its name, and the others stay given", async () => {
+  const { profile, agent, rows, asked, allowed } = await asking((stamp) => ({ status: stamp === "b" ? 404 : 200, body: {} }));
+  assert.equal(await profile.allowAll(agent(), rows()), false);
+  assert.deepEqual([asked().length, allowed(), profile.state().done], [3, "ac", null]);
+  assert.deepEqual(profile.state().problem, { action: "allowAll", kind: "left", agent: AGENT.id, proposal: false, left: ["Purpose b"], some: true, title: "Codex" });
+});
+
+test("when nobody answers the rest is not asked for, and the list says what had been given", async () => {
+  const down = await asking(() => ({ status: 503, body: {} }));
+  await down.profile.allowAll(down.agent(), down.rows());
+  assert.deepEqual([down.asked(), down.profile.state().problem.left.length, down.profile.state().problem.some], [["PUT reads/a"], 3, false]);
+  // The answer was lost on the way, and the server had kept it.
+  const lost = await asking((stamp, given) => { if (stamp !== "b") return { status: 200, body: {} }; given.add(stamp.repeat(64)); return null; });
+  await lost.profile.allowAll(lost.agent(), lost.rows());
+  assert.deepEqual([lost.asked(), lost.allowed(), lost.profile.state().problem.left], [["PUT reads/a", "PUT reads/b"], "ab", ["Purpose c"]]);
+  // And if the list does not come either, nobody says what there is.
+  const blind = await asking(() => { blind.all[DOOR] = 503; return null; });
+  await blind.profile.allowAll(blind.agent(), blind.rows());
+  assert.deepEqual([blind.profile.state().problem.kind, blind.profile.state().agents.kind], ["unknown", "down"]);
+});
+
 test("an answer that never comes is not said to have failed: what there is now is read, and what was being ordered stays", async () => {
   const lost = () => { throw new Error("no answer"); }, { profile, all } = page({ write: lost });
   await profile.start();

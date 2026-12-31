@@ -430,8 +430,8 @@ export class Proposals {
       if (words.letter.why === "client") Object.assign(words, { items: null, text: null });
     }
     const lost = [...texts.values()].some(words => words?.letter?.why === "client");
-    // Whoever receives it reads this name, so it is part of what is said yes to. A provider that asks (`asks`) writes the one that it has, which is not known here.
-    if (waits) for (const words of texts.values()) for (const mail of [words?.reply, words?.letter]) if (mail && mail.why !== "client") mail.name = mail.asks ? null : await this.#nameOf(tx, row.person_id);
+    // Whoever receives it reads this name, so it is part of what is said yes to. With `own_name` the provider writes the one that it has, which is not known here.
+    if (waits) for (const words of texts.values()) for (const mail of [words?.reply, words?.letter]) { if (mail && mail.why !== "client") mail.name = mail.own_name ? null : await this.#nameOf(tx, row.person_id); delete mail?.own_name; }
     // Who each name is here, for their photo: only whoever is of the team now, that anybody of the team already sees.
     const faces = await this.#faces(tx, [...texts.values()].flatMap(words => words?.items?.flatMap(item => item.people ?? []) ?? []));
     const itemOf = ({ people, who, ...item }) => ({ ...item, who: who.map((name, n) => ({ name, ...faces.get(people?.[n]) ?? { id: null, photo: null } })) });
