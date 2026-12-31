@@ -115,7 +115,7 @@ First, whoever administers registers OikSys in the program, and leaves the ident
 Then each person opens `/<path>/_key/` and presses «Conectar»:
 
 1. The page makes a secret of 32 bytes, keeps it in `sessionStorage` and sends only its SHA-256. The way out makes the `state` and the PKCE verifier (S256), keeps them for 10 minutes with that mark, the person and their generation, and answers with the address to open.
-2. The person signs in there. The program sends them back to the return address, with `code` and `state`. It is a page of the way out, that takes both out of the address at once and sends them with the secret.
+2. The person signs in there. The program sends them back to the return address, with `code` and `state`. It is a page of the way out, that takes both out of the address at once and sends them with the secret. Any other answer there is a redirect to the same address without them, as [for the mail](oiksys-mail-v1.md#with-the-page-of-the-provider).
 3. The way out accepts them **once,** only from the same person, in the same tab, within the 10 minutes. It changes the code for the keys, with the identifier, the secret, the verifier and the exact return address.
 
 So a return that somebody else began, that was begun in another browser, or that is opened twice, gives nothing. A return with an error, or without a `code`, says that nothing was connected.

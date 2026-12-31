@@ -39,13 +39,15 @@ function questionOf({ id, from, title, text, choices } = {}) {
   return { id, from: clean(from), title: clean(title), text: lines(text), choices: choices.map((one) => ({ id: one.id, label: clean(one.label), denies: one.denies === true })) };
 }
 /** A letter that answers none: who it is for, by the card of a client or because they wrote. With `why` it cannot go any more, and of a client that is not seen there is nothing else. */
-function letterOf({ from, name = null, to, contact, wrote, ready, why } = {}, timeZone) {
+function letterOf({ from, name = null, to, contact, wrote, ready, why, repeats = null } = {}, timeZone) {
   const client = (one) => words(one?.id) && words(one.name), lost = why === "client";
   if (!words(from) || name !== null && !words(name) || typeof ready !== "boolean" || ![null, "contact", "client"].includes(why) || (lost ? to !== null || contact !== null || wrote !== null : !words(to) || (contact === null) === (wrote === null))
     || contact && (!words(contact.name) || contact.role !== null && !words(contact.role) || !client(contact.client))
-    || wrote && (wrote.name !== null && typeof wrote.name !== "string" || !["passed", "failed", "unknown"].includes(wrote.check) || !moment(wrote.received_at) || wrote.known !== null && !(words(wrote.known?.name) && client(wrote.known.client)))) invalid();
+    || wrote && (wrote.name !== null && typeof wrote.name !== "string" || !["passed", "failed", "unknown"].includes(wrote.check) || !moment(wrote.received_at) || wrote.known !== null && ![wrote.known, ...wrote.known?.also ?? []].every((one) => words(one?.name) && client(one.client)))
+    || repeats && !(["sent", "maybe"].includes(repeats.state) && moment(repeats.at))) invalid();
   const named = (one) => one && { name: clean(one.name), role: one.role ? clean(one.role) : null, client: { id: one.client.id, name: clean(one.client.name) } };
-  return { from, name, to, contact: named(contact), wrote: wrote && { ...wrote, name: clean(wrote.name ?? ""), known: named(wrote.known), received: arrival(wrote.received_at, timeZone, "long") }, ready, why };
+  return { from, name, to, contact: named(contact), wrote: wrote && { ...wrote, name: clean(wrote.name ?? ""), known: wrote.known && { ...named(wrote.known), also: (wrote.known.also ?? []).map(named) }, received: arrival(wrote.received_at, timeZone, "long") }, ready, why,
+    repeats: repeats && { state: repeats.state, on: arrival(repeats.at, timeZone, "long") } };
 }
 function partOf(part, waits, mail, timeZone) {
   const reply = mail ? part?.reply : null, message = part?.message ? messageOf(part.message) : null, letter = part?.letter ? letterOf(part.letter, timeZone) : null, lost = letter?.why === "client";

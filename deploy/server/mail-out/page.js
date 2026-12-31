@@ -67,7 +67,7 @@ async function comingBack() {
   history.replaceState(null, "", PAGE);
   const { secret, use, id, provider, address, name = t.mail } = kept;
   if (id && use !== "send") tried.set(id, { provider, address });
-  if (given.has("error") || !given.get("code")) return load(alert(t.there.denied(name)));
+  if (given.has("error") || !given.get("code")) return load(alert(given.has("error") ? t.there.denied(name) : t.there.unfinished));
   host.querySelector(".ok-loading").textContent = t.there.finishing(name);
   const { said, wrong } = secret ? await change(API + "sign-in", "PUT", { code: given.get("code"), state: given.get("state") ?? "", secret }) : { wrong: { code: "sign_in_over" } };
   if (wrong) return load(failed(wrong, name));
@@ -224,4 +224,5 @@ async function load(note, row = null, first = null) {
 }
 
 host.append(el("p", { class: "ok-loading", role: "status" }, t.loading));
-if (location.pathname === PAGE + "return") comingBack(); else load();
+// Somebody left for the page of a provider in this tab and is here without having come back by its address: their session ended meanwhile, or they left it there.
+if (location.pathname === PAGE + "return" || sessionStorage.getItem(KEPT)) comingBack(); else load();

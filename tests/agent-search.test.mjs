@@ -216,7 +216,7 @@ test("what is taken away while it searches is not given: a permission, a client,
 });
 
 test("an application that asks who it is for waits for a permission that is being taken away, and not for the others that ask", {
-  skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent PostgreSQL connections", timeout: 60_000,
+  skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent PostgreSQL connections", timeout: 240_000,
 }, async t => {
   const f = await agency(t), his = await f.connect(MEMBER), hers = await f.connect(OWNER);
   f.piece(f.bakery, "Cartel de Reyes");
@@ -238,6 +238,13 @@ test("an application that asks who it is for waits for a permission that is bein
   };
   assert.equal((await f.find(his, "reyes")).status, 503);
   assert.deepEqual(answered, [false, false], "it was told who it is for with a permission on its way out");
+});
+
+test("a portal has the limits of the contracts: a second for each source and five for each application, and in Inicio eight and thirteen in all", async () => {
+  // The companies of the tests have longer ones, or what is found with the machine full would depend on what came in time.
+  const { AgentSearch } = await import("../src/agent-search.mjs"), { AgentHome } = await import("../src/agent-home.mjs"), now = () => 0;
+  const { answers, limit, wakes } = new AgentHome({}, { now });
+  assert.deepEqual([new AgentSearch({}, { now }).waits, { answers, limit, wakes }], [{ source: 1000, application: 5000 }, { answers: 8000, limit: 13_000, wakes: 1500 }]);
 });
 
 test("an application that does not answer, or says what it was not asked, is a source that failed, and the rest is found", async t => {

@@ -12,6 +12,7 @@ import { build } from "./build.mjs";
 import { INTERNAL_ORIGIN } from "../src/oauth-client.mjs";
 import { testDb } from "./pg.mjs";
 import { tempDir } from "./tmp.mjs";
+import { searchWaits } from "./search-waits.mjs";
 
 import { MATRIX as matrix } from "../src/installation-roles.mjs";
 export const OWNER = "00000000-0000-4000-8000-000000000001", ANA = "00000000-0000-4000-8000-000000000002",
@@ -81,7 +82,7 @@ export async function bff(t, { rolesMatrix = matrix, tools = true, permission, b
     try { const manifest = JSON.parse(await readFile(join(path, "oiksys-modulo.json"), "utf8")); await registerFixture(toolsRoot, manifest, path); } catch {}
   }
   const server = createBffServer({ dist, websDir: join(directory, "webs"), key, secret: "synthetic-herramientas-" + "s".repeat(40),
-    ownerIds: [OWNER], matrix: rolesMatrix, workspace: "demo", search, clientsPanel, ...services,
+    ownerIds: [OWNER], matrix: rolesMatrix, workspace: "demo", search, searchWaits, clientsPanel, ...services,
     get views() { return typeof views === "function" ? views() : views; },
     ...(signer ? { identity: { signer, isInternalRequest: async () => true } } : {}), tools: tools ? { dir: toolsRoot, actions } : null }, {
     db, now, renderFrame, collector, toolPermission: permission ? async (personId, toolId, tx) => {

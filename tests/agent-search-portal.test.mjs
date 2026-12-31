@@ -127,7 +127,7 @@ test("a telephone and a text that are corrected while it searches come as they w
 });
 
 test("searches go on beside each other, and a permission that is taken away waits for the one that had begun, and the search for it", {
-  skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent PostgreSQL connections", timeout: 60_000,
+  skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent PostgreSQL connections", timeout: 240_000,
 }, async t => {
   const f = await office(t), his = await f.connect(READER), hers = await f.connect(OWNER), there = ["client: Óptica del Río"], take = () => f.give(READER, [], ...ALL);
   // His search has looked for the second time and is not over: hers ends, and nobody takes anything away from him until it is.

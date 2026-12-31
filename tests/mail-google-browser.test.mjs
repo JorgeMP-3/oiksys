@@ -138,6 +138,10 @@ test("a person goes to the page of Google and comes back connected, and what the
     await page.goto(address + "/buzon/_key/return?code=x&state=y");
     await alert("ya no vale");
     await page.getByText(`${HIS} está conectado.`).waitFor();
+    // Their session ended while they were there: after signing in again, this page says that nothing was connected, and not that they refused.
+    await page.evaluate(() => sessionStorage.setItem("oiksys.sign-in.buzon", "{}"));
+    await page.goto(address + "/buzon/_key/");
+    await alert("No has terminado de entrar");
     there.registration.wrong = "invalid_client";
     await ask(agent, { operation: "mail.written-by@1", who: "Luis" });
     await page.reload();

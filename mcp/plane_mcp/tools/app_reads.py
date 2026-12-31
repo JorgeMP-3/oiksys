@@ -272,7 +272,8 @@ def register(server, bridge):
                 again = ' That letter had already been answered. Tell the person: sending this one answers it twice.' if body.get('answered') is True else ''
                 return {'result': 'prepared', 'things': 1, 'message': 'A draft waits in Inicio for 24 hours. Nothing sent. The person alone reviews it there.' + LATER + again}
             if operation == WRITE_FIRST:
-                return {'result': 'prepared', 'things': 1, 'message': 'A mail waits in Inicio for 24 hours. Nothing sent. The person alone reads there the address, who that is and the words, corrects them and sends it.' + LATER}
+                again = ' A mail with these same words already went to that address, or may have. Tell the person: sending this one repeats it.' if body.get('repeated') is True else ''
+                return {'result': 'prepared', 'things': 1, 'message': 'A mail waits in Inicio for 24 hours. Nothing sent. The person alone reads there the address, who that is and the words, corrects them and sends it.' + LATER + again}
             if not clients:
                 # A personal change: where it goes is written in the program, so it is only for its person.
                 return {'result': 'prepared', 'things': 1, 'message': 'A message waits in Inicio for 24 hours. Nothing sent. The person alone reads there where it goes and its words, corrects them and says yes.' + LATER}

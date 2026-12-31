@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { searchWaits } from "../test-support/search-waits.mjs";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
 const { company } = await import("../test-support/context-company.mjs");
@@ -152,7 +153,7 @@ test("an expired answer search never starts reading and a timeout is local to th
   permissions.checkCatalogue = async (id, tx) => {
     checked = true;
     const [row] = await tx.query("SELECT setting::int AS ms FROM pg_settings WHERE name='statement_timeout'");
-    assert.ok(row.ms > 0 && row.ms <= 1000);
+    assert.ok(row.ms > 0 && row.ms <= searchWaits.source, "what is left of the time of the search");
     return catalogue(id, tx);
   };
   await assert.rejects(context.searchable(READER, [], performance.now() - 1, () => false), /timeout/);

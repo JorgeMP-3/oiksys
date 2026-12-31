@@ -41,7 +41,7 @@ export default {
   // The providers where each person signs in with a page that is not ours, and says yes there.
   there: {
     goes: (name) => `Entras en la página de ${name} y le dices que OikSys puede leer tu correo. OikSys no ve tu contraseña.`, enter: (name) => `Entrar con ${name}`,
-    done: "Permiso guardado.", denied: (name) => `No has dado permiso en ${name}. No se ha guardado nada.`, finishing: (name) => `Terminando de conectar con ${name}…`,
+    done: "Permiso guardado.", denied: (name) => `No has dado permiso en ${name}. No se ha guardado nada.`, unfinished: "No has terminado de entrar y no se ha conectado nada. Vuelve a empezar aquí.", finishing: (name) => `Terminando de conectar con ${name}…`,
     until: (at, now = Date.now()) => (new Date(at) - now < MONTH ? `La conexión se acaba el ${day(at)}. Vuelve a entrar antes.` : `La conexión dura hasta el ${day(at)}.`),
     change: (several) => (several ? "Volver a entrar o cambiar de correo" : "Volver a entrar"),
     send: (name) => `${name} te pedirá otro permiso, solo para enviar. Después, permite a tu agente preparar respuestas o correos nuevos en Mi perfil. Cada envío lo decides tú en Inicio.`,

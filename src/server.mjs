@@ -247,7 +247,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     client: connectorClient({ ...config.agents, fetchImpl }) }) : null;
   const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
-  if (appReads && config.search) appReads.search = new AgentSearch(appReads, { now, adapters: () => searchAdapters({ permissions, context, tools: publishedTools, toolPermission }) });
+  if (appReads && config.search) appReads.search = new AgentSearch(appReads, { now, waits: config.searchWaits, adapters: () => searchAdapters({ permissions, context, tools: publishedTools, toolPermission }) });
   // What each read of Inicio is answered to an agent: the same as to the page, for the same person. Nothing of a session is here, and nothing that writes.
   if (appReads) appReads.home = new AgentHome(appReads, { now, timeZone: TIME_ZONE, did: agentReads,
     page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }),
@@ -1636,7 +1636,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (query.length < 2 || query.length > 100 || !selected.length || new Set(selected).size !== selected.length || selected.some(s => !SEARCH_SOURCES.includes(s))) throw new OAuthError(400, "invalid_request");
           const adapters = searchAdapters({permissions, context, tools: publishedTools, toolPermission}).filter(a => selected.includes(a.fuente));
           res.setHeader("Cache-Control", "private, no-store");
-          return json(res, 200, await search(adapters, {identity, session, query}, undefined, () => permissions.mark(identity.id)));
+          return json(res, 200, await search(adapters, {identity, session, query}, config.searchWaits?.source, () => permissions.mark(identity.id)));
         }
         if (path === "/api/capacidades/v1") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");

@@ -95,12 +95,14 @@ Some providers take no password: each person signs in with their page and says y
 **What comes back is good for the person who left, in that tab, once, for ten minutes.**
 
 1. The page makes a secret, keeps it in `sessionStorage` and sends only its hash. The way out remembers who left, for what, which mailbox was expected and with which registration, and gives the address of the provider.
-2. Whoever comes back brings `code` and `state`, which leave the address bar and the history at once. The page sends them with its secret. Another person, another tab, a second time or a restart of the way out is `sign_in_over`, and nothing is asked for.
+2. Whoever comes back brings `code` and `state`, which leave the address bar and the history at once. The page sends them with its secret. Another person, another tab, a second time or a restart of the way out is `sign_in_over`, and nothing is asked for. **Any other answer at that address is a redirect to the same one without them:** the portal, if the session is over or a permission was lost; the gateway, if something is down or being updated; the way out, with a pass that is not good. From there the portal leads to the sign-in and back to this page, which says that nothing was connected.
 3. The way out exchanges the code, with the verifier that never left it.
 4. **Before keeping anything,** it compares the account that signed in there with the mailbox that was expected (`another_account`, which says which one it was), and what was given with what was asked for. Less is `less_given`, with which part: `read` or `send`, `account` (whose it is) or `lasting` (that it is good when they are not there). More is `more_given`, and is not kept either.
 5. It opens the mailbox once. Then, as with a password, it asks the portal again, and keeps the key.
 
 **What was half way is over when the provider is taken off,** also if it is on again when the person comes back: `sign_in_over`. `may()` is asked right before each request that carries the code, the secret of the company or a key, in the page and in the door, so whoever waited for their turn sends nothing. The page sends the `stamp` of what the person read when they leave for the provider, as with a password.
+
+**What is left.** A person can be sent the address of the provider by somebody else of the company, and say yes there for an application that they know. Nothing is kept: they come back in their own browser, and only whoever began can end it. That one would need the address that they come back with, and no answer of the company leaves it in sight. It is only there if their browser reaches no server at all, and they pass it on within ten minutes.
 
 What is not kept is ended there too, unless that account is connected here: the provider would end that one as well.
 
@@ -199,11 +201,15 @@ The agent calls `prepare_change("mail.write@1", {to, client, subject, text})` or
 
 For the live preparation pass `/me.input` has the address of the contact, `to`, or the `ref`. The way out gives `{from, to, name, check, received_at, stamp, send}`, and `own_name` as in a reply: the last three of whoever wrote are null for a contact. The stamp binds the connection and all of that.
 
-**Before the yes, its person reads the whole address and who that is,** which are not the same thing. The part has `letter: {from, to, contact, wrote, ready, why}`. `contact` is `{name, role, client}`, as the team wrote it in the card. `wrote` is `{name, check, received_at, known}`: the name that a stranger gave, the check of the sender as in a reply, and in `known` the contact with that same address in the card of a client that this person sees, or null. They can correct the subject and the text, and send both with the yes. Not the address: another one is written by the person, in their mailbox.
+**Before the yes, its person reads the whole address and who that is,** which are not the same thing. The part has `letter: {from, to, contact, wrote, ready, why, repeats}`. `contact` is `{name, role, client}`, as the team wrote it in the card. `wrote` is `{name, check, received_at, known}`: the name that a stranger gave, the check of the sender as in a reply, and in `known` the contact with that same address in the card of a client that this person sees, or null. If more have that address, the others are in `known.also`, and the page says them all. They can correct the subject and the text, and send both with the yes. Not the address: another one is written by the person, in their mailbox.
 
 **It is looked at again** each time that it is shown, before it leaves and after the mail server asks for the words. If the contact is not there or has another name or address, `why` is `contact`. If the person does not see that client any more, `why` is `client`, and nothing else of the letter is said: neither the subject nor the text. One with `why` can only be discarded, and one that was on its way stops with that reason. A contact who is corrected back is the same again.
 
 It leaves [once](#submitting-once), with the receipt of a reply, and without `In-Reply-To` or `References`. The letter that a `ref` names is not marked as answered by it.
+
+**The same letter twice is said, and is not refused.** With the same address, subject and words, while one waits another is `already_proposed`, whether the agent said a name or a `ref`; that counts as a name of nobody, because it says that two are of one address. Once it has left, or nobody knows whether it did, another one can be prepared: `repeats` is `{state, at}`, `sent` or `maybe` and when, Inicio says it above the address, and `prepare_change` gives `repeated: true`. It is of what the agent prepared: a letter that its person corrected before sending it counts as the one that was prepared.
+
+**One with the key of the mailbox in its words does not leave,** and its reason is `has_key`. Its subject and its words are erased at that moment, and what stays until it is read is who it was for and why it did not go.
 
 ### Submitting once
 
