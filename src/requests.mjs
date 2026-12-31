@@ -119,9 +119,8 @@ export class RequestStore {
   /** Whether an area can answer, without counting whoever asks: somebody confirms what somebody writes. `drafter`: whoever wrote the
    * draft that waits, who counts as somebody who writes also when they are of another area since. */
   answers(crowd, area, asker, drafter = null) {
-    const others = crowd.filter(one => one.id !== asker);
-    return this.areas.has(area) && others.some(who => who.role === area && who.may("context", "confirmar")
-      && others.some(author => (author.role === area || author.id === drafter) && author.may("context", "editar") && mayConfirm({ confirm: true }, who.id, author.id)));
+    const others = crowd.filter(one => one.id !== asker), authors = others.filter(one => (one.role === area || one.id === drafter) && one.may("context", "editar"));
+    return this.areas.has(area) && others.some(who => who.role === area && who.may("context", "confirmar") && authors.some(author => mayConfirm({ confirm: true }, who.id, author.id)));
   }
   /** Which of the three ways to approve somebody has now, with the draft there is and the texts of the client. */
   choices(me, { row, may, access }, texts, drafterWrites) {
