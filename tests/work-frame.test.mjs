@@ -259,16 +259,20 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.deepEqual([writes.filter((path) => path === "/auth/logout").length, await out.isEnabled()], [1, true]);
     });
 
-    open("an older page can be retried if the frame fails to load", "/next/", async ({ page, origin }) => {
-      await page.locator(".ok-row").first().waitFor();
-      await page.route("**/_frame/v1/work-frame.js", (route) => route.abort(), { times: 1 });
-      await page.goto(origin + "/next/conexiones/");
+    test("an older page can be retried if the frame fails to load", async (t) => {
+      // Interrupt the first import, before the browser has a copy of the versioned module.
+      const page = await browser.newPage(context), errors = [];
+      t.after(() => page.close());
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.route((url) => url.pathname === "/_frame/v1/work-frame.js", (route) => route.abort(), { times: 1 });
+      await page.goto(demo.address + "/next/conexiones/");
       const retry = page.getByRole("alert").getByRole("link", { name: "Reintentar" });
       await retry.waitFor();
       const session = page.waitForResponse("**/auth/session");
       await retry.click();
       assert.equal((await session).status(), 200);
       await page.locator("#ok-main h1").waitFor();
+      assert.deepEqual(errors, []);
     });
 
     open("an older page of the frame keeps nothing when the session has ended", "/next/conexiones/", async ({ page }) => {
