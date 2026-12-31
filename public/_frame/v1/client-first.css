@@ -49,7 +49,8 @@
 .ok-work .ok-first-apps a { display: flex; align-items: center; gap: 0.875rem; color: inherit; text-decoration: none; line-height: 1.25; }
 .ok-first-apps a:hover b { text-decoration: underline; text-underline-offset: 0.25rem; }
 .ok-first-work small { display: block; margin-top: 0.25rem; color: var(--ok-fg-2); }
-.ok-first-icon { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; }
+.ok-first-icon { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; background: var(--ok-accent); color: var(--ok-on-accent); }
+[data-ok-mode="dark"] .ok-first-icon { background: var(--ok-surface-2); color: var(--ok-accent); }
 .ok-work .ok-first-icon .ok-ic { width: 60%; height: 60%; }
 .ok-first-cues { margin-top: 1rem; }
 .ok-first-cues p { text-wrap: wrap; color: var(--ok-fg-2); margin-bottom: 0.75rem !important; }

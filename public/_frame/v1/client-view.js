@@ -168,7 +168,7 @@ export function clientView({ clients, starting, data, blocks, known, readerAdmin
     const cardNow = clients.answer("card"), figures = others.filter(({ id }) => id === "app:adverts" || dated.some(block => block.id === id));
     const writable = whole && !isCompany(one.name) && !clients.state().list.old && cardNow?.kind === "ready" && cardNow.writes && said?.kind === "ready" && said.writes;
     // Once opened here, a save updates the contact, notes and count in place until the person leaves this client.
-    const empty = writable && !said.texts.length && !said.deleted.length && others.length === figures.length &&
+    const empty = writable && !clients.workReading() && !said.texts.length && !said.deleted.length && others.length === figures.length &&
       (!now.lead || now.lead.row.source === "proposed") && ![now.others, now.arrived, now.pieces, now.tasks, now.next, now.last, now.off].some(rows => rows.length);
     const start = starting.seen(writable && (starting.here(one.id) || empty) ? one : null);
     if (start && !deciding) return html`<article class="ok-cl ok-first" aria-labelledby="ok-client-title" data-known>

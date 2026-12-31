@@ -274,6 +274,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const start = page.locator(".ok-first"), call = start.locator(".ok-first-call"), write = start.locator(".ok-first-write"), quick = start.locator(".ok-first-quick");
     await write.waitFor();
     assert.equal(await start.getByText("Copiar el encargo").count(), 0);
+    const marks = await start.locator(".ok-first-icon").evaluateAll(all => all.map(mark => getComputedStyle(mark).backgroundColor));
+    assert.ok(marks.length && marks.every(colour => colour !== "rgba(0, 0, 0, 0)"), "each application has its square");
     const list = (await api(at + "/sharing")).body.people;
     const person = list.find(row => row.editable), button = start.locator("button.ok-first-person").getByText(person.display_name.split(" ")[0], { exact: true });
     const still = list.filter(row => row.all);

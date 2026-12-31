@@ -1,4 +1,4 @@
-// The same client while there is no work, person to call or text yet. Its own editors keep the drafts.
+// A client without work or notes yet. Its own editors keep the drafts throughout the visit.
 import { html, nothing } from "./lib/lit-html.js";
 import { agentFace, face, logo } from "./faces.js";
 import { button, doneLine, icon, loading, problemLine, programIcon } from "./work-controls.js";
@@ -149,15 +149,15 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
   }
   function work({ client }, app, figures) {
     const link = (item, href, [title, line], out = false) => html`<a href=${href} target=${out ? "_blank" : nothing} rel=${out ? "noopener noreferrer" : nothing}>
-      <span class="ok-programs-sign ok-first-icon">${programIcon(item?.icon ?? "tasks", item?.label ?? F.tasks)}</span><span><b>${title}</b><small>${line}</small></span></a>`;
+      <span class="ok-first-icon" aria-hidden="true">${programIcon(item.icon, item.label)}</span><span><b>${title}</b><small>${line}</small></span></a>`;
     const first = ["campaigns", "appointments"].flatMap(id => {
       const item = app(id);
       return item?.href ? [link(item, item.href + "?client=" + encodeURIComponent(client.id), F[id])] : [];
     });
-    const tasks = app("plane-tasks"), root = data.plane && data.workspace && data.plane + "/" + encodeURIComponent(data.workspace) + "/";
-    if (client.plane && root) first.push(link(tasks, root + "projects/" + encodeURIComponent(client.plane) + "/issues/", [F.tasks, F.plane], true));
-    else if (root && admin) first.push(link(tasks, admin, [F.tasks, F.link]));
-    else if (tasks || root) first.push(link(tasks, tasks?.href ?? root, [F.tasks, F.plane], !tasks));
+    const tasks = app("plane-tasks"), plane = { icon: "plane", label: F.plane }, root = data.plane && data.workspace && data.plane + "/" + encodeURIComponent(data.workspace) + "/";
+    if (client.plane && root) first.push(link(plane, root + "projects/" + encodeURIComponent(client.plane) + "/issues/", [F.tasks, F.plane], true));
+    else if (root && admin) first.push(link(plane, admin, [F.tasks, F.link]));
+    else if (tasks || root) first.push(link(plane, tasks?.href ?? root, [F.tasks, F.plane], !tasks));
     return first.length || figures !== nothing ? html`<section class="ok-cl-part ok-first-work"><h3 class="ok-cl-h">${F.work}</h3><div class="ok-first-apps">${first}</div>${figures}</section>` : nothing;
   }
   return { seen: first.seen, here: id => first.current()?.client.id === id, mark, contact, notes, notice,
