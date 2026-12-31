@@ -32,8 +32,8 @@ export function queryOf(text) {
   const query = clean(String(text ?? "")).slice(0, MAX);
   return query.length >= MIN ? query : "";
 }
-// Each server knows its sources. An older one rejects an explicit request for `respuestas`.
-export const searchUrl = (query) => `/api/bff/v1/buscar?q=${encodeURIComponent(query)}`;
+// Each server knows its sources. An older one rejects an explicit request for `respuestas`. `question`: what was written whole, when `query` is one word of it.
+export const searchUrl = (query, question = "") => `/api/bff/v1/buscar?q=${encodeURIComponent(query)}${question ? `&pregunta=${encodeURIComponent(question)}` : ""}`;
 
 // A result goes where the contract says, and only inside the portal: a path of this origin.
 const inside = (url) => typeof url === "string" && /^\/(?![/\\])/.test(url);
@@ -97,12 +97,12 @@ export const inHelp = (found, text, page, t) => (found.total || found.pending?.l
 const TOP = ["clientes", "contactos"];
 /**
  * The groups in the order they already have on screen (`placed`, their ids), and after them the ones that come later: nothing moves under whoever is about to press.
- * Of the ones that come together, the clients and who to call there, then what is called as they wrote, and then what only speaks of it.
- * @param {(name: string) => boolean} [named]  whether a name has the words; @param {boolean} [whole]  false: what only speaks of it is left for later, because somebody has not answered yet
+ * Of the ones that come together, the clients and who to call there, then what is called just as they wrote, what is called so and something else, and then what only speaks of it.
+ * @param {(name: string, line: string) => number} [named]  how much it is called so (`namesOf`); @param {boolean} [whole]  false: what only speaks of it is left for later, because somebody has not answered yet
  */
-export function inPlace(groups, placed, named = () => true, whole = true) {
-  const turn = ({ id, items }) => (TOP.includes(id) ? 0 : items.some((item) => named(seen(item.name ?? item.title))) ? 1 : 2);
-  const late = groups.filter(({ id }) => !placed.includes(id)).map((group) => ({ group, turn: turn(group) })).filter((one) => whole || one.turn < 2).sort((a, b) => a.turn - b.turn);
+export function inPlace(groups, placed, named = () => 1, whole = true) {
+  const turn = ({ id, items }) => (TOP.includes(id) ? 0 : 3 - Math.max(...items.map((item) => named(seen(item.name ?? item.title), seen(item.context ?? "")))));
+  const late = groups.filter(({ id }) => !placed.includes(id)).map((group) => ({ group, turn: turn(group) })).filter((one) => whole || one.turn < 3).sort((a, b) => a.turn - b.turn);
   return [...placed.flatMap((id) => groups.filter((group) => group.id === id)), ...late.map(({ group }) => group)];
 }
 

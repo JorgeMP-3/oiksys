@@ -59,7 +59,7 @@ test("a message for a program of outside says where it goes, and what others wro
   // Many for the same place are told apart by their words, and one that did not leave says it before them.
   const ends = (state, outcome) => rowsOf({ ...talk("El cartel de Reyes está mañana a las diez,\nen la puerta de la tienda", {}, { state, made: 0, outcome, reason: null }), ...begun, state: "ended", seen: undefined })[0].context, words = "«El cartel de Reyes está mañana a las diez, en…» · Canales";
   assert.deepEqual([ends("done", ["done"]), ends("stopped", ["none"]), ends("stopped", ["unknown"]), ends("stopped", null)], [words, "Sin enviar · " + words, "No se sabe si salió · " + words, "No se sabe si salió · " + words]);
-  for (const wrong of [talk("Hola", { where: "" }), talk("Hola", { account: undefined }), talk("Hola", { everybody: undefined }), talk("Hola", { everybody: [""] }), talk("Hola", { adds: "" }), talk(null), talk("Hola", {}, { client: { id: "a", name: "Benimar" } }),
+  for (const wrong of [talk("Hola", { where: "" }), talk("Hola", { account: undefined }), talk("Hola", { everybody: undefined }), talk("Hola", { everybody: [""] }), talk("Hola", { somebody: "<@" }), talk("Hola", { somebody: [""] }), talk("Hola", { adds: "" }), talk(null), talk("Hola", {}, { client: { id: "a", name: "Benimar" } }),
     talk("Hola", {}, { things: 2, items: [item("a"), item("b")] })]) assert.throws(() => changeRows({ proposals: [wrong] }), { message: "proposals_invalid" });
   // What that program adds by itself is said only if its card says it.
   const ADDS = "Slack añade debajo una línea.";
@@ -246,6 +246,9 @@ test("the yes to a message carries its words, and that they call everybody only 
   const good = { status: 200, body: {} }, first = page(good, talk("Hola"), talk("Hola")), sent = async (own, write) => { const row = own.row(); if (write !== undefined) own.changes.edit(row.list, write); await own.changes.decide(row, "approve"); return own.sent.at(-1)[1]; };
   assert.deepEqual(await sent(first), { id: "l1", decision: "approve", seen: "s1", text: "Hola" });
   assert.deepEqual(await sent(page(good, talk("Hola"), talk("Hola")), "Hola, @Todos"), { id: "l1", decision: "approve", seen: "s1", text: "Hola, @Todos", everybody: true });
+  // A code that calls one person or a group: nobody reads whom, so it is said too.
+  const codes = { somebody: ["<@", "<!subteam"] };
+  assert.deepEqual(await sent(page(good, talk("Hola", codes), talk("Hola", codes)), "Mira, <@U02NORA002>"), { id: "l1", decision: "approve", seen: "s1", text: "Mira, <@U02NORA002>", everybody: true });
   await first.changes.decide(first.row(), "undo");
   assert.deepEqual(first.sent.at(-1)[1], { id: "l1", decision: "undo" });
   // Why nothing was sent, and the words that were written stay.

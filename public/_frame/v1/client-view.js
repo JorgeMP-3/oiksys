@@ -149,7 +149,7 @@ export function clientView({ clients, data, blocks, known, offered, card, people
         ${clients.state().list.old ? notRead(t.old, () => clients.fresh()) : nothing}
         ${!whole ? html`<div class="ok-cl-do">${loading()}</div>` : html`${waiting(one, now)}
         <div class="ok-cl-do">${lacking(one, own)}
-          ${lines("others", T.lead.others, now.others)}
+          ${lines("others", now.lead ? T.lead.others : T.lead.waits, now.others)}
           ${only ? quiet(asking(T.only)) : html`${work(one, now)}
           ${tasks(one, now, alone)}`}
           ${lines("arrived", T.lead.arrived, now.arrived)}
