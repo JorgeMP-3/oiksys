@@ -633,6 +633,7 @@ with more than four clients, and with any number while the address has `buscar`.
 
 **Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, when they see no client, and, in the page of one, when what is known and every
 application answer 403 or 404: «De este cliente solo puedes ver quién es». A client with nothing yet is another thing, and says that.
+Whoever has Tareas never reads it, because Tareas gives rows and no block that could say no; nor does anybody while something could not be read or their account has no link with Plane: they would ask for what they already have. Whoever has Tareas and no task of that client finds «Abrir Tareas» there.
 The names are the ones of [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), without the person who is looking;
 until they come, and without them, «quien administra», or «un propietario» for whoever administers too. A role without the block of Anuncios is told nothing.
 
