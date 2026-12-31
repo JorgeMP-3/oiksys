@@ -13029,6 +13029,25 @@
         }
       }
     },
+    "/api/bff/v1/agents/claude.mcpb": {
+      "get": {
+        "operationId": "agent.downloadClaude",
+        "summary": "Download the Claude Desktop extension for this installation",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "Personal setup for a team member allowed to connect an agent.",
+        "responses": {
+          "200": { "description": "Unsigned MCP bundle without credentials", "content": {
+            "application/octet-stream": { "schema": { "type": "string", "format": "binary" } }
+          } },
+          "400": { "description": "Unexpected query" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Cannot connect an agent" },
+          "404": { "description": "Door closed" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
     "/api/bff/v1/agents": {
       "get": {
         "operationId": "agent.listOwn",

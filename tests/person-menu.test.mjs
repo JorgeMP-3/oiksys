@@ -47,8 +47,8 @@ test("every icon the frame asks for has its own drawing", async () => {
   assert.equal(new Set(pages).size, pages.length);
 });
 
-test("a page that has no place of its own at the foot of a phone is under «Menú», and what the person has under their face marks its own", () => {
-  const one = id => ({ id, label: id, href: `/${id}/`, icon: "home" }), page = { person: { name: "Ana", role: "" }, menu: [one("home"), one("clients")], foot: [one("all"), one("help")] };
+test("a page that has no place of its own at the foot of a phone is under «Aplicaciones», and what the person has under their face marks its own", () => {
+  const one = id => ({ id, label: id, href: `/${id}/`, icon: "home" }), page = { person: { name: "Ana", role: "" }, menu: [], data: { catalogue: [{ id: "pages", items: [one("home"), one("clients")] }] }, foot: [one("all"), one("help")] };
   const marked = current => Array.from(writeFrame(`<body data-ok-current="${current}"><!--ok:foot-->|<!--ok:tabs-->`, page).matchAll(/href="([^"]+)"[^>]* aria-current="page"/g), found => found[1]);
   assert.deepEqual([marked("clients"), marked("help"), marked("perfil")], [["/clients/"], ["/help/", "/all/"], ["/all/"]]);
   for (const id of ["guias", "conexiones"]) assert.deepEqual(marked(id), ["/help/", "/all/"], "Ayuda opens it, and it is under it");
@@ -76,10 +76,10 @@ test("Plane, the mail and the passwords are in Menú completo for everybody of t
 });
 
 test("each page lights its own name in the bar once: beside the others, or the menu itself on the page that is called as it is", () => {
-  const bar = (current, title) => writeFrame(`<body data-ok-current="${current}"><h1 class="ok-band-title">${title}</h1><nav><!--ok:pages--></nav></body>`, { person: { name: "Ana", role: "Admin" }, menu: [], foot: [],
+  const bar = (current, title) => writeFrame(`<body data-ok-current="${current}"><h1 class="ok-band-title">${title}</h1><nav><!--ok:pages--></nav></body>`, { person: { name: "Ana", role: "Admin" }, menu: [], foot: [{ id: "all", href: "/next/todo/" }],
     data: { catalogue: [{ id: "pages", items: [{ id: "home", label: "Inicio", href: "/next/", icon: "home" }] }, { id: "applications", items: [{ id: "crm", label: "CRM", href: "/crm/", icon: "crm" }] }] } });
   const lit = (html) => Array.from(html.matchAll(/<(a|summary)[^>]* aria-current="page"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)/g), ([, tag, name]) => [tag, name]);
-  assert.deepEqual([lit(bar("home", "Inicio")), lit(bar("help", "Ayuda")), lit(bar("help", "Aplicaciones"))], [[["a", "Inicio"]], [["a", "Ayuda"]], [["summary", "Aplicaciones"]]]);
+  assert.deepEqual([lit(bar("home", "Inicio")), lit(bar("help", "Ayuda")), lit(bar("all", "Aplicaciones"))], [[["a", "Inicio"]], [["a", "Ayuda"]], [["a", "Aplicaciones"]]]);
 });
 
 test("Menú completo says which module does not answer and why the tools are not there, and the pages that hang from Ayuda leave it marked", () => {
@@ -199,7 +199,7 @@ test("the first document uses this session and the current panel, even with a ch
     return res.text();
   }
   const first = await open(ana);
-  assert.deepEqual(links(first), ["/next/", "/anuncios/", "/next/clientes/", "/next/todo/"]);
+  assert.deepEqual(links(first), ["/next/", "/next/clientes/", "/next/todo/"]);
   assert.equal(data(first).person.name, name);
   assert.equal(data(first).search, true);
   assert.ok(ids(first).includes("tool:propia"));
@@ -208,7 +208,9 @@ test("the first document uses this session and the current panel, even with a ch
   assert.ok(!first.includes(tool));
   const { view } = await write(ana, "/api/views/v1", "POST", { name: "Mine", menu: ["home", "clients", "tool:" + tool, "ads"] });
   await write(ana, "/api/views/v1/active", "PUT", { view_id: view.id });
-  assert.deepEqual(links(await open(ana)), ["/next/", "/next/clientes/", "/m/propia/", "/anuncios/", "/next/todo/"]);
+  const ordered = await open(ana);
+  assert.deepEqual(links(ordered), links(first));
+  assert.ok(ids(ordered).includes("tool:propia") && ids(ordered).includes("ads"));
   await write(admin, "/api/admin/access", "PUT", { version: 0, changes: [{ role: "paid", section: "paid", level: "none" }] });
   await db.run("UPDATE permisos_herramientas_persona SET permitido=false WHERE user_id=$1", [ANA]);
   await db.run("INSERT INTO permisos_persona VALUES ($1,'anuncios','leer','[]',$2,0)", [ANA, OWNER]);
@@ -228,7 +230,7 @@ test("the first document uses this session and the current panel, even with a ch
   failLevels.mock.restore();
   const own = await open(bea);
   assert.equal(data(own).person.id, BEA);
-  assert.deepEqual(links(own), ["/next/", "/crm/", "/next/clientes/", "/next/todo/"]);
+  assert.deepEqual(links(own), ["/next/", "/next/clientes/", "/next/todo/"]);
   assert.doesNotMatch(own, /Ana|propia|administration|"ads"|"boards"/);
   assert.ok(!ids(await open(bea)).includes("webs"));
   assert.ok(!ids(await open(admin)).includes("webs"));

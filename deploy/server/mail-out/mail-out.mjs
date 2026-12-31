@@ -102,6 +102,8 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
 
   // ---- How a connection ends
 
+  /** Writes down that a key may still work there, with the registration that it was given to. */
+  const leave = (one, reason) => { const provider = known.get(one.provider); return keep.leave(one, reason, provider?.page ? keep.registration(provider, "read")?.client : null); };
   /**
    * Takes a connection away. Gives whether its key may still work there: nobody has said that it is of no use, and only its owner can change it.
    * What a provider gave with its page is ended there too, right after what is being done with that mailbox: then it is a promise, that never fails. Whoever has the mailbox in turn does not wait for it inside.
@@ -110,7 +112,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   function end(one, reason, by = null, again = null) {
     const page = known.get(one.provider)?.page, ours = one.does === "read" && !(page && again && isSame(one, again)), key = ours && page ? keep.keyOf(one) : null;
     // One that was refused may go on there for something else: its provider is asked too.
-    const works = ours && (one.state === "connected" || key !== null), left = works ? keep.leave(one, reason) : null;
+    const works = ours && (one.state === "connected" || key !== null), left = works ? leave(one, reason) : null;
     keep.remove(one, reason === "disconnected" ? null : reason);
     keep.note(by, one.address, "disconnected", reason);
     return key ? endThere(one, key, left) : works;
@@ -499,7 +501,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     const one = here?.provider === provider.id ? here : null, before = here ?? own, old = before && before.state === "connected" ? keep.keyOf(before) : null;
     if (one && old === key) return { works: false };
     // Of what a provider gave with its page, the new one takes the place of the one before of that account, that nobody else has, also if its address is another now. The one of another account is ended there.
-    const ends = Boolean(before && known.get(before.provider)?.page), left = old !== null && !(ends && isSame(before, account)) ? keep.leave(before, "replaced") : null;
+    const ends = Boolean(before && known.get(before.provider)?.page), left = old !== null && !(ends && isSame(before, account)) ? leave(before, "replaced") : null;
     if (before && !one) keep.remove(before);
     if (one) keep.replace(one, key, signed); else keep.connect({ address, provider: provider.id, shared, person: shared ? null : by, generation: shared ? null : generation, key, kind: provider.key, signed });
     keep.note(by, address, "connected", provider.id === OWN ? null : provider.id);
@@ -510,7 +512,14 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
   async function shared(req, by, left, [id, what, whom, ...rest]) {
     const connected = (box) => keep.connections().find((one) => one.mailbox === box.id);
     const list = () => ({ mailboxes: keep.mailboxes().map((box) => ({ id: box.id, ...shown(connected(box)), address: box.address, provider: connected(box)?.provider ?? null, ...(connected(box) && pages.asks(connected(box)) ? { asks: true } : {}), readers: keep.readers(box.id).map((one) => one.person) })),
-      left: keep.left().map(({ person: whose, email, reason, at }) => ({ user_id: whose, address: email, reason, at: day(at) })) });
+      left: keep.left().map(({ n, person: whose, email, provider, reason, at }) => ({ id: n, user_id: whose, address: email, provider: known.get(provider)?.name ?? null, reason, at: day(at) })) });
+    if (id === "left") {
+      const one = whom === undefined && keep.left().find(({ n }) => String(n) === what) || no(404, "not_found");
+      if (req.method !== "DELETE") no(405, "method_not_allowed");
+      keep.settled(one.n);
+      keep.note(by, one.email, "settled");
+      return list();
+    }
     if (id === undefined) {
       if (req.method === "GET") return list();
       if (req.method !== "PUT") no(405, "method_not_allowed");

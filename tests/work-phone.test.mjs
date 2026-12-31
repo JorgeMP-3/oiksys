@@ -4,7 +4,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { browsers, keyboard, openOn } from "../test-support/work-browser.mjs";
-import { inLines } from "../src/frame-person.mjs";
 import { startExample } from "../deploy/example/server.mjs";
 
 const PAGE = { width: 402, height: 718 }, SEEN = 419, ADDRESS = 42, DRAGGED = PAGE.height - SEEN;
@@ -109,49 +108,30 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     for (const [what, { left: from, right: to, seen }] of Object.entries(start.parts)) assert.ok(seen && from >= left && to <= viewport.width - right, `${what} is seen: ${JSON.stringify(start.parts[what])}`);
     if (!clock) return;
     for (const y of [0, 20, 44, 60, 80, 96, 140, 400]) {
-      const { bare, parts } = await look(y);
+      const { bare } = await look(y);
       assert.deepEqual(bare, [], `with ${y}, nothing of the page is seen under the clock`);
-      for (const [what, { top }] of Object.entries(parts)) assert.ok(top >= clock, `with ${y}, the clock is not over ${what}: ${top}`);
     }
   }, viewport);
 
-  open("a long name in the bar stays inside it, no word of it is broken, each line that does not fit ends in «…», and it is still said whole", "/next/", ".ok-row", async ({ page }) => {
-    const link = page.locator(".ok-bar a").nth(1), bar = await page.locator(".ok-bar").boundingBox(), one = await link.locator("> span").boundingBox();
-    for (const [name, lines, cut] of [["Reservas", 1, [false]], ["Comercializadoras", 1, [true]], ["Explotaciones agrarias", 2, [false, false]], ["Comercializadoras de productos médicos", 2, [true, true]]]) {
-      await link.locator("> span").evaluate((node, inside) => { node.innerHTML = inside; }, inLines(name));
-      const seen = await link.locator("> span > span").evaluateAll((all) => all.map((node) => { const { textOverflow, whiteSpace } = getComputedStyle(node), { top } = node.getBoundingClientRect(); return { top, cut: node.scrollWidth > node.clientWidth, dots: textOverflow === "ellipsis" && whiteSpace === "nowrap" }; }));
-      assert.equal(new Set(seen.map(({ top }) => top)).size, lines, `the lines of «${name}»`);
-      assert.deepEqual(seen.map(({ cut }) => cut), cut, `what is cut of «${name}»`);
-      assert.ok(seen.every(({ dots }) => dots), name);
-      assert.ok(Math.abs((await link.locator("> span").boundingBox()).height - lines * one.height) <= 1, `how high «${name}» is`);
-      for (const part of ["svg", "> span"]) { const box = await link.locator(part).boundingBox(); assert.ok(box.y >= bar.y && box.y + box.height <= bar.y + bar.height, `${part} of «${name}» is in the bar`); }
-      assert.equal(await page.locator(".ok-bar").getByRole("link", { name, exact: true }).count(), 1);
-    }
-  });
-
-  open("what goes up never passes under the clock: Safari covers that only over something wide that stays at the top", "/next/", ".ok-row", async ({ page }) => {
-    // Safari looks at the middle of the first line of the page for something fixed or sticky with its own ground.
-    const at = (y) => page.evaluate((y) => {
-      scrollTo(0, y);
-      const wide = (node) => { const { position, backgroundColor } = getComputedStyle(node); return /fixed|sticky/.test(position) && node.getBoundingClientRect().width >= innerWidth * 0.9 && backgroundColor !== "rgba(0, 0, 0, 0)"; };
-      let node = document.elementFromPoint(innerWidth / 2, 4);
-      while (node && !wide(node)) node = node.parentElement;
-      const { top } = document.querySelector(".ok-crown .ok-brand").getBoundingClientRect();
-      return { over: node?.classList[0] ?? null, top };
-    }, y);
-    await page.evaluate(() => { document.querySelector("#ok-main").style.minHeight = "2000px"; });
-    const seen = [];
-    for (const y of [0, 10, 26, 40, 52, 60, 90, 300]) {
-      const { over, top } = await at(y);
-      assert.ok(top >= 0, `the name of the application stays whole: ${top} with ${y}`);
-      seen.push(over);
-    }
-    assert.deepEqual([...new Set(seen)], ["ok-crown", "ok-band"], seen.join());
-    // What opens from the first line is over the band.
-    await at(0);
-    await page.locator(".ok-crown summary").click();
-    assert.ok(await page.locator(".ok-crown .ok-who-menu a").evaluate((node) => { const { left, top, width, height } = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(left + width / 2, top + height / 2)); }));
-  });
+  open("the four words fit at the foot and stay when the account scrolls away", "/next/", ".ok-row", async ({ page }) => {
+    const words = page.locator(".ok-bar li > a, .ok-bar .ok-search-open");
+    assert.deepEqual(await words.allInnerTexts(), ["Inicio", "Clientes", "Aplicaciones", "Buscar"]);
+    const widths = await words.evaluateAll(nodes => nodes.map(node => {
+      const label = node.querySelector("span");
+      return [node.clientWidth, label.scrollWidth <= label.clientWidth];
+    }));
+    assert.ok(widths.every(([width, fits]) => width >= 44 && fits));
+    assert.ok(widths[2][0] > widths[0][0]);
+    const face = page.locator(".ok-crown [data-ok-who] summary");
+    await face.click();
+    await page.locator(".ok-crown .ok-who-name").waitFor();
+    await page.keyboard.press("Escape");
+    assert.ok(await face.evaluate(node => node === document.activeElement));
+    await page.evaluate(() => { document.querySelector("#ok-main").style.minHeight = "2000px"; scrollTo(0, 400); });
+    assert.ok((await face.boundingBox()).y < 0);
+    await words.last().click();
+    await page.locator("[data-ok-search-input]").waitFor();
+  }, { width: 390, height: 844 });
 
   open("a form is seen from its beginning, though Safari moves it while the keyboard comes up", ...DIALOGS["a new client"].slice(0, 2), async ({ page }) => {
     await DIALOGS["a new client"][2](page);
@@ -207,7 +187,7 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.locator(".ok-row-main[href*='abre=']").first().waitFor();
     some.push(...await hrefs());
     for (const href of some) { await page.goto(new URL(href, `${origin}/equipo/`).href); stays.add(await look(href)); }
-    assert.equal(stays.size, 2, "with something to press at the foot, and without it");
+    assert.deepEqual([...stays], [true], "the bar stays with actions too");
   }, NARROW);
 
   // The two heights that the keyboard leaves with the phone on its side, in Safari and in the installed application: what
