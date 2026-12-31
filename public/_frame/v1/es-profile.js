@@ -79,7 +79,8 @@ export default catalogue({
       allowRead: "Permitir", stopRead: "Quitar permiso", allowAll: (n) => (n === 1 ? "Permitir el que falta" : `Permitir los ${small[n] ?? n} que faltan`),
       // What a press gave, when they are more than three: as many as its button said, and of which group.
       those: (n, group) => `Los ${small[n] ?? n} que faltaban en «${group}»`,
-      // Reading one's mail is not given among other things.
+      // Reading mail or matching contacts to a channel needs its own consent.
+      channelApart: "Se decide aparte, porque compara los perfiles del canal con los contactos del cliente.",
       apart: "Se decide aparte, porque es tu correo.", lacksMail: "Para contestar, también tiene que poder leer tu correo.",
       left: (names, some) => `No se ha podido permitir ${names}.${some ? " Lo demás, sí." : ""}`, leftAll: "No se ha podido permitir nada. Prueba otra vez.",
       summary: "Lee lo que sabemos de tus clientes, y lo que marques aquí. Nunca aprueba, envía ni borra, ni ve más que tú.", stays: "Lo que lea puede quedar en el chat.",
