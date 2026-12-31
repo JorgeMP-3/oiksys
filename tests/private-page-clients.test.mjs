@@ -71,7 +71,7 @@ test("the author alone switches one document to the writer's scope, prints, find
   const ids = Object.values(f.clients);
   assert.ok(ids.length >= 4);
   await f.give("nora", ids.slice(1), "clientes.leer");
-  await f.give("nora", ids.slice(0, -1), "context.leer");
+  await f.give("nora", ids.slice(1, -1), "context.leer");
   const expected = Object.entries(f.clients).slice(1, -1).map(([name, id]) => ({ id, name, plane_project_id: null }))
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
   const { id, revision, url } = await ask("write", source), path = f.address + new URL(url).pathname;
@@ -100,8 +100,9 @@ test("the author alone switches one document to the writer's scope, prints, find
   const button = page.locator("[data-with-clients]"), bar = page.locator("[data-private-draft]");
   const root = page.frameLocator("iframe[data-caja]").locator("#root[data-ready]");
   const read = async key => JSON.parse(await root.getAttribute("data-" + key));
-  const real = async () => {
-    await button.click();
+  const real = async (keyboard = false) => {
+    if (keyboard) await button.press("Enter");
+    else await button.click();
     await bar.locator("button[aria-pressed=true]").waitFor();
     assert.ok((await bar.innerText()).includes(words.personal));
     await root.waitFor();
@@ -131,7 +132,7 @@ test("the author alone switches one document to the writer's scope, prints, find
   assert.equal(await snapshot(), before);
   await page.reload();
   await simulated();
-  await real();
+  await real(true);
   // Lose one client before another press on Print. Even the sheet already on screen is unusable.
   await f.give("nora", [expected[0].id], "context.leer");
   await root.getByRole("button").click();
@@ -181,7 +182,7 @@ test("the author alone switches one document to the writer's scope, prints, find
   const remove = () => cover.getByText("Borrar la mía", { exact: true }).click();
   await remove();
   await shot("04-borrar");
-  await cover.getByText("Cancelar", { exact: true }).click();
+  await cover.getByText("Cancelar", { exact: true }).press("Enter");
   assert.equal((await list()).length, 1);
   await remove();
   const [last] = await list();
