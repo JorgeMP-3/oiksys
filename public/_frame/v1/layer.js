@@ -76,7 +76,7 @@ export async function openLayer({ series, at, changed = () => {}, find = null, r
   const box = document.createElement("dialog"), me = data.person ?? {}, seen = new Set(), failed = new Set();
   let n = Math.max(0, series.findIndex(({ key }) => key === at)), old = false, writing = null, lacks = null, calm = 0, told = null;
   // As it is now, when the page knows it: what does not wait any more takes no answer, and stays in front of whoever is looking at it.
-  const pieceAt = (i) => { const one = series[i], decided = decisions.of(one.key); return !find || (decided && decided.kind !== "refused") ? one : find(one.key) ?? { ...one, answering: undefined }; };
+  const pieceAt = (i) => { const one = series[i], decided = decisions.of(one.key); return !find || one.gone || (decided && decided.kind !== "refused") ? one : find(one.key) ?? { ...one, answering: undefined }; };
   // Which version of each one has been in front. When another one takes its place it is said, and a press that was on its way is not for it.
   const versionsSeen = new Map(), renewed = new Set();
   function notice(piece) {
@@ -86,6 +86,8 @@ export async function openLayer({ series, at, changed = () => {}, find = null, r
     versionsSeen.set(piece.key, now);
   }
   const shown = (piece) => piece.shows ?? piece, nameOf = (piece) => shown(piece).name ?? piece.title ?? piece.name;
+  /** What stays of one that has been withdrawn: which one it was, to say so. */
+  const bare = (piece) => ({ key: piece.key, title: nameOf(piece), label: piece.label, icon: piece.icon, client: piece.client, gone: true });
   const draftOf = (piece, answer) => `layer:${piece.key}:${answer}`;
   const resting = (event) => performance.now() < calm || event?.detail > 1;
 
@@ -128,7 +130,7 @@ export async function openLayer({ series, at, changed = () => {}, find = null, r
     const load = (event) => { if (event.target.getAttribute("src") === picture?.src) { seen.add(picture.src); failed.delete(picture.src); if (renewed.has(piece.key)) calm = performance.now() + CALM; draw(); } };
     const lost = (event) => { if (event.target.getAttribute("src") === picture?.src) { failed.add(picture.src); draw(); } };
     const img = (value, now) => keyed(value.src, html`<img src=${value.src} width=${value.width} height=${value.height} alt=${value.alt} decoding="async" @load=${now ? load : nothing} @error=${now ? lost : nothing}>`);
-    const pictures = !picture ? html`<p class="ok-layer-none">${L.noPicture}</p>` : two ? html`<figure>${img(was, false)}<figcaption>${L.was}</figcaption></figure><figure>${img(picture, true)}<figcaption data-now>${L.is}</figcaption></figure>` : html`<figure>${img(one, one === picture)}</figure>`;
+    const pictures = !picture ? html`<p class="ok-layer-none">${piece.gone ? L.gone : L.noPicture}</p>` : two ? html`<figure>${img(was, false)}<figcaption>${L.was}</figcaption></figure><figure>${img(picture, true)}<figcaption data-now>${L.is}</figcaption></figure>` : html`<figure>${img(one, one === picture)}</figure>`;
     return html`<section class="ok-layer-see" tabindex="-1" aria-label=${nameOf(piece)}><div class="ok-layer-pics" ?data-two=${two}>${pictures}</div>
       ${was && !two ? html`<div class="ok-layer-vs" role="group" aria-label=${L.versions}><button type="button" aria-pressed=${String(old)} @click=${() => { old = true; draw(); }}>${L.was}${old ? nothing : key(L.space)}</button><button type="button" aria-pressed=${String(!old)} @click=${() => { old = false; draw(); }}>${L.is}</button></div>` : nothing}
     </section>`;
@@ -151,9 +153,9 @@ export async function openLayer({ series, at, changed = () => {}, find = null, r
   }
   function acts(piece) {
     const { picture, person } = shown(piece), decision = decisions.of(piece.key), answers = piece.answering?.answers ?? [], open = piece.href ? html`<p class="ok-layer-open"><a href=${piece.href}>${L.open(piece.label)}</a></p>` : nothing;
-    if (decision && decision.kind !== "refused") {
+    if (piece.gone || (decision && decision.kind !== "refused")) {
       const next = nextOpen(), small = next && shown(next[1]).picture?.small;
-      return html`${next ? html`<button type="button" class="ok-btn is-primary ok-layer-next" @click=${(event) => { if (!resting(event)) go(next[0], true); }}>${small ? html`<img src=${small} alt="">` : nothing}<span><small>${L.upNext}</small>${nameOf(next[1])}</span></button>`
+      return html`${piece.gone ? problemLine(problemText({ kind: "withdrawn" }), nothing) : nothing}${next ? html`<button type="button" class="ok-btn is-primary ok-layer-next" @click=${(event) => { if (!resting(event)) go(next[0], true); }}>${small ? html`<img src=${small} alt="">` : nothing}<span><small>${L.upNext}</small>${nameOf(next[1])}</span></button>`
         : html`<button type="button" class="ok-btn is-primary" @click=${(event) => { if (!resting(event)) box.close(); }}>${L.ready}</button>`}${open}`;
     }
     if (writing) {
@@ -191,7 +193,10 @@ export async function openLayer({ series, at, changed = () => {}, find = null, r
       clearTimeout(hush);
       if (last.kind !== "held" && last.kind !== "sending") hush = setTimeout(() => { told = null; draw(); }, last.kind === "refused" ? 12_000 : 3_600);
       if (last.kind === "done") { drafts.set(`layer:${last.key}:${last.answer}`, ""); changed(last.key); }
-      if (last.kind === "refused" && last.words) drafts.set(`layer:${last.key}:${last.answer}`, last.words);
+      const withdrawn = last.problem?.kind === "withdrawn";
+      if (last.kind === "refused" && last.words) drafts.set(`layer:${last.key}:${last.answer}`, withdrawn ? "" : last.words);
+      // It is nowhere any more: neither is what was in front of whoever was looking at it.
+      if (withdrawn) series = series.map((one) => (one.key === last.key ? bare(one) : one));
     }
     draw();
   };
@@ -202,11 +207,13 @@ export async function openLayer({ series, at, changed = () => {}, find = null, r
    * client is not in their list, when its application says no and, with `sure`, also when nobody can say that it is still there.
    */
   async function check(sure = false) {
-    // One piece speaks for the ones of the same client in the same application.
-    const same = ({ label, client }) => `${label} ${client?.id}`, one = new Map(series.map((piece) => [same(piece), piece]));
-    const [clients, there, ...said] = await Promise.all([theirClients(), sure ? reread?.() : null, ...[...one.values()].map(stillTheirs)]), says = new Map([...one.keys()].map((name, i) => [name, said[i]]));
+    // The one in front is asked for first. A yes, or no answer, is also for the others of the same client in the same application. A no is only of that one, that may have been withdrawn, and the next one is asked for.
+    const says = new Map(), alike = new Map();
+    for (const piece of [series[n], ...series]) { const name = `${piece.label} ${piece.client?.id}`; if (shown(piece).picture) alike.set(name, (alike.get(name) ?? new Set()).add(piece)); }
+    const askAll = async (pieces) => { let is = false; for (const piece of pieces) { if (is === false) is = await stillTheirs(piece); says.set(piece.key, is); } };
+    const [clients, there] = await Promise.all([theirClients(), sure ? reread?.() : null, ...[...alike.values()].map(askAll)]);
     const theirs = (piece) => {
-      const known = clients && CLIENT_ID.test(piece.client?.id ?? "") ? clients.has(piece.client.id) : null, may = says.get(same(piece));
+      const known = clients && CLIENT_ID.test(piece.client?.id ?? "") ? clients.has(piece.client.id) : null, may = says.get(piece.key);
       return known !== false && may !== false && (!sure || (there ? there(piece.key) : shown(piece).picture ? may === true : known === true));
     };
     if (!box.open || series.every(theirs)) return;
