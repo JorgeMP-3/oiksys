@@ -135,8 +135,9 @@ const personKind = ({ program, where, they = where ?? "Esa persona", them = wher
 export const messageKind = ({ program, from, account, where }) => (from ? personKind({ program, where }) : {
   app: program, icon: "chat", label: "Mensaje preparado", title: () => `Mensaje para ${quoted(where)}`,
   program: account ? `En ${program}, con tu cuenta` : `En ${program}, con tu cuenta de allí`, words: "Tu mensaje",
-  yes: (_, everybody) => (everybody ? "Enviar y avisar a todo el mundo" : "Enviar mensaje"), will: () => "Saldrá una sola vez, con tu nombre. OikSys no puede borrarlo después.",
-  calls: (words) => `${list(words.map(quoted))} ${words.length === 1 ? "avisa" : "avisan"} a todas las personas de ${quoted(where)}.`,
+  yes: (_, calls, everybody) => (everybody ? "Enviar y avisar a todo el mundo" : calls ? "Enviar y avisar" : "Enviar mensaje"), will: () => "Saldrá una sola vez, con tu nombre. OikSys no puede borrarlo después.",
+  // The words that call one person or a group are codes of the program, and nothing here says whose they are.
+  calls: (words, everybody) => `${list(words.map(quoted))} ${words.length === 1 ? "avisa" : "avisan"} ${everybody ? `a todas las personas de ${quoted(where)}` : `a una persona o a un grupo de ${program}. Aquí no se ve a quién`}.`,
   // In the list: how it ended if it is not there, and the words, because two messages for the same place are told apart by them.
   line: (text, outcome) => [outcome === "none" ? "Sin enviar" : outcome ? "No se sabe si salió" : "", text && quoted(text), program].filter(Boolean).join(" · "),
   doing: () => "Enviando el mensaje…", done: () => `Enviado. Ya está en ${program}.`, part: () => "No se ha enviado el mensaje.",
@@ -237,7 +238,7 @@ export default catalogue({
     letter: "Escribe el asunto en una línea y el correo en texto sencillo, sin caracteres ocultos y con un máximo de 200 y 2048 caracteres.",
     words: "Escribe qué hay que hacer en una sola línea, y el texto sin caracteres ocultos.",
     message: "Escribe el mensaje en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
-    everybody: "Esas palabras avisan a todas las personas de ese sitio, y no se ha enviado nada. Léelo antes de decidir.",
+    everybody: "Esas palabras avisan a otras personas, y no se ha enviado nada. Léelo antes de decidir.",
     changed: "Algo ha cambiado desde que lo abriste, y no se ha hecho nada. Esto es lo que hay ahora: míralo antes de decidir.",
     // The same, when what is in the box is what they wrote, and not what there is now.
     kept: "Algo ha cambiado desde que lo abriste, y no se ha hecho nada. Tu texto sigue como lo dejaste: mira a quién va antes de decir que sí.",

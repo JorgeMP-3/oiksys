@@ -97,7 +97,8 @@ export async function inventedSlack({ now = Date.now, host = "127.0.0.1", port =
     const access = token(app.rotates ? "xoxe.xoxp-1-" : "xoxp-"), refresh = app.rotates ? token("xoxe-1-") : null;
     // A key from before the switch of the MCP is never good for it, also if it is turned on later.
     slack.grants.set(access, { person: one.person, scopes: one.scopes, access, refresh, mcp: one.mcp ?? app.mcp, until: refresh ? now() + (slack.lasts ?? 12 * HOUR) : Infinity });
-    return { ok: true, access_token: access, token_type: "Bearer", scope: one.scopes.join(","), user_id: people[one.person].id, app_id: app.id, team: { id: "T0TEJADO01", name: t.space }, enterprise: null, is_enterprise_install: false, ...(refresh ? { refresh_token: refresh, expires_in: (slack.lasts ?? 12 * HOUR) / 1000 } : {}) };
+    const given = { ok: true, access_token: access, token_type: "Bearer", scope: one.scopes.join(","), user_id: people[one.person].id, app_id: app.id, team: { id: "T0TEJADO01", name: t.space }, enterprise: null, is_enterprise_install: false, ...(refresh ? { refresh_token: refresh, expires_in: (slack.lasts ?? 12 * HOUR) / 1000 } : {}) };
+    return slack.faults.keys?.(given) ?? given;
   }
 
   // ---- The MCP
@@ -157,9 +158,10 @@ export async function inventedSlack({ now = Date.now, host = "127.0.0.1", port =
     if (tool.inputSchema.required.some((each) => given[each] === undefined)) return answer({ error: { code: -32602, message: "Invalid arguments" } });
     slack.calls.push([one.person, name, given]);
     const result = does[name]?.(one, given) ?? failed("not_invented");
-    // `cut`: it does it, and nobody hears it. `late`: it does it, and then says that there were too many. `text`: how it writes what it answers.
+    // `cut`: it does it, and nobody hears it. `late`: it does it, and then says that there were too many. `text`: how it writes what it answers. `error`: it says that it failed, and why.
     if (fault === "cut") return res.destroy();
     if (fault === "late") return limited();
+    if (fault?.error) return answer(failed(fault.error));
     return answer(fault?.text && result.content ? { content: [{ type: "text", text: fault.text(result.content[0].text, key) }] } : result);
   }
 
