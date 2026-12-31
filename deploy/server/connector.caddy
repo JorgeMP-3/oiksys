@@ -1,6 +1,7 @@
 # The public address of the connector. An agent signs in and works here, and nothing else is reachable.
 {$AGENTS_SITE} {
 	import visitor
+	import updating
 	request_header -Oiksys-*
 	import /etc/caddy/agents-tailnet/*.caddy
 	@door path /mcp /.well-known/oauth-authorization-server /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/mcp /oauth/authorize /oauth/token /oauth/register /oauth/revoke /oauth/connect/*
@@ -13,4 +14,16 @@
 		}
 	}
 	respond 404
+	handle_errors 502 503 504 {
+		handle @halfway {
+			respond {err.status_code}
+		}
+		handle @updating {
+			header Retry-After 30
+			respond 503
+		}
+		handle {
+			respond {err.status_code}
+		}
+	}
 }
