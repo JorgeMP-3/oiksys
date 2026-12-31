@@ -10,10 +10,10 @@ import T from "../public/_frame/v1/es-handed-in.js";
 const ANSWERS = { ...ADS, ...OWN }, BASE = "/api/bff/v1/handed-in";
 const ROUTE = /^\/api\/bff\/v1\/handed-in\/([0-9a-f]{64})\/([a-z]+)\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/;
 const reads = (app, clients) => [app, { leer: clients }];
-const person = (alias, clients) => ({ alias, clients, name: T.invented[alias], role: null, has_piece: clients.includes("norte"),
+const person = (alias, clients, n) => ({ alias, id: `00000000-0000-4000-8000-00000000b00${n}`, clients, name: T.invented[alias], role: null, has_piece: clients.includes("norte"),
   permissions: Object.fromEntries(["clientes", "anuncios", "crm", "plane"].map((app) => reads(app, clients))) });
 /** With no client in common: what one sees, the other does not. */
-export const PEOPLE = [person("vera", ["norte", "levante"]), person("leo", ["sur"])];
+export const PEOPLE = [person("vera", ["norte", "levante"], 1), person("leo", ["sur"], 2)];
 
 export const inventedPerson = (alias) => PEOPLE.find((one) => one.alias === alias) ?? null;
 /** `{ digest, person, capability }` of the address of an invented read, or null. */
@@ -40,6 +40,6 @@ export function inventedAnswer({ manifest, catalogue, person, capability, search
     if (values.length !== 1 || !values[0] || (pattern && !new RegExp(pattern, "u").test(values[0]))) return fail(400, "invalid_request");
     args.push(values[0]); rest.delete(name);
   }
-  try { return { status: 200, body: ANSWERS[capability]({ person, search: rest, args, now, tools: [manifest], apps: shownApps(BUILT_INS) }) }; }
+  try { return { status: 200, body: ANSWERS[capability]({ person, search: rest, args, now, people: PEOPLE, tools: [manifest], apps: shownApps(BUILT_INS) }) }; }
   catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
 }

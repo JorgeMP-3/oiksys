@@ -24,6 +24,8 @@ const OFF = 10_000;
 const HOLD = 6000;
 // Names of people that did not match, from one connection. An agent does not go through the company by guessing.
 const GUESSES = 5, GUESSING = 10 * 60_000;
+// What a program refuses because its person or the company has something to set up. It says nothing of what there is, so it is not counted.
+const SETUP = new Set(["no_key", "no_kinds", "kinds_unreadable"]);
 // A program that says no this many times in a row, with every permission in place, is not asked again.
 const REFUSALS = 3;
 const KINDS = ["person", "label", "pictures", "mentions", "links"], OUTCOMES = ["done", "differs", "unknown", "none"];
@@ -254,20 +256,21 @@ export class Proposals {
     for (const row of rows) if (await this.#open(tx, active, row)) seen.push(row);
     return seen;
   }
-  /** How many there have been today, by connection. Discarding does not give one back. */
+  /** The connection of each list of today and, in `refused`, of each one that a program did not prepare. Discarding does not give one back. */
   async today(tx, person) {
-    const rows = await tx.query("SELECT connection_id, made FROM oiksys_proposals WHERE person_id=$1 AND made>$2", [person, this.now() - 26 * 3_600_000]), day = this.context.day(this.now());
-    return rows.filter(row => this.context.day(row.made) === day);
+    const since = this.now() - 26 * 3_600_000, day = this.context.day(this.now()), ofToday = rows => rows.filter(row => this.context.day(row.at) === day);
+    return { made: ofToday(await tx.query("SELECT connection_id, made AS at FROM oiksys_proposals WHERE person_id=$1 AND made>$2", [person, since])),
+      refused: ofToday(await tx.query("SELECT connection_id, at FROM oiksys_proposal_log WHERE person_id=$1 AND event='not_prepared' AND at>$2", [person, since])) };
   }
   async withinLimit(tx, given, active, digest) {
     const [same] = await tx.query("SELECT result FROM oiksys_proposals WHERE person_id=$1 AND digest=$2 AND result IN ('prepared','approved')", [given.person_id, digest]);
     if (same) fail(409, "already_proposed");
     await this.#room(tx, given, active);
   }
-  /** Whether one more list fits. It says nothing of what is in it. */
+  /** Whether one more list fits. It says nothing of what is in it. Each refusal does, so there are as many in a day as lists: an agent does not read by asking. */
   async #room(tx, { person_id: person, connection_id: connection }, active) {
-    const mine = row => row.connection_id === connection, waits = await this.waiting(tx, person, active), days = await this.today(tx, person);
-    if (days.length >= LIMITS.day || days.filter(mine).length >= LIMITS.connectionDay
+    const mine = row => row.connection_id === connection, waits = await this.waiting(tx, person, active), { made, refused } = await this.today(tx, person);
+    if ([made, refused].some(days => days.length >= LIMITS.day || days.filter(mine).length >= LIMITS.connectionDay)
       || waits.length >= LIMITS.waiting || waits.filter(mine).length >= LIMITS.connectionWaiting) fail(429, "proposal_limit");
   }
 
@@ -321,6 +324,11 @@ export class Proposals {
         if (response.status === 200) return personal ? personal.prepared(body, input, op, between) : preparedOf(body, op, named, people);
         if (response.status === 404) hidden();
         return fail(409, "refused", { reason: REASON.test(reason) ? reason : "refused" });
+      }).catch(async error => {
+        // It is written down before it is answered, without any word of it.
+        if (error instanceof ContextError && error.code === "refused" && !SETUP.has(error.extra.reason))
+          await this.db.tx(tx => this.record(tx, { ...given, id, program: given.program, operation: op.id }, "not_prepared", null, error.extra.reason));
+        throw error;
       });
       if (!answer) {
         await this.db.tx(async tx => { await this.permissions.lock(tx); await this.#guess(tx, given, between ? 1 : nobody); });
