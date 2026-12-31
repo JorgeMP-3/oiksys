@@ -132,7 +132,7 @@ test("another application that keeps mailboxes too deletes nothing that was prep
 // In an installed company what keeps the mailboxes has no other way to the portal. The rest of these tests speak to the portal without them.
 test("the two gateways of an installed company let through what the way out of the mail asks the portal, and only so", async () => {
   const at = (path) => readFile(new URL("../deploy/server/" + path, import.meta.url), "utf8"), program = await at("mail-out/mail-out.mjs");
-  const asked = [...program.matchAll(/portal\("([\w/-]+)"( \+ id)?, \{[^}]*\}(, \{)?/g)].map(([, path, one, body]) => [body ? "POST" : "GET", "/internal/" + path + (one ? "x" : "")]);
+  const asked = [...program.matchAll(/portal\("([\w/-]+)"(?: \+ (id|query))?, \{[^}]*\}(, \{)?/g)].map(([, path, more, body]) => [body ? "POST" : "GET", "/internal/" + path + (more === "id" ? "x" : "")]);
   assert.deepEqual([...new Set(asked.map(String))].sort(), ["GET,/internal/identity/v1/me", "GET,/internal/permisos/v1/personas/x", "POST,/internal/proposals/v1/mail-gone"]);
   assert.equal(asked.length, program.match(/await portal\(|\[portal\(/g).length, "one that is written another way is not read here");
   for (const file of ["Gatewayfile", "Caddyfile"]) {

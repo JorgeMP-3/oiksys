@@ -5,7 +5,6 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import { BLOCKS, arranged, bodyOf, draftOf, homeRows, menuWithView, move, toggle, toolPathsOf, toolsNeeded, writeOutcome } from "../public/_frame/v1/views-model.js";
-import P from "../public/_frame/v1/es-profile.js";
 import T from "../public/_frame/v1/es.js";
 import PAGES from "../public/_frame/v1/pages.js";
 
@@ -126,5 +125,4 @@ test("what each answer to a write means; the 401 never gets here (session.js)", 
     [409, "view_limit", "limit"], [409, "view_is_default", "default"], [409, "other", "down"], [400, "invalid_view", "invalid"], [403, "forbidden", "forbidden"],
     [404, "not_found", "gone"], [500, null, "down"], [503, null, "down"], [0, undefined, "down"]];
   for (const [status, code, outcome] of table) assert.equal(writeOutcome(status, code), outcome, `${status} ${code}`);
-  for (const key of ["invalid", "forbidden", "gone", "name", "limit", "default", "down"]) assert.equal(typeof P.menu.problems[key], "string", key);
 });

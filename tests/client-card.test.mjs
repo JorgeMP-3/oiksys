@@ -186,7 +186,8 @@ test("the agent of a person reads who to talk to as its page has it, and the rec
   await f.give(WRITER, bakery, ...WRITES); await f.give(READER, bakery, "clientes.leer", "context.leer");
   await f.write(WRITER, bakery, 0, { line: "Panadería con tres tiendas", colour: "#b23c14", logo: sent(RED) }); await f.contact(WRITER, bakery, baker, 0);
   const told = await f.agent(READER, bakery), page = (await f.card(READER, bakery)).body;
-  assert.deepEqual(told.body, { schema_version: "oiksys.context.v1", client: page.client, card: { line: page.card.line, contacts: page.contacts.map(({ changed, ...contact }) => contact) }, texts: [] });
+  assert.deepEqual(told.body, { schema_version: "oiksys.context.v1", client: page.client, card: { line: page.card.line, contacts: page.contacts.map(({ changed, ...contact }) => contact) }, texts: [],
+    seen_by: { names: [NAMES[WRITER]], administer: [], more: 0 } });
   assert.deepEqual((await f.records()).map(({ client_id, versions }) => [client_id, JSON.parse(versions)]), [[bakery, [[baker, 1]]]]);
   // Without what is known of the client, the person has the page and the agent has nothing: it never reads more than its person.
   await f.give(READER, bakery, "clientes.leer");
