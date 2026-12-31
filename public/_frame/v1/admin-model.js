@@ -83,6 +83,20 @@ export function permissionLines(permits, one, thing) {
   });
 }
 
+/** What adding this client to the list would unlock. The list itself is the change, so look at
+ * the independent actions before applying its limit. An exception can also deny a role action. */
+export function actionsForClient(permits, target, id) {
+  return permits.apps.flatMap(app => {
+    if (!app.byClient || app.id === LIST || !admits(app, target)) return [];
+    const actions = app.actions.filter(action => {
+      if (permits.invalid.has([target.id, app.id, action].join("|"))) return false;
+      const { value } = valueOf(permits, target, app, action);
+      return value === "*" || value.some(each => (permits.owners.get(each) ?? each) === id);
+    });
+    return actions.length ? [{ app, actions }] : [];
+  });
+}
+
 /** The list «Clientes» of a person or a role. An agent of the company has none: what it is given is its own. */
 export function listOf(permits, target) { const thing = target.kind !== "agent" && thingOf(permits, LIST); return thing ? valueOf(permits, target, thing, "leer").value : "*"; }
 /** Whether this person has a list of their own: a change of the one of their role does not reach them. */

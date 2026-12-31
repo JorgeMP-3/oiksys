@@ -24,6 +24,16 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     const alone = page.locator(".adp-alone"), face = (label) => alone.getByRole("button", { name: label.split(" ")[0], exact: true }), done = page.locator(".ok-done"), given = () => writes.filter((one) => one === "/api/admin/permisos").length;
     const leaving = async (person) => { await page.goto(`${origin}/equipo/?abre=${person}`); await page.getByRole("button", { name: "Se va de la empresa" }).click(); await page.locator(".adp-leaves").waitFor(); };
 
+    const scope = async (place, when) => {
+      const told = place.locator(".adp-effects").filter({ hasText: "Nora" });
+      await told.filter({ hasText: when }).waitFor();
+      const text = await told.innerText();
+      assert.match(text, /Lo que sabemos .*escribir/);
+      assert.match(text, /Citas .*apuntar y anular citas/);
+      assert.match(text, /Campañas .*subir piezas y versiones/);
+      assert.doesNotMatch(text, /aprobar o pedir cambios/);
+    };
+
     // Nobody chosen: the access is taken away all the same, and it goes on being said.
     await leaving(HUGO);
     await alone.getByRole("heading", { name: CAFE + " se queda sin nadie" }).waitFor();
@@ -35,8 +45,10 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     assert.equal(given(), before);
     // What the title asks for stays first: the clients are beside it, with what has been closed.
     assert.equal(await page.locator(".adp-open .adp-alone").count(), 0);
+    await scope(alone, "podrá");
     await face(sample.people.nora).dblclick();
     await done.getByText(`Nora ya ve ${CAFE}`).waitFor();
+    await scope(done, "puede");
     await alone.waitFor({ state: "detached" });
     assert.equal(given(), before + 1);
     assert.deepEqual(await listOf(NORA), [id(CAFE)]);
@@ -47,13 +59,16 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     // Chosen before: pressing a face only marks it, and one press does the two things and says both.
     await leaving(BEA);
     before = given();
+    assert.equal(await alone.locator(".adp-effects").count(), 0);
     await face(sample.people.nora).click();
+    await scope(alone, "podrá");
     await alone.locator('[aria-pressed="true"]').getByText("Nora").waitFor();
     assert.equal(given(), before);
     assert.deepEqual(await listOf(NORA) ?? [], []);
     await page.getByRole("button", { name: "Quitarle el acceso" }).dblclick();
     await done.getByText("Bea ya no entra en OikSys").waitFor();
     await done.getByText(`${BOOKS} lo ve Nora`).waitFor();
+    await scope(done, "puede");
     await page.locator(".adp-shut").waitFor({ state: "attached" });
     assert.equal(await alone.count(), 0);
     assert.equal(given(), before + 1);
