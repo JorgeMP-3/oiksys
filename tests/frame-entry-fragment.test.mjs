@@ -8,6 +8,7 @@ import test from "node:test";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { copyScripts, fakePage, settled } from "../test-support/frame-page.mjs";
+import { safeNext } from "../src/session-store.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
 
 test("the sign-in returns to the page of the section that the old link asked for; a next asked for on purpose wins", async (t) => {
@@ -36,6 +37,11 @@ test("the sign-in returns to the page of the section that the old link asked for
   assert.deepEqual(await entry({ search: "?next=%2Fnext%2Fnoticias%2F", hash: "#results" }), to("/next/noticias/"));
   assert.deepEqual(await entry({ search: "?next=https%3A%2F%2Fevil.example%2F", hash: "#results" }), to("/next/"));
   assert.deepEqual(await entry({ search: "?next=%2F%2Fevil.example%2F" }), to("/next/"));
+  const draft = "/m/~draft-00000000-0000-4000-8000-000000000001/";
+  for (const next of [draft, draft + "index.html", draft + "?x=y", "//elsewhere.test" + draft, "/m/~draft-1/"]) {
+    assert.equal(safeNext(next), next === draft ? draft : null);
+    assert.deepEqual(await entry({ search: "?" + new URLSearchParams({ next }) }), to(next === draft ? draft : "/next/"));
+  }
   // Without the installation's own login only Plane's link exists, with the same way back.
   assert.equal((await entry({ hash: "#studio" }, false)).plane, "/auth/login?next=%2Fnext%2F");
 });
