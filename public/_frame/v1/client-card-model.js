@@ -10,6 +10,12 @@ export const goodPhone = (text) => text.length <= MOST.phone && /^\+?[0-9 ()./-]
 // It ends in a `mailto:`, where «?», «&» and «%» would add a subject or somebody else in copy.
 export const goodEmail = (text) => text.length <= MOST.email && /^[A-Za-z0-9.!#$'*+/=^_`{|}~-]{1,64}@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+$/u.test(text);
 
+export const digitsOf = text => text.replace(/[^0-9]/g, '').replace(/^00(?=[1-9])/, '');
+/** The digits of what is written only with digits and the signs of a telephone, or null. All together: `600 000 000` is one number, not three. */
+export const numberIn = query => /^[\d\s+().\/\p{Pd}\p{Cf}]+$/u.test(query) && digitsOf(query).length > 1 ? digitsOf(query) : null;
+/** The same telephone, or a part of it, with the prefix of the country (three digits at most) in one of the two, in both or in none. */
+export const sameNumber = (asked, kept) => kept.includes(asked) || (kept.length > 6 && asked.length - kept.length <= 3 && asked.endsWith(kept));
+
 const linear = (n) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
 const parts = (colour) => [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16));
 const light = (rgb) => { const [r, g, b] = rgb.map((n) => linear(n / 255)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };

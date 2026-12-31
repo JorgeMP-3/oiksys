@@ -7,6 +7,7 @@ import json
 import os
 import re
 import unicodedata
+from http.client import HTTPException
 from urllib import error as errors
 from urllib import request
 from urllib.parse import urlsplit
@@ -33,7 +34,11 @@ def plain(name):
 
 def workspace(address):
     """The origin and the workspace of the address that a browser shows, https://plane.example.test/demo."""
-    url = urlsplit(address.strip())
+    try:
+        url = urlsplit(address.strip())
+        url.port
+    except ValueError:
+        raise Failed("planeAddress") from None
     found = re.fullmatch(r"/([A-Za-z0-9_-]{1,80})/?", url.path)
     if url.scheme != "https" or not url.hostname or url.username or url.query or url.fragment or not found:
         raise Failed("planeAddress")
@@ -63,7 +68,7 @@ def projects(address, key, opener=None):
             raise Failed({401: "planeKeyWrong", 403: "planeKeyWrong", 404: "planeAddress", 429: "planeSlow"}.get(error.code, "planeSilent")) from None
         except OSError:
             raise Failed("planeSilent") from None
-        except (ValueError, KeyError, TypeError, AttributeError):
+        except (ValueError, KeyError, TypeError, AttributeError, HTTPException):
             raise Failed("planeStrange") from None
         if not more:
             return sorted(((name, f"{origin}/{space}/projects/{one}/issues/") for one, name in rows.items()), key=lambda row: plain(row[0]))
@@ -79,6 +84,8 @@ def write(path, rows, columns):
         name = " ".join(name.split())
         # A spreadsheet runs what begins like this. With a space before, it is a text, and `oiksys fill` takes the space away.
         out.writerow([" " + name if name[:1] in ("=", "+", "-", "@") else name, "", "", "", address])
+    # Before the file is made: a name with half a sign, that cannot be written, would leave it there and empty.
+    data = text.getvalue().encode("utf-8-sig", "replace")
     file = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(file, "wb") as stream:
-        stream.write(text.getvalue().encode("utf-8-sig"))
+        stream.write(data)

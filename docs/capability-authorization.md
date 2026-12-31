@@ -68,6 +68,8 @@ accounts, invitations, roles or grants. This includes an administrator changing 
 | `GET /api/bff/v1/my-permissions`, `GET /api/bff/v1/my-tools`, `GET /api/bff/v1/my-pieces` | **Own data** | scope |
 | `GET /api/bff/v1/my-name`, `GET /api/bff/v1/my-team` | **Own data**: their own name, and the names of whom they can ask in the portal about a client that they read, by the rule of `request-areas`. Whoever administers gets the whole team, as in Administración | scope, `my-team` |
 | `GET /api/bff/v1/profile-permissions` | **Own data**, team sessions only. Explains granted actions from the same snapshot with the visible names of the writers of personal exceptions. No probes or tool capability | `capabilities` |
+| `GET /api/bff/v1/my-contacts` | **Own data**. The contacts of the active clients in the same snapshot as the visibility check of each card, with no tool or agent access | `client-card` |
+| `GET /api/bff/v1/archived-clients` | **Administration**. Only a team member allowed to manage roles can read registry and audit information here | `client-card` |
 | `GET /api/bff/v1/my-clients` | **Own data**: the active clients the person reaches through `clientes · leer`, `anuncios · leer`, `crm · leer` or the project of the client in Plane. It grants nothing: each module checks again | scope, `my-clients`, `without-plane` |
 | `GET /api/bff/v1/clientes` | **Team**, and only the clients of `anuncios · leer` | scope |
 | `GET /api/bff/v1/administrators` | **Team**. Ten names at most, nothing else | `administrators` |
