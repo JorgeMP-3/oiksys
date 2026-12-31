@@ -139,7 +139,7 @@ It needs [the door for agents](../install.md#the-door-for-agents) open for the m
 
 ## 8. Addresses
 
-Those of `_key` have the pass `clave:telegram`, [as in the other ways out](oiksys-way-out-v1.md#8-addresses-of-the-key), and need `telegram · leer`, also for who administers.
+Their answers have `schema_version: "oiksys.telegram.v1"`. Those of `_key` have the pass `clave:telegram`, [as in the other ways out](oiksys-way-out-v1.md#8-addresses-of-the-key), and need `telegram · leer`, also for who administers.
 
 | Address | Who | What |
 |---|---|---|
@@ -147,7 +147,7 @@ Those of `_key` have the pass `clave:telegram`, [as in the other ways out](oiksy
 | `GET /api/telegram/_key/me` | The same | `{program, state, account, since, bot, code, administers}`. `state` is `not_ready`, `not_linked`, `linked` or `blocked`. `account` is the name there. `code` is null, or `{until, state}` with `waiting` or `taken` (it came from a Telegram of somebody else), and never the code itself |
 | `POST …/me` `{}` | The same | A new code: `{code, open, until}`. The one before is over |
 | `DELETE …/me` | The same | Undoes the link |
-| `GET …/registration` | Whoever administers | `{bot, since, state, steps}`. `state` is `none`, `on`, `refused` or `taken` (another program is reading the same bot). Never the key |
+| `GET …/registration` | Whoever administers | `{program, bot, open, since, state, steps}`, with `open` the address of the bot in Telegram. `state` is `none`, `on`, `refused` or `taken` (another program is reading the same bot). Never the key |
 | `PUT …/registration` `{key}` | The same | Keeps it. `key_refused` (422), `bot_in_use` (409), `outside_unavailable` (503): nothing was kept |
 | `DELETE …/registration` | The same | Takes it out |
 | `POST http://gateway-telegram:8080/internal/notice` | Only the portal | Section 4 |
