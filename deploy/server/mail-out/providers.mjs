@@ -4,13 +4,14 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { google } from "./google.mjs";
 import { imap } from "./imap.mjs";
+import { microsoft } from "./microsoft.mjs";
 import { smtp } from "./smtp.mjs";
 
 /**
  * The ones of the release where each person signs in with the page of the provider. The installer reads who they are in pages.json.
  * With Google nothing is sent yet: it can ask a person before a letter leaves, and there is no place where they read that question.
  */
-const PAGES = [() => google({ sends: false })];
+const PAGES = [() => google({ sends: false }), microsoft];
 /** The one of `--outside`. What was connected before there were several is of it, and says nothing of any provider. */
 export const OWN = "own";
 /**

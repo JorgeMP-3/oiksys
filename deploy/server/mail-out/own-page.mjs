@@ -5,7 +5,7 @@ import { lineOf } from "./letter.mjs";
 import { stampOf } from "./providers.mjs";
 import { signIns } from "./sign-in.mjs";
 
-const PRINTED = /^[\x21-\x7e]{1,512}$/, LINES = 12;
+const PRINTED = /^[\x21-\x7e]{1,512}$/, LINES = 12, MONTH = 30 * 86400_000;
 /** What a provider wrote, to be read by its person: lines of text and nothing else. */
 const wordsOf = (text) => String(text).split(/\r?\n/).map((one) => lineOf(one, 300)).filter(Boolean).slice(0, LINES).join("\n");
 const WHY = { reconnect: [409, "sign_in_over"], registration_expired: [409, "registration_expired"], not_allowed: [409, "not_allowed"], try_later: [503, "try_later"] };
@@ -15,8 +15,14 @@ const WHY = { reconnect: [409, "sign_in_over"], registration_expired: [409, "reg
  *   what the way out already does (mail-out.mjs): `open`, a provider that can be used now; `back`, the address of this page where they come back; `settle`, keeps a key that was looked at, and says whether the one before may still work (`works`); `end`, takes a connection away; `no`, refuses
  */
 export function ownPages({ keep, open, back, wait, days, room, inTurn, person, alive, stateOf, addressOf, settle, end, no }) {
+  /** The registration with which one thing is done: the same one for all, unless the provider has one for each. */
+  const registrationOf = (provider, what) => keep.registration(provider, provider.page.apart ? what : "read");
   const begun = signIns({ now: keep.now }), asked = new Map(), asking = new Set(), stopped = new Set(), offs = new Map();
   const pageOf = (id) => { const one = open(id); return one?.page ? one : null; };
+  /** Of what a registration that is not good stops everybody: of the whole provider or, if it has one for each thing, of what is done with that one. */
+  const stops = ({ provider, does }) => (does === "send" && open(provider)?.page?.apart ? provider + " send" : provider);
+  /** How the company is registered to do one thing, without the secret. */
+  const shownOf = (provider, what) => { const one = keep.registration(provider, what); return one && { client: one.client, ...Object.fromEntries(provider.page.wants.map((name) => [name, one[name]])), since: new Date(one.since).toISOString(), stopped: stopped.has(stops({ provider: provider.id, does: what })) }; };
 
   /** The key of somebody who gave it for nothing is ended there, unless the same account is connected here: the provider would end that one too. */
   async function giveBack(provider, { key, account }) {
@@ -25,7 +31,7 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
   }
 
   return {
-    back,
+    back, registrationOf,
     /** The address that they open. `use`: `me`, their mailbox; `send`, sending from it; `shared`, one of the company. What was begun is kept here, and nothing of it goes and comes with them. */
     begin(who, generation, { administers, sends }, { use, provider: id, stamp, address: asks, mark }) {
       if (use === "send" ? !sends : use === "shared" ? !administers : use !== "me") no(403, "forbidden");
@@ -34,15 +40,15 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
       const provider = pageOf(own ? own.provider : id) ?? no(409, "choose_provider"), address = own ? own.address : addressOf(asks);
       // As with a password: they go only to the one that they read.
       if (own ? !provider.send : stamp !== stampOf(provider)) own ? no(403, "forbidden") : no(409, "choose_provider");
-      const registration = keep.registration(provider) ?? no(409, "registration_expired");
+      const what = use === "send" ? "send" : "read", registration = registrationOf(provider, what) ?? no(409, "registration_expired");
       const left = begun.begin(who, mark, { use, provider: provider.id, address, generation, client: registration.client, connection: own?.id ?? null, offs: offs.get(provider.id) }) ?? no(422, "invalid_request");
-      return { go: provider.page.go({ registration, back, ...left, account: address, what: use === "send" ? "send" : "read" }) };
+      return { go: provider.page.go({ registration, back, ...left, account: address, what }) };
     },
     /** Ends what they began, once, with what they came back with. Nothing is kept before knowing whose mailbox it is and that they gave what was asked for, no less and no more. */
     async finish(who, generation, { administers, sends }, { code, state, secret }) {
       const left = begun.end(who, { state, secret }), { use, address, client, connection } = left?.what ?? {}, provider = left && pageOf(left.what.provider), what = use === "send" ? "send" : "read";
       // What was half way when somebody took the provider off is over, also if it is on again.
-      const still = () => { const one = pageOf(left.what.provider) === provider && offs.get(provider.id) === left.what.offs && keep.registration(provider); return one?.client === client ? one : null; }, now = () => still() ?? no(409, "sign_in_over"), may = () => still() !== null;
+      const still = () => { const one = pageOf(left.what.provider) === provider && offs.get(provider.id) === left.what.offs && registrationOf(provider, what); return one?.client === client ? one : null; }, now = () => still() ?? no(409, "sign_in_over"), may = () => still() !== null;
       if (!provider || left.what.generation !== generation) no(409, "sign_in_over");
       if (use === "send" ? !sends : use === "shared" && !administers) no(403, "forbidden");
       const registration = now(), refuse = (status, why, more) => { keep.note(who, address, "refused_on_arrival", why); no(status, why, more); }, outside = async (work) => { try { return await room(work); } catch (error) { return refuse(...may() ? WHY[error.code] ?? [503, "outside_unavailable"] : [409, "sign_in_over"]); } };
@@ -50,19 +56,20 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
       try {
         return await inTurn(address, async () => {
           if (came.account && came.account !== address) refuse(409, "another_account", { account: came.account });
-          if (came.missing.length) refuse(409, "less_given", { missing: came.missing });
+          if (came.missing.length) refuse(409, "less_given", { missing: came.missing, ...(provider.page.apart ? { company: true } : {}) });
           if (came.extra) refuse(409, "more_given");
           if (use !== "send") {
-            await outside(() => provider.connect({ account: address, key: came.key, time: wait.connect, registration, may }));
-            return { use, ...await settle({ provider, address, key: came.key, by: who, shared: use === "shared", still: (current) => { if (current !== generation) no(403, "forbidden"); now(); } }) };
+            // Where each key is good until the next one, the one to keep is already another.
+            const { key = came.key } = await outside(() => provider.connect({ account: address, key: came.key, time: wait.connect, registration, may }));
+            return { use, ...await settle({ provider, address, key, by: who, shared: use === "shared", still: (current) => { if (current !== generation) no(403, "forbidden"); now(); } }) };
           }
-          await outside(() => provider.send({ account: address, key: came.key, time: wait.connect, registration, may }));
+          const { key = came.key } = await outside(() => provider.send({ account: address, key: came.key, time: wait.connect, registration, may })) ?? {};
           const current = await person(who), own = keep.own(who);
           if (!current.may || !current.sends || current.generation !== generation) no(403, "forbidden");
           now();
           if (own?.id !== connection || stateOf(own) !== "connected") no(409, "not_connected");
           keep.disable(who);
-          keep.enable(own, came.key);
+          keep.enable(own, key);
           keep.note(who, address, "sending_on");
           return { use, works: false };
         });
@@ -70,20 +77,33 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
     },
 
     /** How the company is registered in a provider: with this, OikSys says who it is there. The secret goes in and does not come out. */
-    registered(provider) { const one = provider.page && keep.registration(provider); return one ? { client: one.client, since: new Date(one.since).toISOString(), stopped: stopped.has(provider.id) } : null; },
-    async register(by, provider, { client, secret }) {
-      if (![client, secret].every((one) => typeof one === "string" && PRINTED.test(one.trim())) || !provider.page.registers(client.trim())) no(422, "invalid_registration");
-      const next = { client: client.trim(), secret: secret.trim() }, before = keep.registration(provider);
+    registered(provider) { const one = shownOf(provider, "read"); return one && provider.page.apart ? { ...one, send: shownOf(provider, "send") } : one; },
+    /** `what`: which one this is, if the provider has one for each thing. The one to send is of the same company as the one to read. */
+    async register(by, provider, { what = "read", ...given }) {
+      const { page } = provider, sends = what === "send", wrong = (part) => no(422, "invalid_registration", { part, provider: provider.id }), next = {};
+      if (what !== "read" && !(sends && page.apart)) no(422, "invalid_registration");
+      const before = keep.registration(provider, what), other = page.apart ? keep.registration(provider, sends ? "read" : "send") : null;
+      if (sends) given.tenant = (other ?? no(409, "registration_expired")).tenant;
+      for (const name of ["client", "secret", ...page.wants]) { const one = typeof given[name] === "string" ? given[name].trim() : ""; if (!PRINTED.test(one)) wrong(name); next[name] = one; }
+      const part = page.wrongIn(next, keep.now()) ?? (other && other.client === next.client ? "same" : null);
+      if (part) wrong(part);
       // What people allowed was to the registration of before. They end first: cut here, the one of before is still the one that there is.
-      if (before && before.client !== next.client) for (let all; (all = keep.connections().filter((one) => one.provider === provider.id)).length;) for (const { id, address } of all) await inTurn(address, async () => { const one = keep.connection(id); if (one) end(one, "registration", by); });
-      keep.register(provider, next);
-      stopped.delete(provider.id);
-      keep.note(by, provider.name, "registered");
+      if (before && (before.client !== next.client || before.tenant !== next.tenant)) {
+        for (let all; (all = keep.connections().filter((one) => one.provider === provider.id && (!sends || one.does === "send"))).length;) for (const { id, address } of all) await inTurn(address, async () => { const one = keep.connection(id); if (one) end(one, "registration", by); });
+        // Of another company, the one to send is of nobody.
+        if (other && !sends && other.tenant !== next.tenant) keep.unregister(provider, "send");
+      }
+      keep.register(provider, next, what);
+      stopped.delete(stops({ provider: provider.id, does: what }));
+      keep.note(by, provider.name, "registered", sends ? what : null);
     },
+    /** The registrations that whoever administers has to look at before everybody is left without mail: the ones that end in less than a month, and the ones that are not taken any more. */
+    ending: (providers) => providers.filter((one) => pageOf(one.id)).flatMap((one) => (one.page.apart ? ["read", "send"] : ["read"]).map((what) => ({ provider: one.id, name: one.name, what, ...shownOf(one, what) })))
+      .filter(({ client, until, stopped: over }) => client && (over || until && Date.parse(until) - keep.now() < MONTH)).map(({ provider, name, what, until = null, stopped: over }) => ({ provider, name, what, until, stopped: over })),
 
     /** What a read said of its provider, for whoever opens the page later. */
     heard(one, code) {
-      if (code === "registration_expired") stopped.add(one.provider); else if (code === null) stopped.delete(one.provider);
+      if (code === "registration_expired") stopped.add(stops(one)); else if (code === null) stopped.delete(stops(one));
       if (code === "needs_confirmation") asking.add(one.id); else if (code === null) asking.delete(one.id);
     },
     /** Somebody has just taken this provider off: nobody ends a sign-in that began before. */

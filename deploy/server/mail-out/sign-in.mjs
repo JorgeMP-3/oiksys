@@ -43,13 +43,14 @@ const REFUSED = { invalid_grant: "reconnect", ...Object.fromEntries(["invalid_cl
   ...Object.fromEntries(["access_denied", "admin_policy_enforced", "org_internal", "invalid_scope"].map((one) => [one, "not_allowed"])) };
 
 /**
- * @param {{ authorize: string, token: string, at?: Function, revoke?: string, issuers?: string[], whose?: Function, does: { read: string, send: string }, basic?: string, word?: Function, client: RegExp, more?: Record<string, string>, why?: Function, fetchImpl?: Function, now?: () => number }} o
+ * @param {{ authorize: string, token: string, at?: Function, revoke?: string, issuers?: string[], whose?: Function, does: { read: string, send: string }, basic?: string, word?: Function, client: RegExp, more?: Record<string, string>, why?: Function, apart?: boolean, wants?: string[], wrongIn?: Function, fetchImpl?: Function, now?: () => number }} o
  *   the addresses of the provider, or `at`, that gives them for a registration, if each company has its own; `issuers`, how it calls itself in an identity token, or `whose`, the address that such a token says for a registration, or null;
  *   `does`, the permission for each thing that is done; `basic`, what goes with it, to know who it is; `word`, how a permission is written to be compared, if it is not always in the same way; `client`, how an identifier of a registration is written there;
- *   `more`, what else goes in the address of its page; `why`, what a refusal means, if it says more than its name
+ *   `more`, what else goes in the address of its page; `why`, what a refusal means, if it says more than its name;
+ *   `apart`, that the company is registered there once for each thing that is done; `wants`, what else a registration has besides its identifier and its secret; `wrongIn`, the part of one that is not right, or null
  */
 export function pageOf({ authorize, token, at = () => ({ authorize, token }), revoke, issuers = [], whose = (one) => (issuers.includes(one.iss) && [true, "true"].includes(one.email_verified) ? one.email : null),
-  does, basic = "openid email", word = (scope) => scope, client: shape, more = {}, why = () => null, fetchImpl = fetch, now = Date.now }) {
+  does, basic = "openid email", word = (scope) => scope, client: shape, more = {}, why = () => null, apart = false, wants = [], wrongIn = ({ client }) => (shape.test(client) ? null : "client"), fetchImpl = fetch, now = Date.now }) {
   /** What was given, as it is compared: whether it is what was asked for, and whether there is something else. */
   const givenOf = (scope, what) => { const given = words(scope).map(word), asked = word(does[what]); return { has: given.includes(asked), extra: given.some((one) => one !== asked && !HARMLESS.test(one)) }; };
   /** Sends a form with the identifier and the secret of the company, if they `may` still leave. What is refused is one of the list, and nothing of what they say goes further. */
@@ -83,6 +84,7 @@ export function pageOf({ authorize, token, at = () => ({ authorize, token }), re
     } catch { return null; }
   }
   return {
+    apart, wants, wrongIn,
     /** Whether this is an identifier, and not the secret in the place of it: an identifier is shown. */
     registers: (client) => shape.test(client),
     /** The address that their browser opens. It asks for one thing. */
@@ -109,7 +111,8 @@ export function pageOf({ authorize, token, at = () => ({ authorize, token }), re
     },
     /** Ends a key there, with everything that its owner allowed to this registration. Whether it is known that it is of no use any more. */
     async end({ key, signal }) {
-      if (!revoke) return false;
+      // Where one cannot be ended, the only copy is the one that has just been deleted here.
+      if (!revoke) return true;
       try { await ask(revoke, { token: key }, signal); return true; } catch (error) { return error.ended === true; }
     },
   };

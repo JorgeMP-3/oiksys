@@ -3,7 +3,7 @@
 import { createPublicKey, verify } from "node:crypto";
 import t from "./es.mjs";
 
-const PAGE = "/buzon/", LETTERS = "/api/buzon/v1/cartas", OPERATION = "mail.written-by@1";
+const PAGE = "/buzon/", LETTERS = "/api/buzon/v1/cartas", HOME = "/api/buzon/v1/inicio", OPERATION = "mail.written-by@1";
 // What an agent prepares and its person sends: the answer to a letter, and a new one. Each has the three addresses of its card (oiksys-modulo.json).
 const SENDS = { "mail.reply@1": ["propuesta", "aprobada", "hecha"], "mail.write@1": ["carta", "carta-aprobada", "carta-hecha"] };
 // The gateway and the portal wait twelve seconds.
@@ -18,6 +18,9 @@ export const itemOf = ({ ref, mailbox, at, secret, from, sender_check, signed_by
   id: ref, mailbox, ...when(at), ...(secret ? { sender_check: t.unknown, note: t.secret, name: null, address: null, subject: null, text: null, attachments: null }
     : { sender_check: sender_check === "passed" ? t.passed(signed_by) : t[sender_check], note: [text?.truncated && t.truncated, answered && t.answered[answered](answered_at && when(answered_at))].filter(Boolean).join(" ") || null, name: from.name || null, address: from.address || null,
       subject: subject || null, text: text?.body || null, attachments: joined(attachments, 2048) }) });
+
+/** What Inicio shows to whoever administers, while there is something: a registration of the company that ends in less than a month, or that its provider does not take any more. */
+export const rowOf = ({ provider, name, what, until, stopped }, today) => ({ id: `aviso.registro.${provider}.${what}`, title: stopped ? t.registration.stopped[what](name) : until <= today ? t.registration.over[what](name) : t.registration.ends[what](name, until), due: today, context: t.registration.about(name) });
 
 /** @param {{ app: string, issuer: string, jwk: object, authorization: string, base?: string, mail?: string, now?: () => number }} o `authorization`, the credential of this application; `mail`, where its way out listens */
 export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:8081/internal/", mail = "http://way-out:8082/letters", now = Date.now }) {
@@ -38,6 +41,13 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
     if (!response.ok) throw Error();
     const { status, letters } = await response.json();
     return { operation: OPERATION, status, items: letters.map(itemOf) };
+  }
+  /** Nobody else has anything here, and with nothing to say Inicio is as if Buzón gave it no rows. */
+  async function home(req) {
+    const response = await fetch(new URL("/home", mail), { headers: { "X-Oiksys-Identity": req.headers["x-oiksys-identity"] }, redirect: "error", signal: AbortSignal.timeout(READ) });
+    if (response.status === 404) refuse(404, "not_found");
+    if (!response.ok) throw Error();
+    return { schema_version: "oiksys-work.v1", items: (await response.json()).registrations.map((one) => rowOf(one, when(now()).date)) };
   }
   // The program never supplies the recipient, the letter or the text to the way out.
   async function send(req, pass, path) {
@@ -63,6 +73,7 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
       if (!["GET", "HEAD"].includes(req.method)) refuse(405, "method_not_allowed");
       if (path === LETTERS && req.method === "GET") return json(200, await letters(req, pass));
       if (pass.canal !== undefined || pass.herramienta !== undefined) refuse(403, "forbidden");
+      if (path === HOME && req.method === "GET") return json(200, await home(req));
       if (path === PAGE) return res.writeHead(302, { location: PAGE + "_key/", "cache-control": "private, no-store" }).end();
       if (path === "/api/buzon/v1/buzon") return json(200, { page: PAGE + "_key/" });
       refuse(404, "not_found");

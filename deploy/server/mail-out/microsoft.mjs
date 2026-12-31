@@ -15,6 +15,8 @@ export const PLACES = { login: "https://login.microsoftonline.com", door: GRAPH 
 const LOOK = { envelopes: 2000, page: 1000, bytes: 128 * 1024 };
 /** An access is used again until this long before it ends, and never for more than an hour: Microsoft refuses a program that asks for one each time. */
 const EARLY = 5 * 60_000;
+/** A secret there lasts two years at most. */
+const LONGEST = 2 * 366 * DAY + 2 * DAY;
 const GUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /**
@@ -53,7 +55,9 @@ export function microsoft({ id = "microsoft", name = "Microsoft 365", sends, acc
     word: (scope) => scope.toLowerCase().replace(GRAPH, ""),
     // Only somebody of this company. Whoever administers it says which address each one has there: nobody else can write it.
     whose: ({ iss, tid, email }, { tenant }) => (text(tid).toLowerCase() === tenant.toLowerCase() && text(iss).toLowerCase() === `https://login.microsoftonline.com/${tenant.toLowerCase()}/v2.0` ? email : null),
-    more: { response_mode: "query" } });
+    more: { response_mode: "query" }, apart: true, wants: ["tenant", "until"], wrongIn: ({ client, secret, tenant, until }, at) => (!GUID.test(tenant) ? "tenant" : !GUID.test(client) ? "client"
+      // Beside each secret its page shows another identifier, that opens nothing: many copy that one.
+      : GUID.test(secret) ? "secret" : !/^\d{4}-\d\d-\d\d$/.test(until) || !(Date.parse(until) > at && Date.parse(until) < at + LONGEST) ? "until" : null) });
   const until = (time, signal) => (signal ? AbortSignal.any([AbortSignal.timeout(time), signal]) : AbortSignal.timeout(time));
 
   const markOf = ({ tenant, client }, what, key) => createHash("sha256").update(JSON.stringify([tenant, client, what, key])).digest("base64url");

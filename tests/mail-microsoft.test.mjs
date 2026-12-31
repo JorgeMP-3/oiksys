@@ -2,6 +2,7 @@
 // read by Graph, that the key that is replaced is never lost, and that a letter goes out once. Nothing of here has met the true one.
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { PLACES, microsoft } from "../deploy/server/mail-out/microsoft.mjs";
 import { signIns } from "../deploy/server/mail-out/sign-in.mjs";
@@ -164,7 +165,8 @@ test("a yes to reading does not send, one to sending does not read, and each key
   await failsWith(loose.send({ account: mail.marta, key: (await one.connected("read")).key, time: TIME, registration: one.registrations.read, message: MESSAGE, beforeData: async () => {} }), "not_allowed", { undone: true });
   assert.deepEqual(there.sent, [], "and the door says no as well");
   assert.deepEqual((await one.letters(luis, { who: "Luis" }, { account: mail.luis })).all.map(({ ref }) => ref.message), [id("m-l1")]);
-  assert.equal(await one.office.page.end({ key: read.key }), false, "Microsoft has no way to end one key: nobody says that it ended");
+  const { asked } = there;
+  assert.deepEqual([await one.office.page.end({ key: read.key }), there.asked], [true, asked], "Microsoft has no way to end one key: the only copy is the one that is deleted here");
 });
 
 test("a registration that was allowed more than its thing is not good, neither at the beginning nor later", async (t) => {
@@ -321,14 +323,18 @@ test("it goes only to the places of Microsoft, and never follows it elsewhere", 
   const seen = [], elsewhere = async (address, { redirect, method }) => { seen.push([String(address), redirect, method]); return new Response("", { status: 302, headers: { location: "https://evil.example.test/" } }); };
   const real = microsoft({ sends: true, fetchImpl: elsewhere }), registration = REGISTRATIONS.read;
   await failsWith(real.open({ account: "marta@tejado.test", key: "k", time: 100, registration }, () => null), "unreachable");
-  assert.equal(await real.page.end({ key: "k" }), false);
   assert.deepEqual(seen, [[`https://login.microsoftonline.com/${TENANT}/oauth2/v2.0/token`, "manual", "POST"]]);
   assert.deepEqual([real.servers, real.tie, real.key, real.limit, real.accepted], [["login.microsoftonline.com", "graph.microsoft.com"], "https://login.microsoftonline.com https://graph.microsoft.com", "replaced", "provider", false]);
   assert.ok(Object.values(PLACES).every((one) => one.startsWith("https://")));
+  // What the installer says of it is what it does.
+  assert.deepEqual(JSON.parse(readFileSync(new URL("../deploy/server/mail-out/pages.json", import.meta.url), "utf8")).filter((one) => one.id === real.id), [{ id: real.id, name: real.name, servers: real.servers }]);
   // Which company it is goes in the address, so nothing else fits there.
   for (const tenant of ["common", "../evil", "", undefined, TENANT + "/x", "evil.example"]) await failsWith(real.open({ account: "x", key: "k", time: 100, registration: { ...registration, tenant } }, () => null), "registration_expired");
   assert.equal(seen.length, 1);
-  assert.deepEqual([registration.client, registration.secret, "", " " + registration.client].map(real.page.registers), [true, false, false, false]);
+  // Each part of a registration, and what people copy in the place of it.
+  const at = Date.parse("2026-12-31T12:00:00Z"), good = { ...registration, until: "2028-12-30" }, wrong = (more) => real.page.wrongIn({ ...good, ...more }, at);
+  assert.deepEqual([wrong(), wrong({ until: "2027-01-01" }), real.page.apart, real.page.wants], [null, null, true, ["tenant", "until"]]);
+  for (const [part, all] of Object.entries({ tenant: ["common", "tejado.onmicrosoft.com", ""], client: [registration.secret, "x"], secret: ["33333333-cccc-4ccc-8ccc-333333333333"], until: ["2026-12-31", "2026-12-01", "2029-02-01", "30/12/2028", "2028-13-01", "2028-02-31x", ""] })) for (const one of all) assert.equal(wrong({ [part]: one }), part, one);
   const go = new URL(real.page.go({ registration, back: BACK, state: "s", nonce: "n", challenge: "c", account: "marta@tejado.test", what: "send" }));
   assert.deepEqual([go.origin, go.pathname, go.searchParams.has("client_secret"), go.searchParams.get("scope")], ["https://login.microsoftonline.com", `/${TENANT}/oauth2/v2.0/authorize`, false, "openid email offline_access https://graph.microsoft.com/Mail.Send"]);
 });

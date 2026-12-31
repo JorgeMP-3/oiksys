@@ -1,6 +1,6 @@
 // A company just installed that also has Buzón (deploy/mail): the real portal, the real application and the real way out of the mail, with an
 // invented mail server, and between them what the gateway of the standalone server does. To look at it:
-// `PORT=4398 node test-support/company-with-mail.mjs`, and `GOOGLE=1` for an invented Google too.
+// `PORT=4398 node test-support/company-with-mail.mjs`, with `GOOGLE=1` for an invented Google too, and `MICROSOFT=1` for an invented Microsoft.
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -13,10 +13,12 @@ import { mailbox } from "../deploy/mail/server/application.mjs";
 import { google } from "../deploy/server/mail-out/google.mjs";
 import { openKeep } from "../deploy/server/mail-out/keep.mjs";
 import { mailOut } from "../deploy/server/mail-out/mail-out.mjs";
+import { microsoft } from "../deploy/server/mail-out/microsoft.mjs";
 import { AGENTS } from "./connected-agents.mjs";
 import { submission } from "./invented-submission.mjs";
 import { inventedGoogle, REGISTRATION } from "./invented-google.mjs";
 import { inventedMail } from "./invented-mailbox.mjs";
+import { inventedMicrosoft, REGISTRATIONS, TENANT } from "./invented-microsoft.mjs";
 import { providersFor } from "./invented-providers.mjs";
 import { justInstalled } from "./just-installed.mjs";
 
@@ -28,13 +30,13 @@ const { servidor: { correo } } = JSON.parse(readFileSync(new URL("../deploy/mail
 export async function companyWithMail(t, options = {}) {
   const start = await justInstalled(t, { ...options, applications: [APP], outside: { [APP]: "imaps://mail.example.test" } });
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
-  /** `wire`: the connector, as connector() of connected-agents.mjs. `domain`, the one of the mailboxes. `others`, more providers of mail, as in invented-providers.mjs. `google`: with an invented Google among them, that sends too, or only reads with "reads", as the release does for now. */
-  return async ({ wire, domain, others, google: withIt = false, ...more } = {}) => {
+  /** `wire`: the connector, as connector() of connected-agents.mjs. `domain`, the one of the mailboxes. `others`, more providers of mail, as in invented-providers.mjs. `google`: with an invented Google among them, that sends too, or only reads with "reads", as the release does for now. `microsoft`: with an invented Microsoft. */
+  return async ({ wire, domain, others, google: withIt = false, microsoft: withOffice = false, ...more } = {}) => {
     const mail = await inventedMail({ domain }), smtp = await submission(mail), { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     const signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"] } });
     const [token, secret] = [1, 2].map(() => randomBytes(40).toString("hex")), folder = mkdtempSync(join(tmpdir(), "company-mail-"));
-    const there = withIt ? await inventedGoogle({ domain }) : null;
-    const providers = providersFor(mail, { send: smtp.send, ...others, ...(there ? { pages: [({ sends }) => google({ sends: sends && withIt !== "reads", places: there.places })] } : {}) });
+    const there = withIt ? await inventedGoogle({ domain }) : null, office = withOffice ? await inventedMicrosoft({ domain }) : null;
+    const providers = providersFor(mail, { send: smtp.send, ...others, pages: [...there ? [({ sends }) => google({ sends: sends && withIt !== "reads", places: there.places })] : [], ...office ? [({ sends }) => microsoft({ sends, places: office.places })] : []] });
     const keep = openKeep({ folder, db: new DatabaseSync(":memory:"), credential: token, providers });
     let box = null, way = null, portal;
     const listen = async (answer) => { const server = createServer(answer); server.listen(0, "127.0.0.1"); await once(server, "listening"); return { server, own: "http://127.0.0.1:" + server.address().port }; };
@@ -69,15 +71,22 @@ export async function companyWithMail(t, options = {}) {
     /** What the connector asks for an agent: `ask(connection)` lists, and `ask(connection, { operation, who })` reads. `home(connection)`, the Inicio of its person. */
     const ask = (connection, input) => post(connection, ["mail.reply@1", "mail.write@1"].includes(input?.operation) ? "proposals/v1/prepare" : "app-reads/v1/" + (input ? "read" : "list"), input), home = connection => post(connection, "app-reads/v1/home");
     const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
-    if (there) Object.assign(there, { onward: (address) => address.replace(PUBLIC_ORIGIN, company.address) }).registration.back = PUBLIC_ORIGIN + "/buzon/_key/return";
-    return { ...company, mail, google: there, smtp, keep, ask, home, keys: () => readdirSync(folder), round: () => way?.round(),
-      close: async () => { await company.close(); for (const { server } of [app, out]) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } await there?.stop(); await smtp.stop(); await mail.stop(); rmSync(folder, { recursive: true, force: true }); } };
+    const onward = (address) => address.replace(PUBLIC_ORIGIN, company.address), back = PUBLIC_ORIGIN + "/buzon/_key/return";
+    if (there) Object.assign(there, { onward }).registration.back = back;
+    if (office) for (const one of Object.values(Object.assign(office, { onward }).apps)) one.back = back;
+    return { ...company, mail, google: there, microsoft: office, smtp, keep, ask, home, keys: () => readdirSync(folder), round: () => way?.round(),
+      close: async () => { await company.close(); for (const { server } of [app, out]) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } await there?.stop(); await office?.stop(); await smtp.stop(); await mail.stop(); rmSync(folder, { recursive: true, force: true }); } };
   };
 }
 
 /** Whoever administers turns Google on and registers the company in the invented one. */
 export async function registerGoogle(api) {
   for (const [path, body] of [[""], ["/registration", { client: REGISTRATION.client, secret: REGISTRATION.secret }]]) { const { status, body: said } = await api("/api/buzon/_key/providers/google" + path, "PUT", body); if (status !== 200) throw Error("google " + status + " " + JSON.stringify(said)); }
+}
+/** The same with Microsoft: once to read and once to send, with the day when each secret ends. */
+export async function registerMicrosoft(api, things = ["read", "send"]) {
+  const until = new Date(Date.now() + 700 * 86400_000).toISOString().slice(0, 10);
+  for (const [path, body] of [[""], ...things.map((what) => ["/registration", { ...REGISTRATIONS[what], what, until }])]) { const { status, body: said } = await api("/api/buzon/_key/providers/microsoft" + path, "PUT", body); if (status !== 200) throw Error("microsoft " + status + " " + JSON.stringify(said)); }
 }
 /** Whoever administers lets these people connect their mailbox. It is of no client. */
 export async function allowMail(api, ...people) {
@@ -87,8 +96,8 @@ export async function allowMail(api, ...people) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const closers = [], start = await companyWithMail({ after: (fn) => closers.push(fn) });
-  const company = await start({ port: Number(process.env.PORT ?? 4398), host: process.env.HOST, google: process.env.GOOGLE === "1" && "reads" });
-  console.log(`A company with Buzón: ${company.address}/buzon/  (its owner; the other person, /__entrar?quien=empleado. The mailboxes and their keys: ${Object.entries(company.mail.keys).map((one) => one.join(" ")).join(", ")}.${company.google ? ` Its registration in Google: ${REGISTRATION.client} ${REGISTRATION.secret}.` : ""} Stop with Ctrl+C)`);
+  const company = await start({ port: Number(process.env.PORT ?? 4398), host: process.env.HOST, google: process.env.GOOGLE === "1" && "reads", microsoft: process.env.MICROSOFT === "1" });
+  console.log(`A company with Buzón: ${company.address}/buzon/  (its owner; the other person, /__entrar?quien=empleado. The mailboxes and their keys: ${Object.entries(company.mail.keys).map((one) => one.join(" ")).join(", ")}.${company.google ? ` Its registration in Google: ${REGISTRATION.client} ${REGISTRATION.secret}.` : ""}${company.microsoft ? ` Its registrations in Microsoft: of ${TENANT}, to read ${REGISTRATIONS.read.client} ${REGISTRATIONS.read.secret} and to send ${REGISTRATIONS.send.client} ${REGISTRATIONS.send.secret}.` : ""} Stop with Ctrl+C)`);
   const stop = async () => { await company.close(); for (const close of closers) await close(); process.exit(0); };
   process.once("SIGINT", stop); process.once("SIGTERM", stop);
 }

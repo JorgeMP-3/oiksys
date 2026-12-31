@@ -162,7 +162,21 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     return [...own ? [own] : [], ...keep.shared(id).filter(({ given }) => given === generation)];
   }
   /** How the company is registered in a provider with a page of its own. The others have none. */
-  const registrationOf = (provider) => { if (!provider.page) return undefined; const one = keep.registration(provider); if (!one) throw new Failure("registration_expired"); return one; };
+  const registrationOf = (provider, what) => { if (!provider.page) return undefined; const one = pages.registrationOf(provider, what); if (!one) throw new Failure("registration_expired"); return one; };
+  /**
+   * For a provider that gives another key each time that one is renewed. `work` gets the one that is kept then, one at a time for each connection, and the new one is on the disk before anybody has what
+   * came with it: cut in the middle, there is always one that opens. `same`, whether the connection is still the one that it was.
+   */
+  const renewing = (one, same) => (work) => inTurn("key " + one.id, async () => {
+    const lost = () => { throw new Failure("unreachable"); };
+    if (!same()) lost();
+    const kept = keep.keyOf(one);
+    if (kept === null) throw new Failure("reconnect");
+    const { key, ...said } = await work(kept);
+    if (!same()) lost();
+    if (key) keep.renewed(one, key);
+    return said;
+  });
   /** Opens a mailbox for `work`. What was read is given only if it is still connected in the same way at the end. */
   async function inside(one, time, signal, work) {
     const provider = open(one.provider);
@@ -171,7 +185,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (key === null) throw new Failure("reconnect");
     const same = () => { const current = keep.connection(one.id); return open(one.provider) === provider && current?.state === "connected" && current.since === one.since && current.mailbox === one.mailbox; };
     try {
-      const said = await provider.open({ account: one.address, key, time, signal, has: holds(key), may: same, registration: registrationOf(provider) }, work);
+      const said = await provider.open({ account: one.address, key, time, signal, has: holds(key), may: same, renewing: renewing(one, same), registration: registrationOf(provider, "read") }, work);
       if (!same()) throw new Failure("reconnect");
       pages.heard(one, null);
       return said;
@@ -287,7 +301,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (!key || holds(key)(seal.text) || subject && holds(key)(subject)) no(409, answers ? "cannot_reply" : "has_key");
     try {
       const may = () => { try { return Boolean(same()); } catch { return false; } };
-      await room(() => provider.send({ account: one.address, key, time: wait.read, signal: closed, may, registration: registrationOf(provider), message: { from: preview.from, name: typeof approval.name === "string" ? approval.name : null, to: preview.to, subject: subject ?? preview.subject, thread, messageId, text: seal.text },
+      await room(() => provider.send({ account: one.address, key, time: wait.read, signal: closed, may, renewing: renewing(outgoing, may), registration: registrationOf(provider, "send"), message: { from: preview.from, name: typeof approval.name === "string" ? approval.name : null, to: preview.to, subject: subject ?? preview.subject, thread, messageId, text: seal.text },
         beforeData: async () => {
           const fresh = await live(pass);
           if (fresh.agents_generation !== generation || JSON.stringify(fresh.approval) !== JSON.stringify(approval) || closed.aborted) no(403, "forbidden");
@@ -297,6 +311,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
           if (!keep.claim(part, pass.sub, messageId, answers ? markOf(one, letter) : null)) no(409, "already_asked");
         } }));
       keep.accepted(part);
+      pages.heard(outgoing, null);
     } catch (error) {
       // The provider says that it did nothing: only it can take the receipt back.
       if (error.undone === true) keep.release(part);
@@ -352,11 +367,13 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     return one && one.person !== pass.sub && !keep.readers(box.id).some(({ person: who }) => who === pass.sub) ? { address: box.address, by: one.shared ? "company" : "person" } : null;
   }
   /** What a person reads of a provider before they give it a key: its name, the servers where the key goes and who makes sure that it only reads. */
-  const named = (one) => ({ id: one.id, name: one.name, servers: one.servers, limit: one.limit, stamp: stampOf(one), ...(one.page ? { page: true } : {}) });
+  const named = (one) => ({ id: one.id, name: one.name, servers: one.servers, limit: one.limit, stamp: stampOf(one), ...(one.page ? { page: true, ...(one.page.apart ? { apart: true } : {}) } : {}) });
+  /** Whether it can be sent from there now. Where the company is registered once for each thing, only with the one to send. */
+  const canSend = (provider) => Boolean(provider?.send) && (!provider.page?.apart || keep.registration(provider, "send") !== null);
   const about = (pass, { generation, sends, email }, administers, own = alive(pass.sub, generation)) => ({ schema_version: "oiksys.mail.v1", ...shown(own), suggested: email, program, steps, days: DAYS, administers, taken: takenFrom(pass, email),
     // The one of a connection is said also when it is not among the ones that can be chosen now.
-    provider: own ? { id: own.provider, name: known.get(own.provider)?.name ?? null, ...(known.get(own.provider)?.page ? { page: true, asks: pages.asks(own), stopped: pages.stopped(own) } : {}) } : null, providers: providers.filter(choosable).map(named),
-    send: !(own ? open(own.provider)?.send : providers.some(({ send }) => send)) ? "unavailable" : !sends ? "not_allowed" : shown(keep.sending(pass.sub)).state,
+    provider: own ? { id: own.provider, name: known.get(own.provider)?.name ?? null, ...(known.get(own.provider)?.page ? { page: true, ...(known.get(own.provider).page.apart ? { apart: true } : {}), asks: pages.asks(own), stopped: pages.stopped(own) } : {}) } : null, providers: providers.filter(choosable).map(named),
+    send: !(own ? canSend(open(own.provider)) : providers.some(({ send }) => send)) ? "unavailable" : !sends ? "not_allowed" : shown(keep.sending(pass.sub)).state,
     shared: keep.shared(pass.sub).filter(({ given }) => given === generation).map((one) => ({ address: one.address, state: shown(one).state })) });
 
   function addressOf(value) {
@@ -456,7 +473,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       // Also if somebody turns it on again meanwhile: only what was connected after that stays.
       for (const { id: which, since, address } of those) await inTurn(address, async () => { const now_ = keep.connection(which); if (now_?.since === since) end(now_, "provider_off", by); });
     }
-    return { providers: providers.map((one) => ({ ...named(one), allowed: keep.allowed(one), connected: of(one).length, ...(one.page ? { registration: pages.registered(one) } : {}) })), return_address: pages.back };
+    return { providers: providers.map((one) => ({ ...named(one), allowed: keep.allowed(one), connected: of(one).length, ...(one.page ? { registration: pages.registered(one), wants: one.page.wants } : {}) })), return_address: pages.back };
   }
   /** What somebody answers to a question of a provider, or null when they only ask for it. */
   async function answered(req) {
@@ -531,6 +548,13 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (what === "providers") return json(200, await choice(req, req.method, by, rest));
     return json(200, await shared(req, by, rest));
   }
+  /** For Inicio of whoever administers: the registrations that end soon, or that are not taken any more. To the rest it says that there is nothing here. */
+  async function home(req) {
+    const pass = passOf(req, application);
+    if (["canal", "operation", "herramienta", "intento", "approval", "membership_check"].some((claim) => Object.hasOwn(pass, claim))) no(403, "forbidden");
+    const me = await portal("identity/v1/me", { "X-Oiksys-Identity": pass.token }), administers = me?.user?.id === pass.sub && me.user.member_type === "team" && me.capabilities?.manage_people === true, registrations = administers ? pages.ending(providers) : [];
+    return registrations.length ? { registrations } : no(404, "not_found");
+  }
   const json = (status, body, headers = {}) => ({ status, type: "application/json", body: JSON.stringify(body), headers });
 
   async function answer(req, res) {
@@ -541,6 +565,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
       if (route.startsWith(`/${path}/_key/`) || route.startsWith(`/api/${path}/_key/`)) out = await keyPage(req, route);
       else if (req.url === "/reply" && ["GET", "POST"].includes(req.method)) out = json(200, await letter(req, closed.signal));
       else if (req.url === "/letters" && req.method === "GET") out = json(200, await letters(req, closed.signal));
+      else if (req.url === "/home" && req.method === "GET") out = json(200, await home(req));
       // The installer looks for this answer after a change (oiksys.way-out.v1): nobody without a pass is let in.
       else { passOf(req, application); no(404, "not_found"); }
     } catch (error) {
