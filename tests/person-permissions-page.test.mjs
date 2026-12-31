@@ -2,7 +2,7 @@
 // (oiksys.permisos.v1), and taking the first away takes with it the ones they have, which is said before.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
+import { companyWithApplications, firstWeek, HUGO } from "../test-support/company-with-applications.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after });
@@ -73,6 +73,9 @@ for (const { name, context, launch } of browsers()) test(`${name}: the switches 
     assert.equal(await one("Subir piezas y versiones").isEnabled(), true);
     // Given back, the first one brings nothing else with it.
     await one("Ver las piezas").click();
+    const choose = page.getByRole("dialog");
+    await choose.getByRole("radio", { name: /^Todos/ }).check();
+    await choose.getByRole("button", { name: "Guardar" }).click();
     await is("Ver las piezas", true);
     await is("Aprobar o pedir cambios", false);
     assert.equal((await saved()).editar, before.editar);
@@ -83,5 +86,57 @@ for (const { name, context, launch } of browsers()) test(`${name}: the switches 
     // Their role gives nothing of it, so nothing apart from it is kept.
     assert.deepEqual(await saved(), {});
     assert.equal(await campaigns.getByText("Si quitas").count(), 0);
+  });
+});
+
+test("turning a personal action back on requires a scope, even after reloading or with other unrestricted actions", { timeout: 120_000 }, async (t) => {
+  const { launch, context } = browsers(["computer"])[0];
+  if (!launch) return t.skip("Chromium is not installed");
+  const company = await start();
+  t.after(company.close);
+  await firstWeek(company);
+  const browser = await launch();
+  t.after(() => browser.close());
+  await openOn(t, { browser, context, origin: company.address, path: `/equipo/?abre=${HUGO}`, ready: ".adp-opens" }, async ({ page, api, quiet }) => {
+    const path = "/api/admin/permisos", { version } = (await api(path)).body;
+    const cafe = (await api("/api/admin/client-registry")).body.clients.find(one => one.name === "Café de la Plazuela");
+    const cases = [["campaigns", "aprobar", "Aprobar o pedir cambios"], ["adverts", "leer", "Ver anuncios"]];
+    const own = (app, action, clients) => ({ kind: "persona", user_id: HUGO, app, action, clients });
+    // The role gives all clients for other actions in campaigns, and nothing at all in adverts.
+    const changes = [{ kind: "rol", role: "member", app: "adverts", action: "leer", clients: null }, ...cases.map(([app, action]) => own(app, action, [cafe.id]))];
+    assert.equal((await api(path, "PUT", { version, changes })).status, 200);
+    const writes = [], dialog = page.getByRole("dialog"), save = dialog.getByRole("button", { name: "Guardar" });
+    page.on("request", request => { if (request.method() === "PUT" && request.url().endsWith(path)) writes.push(request.postDataJSON().changes); });
+    for (const [app, action, name] of cases) {
+      const row = page.locator(`.adp-opens > li[data-key="${app}"]`), toggle = checked => row.getByRole("switch", { name, checked });
+      const reopen = async () => {
+        await page.reload();
+        await row.waitFor({ state: "attached" });
+        if (!await row.isVisible()) await page.locator(".adp-rest > summary").click();
+        await row.getByRole("button", { name: /^Cambiar/ }).click();
+      };
+      await reopen();
+      await toggle(true).click();
+      await toggle(false).waitFor();
+      await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
+      await toggle(true).waitFor();
+      assert.deepEqual(writes.splice(0), [[own(app, action, null)], [own(app, action, [cafe.id])]]);
+      for (const reload of [false, true]) {
+        await toggle(true).click();
+        await toggle(false).waitFor();
+        if (reload) await reopen();
+        await toggle(false).click();
+        await dialog.getByRole("radio", { name: /^Solo est/, checked: true }).waitFor();
+        assert.equal(await dialog.getByRole("checkbox", { checked: true }).count(), 0);
+        await save.click();
+        await quiet();
+        assert.deepEqual(writes.splice(0), [[own(app, action, null)]], "opening and submitting an empty choice give nothing");
+        if (reload) await dialog.getByRole("radio", { name: /^Todos/ }).check();
+        else await dialog.getByRole("checkbox", { name: cafe.name }).check();
+        await save.click();
+        await toggle(true).waitFor();
+        assert.deepEqual(writes.splice(0), [[own(app, action, reload ? "*" : [cafe.id])]]);
+      }
+    }
   });
 });

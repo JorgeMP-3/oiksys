@@ -146,8 +146,15 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     const entry = history(one)?.find((each) => each.kind === "permiso" && each.scope === "persona" && each.app === thing.id && each.operation === action);
     return entry ? (on ? O.gave : O.took)(whoDid(entry), when(entry.at)) : "";
   }
+  // A person's actions can have independent exceptions. Neither the role nor a neighbouring action
+  // tells us which clients an exception used to cover, even when both currently give all clients.
+  const needsClients = (thing, line) => thing.byClient && !line.on;
   function flip(one, thing, line, lines) {
     if (state().form?.saving) return;
+    if (needsClients(thing, line)) {
+      admin.pick(thing.id, { target: one, give: false, actions: [line.action] });
+      return admin.change({ scope: "some", clients: [] });
+    }
     const { permits } = state(), first = lines[0], change = (each, value) => permitChange(permits, one, thing, each.action, value), back = (each) => change(each, some(each.role) ? null : "*");
     // No action implies another (oiksys.permisos.v1), so each one gives only itself. Taking the first away closes the application: it takes with it the ones they have, and it is said.
     const changed = line === first && line.on ? lines.filter((each) => each.on) : [line];
@@ -158,6 +165,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     const { form, permits } = state(), first = firstOf(one), busy = Boolean(form?.saving), others = lines[0].on && lines.slice(1).some((line) => line.on), mine = quietly(one)?.thing === thing.id ? form : null, wide = thing.id === "mcp" && permits.apps.some((app) => ["plane", "anuncios", "crm", "tableros"].includes(app.id));
     return permitSwitches({
       lines, busy,
+      asks: line => needsClients(thing, line),
       label: line => actionName(one, thing, line.action),
       flip: line => flip(one, thing, line, lines),
       hint: line => html`
