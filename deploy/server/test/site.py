@@ -1538,7 +1538,8 @@ class Installation(unittest.TestCase):
         args.digest = module.digest(module.manifest_bytes(args.directory), args.directory / "server")
         folder.mkdir(parents=True)
         (folder / "index.mjs").touch()
-        shutil.copy(REPO / "deploy/server/mail-out/providers.json", folder)
+        for name in ("providers.json", "pages.json"):
+            shutil.copy(REPO / "deploy/server/mail-out" / name, folder)
         for key, value in chosen.items():
             setattr(args, key, value)
         return module, args
@@ -1559,6 +1560,8 @@ class Installation(unittest.TestCase):
         said, service = self.installed_mail(module, args)
         self.assertIn(text["mailList"].format(names=", ".join(names)), said)
         self.assertNotIn("imaps://", said)
+        [page] = self.way_out.pages(self.state / "release")
+        self.assertIn(text["mailPage"].format(name="Google", servers=", ".join(page["servers"])), said)
         self.assertEqual((module.policy(self.site)["mail"]["outside"], "mail" in module.policy(self.site)["mail"]), ("list", False))
         self.assertEqual((service["environment"]["OIKSYS_OUTSIDE"], "OIKSYS_MAIL" in service["environment"]), ("list", False))
         # Another one, with two servers, is accepted later, by a person at a terminal, with the same package.
@@ -1589,7 +1592,7 @@ class Installation(unittest.TestCase):
         self.assertEqual([one["name"] for one in accept(workshop, mill)["mail"]], ["Correo del Molino", "Taller"])
         self.assertEqual(accept(mill)["mail"], module.policy(self.site)["mail"]["mail"])
         # The people choose by the name, so none of them can pass for another.
-        for name in ("IONOS", " ionos", "ＩＯＮＯＳ", "gmail", "correo  DEL molino"):
+        for name in ("IONOS", " ionos", "ＩＯＮＯＳ", "gmail", "google", "correo  DEL molino"):
             with self.subTest(name), self.assertRaisesRegex(ValueError, "Ese nombre ya lo tiene"):
                 accept([name, "imaps://otro.example.test"])
         for wrong in (["Otro"], ["Otro", "imap://otro.test"], ["Otro", "https://otro.test"], ["Otro", "imaps://otro.test", "smtp://otro.test"], ["Otro", "imaps://a.test", "smtps://b.test", "x"]):
@@ -1603,6 +1606,8 @@ class Installation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, re.escape(text["noMail"])):
             self.way_out.accept(module.read(REPO / "deploy/plane-tasks" / module.MANIFEST), None, True, self.state / "release", private_outside=False, current={}, mail_servers=[mill])
         # A release from before the list takes none of this, and says so.
+        (self.state / "release" / self.way_out.MAIL).with_name("pages.json").unlink()
+        self.assertEqual(self.way_out.pages(self.state / "release"), [], "one from before Google knows nothing of it")
         (self.state / "release" / self.way_out.MAIL).with_name("providers.json").unlink()
         with self.assertRaisesRegex(ValueError, re.escape(text["updateFirst"])):
             accept(workshop)

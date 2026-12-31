@@ -77,7 +77,7 @@ MESSAGES = {
     'reconnect': 'Their mail was disconnected. They connect it again in «Buzón», in the portal.' + UNREAD,
     'not_allowed': 'Their company does not let mail be read from here. Whoever administers can change it.' + UNREAD,
     'registration_expired': 'Mail has stopped for everybody, and whoever administers has to renew it.' + UNREAD,
-    'needs_confirmation': 'Their mail asks them to confirm it there first.' + UNREAD,
+    'needs_confirmation': 'Their mail wants to ask them something first. They answer it in Buzón, and then you can ask again.' + UNREAD,
     'try_later': 'Their mail could not be looked at now. They can ask again in a few minutes. Do not retry automatically.' + UNREAD,
     'unreachable': 'Their mail could not be looked at now. They can ask again in a few minutes. Do not retry automatically.' + UNREAD,
     'no_key': 'The person needs to connect their key in the application. No list was read.',

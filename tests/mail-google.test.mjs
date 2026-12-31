@@ -2,6 +2,7 @@
 // the door that it has for agents, and that one goes out once. Nothing of here has met the true one.
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { PLACES, google, queryOf } from "../deploy/server/mail-out/google.mjs";
 import { signIns } from "../deploy/server/mail-out/sign-in.mjs";
@@ -254,6 +255,8 @@ test("it goes only to the places of Google, and never follows it elsewhere", asy
   assert.equal(await real.page.end({ key: "k" }), false);
   assert.deepEqual(seen, [["https://oauth2.googleapis.com/token", "manual", "POST"], ["https://oauth2.googleapis.com/revoke", "manual", "POST"]]);
   assert.deepEqual([real.servers, real.tie, real.key, real.limit, real.accepted], [["accounts.google.com", "oauth2.googleapis.com", "gmailmcp.googleapis.com"], "https://oauth2.googleapis.com https://gmailmcp.googleapis.com", "renewable", "provider", false]);
+  // What the installer says of it is what it does.
+  assert.deepEqual(JSON.parse(readFileSync(new URL("../deploy/server/mail-out/pages.json", import.meta.url), "utf8")), [{ id: real.id, name: real.name, servers: real.servers }]);
   assert.ok(Object.values(PLACES).every((one) => one.startsWith("https://")));
   // The secret in the place of the identifier would be shown.
   assert.deepEqual([REGISTRATION.client, REGISTRATION.secret, "", "x.apps.googleusercontent.com.evil.example", " " + REGISTRATION.client].map(real.page.registers), [true, false, false, false, false]);

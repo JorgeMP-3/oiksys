@@ -582,7 +582,7 @@ An installation that already has Tareas gets the one of a new release in this or
 
 The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me ha escrito Luis?», «Dile que sí» and «Escribe a Inés que las fotos son el viernes».
 IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Buzón needs [the door for agents](#the-door-for-agents) open.
-**It has been tested with invented mail servers and never with a real account.**
+**It has been tested with invented mail servers and never with a real account.** With Google and no password, see [below](#the-mail-of-google-without-a-password).
 
 It reads through IMAP and sends through SMTP on port 465, both with TLS from the first byte, with the address and one password of each person. This is separate from the invitation relay.
 
@@ -619,7 +619,22 @@ What nobody can promise from here: a key of IMAP opens the whole mailbox. OikSys
 The keys are in `/var/lib/oiksys-keys/mail`, outside the installation, and **no copy has them**: after restoring on another server everybody connects again.
 A release from before Buzón does not open with it installed: `rollback` says so and changes nothing, and `remove-app mail --keep-data` comes first.
 **An update leaves the mailboxes as they are:** they go on with the server of `--outside`, and nobody connects again.
-A Gmail account needs an application password. The accounts of Google and Microsoft that only sign in with their own page cannot be connected yet. [The contract](contracts/oiksys-mail-v1.md) says the rest.
+The accounts of Microsoft that only sign in with their own page cannot be connected yet. [The contract](contracts/oiksys-mail-v1.md) says the rest.
+
+#### The mail of Google, without a password
+
+For a company with Google Workspace, and for any account that signs in only with the page of Google. **It has been tested with an invented Google and never with the true one.** The release brings it, turned off. In this order:
+
+1. **In Google, once for the company,** with an account that administers its Workspace, at <https://console.cloud.google.com>. The pages change their names: [its guide](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server) has the ones of today.
+   1. A project of its own for OikSys, with the **Gmail API** and the **Gmail MCP API** enabled. It needs no payment method.
+   2. In **Google Auth Platform → Audience,** `Internal`. For accounts that are not of the Workspace, `External` and published: in testing, each person would have to connect again every 7 days. Without the review of Google, `External` shows a warning and takes 100 people at most.
+   3. In **Data Access,** `gmail.readonly` and `gmail.send`, and no other.
+   4. In **Clients,** one of the type **Web application**, with **Use this client for an AI-powered agent** ticked and `https://PORTAL/buzon/_key/return` as the redirect URI. Buzón shows that address ready to copy.
+2. **In Buzón,** whoever administers ticks **Google** in **Qué correos se pueden conectar** and pastes the client ID and the secret. Google shows the secret only once. OikSys keeps it encrypted, with the keys of the people, and never shows it again.
+3. **Each person** opens Buzón, chooses Google, writes their address and says yes in the page of Google. They come back connected. To send there is another button, and another yes.
+4. **Google may ask each person** whether an agent can read what comes from outside the company. Buzón shows the question, and they answer it once. If the company wants an answer for every letter, no agent can read, and it says so. It is changed in the administration console of Google, in **AI and agents → Agent access controls → User review for external agents**.
+
+A new secret for the same client ID changes nothing for the people. **Another client ID disconnects everybody who uses Google.** No copy has the secret: after restoring on another server, it is pasted again before the people connect.
 
 ### A program with an MCP of its own
 

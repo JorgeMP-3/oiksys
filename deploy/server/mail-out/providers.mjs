@@ -5,7 +5,7 @@ import { google } from "./google.mjs";
 import { imap } from "./imap.mjs";
 import { smtp } from "./smtp.mjs";
 
-/** The ones of the release where each person signs in with the page of the provider. */
+/** The ones of the release where each person signs in with the page of the provider. The installer reads who they are in pages.json. */
 const PAGES = [google];
 /** The one of `--outside`. What was connected before there were several is of it, and says nothing of any provider. */
 export const OWN = "own";
@@ -27,13 +27,13 @@ function byPassword({ id, name, read, send, signs, spaces = true, accepted = fal
     ...imap({ address: read, receiver: signs, tls }), send: sends ? smtp({ host, port: Number(port) || 465, tls }) : null };
 }
 /**
- * @param {{ outside?: string | null, more?: { name: string, read: string, send?: string }[], list?: object[], pages?: Function[], sends: boolean, tls?: object, places?: Record<string, object> }} o
- *   `outside`, the server accepted with `--outside`; `more`, the ones accepted with `--mail`; `sends`, whether anything may be submitted; `tls`, how the accepted ones are checked. The ones of the list, always with the authorities that everybody trusts. `pages`, the ones with a page of their own; `places`, for one of those, the addresses of an invented one, by its id: only in a rehearsal
+ * @param {{ outside?: string | null, more?: { name: string, read: string, send?: string }[], list?: object[], pages?: Function[], sends: boolean, tls?: object }} o
+ *   `outside`, the server accepted with `--outside`; `more`, the ones accepted with `--mail`; `sends`, whether anything may be submitted; `tls`, how the accepted ones are checked. The ones of the list, always with the authorities that everybody trusts. `pages`, the ones with a page of their own
  */
-export function providersOf({ outside = null, more = [], list = LIST, pages = PAGES, sends, tls, places = {} }) {
+export function providersOf({ outside = null, more = [], list = LIST, pages = PAGES, sends, tls }) {
   // It submits with the name that it reads from, and its keys are tied as they were when it was the only one.
   const alone = (read) => "smtps://" + nameOf(read);
   return [...outside ? [byPassword({ id: OWN, name: nameOf(outside), read: outside, send: alone(outside), signs: nameOf(outside), accepted: true }, { tie: outside, sends, tls })] : [],
     ...more.map(({ name, read, send }) => byPassword({ id: "at-" + placeOf(read), name, read, send: send ?? alone(read), signs: send ? null : nameOf(read) }, { sends, tls })),
-    ...list.map((one) => byPassword(one, { sends })), ...pages.map((one) => one({ sends, places: places[one.name] }))];
+    ...list.map((one) => byPassword(one, { sends })), ...pages.map((one) => one({ sends }))];
 }

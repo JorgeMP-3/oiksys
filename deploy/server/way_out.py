@@ -92,7 +92,16 @@ def called(policy):
 
 def providers(release):
     """The providers of mail that come with a release, with their names and their servers."""
-    file = (release / MAIL).with_name("providers.json")
+    return shipped(release, "providers.json")
+
+
+def pages(release):
+    """The ones of a release where each person signs in with the page of the provider, and not with a password."""
+    return shipped(release, "pages.json")
+
+
+def shipped(release, name):
+    file = (release / MAIL).with_name(name)
     return json.loads(file.read_text()) if file.is_file() else []
 
 
@@ -144,8 +153,8 @@ def bot_lines(manifest, address=None, sign_in=None):
     yield TEXT["botKey"].format(program=out["programa"])
 
 
-def describe(manifest, address=None, routes=None, *, include_steps=True, private_ip=None, sign_in=None, mail=(), listed=()):
-    """What whoever installs reads before accepting it. `mail`, more servers accepted by their names, and `listed`, the ones of the release."""
+def describe(manifest, address=None, routes=None, *, include_steps=True, private_ip=None, sign_in=None, mail=(), listed=(), own_pages=()):
+    """What whoever installs reads before accepting it. `mail`, more servers accepted by their names, `listed`, the ones of the release, and `own_pages`, the ones of it with a page of their own."""
     out = declared(manifest)
     if address and address != LIST:
         print(TEXT["privateRoute"].format(ip=private_ip) if private_ip else TEXT["publicRoute"], flush=True)
@@ -161,6 +170,8 @@ def describe(manifest, address=None, routes=None, *, include_steps=True, private
         if listed:
             package_line(TEXT["mailList"].format(names=", ".join(one["name"] for one in listed)))
         package_line(TEXT["mailKey"])
+        for one in own_pages:
+            package_line(TEXT["mailPage"].format(name=one["name"], servers=", ".join(one["servers"])))
         if include_steps:
             print(TEXT["steps"])
             describe_steps(out["pasos"])
@@ -200,6 +211,7 @@ def more_mail(given, current, mail, release):
         raise ValueError(TEXT["updateFirst"])
     more = [*saved, *(one for one in fresh if one not in saved)]
     # The people choose by the name. The password of one must not end in the other because they are called the same.
+    listed = [*listed, *pages(release)]
     names = [looks(one["name"]) for one in [*listed, *more]]
     if len(set(names)) != len(names):
         raise ValueError(TEXT["mailTwice"].format(names=", ".join(one["name"] for one in [*listed, *saved])))

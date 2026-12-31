@@ -704,7 +704,7 @@ def prepare(state, revision, args, *, release=None, pending=None, before=None):
         store(package / "credential", secrets.token_hex(40).encode(), private=True)
         if "outside" in route:
             way_out.describe(manifest, route["outside"], private_ip=private_ip, sign_in=accepted.get("sign_in"),
-                             mail=accepted.get("mail", []), listed=way_out.providers(release))
+                             mail=accepted.get("mail", []), listed=way_out.providers(release), own_pages=way_out.pages(release))
     # The name of the retired folder is chosen once: a change that is cut and resumed leaves one.
     store(pending / "plan", json.dumps({"id": name, "add": adding, "path": route["path"], "retired": name + "-" + secrets.token_hex(8),
                                         "page": route["page"], "digest": args.digest if adding else None}).encode())
