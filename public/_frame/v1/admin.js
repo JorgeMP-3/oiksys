@@ -23,8 +23,8 @@ const admin = createAdmin({ read, send, address, kept: drafts, me: { id: user.id
 
 const top = band({ onAction: () => admin.ask("invite", { name: "", email: "", role: "" }), onView: (view) => admin.go({ view, open: null }), onBack: () => admin.go({ view: admin.state().view, open: null }) });
 const show = () => {
-  const { kind, view, open, people, has } = admin.state(), one = kind === "ready" && open ? admin.one() : null, team = people.filter((person) => !person.guest && person.status !== "out").length;
-  top.view(view, { people: kind === "ready" ? team : null });
+  const { kind, view, open, has } = admin.state(), one = kind === "ready" && open ? admin.one() : null;
+  top.view(view);
   top.open(Boolean(open) && view !== "record");
   // Without the service that sends invitations there is nobody to invite from here.
   top.offer(["ready", "secondFactor"].includes(has.invites) && view === "people");

@@ -23,7 +23,7 @@ const CHANGES = {
 };
 /** What one person sends to others, through their mail or a program of outside: that a card says that it is only theirs is enough to have these words. The ones of Inicio (es-proposals.js). */
 const sent = (o, what, check) => ({ what: () => `Enviar un${o === "a" ? "a" : ""} ${what}`, prepared: `L${o} preparó tu agente`, check,
-  is: { waiting: "Aún no ha salido", doing: "Aún no consta si ha salido", done: `Enviad${o}`, refused: "Sin enviar", unknown: "No se sabe si salió" } });
+  is: { waiting: "Aún no ha salido", doing: "Aún no consta si ha salido", done: `Enviad${o}`, refused: `No enviad${o}`, unknown: "No se sabe si salió" } });
 const MESSAGE = { ...sent("o", "mensaje", (app) => `No se volverá a enviar. Compruébalo en ${app}.`), doubt: (app) => `De un mensaje de ${app} no se sabe si salió` };
 CHANGES["mail.reply"] = { ...sent("a", "respuesta", () => "No se volverá a enviar. Compruébalo en tu correo."), doubt: () => "De una respuesta de tu correo no se sabe si salió" };
 CHANGES["mail.write"] = { ...sent("o", "correo", () => "No se volverá a enviar. Compruébalo en tu correo."), doubt: () => "De un correo tuyo no se sabe si salió" };

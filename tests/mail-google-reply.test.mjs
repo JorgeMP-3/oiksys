@@ -42,20 +42,19 @@ const withGoogle = async (t, agencyOf = mailAgency) => {
 };
 
 test("Marta reads by Google, allows the sending apart, and one yes sends one answer, while somebody else goes on with a password", async (t) => {
-  const { there, owner, member, mail, smtp, connect, agentOf, read, approve, result, list, sign, poster, waiting, keep } = await withGoogle(t);
+  const { there, owner, member, mail, smtp, connect, agentOf, read, prepare, approve, result, list, sign, poster, waiting, keep } = await withGoogle(t);
   assert.equal((await connect(owner, mail.mail.luis)).status, 200);
   const letter = await poster();
   assert.match(letter.written_outside.text, /Solo cambiaría la hora/);
   assert.deepEqual(there.calls.filter(({ name }) => name === "send_message"), []);
-  let one = await waiting();
-  assert.deepEqual([one.subject, one.parts[0].reply.to, one.parts[0].reply.from, one.parts[0].reply.check, one.parts[0].reply.ready], ["Re: El cartel de Reyes", "luis@panaderia-sol.example", mail.mail.marta, "unknown", false], "she sees it, and it cannot leave yet");
-  assert.deepEqual([one.parts[0].reply.name, "own_name" in one.parts[0].reply], [null, false], "no name is promised: Google writes its own");
-  assert.equal((await approve(one)).status, 409);
+  // What could not leave is not prepared: her agent hears it before she reads anything.
+  const refused = await prepare({ ref: letter.id });
+  assert.deepEqual([refused.status, refused.body.reason, await list()], [409, "sending_off", []]);
   assert.equal((await member.api(KEY + "send", "PUT")).status, 409);
   assert.equal((await sign("send")).send, "connected");
-  assert.equal((await member.api("/api/bff/v1/proposals", "POST", { id: one.id, decision: "discard" })).status, 200);
-  one = await waiting();
-  assert.equal(one.parts[0].reply.ready, true);
+  const one = await waiting();
+  assert.deepEqual([one.subject, one.parts[0].reply.to, one.parts[0].reply.from, one.parts[0].reply.check, one.parts[0].reply.ready], ["Re: El cartel de Reyes", "luis@panaderia-sol.example", mail.mail.marta, "unknown", true]);
+  assert.deepEqual([one.parts[0].reply.name, "own_name" in one.parts[0].reply], [null, false], "no name is promised: Google writes its own");
   const text = "Hola, Luis:\n\nEl viernes lo tienes, con las 8.";
   assert.deepEqual((await Promise.all([approve(one, text), approve(one, text)])).map(({ status }) => status).sort(), [200, 404]);
   assert.deepEqual((await result(one.id)).outcome, ["done"]);
@@ -116,8 +115,8 @@ test("Google asks before it leaves and she says yes in its words: it goes out on
   await sign("send");
   there.policy.send = "ask";
   const one = await waiting(), row = await asked(one, TEXT), [{ question, text, reply }] = row.parts;
-  assert.deepEqual([row.state, text, reply.to, question.from, question.title, question.choices.map(({ label, denies }) => [label, denies])],
-    ["prepared", TEXT, "luis@panaderia-sol.example", "Google", "¿Permitir que OikSys use send_message?", [["Permitir una vez", false], ["Permitir siempre esta herramienta", false], ["No permitir", true]]], "with every choice that Google gives");
+  assert.deepEqual([row.state, text, reply.to, question.from, question.title, question.choices.map(({ label, denies, lasts = false }) => [label, denies, lasts])],
+    ["prepared", TEXT, "luis@panaderia-sol.example", "Google", "¿Permitir que OikSys use send_message?", [["Permitir una vez", false, false], ["Permitir siempre esta herramienta", false, true], ["No permitir", true, false]]], "with every choice that Google gives");
   assert.match(question.text, /El cartel de Reyes.*\n?.*luis@panaderia-sol\.example/s);
   const [{ id: part }] = await db.query("SELECT id FROM oiksys_proposal_parts WHERE proposal_id=$1", [one.id]);
   assert.deepEqual([there.sent, sends(), keep.outcome(part, member.id)], [[], [null], null], "nothing has left, and nobody answered in her place");
@@ -128,6 +127,9 @@ test("Google asks before it leaves and she says yes in its words: it goes out on
   assert.deepEqual((await result(one.id)).outcome, ["done"]);
   assert.equal((await answer(row, "Permitir una vez")).status, 404);
   assert.deepEqual([there.sent.map(({ to, body }) => [to, body]), sends()], [[[["luis@panaderia-sol.example"], TEXT]], [null, "ALLOW_TOOL_ALWAYS"]]);
+  // Buzón says that it was given, for how long Google keeps it and where it is taken back.
+  const savedNow = async () => (await member.api(KEY + "me")).body.provider.saved;
+  assert.deepEqual(await savedNow().then(({ answers, ...rest }) => [rest, answers.map(({ label }) => label)]), [{ days: 90, at: "https://studio.workspace.google.com/settings" }, ["Permitir siempre esta herramienta"]]);
   const next = await waiting("Y otra cosa.");
   assert.equal((await approve(next, "Y otra cosa.")).status, 200);
   assert.deepEqual([(await result(next.id)).outcome, there.sent.length], [["done"], 2]);

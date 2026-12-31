@@ -29,7 +29,7 @@ writeFrame(html, { person, menu, foot, search, data })
 | Field | What it is |
 |---|---|
 | `person` | `{ name, role }`: the visible name, and the name of the role or `""` |
-| `menu` | The entries of this person **in their order**, already filtered. A phone has the first four at its foot, and on a computer it is the order of «Aplicaciones» ([the bar](oiksys-frame-v1.md#the-bar-at-the-top)). The whole list is in `catalogue` |
+| `menu` | The entries of this person **in their order**, already filtered. The order applies within the catalogue, never to the navigation ([the bar](oiksys-frame-v1.md#the-bar-at-the-top)). The whole list is in `catalogue` |
 | `foot` | `all` (Aplicaciones), `help` (Ayuda) and, only for who administers (`can_manage_roles`), `administration` |
 | `search` | Whether the installation has the search box |
 | `data` | What the scripts read, below |
@@ -81,6 +81,7 @@ and `data.partial` names what is missing. A page with something missing is not a
 |---|---|---|
 | `plane`, `workspace` | Where links to Plane may lead, or `null`. A link to anywhere else is not shown | All |
 | `person` | Who is looking. `photo`, only when they [have put one](oiksys-photos-v1.md): the frame has it already in the place of their initials | All |
+| `role` | Display name of the role or an empty string, while the profile loads | Mi perfil |
 | `time_zone` | The one of the company, `installation.timeZone` of its [site.json](../../deploy/example/README.md#sitejson). **Today is the day it is there**, and not where the browser is: by it a row of Inicio with a day goes in its group and says «hoy» or «mañana», also beside its client in the list of Clientes. A source that says its own day, as the plan of Plane does, keeps it. The hour at which something arrived is the one of the browser | Inicio, Clientes |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
 | `can` | What this person may do that does not depend on a row: `clients` (the registry: create, rename, archive), `tools` (creating a tool), `own_permissions` (changing the exceptions of their own: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
@@ -363,7 +364,7 @@ keeps its sources. Each failed read reports an error. Project membership remains
 
 ### The frame around it
 
-A document of the build has marks (`<!--ok:pages-->`, `foot`, `tabs`, `name`, `role`, `initials`, `catalogue`, `data`) and
+A document of the build has marks (`<!--ok:pages-->`, `foot`, `tabs`, `agent`, `name`, `role`, `initials`, `catalogue`, `data`) and
 `<body class="ok ok-work">`. On each request `src/server.mjs` gets what this person may open (`src/person-menu.mjs`) and
 `writeFrame` (`src/frame-person.mjs`) fills the marks.
 

@@ -31,6 +31,9 @@ async function change(url, method, body) {
 }
 const alert = (text, look = "is-warn") => el("p", { class: `ok-alert ${look}`, role: "status" }, el("span", {}, text));
 const failed = (wrong, whom) => { const said = Object.hasOwn(t.errors, wrong.code ?? "") ? t.errors[wrong.code] : t.errors.other; return alert(typeof said === "string" ? said : said(whom, wrong), "is-bad"); };
+/** A step, with the places that it names as links: they open apart, because its other steps are still to be read. */
+const SITES = /(console\.cloud\.google\.com|entra\.microsoft\.com|myaccount\.google\.com\/apppasswords)/;
+const linked = (text) => text.split(SITES).map((part) => (SITES.test(part) ? el("a", { href: "https://" + part, target: "_blank", rel: "noopener noreferrer" }, part) : part));
 const button = (label, press, look = "") => el("button", { type: press ? "button" : "submit", class: "ok-btn " + look, onclick: press }, label);
 
 /** What was chosen is not there any more, or not as it was read: nothing is chosen for them. */
@@ -76,22 +79,24 @@ async function comingBack() {
   const first = use === "me" ? await read(API + "question").then(({ question }) => question, () => null) : null, done = use === "send" ? t.sending.ready : t.there.done;
   return load(alert(said.still_works ? `${done} ${t.still}` : done, said.still_works ? "is-warn" : "is-good"), null, first);
 }
-/** What a provider wants to ask its person before an agent reads this mailbox. `at`, where it is asked for; `first`, the one that has already been. */
-function asking(at, name, first = null) {
+/** What a provider wants to ask its person before an agent reads this mailbox. `at`, where it is asked for; `first`, the one that has already been; `may`, whether there is an agent that is allowed to, or null if it is a mailbox of the company. */
+function asking(at, name, first = null, may = null) {
   const box = el("div", { class: "mail-asks is-question", role: "group", "aria-label": t.there.asks(name) }), later = () => button(t.there.later, () => paint(null), "is-quiet");
   const answer = async (method, body) => {
     hold();
     const { said, wrong } = method === "GET" ? await read(API + at).then((all) => ({ said: all }), () => ({ wrong: {} })) : await change(API + at, method, body);
     if (wrong) return load(failed(wrong, name));
-    if (!said.question) return load(alert(t.there.answered, "is-good"));
+    if (!said.question) return load(alert(t.there.answered(may), "is-good"));
     for (const control of host.querySelectorAll("button, input")) control.disabled = false;
     paint(said.question);
     box.querySelector("button").focus();
   };
   const paint = (one) => box.replaceChildren(...one === null ? [el("h2", { class: "ok-h2" }, t.there.asks(name)), el("p", {}, t.there.waits), el("div", { class: "mail-do" }, button(t.there.see, () => answer("GET"), "is-primary"))]
-    : !one.choices.length && !one.cut ? [el("h2", { class: "ok-h2" }, t.there.asks(name)), el("p", {}, t.there.each(name)), el("div", { class: "mail-do" }, later())]
+    : !one.choices.length && !one.cut ? [el("h2", { class: "ok-h2" }, t.there.closed), el("p", {}, t.there.each(name)), el("div", { class: "mail-do" }, button(t.there.understood, () => paint(null), "is-quiet"))]
       // Its words are of the provider, as they came. A line that it wrote whole in bold is shown so, without the marks.
-      : [...one.cut ? [el("p", { class: "ok-alert is-warn" }, t.there.cut(name))] : [], el("h2", { class: "ok-h2" }, one.title || t.there.asks(name)), ...one.text.split("\n").filter(Boolean).map((line) => { const bold = /^\*\*([^*]+)\*\*\s*$/.exec(line)?.[1]; return el("p", {}, bold ? el("b", {}, bold) : line); }), el("div", { class: "mail-do" }, one.choices.map((each, n) => button(each.label, () => answer("PUT", { question: one.id, choice: each.id }), n ? "" : "is-primary")), later())]);
+      : [el("h2", { class: "ok-h2" }, t.there.asks(name)), el("p", {}, `${t.there.by(name, one.more)} ${t.there.waits}`), one.cut && el("p", { class: "ok-alert is-warn" }, t.there.cut(name)),
+        el("blockquote", { class: "mail-said" }, one.title && el("h3", { class: "ok-h3" }, one.title), one.text.split("\n").filter(Boolean).map((line) => { const bold = /^\*\*([^*]+)\*\*\s*$/.exec(line)?.[1]; return el("p", {}, bold ? el("b", {}, bold) : line); })),
+        one.choices.length > 0 && el("p", {}, t.there.lasts(name, one.choices.map(({ label }) => label))), el("div", { class: "mail-do" }, one.choices.map((each, n) => button(each.label, () => answer("PUT", { question: one.id, choice: each.id }), n ? "" : "is-primary")), later())].filter(Boolean));
   paint(first);
   return box;
 }
@@ -111,7 +116,7 @@ function connecting({ url, id, address, providers, chosen, fixed, label, steps, 
     // One with a page of its own takes no key here.
     if (one.page) return rest.replaceChildren(el("p", { class: "mail-goes" }, t.there.goes(one.name, one.apart)), el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("div", { class: "mail-do" }, button(t.there.enter(one.name), null, "is-primary"), more));
     // Where it goes, before how it is made and before there is a place for it.
-    rest.replaceChildren(el("p", { class: "mail-goes", id: id + "-goes" }, t.goes(one.servers)), el("h2", { class: "ok-h2" }, t.steps), el("ol", {}, (t.how[one.id] ?? steps).map((step) => el("li", {}, step))),
+    rest.replaceChildren(el("p", { class: "mail-goes", id: id + "-goes" }, t.goes(one.servers)), el("h2", { class: "ok-h2" }, t.steps), el("ol", {}, (t.how[one.id] ?? steps).map((step) => el("li", {}, linked(step)))),
       el("div", { class: "ok-field" }, el("label", { for: box.id }, label), box), el("div", { class: "ok-field" }, el("label", { for: key.id }, t.key), key, one.limit === "oiksys" && el("p", { class: "ok-meta" }, t.limit)),
       el("div", { class: "mail-do" }, button(t.connect, null, "is-primary"), more));
   };
@@ -137,10 +142,12 @@ function sending(state, { name: whom, page, apart }, address) {
       : available && button(s.connect, () => (page ? leave("send", "send", { address, name: whom }) : press("send", "PUT", null, s.ready, whom))));
 }
 
+/** The answers that last and that the provider keeps: that they were given, and where they are taken back. */
+const kept = (name, { days, at, answers }) => el("div", { class: "mail-kept" }, answers.map((one) => el("p", {}, t.there.saved(name, one.label, one.at))), el("p", { class: "ok-meta" }, t.there.savedUntil(name, days), el("a", { href: at, target: "_blank", rel: "noopener noreferrer" }, new URL(at).host)));
 /** `may`: an agent of this person has already been allowed to read it. */
 function mine(me, first, may) {
   const { name, page, asks, stopped } = me.provider ?? {};
-  const form = (more) => (me.providers.length ? connecting({ url: "me", id: "mine", address: me.address ?? me.suggested ?? "", providers: me.providers, chosen: me.provider?.id, label: t.address, steps: me.steps, more, absent: me.administers ? t.absentYet : t.absent }) : el("div", {}, el("p", {}, me.administers ? t.noProviderYet : t.noProvider), more));
+  const form = (more) => (me.providers.length ? connecting({ url: "me", id: "mine", address: me.address ?? me.suggested ?? "", providers: me.providers, chosen: me.provider?.id, label: t.address, steps: me.steps, more, absent: me.administers ? t.absentYet : t.absent }) : el("div", {}, (me.administers || !me.lost) && el("p", {}, me.administers ? t.noProviderYet : t.noProvider), more));
   // What goes with it is read before the press that does it.
   const changing = () => el("p", { class: "ok-meta" }, t.another);
   const cut = () => {
@@ -148,15 +155,22 @@ function mine(me, first, may) {
       button(t.cut, () => press("me", "DELETE", null, page ? t.there.gone(name) : t.gone, name, null, page ? t.there.still(name) : undefined)), button(t.cancel, () => { box.replaceWith(ask); ask.focus(); }, "is-quiet")));
     return ask;
   };
-  if (me.state !== "connected") return el("section", {}, me.state === "reconnect" ? alert(t.lost) : el("p", { class: "mail-state" }, el("b", {}, t.none)), el("p", {}, t.why), form(me.state === "reconnect" && cut()), me.state === "reconnect" && changing());
+  const lost = me.lost && [el("p", { class: "mail-state" }, el("b", {}, t.ended.said(me.lost.address, me.lost.at))), alert(`${t.ended.why[me.lost.why]?.(me.lost.provider ?? t.mail) ?? t.ended.other} ${t.ended.next(me.lost.offered)}`), el("p", {}, t.ended.gone)];
+  if (me.state !== "connected") return el("section", {}, me.state === "reconnect" ? alert(t.lost) : lost || el("p", { class: "mail-state" }, el("b", {}, t.none)), !lost && el("p", {}, t.why), form(me.state === "reconnect" && cut()), me.state === "reconnect" && changing());
   const other = button((page ? t.there : t).change(me.providers.length > 1), () => { part.replaceChildren(form(button(t.cancel, () => { tried.delete("mine"); load(); }, "is-quiet")), changing()); (part.querySelector("input:checked") ?? part.querySelector("input, button"))?.focus(); });
   const part = el("section", {}, el("p", { class: "mail-state" }, el("b", {}, t.connected(me.address))), el("p", { class: "ok-meta" }, `${t.at(name)} ${(page ? t.there : t).until(me.until)}`),
-    stopped && alert(t.there.stopped(name)), asks ? asking("question", name, first) : el("p", { class: "mail-ask" }, t.ask, el("b", {}, t.example)), !may && el("p", {}, t.allow), el("div", { class: "mail-do" }, !may && el("a", { class: asks ? "ok-btn" : "ok-btn is-primary", href: AGENT }, t.agent), other, cut()), sending(me.send, me.provider, me.address));
+    stopped && alert(t.there.stopped(name)), asks ? asking("question", name, first, may) : el("p", { class: "mail-ask" }, t.ask, el("b", {}, t.example)), !may && el("p", {}, t.allow), me.provider?.saved && kept(name, me.provider.saved), el("div", { class: "mail-do" }, !may && el("a", { class: asks ? "ok-btn" : "ok-btn is-primary", href: AGENT }, t.agent), other, cut()), sending(me.send, me.provider, me.address));
   return part;
 }
 const side = (me) => el("aside", { class: "mail-side" }, el("h2", { class: "ok-h2" }, t.reads.title), el("ul", {}, t.reads.lines(me.days).map((line) => el("li", {}, line))),
   me.shared.length > 0 && [el("h2", { class: "ok-h2" }, t.shared.title), el("ul", {}, me.shared.map((one) => el("li", {}, one.address + t.shared.state[one.state])))]);
 
+/** Copies an address, and says it on the button. Where the browser does not let it, the address is there to be selected. */
+function copying(text) {
+  const c = t.there.company, one = button(c.copy, async () => { one.textContent = await navigator.clipboard.writeText(text).then(() => c.copied, () => c.copyFailed); });
+  one.setAttribute("aria-live", "polite");
+  return one;
+}
 /**
  * How the company is registered in a provider with a page of its own. Some have one registration to read and another to send (`apart`), and this is one of them, `what`: only with the first is there a place for the second.
  * The secret leaves the field before it is sent, and nobody sees it again.
@@ -173,7 +187,7 @@ function registering({ id, name, registration: all, connected, wants = [], apart
     const body = { what, ...Object.fromEntries(Object.entries(boxes).map(([field, box]) => [field, box.value.trim()])) };
     secret.value = "";
     if (Object.values(body).every(Boolean)) press(`providers/${id}/registration`, "PUT", body, sends ? c.doneSend(name) : c.done(name), name, id);
-  } }, el("ol", {}, (c.steps[own] ?? []).map((step, n, those) => el("li", {}, step, n === those.length - 1 && el("code", { class: "mail-back" }, back))), el("li", {}, c.lasts[own] ?? c.last)),
+  } }, el("ol", {}, (c.steps[own] ?? []).map((step, n, those) => el("li", {}, linked(step), n === those.length - 1 && [el("code", { class: "mail-back" }, back), copying(back)])), el("li", {}, c.lasts[own] ?? c.last)),
   el("div", { class: "mail-fields" }, Object.entries(boxes).map(([field, box]) => el("div", { class: "ok-field" }, el("label", { for: box.id }, label[field]), box)),
     known && connected > 0 && el("p", { class: "ok-meta" }, sends ? c.endsSend : c.ends(connected)), el("div", { class: "mail-do" }, button(c.save, null, "is-primary"))));
   const soon = known?.until && c.soon(name, known.until, sends), says = known ? [sends ? c.registeredSend(known.since) : c.registered(known.since), known.until && !soon && c.until(known.until)].filter(Boolean).join(" ") : sends ? c.missingSend(name) : c.missing(name);
@@ -186,8 +200,8 @@ function allowing({ providers, return_address: back }, note, pressed) {
   const c = t.allowing;
   return el("section", { class: "mail-company" }, el("h2", { class: "ok-h2" }, c.title), el("p", {}, c.text), providers.map((one) => {
     // Its servers under its name, unless they are its name.
-    const id = "provider-" + one.id, where = one.servers.join(" · "), box = el("input", { type: "checkbox", checked: one.allowed, "aria-labelledby": id, "aria-describedby": `${id}-at ${id}-needs` });
-    const row = el("div", { class: "mail-provider" }, el("label", {}, box, el("span", {}, el("b", { id }, one.name), where !== one.name && el("small", { id: id + "-at" }, where), el("small", { id: id + "-needs" }, c.needs[one.id] ?? c.key))), one.connected > 0 && el("span", { class: "ok-meta" }, c.connected(one.connected)));
+    const id = "provider-" + one.id, where = one.servers.join(" · "), box = el("input", { type: "checkbox", checked: one.allowed, "aria-labelledby": id, "aria-describedby": `${id}-needs ${id}-at` });
+    const row = el("div", { class: "mail-provider" }, el("label", {}, box, el("span", {}, el("b", { id }, one.name), el("small", { id: id + "-needs" }, c.needs[one.id] ?? c.key), where !== one.name && el("small", { id: id + "-at" }, where))), one.connected > 0 && el("span", { class: "ok-meta" }, c.connected(one.connected)));
     if (note && pressed === one.id) row.append(note);
     if (one.page && one.allowed) row.append(...registering(one, back));
     const send = (yes) => press("providers/" + one.id, yes ? "PUT" : "DELETE", null, yes ? one.page && !one.registration ? null : c.on(one.name) : c.off(one.name), t.mail, one.id);
@@ -213,7 +227,8 @@ function company({ mailboxes, left }, users, { providers, steps }) {
     el("div", { class: "mail-do" }, button(c.remove, () => press("shared/" + one.id, "DELETE", null, t.gone), "is-quiet")));
   const add = providers.length > 0 && el("details", { class: "mail-add", open: tried.has("new") }, el("summary", {}, c.add), connecting({ url: "shared", id: "new", address: "", providers, label: c.address, steps }));
   return el("section", { class: "mail-company" }, el("h2", { class: "ok-h2" }, c.title), el("p", {}, c.text), mailboxes.map(box), add,
-    left.length > 0 && [el("h3", { class: "ok-h3" }, c.left), el("p", {}, c.leftText), el("ul", {}, left.map((one) => el("li", {}, c.line(one.address, one.at))))]);
+    left.length > 0 && [el("h3", { class: "ok-h3" }, c.left), el("p", {}, c.leftText), // Several of one address are one thing to look at there: the last one.
+      el("ul", {}, [...new Map(left.map((one) => [one.address, one])).values()].map((one) => el("li", {}, c.line(one.address, one.at))))]);
 }
 
 /** Reads and paints everything. `note`: what has just happened, said above or, with `row`, beside that provider. `first`: what the provider of their mailbox has just asked. */

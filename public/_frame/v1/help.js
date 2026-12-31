@@ -27,7 +27,7 @@ const clients = items.find((item) => item.id === "clients")?.label ?? "";
 const own = data.can?.includes("own_permissions") === true, administers = items.some((item) => item.id === "administration");
 // What is on this screen: a phone has the initials of the person and «Menú», where a computer has their name and «Menú completo».
 const wide = matchMedia("(min-width: 60rem)");
-const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: about.wide ? W.frame.all : `«${W.frame.allShort}»`, me: T.me, mine: W.home.views.mine, arrived: W.home.views.arrived });
+const named = (who) => guidesFor(about, hasOf(data, about), { who, own, clients, all: W.frame.applications, me: T.me, mine: W.home.views.mine, arrived: W.home.views.arrived });
 about.wide = wide.matches;
 let who = own ? null : administers ? W.clients.another : T.problems.anyone, guides = named(who), reach = null;
 
@@ -42,7 +42,8 @@ const toAdmin = (meant) => meant?.at === "admin" && (document.getElementById("ok
 const top = band({ onAction: () => tell(), onView: (view) => help.go({ ver: VIEWS[view], abrir: null, tipo: null, buscar: null }), onBack: () => help.go({ abrir: null }) });
 const show = () => {
   const { view, open } = help.state();
-  top.view(view, { problems: (problems ?? help).count() });
+  const fresh = problems?.state().list.items.filter(one => one.unread && one.kind !== "tool").length;
+  top.view(view, { problems: (problems ?? help).count(), problemUpdate: fresh ? W.frame.problemNews(fresh) : "" });
   top.open(Boolean(open));
   top.offer((problems ?? help).mayTell());
 };

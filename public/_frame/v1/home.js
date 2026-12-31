@@ -80,7 +80,8 @@ let fresh = null;
 const top = band({ onView: (view) => home.go({ view }), onBack: () => home.go({ open: null }) });
 const show = () => {
   const { view, open, together } = home.state(), lists = home.lists(), beyond = home.beyond(), mine = countOf(lists);
-  top.view(view, together ? { mine: mine + beyond.mine, arrived: lists.arrived.length + beyond.arrived } : {});
+  const problem = [...lists.arrived, ...lists.mine.flatMap(group => group.rows)].filter(row => row.source === "problems" && row.icon !== "tool").sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  top.view(view, together ? { mine: mine + beyond.mine, arrived: lists.arrived.length + beyond.arrived, problemUpdate: problem?.context } : {});
   top.open(Boolean(open));
 };
 home.subscribe(show);
