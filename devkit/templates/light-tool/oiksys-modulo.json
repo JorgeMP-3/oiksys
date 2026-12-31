@@ -7,8 +7,8 @@
   "ruta": "/m/mi-herramienta/",
   "version": "0.1.0",
   "dueno": { "nombre": "Tu nombre", "correo": "tu.correo@ejemplo.invalid" },
-  "capacidades": [{ "id": "bff.clientes", "version": "1" }],
-  "permisos": ["anuncios:leer"],
+  "capacidades": [{ "id": "bff.my-clients", "version": "1" }],
+  "permisos": [],
   "datos_propios": null,
   "publicacion": { "nivel": "personal" }
 }

@@ -8,7 +8,9 @@ API that answers checks the permission on each request.
 
 - The connector carries a copy in `mcp/plane_mcp/catalogo/`, to list the reads that each person may use.
 - The kit carries the team's part in `devkit/catalogue/capabilities.openapi.json`.
-- The portal takes its copy from the installation (`deploy/example/capabilities.json`).
+- The portal takes its copy from the installation (`deploy/example/capabilities.json`) and adds what it answers by itself in any
+  company (below, «Own reads»). An installation without that file has only this. One that cannot be read or understood
+  offers nothing.
 
 The same word names two other things: the marks of a person in `oiksys.identity.v1` (`capabilities`) and the abilities
 of Plane's service principals. Here it is always an operation of the catalogue.
@@ -45,6 +47,9 @@ Events go in `webhooks`, with exactly one `<app>:leer` and `acceso: servicio`. H
 **Own reads (`acceso: propio`).** «My tools», «my permissions»: a `GET` that gives any person of the team only their own
 data, without names, emails or identifiers. They have `permisos: []` and `por_cliente: false`. An empty list with
 `acceso: persona` is an error.
+
+**One is in every company:** the portal adds [the clients of whoever looks](oiksys-bff-my-clients-v1.md), so that a tool always has
+something to begin with. If the file of the installation has it too, that one counts.
 
 **Two of them, of the portal alone, give names of people:** [who is looking, and whom they may know of](oiksys-bff-my-team-v1.md).
 They say so with `datos_personales: true`, which no other capability of a tool may have. The portal adds them to the catalogue of
