@@ -71,7 +71,7 @@ export default catalogue({
     older: "Hay más de estos 30 días que no cabe aquí.", down: "No se ha podido leer qué ha hecho tu agente.",
   },
   everybody: {
-    mode: "Lo que hacen los agentes", read: "Lo que han consultado", asked: "Lo que han pedido cambiar", note: "Solo salen los clientes que tú puedes ver.",
+    read: "Lo que han consultado", asked: "Lo que han pedido cambiar", note: "Solo salen los clientes que tú puedes ver.",
     none: ["Ningún agente ha hecho nada", "En los últimos 30 días, de los clientes que tú puedes ver en cada aplicación."],
     older: "Hay más de estos 30 días que no cabe aquí. Abre un agente para verlo.", down: "No se ha podido leer qué han hecho los agentes.",
     gone: ["Nada de este agente", "En los últimos 30 días, de los clientes que tú puedes ver."],
