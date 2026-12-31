@@ -115,6 +115,7 @@ test("the company registers Microsoft once to read and once to send, and a perso
     await picture("stopped");
     await on("dueno", async (hers, view) => { await hers.getByText("Microsoft 365 no acepta este registro, y nadie puede leer su correo. Pega un secreto nuevo.").waitFor(); await view("stopped-owner"); });
     await page.getByRole("button", { name: "Desconectar", exact: true }).click();
+    await page.getByRole("button", { name: "Desconectar y borrarlo" }).click();
     await alert("Desconectado. OikSys ya no puede abrir tu correo de Microsoft 365.");
     assert.deepEqual(keep.connections(), []);
   });
