@@ -299,6 +299,9 @@ test("connecting an agent, saying yes to what it prepares and taking somebody ou
   const last = (id, data, about) => of(data, about).find((one) => one.id === id).steps.join(" ");
   assert.deepEqual([/Ajustes/.test(last("aprobar", { sources: ["changes"] })), /«Ajustes», «Programas para agentes»/.test(last("aprobar", { ...admin, sources: ["changes"] }))], [false, true]);
   assert.deepEqual([/Conectarlo/.test(last("agente", {}, { agents: true })), /Conectarlo/.test(last("agente", {}, { agents: true, guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }] }))], [false, true]);
+  // Until a permission is given an agent reads nothing of the applications: it is said where there is one to give. And where a task ends, only where there are tasks.
+  assert.deepEqual([/«Permitir»/.test(last("agente", { sources: ["changes"] }, { agents: true })), /«Permitir»/.test(last("agente", {}, { agents: true }))], [true, false]);
+  assert.deepEqual([/en Plane/.test(last("aprobar", { sources: ["changes"], catalogue: [{ items: [{ id: "plane-tasks" }] }] })), /en Plane/.test(last("aprobar", { sources: ["changes"] }))], [true, false]);
   // None of the three is longer than ten lines.
   for (const one of of({ ...admin, sources: ["changes"] }, { agents: true, guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }] }).filter((one) => ["agente", "aprobar", "baja"].includes(one.id))) assert.ok(one.steps.length <= 9, one.id);
 });

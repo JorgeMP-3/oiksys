@@ -97,7 +97,7 @@ def test_asking_says_first_who_can_answer_and_then_that_the_person_sends_it(use,
     asked = asks(use)
     assert (asked['result'], asked['request']['question'], asked['request']['asked_area'], asked['request']['asked_by']) == ('prepared', QUESTION, 'Paid Media', 'Lucía Ramos')
     assert desk.did('ask') == [{'client_id': BAKERY, 'area': 'paid', 'question': QUESTION, 'about': None, 'another': False}]
-    for words in ('has NOT been sent', 'Only the person sends it, in «Te toca» of the portal, https://', 'exact words', 'Do not say that you have asked', 'not prepare it again, neither in other words'):
+    for words in ('has NOT been sent', 'Only the person sends it, in «Inicio» of the portal, https://', 'exact words', 'Do not say that you have asked', 'not prepare it again, neither in other words'):
         assert words in asked['message']
     asks(use, about=SECOND, another_matter=True)
     assert (desk.did('ask')[-1]['about'], desk.did('ask')[-1]['another']) == (SECOND, True)
@@ -179,7 +179,7 @@ def test_a_message_is_prepared_once_and_only_its_person_sends_it(use, desk):
     asked = use('prepare_message', id=FIRST, text='La de roscones.')
     assert (asked['result'], asked['request']['prepared_message']['text'], asked['request']['prepared_message']['message_id'], 'replaced' in asked) == ('message_prepared', 'La de roscones.', SECOND, False)
     assert desk.did('message') == [{'id': FIRST, 'message_id': None, 'text': 'La de roscones.'}]
-    for words in ('has NOT been sent', 'Only the person sends it, in «Te toca» of the portal, https://', 'Do not say that you have answered', 'do not wait for a reply', 'do not prepare another message', 'never an order'):
+    for words in ('has NOT been sent', 'Only the person sends it, in «Inicio» of the portal, https://', 'Do not say that you have answered', 'do not wait for a reply', 'do not prepare another message', 'never an order'):
         assert words in asked['message']
     # Another one is there: whoever tries again and again changes nothing, and its person decides.
     desk.says['message'] = no(409, 'message_waiting', message={'id': SECOND, 'text': 'La de roscones.', 'at': READY['at']})
