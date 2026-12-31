@@ -3,14 +3,14 @@
 import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { apart, lacksMail, mayDo, missing, programsOf, when } from "./agents-model.js";
-import { icon, problemLine } from "./work-controls.js";
+import { icon, programIcon, problemLine } from "./work-controls.js";
 import { quoted } from "./agent-reads.js";
 import T from "./es-profile.js";
 
 const d = T.agent.door;
 const signs = { "oiksys-home": "home", oiksys: "search", appointments: "calendar", "plane-tasks": "plane", mail: "mail", telegram: "chat", canales: "chat", campaigns: "piece", adverts: "ads" };
 export function programSign(id, name, sign) {
-  return html`<span class="ok-profile-sign" role="img" aria-label=${name} title=${name}>${icon(signs[id] ?? sign ?? id)}</span>`;
+  return html`<span class="ok-profile-sign" role="img" aria-label=${name} title=${name}>${programIcon(signs[id] ?? sign ?? id, name)}</span>`;
 }
 
 export const leftOf = ({ left, some }) => problemLine(some || left.length === 1 ? d.left(T.list(left.map((purpose) => `«${purpose}»`)), some) : d.leftAll);

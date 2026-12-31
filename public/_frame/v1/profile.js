@@ -17,8 +17,14 @@ const address = { search: () => location.search, push: (query) => history.pushSt
 const meant = meantBy(location.hash);
 if (meant) address.replace(addressOf(location.search, meant));
 
-// The foot of a phone is shared. Its former bookmarks take people to all the applications they can open.
-if (new URLSearchParams(location.search).get("ver") === "menu") location.replace(pages.all);
+// Keep old bookmarks. People without Administración can still consult the roles here.
+const desk = data.catalogue?.flatMap(group => group.items).find(item => item.id === "administration");
+function moved(part) {
+  if (part === "menu") return pages.all;
+  if (part === "puestos" && desk) return desk.href + "?ver=puestos";
+}
+const destination = moved(new URLSearchParams(location.search).get("ver"));
+if (destination) location.replace(destination);
 
 const WORDS = { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra" };
 let who = T.anyone, contact = null;
@@ -29,7 +35,7 @@ show();
 addEventListener("popstate", profile.moved);
 // Whoever comes back from saying yes in another tab finds their agent here, without asking for it.
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && profile.state().agents.kind === "ready") profile.readAgents(); });
-addEventListener("hashchange", () => { const again = meantBy(location.hash); if (again === "menu") location.replace(pages.all); else if (again) profile.go(again, { replace: true }); });
+addEventListener("hashchange", () => { const again = meantBy(location.hash), to = moved(again); if (to) location.replace(to); else if (again) profile.go(again, { replace: true }); });
 const view = mountProfile(place, { profile, about, data, who: () => who, contact: () => contact, role: data.role ?? "", source, looksOf: (redraw) => createLooks({ read, redraw }) });
 // Who else administers, by name: until it is known, the sentence without names.
 readAdministrators().then((names) => {

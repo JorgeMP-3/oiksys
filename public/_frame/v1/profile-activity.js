@@ -33,6 +33,7 @@ export async function waitingForMe(read, { sources = [], person, time_zone: zone
 /** A decision comes first. Fill the three places with the latest activity, without repeating a proposal. */
 export function highlights({ rows }, { lines = [], asked, changes }) {
   const known = lines.map(one => ({ ...one, source: "known" }));
-  const others = [...known, ...asked?.lines ?? [], ...changes?.lines.filter(one => one.state !== "waiting") ?? []].sort(recent);
+  const decided = (changes?.lines ?? []).filter(one => one.state !== "waiting").map(one => ({ ...one, at: one.prepared ?? one.at }));
+  const others = [...known, ...asked?.lines ?? [], ...decided].sort(recent);
   return [...rows, ...others].slice(0, 3);
 }

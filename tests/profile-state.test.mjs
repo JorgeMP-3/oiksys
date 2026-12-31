@@ -49,7 +49,7 @@ test("only an older portal without profile permissions falls back to the scopes 
     const { profile, reads } = page({ answers: { [overview]: status, [scopes]: { schema_version: "oiksys.bff-my-permissions.v1", apps: [] } } });
     await profile.start();
     assert.equal(reads.includes(scopes), status === 404);
-    assert.equal(profile.state().can.kind, status === 404 ? "ready" : "down");
+    assert.equal(profile.state().can.kind, status === 404 ? "ready" : status === 403 ? "hidden" : "down");
   }
 });
 

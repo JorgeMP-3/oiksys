@@ -171,7 +171,7 @@ for (const { name, launch, context } of browsers()) {
       const given = new Set(), refused = new Set([PROPOSALS[1]]), group = (name) => part.getByRole("group", { name, exact: true }), whole = (name) => group(name).getByRole("button", { name: /^Permitir (?:los|el) / });
       await offer(page, given, refused);
       await go();
-      assert.deepEqual([await whole("Leer").innerText(), await whole("Preparar cambios").innerText()], ["Permitir los 2 que faltan", `Permitir los ${PROPOSALS.length} que faltan`]);
+      assert.deepEqual([await whole("Leer").innerText(), await whole("Preparar cambios").innerText()], ["Permitir los dos que faltan", `Permitir los siete que faltan`]);
       // Whoever only hears the button hears what it gives.
       assert.equal(await whole("Leer").getAttribute("aria-description"), READS.slice(0, 2).join(". "));
       assert.match(await group("Leer").getByRole("listitem").last().innerText(), /^Ver en tu correo[^]*Se decide aparte, porque es tu correo\./);
@@ -206,8 +206,8 @@ for (const { name, launch, context } of browsers()) {
       await go();
       await group.evaluate((one) => one.scrollIntoView({ block: "start" }));
       const before = await top();
-      await button(`Permitir los ${PROPOSALS.length} que faltan`).click();
-      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `Los ${PROPOSALS.length} que faltaban en «Preparar cambios»` }).waitFor();
+      await button(`Permitir los siete que faltan`).click();
+      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `Los siete que faltaban en «Preparar cambios»` }).waitFor();
       await stays(before);
       // Three that were taken away and are given back: each one by its name, also the longest ones.
       const back = PROPOSALS.slice(4);
@@ -218,7 +218,7 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(await group.getByText("Sin permitir", { exact: true }).count(), back.length);
       await group.evaluate((one) => one.scrollIntoView({ block: "start" }));
       const again = await top();
-      await button(`Permitir los ${back.length} que faltan`).click();
+      await button(`Permitir los tres que faltan`).click();
       await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `«${back[0]}», «${back[1]}» y «${back[2]}»` }).waitFor();
       await stays(again);
       await look("three-given");
@@ -227,7 +227,7 @@ for (const { name, launch, context } of browsers()) {
     open("the two that any company has are kept by the server with one press, and each one is taken away alone", async ({ go, part, done, button }) => {
       const mine = await wire.connect(db, OWNER, { created_at: now - 60 }), kept = async () => (await db.query("SELECT operation FROM oiksys_app_read_grants WHERE connection_id=$1", [mine.id])).map((one) => one.operation.split("@")[0]).sort();
       await go();
-      await button("Permitir los 2 que faltan · Leer").click();
+      await button("Permitir los dos que faltan · Leer").click();
       await part.getByText("Le has dado los 2 permisos.").waitFor();
       await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: /«Leer lo que me espera en Inicio[^»]*» y «Buscar en OikSys[^»]*»/ }).waitFor();
       assert.deepEqual(await kept(), ["oiksys-home.read", "oiksys.search"]);

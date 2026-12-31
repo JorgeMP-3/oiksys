@@ -110,7 +110,13 @@ export function mountProfile(place, { profile, about, data, who, contact, role, 
     };
     const reasons = [...new Set(grants.map(cell => reason(cell.origin)))];
     if (reasons.length === 1) return html`<small>${reasons[0]}</small>`;
-    return html`<details class="ok-more-of"><summary>${c.why}</summary>${grants.map(cell => html`<p>${cell.label ?? c.actions[cell.action]} · ${reason(cell.origin)}</p>`)}</details>`;
+    const personal = grants.filter(cell => cell.origin.kind === "personal");
+    const base = T.list([...new Set(grants.filter(cell => cell.origin.kind !== "personal").map(cell => reason(cell.origin)))]);
+    const actors = new Set(personal.map(cell => cell.origin.by));
+    const label = cell => cell.label ?? c.actions[cell.action] ?? cell.action;
+    const action = base && personal.length === 1 ? c.exception(personal[0].action, label(personal[0])) : null;
+    const summary = personal.length ? c.mixed(base, action, actors.size === 1 && personal[0].origin.by) : base;
+    return html`<details class="ok-more-of"><summary>${summary}</summary>${grants.map(cell => html`<p>${label(cell)} · ${reason(cell.origin)}</p>`)}</details>`;
   }
   function help() {
     return html`<p class="ok-profile-ask">${!owner && contact() ? face(contact(), "l") : nothing}<span><b>${c.ask}</b><br>${owner && desk ? html`${c.askYou} <a href=${desk.href}>${desk.label}</a>.` : asked(c.askWho)}</span></p>`;
@@ -135,7 +141,7 @@ export function mountProfile(place, { profile, about, data, who, contact, role, 
       ${can.kind === "down" || can.tools?.kind === "down" ? problemLine(can.kind === "down" ? c.down : c.toolsDown, retry(profile.readCan)) : nothing}
       ${help()}
       <div class="ok-profile-links">${link("permisos", c.detail)}
-        ${about.roles.length ? link("puestos", T.posts.title) : nothing}
+        ${!desk && about.roles.length ? link("puestos", T.posts.title) : nothing}
         ${about.local ? nothing : link("plane", T.plane.title)}
         ${keys.kind === "off" ? nothing : link("claves", k.title)}</div>
       <h2>${link("guardado", T.stored.title)}</h2>
@@ -240,8 +246,9 @@ export function mountProfile(place, { profile, about, data, who, contact, role, 
         : html`<li><a href=${row.href}>${time}${mark}${title}</a></li>`;
     }
     const change = row.change && saidOf(row, longMoment);
-    const title = change ? change.what : row.source === "known" ? (row.known ? d.knownRead : d.questions)(row.client.name) : d.askedApp(row.app.name);
-    const about = change ? change.result : row.clients?.filter(one => !one.program).map(one => one.name).join(", ");
+    const title = change ? change.what : row.source === "known" ? W.frame.agentRead(row.client.name, row.known, row.questions)
+      : W.frame.agentAsked(row.app.name, row.read ? [] : row.clients.map(one => one.name));
+    const about = change?.result;
     return html`<li>${link("registro", html`${time}${mark}<span><b>${title}</b><small>${[about, quoted(row.agent.program)].filter(Boolean).join(" · ")}</small></span>`)}</li>`;
   }
   function lead(state) {

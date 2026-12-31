@@ -24,7 +24,7 @@ export default catalogue({
       const what = n === 1 ? agree("lo", "la") : agree("los", "las");
       return by ? `Te ${what} dio ${by} ${day}` : `Te ${what} dieron a ti ${day}`;
     },
-    fewer: (n, total) => phrase`en ${n} de tus ${total} clientes`,
+    fewer: (n, total) => phrase`en ${n === 1 ? agree("uno", "una") : small[n] ?? n} de tus ${small[total] ?? total} clientes`,
     use: names => `Puedes ${list(names)}`,
     does: {
       "plane-tasks": { leer: "ves tus tareas", crear: "creas y copias tareas", terminar: "terminas tus tareas", pasar: "pasas tus tareas a otra persona" },
@@ -34,7 +34,14 @@ export default catalogue({
       mail: { leer: "conectas tu correo y lo lees con tu agente", responder: "respondes desde tu buzón", escribir: "escribes desde tu buzón" },
       telegram: { leer: "recibes avisos y mensajes", escribir: "escribes por Telegram" },
       canales: { leer: "lees tus canales con tu agente", escribir: "escribes en tus canales" },
-    }, and: "Y abres", why: "Por qué", role: "Por tu puesto", team: "Por ser del equipo",
+    }, and: "Y abres", role: "Por tu puesto", team: "Por ser del equipo",
+    exception: (id, label) => id === "aprobar" ? "Aprobar" : label,
+    mixed: (base, action, by) => {
+      const who = by ? `te lo dio ${by}` : "te lo dieron a ti";
+      if (action) return `${base}. ${action[0].toLocaleUpperCase("es") + action.slice(1)} ${who}`;
+      const more = by ? `te dio ${by}` : "te dieron a ti";
+      return base ? `${base}, y algo más que ${more}` : `Permisos que ${more}`;
+    },
     personal: (by, when) => [by ? `Te lo dio ${by}` : "Te lo dieron a ti", when].filter(Boolean).join(" · "),
     outside: "Quién entra se decide allí", detail: "Qué puedes ver y por qué",
     title: "Qué puedes ver", clients: (n, label) => `${n} en ${label}`, places: (n) => many(n, "sitio", "sitios"), ask: "¿Te falta algo?", askWho: "Pídeselo a {who}.", askYou: "Administras tú: cámbialo en", 
@@ -60,8 +67,7 @@ export default catalogue({
       byCompany: "La empresa lo ha parado para los agentes de todos. Lo que le dejabas se guarda y vuelve solo cuando lo active.",
       paused: "Parado por la empresa. Lo que elijas se guarda.", notNow: (name, until) => `Está en ${name}. Ahora no puedes aceptarla. Caduca ${until}.`,
       discard: "Descartarla", discarding: "Vas a descartar esta propuesta", discarded: "Descartada", uncertain: "No se ha podido confirmar si se ha descartado.",
-      yes: "Espera tu sí", knownRead: (name) => `Ha leído lo que sabemos de ${name}`, questions: (name) => `Ha consultado las preguntas de ${name}`,
-      askedApp: (name) => `Ha consultado ${name}`, seeAll: "Todo lo que ha hecho", seeMore: "Más propuestas en Inicio",
+      yes: "Espera tu sí", seeAll: "Todo lo que ha hecho", seeMore: "Más propuestas en Inicio",
       record: "Qué clientes ha consultado, qué ha pedido cambiar y qué contestaste tú", proposalsDown: "No se han podido leer todas las propuestas.",
       heading: "Lo que le dejas", choose: "Ábrelo para elegir", soFar: "Nada todavía", count: (n, total) => `${n} de ${total}`,
       beforeCut: "Cerrar sesión no lo para: para eso, córtalo.", cut: "Cortar mi agente", confirm: "Sí, cortarlo", keep: "Dejarlo",
@@ -69,9 +75,9 @@ export default catalogue({
       given: (n, all) => (n === 0 ? "Todavía no le has dado ningún permiso." : n === all ? (n === 1 ? "Le has dado su permiso." : `Le has dado los ${all} permisos.`) : `Le has dado ${n} de ${all} permisos.`), giveOne: "Pulsa «Permitir» en lo que quieras que lea o prepare.",
       permits: "Ver sus permisos", toRead: "Leer", toPrepare: "Preparar cambios", allowed: "Permitido", notGiven: "Sin permitir",
       proposalNote: "También necesita permiso para leer lo que va a cambiar. Solo tú puedes aprobarlo, en Inicio.",
-      allowRead: "Permitir", stopRead: "Quitar permiso", allowAll: (n) => (n === 1 ? "Permitir el que falta" : `Permitir los ${n} que faltan`),
+      allowRead: "Permitir", stopRead: "Quitar permiso", allowAll: (n) => (n === 1 ? "Permitir el que falta" : `Permitir los ${small[n] ?? n} que faltan`),
       // What a press gave, when they are more than three: as many as its button said, and of which group.
-      those: (n, group) => `Los ${n} que faltaban en «${group}»`,
+      those: (n, group) => `Los ${small[n] ?? n} que faltaban en «${group}»`,
       // Reading one's mail is not given among other things.
       apart: "Se decide aparte, porque es tu correo.", lacksMail: "Para contestar, también tiene que poder leer tu correo.",
       left: (names, some) => `No se ha podido permitir ${names}.${some ? " Lo demás, sí." : ""}`, leftAll: "No se ha podido permitir nada. Prueba otra vez.",

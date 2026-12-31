@@ -27,6 +27,9 @@ test("the decisions come first and open the same question, client or proposal as
   const recent = { at: "2026-12-30T11:00:00Z", id: "other" }, changes = { lines: [recent, { ...recent, id: "same", state: "waiting" }] };
   assert.deepEqual(highlights({ rows: [result.rows[0]] }, { changes }).map(one => one.id), ["ask", "other"]);
   assert.equal(highlights(result, { changes }).length, 3);
+  const two = result.rows.slice(0, 2);
+  const three = highlights({ rows: two }, { lines: [{ client, at }], changes: { lines: [{ ...recent, prepared: "2026-12-29T10:00:00Z" }] } });
+  assert.deepEqual(three, [...two, { client, at, source: "known" }]);
 });
 
 test("what cannot be read is said, and no other source is asked for", async () => {
