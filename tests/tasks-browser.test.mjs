@@ -147,13 +147,14 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.doesNotMatch((await page.goto(company.address + "/tareas/")).url(), /\/tareas\//);
     });
 
-    open("the page of a client says calmly that Plane is not connected, with the way to it, until it is", async ({ page, member, first, name, go, enter, connect }) => {
-      const client = async (link) => {
+    open("the page of a client says calmly that Plane is not connected, with the way to it, until it is", async ({ page, company, member, first, name, go, enter, connect }) => {
+      // Whoever has Tareas and nothing else of a client does not read that they have to ask for more, whatever is missing.
+      const only = page.getByText("solo puedes ver quién es"), client = async (link) => {
         await go(`/next/clientes/?cliente=${first}`);
         const calm = page.locator(".ok-quiet.is-away");
         if (link) await calm.getByRole("link", { name: link, exact: true }).waitFor();
         else await page.locator(".ok-cl-lead, .ok-cl-tasks").getByText("Llamar al transportista").first().waitFor();
-        assert.deepEqual([await calm.count(), await page.locator(".is-lacking").count(), await wide(page)], [link ? 1 : 0, 0, 0]);
+        assert.deepEqual([await calm.count(), await page.locator(".is-lacking").count(), await only.count(), await wide(page)], [link ? 1 : 0, 0, 0, 0]);
       };
       await enter("empleado");
       await client("Tus tareas de Plane aún no están conectadas");
@@ -165,6 +166,15 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await page.locator(".tar").getByText("Conecta tu cuenta de Plane").first().waitFor();
       await connect("plane_api_member");
       await client(null);
+      const { tasks } = company.plane.projects[bookshop], left = tasks.splice(0);
+      await go(`/next/clientes/?cliente=${first}`);
+      await page.locator(".ok-cl-do:not(:has(.ok-wait))").waitFor();
+      assert.equal(await only.count(), 0);
+      tasks.push(...left);
+      company.plane.fault = () => 500;
+      await go(`/next/clientes/?cliente=${first}`);
+      await page.getByText("Falta por leer: Tareas.", { exact: true }).waitFor();
+      assert.equal(await only.count(), 0);
     });
 
     open("whoever disconnects reads what is left to do in Plane, and that nothing is seen meanwhile", async ({ page, company, owner, name, connect, go }) => {

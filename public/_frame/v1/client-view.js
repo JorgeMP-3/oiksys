@@ -135,8 +135,10 @@ export function clientView({ clients, data, blocks, known, offered, card, people
     // What an application says only in words, and the figures of some days.
     const others = own.filter(({ id }) => { const answer = clients.answer(id); return !["context", "reads", "card"].includes(id) && !["omit", "link"].includes(answer?.kind) && !answer?.work && answer; }), dated = others.filter(({ id }) => ["ads", "attention", "crm"].includes(id));
     const sees = context && !["omit", "link"].includes(said?.kind), unclear = clients.workUnclear(one), tell = clients.workMore(), deciding = Boolean(context) && offered.deciding(one.id);
-    // What is known and every application have said no: they see who the client is, and nothing more. An empty client is another thing.
-    const parts = own.filter(({ id }) => !["card", "reads"].includes(id)), only = parts.length > 0 && parts.every(({ id }) => clients.answer(id)?.refused) && !now.lead && ![now.others, now.arrived, now.pieces, now.tasks].some((all) => all.length);
+    // What is known and every application have said no: they see who the client is, and nothing more. An empty client is another thing,
+    // and so are something that could not be read and Tareas, which has no block that says no: whoever has it may see their tasks here.
+    const missing = away(one) !== nothing || clients.workLacks().length || clients.workUnseen(one.id).length, parts = own.filter(({ id }) => !["card", "reads"].includes(id));
+    const only = parts.length > 0 && parts.every(({ id }) => clients.answer(id)?.refused) && !app("plane-tasks") && !missing && !now.lead && ![now.others, now.arrived, now.pieces, now.tasks].some((all) => all.length);
     return html`<article class="ok-cl" aria-labelledby="ok-client-title" ?data-lead=${whole && now.lead && !deciding} ?data-known=${sees}>
       ${who(one, now, deciding)}
       <div class="ok-cl-main">${deciding ? offered.stage(one.id) : html`
