@@ -26,6 +26,7 @@ fields shown.
 
 | Route | Body | What it does |
 |---|---|---|
+| `GET /api/bff/v1/my-contacts` | | Everyone to call across the clients this person may see |
 | `GET /api/bff/v1/clients/<client>/card` | | The card and its contacts |
 | `PUT /api/bff/v1/clients/<client>/card` | `{"version", "line", "colour", "logo"}` | Writes the three |
 | `PUT /api/bff/v1/clients/<client>/contacts/<id>` | `{"version", "name", "role", "phone", "email"}` | Writes a new contact, with `version: 0`, or changes one |
@@ -55,6 +56,11 @@ fields shown.
 | `changed` | Who left it as it is, and when. The name can be empty, and is never an address |
 | `contacts` | In the order in which they were first written. Only `name` is always there; the others are `null` when nobody wrote them |
 | `may_write` | What this person may do now, to show a button or not. The server checks it again on each write |
+
+**The directory** answers `{"schema_version":"oiksys.my-contacts.v1","may_write":["cl_…"],"contacts":[{"client_id":"cl_…","name":"Rosa Calamiga","role":null,"phone":"600 000 000","email":null}]}`.
+The same contacts as on the cards, in the same order within each client, without editing metadata. `may_write` lists visible clients whose cards this person may edit, including cards with no contacts. The server checks
+visibility and reads the rows in one snapshot. No parameters. Private, never stored. No catalogue capability or agent read.
+A failed read returns 503, never an empty directory.
 
 **What is sent as `logo`:** `null`, for none; `{"id": "<uuid>"}`, the one it has, to keep it; or `{"png": "<base64>"}`, a new one. The
 browser draws it first (`readLogo`, `/_frame/v1/company-logo.js`): 640 × 320 at most and 300,000 bytes. **The file is never served

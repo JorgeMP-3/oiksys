@@ -108,7 +108,7 @@ export const homePage = ({ guide = INTERFACE_GUIDE, ...o }) => workDocument({ ..
   views: VIEWS.map(([id, href]) => ({ id, label: T.home.views[id], href })), main: `<div class="ok-app-root" data-ok-home${guide && installation(o.site).newInterfaceUntil ? ` data-ok-new-interface="${installation(o.site).newInterfaceUntil}" data-ok-new-guide="${esc(guide)}"` : ""}></div>` });
 /** Clientes: the list, and beside it the open one (clients-view.js). */
 export const clientsPage = (o) => workDocument({ ...o, sheet: false, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/talk.css", "/_frame/v1/client.css", "/_frame/v1/proposed-texts.css", "/_frame/v1/clients-list.css", "/_frame/v1/office.css", "/_frame/v1/client-first.css"],
-  action: { id: "new-client", label: T.clients.new }, main: `<div class="ok-app-root" data-ok-clients></div>` });
+  action: { id: "new-client", label: T.clients.new }, main: `<div class="ok-app-root" data-ok-clients data-company-logo="${esc(installation(o.site).logo || "")}"></div>` });
 /**
  * A tool of the team inside the frame: the build leaves the name of the tool and its box to be filled when somebody opens
  * it (toolInFrame, src/tools.mjs). `data-ok-frame` tells the box to pass on the look (public/herramientas/caja.js).

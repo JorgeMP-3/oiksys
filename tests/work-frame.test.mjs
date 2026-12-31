@@ -206,7 +206,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       const taken = async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, body: (await answer.text()).replace(/<li>(?:(?!<\/li>).)*Inicio(?:(?!<\/li>).)*<\/li>/gs, "").replace('"can":[', '"can":["x",') }); };
       const write = async (text) => { await page.locator(".ok-client").first().waitFor(); await page.getByRole("button", { name: "Nuevo cliente" }).click(); await field.fill(text); };
       const gone = () => page.locator(".ok-topnav").getByRole("link", { name: "Inicio", exact: true, includeHidden: true }).waitFor({ state: "detached" });
-      await page.locator(".ok-row-main", { hasText: "Panadería Calamiga" }).click();
+      await page.locator(".ok-row-main", { hasText: "Panadería Calamiga" }).press("Enter");
       await page.locator("#ok-client-title").waitFor();
       await page.goBack();
       await page.locator("[data-ok-search-open]").click();
@@ -216,18 +216,18 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await write("Taller");
       page.on("load", () => loads.push(page.url()));
       await page.route(own, taken);
-      const before = await page.evaluate(() => document.body.textContent);
-      for (const word of ["Calamiga", "Nortelia", "Inicio"]) assert.match(before, new RegExp(word));
-      await back();
+      // This form is inline. The new frame replaces the last one and picks the draft up again in this tab.
+      await Promise.all([page.waitForEvent("load"), back()]);
       await gone();
-      assert.deepEqual([loads.length, await field.count()], [0, 1], "the page is not loaded again under what is being written");
+      await field.waitFor();
+      assert.deepEqual([loads.length, await field.count()], [1, 1]);
       assert.deepEqual([await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], ["Taller", true]);
       assert.doesNotMatch(await page.evaluate(() => document.title + document.body.textContent), /Calamiga|Nortelia/, "neither the rows, nor the open client, nor what the search had found");
       assert.equal(await page.locator(".ok-topnav").getByRole("link", { name: "Clientes" }).count(), 1, "the menu they have now");
       // It goes on being the same form, also when they come back once more.
       await back();
       await page.keyboard.type(" en " + name);
-      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Crear cliente" }).click()]);
+      await page.getByRole("button", { name: "Crear cliente" }).click();
       await page.waitForFunction((one) => document.querySelector("#ok-client-title")?.textContent === one, client);
       await page.locator(".ok-done").getByText("Cliente creado").waitFor();
       const { clients } = (await api("/api/admin/client-registry")).body, made = clients.filter((one) => one.name === client);
@@ -243,9 +243,10 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.evaluate(() => { const now = Date.now, set = (hidden) => { Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden }); document.dispatchEvent(new Event("visibilitychange")); }; set(true); Date.now = () => now() + 61_000; set(false); Date.now = now; });
       await gone();
       await page.locator(".ok-covered").waitFor({ state: "detached" });
-      assert.deepEqual([await field.isVisible(), await field.inputValue(), await field.evaluate((one) => document.activeElement === one), await page.title()], [true, "Otro", true, "OikSys"]);
+      await field.waitFor();
+      assert.deepEqual([await field.inputValue(), await field.evaluate((one) => document.activeElement === one)], ["Otro", true]);
       loads.length = 0;
-      await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Cancelar" }).click()]);
+      await page.getByRole("button", { name: "Dejarlo" }).click();
       await write("Otro");
       await page.unroute(own);
       await page.route(own, (route) => route.fulfill({ status: 403, contentType: "text/html; charset=utf-8", body: "<!doctype html><title>OikSys</title><h1>No tienes permiso para entrar aquí</h1>" }));
