@@ -7,6 +7,7 @@ import { button, facts, icon, linkButton, menu, problemLine } from "./work-contr
 import { departureOf } from "./admin-actions.js";
 import { LIST, admits, clientNamed, levelOf, listOf, permitChange, permissionLines, reasons, same, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { permitSwitches } from "./admin-permit-switches.js";
+import { directoryOf } from "./profile-rows.js";
 import { logo } from "./faces.js";
 import { shortDay } from "./work-dates.js";
 import A from "./es-admin.js";
@@ -238,11 +239,18 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
 
   // ── The page of each one ──
   function person(one) {
-    const { roles, has } = state(), first = firstOf(one), list = clientsOf(one), wants = admin.asks(one), form = quietly(one), inside = d.projects(one).filter((row) => row.name && row.checked && !row.failed), n = list?.lacks.length, you = one.mine, invited = ["invited", "failed"].includes(one.status);
-    const title = one.guest && !invited ? S.guest(first) : one.waiting || invited ? S.waiting(first) : wants === "role" ? S.noRole(first) : inside.length ? S.plane(first, inside[0].name) : !list || !state().clients.length ? name(one)
-      : !n ? (you ? S.youAll(list.sees.length) : S.all(first, list.sees.length)) : !list.sees.length ? (you ? S.youNone : S.none(first)) : n === 1 ? (you ? S.youLack(list.lacks[0].name) : S.lacks(first, list.lacks[0].name)) : you ? S.youMany(n) : S.many(first, n);
+    const { roles, has } = state(), first = firstOf(one), list = clientsOf(one), wants = admin.asks(one), form = quietly(one), inside = d.projects(one).filter((row) => row.name && row.checked && !row.failed), you = one.mine, invited = ["invited", "failed"].includes(one.status);
+    // Keep every grant in the tiles and the editor. Only the summary counts the office separately, as in Mi perfil.
+    const { list: visible, offices } = directoryOf({ items: list?.sees }), { list: missing, offices: excluded } = directoryOf({ items: list?.lacks });
+    const n = missing.length, count = visible.length;
+    const title = one.guest && !invited ? S.guest(first) : one.waiting || invited ? S.waiting(first) : wants === "role" ? S.noRole(first) : inside.length ? S.plane(first, inside[0].name) : !n && !count ? name(one)
+      : !n ? (you ? S.youAll(count) : S.all(first, count)) : !count ? (you ? S.youNone : S.none(first)) : n === 1 ? (you ? S.youLack(missing[0].name) : S.lacks(first, missing[0].name)) : you ? S.youMany(n) : S.many(first, n);
     const apart = has.plane === "ready" && !one.guest && !invited && !one.waiting && !one.unsure ? (one.plane === null ? A.planeApart.none : one.plane?.active === false ? A.planeApart.off : "") : "";
-    const about = [one.guest ? S.guestAbout : one.role && !one.waiting ? dot(roles.find(({ id }) => id === one.role)?.label ?? one.role) : "", n && list.sees.length && !invited ? S.rest(list.sees.length) : dot(access(one) ?? ""), apart && dot(apart), one.proposed && one.proposed !== one.role && dot(A.proposed(roleName(one.proposed)))].filter(Boolean).join(" ");
+    const rest = !invited && n && count, office = offices[0]?.name;
+    const about = [one.guest ? S.guestAbout : one.role && !one.waiting ? dot(roles.find(({ id }) => id === one.role)?.label ?? one.role) : "",
+      rest ? S.rest(count, you, office) : dot(access(one) ?? ""),
+      !invited && !rest && office && S.office(office, you), !invited && excluded.length && dot(you ? S.youLack(excluded[0].name) : S.lacks(first, excluded[0].name)),
+      apart && dot(apart), one.proposed && one.proposed !== one.role && dot(A.proposed(roleName(one.proposed)))].filter(Boolean).join(" ");
     return html`${hero(one, { title, about, acts: acts(one) })}${onlyOwner(one)}${older(one)}${form && !form.client && form.action !== "permit" ? trouble(form) : nothing}${itsClients(one, list)}`;
   }
   function side(one) {
@@ -282,7 +290,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
       ${onlyOwner(one)}${older(one)}${own ? trouble(own, () => decide(one, own.type, picked)) : nothing}
       ${!may && !going ? nothing : html`<div class="adp-two">
         <div class="adp-choice" ?data-on=${going && deciding.type === "team"}>${choices.length > 1 ? html`<label><span>${W.pick}</span><span class="ok-select"><select ?disabled=${going} @change=${(event) => { chosen = { id: one.id, role: event.target.value }; redraw(); }}><option value="" disabled .selected=${!picked}>${A.forms.invite.pick}</option>${choices.map((role) => html`<option value=${role.id} .selected=${role.id === picked}>${role.label}</option>`)}</select></span></label>` : nothing}
-          <button type="button" ?disabled=${going || (choices.length > 1 && !picked)} @click=${() => decide(one, "team", picked)}><b>${W.team}</b><span>${going && deciding.type === "team" ? W.saving : what ? W.with(roles.find(({ id }) => id === picked)?.label ?? picked, what.clients.length, what.apps.length) : W.noRole}</span>${what ? signs(what) : nothing}</button></div>
+          <button type="button" ?disabled=${going || (choices.length > 1 && !picked)} @click=${() => decide(one, "team", picked)}><b>${W.team}</b><span>${going && deciding.type === "team" ? W.saving : what ? W.with(roles.find(({ id }) => id === picked)?.label ?? picked, directoryOf({ items: what.clients }), what.apps.length) : W.noRole}</span>${what ? signs(what) : nothing}</button></div>
         <div class="adp-choice is-out" ?data-on=${going && deciding.type === "client"}><button type="button" ?disabled=${going} @click=${() => decide(one, "client")}><b>${W.out}</b><span>${going && deciding.type === "client" ? W.saving : W.outAbout}</span>${signs(all)}</button></div></div>`}`;
   }
   return { person, side, which, agent, older, later, deciding: (one) => deciding?.id === one.id, quietly };

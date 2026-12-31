@@ -19,7 +19,7 @@ const leaves = async page => {
   await page.getByRole("button", { name: "Quitarle el acceso" }).click();
 };
 
-for (const { name, launch, context } of browsers()) test(name + " · a departure and the reminders left for the next visit",
+for (const { name, launch, context, wide } of browsers()) test(name + " · a departure and the reminders left for the next visit",
   { skip: launch ? false : "the engine is not installed" }, async t => {
     const company = await start();
     t.after(company.close);
@@ -74,8 +74,15 @@ for (const { name, launch, context } of browsers()) test(name + " · a departure
         await door(page, "Plane").getByRole("link").evaluate(link => { link.addEventListener("click", event => event.preventDefault(), { once: true }); link.click(); });
         await back();
         await door(page, "Plane").getByText("No se ha podido mirar").waitFor();
-        // Whoever comes back finds first whoever waits, already open.
+        // On a computer the first reminder leads. On a phone the list comes first, even with a reminder.
         await page.goto(company.address + "/equipo/");
+        if (!wide) {
+          const first = page.locator(".adp-row[data-waits] .ok-row-main").first();
+          await first.getByText("Hugo Olmo").waitFor();
+          assert.equal(await title(page).count(), 0);
+          assert.equal(await first.getAttribute("aria-current"), null);
+          await first.tap();
+        }
         await title(page).filter({ hasText: "Falta sacar a Hugo de Plane y Contraseñas" }).waitFor();
         await door(page, "Contraseñas").getByRole("button", { name: /^Ya está fuera/ }).click();
         await send(page);

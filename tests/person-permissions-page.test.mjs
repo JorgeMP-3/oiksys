@@ -2,10 +2,40 @@
 // (oiksys.permisos.v1), and taking the first away takes with it the ones they have, which is said before.
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { companyWithApplications } from "../test-support/company-with-applications.mjs";
+import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after });
+
+for (const { name, context, launch, wide } of browsers().filter(one => one.name.startsWith("chromium"))) test(`${name}: Personas counts clients apart from the office but keeps its grant`, { timeout: 120_000, skip: !launch }, async (t) => {
+  const browser = await launch(), company = await start();
+  t.after(() => browser.close()); t.after(company.close);
+  await firstWeek(company);
+  await openOn(t, { browser, context, origin: company.address, path: "/equipo/", ready: ".adp-row" }, async ({ page, api, quiet }) => {
+    const row = who => page.locator(".adp-row").filter({ hasText: who }), title = page.locator("#ok-admin-title");
+    const { clients } = (await api("/api/admin/client-registry")).body;
+    const { id: office } = (await api("/api/admin/client-registry", "POST", { name: "La oficina" })).body;
+    const four = clients.filter(one => one.name !== "Café de la Plazuela").map(one => one.id);
+    assert.equal(four.length, 4);
+    const { version } = (await api("/api/admin/permisos")).body;
+    const grant = async (name, clients) => ({ kind: "persona", user_id: await row(name).getAttribute("data-key"), app: "clientes", action: "leer", clients });
+    const two = clients.filter(one => ["Librería Papel de Río", "Obrador Lumbre"].includes(one.name)).map(one => one.id);
+    const changes = [await grant("Bea Soto", [...four, office]), await grant("Nora Vidal", two)];
+    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes })).status, 200);
+    await page.reload();
+    await row("Nora Vidal").getByText(/sin tres clientes, sin La oficina/).waitFor();
+    await quiet();
+    if (!wide) assert.equal(await title.count(), 0);
+    await row("Bea Soto").getByRole("link").click();
+    await title.filter({ hasText: "Bea no ve Café de la Plazuela" }).waitFor();
+    assert.match(await page.locator(".adp-lin").innerText(), /Ve los otros cuatro, y La oficina\./);
+    assert.equal(await page.getByRole("button", { name: "Quitar La oficina a Bea" }).isEnabled(), true);
+    await page.goBack();
+    await row("Nora Vidal").getByRole("link").click();
+    await title.filter({ hasText: "Nora no ve tres clientes" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Dar La oficina a Nora" }).isEnabled(), true);
+  });
+});
 
 for (const { name, context, launch } of browsers()) test(`${name}: the switches of a person say what is saved, and each one changes only its own`, { timeout: 120_000, skip: launch ? false : "this engine is not installed" }, async (t) => {
   const browser = await launch(), company = await start();
