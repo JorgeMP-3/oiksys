@@ -1920,8 +1920,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (req.method !== "POST") throw new OAuthError(405, "method_not_allowed");
           const input = await requestBody(req, 1024);
           if (!input || !UUID.test(input.person_id ?? '') || !['enroll','confirm','revoke'].includes(input.action)) throw new OAuthError(400, 'invalid_request');
-          const authorized = tx => currentActor(tx, roles, identity, session.id, now(),
-            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })));
+          // The phone of somebody speaks as them: whoever administers changes it only for the people they may manage.
+          const authorized = async tx => await currentActor(tx, roles, identity, session.id, now(),
+            () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now })))
+            && roles.mayManage(tx, identity.id, { people: [input.person_id] });
           if (input.action === 'enroll') {
             if (typeof input.sender !== 'string' || !/^\+[1-9][0-9]{7,14}$/.test(input.sender)) throw new OAuthError(400, 'invalid_request');
             const result = await whatsapp.enroll(input.person_id, identity.id, input.sender, authorized);

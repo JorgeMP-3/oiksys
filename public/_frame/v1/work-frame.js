@@ -130,7 +130,7 @@ function person() {
 function search() {
   const box = $("[data-ok-search]");
   if (!box || data.search === false) return box?.remove();
-  addEventListener("keydown", opensSearch(box, () => ({ work: { data, read, session }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups })));
+  addEventListener("keydown", opensSearch(box, () => ({ work: { data, read, session, returned }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups })));
 }
 
 /**

@@ -7,8 +7,9 @@ import { icon, problemLine } from "./work-controls.js";
 import { perform, pressOf, problemText, wayOut } from "./work-actions.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { agoMoment, forDay } from "./work-dates.js";
-import { clientPageOf } from "./client-id.js";
-import { data, drafts, leaving, send, session, PAGES } from "./work-frame.js";
+import { CLIENT_ID, clientPageOf } from "./client-id.js";
+import { data, drafts, leaving, read, returned, send, session, PAGES } from "./work-frame.js";
+import { ask } from "./session.js";
 import { face, logo } from "./faces.js";
 import L from "./es-layer.js";
 import T from "./es-work.js";
@@ -34,7 +35,27 @@ function decisionsHere() {
   return own;
 }
 
+// Whether what is in front is still for whoever looks is asked here, and not by each page: the search opens a piece over any of them.
+// It is asked on coming back to the tab, and from time to time while it is left open.
+const EVERY = 120_000;
 let opened = null;
+returned((sure) => opened?.check?.(sure));
+/** The clients of this person, by their identifier, or null when nobody knows. */
+const theirClients = () => read("/api/bff/v1/my-clients").then(({ clients }) => new Set(clients.map(({ id }) => id))).catch((error) => ([403, 404].includes(error?.status) ? new Set() : null));
+// How long an application has to say whether a piece is still theirs, in ms.
+const SAYS = 5_000;
+/**
+ * Whether this person may see that piece now. Only its application knows, and it says so when it is asked for its picture: with the client
+ * still theirs, they may no longer have the application. `null`: it has no picture, or nobody has answered.
+ */
+export async function stillTheirs(piece) {
+  const { picture } = piece.shows ?? piece;
+  if (!picture) return null;
+  const answer = await ask(picture.small, { signal: AbortSignal.timeout(SAYS) }).catch(() => null);
+  answer?.body?.cancel().catch(() => { /* only its status was wanted */ });
+  return answer?.ok ? true : [403, 404].includes(answer?.status) ? false : null;
+}
+
 /**
  * @param {object} o
  * @param {{ key: string, title?: string, name?: string, client?: { id: string | null, name: string } | null, label?: string, href?: string, due?: string | null, state?: string, shows?: object, answering?: object }[]} o.series
@@ -42,13 +63,14 @@ let opened = null;
  * @param {string} [o.at]  the key of the one that opens
  * @param {(key: string) => void} [o.changed]  its application has taken a decision about that one
  * @param {(key: string) => object | null} [o.find]  that piece as it is now, or null when it does not wait any more
+ * @param {() => Promise<(key: string) => boolean>} [o.reread]  once the page has read everything again, whether it still has that piece, waiting or not
  * @param {ReturnType<typeof createDecisions>} [o.decisions]  the ones of the page, when it has them
  * @param {{ answer: string, words?: string } | null} [o.back]  what was being answered, when it opens because somebody has taken it back
  * @returns {Promise<void>}  it ends when the layer closes. The focus goes back to where it was
  */
-export async function openLayer({ series, at, changed = () => {}, find = null, back = null, decisions = decisionsHere() }) {
+export async function openLayer({ series, at, changed = () => {}, find = null, reread = null, back = null, decisions = decisionsHere() }) {
   if (opened || !series.length) return;
-  opened = true;
+  opened = {};
   const giveBack = document.activeElement;
   await dress();
   const box = document.createElement("dialog"), me = data.person ?? {}, seen = new Set(), failed = new Set();
@@ -84,7 +106,7 @@ export async function openLayer({ series, at, changed = () => {}, find = null, b
     const field = box.querySelector("textarea"), words = answer.words ? field?.value ?? "" : "", { picture } = shown(piece);
     const { press, lacks: missing } = pressOf({ ...piece, shows: shown(piece) }, answer.id, { words, seen: picture && seen.has(picture.src) ? picture.src : null, last: decisions.of(piece.key)?.press });
     if (!press) { lacks = missing === "words" ? { over: words.trim().length - answer.words.most } : null; draw(); return field?.focus(); }
-    if (!decisions.hold({ key: piece.key, id: piece.id, title: nameOf(piece), label: answer.label, past: answer.past, words: press.words, action: "answer", answer: answer.id, press })) return;
+    if (!decisions.hold({ key: piece.key, id: piece.id, client: piece.client?.id, title: nameOf(piece), label: answer.label, past: answer.past, words: press.words, action: "answer", answer: answer.id, press })) return;
     calm = performance.now() + CALM;
     writing = null; lacks = null;
     draw();
@@ -175,6 +197,27 @@ export async function openLayer({ series, at, changed = () => {}, find = null, b
   };
   const unsubscribe = decisions.subscribe(heard);
   told = decisions.last();
+  /**
+   * What was read goes when it is not theirs any more: the piece in front closes, and the others leave the series. That is when its
+   * client is not in their list, when its application says no and, with `sure`, also when nobody can say that it is still there.
+   */
+  async function check(sure = false) {
+    // One piece speaks for the ones of the same client in the same application.
+    const same = ({ label, client }) => `${label} ${client?.id}`, one = new Map(series.map((piece) => [same(piece), piece]));
+    const [clients, there, ...said] = await Promise.all([theirClients(), sure ? reread?.() : null, ...[...one.values()].map(stillTheirs)]), says = new Map([...one.keys()].map((name, i) => [name, said[i]]));
+    const theirs = (piece) => {
+      const known = clients && CLIENT_ID.test(piece.client?.id ?? "") ? clients.has(piece.client.id) : null, may = says.get(same(piece));
+      return known !== false && may !== false && (!sure || (there ? there(piece.key) : shown(piece).picture ? may === true : known === true));
+    };
+    if (!box.open || series.every(theirs)) return;
+    const front = series[n];
+    if (!theirs(front)) return box.close();
+    series = series.filter(theirs);
+    n = series.indexOf(front);
+    draw();
+  }
+  opened.check = check;
+  const watch = setInterval(() => document.hidden || check(), EVERY);
 
   box.className = "ok-layer ok-work";
   box.setAttribute("aria-labelledby", "ok-layer-title");
@@ -202,6 +245,7 @@ export async function openLayer({ series, at, changed = () => {}, find = null, b
   if (back) { if (back.words) drafts.set(draftOf(series[n], back.answer), back.words); if (back.words) write(back.answer); }
   await new Promise((done) => box.addEventListener("close", done, { once: true }));
   both.removeEventListener("change", draw);
+  clearInterval(watch);
   unsubscribe();
   clearTimeout(hush);
   box.remove();

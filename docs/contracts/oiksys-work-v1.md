@@ -306,6 +306,8 @@ an appointment of next month, a piece that was approved in autumn. A GET with th
   in another program does not ask that program for each search: it looks through what it already has, or does not declare this.
   Tareas reads Plane once and looks through that [for five minutes](oiksys-plane-tasks-v1.md#looking-for-one).
 - Without the permission, 403 or 404, and nothing is said. An application without `busqueda` is found by its rows of Inicio, as before.
+- **What was found is of a while ago.** Whoever comes back to the tab with the list open has it asked for again. A piece that is pressed opens in large only once its application has given its small
+  picture: with 403 or 404 it does not open and the list is asked for again, and without an answer its link leads to the application.
 
 [Citas](../../deploy/appointments), [Campañas](../../deploy/campaigns) and [Tareas](../../deploy/plane-tasks) do it. [The agent of a person](oiksys-agent-search-v1.md) looks here too, if the card says so.
 
@@ -698,7 +700,8 @@ stays, and «Reintentar» only reads.
 «Nuevo cliente» or in «Cambiar nombre»: it goes when they close it, leave the page or sign out, or when the page is no longer for
 them. «Cambiar nombre» closes too, with what was written, when a list that has answered no longer has that client or answers
 `403`: its form is about it. With nothing written in it, a form of a client goes with the list. What was read goes when they may no longer see it,
-also inside the form. Coming back asks the registry again. If it says no, the name in a notice («Ya hay uno que se llama…») gives
+also inside the form: the ones of its card, of a contact, of a text of «Lo que sabemos» and of a question close when the client is not in the list, and
+[a piece in large](oiksys-frame-v1.md#a-piece-in-large) too. What was half written stays in the tab. Of the card and of a contact, only the fields that they had changed. Coming back asks the registry again. If it says no, the name in a notice («Ya hay uno que se llama…») gives
 way to «Ya no tienes permiso para esto»; if it does not answer, that name goes after more than a minute out of sight.
 
 ## How it is checked
