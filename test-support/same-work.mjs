@@ -29,10 +29,16 @@ export async function sameWork(t, origin, roles) {
     await settled();
     const clients = await page.locator(".ok-client").evaluateAll((all) => all.map((one) => ({ name: one.querySelector("b").textContent, line: one.closest(".is-waiting") ? one.querySelector(".is-work > span")?.textContent : null, more: Number(/y (\d+) cosas más/.exec(one.querySelector(".is-work")?.textContent ?? "")?.[1] ?? (one.querySelector(".is-work")?.textContent.includes("y otra cosa") ? 1 : 0)) })));
     assert.ok(clients.length, `${role} sees no client`);
-    for (const { name, line, more } of clients) {
+    for (const [index, { name, line, more }] of clients.entries()) {
       // An application may call them by their own name, without the family beside it.
       const own = rows.filter(({ said }) => said.includes(name.split(" · ")[0]));
       assert.equal((line === null ? 0 : 1) + more, own.length, `${role}, ${name}: Inicio has ${own.map((one) => one.key).join(", ")} and Clientes says ${JSON.stringify([line, more])}`);
+      if (own.length) {
+        await page.locator("[data-client-row] .ok-row-main").nth(index).click();
+        const work = page.locator(".ok-directory-lead .ok-directory-work");
+        const rest = await work.locator(".ok-directory-more").allTextContents();
+        assert.equal(await work.locator("a b").count() + Number(rest[0]?.match(/\d+/)?.[0] ?? 0), own.length, `${role}, ${name}: the lead and the card count the same work`);
+      }
       // A signal of several clients says to each one how many are theirs; anything else, with the same words.
       if (own.length && own[0].said.split(" · ").filter((part) => clients.some((one) => part.includes(one.name))).length < 2) assert.equal(line, own[0].title, `${role}, ${name}`);
     }

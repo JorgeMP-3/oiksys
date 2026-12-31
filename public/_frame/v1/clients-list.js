@@ -27,7 +27,8 @@ const phone = "(max-width: 51.25rem)";
 const mark = (text, words) => words.length ? marked(text, words).map(([part, found]) => found ? html`<mark>${part}</mark>` : part) : text;
 const first = (name) => name?.trim().split(/\s+/)[0] || L.someone;
 const key = (name) => html`<kbd aria-hidden="true">${name}</kbd>`;
-const main = (entry) => entry.waits[0] ?? entry.rows[0];
+// The card and lead count only what waits. Otherwise both preview the client's activity.
+const workOf = ({ waits, rows }) => waits.length ? waits : rows;
 const visiting = ({ row, due, today }) => row.shows?.hour && due === today;
 const byVisit = (a, b) => Number(Boolean(visiting(b))) - Number(Boolean(visiting(a)));
 const titleOf = ({ row, title, due, today }) => row.shows?.hour ? L.visit(namedDay(due, today), row.shows.hour) : together(title);
@@ -159,10 +160,10 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     const left = minutes(one.row.shows.hour) - minutes(clock.format(now));
     return left > 0 ? L.until(Math.floor(left / 60), left % 60) : titleOf(one);
   }
+  const workLink = (one) => one.href ?? one.row.href ?? PAGES.home + addressOf("", { view: one.place, open: one.key });
   function work(entry, one) {
     const { row } = one, lead = leadOf(one, one.today), visit = row.shows?.hour;
-    const href = one.href ?? row.href ?? PAGES.home + addressOf("", { view: one.place, open: one.key });
-    return html`<a href=${href} @click=${lead.picture ? (e) => large(e, entry, one.key) : nothing}>
+    return html`<a href=${workLink(one)} @click=${lead.picture ? (e) => large(e, entry, one.key) : nothing}>
       <span class="ok-directory-visual">${visual(one)}</span><span><b>${together(visit ? lead.name : lead.title)}</b>
       <small>${visit ? visitLine(one, appointment(one)) : lead.asks}</small></span></a>`;
   }
@@ -170,7 +171,8 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     ${one.phone ? html`<a href=${"tel:" + one.phone.replace(/[^+0-9]/g, "")}>${one.phone}</a>` : one.email ? html`<a class="is-email" href=${"mailto:" + one.email}>${one.email}</a>` : nothing}</p>`;
   function lead(entry, words) {
     if (!entry) return nothing;
-    const { client: one, people, contact, rows } = entry, ordered = [...rows].sort(byVisit), next = ordered[0];
+    const { client: one, people, contact } = entry, ordered = workOf(entry), next = ordered[0];
+    const visit = entry.waits.length && entry.rows.find(visiting);
     const state = clients.state(), hour = next && visiting(next) ? L.at(next.row.shows.hour) : next?.late ? L.late : "";
     const href = clients.href(one.id), follow = (e) => go(e, one.id);
     const list = contact ? [contact, ...people.filter((item) => item !== contact)] : people;
@@ -179,7 +181,8 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
       <span class="ok-directory-logo">${logo(one, "l")}</span>
       <h2 class="ok-directory-title">${one.name}${refOf(one.id)}${hour ? html`, <span>${hour}</span>` : nothing}</h2>
       ${one.line ? html`<p>${one.line}</p>` : nothing}
-      ${ordered.length ? html`<div class="ok-directory-work">${ordered.slice(0, 3).map((item) => work(entry, item))}${ordered.length > 3 ? html`<a href=${href} @click=${follow}>${t.andMore(ordered.length - 3)}</a>` : nothing}</div>`
+      ${visit ? html`<p><a href=${workLink(visit)}>${previewOf(visit)}</a></p>` : nothing}
+      ${ordered.length ? html`<div class="ok-directory-work">${ordered.slice(0, 3).map((item) => work(entry, item))}${ordered.length > 3 ? html`<a class="ok-directory-more" href=${href} @click=${follow}>${t.andMore(ordered.length - 3)}</a>` : nothing}</div>`
         : clients.workUnclear(one) ? html`<p>${T.home.which.unsure}</p>` : complete ? html`<p>${L.noWork}</p>` : nothing}
       ${gallery && clients.said(one.id, gallery.id)?.kind === "down" ? problemLine(L.piecesDown, button({ label: T.retry, click: () => clients.preview(one, gallery.id) })) : nothing}
       <div class="ok-directory-people">${list.length ? list.map((person) => contactOf(person, words)) : state.contacts.kind === "ready" ? html`<span>${L.noContact} ${state.contacts.writes.has(one.id) ? html`<a href=${href} @click=${follow}><u>${L.write}</u></a>` : nothing}</span>` : nothing}</div>
@@ -198,7 +201,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
       ${linkButton({ label: L.officeOpen, href: link() })}</section>`;
   }
   function card(entry, style, words, pair = false) {
-    const { client: one, contact, people, latest, waits } = entry, first = main(entry), person = contact || people[0];
+    const { client: one, contact, people, latest, waits } = entry, first = workOf(entry)[0], person = contact || people[0];
     const search = style === "match", big = search || style === "waiting", compact = style === "others";
     const pieces = big ? pictures(entry).map(image) : [], shown = pair ? besideFirst(pieces) : pieces.slice(0, search ? 3 : 1);
     const detail = contact && !big ? html`${mark(contact.name, words)} ${contact.phone}` : first ? html`<span>${previewOf(first)}</span>${more(waits.length)}` : latest[0]?.name || one.line;
@@ -225,7 +228,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
           <div class="ok-directory-buttons">${restore(one, true)}</div></div>${wall(one)}` : nothing,
       title: ready === "ready" ? L.archived(rows.length) : t.archived.name,
       result: ready === "down" ? problemLine(t.archived.down, button({ label: T.retry, click: () => clients.archived(true) })) : ready !== "ready" ? loading()
-        : !rows.length ? html`<p>${words.length ? t.noMatch : t.archived.none}</p>`
+        : !rows.length ? words.length ? html`<p>${t.noMatch}</p>` : nothing
         : html`<ul class="ok-directory-archive">${repeat(rows, (row) => row.id, (row) => html`<li data-client-row=${row.id}>
           <button type="button" class="ok-row-main" @click=${() => select(row.id)} aria-current=${row === one ? "true" : nothing}>
             ${logo(row)}<b>${label(row)}</b>${row.archived ? html`<span>${face(people.of(row.archived.by))}<span>${first(row.archived.by.display_name)}, ${when(row.archived.at)}</span></span>` : nothing}
@@ -320,10 +323,10 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
       ? html`<p class="ok-own-note is-late" data-foot role="status"><span>${t.workReading}</span></p>` : nothing;
     if (!all.length && !manages && !list.missing && !list.old) return empty(strip, html`${notices}${late}`);
     const rowsOf = (id) => {
-      const rows = clients.rowsOf(id).filter((one) => !decided(one.key) && !(one.pending && later.is(one.row))).sort(byVisit);
+      const rows = clients.rowsOf(id).filter((one) => !decided(one.key) && !(one.pending && later.is(one.row)));
       const visit = state.coming?.of?.get(id);
       if (visit && !rows.some((row) => row.key === visit.key)) rows.push(visit);
-      return rows;
+      return rows.sort(byVisit);
     };
     // On a phone the pictures would push every name off the screen. Keep search available while the
     // first batch of work comes in, up to the same limit as Inicio. Searches never wait for the batch.
