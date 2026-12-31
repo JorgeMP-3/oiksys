@@ -29,12 +29,12 @@ function filledIn({ fixed, blanks }, line) {
 export const covered = (text, known = new Set()) => String(text).replace(/[^\x20-\x7e]/gu, "x").replace(/[A-Za-z]+/g, (word) => (known.has(word) ? word : "x".repeat(word.length))).replace(/\d/g, "0");
 /** How an answer is laid out, for whoever has to correct its card. The words that are known are the ones of the card. */
 export function layoutOf(text, { row = [], then = [], before = [], count = [], more = "", end = [], none = "", also = [] } = {}) {
-  const known = new Set([...row, ...then, ...before, ...count, ...also, ...end, more, none].join(" ").replace(/\{[^}]*\}/g, " ").match(/[A-Za-z]+/g));
+  const known = new Set([...row, ...then, ...before, ...count, ...also, ...[end].flat(), more, none].join(" ").replace(/\{[^}]*\}/g, " ").match(/[A-Za-z]+/g));
   return String(text).slice(0, 4000).split("\n").slice(0, 12).map((line) => covered(line.slice(0, 120), known));
 }
 
 /**
- * @param {{ row: string[], then?: string[], before?: string[], count?: string[], more?: string, end?: string[], none?: string, quoted?: string, also?: string[] }} how the `prose` of a card
+ * @param {{ row: string[], then?: string[], before?: string[], count?: string[], more?: string, end?: string | string[], none?: string, quoted?: string, also?: string[] }} how the `prose` of a card
  * @returns {(text: unknown) => { rows: object[], more: boolean, next?: string | null } | { wrong: object } | null} null: it is not laid out like this. `more`: the program did not say that this is all; `next`, what it gives to ask for the rest;
  *   `added`, in a row, that the program says something more of it; `wrong`, how many rows it says that there are, how many were found and how many of the lines that are under them
  */
@@ -72,7 +72,7 @@ export function proseReader({ row, then = [], before = [], count = [], more = nu
     if (String(rows.length) !== said.count || below.some((many) => many !== rows.length)) return { wrong: { said: Number(said.count) || 0, rows: rows.length, under: below } };
     // Only the last line says it, that nobody typed. If neither it nor the first one says that this is all, there may be more.
     const last = lines.findLast((line) => line.trim()), next = oneOf(rest, last)?.next ?? null;
-    return { rows, next, more: next !== null || said.total !== said.count && !begins(end, last) };
+    return { rows, next, more: next !== null || said.total !== said.count && !begins([end].flat(), last) };
   }
   // Only at «\n», as the program does: a sign that looks like the end of a line may be in what somebody typed, without its mark.
   return (text) => (typeof text !== "string" ? null : (quoted ? marked : counted)(text.split("\n")));

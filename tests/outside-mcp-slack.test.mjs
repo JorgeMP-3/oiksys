@@ -296,6 +296,14 @@ test("each answer that was seen is read, and one laid out in another way is not"
 test("a card says how its prose is, or it is not a card", () => {
   const card = cardOf(), [find, read] = [(m) => m.agent_operations[0].mcp.find, (m) => m.agent_operations[0].mcp.read];
   application(card);
+  // The first card that was joined, that somebody may have installed, is still read by this release: without this, no update would go in.
+  const first = structuredClone(card);
+  for (const { mcp } of first.agent_operations) { mcp.find.prose.end = mcp.find.prose.end[0]; delete mcp.find.prose.none; }
+  delete read(first).more; delete read(first).by; delete read(first).prose.end; delete first.servidor.mcp.somebody;
+  read(first).prose.row = ["=== Message from {name} <{}> (U{}) at {} ===", "=== Message from {name} ({}) at {} ==="];
+  application(first);
+  const list = "## My Channels (showing 1, more results available)\n\n### #harbour\n- **ID:** C01HARB0UR\n\n---\nPagination: ";
+  assert.deepEqual(["No more results.", "there are more"].map((last) => proseReader(find(first).prose)(list + last).more), [false, true]);
   for (const change of [(m) => delete find(m).next, (m) => delete find(m).prose.more, (m) => find(m).next = "limit", (m) => find(m).prose.more = "Pagination: More results", (m) => { delete find(m).prose.end; find(m).prose.count.shift(); }, (m) => find(m).prose.count = ["Showing {total} of {count}"], (m) => delete find(m).prose.count, (m) => find(m).prose.quoted = "> ", (m) => find(m).prose.count = ["## My Channels"], (m) => find(m).prose.row = ["{name}"], (m) => find(m).prose.row = ["### {name}{id}"], (m) => find(m).prose.then = [], (m) => find(m).id = "other", (m) => find(m).prose.then = ["- **ID:** {name}"],
     (m) => read(m).prose.quoted = "", (m) => delete read(m).prose.quoted, (m) => read(m).prose.row[1] = "=== {} ===", (m) => read(m).at = "text.ts", (m) => read(m).fields.text = "body", (m) => delete read(m).more, (m) => delete read(m).prose.end, (m) => read(m).prose.end = "There are no more", (m) => read(m).prose.row[0] = "=== Message from {name} <{}> ({who:}) at {} ===", (m) => read(m).by.id = "other", (m) => read(m).by.field = "title", (m) => read(m).by.bots = "",
     (m) => read(m).prose.also.push("=== "), (m) => read(m).prose.also.push("Message TS: 1"), (m) => read(m).prose.quoted = "===", (m) => find(m).prose.then = ["### #{id}"], (m) => find(m).prose.count.push("### #{count}"), (m) => find(m).prose.none = "{}", (m) => m.servidor.mcp.somebody = "<@", (m) => m.agent_operations[0].output.fields.note.maxLength = 100, (m) => read(m).prose.then = ["Message TS: {text}"], (m) => read(m).prose.also = [""], (m) => m.servidor.mcp.sign_in.resource = "https://other.example"]) {

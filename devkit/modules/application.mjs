@@ -147,7 +147,9 @@ function prose(how, at) {
     // Without a way of saying that these are all, no name would ever say which one.
     check("end" in how || how.count.some(one => names(one).includes("total")), at);
   }
-  check(!("end" in how) || unique(how.end, starts, 4) && how.end.length, at);
+  // The first cards had one alone in a list with `count`.
+  const ends = typeof how.end === "string" && "count" in how ? [how.end] : how.end;
+  check(!("end" in how) || unique(ends, starts, 4) && ends.length, at);
   templates(how.row, 1, 4);
   templates(how.then, 1, 4);
   // Two lines that begin the same could be taken one for the other.
