@@ -90,7 +90,8 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
       assert.ok(order.indexOf("Quién abre los sábados") > order.indexOf("La impresora grande se para"), order.join(", "));
       if (!phone) await confirm.hover(); else await confirm.scrollIntoViewIfNeeded();
       const his_ = await place(confirm);
-      // She confirms the one that is over his, and it loses its button.
+      assert.equal(await under(his_), "Confirmar: La impresora grande se para");
+      // She confirms two of hers. Neither change should move the button in sight.
       await confirms(first); await confirms(early);
       await reads();
       await his.one("Dónde aparca una visita").getByText(/^Lo confirmó Lucía/).waitFor();
