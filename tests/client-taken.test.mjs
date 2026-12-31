@@ -7,7 +7,7 @@ import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek } from "../test-support/company-with-applications.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
-const start = await companyWithApplications({ after }), CLIENT = "Obrador Lumbre", POSTER = "Cartel de Reyes", HOURS = "Horario de enero", MARA = "Mara Valle", PHONE = "600 000 002", NOTE = "Encargos de roscón", OWN = "Lo que yo escribía";
+const start = await companyWithApplications({ after }), CLIENT = "Obrador Lumbre", POSTER = "Cartel de Reyes", HOURS = "Horario de enero", MARA = "Mara Valle", PHONE = "600 000 902", NOTE = "Encargos de roscón", OWN = "Lo que yo escribía";
 // After the installation is there: it reads it.
 const { OWNER } = await import("../test-support/tools.mjs");
 
