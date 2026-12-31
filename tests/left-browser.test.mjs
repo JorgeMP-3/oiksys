@@ -8,20 +8,23 @@ import { browsers, homeReady, openOn } from "../test-support/work-browser.mjs";
 const start = await companyWithMail({ after }), ABOUT = "Invitaciones para 60 personas", shots = process.env.OIKSYS_SHOTS;
 for (const { name, launch, context, wide } of browsers().filter((one) => one.name.startsWith("chromium")))
   test("what waits outside is read, opened and said to be done on " + name, { skip: !launch, timeout: 100_000 }, async (t) => {
-    const agency = await mailAgency(t, start), { address, member, mine, mail, ask, leave } = agency, { reads } = (await member.api("/api/bff/v1/agents")).body.agents.find((one) => one.id === mine.id);
+    const agency = await mailAgency(t, start), { address, member, mine, mail, ask, leave, home, letHome } = agency, { reads } = (await member.api("/api/bff/v1/agents")).body.agents.find((one) => one.id === mine.id);
     assert.equal((await member.api(`/api/bff/v1/agents/${mine.id}/reads/${reads.find((one) => one.id === "oiksys-home.leave@1").stamp}`, "PUT")).status, 200);
     mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: new Date(Date.now() - 86_400_000), raw: ["From: Julia Brizal <julia@brizal.example>", "To: " + mail.mail.marta, "Subject: <b>Invitaciones</b>", "Message-ID: <j@brizal.example>", "Content-Type: text/plain; charset=UTF-8", "",
       "Hola, Mateo:\r\n\r\nSomos 60. ¿Llegan? Míralo en https://malo.example <img src=x onerror=alert(1)>"].join("\r\n") });
     const read = async () => (await ask(mine, { operation: READ, who: "Julia" })).body.items[0], letter = await read();
     assert.equal((await leave(mine, [{ item: letter.item, about: ABOUT, due: null }])).body.items[0].state, "left");
-    const browser = await launch();
+    await letHome();
+    const { waits: [told] } = (await home(mine)).body, browser = await launch();
     t.after(() => browser.close());
     await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page, writes }) => {
       // The only one that waits leads on a computer. On a phone it is opened.
       const open = async () => { if (!wide) await row.locator(".ok-row-main").click(); await lead.locator(".ok-left").waitFor(); }, row = page.locator('[data-key^="left:"]'), lead = page.locator(".ok-lead");
       await homeReady(page);
       assert.equal(await row.locator("b").innerText().then((text) => text.replace(/\s+/g, " ")), ABOUT);
-      assert.match(await row.innerText(), /Julia Brizal espera tu respuesta, en tu correo/);
+      // Their agent is told the same as the page says.
+      assert.deepEqual([told.title, told.says], [ABOUT, "Julia Brizal espera tu respuesta, en tu correo"]);
+      assert.equal(await row.locator(".ok-row-context").innerText(), told.says);
       await open();
       const paper = await lead.innerText();
       for (const text of ["Te escribió ayer a las", "<b>Invitaciones</b>", "«Somos 60. ¿Llegan? Míralo en https://malo.example <img src=x onerror=alert(1)>»", "De julia@brizal.example · sin comprobar", "Tu correo, marta@tejado.test", "Te lo ha dejado aquí tu agente", "Solo lo ves tú"]) assert.ok(paper.replace(/\s+/g, " ").includes(text) || text.startsWith("«"), text + "\n" + paper);
