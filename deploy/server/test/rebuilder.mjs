@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -72,6 +72,14 @@ try {
   assert.equal(answer.state, "ready", answer.diagnostic);
   assert.ok(answer.script.includes("Mis clientes") && answer.style.includes(".p-6"));
   if (process.argv.includes("--browser")) await (await import("./draft-browser.mjs")).inspectSheet(answer.style);
+  // An agent copies the examples of its guide, so each of them has to pass as it is written there.
+  const examples = [...readFileSync("mcp/plane_mcp/tools/pages.py", "utf8").matchAll(/^\/\/ es\.ts\n([\s\S]+?^\};)\n\/\/ App\.tsx\n([\s\S]+?^\})$/gm)];
+  assert.equal(examples.length, 2);
+  for (const [, words, code] of examples) {
+    const page = await draft(code, { "es.ts": words });
+    assert.equal(page.state, "ready", page.diagnostic);
+    assert.ok(page.style.includes(".pg-title"));
+  }
   assert.equal(asCompiler("ls", "-A", "/work"), "");
   console.log("The fixed private template compiled after refusing paths, sizes, packages, loops and invalid types.");
   await good();

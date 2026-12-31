@@ -1,0 +1,189 @@
+/* The parts of a private page (page.tsx). Plain CSS over the tokens of the shell: it comes before the classes of Tailwind,
+   so a class that a page writes wins. Nothing here loads anything. */
+.pg {
+  --pg-ground: var(--ox-accent); --pg-ink: #fff; --pg-soft: rgb(255 255 255 / 0.88); --pg-edge: rgb(255 255 255 / 0.55);
+  --pg-row: #fff; --pg-row-ink: #0b0b0f; --pg-row-over: #e3ebff; --pg-done: rgb(255 255 255 / 0.14); --pg-done-ink: #fff; --pg-well: rgb(0 0 0 / 0.16);
+  --pg-main: #fff; --pg-main-ink: #0b0b0f; --pg-on: #0b0b0f; --pg-thin: transparent; --pg-focus: #0b0b0f;
+  --pg-pad: clamp(1rem, 1.8vw, 4rem);
+  display: grid; min-height: 100dvh; grid-template-columns: minmax(0, 1fr); align-content: start; box-sizing: border-box;
+  background: var(--pg-ground); color: var(--pg-ink); font-family: var(--ox-font); line-height: 1.1;
+}
+:root[data-theme="dark"] .pg {
+  --pg-ground: var(--ox-bg); --pg-ink: var(--ox-fg); --pg-soft: var(--ox-fg-2); --pg-edge: var(--ox-line-strong);
+  --pg-row: var(--ox-raised); --pg-row-ink: var(--ox-fg); --pg-row-over: var(--ox-surface-3); --pg-done: #0f1014; --pg-done-ink: var(--ox-fg-3); --pg-well: var(--ox-surface);
+  --pg-main: var(--ox-fg); --pg-main-ink: #0b0b0f; --pg-on: var(--ox-surface-3); --pg-thin: var(--ox-hero-bar); --pg-focus: var(--ox-hero-bar);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pg {
+    --pg-ground: var(--ox-bg); --pg-ink: var(--ox-fg); --pg-soft: var(--ox-fg-2); --pg-edge: var(--ox-line-strong);
+    --pg-row: var(--ox-raised); --pg-row-ink: var(--ox-fg); --pg-row-over: var(--ox-surface-3); --pg-done: #0f1014; --pg-done-ink: var(--ox-fg-3); --pg-well: var(--ox-surface);
+    --pg-main: var(--ox-fg); --pg-main-ink: #0b0b0f; --pg-on: var(--ox-surface-3); --pg-thin: var(--ox-hero-bar); --pg-focus: var(--ox-hero-bar);
+  }
+}
+
+/* A wide window is not a small one with more air: the letter grows with it, and so do the kit's own controls. */
+@media screen {
+  :root:has(.pg) { font-size: max(100%, min(10.24px + 0.4vw, 1.9vh, 28px)); }
+  :root:has(.pg) body.ox {
+    --ox-t-xs: 0.75rem; --ox-t-s: 0.8125rem; --ox-t-m: 0.9375rem; --ox-t-b: 1rem; --ox-t-card: 1.0625rem; --ox-t-lead: 1.25rem;
+    --ox-t-h1: 2rem; --ox-t-kpi: 2rem; --ox-t-hero: 3rem;
+    --ox-pad-card: 1.25rem; --ox-gap: 1rem; --ox-gap-section: 2rem; --ox-page-x: 2rem;
+    --ox-h-sm: 2.25rem; --ox-h: 2.75rem; --ox-h-lg: 3rem; --ox-row: 2.75rem; --ox-row-dense: 2.25rem; --ox-row-head: 2.5rem;
+  }
+}
+
+.pg-fit { display: block; width: 100%; height: 100%; box-sizing: border-box; overflow: hidden; }
+.pg-fit-box { display: flex; align-items: center; width: 100%; height: 100%; }
+.pg-fit-text { display: block; width: 100%; text-wrap: balance; line-height: 1.04; }
+/* A long word makes the letter smaller. It is never cut in two. */
+.pg-fit-text, .pg-fit-text * { overflow-wrap: normal !important; word-break: normal !important; hyphens: manual !important; }
+
+.pg-lead { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; box-sizing: border-box; gap: clamp(1rem, 1.6vw, 3rem); padding: var(--pg-pad); }
+.pg-title { margin: 0; min-width: 0; font-size: min(13.5vw, 4.75rem); font-weight: 840; font-stretch: 114%; }
+.pg-title .pg-fit { overflow: visible; }
+.pg-title .pg-fit-box { align-items: start; }
+.pg-title .pg-fit-text { line-height: 0.98; letter-spacing: -0.045em; }
+/* The name steps back where a number, or one thing alone, is what leads. */
+.pg:is([data-counts], :has(.pg-big)) .pg-title { font-size: 1.5rem; font-weight: 760; font-stretch: 108%; }
+.pg:is([data-counts], :has(.pg-big)) .pg-title .pg-fit-text { letter-spacing: -0.025em; line-height: 1.04; }
+.pg-figure { margin: 0 0 0 -0.03em; font-size: 9rem; font-weight: 860; font-stretch: 117%; letter-spacing: -0.06em; line-height: 0.78; font-variant-numeric: tabular-nums lining-nums; }
+.pg-say { margin: 0; font-size: 1.5rem; font-weight: 640; letter-spacing: -0.02em; line-height: 1.12; text-wrap: balance; }
+.pg-figure + .pg-say { margin-top: 1.2rem; }
+.pg-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1rem; }
+
+.pg-action, .pg-choice button { min-height: 3.25rem; padding: 0.5rem 1.375rem; border: 2px solid var(--pg-edge); border-radius: 0; background: none; color: inherit; font: 680 1.0625rem / 1.15 var(--ox-font); letter-spacing: -0.01em; text-align: center; cursor: pointer; }
+.pg-action:hover, .pg-choice button:hover { border-color: var(--pg-ink); }
+.pg-action[data-primary] { border-color: var(--pg-main); background: var(--pg-main); color: var(--pg-main-ink); }
+.pg-choice button[aria-pressed="true"] { border-color: var(--pg-on); background: var(--pg-on); color: #fff; box-shadow: inset 0 -3px 0 var(--pg-thin); }
+.pg-action:disabled { opacity: 0.45; cursor: default; }
+.pg-choice { display: grid; gap: 0.5rem; }
+.pg-choice button { padding-inline: 1rem; }
+.pg-choice > span { color: var(--pg-soft); font-size: 1rem; font-weight: 600; }
+.pg-choice > div { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.pg :is(button, input, textarea, select, a):focus-visible { outline: 3px solid var(--pg-focus); outline-offset: 2px; box-shadow: none; }
+
+.pg-work { min-width: 0; box-sizing: border-box; display: grid; align-content: start; gap: 1.5rem; padding: 0 var(--pg-pad) var(--pg-pad); }
+.pg-rows { display: grid; gap: 0.375rem; margin: 0; padding: 0; list-style: none; }
+.pg-rows > li { display: grid; min-width: 0; }
+.pg-row { display: grid; grid-auto-flow: column; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 0.9em; width: 100%; min-height: 3.5rem; box-sizing: border-box; padding: 0.4em 0.8em; border: 0; border-radius: 0; font: 680 1.25rem / 1.08 var(--ox-font); letter-spacing: -0.02em; text-align: left; }
+.pg .pg-row { background: var(--pg-row); color: var(--pg-row-ink); }
+.pg-row:has(.pg-mark) { grid-template-columns: auto minmax(0, 1fr); }
+button.pg-row { cursor: pointer; }
+.pg button.pg-row:hover { background: var(--pg-row-over); }
+.pg-mark { display: grid; place-items: center; width: 1.15em; height: 1.15em; box-sizing: border-box; border: 0.09em solid currentColor; }
+.pg-mark svg { width: 88%; max-width: none; fill: none; stroke: currentColor; stroke-width: 3.6; visibility: hidden; }
+.pg-name { min-width: 0; overflow-wrap: break-word; text-wrap: balance; }
+.pg-name > * + * { margin-left: 0.6em; }
+.pg-note { font-size: 0.72em; font-weight: 560; opacity: 0.72; text-align: right; }
+.pg .pg-row:is([aria-pressed="true"], [data-done]) { --ox-fg: var(--pg-done-ink); --ox-fg-2: var(--pg-done-ink); --ox-fg-3: var(--pg-done-ink); background: var(--pg-done); color: var(--pg-done-ink); }
+.pg-row:is([aria-pressed="true"], [data-done]) .pg-name { text-decoration: line-through; text-decoration-thickness: 0.07em; }
+.pg-row:is([aria-pressed="true"], [data-done]) .pg-mark svg { visibility: visible; }
+
+.pg-groups { display: grid; gap: clamp(0.5rem, 0.6vw, 1rem); }
+.pg-group { min-width: 0; display: grid; align-content: start; gap: 0.75rem; box-sizing: border-box; padding: 0.9rem 0.75rem 0.75rem; background: var(--pg-well); }
+.pg-group > h2 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 0.75rem; margin: 0; padding: 0 0.25rem; font-size: 1.375rem; font-weight: 780; font-stretch: 106%; letter-spacing: -0.03em; line-height: 1.1; }
+.pg-group > h2 > span { color: var(--pg-soft); font-size: 0.86em; font-weight: 600; font-stretch: 100%; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.01em; }
+.pg-group .pg-row { min-height: 2.75rem; font-size: 1.0625rem; }
+
+.pg-big { display: grid; height: 46dvh; min-height: 14rem; font-size: 7rem; font-weight: 840; font-stretch: 114%; }
+.pg-big .pg-fit-text { line-height: 0.98; letter-spacing: -0.045em; }
+
+/* The paper is white and its ink is black in any mode, and what is on it is measured on paper: the classes of Tailwind and of
+   the kit go back to their size, because the letter of the page grows with the window and the one of the paper does not. */
+.pg-sheets { --across: 1; --zoom: 1; display: grid; grid-template-columns: repeat(var(--across), max-content); gap: calc(var(--pg-pad) * 0.6); justify-content: center; }
+.pg-sheet {
+  --spacing: 4px; --text-base: 16px; --text-lg: 18px; --text-xl: 20px; --text-2xl: 24px; --text-3xl: 30px; --text-4xl: 36px; --text-5xl: 48px;
+  --text-6xl: 60px; --text-7xl: 72px; --text-8xl: 96px; --text-9xl: 128px; --text-sm: 14px;
+  --ox-t-xs: 11px; --ox-t-s: 12px; --ox-t-m: 13px; --ox-t-b: 14px; --ox-t-card: 15px; --ox-t-lead: 18px; --ox-t-h1: 28px; --ox-t-kpi: 28px; --ox-t-hero: 40px;
+  --ox-pad-card: 20px; --ox-gap: 16px; --ox-gap-section: 32px; --ox-page-x: 32px;
+  --ox-h-sm: 28px; --ox-h: 32px; --ox-h-lg: 40px; --ox-row: 40px; --ox-row-dense: 32px; --ox-row-head: 36px;
+  --pg-ink: #0b0b0f; --pg-soft: #33363f; --pg-edge: #0b0b0f; --pg-row: none; --pg-row-ink: #0b0b0f; --pg-row-over: none; --pg-done: none; --pg-done-ink: #0b0b0f; --pg-well: none;
+  --ox-fg: #0b0b0f; --ox-fg-2: #33363f; --ox-fg-3: #5f6472; --ox-line: #b9bec9; --ox-line-strong: #0b0b0f; --ox-surface: #fff; --ox-surface-2: #f3f4f7; --ox-accent: #0047ff; --ox-accent-ink: #fff;
+  zoom: var(--zoom); display: flex; flex-direction: column; gap: 6mm; width: 210mm; height: 297mm; box-sizing: border-box; padding: 10mm;
+  overflow: hidden; background: #fff; color: #0b0b0f; font-size: 16px; line-height: 1.2; color-scheme: light;
+}
+/* A coloured ground is printed as it is drawn. Otherwise white letters on it would come out on white. */
+.pg-sheet, .pg-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pg-sheet > header { flex: none; }
+.pg-sheet > div { flex: 1; display: grid; min-height: 0; }
+.pg-place { min-width: 0; min-height: 0; overflow: hidden; }
+.pg-place > div { height: 100%; }
+/* Rows and lists that somebody puts on a sheet are those of paper: ink, a thin line and a letter that does not grow. */
+.pg .pg-sheet :is(.pg-rows, .pg-groups) { display: block; min-height: 0; height: auto; }
+.pg .pg-sheet .pg-row.pg-row { min-height: 40px; padding: 4px 0; border-bottom: 1px solid #0b0b0f; font-size: 20px; }
+.pg .pg-sheet .pg-group { padding: 8px 0; }
+.pg .pg-sheet .pg-group > h2 { padding: 0; font-size: 24px; }
+.pg-sheets[data-lines] .pg-sheet > div { padding: 0 1px 1px 0; }
+.pg-sheets[data-lines] .pg-place { margin: 0 -1px -1px 0; border: 1px solid #0b0b0f; }
+
+@media screen and (min-width: 900px) {
+  .pg { grid-template-columns: minmax(0, 32fr) minmax(0, 68fr); align-content: stretch; border-left: 4px solid var(--pg-thin); }
+  .pg:not(:has(> .pg-work)) { grid-template-columns: minmax(0, 1fr); }
+  /* The paper takes its own width and the name the rest. Several lists side by side need more than one. */
+  .pg:has(> .pg-work > .pg-sheets:only-child) { grid-template-columns: minmax(0, 1fr) auto; }
+  .pg:has(.pg-groups:not([data-groups="1"], [data-groups="2"])) { grid-template-columns: minmax(0, 25fr) minmax(0, 75fr); }
+  .pg-lead { position: sticky; top: 0; height: 100dvh; padding-right: calc(var(--pg-pad) * 0.5); }
+  .pg-title { flex: 1 1 0; min-height: 0; font-size: min(6.6vw, 24vh); }
+  .pg:is([data-counts], :has(.pg-big)) .pg-title { font-size: clamp(1.75rem, min(2.5vw, 9cqi), 5rem); }
+  .pg-say { font-size: clamp(1.25rem, min(1.9vw, 7.4cqi), 4rem); }
+  .pg-figure { font-size: min(88cqi, 60vh); }
+  .pg-figure[data-long="2"] { font-size: min(63cqi, 52vh); }
+  .pg-figure[data-long="3"] { font-size: min(43cqi, 40vh); }
+  .pg-figure:not([data-long="1"], [data-long="2"], [data-long="3"]) { font: 700 min(30cqi, 30vh) / 0.85 var(--ox-mono); letter-spacing: -0.09em; }
+  .pg-actions { min-height: 3.25rem; }
+  .pg-work { padding: var(--pg-pad) var(--pg-pad) var(--pg-pad) calc(var(--pg-pad) * 0.5); min-height: 100dvh; }
+  /* All of a few in one look: they share the height, and one with a name of two lines takes a little from the others. */
+  .pg-rows[data-size="few"] { --all: calc(100dvh - 2 * var(--pg-pad)); --high: calc(var(--all) / var(--rows) - 0.375rem); min-height: min(var(--all), var(--rows) * 8.5rem); display: flex; flex-direction: column; }
+  .pg-rows[data-size="few"] > li { flex: 1 1 auto; }
+  .pg-rows[data-size="few"] .pg-row { font-size: clamp(1.25rem, var(--high) * 0.4, 3rem); }
+  .pg-rows[data-size="some"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); }
+  .pg-rows[data-size="many"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); }
+  .pg-rows[data-size="many"] .pg-row { font-size: 1.0625rem; min-height: 3rem; }
+  .pg-groups { min-height: calc(100dvh - 2 * var(--pg-pad)); align-content: stretch; }
+  .pg-groups:is([data-groups="2"], [data-groups="4"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg-groups:is([data-groups="3"], [data-groups="5"], [data-groups="6"], [data-groups="9"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pg-groups:is([data-groups="7"], [data-groups="8"], [data-groups="more"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pg-group .pg-rows.pg-rows { display: grid; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+  .pg-group .pg-rows.pg-rows .pg-row { font-size: 1.125rem; }
+  .pg-big { height: calc(100dvh - 2 * var(--pg-pad)); font-size: min(15vw, 34vh); }
+}
+
+/* All of them in one row as soon as each has the width of a name. A long list then moves inside its column, and the others stay in sight. */
+@media screen and (min-width: 1200px) {
+  .pg-groups:is([data-groups="2"], [data-groups="3"], [data-groups="4"]) { height: calc(100dvh - 2 * var(--pg-pad)); grid-template: minmax(0, 1fr) / repeat(var(--groups), minmax(0, 1fr)); }
+  .pg-groups:is([data-groups="2"], [data-groups="3"], [data-groups="4"]) > .pg-group { overflow-y: auto; scrollbar-width: thin; }
+}
+@media screen and (min-width: 1400px) {
+  .pg-groups[data-groups="5"] { height: calc(100dvh - 2 * var(--pg-pad)); grid-template: minmax(0, 1fr) / repeat(var(--groups), minmax(0, 1fr)); }
+  .pg-groups[data-groups="5"] > .pg-group { overflow-y: auto; scrollbar-width: thin; }
+}
+@media screen and (min-width: 1700px) {
+  .pg-groups[data-groups="6"] { height: calc(100dvh - 2 * var(--pg-pad)); grid-template: minmax(0, 1fr) / repeat(var(--groups), minmax(0, 1fr)); }
+  .pg-groups[data-groups="6"] > .pg-group { overflow-y: auto; scrollbar-width: thin; }
+}
+@media screen and (min-width: 2100px) {
+  .pg-groups[data-groups="7"] { height: calc(100dvh - 2 * var(--pg-pad)); grid-template: minmax(0, 1fr) / repeat(var(--groups), minmax(0, 1fr)); }
+  .pg-groups[data-groups="7"] > .pg-group { overflow-y: auto; scrollbar-width: thin; }
+}
+
+/* On paper: the sheets alone, one by one. A page without them prints its name and its work, in ink. */
+@media print {
+  body.ox:has(.pg) { background: none; }
+  .pg { display: block; min-height: 0; background: none; color: #0b0b0f; --pg-row: none; --pg-row-ink: #0b0b0f; --pg-done: none; --pg-done-ink: #0b0b0f; --pg-well: none; --pg-soft: #0b0b0f; }
+  .pg:has(.pg-sheets) > .pg-lead, .pg:has(.pg-sheets) > .pg-work > :not(.pg-sheets, :has(.pg-sheets)), .pg-actions, .pg-state { display: none; }
+  .pg-lead, .pg-work { container-type: normal; padding: 0; }
+  .pg-lead { margin-bottom: 8mm; }
+  .pg .pg-title.pg-title { font-size: 28pt; font-weight: 820; }
+  .pg-title .pg-fit-text { font-size: 1em !important; }
+  .pg-row { min-height: 10mm; padding: 1mm 0; border-bottom: 1px solid #0b0b0f; font-size: 15pt; }
+  .pg-rows, .pg-groups { display: block; }
+  .pg-rows > li, .pg-group { break-inside: avoid; }
+  /* Each list in a band of the sheet: its name at the left and what it has beside it. */
+  .pg-group { display: grid; grid-template-columns: 50mm minmax(0, 1fr); gap: 0 6mm; padding: 4mm 0 6mm; border-top: 2px solid #0b0b0f; }
+  .pg-group > h2 { display: block; padding: 0; font-size: 19pt; }
+  .pg-group > h2 > span, .pg-group .pg-note { display: none; }
+  .pg-group .pg-row { min-height: 8mm; padding: 0; border: 0; font-size: 15pt; }
+  .pg-sheets { display: block; }
+  .pg-sheet { zoom: 1 !important; width: auto; height: 276mm; padding: 0; break-after: page; }
+  .pg-sheet:last-child { break-after: auto; }
+}

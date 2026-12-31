@@ -14,27 +14,75 @@ REFUSED = (f'Access ended or not allowed. The person allows «Ver qué páginas 
            f'for this connection in «Mi perfil», «Tu agente» at {PROFILE}.')
 UNAVAILABLE = 'OikSys could not be reached. Check list_pages before sending a page again.'
 GUIDE = """First list_pages. Private preview for the signed-in author. Return url when state=ready. Ready only means compiled. Never claim testing. Until the author opens this revision nobody has looked at it. read_page and list_pages only say unopened or opened with the first opening time. Opening does not confirm rendering. Warnings are visible only to the author. Ask what they saw if needed. A draft expires after seven days unopened and saves nothing entered. It opens with invented data (Vera sees nine clients, Leo three). Only the author may choose their own clients if available. You cannot see that choice or the answers. Design for zero, one or 200 clients, including very long names. In that view only client ids and names, the author’s name and a team limited to the author are available. Read the list, never hardcode it. Never fetch, request or embed real client details or secrets for drafts. No internet, files, storage, other systems or actions. Do not invent missing information.
-write_page(title, purpose, files) creates. files is an object keyed by literal file names. Required App.tsx (named App), es.ts for Spanish words, optional logic.ts or data.ts. React 19 strict TypeScript. Use array methods, no loops. Only the imports below, react, lucide-react and the optional local modules. No CSS files or inline style. Example:
+write_page(title, purpose, files) creates. files is an object keyed by literal file names. Required App.tsx (named App), es.ts for Spanish words, optional logic.ts or data.ts. React 19 strict TypeScript. Use array methods, no loops. Only the imports below, react, lucide-react and the optional local modules. No CSS files or inline style.
 
+THE LOOK. Always build with the parts of "./page". It is already there, do not send it. The parts carry the look of OikSys, fill a window of 1440 or of 3440, a phone and a sheet of paper, in light and dark. You bring the words and the data.
+Page {title, figure?, say?, actions?, children?}: the whole page. At the left of a computer the title in enormous letters, or with figure the one number that matters. say is one short live line under it, actions the buttons, children the work beside it.
+Action {primary?, disabled?, onClick, children}: a large button. One primary, first.
+Choice {label, value, options: [value, words][], onChange}: one of two to five, all in sight.
+Rows > Row {done?, note?, onClick?, children}: large names to read or press. done marks, dims and strikes through. note is one short word at the right. Up to 12 fill the height, 200 go in columns.
+Groups > Group {title, note?, children}: lists side by side, each a column with Rows inside, such as the days of a week. This is what a wide window is for. Printed, each one is a band of the sheet.
+Big {children}: one thing alone, as large as the window.
+Sheets {items, cols, rows, lines?, head?, children: (item, index) => …}: A4 paper as it leaves the printer, cols × rows equal places on each sheet and as many sheets as needed. lines draws where to cut. head goes on top of each sheet. For a list to sign or fill in, cols={1} rows={18}. Inside, measure as on paper: mm, text-4xl, border-black.
+Fit {className, children}: text as large as its class says (text-3xl to text-8xl), and smaller only where a long name would not fit. For every name on paper.
+For writing, Input and Label of "@oiksys/ui". Anything else with Tailwind 4, inside those parts: square, no shadows, no colours of your own.
+
+Example used on the screen:
 // es.ts
-export default {wait:"Un momento…", error:"No se pudieron leer los clientes", title:"Mis clientes"}
+export default {
+  wait: "Un momento…", error: "No se han podido leer los clientes", nobody: "Todavía no tienes clientes",
+  title: "Reunión de hoy", left: "clientes por hablar", one: "cliente por hablar", all: "Hemos hablado de todos", again: "Empezar de nuevo",
+};
 // App.tsx
+import { useState } from "react";
 import { useCapability } from "@oiksys/client";
-import { Lead } from "@oiksys/ui";
+import { Action, Page, Row, Rows } from "./page";
 import es from "./es";
-export function App(){
-  const c=useCapability("bff.my-clients",{});
-  if(c.status!=="ready") return <p>{c.status==="error"?es.error:es.wait}</p>;
-  return <div className="grid gap-8 px-page py-8">
-    <Lead className="p-6 grid gap-6">
-      <h1 className="text-display font-bold">{es.title}</h1>
-      {c.data.clients.map(x=><p className="bg-surface p-4 text-h1" key={x.id}>{x.name}</p>)}
-    </Lead>
-  </div>
+export function App() {
+  const read = useCapability("bff.my-clients", {});
+  const [done, setDone] = useState<string[]>([]);
+  if (read.status !== "ready") return <Page title={read.status === "error" ? es.error : es.wait} />;
+  const clients = read.data.clients, left = clients.filter(x => !done.includes(x.id)).length;
+  if (!clients.length) return <Page title={es.nobody} />;
+  const press = (id: string) => setDone(done.includes(id) ? done.filter(x => x !== id) : [...done, id]);
+  return <Page title={es.title} figure={left} say={left === 0 ? es.all : left === 1 ? es.one : es.left}
+    actions={done.length > 0 && <Action onClick={() => setDone([])}>{es.again}</Action>}>
+    <Rows>{clients.map(x => <Row key={x.id} done={done.includes(x.id)} onClick={() => press(x.id)}>{x.name}</Row>)}</Rows>
+  </Page>;
 }
 
-Only reads: bff.my-clients {clients:[{id,name}]}, bff.my-name {id,name:string|null}, bff.my-team {people:[{id,name}]}. window.print() on click and print:hidden, A4 portrait with 10mm margins.
-Tailwind 4. Show the work first, full width at 1440 × 900. Give the page a strong visible name in an h1 with text-display font-bold. Let even very long client names wrap in full on screen and paper. The frame supplies the private demo notice. On phones stack controls, min-h-11 and text-base, fewer columns than on paper. Square, no shadows. text-fg, text-fg-2, bg-surface. @oiksys/ui has Lead (once for the main work), Card, Button variant="primary" or "secondary", Label, Input.
+Example for paper:
+// es.ts
+export default {
+  wait: "Un momento…", error: "No se han podido leer los clientes", nobody: "Todavía no tienes clientes",
+  title: "Una pegatina para cada cliente", copies: "Copias de cada una", one: "Una", two: "Dos", print: "Imprimir",
+  say: (labels: number, sheets: number) => `${labels} ${labels === 1 ? "pegatina" : "pegatinas"} en ${sheets === 1 ? "una hoja" : sheets + " hojas"}`,
+};
+// App.tsx
+import { useState } from "react";
+import { useCapability } from "@oiksys/client";
+import { Action, Choice, Fit, Page, Sheets } from "./page";
+import es from "./es";
+export function App() {
+  const read = useCapability("bff.my-clients", {});
+  const [copies, setCopies] = useState(1);
+  if (read.status !== "ready") return <Page title={read.status === "error" ? es.error : es.wait} />;
+  const labels = read.data.clients.flatMap(x => Array.from({ length: copies }, () => x.name));
+  if (!labels.length) return <Page title={es.nobody} />;
+  return <Page title={es.title} say={es.say(labels.length, Math.ceil(labels.length / 10))} actions={<>
+      <Action primary onClick={() => window.print()}>{es.print}</Action>
+      <Choice label={es.copies} value={copies} options={[[1, es.one], [2, es.two]]} onChange={setCopies} />
+    </>}>
+    <Sheets items={labels} cols={2} rows={5} lines>
+      {name => <Fit className="p-6 text-4xl font-bold">{name}</Fit>}
+    </Sheets>
+  </Page>;
+}
+
+Printing needs nothing else. With Sheets, only they are printed. Without them, the title and the Rows or Groups, in ink on white.
+WORDS. Short, as said aloud to whoever opens the page, who is not technical. The title says what the page is for, in two to six words. Never write on it about paper sizes, margins, scale, invented data, privacy, how it was made or how to use it. The frame supplies the private demo notice.
+
+Only reads: bff.my-clients {clients:[{id,name}]}, bff.my-name {id,name:string|null}, bff.my-team {people:[{id,name}]}.
 For a page from another connection or before this feature, personal use requires all source files in a single build. For changes read_page(id), then write_page(id, base=revision, edits=[{file,find,replace}]) or replace only changed files. find must match once. 32 KiB per file, 64 KiB total. While waiting tell the person their page is queued. While waiting or building call read_page again, never resend. For busy retry with only id and base."""
 
 
