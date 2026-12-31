@@ -57,6 +57,17 @@
 	}
 }
 
+# Inside handle_errors. What somebody brings from the page where they sign in to another program opens their account, and does not stay in the address of a page that says that something is down.
+(without-code) {
+	@code {
+		expression `{http.request.orig_uri.path}.matches('^/[a-z0-9-]+/_key/return$') && {http.request.orig_uri.query} != ''`
+	}
+	handle @code {
+		header Cache-Control no-store
+		redir {http.request.orig_uri.path} 302
+	}
+}
+
 # Inside handle_errors, in a site that has the mark. Whoever opens a page reads that it comes back. A program is told when to ask again.
 (waiting) {
 	handle @updating {
@@ -231,6 +242,7 @@
 	# Only an authenticated application page sets this variable. Preserve
 	# API errors and do not send the application's signed pass to the portal.
 	handle_errors 502 503 504 {
+		import without-code
 		import waiting
 		@unavailable vars_regexp {http.vars.unavailable} ^[a-z][a-z0-9-]+$
 		handle @unavailable {

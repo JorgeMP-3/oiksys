@@ -488,6 +488,8 @@ export function mcpOut({ manifest, issuer, jwk, credential, outside, signIn, kee
       const { status, code } = error instanceof Refused ? error : { status: 503, code: "unavailable" };
       // The page of whoever took a while to open it asks for a new pass by itself.
       if (code === "expired" && ["GET", "HEAD"].includes(req.method) && route.startsWith(`/${path}/_key/`)) out = { status: 302, headers: { location: req.url } };
+      // What they brought from the page of the program does not stay in the address of an answer that is not the page.
+      else if (["GET", "HEAD"].includes(req.method) && route === `/${path}/_key/return` && req.url !== route) out = { status: 302, headers: { location: route } };
       else out = json(status, { error: { code } });
     }
     res.writeHead(out.status, { ...(out.type ? { "content-type": out.type } : {}), "cache-control": "private, no-store", ...out.headers }).end(req.method === "HEAD" ? undefined : out.body);

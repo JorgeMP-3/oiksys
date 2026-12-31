@@ -56,6 +56,7 @@ portal checks who may manage roles before serving it. Where there is Plane, the 
 | Answer | When |
 |---|---|
 | 204, `X-Oiksys-Identity` | They may go in |
+| 302 to the same address without its query | `GET` or `HEAD` of `/<path>/_key/return`, where somebody comes back from the page of another program with what opens their account, and any answer that would not be 204 |
 | 302 to the sign-in, with `next` | A page (`GET` or `HEAD` outside `/api/`) without a session |
 | 302 to the page that says they have no access | A browser asks for a page of a module that does not admit them. Not in `/agentes/`, which gives the 403 |
 | 400 `invalid_request` | An address or a method that is not understood |

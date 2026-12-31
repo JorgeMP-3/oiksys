@@ -27,8 +27,16 @@ docker run -d --name "$net-proxy" --network "$net" -e PORTAL=lab.test:1 -e LOGIN
 for _ in 1 2 3 4 5 6 7 8 9 10; do docker exec "$net-proxy" nc -z 127.0.0.1 8083 2>/dev/null && break; sleep 0.3; done
 docker exec "$net-proxy" nc -z 127.0.0.1 8083 || { docker logs "$net-proxy" 2>&1 | grep '"error"\|Error' | tail -3; echo "Caddy does not start"; exit 1; }
 ask() { # port, path, method, what it accepts
-	# Whoever hangs up before the answer gets none, so it waits a moment.
-	{ printf '%s %s HTTP/1.1\r\nHost: lab.test\r\nAccept: %s\r\nContent-Length: 0\r\nConnection: close\r\n\r\n' "${3:-GET}" "$2" "${4:-text/html,application/xhtml+xml,*/*;q=0.8}"; sleep 0.3; } | docker exec -i "$net-proxy" nc 127.0.0.1 "$1" | tr -d '\r'
+	# Whoever hangs up before the answer gets none (499), so it waits a moment, and longer on a machine that is busy.
+	for moment in 0.3 1 4; do
+		said=$(asked "$moment" "$@")
+		case "$said" in "HTTP/1.1 499"*) ;; *) break ;; esac
+	done
+	printf '%s\n' "$said"
+}
+asked() {
+	moment=$1; shift
+	{ printf '%s %s HTTP/1.1\r\nHost: lab.test\r\nAccept: %s\r\nContent-Length: 0\r\nConnection: close\r\n\r\n' "${3:-GET}" "$2" "${4:-text/html,application/xhtml+xml,*/*;q=0.8}"; sleep "$moment"; } | docker exec -i "$net-proxy" nc 127.0.0.1 "$1" | tr -d '\r'
 }
 portal=8083 login=8084 agents=8085 page="OikSys se está actualizando" flow=/if/flow/company-login/
 
@@ -37,8 +45,19 @@ answer=$(ask $portal /)
 expect "without an update, a portal that does not answer is a 502" "$answer" "HTTP/1.1 502"
 refuse "and nobody says that it is being updated" "$answer" "$page"
 expect "and the update is over for whoever waits" "$(ask $portal /_updating)" "HTTP/1.1 204"
+# What opens somebody's account does not stay in the address of a page that says that something is down.
+back="/buzon/_key/return"
+comes_back() {
+	answer=$(ask $portal "$back?state=STATE&code=4%2FCODE")
+	expect "$1, whoever comes back from another program" "$answer" "HTTP/1.1 302"
+	expect "goes to the same place" "$answer" "Location: $back"
+	refuse "without what they brought" "$answer" "CODE"
+	expect "and there reads what happens" "$(ask $portal $back)" "HTTP/1.1 $2"
+}
+comes_back "without the portal" 502
 
 touch "$folder/data/updating"
+comes_back "in an update" 503
 for door in "$portal /" "$portal /inicio/?a=1" "$portal /auth/oidc/callback?code=one&state=two" "$login $flow" "$login /application/o/authorize/?client_id=x"; do
 	answer=$(ask $door)
 	expect "in an update, $door is the page" "$answer" "$page"
