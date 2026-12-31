@@ -177,7 +177,7 @@ const BLOCKS = new Set(["preparada", "enviando", "desconocida", "no_aplicada", "
 const WAITING = new Set(["prepared", "pending", "sent", "resend_pending", "cancel_pending"]);
 export const accountOf = (rows, id) => {
   const own = list(rows).filter((row) => row?.id === id && ["active", "disabled"].includes(row.status));
-  return own.length ? { status: own[0].status, seen: own.some((row) => row.last_seen), links: own.filter((row) => typeof row.issuer === "string" && typeof row.subject === "string").map(({ issuer, subject, generation }) => ({ issuer, subject, generation: isUuid(generation) ? generation : null })) } : null;
+  return own.length ? { status: own[0].status, seen: own.some((row) => row.last_seen), seenAt: Math.max(...own.map((row) => row.last_seen ?? 0)) || null, links: own.filter((row) => typeof row.issuer === "string" && typeof row.subject === "string").map(({ issuer, subject, generation }) => ({ issuer, subject, generation: isUuid(generation) ? generation : null })) } : null;
 };
 /**
  * One row for each person, from everything that knows something of them. `answers`: the body of each source, or null
@@ -198,7 +198,7 @@ export function peopleOf(answers, { me, issuer = null, local = false, accounts: 
     const link = account?.links?.find((one) => one.issuer === issuer) ?? null, mine = id === me?.id;
     const whatsapp = list(answers.whatsapp?.people).find((one) => one.person_id === id) ?? null;
     const unsure = unread && !mine && !account?.seen && (["in", "none"].includes(status) || (status === "plane" && !plane?.get(id)?.active));
-    rows.set(id, { kind: "person", id, name: nameOf(name), role: null, owner: false, manages: types.get(id)?.owner_only === true, guest: false, proposed: null, mine, status, unsure, invite, link, departures, blocked: departures.some((row) => BLOCKS.has(row.estado)),
+    rows.set(id, { kind: "person", id, name: nameOf(name), role: null, owner: false, manages: types.get(id)?.owner_only === true, guest: false, proposed: null, mine, status, seenAt: account?.seenAt ?? null, unsure, invite, link, departures, blocked: departures.some((row) => BLOCKS.has(row.estado)),
       required: list(answers.factor?.required_people).includes(id), type: types.get(id)?.member_type ?? null, plane: plane ? plane.get(id) ?? null : undefined,
       whatsapp: whatsapp?.state ? whatsapp : null, adopted, waiting: false, ...more });
   };
@@ -252,7 +252,7 @@ export const found = (people, text) => { const plain = (value) => value.normaliz
 export const rolesOf = (body) => list(body?.roles).filter((role) => typeof role?.id === "string" && typeof role.label === "string").map(({ id, label }) => ({ id, label }));
 /** The others the registry knows, by their identifier: a permission may still name them. */
 export const archivedOf = (body) => new Map(list(body?.clients).filter((one) => one?.state !== "active" && nameOf(one?.name)).map(({ id, name }) => [id, nameOf(name)]));
-export const clientsOf = (body) => list(body?.clients).filter((one) => CLIENT.test(one?.id ?? "") && one.state === "active" && nameOf(one.name)).map(({ id, name }) => ({ id, name })).sort(byName);
+export const clientsOf = (body) => list(body?.clients).filter((one) => CLIENT.test(one?.id ?? "") && one.state === "active" && nameOf(one.name)).map(({ id, name, created_at: since }) => ({ id, name, since: Date.parse(since) || null })).sort(byName);
 /** Which client each project of Plane is of: a permission given before can still name the project. */
 export const ownersOf = (body) => new Map(list(body?.clients).flatMap((one) => list(one?.plane_history).map((project) => [project, one.id])));
 /** How a client of a permission is called: by its name, as archived, or by its identifier. `unread`: the registry did not answer. */

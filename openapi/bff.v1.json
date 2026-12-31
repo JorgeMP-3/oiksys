@@ -7078,6 +7078,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "about",
+            "in": "query",
+            "required": false,
+            "description": "Only the entries whose target is that person",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ]
       }
@@ -7217,6 +7227,18 @@
             "sesion": []
           }
         ],
+        "parameters": [
+          {
+            "name": "leaving",
+            "in": "query",
+            "required": false,
+            "description": "Instead of the list: only what taking that person out would leave of the outside programs they use with a key of their own",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -7227,6 +7249,14 @@
                   "properties": {
                     "schema_version": {
                       "const": "oiksys.departures.v1"
+                    },
+                    "leaving": {
+                      "type": "array",
+                      "description": "Only with `leaving`",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "kind", "name", "personalKey"]
+                      }
                     },
                     "version": {
                       "type": "integer"
@@ -7334,13 +7364,13 @@
                       }
                     }
                   },
-                  "required": [
-                    "schema_version",
-                    "version",
-                    "programs",
-                    "departures",
-                    "projects",
-                    "confirmedProjects"
+                  "oneOf": [
+                    {
+                      "required": ["schema_version", "version", "programs", "departures", "projects", "confirmedProjects"]
+                    },
+                    {
+                      "required": ["schema_version", "leaving"]
+                    }
                   ]
                 }
               }
@@ -9674,6 +9704,171 @@
             "sesion": []
           }
         ]
+      }
+    },
+    "/api/bff/v1/my-arrival": {
+      "get": {
+        "operationId": "bff.my-arrival",
+        "summary": "Who invited the caller and who gave them their clients",
+        "description": "Only in the first seven days since the caller first signed in, and only of the caller.",
+        "x-oiksys-sin-capacidad": "Personal data of the caller for the home page only; not published as a catalogue capability.",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The arrival of the caller, or null when they are not new.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schema_version",
+                    "arrival"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-my-arrival.v1"
+                    },
+                    "arrival": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "invited",
+                        "ask",
+                        "given"
+                      ],
+                      "properties": {
+                        "invited": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "by",
+                            "at"
+                          ],
+                          "properties": {
+                            "by": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        },
+                        "ask": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "name"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "given": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "client",
+                              "by",
+                              "at"
+                            ],
+                            "properties": {
+                              "client": {
+                                "type": "string"
+                              },
+                              "by": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Team session required"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "It cannot be read"
+          }
+        }
       }
     },
     "/api/bff/v1/administrators": {

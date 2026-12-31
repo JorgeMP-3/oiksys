@@ -18,7 +18,7 @@ const OUTSIDE = ["Añadir a pantalla de inicio", "Añadir", "Instalar aplicació
 const THEIRS = { "app-plane": ["ejemplo", "Elementos de trabajo"], "app-vault": ["Accediendo a", "Autoalojado"] };
 // Of a page that only comes later: the one where the program of the agent asks for a yes, which the terminal opens; and
 // what the sheet of somebody says once they have been taken out, which tests/departures-page.test.mjs follows.
-const LATER = { agente: ["Conectar", "Desconectar", "Permitir"], baja: ["Falta quitar el acceso", "Marcar hecho", "Bajas pendientes"] };
+const LATER = { agente: ["Conectar", "Desconectar", "Permitir"], baja: ["Ya está fuera"] };
 
 /** What a person has to find to follow each answer. `s`: { page, go, see, person, also, found, wide, said }: `see` notes
  * the name it finds, and `also` follows another answer that this one goes through, once for each person. `own` opens the
@@ -169,31 +169,29 @@ const FOLLOW = {
   // Nobody is taken out here: the companies are the ones of every other answer. It gets as far as the question, and says no.
   baja: async (s) => {
     await (await s.own()).locator(`a[href$="${ADMIN}"]`).click();
-    await s.see("Aplicaciones y responsables de las bajas", s.page.getByText("Aplicaciones y responsables de las bajas").first());
+    await s.see("Aplicaciones", s.page.locator(".ok-views").getByRole("link", { name: "Aplicaciones" }));
     // Somebody else of the team who can be taken out: nobody takes themselves out, nor an owner (mayDo, admin-model.js).
     // Each one is opened at their own address, because on a phone the open one takes the whole page.
-    const others = await s.page.locator(".ok-group", { hasText: "Equipo" }).locator("+ ul > li").filter({ hasNotText: /\bTú\b/ }).locator(".ok-row-main").evaluateAll((all) => all.map((one) => new URL(one.href).search));
-    const sheet = s.page.locator(".ok-panel"), more = s.page.locator(".ok-panel-do").getByRole("button", { name: "Más acciones" }), off = s.page.getByText("Quitar el acceso", { exact: true }).last();
+    await s.page.locator(".adp-row").first().waitFor();
+    const others = await s.page.locator(".adp-group", { hasText: "Equipo" }).locator("+ ul > li").filter({ hasNotText: /\btú\b/ }).locator(".ok-row-main").evaluateAll((all) => all.map((one) => new URL(one.href).search));
+    const role = s.page.getByRole("button", { name: "Cambiar su puesto" }), off = s.page.getByRole("button", { name: "Se va de la empresa" });
     let offered = false;
     for (const search of others) {
       await s.go(ADMIN + search);
       // What may be done with them is drawn at once: with the first of its buttons there, the rest are too.
-      if (!await sheet.getByRole("button", { name: "Dar un permiso" }).waitFor({ timeout: 5000 }).then(() => true, () => false) || !await more.count()) continue;
-      await more.click();
-      if (await off.waitFor({ timeout: 2500 }).then(() => true, () => false)) { offered = true; break; }
+      if (await role.waitFor({ timeout: 5000 }).then(() => true, () => false) && await off.count()) { offered = true; break; }
     }
     assert.ok(offered, "nobody of the team can be taken out here");
-    s.found.add("Más acciones");
-    await s.see("Quitar el acceso", off, true);
-    const ask = s.page.locator(".ok-ask");
-    await ask.getByText("Se cierran sus sesiones y no podrá volver a entrar. Sus permisos se guardan por si vuelve.", { exact: false }).waitFor();
-    await ask.getByRole("button", { name: "Cancelar" }).click();
+    await s.see("Se va de la empresa", off, true);
+    for (const text of ["Se cierra al pulsar", "Sigue abierto hasta que alguien se lo quite"]) await s.page.getByText(text).waitFor();
+    await s.see("Quitarle el acceso", s.page.getByRole("button", { name: "Quitarle el acceso" }));
+    await s.page.getByRole("button", { name: "Ahora no" }).click();
   },
   rol: (s) => FOLLOW.persona(s),
   persona: async (s) => {
     await (await s.own()).locator(`a[href$="${ADMIN}"]`).click();
     await s.page.locator(".adm-row .ok-row-main").first().waitFor();
-    const invite = s.page.getByRole("button", { name: "Invitar", exact: true });
+    const invite = s.page.locator(".adp-put").getByRole("button", { name: "Invitar", exact: true });
     if (/«Invitar»/.test(s.said)) {
       // As far as the invitation, which nobody sends here.
       await s.see("Invitar", invite, true);
@@ -203,7 +201,8 @@ const FOLLOW = {
       await ask.getByRole("button", { name: "Cancelar" }).click();
     } else { await s.page.waitForLoadState("networkidle"); assert.equal(await invite.count(), 0); }
     await s.person();
-    await s.see("Cambiar puesto", s.page.getByRole("button", { name: "Cambiar puesto" }));
+    // In a company of one person, it is their own page.
+    await s.see("Cambiar su puesto", s.page.getByRole("button", { name: /^Cambiar (?:su|tu) puesto$/ }));
   },
   // Of the applications, the one whose steps name a button of its own page here.
 };
@@ -248,7 +247,7 @@ for (const { name, wide, launch, context } of browsers().filter(({ name }) => na
           const see = async (text, where = page.getByRole("heading", { name: text, exact: true }), press = false) => { await where.first().waitFor(); names.add(text); if (press) await where.first().click(); };
           const own = async () => { await go(`${HELP}?abrir=${which}`); const panel = page.locator(".ok-panel"); await panel.locator(".ok-panel-title", { hasText: answers.find((one) => one.id === which).title }).waitFor(); return panel; };
           return { page, go, wide, said, see, own, found: names, 
-            person: async () => { await page.locator(".ok-group", { hasText: "Equipo" }).locator("+ ul .ok-row-main").first().click(); await see("Dar un permiso", page.locator(".ok-panel").getByRole("button", { name: "Dar un permiso" })); },
+            person: async () => { await page.locator(".adp-group", { hasText: "Equipo" }).locator("+ ul .ok-row-main").first().click(); await see("Cambiar", page.locator(".adp-opens").getByRole("button", { name: /^Cambiar/ })); },
             also: async (other) => { if (!followed.has(other)) { const seen = new Set(); await FOLLOW[other](tools(seen, other)); followed.set(other, seen); } for (const name of followed.get(other)) names.add(name); } };
         };
         assert.ok(FOLLOW[id] || !Object.hasOwn(T.answers, id), `nobody follows «${id}» here`);
