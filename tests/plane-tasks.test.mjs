@@ -1048,9 +1048,12 @@ test("no form of an address, an identifier or something embedded of the first cl
 test("a long text made on purpose does not hold everybody back", () => {
   const more = { outside: "https://plane.example.test/demo", people: new Map() };
   for (const one of ["<input ", '<input value="  ', "<a ", '<a href="x">', "<img ", "<!--", "<script>", "&#x", "%2", "<", "plane.example.test/", "<p>Una frase.</p>"]) {
-    const began = performance.now();
+    // The time of this process, not of the clock: other work of the machine is not counted. It takes one second at most. A pattern that looks again
+    // from every beginning takes from 6 to 95.
+    const began = process.cpuUsage();
     told(textFor(one.repeat(256 * 1024 / one.length), more), String);
-    assert.ok(performance.now() - began < 1500, `${one}: 256 KB in ${Math.round(performance.now() - began)} ms`);
+    const { user, system } = process.cpuUsage(began), spent = Math.round((user + system) / 1000);
+    assert.ok(spent < 5000, `${one}: 256 KB in ${spent} ms`);
   }
 });
 
