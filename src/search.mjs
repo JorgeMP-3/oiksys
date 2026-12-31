@@ -104,6 +104,7 @@ export async function visibleClients(permissions, personId) {
 /**
  * What each source asks for: `{ identity, session, query }`. For the agent of a person, also what that person had when the search began, so that nothing given
  * and taken away meanwhile is found: `only`, the clients that it may find among theirs, `texts`, the ones whose texts it may read, and `usable`, the tools.
+ * A contact comes then with its `version`, for the record of what was given.
  * And `named`: with it, of a client only its name is looked at and said.
  */
 export function searchAdapters({permissions, context, tools, toolPermission: toolPermissionOverride}) {
@@ -121,13 +122,13 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
     })},
     // Who to call at a client. Whoever sees the client sees its card, by the same rule (docs/contracts/oiksys-client-card-v1.md).
     { fuente: 'contactos', capability: null, search: async asking => ofSomebody(asking) ? permissions.snapshot(async tx => {
-      const {query} = asking, words = wordsOf(query), number = numberIn(query);
+      const {query, only} = asking, words = wordsOf(query), number = numberIn(query);
       const clients = new Map((await theirs(asking, tx)).map(client => [client.id, client]));
-      const rows = await tx.query('SELECT id, client_id, name, role, phone, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY lower(name), id', [[...clients.keys()]]);
+      const rows = await tx.query('SELECT id, version, client_id, name, role, phone, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY lower(name), id', [[...clients.keys()]]);
       const found = byName(words, rows.filter(({client_id, name, role, phone, email}) =>
         (number && phone && sameNumber(number, digitsOf(phone))) || matches(words, fold([name, role, clients.get(client_id).name, ...(number ? [] : [phone, phone?.replace(/[^0-9]/g, '')]), email].filter(Boolean).join(' ')))), row => row.name).slice(0, SEARCH_LIMIT + 1);
       const cards = await cardsOf(tx, found.map(({client_id}) => ({id:client_id})));
-      return found.map(({id, client_id, name, role, phone}) => ({tipo:'contacto', id, titulo:name, ...(role ? {contexto:role} : {}), ...(phone ? {telefono:phone} : {}),
+      return found.map(({id, version, client_id, name, role, phone}) => ({tipo:'contacto', id, ...(only ? {version} : {}), titulo:name, ...(role ? {contexto:role} : {}), ...(phone ? {telefono:phone} : {}),
         cliente:ofClient(client_id, clients.get(client_id).name, cards.get(client_id)), url:`${PAGES.clients}?cliente=${encodeURIComponent(client_id)}&contacto=${id}`}));
     }) : [] },
     { fuente: 'herramientas', capability: null, search: async ({identity, session, query, usable}) => {

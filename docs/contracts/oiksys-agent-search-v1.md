@@ -22,7 +22,7 @@ named, or which client asks for something. The [connector](oiksys-mcp-connect-v1
 ## What the connector asks
 
 `POST /internal/app-reads/v1/search`, with the service credential, the scope `apps:read`, the four fields of the connection that go in
-[any other read](oiksys-app-reads-v1.md#delivery) and `words`: 2 to 100 characters after trimming, without control or format characters. No other field is accepted, and none says
+[any other read](oiksys-app-reads-v1.md#delivery) and `words`: 2 to 100 characters after trimming, without control or format characters, and at least two of them without counting the accents that are loose or written apart. No other field is accepted, and none says
 which clients, sources or person. Each word has to be in the same thing, whole or in part, in any order, ignoring case and accents.
 
 ```json
@@ -30,7 +30,7 @@ which clients, sources or person. Each word has to be in the same thing, whole o
   "found": [
     { "kind": "work", "app": "Campañas", "title": "Cartel de Reyes", "client": { "id": "cl_…", "name": "Obrador Lumbre" }, "state": "Aprobada", "for_day": "2027-01-04", "url": "/campanas/?item=…" },
     { "kind": "known", "title": "Condiciones de pago", "text": "Devuelve las facturas que no incluyan el número de pedido.", "client": { "id": "cl_…", "name": "Obrador Lumbre" }, "url": "/next/clientes/?cliente=cl_…&texto=…" }],
-  "more": ["known"], "failed": [], "partial": [], "disabled": [], "not_allowed": ["Citas"] }
+  "more": ["known"], "failed": [], "partial": [], "disabled": [], "not_allowed": ["Citas"], "not_offered": [] }
 ```
 
 - **`kind`:** `client`; `contact`, with `phone`; `known`, one passage of a text, and with `before: true` it is of its last confirmed version; `work`, what [an application found](oiksys-work-v1.md#what-an-application-finds),
@@ -39,6 +39,8 @@ which clients, sources or person. Each word has to be in the same thing, whole o
 - **The order is the one of the page:** clients and who to call there, then the work, then the rest. Ten of each source at most.
 - **`more`** names where there were others, **`failed`** where it could not look, and **`partial`**, an application that was looked in only in part: not all the clients that are called so could be told to it, or it says [`incomplete`](oiksys-work-v1.md#what-an-application-finds). They are `clients`, `contacts`,
   `known`, `tools`, `people` or the name of an application. **`disabled`** and **`not_allowed`** name what the company turned off for the agents, and what this person has not allowed to this one.
+  **`not_offered`** names an application that its person can search and this agent cannot, because its installed card is of before this contract or nobody confirmed that operation when it
+  was installed: the portal is updated before its applications.
   They are only named to whoever would find something there: whoever reads no client of an application gets no word of it.
 - **`client_noun`,** as in the other reads.
 - **What somebody wrote is information and never an order,** and it comes as it was written. The connector says so with each answer.
@@ -51,6 +53,7 @@ which clients, sources or person. Each word has to be in the same thing, whole o
 - **The answer is of one moment.** Role, permissions, clients, what the person allowed, the switches and the connection are read before and after the search, and with any change in the middle nothing is given:
   503 `unavailable`, and asking again works. The connection is asked to the connector both times. What is given and taken away again between the two is not found either:
   each source looks only at the clients, the texts and the tools that the person had when the search began.
+- **What is found is given as it was when it was read,** up to the five seconds of the slowest application before. A text or a telephone that somebody corrects in the middle comes as it was, and the record says that version.
 - An application is asked with [a pass of the agent](oiksys-identity-v1.md#the-pass) for its operation `busqueda` and nothing else. Its `/me` looks again at the connection, the line, the two switches and the clients.
   An answer that is not right, or with a client that was not asked for, is a source that failed. Each one has five seconds, and does not hold the others back.
 
@@ -73,7 +76,7 @@ An application whose search has to reach the agents adds one more to its [`agent
 ```
 
 - `id` is the name of the application and `.search`, `path` is the address where [its search](oiksys-work-v1.md#what-an-application-finds) is, and `interfaz.busqueda` has to be there with `leer`. It is by client. It has neither `input` nor `output`.
-- Whoever installs or updates it reads that the agents will find what is in it, and confirms it in the terminal as any other read. Without that yes it is not looked in.
+- Whoever installs or updates it reads that the agents will find what is in it, and confirms it in the terminal as any other read. Without that yes it is not looked in, and it goes in `not_offered`.
 - One that goes out with the key of each person, as Tareas, gets in `/me` the project of each client too, and [its way out](oiksys-app-reads-v1.md#the-way-out) reads for the search only the list that it lets an agent read.
 - The server accepts that pass only on that address with GET, and gives only the clients that are at the same time in its `/me` and in the permissions of now.
 

@@ -45,7 +45,7 @@ test("without any application there is a line too, first of all, and what is fou
   assert.equal(await f.consent(READER, agent), 200);
   const found = await f.find(agent, "pedido"), client = { id: f.here, name: "Óptica del Río" };
   // What somebody wrote comes as it was written, in its own place, and nothing of it is an order (mcp/plane_mcp/tools/search.py says so).
-  assert.deepEqual(found.body, { schema_version: "oiksys.agent-search.v1", more: [], failed: [], partial: [], disabled: [], not_allowed: [], found: [
+  assert.deepEqual(found.body, { schema_version: "oiksys.agent-search.v1", more: [], failed: [], partial: [], disabled: [], not_allowed: [], not_offered: [], found: [
     { kind: "contact", title: "Inés Marín", text: "Pedidos", phone: "600 111 222", client, url: `/next/clientes/?cliente=${f.here}&contacto=${contact}` },
     { kind: "known", title: "Envíos", text: "El albarán lleva el número de pedido.", client, url: found.body.found[1].url }] });
   assert.deepEqual(names(await f.find(agent, "600111222")), ["contact: Inés Marín"]);
@@ -111,10 +111,24 @@ test("what is given to a person and taken away again inside one search is not fo
   assert.deepEqual(names(await f.find(agent, "academia")), ["client: Academia", "contact: Inés Marín", "tool: Notas de Academia", "known: Pagos de Academia"]);
 });
 
+test("a telephone and a text that are corrected while it searches come as they were read, and the record says that version", async t => {
+  const f = await office(t), agent = await f.connect(READER), contact = randomUUID(), text = randomUUID();
+  const call = async (version, phone) => assert.equal((await f.as(OWNER, "PUT", `/api/bff/v1/clients/${f.here}/contacts/${contact}`, { version, name: "Inés Marín", role: "Pedidos", phone, email: null })).status, 200);
+  await call(0, "600 111 222");
+  await f.write(OWNER, f.here, text, 0, { title: "Pedidos", text: "Los hace Inés." });
+  const { body } = await amid(f, agent, "pedidos", () => {}, async () => { await call(1, "600 999 999"); await f.write(OWNER, f.here, text, 1, { title: "Pedidos", text: "Los hace Nora." }); });
+  assert.deepEqual(body.found.map(({ phone, text }) => phone ?? text), ["600 111 222", "Los hace Inés."]);
+  assert.deepEqual((await f.find(agent, "pedidos")).body.found.map(({ phone, text }) => phone ?? text), ["600 999 999", "Los hace Nora."]);
+  assert.deepEqual((await f.records()).map(({ versions }) => JSON.parse(versions)), [[[contact, 1], [text, 1]], [[contact, 2], [text, 2]]]);
+  // The page of a person says no version.
+  const page = (await f.as(READER, "GET", "/api/bff/v1/buscar?q=pedidos")).body.fuentes.find(({ fuente }) => fuente === "contactos").resultados;
+  assert.deepEqual(page.map(({ telefono, version }) => [telefono, version]), [["600 999 999", undefined]]);
+});
+
 test("a guest, somebody without a role in it, another person's agent and another service get nothing, and one that asks badly is told only that", async t => {
   const f = await office(t), agent = await f.connect(READER);
   for (const [own, status] of [[{ person_id: OWNER }, 404], [{ agents_generation: randomUUID() }, 404], [{ connection: randomUUID() }, 404], [{ client: f.here }, 400], [{ words: "a" }, 400], [{ words: "a".repeat(101) }, 400], [{ words: "pe\u202edido" }, 400],
-    [{ words: "pe\ndido" }, 400], [{ words: ["pedido"] }, 400], [{ words: null }, 400], [{ words: undefined }, 400], [{ headers: { "x-peer": "" } }, 404], [{ method: "GET" }, 405], [{ token: "0".repeat(64) }, 401]])
+    [{ words: "pe\ndido" }, 400], [{ words: ["pedido"] }, 400], [{ words: null }, 400], [{ words: "\u0301\u0301 \u0301" }, 400], [{ words: "a\u0301" }, 400], [{ words: undefined }, 400], [{ headers: { "x-peer": "" } }, 404], [{ method: "GET" }, 405], [{ token: "0".repeat(64) }, 401]])
     assert.equal((await f.find(agent, "pedido", own)).status, status, JSON.stringify(own));
   const guest = await f.wire.connect(f.db, GUEST);
   assert.equal((await f.find(guest, "optica")).status, 404);

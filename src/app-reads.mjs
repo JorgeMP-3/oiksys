@@ -30,9 +30,10 @@ export function mayPropose(who, op, one) {
 }
 
 // What each installed program offers to the agent of a person: what it reads (`reads`), the changes that it only prepares (`actions`) and, by its
-// application, where the search of the portal looks too (`searches`): that one has no line of its own in «Permitir».
+// application, where the search of the portal looks too (`searches`): that one has no line of its own in «Permitir». `unsearched`: the ones that a person
+// finds with that search and an agent does not, because the installed card is of before or nobody confirmed that when it was installed.
 function catalogue(signer) {
-  const reads = new Map(), actions = new Map(), searches = new Map();
+  const reads = new Map(), actions = new Map(), searches = new Map(), unsearched = [];
   for (const app of INSTALLED.values()) {
     if (!signer?.allowsMember(app.id, "team")) continue;
     for (const op of app.manifest.agent_operations ?? []) {
@@ -52,8 +53,9 @@ function catalogue(signer) {
       reads.set(id, { ...op, id, stamp, previousStamp, url: gateway + op.path,
         listed: { id, purpose: op.purpose, inputs: Object.keys(op.input), ...(op.input.where ? { help: { where: op.input.where.help } } : {}) } });
     }
+    if (app.manifest.interfaz?.busqueda && !searches.has(app.id)) unsearched.push({ dueno: app.id, label: app.label });
   }
-  return { reads, actions, searches };
+  return { reads, actions, searches, unsearched };
 }
 
 export class AppReads {

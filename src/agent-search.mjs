@@ -21,11 +21,11 @@ const KINDS = { cliente: "client", contacto: "contact", respuesta: "known", herr
 // Who to call before what is written, and the work between them, as the page puts it.
 const FIRST = new Set(["clientes", "contactos"]);
 
-/** What the search of the portal says, for an agent. `ref`, only for the record: which text or contact it is, and the version of a text, that its address says. */
-function said({ tipo, id, titulo, asunto, contexto, telefono, cliente, anterior, administra, fuera, url }) {
+/** What the search of the portal says, for an agent. `ref`, only for the record: which text or contact it is, and its version, that the address of a text says. */
+function said({ tipo, id, version, titulo, asunto, contexto, telefono, cliente, anterior, administra, fuera, url }) {
   return { kind: KINDS[tipo], title: asunto ?? titulo, ...(contexto ? { text: contexto } : {}), ...(telefono ? { phone: telefono } : {}), ...(cliente ? { client: { id: cliente.id, name: cliente.nombre } } : {}),
     ...(anterior ? { before: true } : {}), ...(administra ? { administers: true } : {}), ...(fuera ? { left: true } : {}), url,
-    ...(tipo === "respuesta" ? { ref: { id, version: Number(new URL(url, "http://portal").searchParams.get("version")) } } : tipo === "contacto" ? { ref: { id } } : {}) };
+    ...(tipo === "respuesta" ? { ref: { id, version: Number(new URL(url, "http://portal").searchParams.get("version")) } } : tipo === "contacto" ? { ref: { id, version } } : {}) };
 }
 /** What an application found, as the page believes it: with one thing that is not right, or of a client that it was not asked for, nothing is believed. */
 function foundIn(body, { app }, clients, words) {
@@ -71,18 +71,20 @@ export class AgentSearch {
   async #scope(tx, given, { areas }) {
     const person = given.person_id, { permissions } = this.reads.context, allowed = await this.#allowed(tx, given), portal = await requireProgram(tx, PORTAL);
     const effective = await permissions.roles.effective({ id: person, is_guest: false }, tx), clients = await this.#clients(tx, person), known = areas.context !== "none";
-    const apps = [], disabled = [], closed = [];
+    const apps = [], disabled = [], closed = [], absent = [];
     for (const op of this.reads.searches.values()) {
       const { why, ...own } = await this.#inside(tx, given, allowed, op);
       if (!why) apps.push({ op, ...own });
       else if (why !== "none") (why === "disabled" ? disabled : closed).push(programs.get(op.app.id).label);
     }
+    // Its page finds things there, and nobody has told this agent how to look: that is said, or it would be taken for nothing.
+    for (const one of this.reads.unsearched) if (permitted(allowed.who, one) && (await this.#clients(tx, person, one.dueno)).length) absent.push(one.label);
     // Only where there is something to allow.
     const [read] = await permissions.reaches(person, [["context", "leer"]], tx), texts = new Set(clients.map(({ id }) => id).filter(id => read.has(id)));
     if (!known && texts.size) closed.push(T.agentSearch.known);
     const { who, grants } = allowed, tools = [...await permissions.allowedTools(person, tx)].sort();
-    return { identity: { id: person, is_guest: false, ...effective }, clients, texts, tools: new Set(tools), known, apps, disabled, closed,
-      mark: version([who.role, who.permisos, effective, grants, portal, known, clients, tools, disabled, closed, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
+    return { identity: { id: person, is_guest: false, ...effective }, clients, texts, tools: new Set(tools), known, apps, disabled, closed, absent,
+      mark: version([who.role, who.permisos, effective, grants, portal, known, clients, tools, disabled, closed, absent, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
   }
   /** `run(tx, scope)`, with the connection asked again to whoever keeps it and nothing of the permissions moving meanwhile. */
   async #held(given, run) {
@@ -108,7 +110,8 @@ export class AgentSearch {
 
   async find(given) {
     const words = typeof given.words === "string" ? given.words.trim() : "";
-    if (words.length < 2 || words.length > 100 || /[\p{Cc}\p{Cf}]/u.test(words)) invalid();
+    // Neither does an accent without its letter count: with nothing else there is nothing to look for, and the applications refuse it.
+    if (seen(words).trim().length < 2 || words.length > 100 || /[\p{Cc}\p{Cf}]/u.test(words)) invalid();
     if (!this.may(given.person_id)) fail(429, "try_later");
     const before = await this.#held(given, (_, scope) => scope), sources = this.adapters().filter(({ fuente }) => before.known || !KNOWN.has(fuente));
     const asking = { identity: before.identity, session: { tokens: { provider: "agent" }, planeIdentity: false }, query: words, only: new Set(before.clients.map(({ id }) => id)), texts: before.texts, usable: before.tools, named: !before.known };
@@ -124,15 +127,13 @@ export class AgentSearch {
     this.reads.check({ given });
     const names = (state, key) => [...fuentes.filter(({ estado }) => estado === state).map(({ fuente }) => SOURCES[fuente]), ...apps.filter(one => one[key]).map(({ label }) => label)], noun = this.reads.noun();
     return { schema_version: AGENT_SEARCH_SCHEMA, found: found.map(({ ref, ...one }) => one), more: names("parcial", "more"), failed: names("error", "failed"), partial: names(null, "partial"),
-      disabled: before.disabled, not_allowed: before.closed, ...(noun ? { client_noun: noun } : {}) };
+      disabled: before.disabled, not_allowed: before.closed, not_offered: before.absent, ...(noun ? { client_noun: noun } : {}) };
   }
 
   /** Of which clients something came out, and never the words nor what it was. What was given of what is known of one is written where it always is. */
   async #record(tx, given, found) {
     const { context } = this.reads, person = given.person_id, clients = [...new Set(found.map(({ client }) => client?.id).filter(Boolean))];
     await tx.run("INSERT INTO oiksys_app_reads (person_id, connection_id, program, operation, clients, at) VALUES ($1,$2,$3,$4,$5,$6)", [person, given.connection_id, given.program, SEARCH, JSON.stringify(clients), context.now()]);
-    const known = Map.groupBy(found.filter(({ ref }) => ref), ({ client }) => client.id), contacts = found.filter(({ kind }) => kind === "contact").map(({ ref }) => ref.id);
-    const versions = new Map((await tx.query("SELECT id, version FROM oiksys_client_contacts WHERE id = ANY($1)", [contacts])).map(({ id, version }) => [id, version]));
-    for (const [client, all] of known) await context.record(tx, person, given, client, all.map(({ ref: { id, version } }) => ({ id, version: version ?? versions.get(id) ?? null })));
+    for (const [client, all] of Map.groupBy(found.filter(({ ref }) => ref), ({ client }) => client.id)) await context.record(tx, person, given, client, all.map(({ ref }) => ref));
   }
 }

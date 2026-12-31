@@ -8,7 +8,7 @@ import { bookshop, cafe } from "../test-support/company-with-tasks.mjs";
 import { connector } from "../test-support/connected-agents.mjs";
 
 const start = await companyWithApplications({ after });
-const { ANA: MEMBER, OWNER } = await import("../test-support/tools.mjs");
+const { ANA: MEMBER, OWNER } = await import("../test-support/tools.mjs"), { INSTALLED } = await import("../src/modules.mjs");
 const TODAY = "2026-12-31", FIND = "app-reads/v1/search", LINE = "Buscar en OikSys lo mismo que encuentro yo", NEXT = "Ver la fecha y hora de la próxima cita de un cliente", TASKS = "Ver mis tareas abiertas con cliente, estado y fecha", HIDDEN = { status: 404, body: { error: { code: "not_found" } } };
 const POSTER = "¿está aprobado ya el cartel de Reyes?", ORDER = "¿qué cliente pide el número de pedido en la factura?";
 
@@ -58,7 +58,7 @@ async function agency(t, { areas = {}, allow = [LINE] } = {}) {
   return { ...company, wire, api, bakery, kitchens, give, piece, write, visit, lines, consent, connect, find, turn, asked };
 }
 const titles = ({ status, body }) => { assert.equal(status, 200, JSON.stringify(body)); return body.found.map(({ kind, title }) => kind + ": " + title); };
-const NOTHING = { schema_version: "oiksys.agent-search.v1", found: [], more: [], failed: [], partial: [], disabled: [], not_allowed: [] };
+const NOTHING = { schema_version: "oiksys.agent-search.v1", found: [], more: [], failed: [], partial: [], disabled: [], not_allowed: [], not_offered: [] };
 
 test("Marta's two questions: the state of the poster, and which client asks for the order number, each one with where it opens", async t => {
   const f = await agency(t), agent = await f.connect(OWNER), id = f.piece(f.bakery, "Cartel de Reyes", { approve: true });
@@ -117,6 +117,21 @@ test("Citas is found only with a line of its own allowed, and what the company t
   await f.turn("agent_program.oiksys", false);
   assert.deepEqual(await f.find(agent, "fotos"), { status: 409, body: { error: { code: "program_off" } } });
   assert.equal((await f.lines(OWNER, agent)).find(({ purpose }) => purpose === LINE).disabled, "Búsqueda");
+});
+
+test("an application of before the portal, or whose search nobody confirmed for the agents, is named as one that was not looked in, and only to whoever reads a client there", async t => {
+  const app = INSTALLED.get("campaigns"), { manifest, readInstances } = app, { agent_operations: gone, ...before } = manifest;
+  t.after(() => Object.assign(app, { manifest, readInstances }));
+  for (const [what, own] of Object.entries({ "the card of before": { manifest: { ...before, version: "1.5.0" } }, "not confirmed": { readInstances: {} } })) {
+    Object.assign(app, { manifest, readInstances }, own);
+    const f = await agency(t), hers = await f.connect(OWNER), his = await f.connect(MEMBER);
+    f.piece(f.bakery, "Cartel de Reyes");
+    // Her own page does find it.
+    assert.deepEqual((await f.api[OWNER]("/api/campanas/v1/buscar?word=reyes")).body.found.map(({ title }) => title), ["Cartel de Reyes"], what);
+    assert.deepEqual((await f.find(hers, "reyes")).body, { ...NOTHING, not_allowed: ["Citas"], not_offered: ["Campañas"] }, what);
+    await f.give(MEMBER, [], "campaigns.leer");
+    assert.deepEqual((await f.find(his, "reyes")).body, { ...NOTHING, not_allowed: ["Citas"] }, what);
+  }
 });
 
 test("the open tasks of its person are found with their key of Plane, once they allow the agent to see their tasks, and never those of somebody else", async t => {
