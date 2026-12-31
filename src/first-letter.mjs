@@ -1,0 +1,102 @@
+// A letter that is not an answer (docs/contracts/oiksys-mail-v1.md, «Writing first»). The agent says who it is for, as its person says it, and never an
+// address: OikSys has it in the card of a client that this person sees, or in a letter that they received. Its person reads the whole address and who that is.
+import { clientCalled, exact } from "./app-read-schema.mjs";
+import { version } from "./app-reads.mjs";
+import { legible } from "./characters.mjs";
+import { fail, written } from "./context.mjs";
+import { mailAddress, replyText } from "./mail-reply.mjs";
+import { UUID } from "./roles.mjs";
+import { sameLook } from "./same-look.mjs";
+
+export const WRITE = "mail.write@1", SUBJECT = 200;
+const wrong = field => fail(400, "invalid_request", { field });
+const good = (field, read) => { try { return read(); } catch { return wrong(field); } };
+/** It travels in a header: one line, and nothing that a screen does not draw. */
+export const subjectText = given => good("subject", () => written(typeof given === "string" ? given.replaceAll("\t", " ") : given, SUBJECT, ""));
+
+/** Who it is for is one of two: a contact by their name, with the client if it helps, or whoever wrote one letter. */
+export function letterInput(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) wrong("input");
+  const given = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null));
+  for (const name of Object.keys(given)) if (!["to", "client", "ref", "subject", "text"].includes(name)) wrong(name);
+  const { to, client, ref } = given, line = name => good(name, () => written(given[name], 200, ""));
+  if ((to === undefined) === (ref === undefined)) wrong("to");
+  // An address is written by the person, in their mailbox.
+  if (to !== undefined && (typeof to !== "string" || to.normalize("NFKC").includes("@"))) wrong("to");
+  if (ref !== undefined && (typeof ref !== "string" || !/^[a-zA-Z0-9_-]{1,1000}$/.test(ref))) wrong("ref");
+  if (client !== undefined && to === undefined) wrong("client");
+  return { ...(to === undefined ? { ref } : { to: line("to"), ...(client === undefined ? {} : { client: line("client") }) }),
+    subject: subjectText(given.subject), text: good("text", () => replyText(given.text)) };
+}
+
+/** The clients that this person sees now, as everywhere where an agent asks. */
+async function clientsOf(tx, permissions, person) {
+  const [seen] = await permissions.reaches(person, [["clientes", "leer"]], tx);
+  return tx.query("SELECT id, name FROM oiksys_clients WHERE state='active' AND id = ANY($1) ORDER BY id", [[...seen]]);
+}
+const said = name => name.normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s+/gu, " ").trim().toLowerCase();
+/**
+ * The contact that is called like that, `{ contact }`, or `{ why }`. Whole words of the name are enough, without accents or capitals. Two that could be are
+ * `several`, also when one of them has exactly that name: only with their client said is that one meant. Nobody, one of a client that this person does not
+ * see, a client that is not there and one without an address that can be written to are the same `no_contact`.
+ */
+export async function contactCalled(tx, permissions, person, { to, client }) {
+  const clients = await clientsOf(tx, permissions, person), of = client === undefined ? null : clientCalled(clients, client, { part: true });
+  const rows = await tx.query("SELECT id, client_id, name, role, email FROM oiksys_client_contacts WHERE client_id = ANY($1) ORDER BY id",
+    [client === undefined ? clients.map(({ id }) => id) : of ? [of.id] : []]);
+  const asked = said(to), whole = rows.filter(row => said(row.name) === asked), some = asked.length < 3 ? whole : rows.filter(row => ` ${said(row.name)} `.includes(` ${asked} `));
+  const [one, ...more] = of && whole.length ? whole : some;
+  if (!one) return { why: "no_contact" };
+  // Another one whose name nobody can tell from this one on a screen counts as called the same.
+  if (more.length || rows.some(row => row !== one && sameLook(row.name) === sameLook(one.name))) return { why: "several" };
+  if (!mailAddress(one.email)) return { why: "no_contact" };
+  const { id, name } = clients.find(row => row.id === one.client_id);
+  return { contact: { id: one.id, name: one.name, role: one.role, email: one.email, client: { id, name } } };
+}
+
+/** What the way out says that it would send, and from which mailbox. The address of a contact is the one that it was given. */
+export function letterOf(body, input, op, { contact }) {
+  const day = value => typeof value === "string" && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+  if (!exact(body, ["from", "to", "name", "check", "received_at", "stamp", "send"]) || !mailAddress(body.from) || !mailAddress(body.to)
+    || !(contact ? body.to === contact.email && [body.name, body.check, body.received_at].every(one => one === null)
+      : (body.name === null || typeof body.name === "string" && body.name.length <= 200) && ["passed", "failed", "unknown"].includes(body.check) && day(body.received_at))
+    || typeof body.stamp !== "string" || !/^[a-f0-9]{64}$/.test(body.stamp)
+    || body.send !== null && (typeof body.send !== "string" || !UUID.test(body.send))) fail(503, "unavailable");
+  const { from, to, check, received_at } = body, { subject, text, ref = null } = input;
+  const letter = { from, to, contact: contact ? { id: contact.id, name: contact.name, role: contact.role, client: contact.client } : null,
+    // A name that cannot be read as it is, is none. The address is what counts.
+    wrote: contact ? null : { name: body.name && legible(body.name) ? body.name : null, check, received_at }, ready: body.send !== null };
+  return { subject, parts: [{ client: { id: null }, do: {}, text, without: [], letter, items: [{ title: to, who: [], due: null, labels: [], seal: { ...body, ref } }] }] };
+}
+
+/**
+ * The same letter as it is now, with `why` it cannot go any more: the `contact` is not there or has another name or address, or this person does not see
+ * that `client`. Of one who wrote, `known` is the contact of a client that they see who has that address.
+ */
+export async function letterNow(tx, permissions, person, { contact, wrote, ...letter }) {
+  const clients = await clientsOf(tx, permissions, person), of = id => clients.find(client => client.id === id);
+  if (contact) {
+    const client = of(contact.client.id);
+    if (!client) return { from: letter.from, to: null, contact: null, wrote: null, ready: false, why: "client" };
+    const [row] = await tx.query("SELECT name, role, email FROM oiksys_client_contacts WHERE id=$1 AND client_id=$2", [contact.id, client.id]);
+    const same = row?.name === contact.name && row.email === letter.to;
+    return { ...letter, contact: { name: contact.name, role: same ? row.role : contact.role, client }, wrote: null, why: same ? null : "contact" };
+  }
+  const [known] = await tx.query("SELECT name, client_id FROM oiksys_client_contacts WHERE lower(email)=lower($1) AND client_id = ANY($2) ORDER BY id LIMIT 1", [letter.to, clients.map(({ id }) => id)]);
+  return { ...letter, contact: null, wrote: { ...wrote, known: known ? { name: known.name, client: of(known.client_id) } : null }, why: null };
+}
+
+/** As a kind of personal change (personal-change.mjs). `finds`: who it is for is looked for in the portal before the program hears of it. */
+export const firstLetter = {
+  input: letterInput,
+  finds: contactCalled,
+  asks: ({ ref }, { contact }) => (contact ? { to: contact.email } : { ref }),
+  prepared: letterOf,
+  // Two letters to the same person are two. The same one is not prepared twice.
+  digest: (op, { letter: { contact, to }, items: [{ seal }] }, { subject, text }) => version([op.id, contact?.id ?? seal.stamp, to, subject, text]),
+  approve(op, { letter }) {
+    if (letter?.why) fail(409, "changed");
+    if (op?.smtp !== 465 || !letter?.ready) fail(409, "send_not_connected");
+  },
+  subject: subjectText,
+};

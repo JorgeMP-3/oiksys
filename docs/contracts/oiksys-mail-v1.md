@@ -1,20 +1,20 @@
-# A person reads and answers mail with their agent: `oiksys.mail.v1`
+# A person reads, answers and writes mail with their agent: `oiksys.mail.v1`
 
 Marta asks her agent «¿Qué me ha escrito Luis?» and it answers from her own mailbox. She connected it herself, on a page of OikSys.
 
-**State** Buzón 1.3 reads through IMAP and submits replies through SMTP. Tested with an invented mail server only. Google and Microsoft integrations are outside this version.
+**State** Buzón 1.4 reads through IMAP and submits replies and new letters through SMTP. Tested with an invented mail server only. Google and Microsoft integrations are outside this version.
 
 | Piece | What it does | Where |
 |---|---|---|
 | **Buzón** | The application: a place in the menu and what the agent reads. It has no key and no way to a mail server. Its health is good only if it can also ask the portal. Asked directly in its own network, as [the installer tries an update](../install.md), it only says that it is up | `deploy/mail` |
-| **The way out of the mail** | The only program with the keys. It signs in, reads, submits approved replies and serves the page where a mailbox is connected | `deploy/server/mail-out` |
+| **The way out of the mail** | The only program with the keys. It signs in, reads, submits what was approved and serves the page where a mailbox is connected | `deploy/server/mail-out` |
 | **The portal** | Who asks, whether they may, and of whom they ask | `src/app-reads.mjs` |
 
 It is apart from [the way out of the other programs](oiksys-way-out-v1.md): there a key goes in a header, a person has one account that somebody named, and each route is of a client. A mailbox is of a person and of no client. What is the same: where the keys are, their encryption, how the installer puts, copies and removes the container, and that neither the application nor the agent sees a key.
 
 ## 1. What is declared and accepted
 
-The manifest has `servidor.correo` in the place of `salida`: `{"programa", "pasos"}`, the name that people read and how to make a key, in 1 to 6 steps. Its permissions are not by client, it has a page, and the actions `leer` and `responder`. The reply declaration with `smtp: 465` enables submission. Earlier declarations stay read-only. SMTP uses the accepted IMAP hostname on port 465 with implicit TLS. The installer describes this when reviewing the reply operation.
+The manifest has `servidor.correo` in the place of `salida`: `{"programa", "pasos"}`, the name that people read and how to make a key, in 1 to 6 steps. Its permissions are not by client, it has a page, and the actions `leer`, `responder` and `escribir`. A declaration of a reply or of a new letter with `smtp: 465` enables submission. Earlier declarations stay read-only. SMTP uses the accepted IMAP hostname on port 465 with implicit TLS. The installer describes this when reviewing each of the two.
 
 Whoever installs accepts one mail server, `--outside imaps://NAME[:PORT]`, with nothing behind. Without a port, 993. It is a name and not a number, and it cannot be changed later. `imap://`, without encryption, only in a rehearsal (`LAB`). `--private-outside` works as [for the others](oiksys-way-out-v1.md#private-https-destinations), with `imaps://`.
 
@@ -78,13 +78,37 @@ The preview is `{from, to, subject, check, received_at, answered, answered_at, s
 
 The agent reads it in the `note` of each letter of `mail.written-by@1`, and `prepare_change` says it again. The person reads it in Inicio, above the text. Just before the words leave, it is looked at again: if the letter was answered after the draft was prepared, that part stops with `answered` and nothing leaves, because the yes was for a screen that did not say it. A draft from before this version counts as one that said nothing.
 
+### Writing first
+
+«Escribe a Inés que las fotos del obrador son el viernes 8 a las diez.» It answers no letter, so it has a consent and a permission of its own: whoever allowed their agent to prepare answers has not allowed this. The action is `escribir`, and the line in «Tu agente» is off until its person turns it on. It needs `leer` too, which is the one of having a mailbox here, and either of `responder` and `escribir` is enough to connect the sending. **Nobody connects their mail again** when Buzón goes from 1.3 to 1.4.
+
+The agent calls `prepare_change("mail.write@1", {to, client, subject, text})` or `{ref, subject, text}`. **It never brings an address**, and one in `to` is 400. It says who, and OikSys has the address:
+
+| Who | Where the address is | What else it needs |
+|---|---|---|
+| `to`, a contact by their name, as the person says it | In the [card](oiksys-client-card-v1.md) of a client that this person sees now (`clientes · leer`) | Nothing. No mailbox is opened |
+| `ref`, whoever wrote a letter | In that letter, opened again as for a reply | The consent to read the letters too |
+
+- **The name.** Whole words of it are enough, without accents or capitals. If two contacts could be that one it is 409 `refused`, `several`: the agent asks which, and says the whole name or the `client`. A contact who is called exactly «Inés» counts beside «Inés Ribera» until the client is said. Two names that look the same on a screen are two that could be.
+- **Nobody learns who there is by asking.** A name that nobody has, a contact of a client that this person does not see, a client that is not there and a contact without an address that can be written to are the same `no_contact`, with the same words. Each one counts as a [name of nobody](oiksys-proposals-v1.md#2-consent-and-preparation): five in ten minutes.
+- **The agent gets nothing of the letter back**: neither the address, nor the whole name, nor the client. Only that something waits.
+- `subject` is one line of up to 200 characters, and `text` is as in a reply. Both by [the rule of every text that somebody says yes to](oiksys-context-v1.md#in-the-portal). The subject leaves as encoded words, so nothing in it can be another header.
+
+For the live preparation pass `/me.input` has the address of the contact, `to`, or the `ref`. The way out gives `{from, to, name, check, received_at, stamp, send}`: the last three of whoever wrote are null for a contact. The stamp binds the connection and all of that.
+
+**Before the yes, its person reads the whole address and who that is,** which are not the same thing. The part has `letter: {from, to, contact, wrote, ready, why}`. `contact` is `{name, role, client}`, as the team wrote it in the card. `wrote` is `{name, check, received_at, known}`: the name that a stranger gave, the check of the sender as in a reply, and in `known` the contact with that same address in the card of a client that this person sees, or null. They can correct the subject and the text, and send both with the yes. Not the address: another one is written by the person, in their mailbox.
+
+**It is looked at again** each time that it is shown, before it leaves and after the mail server asks for the words. If the contact is not there or has another name or address, `why` is `contact`. If the person does not see that client any more, `why` is `client`, and nothing else of the letter is said: neither the subject nor the text. One with `why` can only be discarded, and one that was on its way stops with that reason. A contact who is corrected back is the same again.
+
+It leaves [once](#submitting-once), with the receipt of a reply, and without `In-Reply-To` or `References`. The letter that a `ref` names is not marked as answered by it.
+
 ### Submitting once
 
-With a personal inbox already connected and both permissions, the person explicitly enables submission in Buzón. The way out authenticates once with the same address and key using SMTP AUTH PLAIN after certificate verification (TLS 1.2 or newer). It stores a separate encrypted connection tied to the same mailbox and generation. Its expiry is at most that of reading. Disconnecting submission leaves reading intact. Replacing, removing or losing the read key also ends submission. A refusal stops further use of that sending connection.
+With a personal inbox already connected and the permissions, the person explicitly enables submission in Buzón. The way out authenticates once with the same address and key using SMTP AUTH PLAIN after certificate verification (TLS 1.2 or newer). It stores a separate encrypted connection tied to the same mailbox and generation. Its expiry is at most that of reading. Disconnecting submission leaves reading intact. Replacing, removing or losing the read key also ends submission. A refusal stops further use of that sending connection.
 
-A connected draft binds the send connection id. The person sees the exact addresses, subject, signature check and text in Inicio. Only that person can edit the text with the yes. After approval, Buzón forwards the pass to the way out. Only a live approved pass with a matching proposal and part can submit. The way out takes the text from the seal in `/me` and reopens the original by IMAP. It compares all the bound values including From, thread, read and send connections. It addresses one envelope recipient, sets In-Reply-To and References from the original Message-ID and valid ancestors, and sends a UTF-8 plain text reply. No HTML, copies, attachments or IMAP writes. A Sent copy depends on the mail server.
+A connected draft binds the send connection id. The person sees the exact addresses, subject, signature check and text in Inicio. Only that person can edit the text with the yes, and the subject of a new letter. After approval, Buzón forwards the pass to the way out. Only a live approved pass with a matching proposal and part can submit. The way out takes the text from the seal in `/me` and reopens the original by IMAP, if there is one. It compares all the bound values including From, thread, read and send connections. It addresses one envelope recipient, sets In-Reply-To and References of a reply from the original Message-ID and valid ancestors, and sends UTF-8 plain text. No HTML, copies, attachments or IMAP writes. A Sent copy depends on the mail server.
 
-Before transmitting the message bytes, after the SMTP server invites DATA, the way out checks the live approval and connections again. A unique SQLite insert with full synchronous writes records the part, person, Message-ID and `unknown`. With it goes which letter it answers, as a mark that says nothing without the key of the application. Only the successful inserter may transmit. Only a positive final SMTP reply changes that to `accepted`. This does not establish delivery. A cut leaves `unknown` and is never retried. The portal asks for a receipt after a lost response, including a restart after claiming the part, and never repeats the submission. A rejection before any message data leaves can end as `none`. Receipts contain no message text and last 400 days.
+Before transmitting the message bytes, after the SMTP server invites DATA, the way out checks the live approval and connections again. A unique SQLite insert with full synchronous writes records the part, person, Message-ID and `unknown`. With a reply goes which letter it answers, as a mark that says nothing without the key of the application. Only the successful inserter may transmit. Only a positive final SMTP reply changes that to `accepted`. This does not establish delivery. A cut leaves `unknown` and is never retried. The portal asks for a receipt after a lost response, including a restart after claiming the part, and never repeats the submission. A rejection before any message data leaves can end as `none`. If what the server rejects is the address (550 to 553), the reason is `address_refused`, and a contact is corrected in the card. Receipts contain no message text and last 400 days.
 
 ## 5. Why it was not read
 
@@ -113,7 +137,7 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 | `GET /api/buzon/_key/me` | The same | `address`, `state` (`not_connected`, `connected`, `reconnect`), `since`, `until`, the shared ones they read, the steps, `taken` and `send` (`not_connected`, `connected`, `reconnect`, `not_allowed` or `unavailable`). Never a key. `taken` is null, or `{address, by}` when the verified address of this person is connected by somebody else (`person`) or as a mailbox of the company that they do not read (`company`). It does not say who, and it is only told here |
 | `PUT …/me` `{address, key}` | The same | Signs in once and keeps it. `invalid_address`, `key_refused` (422), `not_allowed`, `another_account`, `account_taken` (409), `try_later`, `outside_unavailable` (503): nothing was kept |
 | `DELETE …/me` | The same | Ends it. `still_works` says that the key is still good there |
-| `PUT`, `DELETE …/send` | The owner with both permissions | Enable or disable replies with the current personal mailbox. No address or key in the request |
+| `PUT`, `DELETE …/send` | The owner with `responder` or `escribir` | Enable or disable the sending with the current personal mailbox. No address or key in the request |
 | `POST http://way-out:8082/reply` | Buzón with the live preparation or approved pass | Preview for preparation, submission for the approved part |
 | `GET http://way-out:8082/reply` | Buzón with the signed approved part pass | The receipt only. Never opens a mailbox |
 | `GET`, `PUT …/shared` | Whoever administers | The mailboxes of the company, who reads each one and which keys may still work outside |
@@ -127,4 +151,4 @@ The page and what it asks have a pass of their own, `clave:mail`, [as in the oth
 - An agent that believes a stranger. OikSys marks what they wrote and gives the agent nothing to send with, but the person decides.
 - A sender that is who they say and lies.
 
-**Tests:** `tests/mail-replies.test.mjs` and `tests/mail-reply-browser.test.mjs` (one reply and interrupted submission), `tests/mail.test.mjs` (the way out, against a real IMAP server with TLS), `tests/mail-company.test.mjs` (from the agent to the mailbox, with the real portal), `deploy/server/test/site.py` (the installer), `mcp/tests/test_client_context.py` (the connector).
+**Tests:** `tests/mail-replies.test.mjs` and `tests/mail-reply-browser.test.mjs` (one reply and interrupted submission), `tests/first-letter.test.mjs` (a new letter), `tests/mail.test.mjs` (the way out, against a real IMAP server with TLS), `tests/mail-company.test.mjs` (from the agent to the mailbox, with the real portal), `deploy/server/test/site.py` (the installer), `mcp/tests/test_client_context.py` (the connector).

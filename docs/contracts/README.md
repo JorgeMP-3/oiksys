@@ -70,7 +70,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-caja-v1`](oiksys-caja-v1.md) | The box where a tool runs | Off: `OIKSYS_BFF_HERRAMIENTAS` |
 | [`oiksys-handed-in-v1`](oiksys-handed-in-v1.md) | How a tool goes from its repository to the portal: looking, trying it, publishing it, returning it, withdrawing it, and connecting GitHub | Off by default. `oiksys tools` for invented data only, and `oiksys tools-off` |
 | [`oiksys-way-out-v1`](oiksys-way-out-v1.md) | Accepted outside programs, personal keys and company reads | Built |
-| [`oiksys-mail-v1`](oiksys-mail-v1.md) | A person connects their mailbox and their agent reads what somebody wrote to them | Reading by IMAP, with an invented mail server. Not installed yet |
+| [`oiksys-mail-v1`](oiksys-mail-v1.md) | A person connects their mailbox. Their agent reads what somebody wrote to them, and prepares answers and new letters that they send | With an invented mail server. Not installed yet |
 | [`oiksys-outside-mcp-v1`](oiksys-outside-mcp-v1.md) | An agent reads and writes in a program that has an MCP of its own, with the account and the yes of its person | Being built |
 | [`oiksys-telegram-v1`](oiksys-telegram-v1.md) | A person links their Telegram, has their notices there, and sends a message to a colleague with their yes, from a bot of the company | Being built |
 | [`oiksys-adverts-v1`](oiksys-adverts-v1.md) | A company reader, the accounts tied to clients and the nightly figures and pictures | Invented Meta only |

@@ -43,7 +43,7 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       const connect = page.getByRole("button", { name: "Conectar el envío" });
       assert.ok((await connect.boundingBox()).height >= 44);
       await connect.press("Enter");
-      await page.getByText("Puedes responder desde este buzón").waitFor();
+      await page.getByText("Puedes enviar desde este buzón").waitFor();
       const [low, high] = await twoQuotes(agency);
       await page.goto(address + "/");
       const field = reply.getByRole("textbox"), corrected = "Hola, Luis.\n\nSí, adelante.\nGracias, Marta.";

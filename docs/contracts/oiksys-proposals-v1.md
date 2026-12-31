@@ -79,7 +79,7 @@ Whoever installs reads it too.
 
 ### A personal change
 
-An action with `por_cliente: false` is of a person and of no client. For the portal that is enough for three things: its only part has `client: null`, the `text` is the one of its person, who sends it whole with the yes, corrected or not, and **it is asked for once**: a stopped or interrupted attempt only asks for the receipt. In the record, [only its person has it](oiksys-agent-reads-v1.md#what-is-only-of-its-person). There are three kinds: `mail.reply@1`, the ones of a [program with an MCP](oiksys-outside-mcp-v1.md#6-the-yes-and-writing-once), whose part has `message: {program, account, place, where, everybody}` in the place of `reply`, and a [message to somebody of the company](oiksys-telegram-v1.md#5-a-message-to-somebody-of-the-company) by its bot, whose `message` also has `from`, the name that it says it is from. In that one the portal looks for the name that the agent gave, as [here](#2-consent-and-preparation), and who is written to is in the record.
+An action with `por_cliente: false` is of a person and of no client. For the portal that is enough for three things: its only part has `client: null`, the `text` is the one of its person, who sends it whole with the yes, corrected or not, and **it is asked for once**: a stopped or interrupted attempt only asks for the receipt. In the record, [only its person has it](oiksys-agent-reads-v1.md#what-is-only-of-its-person). There are four kinds: `mail.reply@1`, [`mail.write@1`](oiksys-mail-v1.md#writing-first), whose part has `letter` in the place of `reply`, the ones of a [program with an MCP](oiksys-outside-mcp-v1.md#6-the-yes-and-writing-once), whose part has `message: {program, account, place, where, everybody}`, and a [message to somebody of the company](oiksys-telegram-v1.md#5-a-message-to-somebody-of-the-company) by its bot, whose `message` also has `from`, the name that it says it is from. In that one the portal looks for the name that the agent gave, as [here](#2-consent-and-preparation), and who is written to is in the record.
 
 ### A personal reply
 
@@ -174,7 +174,7 @@ from any page of that person, leaves the list as it was, waiting for a yes. It i
 An `undo` and the first part cannot both win (T, `tests/proposals-tasks.test.mjs`).
 What is not done 24 hours after `yes_at` stops.
 
-Only for [a personal change](#a-personal-change) the approval also requires `text`, the complete reviewed message. If it has one of the words of `message.everybody` it needs `everybody: true` too, or it is 409 `calls_everybody`. The server stores it in the displayed part and its seal in the approval transaction. A reply prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
+Only for [a personal change](#a-personal-change) the approval also requires `text`, the complete reviewed message, and for a [new letter](oiksys-mail-v1.md#writing-first) `subject` too. If it has one of the words of `message.everybody` it needs `everybody: true` too, or it is 409 `calls_everybody`. The server stores them in the displayed part and its seal in the approval transaction. A reply or a letter prepared without submission connected is read-only and approval gives 409 `send_not_connected`. The approval pass has null client and project. The agent has no tool to approve or read the edited text.
 
 ## 4. Doing it
 

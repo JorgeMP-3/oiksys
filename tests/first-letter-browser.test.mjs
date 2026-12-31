@@ -1,0 +1,66 @@
+// Mateo reads in Inicio who a new letter goes to and who says so, corrects it and sends it. In the windows of a computer.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { companyWithMail } from "../test-support/company-with-mail.mjs";
+import { BAKERY, writingAgency } from "../test-support/mail-agency.mjs";
+import { browsers, openOn } from "../test-support/work-browser.mjs";
+
+const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS, SIZES = [[3440, 1409], [1440, 900], [1280, 720]];
+const chromium = browsers().find(({ name, wide }) => name.startsWith("chromium") && wide) ?? browsers()[0];
+test("a new letter says the whole address and who it is, and leaves with the subject and the words of its person", { skip: !chromium.launch, timeout: 100_000 }, async t => {
+  const agency = await writingAgency(t, start), { address, write, read, send, smtp, waiting, contact, ines } = agency;
+  await send();
+  await contact(BAKERY, "Rosa Prado", "rosa@obrador-lumbre.example");
+  assert.equal((await write()).status, 200);
+  const first = await waiting();
+  assert.equal((await write({ subject: "El cartel de Reyes", text: "Hola, Inés:\n\nEl cartel de Reyes está listo. ¿Lo quieres ver antes del lunes?" })).status, 200);
+  const [{ id: ref }] = await read();
+  assert.equal((await write({ to: undefined, ref, subject: "Una visita", text: "Hola, Luis:\n\n¿Podemos pasar el jueves?" })).status, 200);
+  const stranger = await waiting();
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  await openOn(t, { browser, context: chromium.context, origin: address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page }) => {
+    const panel = page.locator(".ok-panel.is-changes"), row = id => page.locator(`[data-key="changes:${id}"] .ok-row-main`), rows = page.locator('[data-key^="changes:"] .ok-row-main');
+    const picture = async name => {
+      if (shots) for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        for (const mode of ["dark", "light"]) {
+          await page.evaluate(to => { document.documentElement.dataset.theme = to; document.documentElement.dataset.okMode = to; }, mode);
+          await page.emulateMedia({ colorScheme: mode });
+          await page.screenshot({ path: `${shots}/${name}-${width}-${mode}.png` });
+        }
+      }
+    };
+    await rows.first().waitFor();
+    const said = (await rows.allTextContents()).join("\n");
+    // Two for Inés are told apart without opening them, and a stranger is only their address.
+    for (const words of ["Correo para Inés Lumbre, de Obrador Lumbre", "Fotos del obrador · «Las fotos del obrador son el…»", "El cartel de Reyes · «El cartel de Reyes está", "Correo para luis@panaderia-sol.example"]) assert.ok(said.includes(words), words + "\n" + said);
+    await row(stranger.id).press("Enter");
+    await panel.getByText("No está en la ficha de ningún cliente que veas.").waitFor();
+    assert.match(await panel.innerText(), /luis@panaderia-sol\.example[\s\S]*Te escribió como «Luis Ferrer» el [\s\S]*Remitente sin comprobar/);
+    await picture("stranger");
+    await row(first.id).press("Enter");
+    await panel.getByText("ines@obrador-lumbre.example").waitFor();
+    assert.match(await panel.innerText(), /ines@obrador-lumbre\.example\s+Encargada, en la ficha de Obrador Lumbre/);
+    assert.deepEqual(await panel.getByLabel("Asunto").inputValue(), "Fotos del obrador");
+    await picture("contact");
+    await panel.getByLabel("Asunto").fill("Fotos: viernes 8 a las diez");
+    await panel.getByLabel("Tu correo").fill("Hola, Inés.\n\nVamos el viernes 8 a las diez.");
+    // From the words to the button with Tab: Enter while somebody is still writing is no yes (goingOn, work-controls.js).
+    await page.keyboard.press("Tab");
+    assert.ok(await panel.getByRole("button", { name: "Enviar correo" }).evaluate(button => button === document.activeElement));
+    await page.keyboard.press("Enter");
+    await panel.getByText("Tu servidor de correo ha aceptado el correo.").waitFor({ timeout: 20_000 });
+    assert.deepEqual([smtp.received.length, smtp.received[0].to, smtp.received[0].text], [1, "ines@obrador-lumbre.example", "Hola, Inés.\n\nVamos el viernes 8 a las diez."]);
+    // The contact changes while the other one waits.
+    await contact(BAKERY, "Inés Lumbre", "nueva@obrador-lumbre.example", { id: ines, version: 1 });
+    await page.reload();
+    await page.locator('[data-key^="changes:"] .ok-row-main', { hasText: "El cartel de Reyes" }).press("Enter");
+    await panel.getByText("Los datos de Inés Lumbre han cambiado en la ficha de Obrador Lumbre").waitFor();
+    assert.match(await panel.innerText(), /ines@obrador-lumbre\.example\s+Su dirección cuando se preparó/);
+    assert.equal(await panel.getByRole("button", { name: "Enviar correo" }).count(), 0);
+    await picture("changed");
+    await panel.getByRole("button", { name: "Descartar" }).press("Enter");
+    await panel.getByText("Los datos de Inés").waitFor({ state: "detached" });
+  });
+});

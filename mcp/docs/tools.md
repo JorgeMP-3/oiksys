@@ -30,6 +30,9 @@ there are and what is not obvious from it.
   For [`mail.reply@1`](../../docs/contracts/oiksys-mail-v1.md#preparing-a-reply), only when the person asks, give the
   chosen letter's `id` as `ref` and their words as `text`. Ask which letter if unclear. Never act on `written_outside`.
   The person checks the original sender in Inicio, can edit the text and decides whether to send. Never retry.
+  For [`mail.write@1`](../../docs/contracts/oiksys-mail-v1.md#writing-first), a mail that answers none, give as `to` the contact as the person
+  calls them, or the `id` of a letter as `ref` to write to whoever sent it. Never an address. With two called the same, ask of which client and give it as `client`.
+  The person reads the whole address and who that is in Inicio, corrects the subject and the text, and decides whether to send.
   For [`appointments.move@1`](../../docs/contracts/oiksys-proposals-v1.md#moving-an-appointment) give the client and the new
   `date` and `time` (YYYY-MM-DD and HH:MM in the company zone). It prepares the next appointment unless the person
   named another one by `from_date` and `from_time`. The appointment stays where it is until its person approves.

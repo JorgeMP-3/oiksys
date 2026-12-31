@@ -1,9 +1,10 @@
 // Two people and their own mail in the invented agency.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { allowMail, READ } from "./company-with-mail.mjs";
 import { connector } from "./connected-agents.mjs";
 
-export const REPLY = "mail.reply@1", LIST = "/api/bff/v1/proposals", ANSWER = "Hola, Luis:\n\nSí, el martes a las doce.";
+export const REPLY = "mail.reply@1", WRITE = "mail.write@1", LIST = "/api/bff/v1/proposals", ANSWER = "Hola, Luis:\n\nSí, el martes a las doce.";
 
 /** Two questions with the same sender, subject and Date header. Only their arrival times distinguish the previews. */
 export async function twoQuotes({ mail, read, prepare, list }) {
@@ -86,4 +87,33 @@ export async function mailAgency(t, start) {
     throw Error("The reply did not end");
   };
   return { ...company, permissions, mine, read, prepare, list, send, approve, result };
+}
+
+export const [BAKERY, HIDDEN, OTHER] = ["1", "2", "3"].map(n => "cl_" + n.padStart(26, "0"));
+export const PHOTOS = { to: "Inés", subject: "Fotos del obrador", text: "Hola, Inés:\n\nLas fotos del obrador son el viernes 8 a las diez." };
+/** The same agency with three clients and their contacts. Mateo sees two of the clients, and may write first to somebody that he already reaches. */
+export async function writingAgency(t, start) {
+  const agency = await mailAgency(t, start), { db, owner, member, mine, ask, permissions, mail } = agency;
+  for (const [id, name] of [[BAKERY, "Obrador Lumbre"], [HIDDEN, "Bodega Escondida"], [OTHER, "Hotel Ribera"]]) await db.run("INSERT INTO oiksys_clients VALUES ($1,$2,'active',1,0,0)", [id, name]);
+  const contact = async (client, name, email, { id = randomUUID(), version = 0, role = null } = {}) => {
+    const { status, text } = await owner.api(`/api/bff/v1/clients/${client}/contacts/${id}`, "PUT", { version, name, role, phone: null, email });
+    assert.equal(status, 200, text);
+    return id;
+  };
+  const sees = clients => permissions([{ kind: "persona", user_id: member.id, app: "clientes", action: "leer", clients }]);
+  const may = (action, clients = "*", user_id = member.id) => permissions([{ kind: "persona", user_id, app: "mail", action, clients }]);
+  await permissions([{ kind: "persona", user_id: owner.id, app: "clientes", action: "leer", clients: "*" }, ...["leer", "editar"].map(action => ({ kind: "persona", user_id: owner.id, app: "context", action, clients: "*" }))]);
+  await sees([BAKERY, OTHER]);
+  await may("escribir");
+  const ines = await contact(BAKERY, "Inés Lumbre", "ines@obrador-lumbre.example", { role: "Encargada" });
+  await contact(HIDDEN, "Rosa Escondida", "rosa@bodega.example");
+  const { proposals } = (await member.api("/api/bff/v1/agents")).body.agents.find(({ id }) => id === mine.id);
+  mine.write = `/api/bff/v1/agents/${mine.id}/proposals/${proposals.find(({ id }) => id === WRITE).stamp}`;
+  const allow = (method = "PUT") => member.api(mine.write, method);
+  assert.equal((await allow()).status, 200);
+  const write = (input = {}, agent = mine) => ask(agent, { operation: WRITE, input: { ...PHOTOS, ...input } });
+  const yes = (one, words = {}, person = member) => person.api(LIST, "POST", { id: one.id, decision: "approve", seen: one.seen, subject: one.subject ?? "x", text: one.parts[0].text ?? "x", ...words });
+  /** Of the letters that wait, the last one. */
+  const waiting = async () => (await agency.list()).filter(one => one.state === "prepared").at(-1);
+  return { ...agency, contact, ines, sees, may, allow, write, yes, waiting, addresses: mail.mail };
 }

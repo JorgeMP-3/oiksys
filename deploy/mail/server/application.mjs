@@ -4,6 +4,8 @@ import { createPublicKey, verify } from "node:crypto";
 import t from "./es.mjs";
 
 const PAGE = "/buzon/", LETTERS = "/api/buzon/v1/cartas", OPERATION = "mail.written-by@1";
+// What an agent prepares and its person sends: the answer to a letter, and a new one. Each has the three addresses of its card (oiksys-modulo.json).
+const SENDS = { "mail.reply@1": ["propuesta", "aprobada", "hecha"], "mail.write@1": ["carta", "carta-aprobada", "carta-hecha"] };
 // The gateway and the portal wait twelve seconds.
 const READ = 11_500;
 const part = (text) => JSON.parse(Buffer.from(text, "base64url")), refuse = (status, code) => { throw Object.assign(Error(code), { status, code }); };
@@ -38,10 +40,11 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
     return { operation: OPERATION, status, items: letters.map(itemOf) };
   }
   // The program never supplies the recipient, the letter or the text to the way out.
-  async function reply(req, pass, path) {
-    const prepare = pass.canal === "agent" && req.method === "POST" && path === "/api/buzon/v1/propuesta";
-    const submit = pass.canal === "approved" && req.method === "POST" && path === "/api/buzon/v1/aprobada";
-    const check = pass.canal === "approved" && req.method === "GET" && req.url === "/api/buzon/v1/hecha?id=" + pass.approved_part;
+  async function send(req, pass, path) {
+    const [prepared, approved, done] = SENDS[pass.operation].map((name) => "/api/buzon/v1/" + name);
+    const prepare = pass.canal === "agent" && req.method === "POST" && path === prepared;
+    const submit = pass.canal === "approved" && req.method === "POST" && path === approved;
+    const check = pass.canal === "approved" && req.method === "GET" && req.url === done + "?id=" + pass.approved_part;
     if (!prepare && !submit && !check) refuse(403, "forbidden");
     const response = await fetch(new URL("/reply", mail), { method: req.method, headers: { "X-Oiksys-Identity": req.headers["x-oiksys-identity"] }, redirect: "error", signal: AbortSignal.timeout(READ) });
     return [response.status, await response.json()];
@@ -56,7 +59,7 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
         return json(portal ? 200 : 503, { ok: portal });
       }
       const pass = passOf(req.headers["x-oiksys-identity"]);
-      if (pass.operation === "mail.reply@1") return json(...await reply(req, pass, path));
+      if (Object.hasOwn(SENDS, pass.operation ?? "")) return json(...await send(req, pass, path));
       if (!["GET", "HEAD"].includes(req.method)) refuse(405, "method_not_allowed");
       if (path === LETTERS && req.method === "GET") return json(200, await letters(req, pass));
       if (pass.canal !== undefined || pass.herramienta !== undefined) refuse(403, "forbidden");

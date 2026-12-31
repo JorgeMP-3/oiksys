@@ -372,7 +372,7 @@ def test_a_program_where_a_person_has_their_account_is_not_the_mail_and_what_was
 def test_what_sends_a_message_is_found_by_the_words_of_who_asks():
     # Claude Code gives its model the names of the tools and lets it search the rest: what a person asks for has to be said in what does it, and in what only sounds like it.
     says = {tool.name: tool.description for tool in asyncio.run(MCPServer.list_tools(mcp.server))}
-    assert says['prepare_change'].startswith('Send a message by Telegram or in a channel of another program, answer a letter, finish or hand over tasks, move an appointment, copy a piece')
+    assert says['prepare_change'].startswith('Send a message by Telegram or in a channel of another program, answer a letter or write a new mail, finish or hand over tasks, move an appointment, copy a piece')
     assert 'only what `list_app_reads` gives now' in says['prepare_change'] and 'send by Telegram' in says['list_app_reads']
     assert 'by Telegram, by mail or in another program: that is prepare_change' in says['prepare_message']
     # «Dile a Luis y a Nora»: with all of it in one call, nobody is called «Luis y Nora».
@@ -600,6 +600,23 @@ def test_a_mail_reply_is_just_a_draft_and_no_outside_words_come_back(client, ask
     again['answered'] = True
     result = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']['structuredContent']
     assert 'already been answered' in result['message'] and 'Nothing sent' in result['message']
+
+
+def test_a_new_mail_is_just_a_draft_and_an_address_or_a_contact_is_never_said(client, ask, monkeypatch):
+    allow(ask.connection, mcp='write')
+    arguments = {'operation': 'mail.write@1', 'input': {'to': 'Inés', 'subject': 'Fotos del obrador', 'text': 'Son el viernes 8 a las diez.'}}
+    answers = [httpx.Response(200, json={**PREPARED, 'operation': arguments['operation'], 'things': 1, 'subject': 'ines@outside.example', 'clients': []})]
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _: answers.pop(0))))
+
+    def call():
+        return rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments=arguments).json()['result']
+
+    result = call()['structuredContent']
+    assert 'Nothing sent' in result['message'] and 'Inicio' in result['message'] and 'outside' not in str(result)
+    for reason, said in (('no_contact', 'Do not try other names'), ('several', '`client`'), ('not_connected', '«Buzón»'), ('something_new', 'in the application')):
+        answers.append(httpx.Response(409, json={'error': {'code': 'refused'}, 'reason': reason, 'name': 'Clara Ruiz'}))
+        refused = call()
+        assert refused['isError'] and said in refused['content'][0]['text'] and 'Clara' not in refused['content'][0]['text']
 
 
 def test_moving_an_appointment_waits_for_the_person_and_only_sends_the_slot(client, ask, monkeypatch):

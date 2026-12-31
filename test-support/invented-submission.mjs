@@ -9,7 +9,7 @@ import { smtp } from "../deploy/server/mail-out/smtp.mjs";
 
 export async function submission(mail) {
   const key = readFileSync(join(createRequire(import.meta.url).resolve("imapkit/package.json"), "../cert/server.key"));
-  const state = { logins: 0, received: [], cut: false, beforeData: null, refuse: false };
+  const state = { logins: 0, received: [], cut: false, beforeData: null, refuse: false, nobody: null };
   const server = createServer({ cert: mail.ca, key }, socket => {
     const say = line => socket.write(line + "\r\n");
     socket.on("error", () => {});
@@ -36,7 +36,7 @@ export async function submission(mail) {
           account = user;
           say("235 ok");
         } else if (account && line === "MAIL FROM:<" + account + ">") { from = account; say("250 ok"); }
-        else if (from && !to && /^RCPT TO:<[^<>]+>$/.test(line)) { to = line.slice(9, -1); say("250 ok"); }
+        else if (from && !to && /^RCPT TO:<[^<>]+>$/.test(line)) { to = line.slice(9, -1); if (to === state.nobody) { say("550 5.1.1 no such person"); return; } say("250 ok"); }
         else if (to && line === "DATA") { await state.beforeData?.(); lines = []; say("354 go"); }
         else { say("550 refused"); return; }
       }

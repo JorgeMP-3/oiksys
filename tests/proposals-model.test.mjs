@@ -83,6 +83,34 @@ test("two answers to the same letter are told apart in the list by how they begi
   assert.deepEqual(rows.map(({ context }) => context), ["«El roscón lo cambiamos hoy.»", "«El horario queda como dices…»", "«Uno ' de ' dos»", "«Hola, Inés:»"].map((words) => words + rest));
 });
 
+const BAKERY = { id: "c1", name: "Obrador Lumbre" };
+const first = (letter = {}, own = {}, more = {}) => waiting({ operation: "mail.write@1", subject: "Fotos del obrador", parts: [{ client: null, things: 1, text: "Hola, Inés:\n\nLas fotos son el viernes 8 a las diez.", items: [item("ines@lumbre.test", [])], without: [],
+  letter: { from: "marta@tejado.test", to: "ines@lumbre.test", contact: { name: "Inés Lumbre", role: "Encargada", client: BAKERY }, wrote: null, ready: true, why: null, ...letter }, ...own }], ...more });
+const stranger = { contact: null, to: "luis@sol.test", wrote: { name: "Inés Lumbre", check: "unknown", received_at: "2026-12-30T12:20:00.000Z", known: null } };
+
+test("a new letter says who it is for by the card, a stranger is only their address, and two for the same person are told apart", () => {
+  const rows = rowsOf(first(), first({}, { text: "Hola, Inés:\n\nY el cartel está listo." }, { subject: "El cartel" }), first(stranger));
+  assert.deepEqual(rows.map(({ label, title, context, client }) => [label, title, context, client]), [
+    ["Correo preparado", "Correo para Inés Lumbre, de Obrador Lumbre", "Fotos del obrador · «Las fotos son el viernes 8 a…»", null],
+    ["Correo preparado", "Correo para Inés Lumbre, de Obrador Lumbre", "El cartel · «Y el cartel está listo.»", null],
+    ["Correo preparado", "Correo para luis@sol.test", "Fotos del obrador · «Las fotos son el viernes 8 a…»", null]]);
+  const lost = { to: null, contact: null, wrote: null, ready: false, why: "client" }, gone = rowsOf(first(lost, { text: null, items: null }, { subject: null }))[0];
+  assert.deepEqual([gone.title, gone.context, gone.list.parts[0].letter.why, gone.actions], ["Correo para alguien que ya no ves", "", "client", ["review"]]);
+  const ends = (outcome, reason = null) => rowsOf({ ...first({}, { state: outcome === "done" ? "done" : "stopped", made: 0, outcome: [outcome], reason }), ...begun, state: "ended", seen: undefined })[0].context;
+  assert.deepEqual(["done", "none", "unknown"].map((what) => ends(what).split(" · ")[0]), ["Fotos del obrador", "Sin enviar", "No se sabe si salió"]);
+  for (const wrong of [first({ to: null }), first({ contact: null }), first({ contact: { name: "Inés" } }), first({ ready: "yes" }), first({ why: "other" }), first({ wrote: stranger.wrote }), first({ ...stranger, wrote: { ...stranger.wrote, check: "fine" } }), first({ ...lost, to: "ines@lumbre.test" }),
+    first({}, { text: null }), first({}, {}, { subject: null }), first({}, { things: 2, items: [item("a"), item("b")] }), first({}, { letter: undefined })]) assert.throws(() => rowsOf(wrong), { message: "proposals_invalid" });
+});
+
+test("the subject and the words of a new letter go with the yes as they were corrected, and are not lost if it is refused", async () => {
+  const one = page({ status: 400, body: {} }, null, first()), { changes, row, sent } = one, { list } = row();
+  assert.deepEqual([changes.subject(list), changes.draft(list)], [list.subject, list.parts[0].text]);
+  changes.retitle(list, "Fotos: viernes 8\u200b"); changes.edit(list, "A las diez.");
+  await changes.decide(row(), "approve");
+  assert.deepEqual(sent, [[PROPOSALS, { id: "l1", decision: "approve", seen: "s1", text: "A las diez.", subject: "Fotos: viernes 8" }]]);
+  assert.deepEqual([changes.problem(row().key), changes.draft(list), changes.subject(list)], ["letter", "A las diez.", "Fotos: viernes 8\u200b"]);
+});
+
 test("the yes is for what was on the screen, and whatever is answered, what is shown is what the server says", async () => {
   const key = "changes:l1", yes = async (...o) => { const one = page(...o); await one.changes.decide(one.row(), "approve"); return one; };
   const good = await yes({ status: 200, body: { result: "approved" } }, over(done, { state: "waiting", made: 0, outcome: null, reason: null }, "approved"));

@@ -376,6 +376,8 @@ def describe_change(key, op, manifest):
     way_out.package_line(text["changeShows"].format(shows=", ".join(text["shows"][what] for what in op["shows"]), count=op["maxItems"]))
     if key == "mail.reply@1":
         way_out.package_line(text["mailReply" if op.get("smtp") == 465 else "mailDraft"])
+    elif key == "mail.write@1":
+        way_out.package_line(text["mailWrite"])
     elif "mcp" in op:
         way_out.package_line(text["mcpSay"].format(program=visible(manifest["servidor"]["mcp"]["programa"])))
     elif way_out.is_bot(manifest):

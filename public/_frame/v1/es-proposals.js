@@ -53,7 +53,7 @@ const KINDS = {
     part: () => "No se ha enviado la respuesta.",
     unknown: "No sabemos si salió. No se volverá a enviar. Compruébalo en tu correo.",
     changed: "El mensaje o la conexión del buzón han cambiado.", access: "Ya no tienes acceso o tu agente se ha desconectado.",
-    stopped: "Comprueba la conexión en Buzón.",
+    stopped: "Comprueba la conexión en Buzón.", why: { address_refused: "Tu servidor de correo no acepta esa dirección." },
   },
   "appointments.move": {
     app: "Citas", icon: "calendar", label: "Cambio de cita propuesto", title: (when) => when ? `Mover la cita ${when}` : "Mover una cita",
@@ -129,6 +129,31 @@ export const messageKind = ({ program, from, account, where }) => (from ? person
     try_later: `${program} ha recibido demasiadas peticiones. Pídelo de nuevo dentro de un rato.`, unavailable: `${program} no responde. Pídelo de nuevo más tarde.`,
   },
 });
+/** A new letter. A contact has the name that the team wrote. Whoever only wrote gave their own, so in the list and in the title they are their address. */
+export const letterKind = ({ to, contact, wrote, why }) => ({
+  app: "Buzón", icon: "mail", label: "Correo preparado", title: () => (why === "client" ? "Correo para alguien que ya no ves" : `Correo para ${contact ? `${contact.name}, de ${contact.client.name}` : to}`),
+  // Two for the same person are told apart by their subject and by how they begin.
+  line: (subject, text, outcome) => [outcome === "none" ? "Sin enviar" : outcome ? "No se sabe si salió" : "", subject, text && quoted(text)].filter(Boolean).join(" · "),
+  to: "Para", from: "Desde", subject: "Asunto", words: "Tu correo", check: KINDS["mail.reply"].check,
+  card: ({ role, client }) => first([role, `en la ficha de ${client.name}`].filter(Boolean).join(", ")),
+  before: "Su dirección cuando se preparó",
+  wrote: (name) => `Te escribió${name ? ` como ${quoted(name)}` : ""} el`, known: ({ name, client }) => `Es la dirección de ${name} en la ficha de ${client.name}.`,
+  stranger: phrase`No está en la ficha de ${agree("ningún", "ninguna")} cliente que veas.`,
+  yes: () => "Enviar correo", will: () => "Saldrá una sola vez, solo a esta dirección, sin copias ni adjuntos.",
+  offline: () => "El envío de tu buzón no estaba conectado al prepararlo. Descártalo, conéctalo en Buzón y pídelo otra vez.",
+  doing: () => "Enviando el correo…", done: () => "Tu servidor de correo ha aceptado el correo.", part: () => "No se ha enviado el correo.",
+  unknown: "No sabemos si salió. No se volverá a enviar. Compruébalo en tu correo.",
+  changed: wrote ? "El mensaje o la conexión del buzón han cambiado. Pídelo otra vez." : "La conexión de tu buzón ha cambiado. Pídelo otra vez.",
+  access: "Ya no tienes acceso o tu agente se ha desconectado.", stopped: "Comprueba la conexión en Buzón.",
+  why: {
+    contact: contact ? `Los datos de ${contact.name} han cambiado en la ficha de ${contact.client.name}, o ya no está. Míralo y pide el correo otra vez.` : "",
+    client: phrase`Ya no ves a ${agree("ese", "esa")} cliente, así que no puede salir.`,
+    address_refused: contact ? "Tu servidor de correo no acepta esa dirección. Compruébala en la ficha." : "Tu servidor de correo no acepta esa dirección.",
+    has_key: "Llevaba dentro la clave de tu buzón. Quítala y pídelo otra vez.",
+    reconnect: "Tu correo ha rechazado la clave. Conéctalo otra vez en Buzón.", unavailable: "Tu servidor de correo no responde. Pídelo otra vez más tarde.",
+    program_off: "La empresa ha desactivado Buzón para los agentes.",
+  },
+});
 export const kindOf = (operation) => KINDS[operation.split("@")[0]] ?? OTHER;
 export default catalogue({
   list,
@@ -175,6 +200,7 @@ export default catalogue({
   discard: "Descartar", understood: "Entendido", busy: "Un momento…",
   problems: {
     reply: "Escribe la respuesta en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
+    letter: "Escribe el asunto en una línea y el correo en texto sencillo, sin caracteres ocultos y con un máximo de 200 y 2048 caracteres.",
     message: "Escribe el mensaje en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
     everybody: "Esas palabras avisan a todas las personas de ese sitio, y no se ha enviado nada. Léelo antes de decidir.",
     changed: "Algo ha cambiado desde que lo abriste, y no se ha hecho nada. Esto es lo que hay ahora: míralo antes de decidir.",

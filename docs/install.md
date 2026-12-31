@@ -580,7 +580,7 @@ An installation that already has Tareas gets the one of a new release in this or
 
 ### Buzón, what somebody has written to a person
 
-The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me ha escrito Luis?» and «Dile que sí».
+The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me ha escrito Luis?», «Dile que sí» and «Escribe a Inés que las fotos son el viernes».
 IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Buzón needs [the door for agents](#the-door-for-agents) open.
 **It has been tested with an invented mail server and never with a real account.**
 
@@ -604,7 +604,7 @@ Then, in this order:
 1. In **Administración**, whoever is going to use it needs **Buzón → Conectar mi correo y leerlo con mi agente**.
 2. Each person opens **Buzón**, makes a key in their mail with the steps it shows, and pastes it.
 3. In **Mi perfil → Tu agente** they allow their agent to read it. Without that yes, the agent reads nothing.
-4. For draft replies, also grant **Buzón → Responder desde mi buzón tras revisar cada respuesta** and writing through the connector. On a writing connection allow preparing replies in **Mi perfil → Tu agente**. To send, open **Buzón → Conectar el envío**. This checks the same key separately. Only replies prepared after that can be sent. Review both addresses and edit the full text in Inicio, then press **Enviar respuesta**. Acceptance by the mail server does not prove delivery. An uncertain submission is never repeated. A Sent copy depends on the provider.
+4. For draft replies, also grant **Buzón → Responder desde mi buzón tras revisar cada respuesta** and writing through the connector. On a writing connection allow preparing replies in **Mi perfil → Tu agente**. To send, open **Buzón → Conectar el envío**. This checks the same key separately. Only replies prepared after that can be sent. Review both addresses and edit the full text in Inicio, then press **Enviar respuesta**. A new letter, that answers none, has its own permission, **Buzón → Escribir desde mi buzón tras revisar cada correo**, and its own line in **Tu agente**: it goes only to a contact with an address in the card of a client that the person sees, or to somebody who has written to them. Whoever has their mail connected goes on as they are. Acceptance by the mail server does not prove delivery. An uncertain submission is never repeated. A Sent copy depends on the provider.
 5. For a mailbox that several people read, such as `info`, whoever administers connects it at the end of the same page and says who reads it.
 
 **Nobody else reads the mailbox of a person,** and neither does whoever administers. It ends at once when the person presses **Desconectar**, when their agent is cut or when they lose the permission.

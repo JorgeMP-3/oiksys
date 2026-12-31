@@ -59,7 +59,7 @@ export async function companyWithMail(t, options = {}) {
     };
     /** What the connector asks for an agent: `ask(connection)` lists, and `ask(connection, { operation, who })` reads. */
     const ask = async (connection, input) => {
-      const response = await fetch(portal + (input?.operation === "mail.reply@1" ? "/internal/proposals/v1/prepare" : "/internal/app-reads/v1/" + (input ? "read" : "list")), { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
+      const response = await fetch(portal + (["mail.reply@1", "mail.write@1"].includes(input?.operation) ? "/internal/proposals/v1/prepare" : "/internal/app-reads/v1/" + (input ? "read" : "list")), { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
         body: JSON.stringify({ person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id, program: connection.program, ...input }) });
       return { status: response.status, body: await response.json() };
     };
