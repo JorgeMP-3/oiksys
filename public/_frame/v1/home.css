@@ -71,6 +71,9 @@
 .ok-lead.is-whole { display: block; padding: 0; background: var(--ok-raised); color: var(--ok-fg); }
 .ok-lead.is-whole > .ok-panel { max-width: 60rem; padding: 2rem var(--pad, var(--ok-gutter)) 2.5rem; }
 .ok-lead.is-whole .ok-panel-top > button { display: none; }
+.ok-work .ok-lead.is-whole > .ok-panel:has(> .ok-mail-reply) .ok-panel-title { font-size: clamp(1.375rem, 2.6cqi, 2.25rem); }
+.ok-work .ok-lead.is-whole > .ok-panel:has(> .ok-mail-reply) .ok-panel-text { font-size: 1rem; }
+@media (min-width: 137.5rem) { .ok-lead.is-whole > .ok-panel:has(> .ok-mail-reply) { max-width: 76rem; --ok-t-small: 1rem; } .ok-work .ok-lead.is-whole > .ok-panel:has(> .ok-mail-reply) :is(.ok-mail-reply, .ok-mail-reply textarea, .ok-panel-text, .ok-alert, .ok-btn) { font-size: 1.25rem; } }
 /* Its yes and its no stay in sight (work.css): under them there is nothing else of it. */
 .ok-lead.is-whole > .ok-panel:has(> .ok-change-foot) { padding-bottom: 0; }
 @media (max-width: 59.99rem) { .ok-home-lead:has(> .is-whole) { display: grid; grid-template-columns: minmax(0, 1fr); } }

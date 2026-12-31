@@ -1,10 +1,10 @@
-// A reply inside the existing decision in Inicio. Neither address is editable or shortened.
+// A reply inside the existing decision in Inicio, and what became of it or of a message (outside-message.js). Neither address is editable or shortened.
 import { html, nothing } from "./lib/lit-html.js";
 
 export function replyResult(part, words) {
   if (part.outcome?.[0] === "done") return words.done();
   if (part.outcome?.[0] !== "none") return words.unknown;
-  return words.part() + " " + (part.reason === "access" ? words.access : part.reason === "answered" ? words.already : part.reason === "changed" || part.reason === "gone" ? words.changed : words.stopped);
+  return words.part() + " " + (words.why?.[part.reason] ? words.why[part.reason] : part.reason === "access" ? words.access : part.reason === "answered" ? words.already : part.reason === "changed" || part.reason === "gone" ? words.changed : words.stopped);
 }
 
 export function mailReply(list, words, changes, disabled) {
