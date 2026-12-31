@@ -414,7 +414,14 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   }
 
   /** A no because of who asks: they may no longer see this client, and then nothing of it stays here. */
-  const refused = async ({ kind }) => { if (["denied", "gone"].includes(kind)) await readList(true); };
+  const refused = async ({ kind }) => {
+    if (!["denied", "gone"].includes(kind)) return;
+    if (state.form?.kind === "create" && reads.archived) {
+      last("similar");
+      say({ similar: null });
+    }
+    await readList(true);
+  };
 
   // A source that has not answered, or that says that a part of it is missing.
   const unsure = (id) => state.work[id].kind === "down" || Boolean(state.work[id].short?.length);

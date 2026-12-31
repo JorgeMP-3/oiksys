@@ -117,7 +117,7 @@ With the session of whoever administers (`can_manage_roles`; otherwise 403). The
 | `GET /api/admin/client-registry/{id}/plane-links` | The history of the link, from the newest to the oldest |
 
 The optional `line` is the first line of the [card](oiksys-client-card-v1.md), with the same limits and permissions.
-If present and nonblank it is kept in the same transaction. An invalid line (400) or lack of access to write the
+Null and blank lines are omitted. All others are kept in the same transaction. An invalid line (400) or lack of access to write the
 new card (403) returns `client_line` and creates nothing. Registering a client still grants no permission.
 
 For administrators of the team, `GET /api/bff/v1/archived-clients` returns the archived entries and the corresponding

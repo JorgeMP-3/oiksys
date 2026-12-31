@@ -17,7 +17,7 @@ export default catalogue({
   noWork: "No tienes nada pendiente de este cliente.", noContact: "Nadie ha apuntado aún a quién llamar.", write: "Escribirlo",
   calendarDown: "No se han podido leer las próximas citas.",
   contactsDown: "No se han podido leer los contactos.", piecesDown: "No se han podido leer las piezas.",
-  office, officeLine: "Cómo hacemos las cosas aquí", officeOpen: `Abrir ${office}`, note: "Apuntar algo",
+  office, officeLine: "Cómo hacemos las cosas aquí", officeOpen: `Abrir ${office}`, officeEmpty: "Se llena con lo que preguntáis",
   found: "Está en ", officeMatch: (title) => `${office}: «${title}»`, written: (who, day) => `${who ? who + " lo escribió" : "Lo escribiste"} ${day}`,
   someone: "Alguien del equipo", archivedBy: (who, day) => `${who ? "Lo archivó " + who : "Lo archivaste tú"}, ${day}`,
   archivedNote: "No se ha borrado nada. Nadie lo ve en sus listas.", recover: "Recuperarlo", since: (day) => `En el archivo desde ${day}`,

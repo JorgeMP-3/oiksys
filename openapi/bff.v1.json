@@ -6242,7 +6242,7 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
-                  "line": { "type": "string", "maxLength": 100 },
+                  "line": { "type": ["string", "null"], "maxLength": 100 },
                   "plane_project_id": {
                     "type": [
                       "string",

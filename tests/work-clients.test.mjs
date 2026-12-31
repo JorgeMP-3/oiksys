@@ -416,6 +416,25 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForFunction((n) => document.querySelectorAll(".ok-client").length === n, all);
       assert.ok(await field.evaluate((node) => node === document.activeElement), "the field stays while it is being used");
       assert.doesNotMatch(page.url(), /buscar/);
+      const id = await page.locator("[data-client-row]").first().getAttribute("data-client-row");
+      let asked = 0;
+      await page.route("**/api/bff/v1/my-contacts", (route) => {
+        asked++;
+        return route.fulfill({ json: { schema_version: "oiksys.my-contacts.v1", may_write: [], contacts: [
+          { client_id: id, name: "Inés Lago", role: null, phone: "600 000 091", email: null },
+        ] } });
+      });
+      await page.evaluate(() => history.replaceState(null, "", "#q=ines"));
+      await page.reload();
+      const found = page.locator("[data-client-row]", { hasText: "Inés Lago" });
+      await found.waitFor();
+      assert.equal(await field.inputValue(), "ines");
+      await field.fill("+34 (600) 000-091");
+      assert.deepEqual([asked, await found.getAttribute("data-client-row"), await page.locator("[data-client-row]").count()], [1, id, 1]);
+      assert.doesNotMatch(new URL(page.url()).search, /600/);
+      await field.press("Enter");
+      await page.locator("#ok-client-title").waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("cliente"), id);
     });
 
     open("above the names is what the adverts add up to, no higher than a client, one currency at a time", "/next/clientes/", async ({ page }) => {

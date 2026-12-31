@@ -80,6 +80,11 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     if (form?.kind === "create" && pressed === "Escape") { event.preventDefault(); cancel(); return; }
     if (form || !field() || !(place.contains(target) || target === document.body) || target.closest("textarea, select, [contenteditable]")) return;
     const current = target.closest("[data-client-row]");
+    if (pressed === "/" && target === field() && !query) {
+      const opener = document.querySelector("[data-ok-search-open]");
+      if (opener) { event.preventDefault(); opener.click(); }
+      return;
+    }
     if (pressed === "Escape" && query) { event.preventDefault(); filter(""); field()?.focus(); return; }
     if (pressed === "ArrowDown" || pressed === "ArrowUp") {
       const row = ui.rows[ui.rows.indexOf(ui.current) + (pressed === "ArrowDown" ? 1 : -1)];
@@ -175,7 +180,7 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
       ${main ? html`<a href=${link(main)} class="ok-directory-latest">${face(people.of(main.written_by), "l")}<span>
         <b>${mark(main.title, words)}</b><span>${mark(main.text, words)}</span><small>${L.written(main.written_by?.id === me.id ? "" : first(main.written_by?.display_name), day(main.written_at))}</small></span></a>
         <ul>${more.slice(0, 3).map((item) => html`<li><a href=${link(item)}>${mark(item.title, words)}</a></li>`)}</ul>`
-        : answer?.kind === "down" ? problemLine(t.blockDown(L.office), button({ label: T.retry, click: clients.office })) : answer?.writes ? linkButton({ label: L.note, href: link() }) : nothing}
+        : answer?.kind === "down" ? problemLine(t.blockDown(L.office), button({ label: T.retry, click: clients.office })) : answer?.kind === "ready" ? html`<a href=${link()}>${L.officeEmpty}</a>` : nothing}
       ${linkButton({ label: L.officeOpen, href: link() })}</section>`;
   }
   function card(entry, style, words) {
