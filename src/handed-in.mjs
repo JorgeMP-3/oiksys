@@ -29,6 +29,9 @@ const fail = (status, error) => ({ status, body: { error } });
 const beside = (one, other) => (!one.source || !other.source ? null : one.source.own !== other.source.own ? "changed" : one.source.kit !== other.source.kit ? "kit" : "same");
 // What the publisher refuses, and is of the tool. Anything else is a fault of the portal.
 const REFUSALS = new Set(["name_in_use", "tool_identity_mismatch", "area_title_conflict", "tool_bundle_collision", "review_digest_mismatch"]);
+// `published_at` is when somebody approved a version, below zero until it is in use: one that is cut there never was, and nobody published it.
+// The one in use always was, also if the answer of the publisher was lost.
+const used = (row, live) => row.published_at > 0 || row.version === live;
 class Stop extends Error { constructor(status, code) { super(code); Object.assign(this, { status, code }); } }
 
 export class HandedIn {
@@ -178,7 +181,8 @@ export class HandedIn {
     if (!live || (!away && live.id !== mine.id) || (!person.can_manage_roles && (away || !await mayUse(live)))) return null;
     const repo = (await this.#index()).repositories.find(one => String(one.id) === mine.repository);
     if (!repo || repo.gone || repo.archived || repo.public || repo.name !== name) return null;
-    const rows = await this.db.query("SELECT version, source_commit AS commit FROM tool_bundles WHERE tool_id=$1 AND name=$2 AND source_commit IS NOT NULL", [mine.id, name]);
+    const rows = (await this.db.query("SELECT version, source_commit AS commit, published_at FROM tool_bundles WHERE tool_id=$1 AND name=$2 AND source_commit IS NOT NULL", [mine.id, name]))
+      .filter(row => used(row, live.version)).map(({ version, commit }) => ({ version, commit }));
     const pinned = version => rows.find(one => one.version === version && repo.versions[version]?.commit === one.commit && !repo.versions[version].moved);
     const published = pinned(live.version), old = restore && pinned(restore);
     if (!published || (restore && (!old || later(restore, live.version)))) return null;
@@ -206,13 +210,13 @@ export class HandedIn {
       if (repository.gone && !live) continue;
       if (!repository.public && !repository.gone && !repository.archived) {
         // Who published each one that has been in use, with the commit that they approved.
-        const published = (number) => { const one = mine?.live && !later(number, mine.live.version) && publications.get(mine.id + "/" + repository.versions[number]?.commit); return one && one.version === number ? one : null; };
+        const published = (number) => { const one = mine?.live && !later(number, mine.live.version) && publications.get(mine.id + "/" + repository.versions[number]?.commit); return one && one.version === number && used(one, mine.live.version) ? one : null; };
         row.history = Object.entries(repository.versions).filter(([, entry]) => !entry.refused || entry.refused === "copy_evicted")
           .sort(([a], [b]) => later(a, b) ? -1 : 1).map(([number, entry]) => {
             const recorded = published(number), restore = entry.restore && later(number, entry.restore) && published(entry.restore) ? entry.restore : null;
             return { version: number, requested: claimed(entry.requested), submitted: claimed(entry.submitted),
               owner: claimed(entry.owner), restore, restored: restore && beside(entry, repository.versions[restore]),
-              published: recorded ? { by: named(recorded.name), at: Number(recorded.published_at) } : null,
+              published: recorded ? { by: named(recorded.name), at: Math.abs(recorded.published_at) } : null,
               recoverable: Boolean(recorded && !entry.moved && repository.name === mine.name) };
           });
       }
@@ -364,7 +368,7 @@ export class HandedIn {
         if (!mine) await tx.run("UPDATE tool_registry SET repository=$2 WHERE id=$1", [uuid, id]);
         await this.permissions.writeTools(tx, actor.id, grant.map(role => ({ kind: "rol", subject: role, herramienta: uuid, permitido: true })));
         await tx.run("UPDATE tool_bundles SET source_commit=$4, published_by=$5, published_at=$6 WHERE tool_id=$1 AND name=$2 AND version=$3",
-          [uuid, name, version, commit, actor.id, this.now()]);
+          [uuid, name, version, commit, actor.id, -this.now()]);
         const operation = { id: uuid, name, version, digest, previous };
         await writer({ command: "prepare", ...operation });
         return { ...operation, away, cut: cut?.version ?? null };
@@ -379,8 +383,10 @@ export class HandedIn {
         if (live === version) return true;
         // The one that was cut can have been finished meanwhile by its own request: it is what this one was compared with.
         if (live !== done.previous && live !== cut) throw new Stop(409, "older_version");
-        // The first one that is in use. What was cut before it never was, so nobody published it: only its number stays taken.
-        if (live === null) await tx.run("UPDATE tool_bundles SET source_commit=NULL, published_by=NULL, published_at=NULL WHERE tool_id=$1 AND version<>$2", [done.id, version]);
+        // This one is in use from here, and the one of now was until here. Nothing is written of any other: one that was cut stays as
+        // never used, and a later one that somebody has just approved keeps who did it. Only an earlier program noted as used what was cut.
+        if (live === null) await tx.run("UPDATE tool_bundles SET published_at=-abs(published_at) WHERE tool_id=$1", [done.id]);
+        await tx.run("UPDATE tool_bundles SET published_at=abs(published_at) WHERE tool_id=$1 AND version = ANY($2)", [done.id, [version, live ?? version]]);
         await writer({ command: "activate", ...operation, previous: live });
         return false;
       });
