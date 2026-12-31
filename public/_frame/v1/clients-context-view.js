@@ -5,6 +5,8 @@ import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-work.js";
 import K from "./es-context.js";
 import C from "./es-client.js";
+import { firstTitle } from "./client-first.js";
+import { noteLinks } from "./note-links.js";
 import { isCompany } from "./known-topics.js";
 import { callsOf, marked, says, wordsOf } from "./client-model.js";
 import { face, glow } from "./faces.js";
@@ -36,13 +38,33 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
   // With `corregir`, whoever comes to correct it finds its form open, once.
   let link, followed, corrects = null, find = { client: null, words: "" };
   const mark = (words, id = nothing) => html`<mark id=${id} tabindex=${id === nothing ? nothing : "-1"}>${words}</mark>`;
-  /** A text with what is looked for in it, or with what whoever comes from the search has found. */
-  function found(id, { version, title, text }, words = []) {
-    if (words.length) { const each = (whole) => marked(whole, words).map(([part, is]) => (is ? mark(part) : part)); return { title: each(title), text: each(text) }; }
-    if (link.get("texto") !== id || Number(link.get("version")) !== version) return { title, text };
+  /** Split before drawing marks, so that even a hit inside an address leaves the whole link usable. */
+  function parts(text, confirmed, drawPart) {
+    const parts = [];
+    let left = 0;
+    if (confirmed?.by?.id && confirmed.at) for (const { start, end, href, host } of noteLinks(text)) {
+      if (left < start) parts.push(drawPart(text.slice(left, start), left));
+      parts.push(html`<a class="ok-known-link" dir="ltr" href=${href} title=${host} target="_blank" rel="noopener noreferrer">${drawPart(text.slice(start, end), start)}</a>`);
+      left = end;
+    }
+    if (!left) return drawPart(text, 0);
+    if (left < text.length) parts.push(drawPart(text.slice(left), left));
+    return parts;
+  }
+  function found(id, { version, title, text, confirmed }, words = [], current = false) {
+    const linked = !words.length && link.get("texto") === id && Number(link.get("version")) === version;
     const start = Number(link.get("desde")), end = Number(link.get("hasta"));
-    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start >= end || end > text.length) return { title: mark(title, "ok-found"), text };
-    return { title, text: html`${text.slice(0, start)}${mark(text.slice(start, end), "ok-found")}${text.slice(end)}` };
+    const hit = linked && Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start < end && end <= text.length;
+    const each = (whole) => words.length ? marked(whole, words).map(([part, is]) => is ? mark(part) : part) : whole;
+    const body = (chunk, at) => {
+      if (!hit || end <= at || start >= at + chunk.length) return each(chunk);
+      const from = Math.max(start - at, 0), to = end - at;
+      return html`${chunk.slice(0, from)}${mark(chunk.slice(from, to), start >= at ? "ok-found" : nothing)}${chunk.slice(to)}`;
+    };
+    // A first note may already say its first line in its title. Offsets from the search refer to the full text.
+    if (current && !words.length && !hit && title === firstTitle(text)) text = text.slice(title.length).trimStart();
+    const name = parts(title, confirmed, each);
+    return { title: linked && !hit ? mark(name, "ok-found") : name, text: parts(text, confirmed, body), linked };
   }
   const box = (name, one, said) => html`<div class="ok-known-before"><span class="ok-quiet">${name}</span>${one.title ? html`<b>${one.title}</b>` : nothing}<span class="ok-known-text">${one.text}</span>${said ? html`<span class="ok-quiet">${said}</span>` : nothing}</div>`;
   const half = (client, id, said, own) => html`<div class="ok-known-half"><p>${said}${own.problem?.kind === "unknown" ? " " + K.half.unknown : nothing}</p>
@@ -54,13 +76,13 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     return html`<p class="ok-known-by">${face(people.of(by), "s")}<span><time datetime=${moment ?? nothing} title=${own ? when(moment) : `${whoOf(by)}, ${when(moment)}`}>${confirmed ? (own ? C.known.you(day) : C.known.confirmed(call(whoOf(by)), day)) : own ? C.known.yours(day) : C.known.wrote(call(whoOf(by)), day)}</time>${confirmed ? nothing : html`, <span data-warn>${C.known.waits}</span>`}${said ? html`<small>${K.said(said.by, dayOf(said.on))}</small>` : nothing}</span></p>`;
   }
   function textOf(text, client, own, words, answers) {
-    const now = found(text.id, text, words), { confirmed, last_confirmed: last, may = {} } = text, doing = context.busy(text.id), problem = context.problem(text.id);
-    if (now.title !== text.title && !words.length && link.has("corregir") && text.may?.edit) corrects = () => context.write(client, text);
+    const now = found(text.id, text, words, true), { confirmed, last_confirmed: last, may = {} } = text, doing = context.busy(text.id), problem = context.problem(text.id);
+    if (now.linked && link.has("corregir") && text.may?.edit) corrects = () => context.write(client, text);
     const why = problem && (typeof K.acted[problem.kind] === "string" ? K.acted[problem.kind] : (K.acted[problem.kind] ?? K.acted.down)[problem.action]);
     const quietly = [may.edit && !own && { id: "edit", label: K.acts.edit, run: () => context.write(client, text) }, may.delete && { id: "remove", label: K.acts.remove, run: () => remove(client, text) }].filter(Boolean);
     return html`<li class="ok-known" aria-labelledby="ok-k-${text.id}" aria-busy=${doing ? "true" : nothing}>
       <header><h4 id="ok-k-${text.id}" tabindex="-1">${now.title}</h4>${quietly.length && !doing ? menu({ title: text.title, items: quietly, trigger: { label: `${T.more}: ${text.title}`, icon: "dots", only: true, variant: "quiet" } }) : nothing}</header>
-      <p class="ok-known-text">${now.text}</p>
+      ${now.text ? html`<p class="ok-known-text">${now.text}</p>` : nothing}
       ${source(text)}
       ${asked.under(text, client)}${answers}
       ${last ? box(K.before, found(text.id, { ...last, title: last.title === text.title ? "" : last.title }), K.confirmed(whoOf(last.confirmed?.by), when(last.confirmed?.at))) : nothing}
@@ -125,7 +147,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     </form>`;
   }
 
-  function column(answer, client, extra = nothing) {
+  function column(answer, client, extra = nothing, firstWriter = null) {
     link = new URLSearchParams(location.search);
     const top = html`<h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>`;
     if (answer.kind === "denied") return html`<div class="ok-cl-scroll">${top}${quiet(denied())}${permissions ? html`<div class="ok-known-do">${linkButton({ label: K.denied.open, href: permissions })}</div>` : nothing}</div>`;
@@ -140,8 +162,8 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     const after = html`${loose.map(([id, own]) => half(client, id, K.half.new(own.title.trim()), own))}
       ${asked.own(client)}
       ${asks && !(office && words.length && !shown.length) ? html`<div class="ok-known-do">${asks}</div>` : nothing}
-      ${asked.alone(client)}
-      ${offered.missing(client)}
+      ${firstWriter ? nothing : asked.alone(client)}
+      ${firstWriter ? nothing : offered.missing(client)}
       ${gone ? quiet(K.deleted(whoOf(gone.by), when(gone.at))) : nothing}
       ${agentLine(client, texts.length > 0)}`;
     if (office) {
@@ -172,7 +194,7 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
       ${words.length && !shown.length ? html`<p class="ok-cl-nothing" role="status">${C.known.none(find.words.trim())}${writes ? " " + C.known.write : ""}</p>` : nothing}
       ${first ? html`<div class="ok-known-first"><h4>${K.empty.title}</h4><p>${writes ? K.empty.write : K.empty.read}</p></div>` : nothing}
       ${after}</div>
-    ${writes ? writing(client, first) : nothing}`;
+    ${writes ? firstWriter ?? writing(client, first) : nothing}`;
   }
 
   // ── The questions ──
@@ -245,5 +267,5 @@ export function contextView({ me, people, draw, context, asked, timeZone, offere
     const { top = 0, bottom = 0 } = seen?.getBoundingClientRect() ?? {};
     if (seen && (top < HEAD || bottom > innerHeight - HEAD)) seen.scrollIntoView({ block: long ? "end" : "center" });
   }
-  return { column, follow, opened: () => { order = null; find = { client: null, words: "" }; } };
+  return { column, follow, why, agentLine, opened: () => { order = null; find = { client: null, words: "" }; } };
 }
