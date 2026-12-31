@@ -539,6 +539,25 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.ok(x >= 0 && x + width <= page.viewportSize().width, `${x} and ${width}`);
     });
 
+    if (wide) open("what arrives while the menu of a client is open does not take the place of what is about to be pressed", "/next/clientes/", async ({ page }) => {
+      let arrive; const held = new Promise((done) => { arrive = done; }), more = page.locator(".ok-cl-top .dropdown-menu"), entry = (name) => more.getByRole("menuitem", { name, exact: true }), names = () => more.getByRole("menuitem").allInnerTexts();
+      await page.route("**/api/bff/v1/clients/*/card", async (route) => { await held; await route.continue(); });
+      await client(page, "Gimnasio Ritmara").getByRole("link").click();
+      await more.getByRole("button").click();
+      await entry("Cambiar nombre").waitFor();
+      const before = await names(), { x, y, height } = await entry("Cambiar nombre").boundingBox();
+      arrive();
+      await entry("Cambiar logo, color y qué es").waitFor();
+      assert.deepEqual((await names()).slice(0, before.length), before, "what was there is where it was, and what has come is after it");
+      await page.mouse.click(x + 20, y + height / 2);
+      assert.equal(await page.getByLabel("Nombre del cliente").inputValue(), "Gimnasio Ritmara", "it is what was pressed");
+      await page.getByRole("button", { name: "Cancelar" }).click();
+      // Once it has closed, each one goes to its own place.
+      await more.getByRole("button").click();
+      await entry("Cambiar nombre").waitFor();
+      assert.equal((await names())[0].trim(), "Cambiar logo, color y qué es");
+    });
+
     open("two clients with the same name are told apart in the list and on their page", "/next/clientes/", async ({ page }) => {
       await page.route("**/api/bff/v1/my-clients", async (route) => { const answer = await route.fetch(), body = await answer.json(); await route.fulfill({ response: answer, json: { ...body, clients: body.clients.map((one) => (one.name === "Óptica Nortelia" ? { ...one, name: "Hotel Cala Surna" } : one)) } }); });
       await page.reload();
