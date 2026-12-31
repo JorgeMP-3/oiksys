@@ -131,7 +131,7 @@ export const messageKind = ({ program, from, account, where }) => (from ? person
 });
 /** A new letter. A contact has the name that the team wrote. Whoever only wrote gave their own, so in the list and in the title they are their address. */
 export const letterKind = ({ to, contact, wrote, why }) => ({
-  app: "Buzón", icon: "mail", label: "Correo preparado", title: () => (why === "client" ? "Correo para alguien que ya no ves" : `Correo para ${contact ? `${contact.name}, de ${contact.client.name}` : to}`),
+  app: "Buzón", icon: "mail", label: "Correo preparado", title: () => (why === "client" || !(contact ?? to) ? "Correo para alguien que ya no ves" : `Correo para ${contact ? `${contact.name}, de ${contact.client.name}` : to}`),
   // Two for the same person are told apart by their subject and by how they begin.
   line: (subject, text, outcome) => [outcome === "none" ? "Sin enviar" : outcome ? "No se sabe si salió" : "", subject, text && quoted(text)].filter(Boolean).join(" · "),
   to: "Para", from: "Desde", subject: "Asunto", words: "Tu correo", check: KINDS["mail.reply"].check,
@@ -143,10 +143,11 @@ export const letterKind = ({ to, contact, wrote, why }) => ({
   offline: () => "El envío de tu buzón no estaba conectado al prepararlo. Descártalo, conéctalo en Buzón y pídelo otra vez.",
   doing: () => "Enviando el correo…", done: () => "Tu servidor de correo ha aceptado el correo.", part: () => "No se ha enviado el correo.",
   unknown: "No sabemos si salió. No se volverá a enviar. Compruébalo en tu correo.",
-  changed: wrote ? "El mensaje o la conexión del buzón han cambiado. Pídelo otra vez." : "La conexión de tu buzón ha cambiado. Pídelo otra vez.",
+  changed: contact ? "La conexión de tu buzón ha cambiado. Pídelo otra vez." : "El mensaje o la conexión del buzón han cambiado. Pídelo otra vez.",
   access: "Ya no tienes acceso o tu agente se ha desconectado.", stopped: "Comprueba la conexión en Buzón.",
   why: {
-    contact: contact ? `Los datos de ${contact.name} han cambiado en la ficha de ${contact.client.name}, o ya no está. Míralo y pide el correo otra vez.` : "",
+    contact: contact ? `Los datos de ${contact.name} han cambiado en la ficha de ${contact.client.name}, o ya no está. Míralo y pide el correo otra vez.` : "Los datos de ese contacto han cambiado, o ya no está. Míralo y pide el correo otra vez.",
+    interrupted: "Se cortó a medias.",
     client: phrase`Ya no ves a ${agree("ese", "esa")} cliente, así que no puede salir.`,
     address_refused: contact ? "Tu servidor de correo no acepta esa dirección. Compruébala en la ficha." : "Tu servidor de correo no acepta esa dirección.",
     has_key: "Llevaba dentro la clave de tu buzón. Quítala y pídelo otra vez.",
@@ -154,6 +155,8 @@ export const letterKind = ({ to, contact, wrote, why }) => ({
     program_off: "La empresa ha desactivado Buzón para los agentes.",
   },
 });
+// Without the letter in front, as when what stopped it is told, nobody is named.
+KINDS["mail.write"] = letterKind({ to: null, contact: null, wrote: null, why: null });
 export const kindOf = (operation) => KINDS[operation.split("@")[0]] ?? OTHER;
 export default catalogue({
   list,

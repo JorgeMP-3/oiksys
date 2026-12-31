@@ -8,7 +8,7 @@ import { outsideMessage } from "./outside-message.js";
 import { momentOf } from "./clients-context.js";
 import { longDay, namedDay } from "./work-dates.js";
 import { agentFace, face, logo } from "./faces.js";
-import { apartIn, callsIn } from "./proposals-model.js";
+import { apartIn, callsIn, whyOf } from "./proposals-model.js";
 import T, { kindOf, letterKind, messageKind } from "./es-proposals.js";
 
 // The day is part of what they say yes to: also its year, when it is not this one.
@@ -44,7 +44,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
   function stands({ part, what, n }, list, going) {
     const kind = kindOf(list.operation), [word, hint] = kind.outcomes[what ?? "none"], over = ["done", "stopped"].includes(part.state);
     if (what === "done") return { state: "done", word };
-    if (over || what && what !== "none") return { state: what ?? "none", word, hint: [hint, kind.each && part.state === "stopped" ? said(T.stops[part.reason] ?? T.stops.other, list.leaves ?? kind.app) : ""].filter(Boolean).join(". ") };
+    if (over || what && what !== "none") return { state: what ?? "none", word, hint: [hint, kind.each && part.state === "stopped" ? whyOf(list.operation, part.reason, list) : ""].filter(Boolean).join(". ") };
     if (going !== part) return { state: "next", word: T.states.next };
     const first = part.outcome ? part.outcome.findIndex((one) => one === "none") : part.made;
     return part.reason ? { state: "next", word: T.states.missing } : n === first ? { state: "now", word: part.state === "stopping" ? T.states.stopping : T.states.waiting } : { state: "next", word: T.states.next };
@@ -77,7 +77,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
       })}</ol>` : nothing}
       ${waits && text ? html`<p class="ok-changes-text">${compared(text, alike.map(([{ part }]) => part.text ?? ""))}</p>` : nothing}
       ${waits && rest.length ? html`<div class="ok-changes-left"><h4>${kind.compares ? T.without.name : T.without.other}</h4><ul>${rest.map((one) => html`<li>${T.without[one.kind](one.name ?? one.count)}</li>`)}</ul></div>` : nothing}
-      ${stopped ? html`<p class="ok-changes-why">${said(T.stops[stopped.reason] ?? T.stops.other, list.leaves ?? kind.app)}</p>` : nothing}
+      ${stopped ? html`<p class="ok-changes-why">${whyOf(list.operation, stopped.reason, list)}</p>` : nothing}
     </section>`;
   }
   /** What is drawn for each client. The parts of the same one follow each other. */

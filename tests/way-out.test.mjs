@@ -959,6 +959,26 @@ test("the search of an agent reads the same list and nothing else, and only wher
   }
 });
 
+test("what an agent reads of Inicio leaves only by the addresses of its card, whole, and only to read", async t => {
+  const home = READS.find(({ tipo }) => tipo === "inicio"), [list, next, one, labels] = home.salida.map(({ query }) => "?" + query), at = "/out" + LIST(mill), me = { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1), clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill } };
+  for (const [operations, opens] of [[READS, true], [READS.filter(({ tipo }) => tipo !== "inicio"), false], [READS.map(op => (op === home ? { ...op, version: "2" } : op)), false]]) {
+    const world = await installed(t, { operations });
+    await world.ready();
+    world.portal = url => url.pathname === "/identity/v1/me" ? me : null;
+    const pass = passFor(olga, world.clock, { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.home@1" }), status = async (path, more = {}) => (await world.ask(path, { pass, ...more })).status, before = world.plane.asked.length;
+    assert.equal(await status("/_account"), opens ? 200 : 403);
+    if (!opens) { assert.equal(await status(at + list), 403); assert.equal(world.plane.asked.length, before); continue; }
+    const its = at + uuid(7, 1) + "/";
+    for (const path of [at + list, at + next.replace("{n}", "1"), its + one, its + labels]) assert.equal(await status(path), 200, path);
+    const spent = world.plane.asked.length;
+    // Nothing that it does not say: not the same address with another query, nor who is in the project, nor a change.
+    for (const path of ["/_accounts", at, at + list + "&", at + list.replace("updated_at", "updated_at,description_html"), at + next, at + next.replace("{n}", "40"), its, its + list, at.replace("work-items", "members") + list, "/out" + LIST(bakery) + list]) assert.ok([403, 404].includes(await status(path)), path);
+    for (const method of ["POST", "PATCH", "DELETE"]) for (const path of [at + list, its + one, its]) assert.equal(await status(path, { method, body: {} }), 403, method + " " + path);
+    assert.equal(await status(at + list, { pass: passFor(olga, world.clock, { canal: "approved", operation: "plane-tasks.home@1", connection_id: randomUUID(), approval: randomUUID(), approved_part: randomUUID() }) }), 403, "there is nothing in it to approve");
+    assert.equal(world.plane.asked.length, spent, "nothing of that has left");
+  }
+});
+
 test("two agents of one person share the remaining Plane requests and cannot exhaust the page", async t => {
   const world = await installed(t, { perMinute: 60 });
   await world.ready();

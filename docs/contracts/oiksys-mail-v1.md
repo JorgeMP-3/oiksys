@@ -91,7 +91,7 @@ The agent calls `prepare_change("mail.write@1", {to, client, subject, text})` or
 
 - **The name.** Whole words of it are enough, without accents or capitals. If two contacts could be that one it is 409 `refused`, `several`: the agent asks which, and says the whole name or the `client`. A contact who is called exactly «Inés» counts beside «Inés Ribera» until the client is said. Two names that look the same on a screen are two that could be.
 - **Nobody learns who there is by asking.** A name that nobody has, a contact of a client that this person does not see, a client that is not there and a contact without an address that can be written to are the same `no_contact`, with the same words. Each one counts as a [name of nobody](oiksys-proposals-v1.md#2-consent-and-preparation): five in ten minutes.
-- **The agent gets nothing of the letter back**: neither the address, nor the whole name, nor the client. Only that something waits.
+- **The agent gets nothing of the letter back** when it prepares it: neither the address, nor the whole name, nor the client. Only that something waits. What it reads later is what [Inicio](oiksys-agent-home-v1.md#who-allows-it) tells the agent of that person, never with the address nor with what they corrected.
 - `subject` is one line of up to 200 characters, and `text` is as in a reply. Both by [the rule of every text that somebody says yes to](oiksys-context-v1.md#in-the-portal). The subject leaves as encoded words, so nothing in it can be another header.
 
 For the live preparation pass `/me.input` has the address of the contact, `to`, or the `ref`. The way out gives `{from, to, name, check, received_at, stamp, send}`: the last three of whoever wrote are null for a contact. The stamp binds the connection and all of that.

@@ -1,5 +1,6 @@
 // OikSys frame v1 · what each agent has done, without the DOM: which clients it consulted each day, and each change that it proposed with its yes and
 // its result apart. What an answer means is in agent-reads.js, how it is drawn in agent-record-view.js.
+import D from "./es-agent-record.js";
 import { fold } from "./search-model.js";
 
 const DAY = 86_400_000, at = (one) => Date.parse(one.at), last = (a, b) => (at(a) >= at(b) ? a.at : b.at);
@@ -47,6 +48,13 @@ export function told({ state, prepared, yes, at: moment }) {
   const ends = ["waiting", "discarded", "expired", "withdrawn"].includes(state), lapses = new Date(Date.parse(prepared) + DAY).toISOString();
   const answer = state === "waiting" ? { what: yes ? "again" : "waiting", at: lapses } : yes ? { what: "yes", at: yes } : { what: { discarded: "no", withdrawn: "withdrawn" }[state] ?? "expired", at: moment };
   return { yes: answer, result: { what: ends && yes ? "off" : ends && state !== "waiting" ? "refused" : state, tone: TONES[state] } };
+}
+/** What a change is called: «Pasar 3 tareas a Nora». */
+export const whatOf = (one) => D.what({ ...one, app: one.app.name, things: counted(one).things, to: one.to?.name });
+/** A change in the words of its row, that are the same for its person and for their agent. `when(iso)`: a moment as it is read. `who`: the name of its person, or null when it is whoever reads. */
+export function saidOf(one, when, who = null) {
+  const { yes, result } = told(one), at = when(yes.at);
+  return { what: whatOf(one), yes: D.yes[yes.what](who), when: D.when[yes.what]?.(at) ?? at.replace(/^./, (letter) => letter.toUpperCase()), result: D.result[result.what]({ ...counted(one), change: one.change, personal: one.personal, app: one.app.name }) };
 }
 /** The changes of a tone, or `all`, whose words have each one of those that somebody writes. `words(one)`: what is read in its row. */
 export function chosenOf(changes, { tone, text }, words) {

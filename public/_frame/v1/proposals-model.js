@@ -58,6 +58,17 @@ function partOf(part, waits, mail, timeZone) {
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }
 
+/**
+ * Why something of a list was not done, in a sentence. `reason`: what its part says. `leaves`: how the program where it goes is called.
+ * `message`: where a message went, and `letter`: who a new one is for. Once the words are forgotten nobody knows, and it is said without them.
+ */
+export function whyOf(operation, reason, { leaves, message, letter } = {}) {
+  const kind = message ? messageKind(message) : letter ? letterKind(letter) : kindOf(operation), said = kind.stopped ? whyIn(kind, reason) : T.stops[reason] ?? T.stops.other;
+  return typeof said === "function" ? said(leaves ?? kind.app) : said;
+}
+/** The same of what goes to one person or place, that has reasons of its own. */
+export const whyIn = (kind, reason) => kind.why?.[reason] ?? { access: kind.access, answered: kind.already, changed: kind.changed, gone: kind.changed }[reason] ?? kind.stopped;
+
 // A number with its euros is one word: what changes is the price, and not only its figure.
 const WORD = /\d+(?:[.,]\d+)*(?:\s?€)?|[\p{L}\p{N}]+|\s+|[^\p{L}\p{N}\s]/gu, MOST = 1_000_000, blank = (word) => !word.trim();
 /** Which words of the first are not in the second, in their order: true or false for each one. */
@@ -106,7 +117,7 @@ export function changeRows(body, timeZone) {
       ...(good ? { unread: true } : { waits: true }), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
       context: message ? kind.line(brief(parts[0].text), ended) : letter ? kind.line(clean(one.subject ?? ""), brief(ungreeted(parts[0].text ?? ""), 32), ended) : (reply ? [kind.line(brief(ungreeted(parts[0].text), 32)), arrival(reply.received_at, timeZone, "short"), reply.to] : [waits ? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · "),
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
-      list: { state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject: words(one.subject) ? clean(one.subject) : null, leaves, disabled, parts, all, made, good } });
+      list: { state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject: words(one.subject) ? clean(one.subject) : null, ...(letter ? { fate: kind.line("", "", ended) } : {}), leaves, disabled, parts, all, made, good } });
   });
 }
 

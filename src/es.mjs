@@ -41,6 +41,8 @@ export default {
   },
   // The search of the portal by the agent of a person (agent-search.mjs): its line in «Permitir», and its name among the programs.
   agentSearch: { purpose: "Buscar en OikSys lo mismo que encuentro yo", program: "Búsqueda", known: "Lo que sabemos" },
+  // Inicio, read by the agent of a person (agent-home.mjs). `became`: how it is called when it could not be read.
+  agentHome: { purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", program: "Inicio", became: "qué ha pasado con lo que prepararon tus agentes" },
   notFound: "No encontrado",
   previewGone: "Esta vista previa se ha retirado. Pide un nuevo enlace a quien te la envió.",
   secondFactor: {

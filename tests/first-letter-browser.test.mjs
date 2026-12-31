@@ -8,7 +8,8 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 const start = await companyWithMail({ after }), shots = process.env.OIKSYS_SHOTS, SIZES = [[3440, 1409], [1440, 900], [1280, 720]];
 const chromium = browsers().find(({ name, wide }) => name.startsWith("chromium") && wide) ?? browsers()[0];
 test("a new letter says the whole address and who it is, and leaves with the subject and the words of its person", { skip: !chromium.launch, timeout: 100_000 }, async t => {
-  const agency = await writingAgency(t, start), { address, write, read, send, smtp, waiting, contact, ines } = agency;
+  const agency = await writingAgency(t, start), { address, write, read, send, smtp, waiting, contact, ines, letHome, home, mine } = agency, plain = text => text.replace(/\s+/g, " ").trim();
+  await letHome();
   await send();
   await contact(BAKERY, "Rosa Prado", "rosa@obrador-lumbre.example");
   assert.equal((await write()).status, 200);
@@ -33,6 +34,10 @@ test("a new letter says the whole address and who it is, and leaves with the sub
     };
     await rows.first().waitFor();
     const said = (await rows.allTextContents()).join("\n");
+    // And their agent is told those two with the same words that are on the screen.
+    const told = (await home(mine)).body.waits.filter(({ title }) => title.startsWith("Correo para"));
+    assert.equal(told.length, 2);
+    for (const { title, says, url } of told) { const shown = plain(await page.locator(`[data-key="${new URL(url, address).searchParams.get("abre")}"] .ok-row-main`).innerText()); assert.ok(shown.includes(plain(title)) && shown.includes(plain(says)), shown); }
     // Two for Inés are told apart without opening them, and a stranger is only their address.
     for (const words of ["Correo para Inés Lumbre, de Obrador Lumbre", "Fotos del obrador · «Las fotos del obrador son el…»", "El cartel de Reyes · «El cartel de Reyes está", "Correo para luis@panaderia-sol.example"]) assert.ok(said.includes(words), words + "\n" + said);
     await row(stranger.id).press("Enter");

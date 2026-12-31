@@ -117,7 +117,7 @@ a block on the page of a client, only when they are. Without the grant, the page
 said. Both are read with the session of the person, through the portal's origin. **The application checks each action and each client
 again.** Nothing it sends is taken for HTML, nor for a link.
 
-- **`interfaz.inicio`** becomes `home` on the entry of the application in the catalogue, and `app:<nombre>` in `sources`. A GET returns
+- **`interfaz.inicio`** becomes `home` on the entry of the application in the catalogue, and `app:<nombre>` in `sources`. [The agent of a person](oiksys-agent-home-v1.md) reads the same rows, if the card says so. A GET returns
 
   ```json
   { "schema_version": "oiksys-work.v1",

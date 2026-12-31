@@ -25,8 +25,9 @@ function routesOf(declared, workspace) {
 /** What a declared change may ask outside while it is prepared and while it is done (docs/contracts/oiksys-proposals-v1.md): the whole route and the whole query. */
 function cardOf({ salida }, workspace) {
   const query = (text) => new RegExp("^" + text.split(/(\{n\}|\{id\})/).map((piece) => (piece === "{n}" ? "(?:[0-9]|[1-3][0-9])" : piece === "{id}" ? "(?<id>[0-9a-f]{32}(?::|%3A)[0-9]{1,3})" : RegExp.escape(piece))).join("") + "$");
-  const some = (when) => routesOf(salida[when], workspace).map((one, n) => ({ ...one, query: query(salida[when][n].query ?? ""), fields: salida[when][n].campos }));
-  return { prepare: some("prepare"), do: some("do") };
+  const some = (all) => routesOf(all, workspace).map((one, n) => ({ ...one, query: query(all[n].query ?? ""), fields: all[n].campos }));
+  // What Inicio asks for is only read: there is nothing to do.
+  return Array.isArray(salida) ? { prepare: some(salida), do: null } : { prepare: some(salida.prepare), do: some(salida.do) };
 }
 /** So many at a time; the rest wait in the order they came. */
 function gate(most) {
@@ -78,7 +79,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     && taskRead.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + taskRead.query === LIST;
   // The search of an agent reads that same list and nothing else (docs/contracts/oiksys-agent-search-v1.md).
   const lists = new Set(permitsList && application === "plane-tasks" ? [TASKS, ...operations.filter((op) => op.tipo === "busqueda").map((op) => op.id + "@" + op.version).filter((id) => id === SEARCH)] : []);
-  const cards = new Map(operations.filter((op) => op.tipo === "accion" && op.salida).map((op) => [op.id + "@" + op.version, cardOf(op, new URL(address).pathname.slice(1))]));
+  const cards = new Map(operations.filter((op) => ["accion", "inicio"].includes(op.tipo) && op.salida).map((op) => [op.id + "@" + op.version, cardOf(op, new URL(address).pathname.slice(1))]));
   const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), accepted = new URL(address), own = salida.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
   const origin = accepted.origin, routes = routesOf(salida.rutas, own ? accepted.pathname.slice(1) : ""), { cabecera, quien, crear, pasos } = salida.clave;
   const files = new Map(FILES.map(([name, type, body]) => [name === "page.html" ? "" : name, { type, body: body.replace("{{application}}", application) }]));
@@ -111,18 +112,18 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     }
     if (claims.member_type !== "team") no(403, "forbidden");
     if (["agent", "approved"].includes(claims.canal)) {
-      // An agent reads its list or prepares a change. What its person approved is asked for by the portal, one part with each pass.
-      const does = claims.canal === "approved", list = !does && [TASKS, SEARCH].includes(claims.operation);
-      if (!(list ? lists.has(claims.operation) : cards.has(claims.operation)) || audience !== application
+      // An agent reads its list or Inicio, or prepares a change. What its person approved is asked for by the portal, one part with each pass.
+      const does = claims.canal === "approved", list = !does && [TASKS, SEARCH].includes(claims.operation), home = cards.get(claims.operation)?.do === null;
+      if (!(list ? lists.has(claims.operation) : cards.get(claims.operation)?.[does ? "do" : "prepare"]) || audience !== application
           || !UUID.test(claims.connection_id) || !UUID.test(claims.jti) || claims.herramienta !== undefined || claims.intento !== undefined
           || (does ? !UUID.test(claims.approval) || !UUID.test(claims.approved_part) : claims.approval !== undefined || claims.approved_part !== undefined)
-          || !(req.method === "GET" && (req.url === "/_account" || !list && req.url === "/_accounts") || req.url.startsWith("/out/") && (does || req.method === "GET"))) no(403, "forbidden");
+          || !(req.method === "GET" && (req.url === "/_account" || !list && !home && req.url === "/_accounts") || req.url.startsWith("/out/") && (does || req.method === "GET"))) no(403, "forbidden");
       // A single budget per live call, even if the same signature is written another way.
       if (claims.exp * 1000 <= now()) no(401, "authentication_required");
       const prior = calls.get(claims.jti);
       if (prior) return prior;
       pass.until = claims.exp * 1000;
-      pass.remaining = does ? 120 : 40;
+      pass.remaining = does ? 120 : home ? 80 : 40;
       pass.card = list ? null : cards.get(claims.operation)[does ? "do" : "prepare"];
       calls.set(claims.jti, pass);
       return pass;

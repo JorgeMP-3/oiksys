@@ -20,7 +20,7 @@ const unique = (values, valid, max = 50) => Array.isArray(values) && values.leng
 // A root path also owns /api/<path>/. Never let an application take an existing
 // route, an identity purpose or a built-in permission even when it has no page.
 const reserved = new Set([...RESERVED, ...BUILT_INS.flatMap(m => [m.id, m.path]),
-  "bff", "proxy", "oiksys", "oiksys-sonda", "oiksys-mcp-connect", "oiksys-plane-mcp-credential", "herramienta",
+  "bff", "proxy", "oiksys", "oiksys-home", "oiksys-sonda", "oiksys-mcp-connect", "oiksys-plane-mcp-credential", "herramienta",
   "capacidades", "whatsapp-binding", "kit", "inicio", "movil", "bienvenida", "art", "ads", "boards",
   "next", "apps", "clients", "clientes", "sections", "views", "company", "conectar", "conexiones", "brand", "vendor", "webs", "app-webs", "guia-webs",
   "login", "logout", "healthz", "herramientas", "shell", "aplicaciones", "guias", "noticias", "incidencias", "tu-proyecto",
@@ -171,7 +171,7 @@ function agentOperations(m, endpoint) {
   const at = "agent_operations", operations = m.agent_operations;
   check(Array.isArray(operations) && operations.length <= 16, at);
   const keys = new Set();
-  for (const op of operations) ({ accion: agentAction, busqueda: agentSearch }[op?.tipo] ?? agentRead)(m, op, keys, endpoint);
+  for (const op of operations) ({ accion: agentAction, busqueda: agentSearch, inicio: agentHome }[op?.tipo] ?? agentRead)(m, op, keys, endpoint);
 }
 // oiksys.agent-search.v1: the search of the portal for an agent looks here too, at the address where the search of a person already does.
 function agentSearch(m, op, keys) {
@@ -180,6 +180,15 @@ function agentSearch(m, op, keys) {
   check(operation(m, op, keys) === m.nombre + ".search@1" && op.por_cliente, at + ".id");
   check(op.permisos[0] === m.nombre + ":leer" && m.interfaz.busqueda?.includes("leer"), at + ".permisos");
   check(op.method === "GET" && op.path === "/api" + m.ruta + "v1/buscar", at + ".path");
+}
+// oiksys.agent-home.v1: an agent reads the rows that this application sends to Inicio of its person, at the address where the page asks for them.
+function agentHome(m, op, keys) {
+  const at = "agent_operations", leaves = m.servidor.salida?.clave.de === "persona";
+  fields(op, at, ["id", "version", "dueno", "tipo", "purpose", "permisos", "por_cliente", "datos_personales", "method", "path", ...leaves ? ["salida"] : []]);
+  check(operation(m, op, keys) === m.nombre + ".home@1" && op.por_cliente, at + ".id");
+  check(op.permisos[0] === m.nombre + ":leer", at + ".permisos");
+  check(op.method === "GET" && op.path === "/api" + m.ruta + "v1/inicio" && op.path === m.interfaz.inicio, at + ".path");
+  if (leaves) goesOut(m, op.salida, at + ".salida", false);
 }
 // The identity of an operation, and the permission of the application that it uses.
 function operation(m, op, keys) {
@@ -306,20 +315,21 @@ function agentAction(m, op, keys, endpoint) {
     && (!op.leaves || m.servidor.salida?.clave.de === "persona"), at + ".leaves");
   if (!op.leaves) return;
   fields(op.salida, at + ".salida", ["prepare", "do"]);
-  const declared = m.servidor.salida.rutas;
-  for (const [when, routes] of Object.entries(op.salida)) {
-    check(Array.isArray(routes) && routes.length >= 1 && routes.length <= 12, at + ".salida." + when);
-    for (const route of routes) {
-      const reads = route?.metodo === "GET";
-      // Preparing changes nothing outside.
-      check(reads || when === "do", at + ".salida." + when);
-      fields(route, at + ".salida." + when, ["metodo", "ruta", ...(reads ? ["accion", "query"] : ["campos"])]);
-      check(reads ? route.query === "" || outQuery(route.query) : unique(route.campos, field) && route.campos.length, at + ".salida." + when);
-      check(declared.some(one => one.metodo === route.metodo && one.ruta === route.ruta
-        && (reads ? one.accion === route.accion : route.campos.every(name => Object.hasOwn(one.campos, name)))), at + ".salida." + when);
-    }
-    check(new Set(routes.map(({ metodo, ruta, query }) => [metodo, ruta, query].join(" "))).size === routes.length, at + ".salida." + when);
+  // Preparing changes nothing outside.
+  for (const [when, routes] of Object.entries(op.salida)) goesOut(m, routes, at + ".salida." + when, when === "do");
+}
+/** The routes of one operation: each one is of the ones that the application has, whole and with its query. `writes`: whether some of them may change something outside. */
+function goesOut(m, routes, at, writes) {
+  check(Array.isArray(routes) && routes.length >= 1 && routes.length <= 12, at);
+  for (const route of routes) {
+    const reads = route?.metodo === "GET";
+    check(reads || writes, at);
+    fields(route, at, ["metodo", "ruta", ...(reads ? ["accion", "query"] : ["campos"])]);
+    check(reads ? route.query === "" || outQuery(route.query) : unique(route.campos, field) && route.campos.length, at);
+    check(m.servidor.salida.rutas.some(one => one.metodo === route.metodo && one.ruta === route.ruta
+      && (reads ? one.accion === route.accion : route.campos.every(name => Object.hasOwn(one.campos, name)))), at);
   }
+  check(new Set(routes.map(({ metodo, ruta, query }) => [metodo, ruta, query].join(" "))).size === routes.length, at);
 }
 // The whole query, as it leaves. Only a page, `{n}`, and the identifier of something OikSys created, `{id}`, are filled in.
 const outQuery = value => typeof value === "string" && value.length <= 400

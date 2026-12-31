@@ -350,6 +350,18 @@ def describe_search(key, op):
     way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
 
 
+def describe_home(key, op):
+    """The agent of a person reads what this application sends to Inicio (docs/contracts/oiksys-agent-home-v1.md)."""
+    text = way_out.TEXT
+    way_out.package_line(text["home"].format(purpose=visible(op["purpose"]), key=key))
+    way_out.package_line(text["homeHow"])
+    way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
+    if "salida" in op:
+        way_out.package_line(text["homeLeaves"])
+        for route in op["salida"]:
+            way_out.package_line(f"      {route['metodo']} {route['ruta']} {route['query']}")
+
+
 def input_names(fields):
     """What the agent says, with what each list has inside."""
     return ", ".join(name + (f" ({input_names(spec['fields'])})" if spec["type"] == "list" else "") for name, spec in fields.items())
@@ -404,7 +416,7 @@ def describe_operations(operations, manifest, previous=None, before=None):
         if op["tipo"] == "accion":
             describe_change(key, op, whole)
         else:
-            (describe_search if op["tipo"] == "busqueda" else describe_read)(key, op)
+            {"busqueda": describe_search, "inicio": describe_home}.get(op["tipo"], describe_read)(key, op)
 
     for key, op in operations.items():
         if previous and key in previous:
@@ -413,7 +425,7 @@ def describe_operations(operations, manifest, previous=None, before=None):
             print(text["afterRead"])
         describe(key, op, manifest)
     kinds = {op["tipo"] for op in operations.values()}
-    for kind, line in (("lectura", "optIn"), ("busqueda", "searchOptIn"), ("accion", "changeOptIn")):
+    for kind, line in (("lectura", "optIn"), ("busqueda", "searchOptIn"), ("inicio", "homeOptIn"), ("accion", "changeOptIn")):
         if kind in kinds:
             print(text[line], flush=True)
 

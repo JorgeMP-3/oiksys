@@ -5,6 +5,8 @@ import { companyWithMail } from "../test-support/company-with-mail.mjs";
 import { HIDDEN, LIST, BAKERY, OTHER, PHOTOS, REPLY, WRITE, writingAgency } from "../test-support/mail-agency.mjs";
 
 const start = await companyWithMail({ after });
+// The words of the page, that read the installation as the portal does.
+const { changeRows } = await import("../public/_frame/v1/proposals-model.js"), { homeWords } = await import("../public/_frame/v1/home-words.js");
 const refused = ({ status, body }) => [status, body.error?.code, body.reason ?? body.field];
 const subjectOf = headers => [...headers.matchAll(/=\?UTF-8\?B\?(.*?)\?=/g)].map(([, word]) => Buffer.from(word, "base64").toString()).join("");
 
@@ -156,6 +158,56 @@ test("to answer and to write first are two permissions, and either of them is en
   assert.deepEqual([body.changes.map(({ id }) => id), body.missing_permissions.map(({ permission }) => permission)], [[REPLY], ["Escribir desde mi buzón tras revisar cada correo"]]);
   await may("responder", []);
   assert.equal(await sending(), "not_allowed");
+});
+
+test("of what waits in Inicio the agent is told a letter to a contact as the page says it, and of one to a stranger only that it is there", async t => {
+  const { write, waiting, yes, read, send, smtp, result, contact, ines, sees, letHome, home, mine, member, agentOf, address, db } = await writingAgency(t, start), rows = async () => changeRows((await member.api(LIST)).body, "Europe/Madrid");
+  const look = async (agent = mine) => { const { status, body } = await home(agent); assert.equal(status, 200, JSON.stringify(body)); return body; }, words = homeWords({ data: { time_zone: "Europe/Madrid" } }), line = row => words.lineOf(row).map(({ text }) => text).join("");
+  assert.equal((await home(mine)).status, 404);
+  await letHome();
+  await send();
+  await write();
+  await write({ subject: "El cartel de Reyes", text: "Hola, Inés:\n\nEl cartel está listo." });
+  const [{ id: ref }] = await read();
+  await write({ to: undefined, ref, subject: "Una visita", text: "Hola, Luis:\n\n¿Pasamos el jueves?" });
+  const stranger = await waiting(), page = await rows(), told = await look(), by = (body, id) => body.waits.find(({ url }) => decodeURIComponent(url).includes(id));
+  for (const row of page.filter(({ id }) => id !== stranger.id)) {
+    const one = by(told, row.id);
+    assert.deepEqual([one.title, one.says, one.from], [row.title, line(row), "Correo preparado"]);
+  }
+  assert.deepEqual(told.waits.map(({ title, says }) => [title, says]).filter(([title]) => title.startsWith("Correo para")).sort(), [["Correo para Inés Lumbre, de Obrador Lumbre", "El cartel de Reyes · «El cartel está listo.»"], ["Correo para Inés Lumbre, de Obrador Lumbre", "Fotos del obrador · «Las fotos del obrador son el…»"]]);
+  // Of who only wrote to them: that a letter waits, and nothing that was not said when it was prepared.
+  assert.match(by(told, stranger.id).title, /^Preparar un correo nuevo/);
+  assert.equal(by(told, stranger.id).says, undefined);
+  assert.doesNotMatch(JSON.stringify(told), /Ferrer|panaderia|visita|jueves|\.example/);
+  assert.deepEqual(told.prepared.map(({ what, waiting: waits, about }) => [what, waits, about]), [["Enviar un correo", true, undefined], ...Array(2).fill(["Enviar un correo", true, "Correo para Inés Lumbre, de Obrador Lumbre"])]);
+  const [{ clients }] = await db.query("SELECT clients FROM oiksys_app_reads WHERE operation='oiksys-home.read@1' ORDER BY at DESC LIMIT 1");
+  assert.deepEqual(JSON.parse(clients), [BAKERY], "that something of this client was read is kept");
+
+  // An agent without «Lo que sabemos» is told who nobody is.
+  const other = await agentOf(member, true);
+  other.areas.context = "none";
+  await letHome(other);
+  assert.doesNotMatch(JSON.stringify(await look(other)), /Inés|Lumbre|cartel|Fotos/);
+
+  // What its person corrects is theirs, also when it is not known whether it left.
+  smtp.cut = true;
+  const [first] = (await rows()).filter(({ list }) => list.subject === "Fotos del obrador"), one = (await member.api(LIST)).body.proposals.find(({ id }) => id === first.id);
+  assert.equal((await yes(one, { subject: "Entre nosotros", text: "Esto lo he escrito yo." })).status, 200);
+  assert.deepEqual((await result(one.id)).outcome, ["unknown"]);
+  const after_ = await look(), cut = by(after_, one.id);
+  assert.deepEqual([cut.title, cut.says, cut.from], ["Correo para Inés Lumbre, de Obrador Lumbre", "No se sabe si salió", "Sin terminar"]);
+  assert.match(line((await rows()).find(({ id }) => id === one.id)), /^No se sabe si salió · Entre nosotros · /);
+  assert.doesNotMatch(JSON.stringify(after_), /Entre nosotros|escrito yo/);
+
+  // Why one cannot leave any more, and nothing of a client that is lost.
+  await contact(BAKERY, "Inés Lumbre", "nueva@obrador-lumbre.example", { id: ines, version: 1 });
+  const poster = page.find(({ list }) => list.subject === "El cartel de Reyes").id;
+  assert.match(by(await look(), poster).why, /^Los datos de Inés Lumbre han cambiado en la ficha de Obrador Lumbre/);
+  await sees([OTHER]);
+  const lost = await look();
+  assert.deepEqual([by(lost, poster).why, lost.prepared.some(({ about }) => about)], ["Ya no ves a ese cliente, así que no puede salir.", false]);
+  assert.doesNotMatch(JSON.stringify(lost), /Inés|Lumbre|cartel/);
 });
 
 test("a letter whose acceptance was lost is never sent again, and one without the sending connected can only be discarded", async t => {

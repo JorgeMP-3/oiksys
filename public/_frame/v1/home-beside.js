@@ -6,7 +6,7 @@ import I from "./es-home.js";
 import PAGES from "./pages.js";
 import { worksOf } from "./application-work.js";
 import { clientPageOf, refsOf } from "./client-id.js";
-import { flat, notedBy } from "./home-model.js";
+import { flat, notedBy, ofDay } from "./home-model.js";
 import { shot, wall } from "./wall.js";
 import { vars } from "./set-vars.js";
 import { shortDay } from "./work-dates.js";
@@ -30,8 +30,6 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
   const works = new Map(), queue = [];
   let going = 0;
   const everyRow = () => { const lists = home.lists(); return [...flat(lists, "mine"), ...lists.coming, ...home.later()]; };
-  // Its hour is past: it is still one of the hours of today, and not what comes next with its client.
-  const ofToday = () => [...home.lists().coming, ...home.lists().past, ...home.later()];
   /** What is already here is not asked for again: the piece that waits, or the one that was done last. */
   const seenOf = (id, rows) => rows.find((row) => row.client?.id === id && row.shows?.picture)?.shows.picture ?? home.recent().find((one) => one.client?.id === id && one.picture)?.picture ?? null;
   async function workOf(id) {
@@ -51,8 +49,8 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
   }
   const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: data.time_zone }).format(new Date()), clock = () => new Intl.DateTimeFormat("sv-SE", { timeZone: data.time_zone, hour: "2-digit", minute: "2-digit" }).format(new Date());
 
-  function day(rows) {
-    const dates = rows.filter((row) => row.shows?.hour && row.due === today());
+  function day() {
+    const dates = ofDay(home.lists(), today(), home.later());
     if (!dates.length) return nothing;
     const now = clock(), ruler = rulerOf(dates, hoursOf(now));
     return html`<section class="ok-day" aria-labelledby="ok-day"><h2 id="ok-day">${I.day}<small>${I.dates(dates.length)}</small></h2>
@@ -86,7 +84,7 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
       <li><a href=${PAGES.all}><span class="ok-programs-sign is-all">${icon("apps")}</span><span><b>${I.all}</b><small>${I.allAbout}</small></span></a></li></ul></section>`;
   }
   return {
-    draw() { if (!home.state().together) return nothing; const rows = everyRow(); return html`${day(ofToday())}${their(rows)}${recent()}${programs()}`; },
+    draw() { if (!home.state().together) return nothing; const rows = everyRow(); return html`${day()}${their(rows)}${recent()}${programs()}`; },
     /** After the rows are in sight, and only for the clients that are: the latest work of whoever has none here. */
     follow() {
       const all = clients();

@@ -166,7 +166,7 @@ for (const [lost, reason, revoke] of [
 
 test("what only lacks «Permitir» is named as in Mi perfil, never what the person may not do, and a name allows nothing", async t => {
   const { wire, agent, a, member, put, consent, prepare, turn } = await open(t), READ = "appointments.next@1";
-  const SEARCH = "Buscar en OikSys lo mismo que encuentro yo", SEE = "Ver la fecha y hora de la próxima cita de un cliente", CHANGE = "Preparar un cambio de día u hora de una cita";
+  const HOME = "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", SEARCH = "Buscar en OikSys lo mismo que encuentro yo", SEE = "Ver la fecha y hora de la próxima cita de un cliente", CHANGE = "Preparar un cambio de día u hora de una cita";
   const list = async () => (await wire.ask(agent, "app-reads/v1/list")).body, read = operation => wire.ask(agent, "app-reads/v1/read", { operation, client: NAME });
   /** What the agent hears, which has to be what its person sees with «Permitir». */
   const named = async () => {
@@ -175,28 +175,28 @@ test("what only lacks «Permitir» is named as in Mi perfil, never what the pers
     return heard;
   };
   assert.equal((await consent("DELETE")).status, 200);
-  assert.deepEqual(await list(), { operations: [], changes: [], not_allowed: [{ app: "Búsqueda", purpose: SEARCH }, { app: "Citas", purpose: SEE }, { app: "Citas", purpose: CHANGE }] });
-  assert.deepEqual(await named(), [SEARCH, SEE, CHANGE]);
+  assert.deepEqual(await list(), { operations: [], changes: [], not_allowed: [{ app: "Inicio", purpose: HOME }, { app: "Búsqueda", purpose: SEARCH }, { app: "Citas", purpose: SEE }, { app: "Citas", purpose: CHANGE }] });
+  assert.deepEqual(await named(), [HOME, SEARCH, SEE, CHANGE]);
   assert.deepEqual([await prepare(), await read(READ), await read("nobody.has@1")], [hidden, hidden, hidden]);
   // A connection that only reads, a person who may only see, and one who may not even see.
   agent.areas.mcp = "read";
-  assert.deepEqual(await named(), [SEARCH, SEE]);
+  assert.deepEqual(await named(), [HOME, SEARCH, SEE]);
   agent.areas.mcp = "write";
   await put([grant("editar", [])]);
-  assert.deepEqual(await named(), [SEARCH, SEE]);
+  assert.deepEqual(await named(), [HOME, SEARCH, SEE]);
   await put([grant("leer", [])]);
-  assert.deepEqual(await named(), [SEARCH]);
+  assert.deepEqual(await named(), [HOME, SEARCH]);
   await put([grant("leer", [a]), grant("editar", [a])]);
   // Turned off by the company: only with something of it allowed is it said, and apart.
   await turn(false);
-  assert.deepEqual(await named(), [SEARCH]);
+  assert.deepEqual(await named(), [HOME, SEARCH]);
   assert.doesNotMatch(JSON.stringify(await list()), /Citas/);
   await turn(true);
   assert.equal((await consent("PUT")).status, 200);
-  assert.deepEqual([await named(), (await list()).changes.map(one => one.id)], [[SEARCH, SEE], [MOVE]]);
+  assert.deepEqual([await named(), (await list()).changes.map(one => one.id)], [[HOME, SEARCH, SEE], [MOVE]]);
   assert.deepEqual(await read(READ), hidden);
   await turn(false);
-  assert.deepEqual([await named(), (await list()).disabled], [[SEARCH], ["Citas"]]);
+  assert.deepEqual([await named(), (await list()).disabled], [[HOME, SEARCH], ["Citas"]]);
 });
 
 test("moving even to the same target, cancelling or recording arrival stops the change and says why", async t => {
