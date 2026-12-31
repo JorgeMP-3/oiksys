@@ -3,12 +3,12 @@ import { keyed } from "./lib/directives/keyed.js";
 import { button, loading, problemLine, icon } from "./work-controls.js";
 import { face, agentFace } from "./faces.js";
 import { found, reasons } from "./admin-model.js";
+import { departurePrograms, programName as label } from "./departure-programs.js";
 import A from "./es-admin.js";
 import D from "./es-departures.js";
 import T from "./es-work.js";
 import P from "./es-admin-tabs.js";
 
-const label = app => app.name || (app.id === "vault" ? D.account : D.mail);
 const active = one => !one.guest && !one.unknown && !one.waiting && !one.unsure && ["in", "plane"].includes(one.status) && one.name;
 const access = (permits, person) => {
   const { given, role } = reasons(permits, person);
@@ -119,12 +119,12 @@ export function applicationsView({ admin, looks, exits, send, redraw, leads, mar
         ${problem ? problemLine(problem) : nothing}</div>` : nothing}`;
   }
   function application(app, data, team, members, switches) {
-    const id = app.application?.id ?? app.id, setting = switches.find(one => one.key === "agent_program." + id);
+    const id = app.personalKey ? app.id.slice(4) : app.application?.id ?? app.id, setting = switches.find(one => one.key === "agent_program." + id);
     const inside = app.kind === "connected" ? team.filter(one => one.plane?.active) : team.filter(one => members.get(one.id).has(id));
     const known = app.kind === "connected" ? state().has.plane === "ready" : app.kind === "integrated" && state().has.clients === "ready" && state().has.accounts === "ready";
     return html`<li class="adm-app" data-program=${app.id}>${mark(id, label(app))}
       <div><h4>${app.manage ? html`<a href=${app.manage} target="_blank" rel="noopener noreferrer">${label(app)} ↗</a>` : label(app)}</h4>
-        ${!known ? html`<small>${P.unknown}</small>` : inside.length ? html`<div class="adm-faces" aria-label=${P.permitted}>
+        ${app.personalKey ? html`<small>${P.personal}</small>` : !known ? html`<small>${P.unknown}</small>` : inside.length ? html`<div class="adm-faces" aria-label=${P.permitted}>
           ${inside.map(one => leads(one, "people", html`<span title=${one.name}>${portrait(one)}<span class="ok-sr">${one.name}</span></span>`))}</div>` : html`<small>${P.nobody}</small>`}
         ${data.departures.map(exit => {
           const pending = exit.programs.find(one => one.id === app.id && !one.finished && one.kind !== "integrated");
@@ -141,14 +141,13 @@ export function applicationsView({ admin, looks, exits, send, redraw, leads, mar
     if (!data) return problemLine(D.unavailable, button({ label: T.retry, click: () => exits.reload() }));
     if (!restored) restore(data);
     const team = people.filter(active), members = new Map(team.map(one => [one.id, access(permits, one)]));
-    const groups = new Map(), auto = data.programs.filter(one => one.kind === "integrated"), other = data.programs.length - auto.length;
-    for (const app of data.programs) {
-      if (app.kind === "integrated") continue;
+    const groups = new Map(), { all, closed: auto, open } = departurePrograms(data.programs, data.cards);
+    for (const app of open) {
       const key = app.responsible_id ?? "text:" + (app.responsible || D.admin);
       if (!groups.has(key)) groups.set(key, { name: app.responsible || D.admin, person: team.find(one => one.id === app.responsible_id), apps: [] });
       groups.get(key).apps.push(label(app));
     }
-    const shown = data.programs.filter(app => (!manual || app.kind !== "integrated") && found([{ name: [label(app), app.application?.name, app.responsible, T.all.kinds[app.kind],
+    const shown = all.filter(app => (!manual || app.kind !== "integrated") && found([{ name: [label(app), app.application?.name, app.responsible, T.all.kinds[app.kind],
       ...team.filter(person => app.kind === "integrated" && members.get(person.id).has(app.id)).map(person => person.name)].join(" ") }], filter).length);
     return html`<aside class="adm-rail">
       <header><h2>${A.views.programs}</h2><button type="button" aria-pressed=${String(manual)} @click=${() => { manual = !manual; redraw(); }}>${P.manual}</button></header>
@@ -163,10 +162,10 @@ export function applicationsView({ admin, looks, exits, send, redraw, leads, mar
         <input aria-label=${P.link} type="url" .value=${link} placeholder=${P.link} maxlength="512" @input=${event => { link = event.target.value; remember(); }}>
         ${button({ label: P.add, type: "submit", variant: "primary", disabled: writing || !!draft })}</form>
     </aside>
-    <div class="adm-main">${lacks()}<h2>${auto.length ? P.headline(auto.length, other) : other ? P.onlyManual(other) : P.empty}</h2>
+    <div class="adm-main">${lacks()}<h2>${auto.length ? P.headline(auto.length, open.length) : open.length ? P.onlyManual(open.length) : P.empty}</h2>
       ${draft ? editor(team) : nothing}
       ${problem && !picked ? problemLine(problem) : done ? html`<p role="status">${done}</p>` : nothing}
-      ${!shown.length && data.programs.length ? html`<p role="status">${P.noMatch}</p>` : nothing}
+      ${!shown.length && all.length ? html`<p role="status">${P.noMatch}</p>` : nothing}
       <div class="adm-kinds">${["integrated", "connected", "link"].map(kind => {
         const rows = shown.filter(one => one.kind === kind);
         return rows.length ? html`<section class="adm-kind" data-kind=${kind}><h3>${T.all.kinds[kind]}</h3><p>${P.why[kind]}</p>

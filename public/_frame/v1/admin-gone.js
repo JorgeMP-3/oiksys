@@ -6,6 +6,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { button, icon, problemLine } from "./work-controls.js";
 import { logo } from "./faces.js";
 import { LIST, onlyTheirs, permitChange, thingOf, union, valueOf } from "./admin-model.js";
+import { departurePrograms, outside } from "./departure-programs.js";
 import A from "./es-admin.js";
 import D from "./es-departures.js";
 import P from "./es-admin-people.js";
@@ -13,7 +14,7 @@ import P from "./es-admin-people.js";
 const G = P.gone, L = P.leaves, W = P.alone, SEEN = 5;
 
 export function goneView({ admin, exits, looks, name, firstOf, portrait, mark, oiksys, agentMark, when, day, personOf, trouble, history, whoDid, onlyOwner, older, waiting, open, settle, parts }) {
-  const state = admin.state, d = exits.people, outside = (app) => app.kind !== "integrated";
+  const state = admin.state, d = exits.people;
   const client = (one, size) => logo(looks.client(one), size);
   const back = () => (admin.agentsDoor ? G.backAll : G.backPhoto);
 
@@ -93,7 +94,8 @@ export function goneView({ admin, exits, looks, name, firstOf, portrait, mark, o
   const line = (sign, label, more, who = nothing) => html`<li>${sign}<span><b>${label}</b>${more ? html`<small>${more}</small>` : nothing}</span>${who}</li>`;
   const by = (app) => { const who = app.responsible_id && personOf(app.responsible_id); return html`<span class="adp-by">${who ? portrait(who, "l") : nothing}<small>${who?.id === admin.me.id ? G.yours : G.by(who ? firstOf(who) : app.responsible || D.admin)}</small></span>`; };
   function leaves(one) {
-    const { form } = state(), first = firstOf(one), programs = d.data()?.programs, own = d.leavingOf(one), closed = (programs ?? []).filter((app) => !outside(app)), open = [...(programs ?? []).filter(outside), ...(own ?? [])], found = alone(one), pressed = form.chosen ?? [];
+    const { form } = state(), first = firstOf(one), programs = d.data()?.programs, own = d.leavingOf(one), found = alone(one), pressed = form.chosen ?? [];
+    const { closed, open } = departurePrograms(programs, own ?? []);
     return html`<div class="adp-leaves" ?data-alone=${Boolean(found)} @keydown=${(event) => { if (event.key === "Escape" && !form.saving) { event.preventDefault(); settle(admin.closeForm()); } }}>
       <div class="adp-leaves-who">${portrait(one, "xl")}<h2 class="ok-panel-title adp-big" id="ok-admin-title" tabindex="-1">${L.title(first)}</h2>
         ${found ? nobody(one, found, pressed) : nothing}${trouble(form)}
@@ -101,7 +103,7 @@ export function goneView({ admin, exits, looks, name, firstOf, portrait, mark, o
         <p class="adp-foot">${G.back}, ${P.small(back())}</p></div>
       <div class="adp-closes"><h3>${L.closes}</h3><ul>${line(oiksys(), "OikSys", L.devices)}${closed.map((app) => line(mark(app.id, d.label(app)), d.label(app)))}${admin.agentsDoor && !one.guest ? line(agentMark(one), G.agent, L.agent(first)) : nothing}</ul></div>
       <div class="adp-stays"><h3>${L.stays}</h3>${d.problem()}
-        ${open.length ? html`<ul>${open.map((app) => line(mark(app.application?.id ?? app.id, d.label(app)), d.label(app), app.personalKey ? L.key : app.kind === "connected" ? L.looks : G.cannot, by(app)))}</ul>` : programs ? html`<p>${L.none} <a href=${admin.href(null, "programs")}>${L.more}</a>.</p>` : nothing}
+        ${open.length ? html`<ul>${open.map((app) => line(mark(app.application?.id ?? app.id, d.label(app)), d.label(app), app.personalKey ? L.key : app.kind === "connected" ? L.looks : G.cannot, by(app)))}</ul>` : programs && own ? html`<p>${L.none} <a href=${admin.href(null, "programs")}>${L.more}</a>.</p>` : nothing}
         ${own === null ? html`<p class="ok-note">${L.unread}</p>` : nothing}</div></div>`;
   }
   return { gone, side, leaves };

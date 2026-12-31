@@ -7,6 +7,7 @@ import { listsOf, flat, ofDay, localDay, isAbsent } from "./home-model.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { perform } from "./work-actions.js";
 import { asking, namedSentence, readAdministrators } from "./admins-model.js";
+import { readDepartureSummary } from "./departure-programs.js";
 import { applicationsView } from "./all-view.js";
 import { teamTools } from "./tools-team.js";
 import T from "./es-work.js";
@@ -80,7 +81,7 @@ decisions.subscribe(() => {
 });
 
 function draw() {
-  render(applicationsView({ data, campaign, answered, calendar, tasks: tasks ?? plan, plane, other, outside, state, load, open, visible, decisions, undo, admin, whom, team }), root);
+  render(applicationsView({ data, campaign, answered, calendar, tasks: tasks ?? plan, plane, other, outside, state, load, open, visible, decisions, undo, admin, departure: state.get(admin), whom, team }), root);
 }
 async function work(app) {
   const result = await reads.get(app)();
@@ -114,6 +115,15 @@ function load(app) {
 function refresh() {
   day = today();
   clients = null;
+  if (admin) {
+    const task = readDepartureSummary(read);
+    latest.set(admin, task);
+    task.then(summary => {
+      if (latest.get(admin) !== task) return;
+      state.set(admin, summary);
+      draw();
+    });
+  }
   return Promise.all([...reads.keys()].map(load).concat(team.refresh()));
 }
 

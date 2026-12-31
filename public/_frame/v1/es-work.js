@@ -83,7 +83,7 @@ export default catalogue({
     nameFirst: "Pídele a {who} que indique cuál es tu cuenta de Plane.", who: "Ver la conexión", connect: "Conectar mi cuenta",
     others: "Otras", outside: (n) => n === 1 ? "Se abre aparte, con la cuenta que tienes allí. Aquí no sabemos qué pasa dentro." : "Se abren aparte, con la cuenta que tienes allí. Aquí no sabemos qué pasa dentro.",
     need: "¿Te falta una?", ask: "Cuéntale a tu agente qué necesitas y te ayuda a hacerla.", how: "Cómo hacerla",
-    left: "Quien deja la empresa pierde a la vez las aplicaciones de OikSys.", remove: (names) => `De ${names} hay que quitarlo allí.`, responsible: "Quién lo quita",
+    left: "Quien deja la empresa pierde a la vez las aplicaciones de OikSys.", responsible: "Quién lo quita",
     waiting: (name) => `${name} espera tu sí`, try: "Probarla", withdraw: "Retirarla", ifWithdrawn: (text) => `Si la retiras, ${text[0].toLowerCase()}${text.slice(1)}`, publish: "Que la use el equipo",
     nothing: "Todavía no tienes aplicaciones", incomplete: "Puede faltar algo.", groups: { pages: "OikSys", applications: "Aplicaciones", tools: "Herramientas del equipo" }, tool: "Crear una herramienta", handed: ["Herramientas", "Lo que ha entregado el equipo: publicarlo y retirarlo"],
     kinds: { integrated: "Integrada", connected: "Conectada", link: "Enlace" },
