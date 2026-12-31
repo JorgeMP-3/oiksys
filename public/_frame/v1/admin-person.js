@@ -6,7 +6,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { button, facts, icon, linkButton, menu, problemLine } from "./work-controls.js";
 import { departureOf } from "./admin-actions.js";
 import { LIST, admits, levelOf, listOf, permitChange, reasons, same, seen, thingOf, union, valueOf } from "./admin-model.js";
-import { agentFace, logo } from "./faces.js";
+import { logo } from "./faces.js";
 import { shortDay } from "./work-dates.js";
 import A from "./es-admin.js";
 import D from "./es-departures.js";
@@ -27,7 +27,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
   const client = (one, size) => logo(looks.client(one), size);
 
   // ── Their name, and what is done with them ──
-  const hero = (one, { title, about, acts = nothing, more = nothing }) => html`<div class="adp-one">${one.kind === "agent" ? agentFace(null, "l") : portrait(one, "xl")}<div><h2 class="adp-big" id="ok-admin-title" tabindex="-1">${title}</h2>${about ? html`<p class="adp-lin">${about}</p>` : nothing}${more}${acts === nothing ? nothing : html`<div class="adp-do">${acts}</div>`}</div></div>`;
+  const hero = (one, { title, about, acts = nothing, more = nothing }) => html`<div class="adp-one">${one.kind === "agent" ? agentMark(one, false) : portrait(one, "xl")}<div><h2 class="adp-big" id="ok-admin-title" tabindex="-1">${title}</h2>${about ? html`<p class="adp-lin">${about}</p>` : nothing}${more}${acts === nothing ? nothing : html`<div class="adp-do">${acts}</div>`}</div></div>`;
   /** What was left half done in Plane by the service before this one. */
   function older(one) {
     const may = admin.may(one);
@@ -38,7 +38,7 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     const main = [wants === "role" && may.role && ["role", P.acts.giveRole, role, "primary"], may.retry && ["retry", P.acts.retry, go("retry"), "primary"], may.send && ["send", P.acts.send, go("send"), "primary"], may.resend && ["resend", P.acts.again, go("resend")], may.cancel && ["cancelInvite", may.send ? P.acts.unlist : P.acts.cancel, go("cancelInvite")],
       one.waiting && may.adopted && ["adopted", A.menu.adopted, go("adopted"), "primary"], one.guest && !one.waiting && may.type && ["type", P.acts.team, go("type", { type: "team" })], may.role && wants !== "role" && one.status !== "out" && ["role", one.mine ? P.acts.ownRole : P.acts.role, role], may.off && ["off", one.guest ? P.acts.takeGuest : P.acts.leaves, () => { admin.ask("off", { person: one, quiet: true }); settle(); }]].filter(Boolean);
     const item = (id, action, more) => ({ id, label: A.menu[id], run: go(action ?? id, more) }), there = new Set(main.map(([id]) => id));
-    const rest = [one.status === "out" && may.role && { id: "role", label: A.menu.role, run: role }, may.factor && item(one.required ? "factorOff" : "factorOn", "factor", { required: !one.required }), may.type && !one.unknown && item("type", "type", { type: one.type }), may.link && item("link", "link", { subject: "" }),
+    const rest = [one.status === "out" && may.role && { id: "role", label: A.menu.role, run: role }, may.factor && item(one.required ? "factorOff" : "factorOn", "factor", { required: !one.required }), may.type && (!one.unknown || one.status === "out") && item("type", "type", { type: one.type }), may.link && item("link", "link", { subject: "" }),
       may.whatsapp && !one.whatsapp && item("whatsapp", "whatsapp", { number: "" }), may.change && one.whatsapp?.state === "unverified" && item("whatsappOk"), may.adopted && item("adopted"), may.change && one.whatsapp && item("whatsappOff"), may.unlink && item("unlink")].filter((entry) => entry && !there.has(entry.id));
     return main.length || rest.length ? html`${main.map(([, label, click, variant]) => button({ label, click, variant }))}${rest.length ? menu({ title: P.acts.more(firstOf(one)), items: rest, trigger: { label: T.more, icon: "dots", only: true } }) : nothing}` : nothing;
   }
@@ -79,14 +79,14 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     const { permits, clients } = state(), thing = thingOf(permits, LIST), { value } = valueOf(permits, one, thing, "leer"), first = firstOf(one);
     const next = taking ? (value === "*" ? clients.map((each) => each.id) : value).filter((each) => (permits.owners.get(each) ?? each) !== id) : union(value, [id]);
     admin.ask("permit", { target: one, thing: LIST, actions: ["leer"], changes: [permitChange(permits, one, thing, "leer", next)], taking, giving: !taking, title: taking ? C.pick(first, label) : C.offer(first, label), did: [taking ? C.didTake(first, label) : C.didGive(first, label), ""], client: id, quiet: true });
-    if (now) settle(admin.save()); else setTimeout(() => { const place = document.querySelector(".adp-mini"); place?.scrollIntoView({ block: "nearest" }); place?.querySelector("button")?.focus({ preventScroll: true }); });
+    if (now) settle(admin.save(), id); else setTimeout(() => { const place = document.querySelector(".adp-mini"); place?.scrollIntoView({ block: "nearest" }); place?.querySelector("button")?.focus({ preventScroll: true }); });
   }
   const marks = (one, apps) => html`<p class="adp-marks">${oiksys()}${apps.map((app) => mark(app.id, app.label))}${hasAgent(one) ? agentMark(one) : nothing}<span class="ok-sr">${P.list(["OikSys", ...apps.map((app) => app.label), ...(hasAgent(one) ? [O.agent] : [])])}</span></p>`;
   const hasAgent = (one) => { const { permits } = state(), agent = thingOf(permits, "mcp"); return Boolean(admin.agentsDoor && agent && some(valueOf(permits, one, agent, "leer").value)); };
   function mini(one, form, value) {
     const { clients } = state(), id = form.client, label = clients.find((each) => each.id === id)?.name ?? clientName(id), first = firstOf(one), apps = shows(one, id), { rows, reading } = d.preview();
-    const yes = button({ label: form.taking ? C.take : C.give, variant: "primary", disabled: form.saving || form.problem?.kind === "unknown", click: () => settle(admin.save()) }), no = button({ label: form.taking ? C.leave : C.notNow, disabled: form.saving, click: () => settle(admin.closeForm()) });
-    return html`<div class="adp-mini" @keydown=${(event) => { if (event.key === "Escape" && !form.saving) { event.preventDefault(); settle(admin.closeForm()); } }}>
+    const yes = button({ label: form.taking ? C.take : C.give, variant: "primary", disabled: form.saving || form.problem?.kind === "unknown", click: () => settle(admin.save(), id) }), no = button({ label: form.taking ? C.leave : C.notNow, disabled: form.saving, click: () => settle(admin.closeForm(), id) });
+    return html`<div class="adp-mini" @keydown=${(event) => { if (event.key === "Escape" && !form.saving) { event.preventDefault(); settle(admin.closeForm(), id); } }}>
       <div class="adp-closes"><h4>${(form.taking ? C.willLose : C.willSee)(first, label)}</h4>${!form.taking && !apps.length ? html`<p>${C.only}</p>` : marks(one, apps)}${form.taking && value === "*" ? html`<p>${C.choose}</p>` : nothing}${trouble(form)}<div class="adp-do">${yes}${no}</div></div>
       ${form.taking && (rows.length || reading) ? html`<div class="adp-stays" role="status"><h4>${rows.some((row) => row.manage) || reading ? C.plane : C.planeMaybe}</h4>${reading ? html`<p>${D.reading}</p>` : rows.map((row) => (row.manage ? html`<p class="adp-whose">${mark("plane-tasks", "Plane")}<span>${C.planeYou}<small>${C.planeLooks}</small></span></p>` : html`<p>${row.who ? D.notYours(row.name, row.who) : row.name ? D.unknown(row.name) : D.failed}</p>`))}</div>` : nothing}</div>`;
   }
@@ -143,11 +143,11 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     // Without seeing it, nothing else of it can be done: its first action takes the others with it, and brings back what their role gives.
     const others = lines.filter((each) => each !== first), changed = line !== first ? [line] : line.on ? [first, ...others.filter((each) => each.on)] : [first, ...others.filter((each) => some(each.role) && !each.on)];
     admin.ask("permit", { target: one, thing: thing.id, actions: changed.map((each) => each.action), changes: changed.map((each) => (line.on ? change(each, []) : back(each))), taking: line.on, giving: !line.on, title: `${thing.label}, ${name(one)}`, quiet: true });
-    settle(admin.save());
+    settle(admin.save(), thing.id);
   }
   function switches(one, thing, lines) {
     const { form, permits } = state(), first = firstOf(one), busy = Boolean(form?.saving), closed = !lines[0].on, mine = quietly(one)?.thing === thing.id ? form : null, wide = thing.id === "mcp" && permits.apps.some((app) => ["plane", "anuncios", "crm", "tableros"].includes(app.id));
-    return html`<div class="adp-switches">${lines.map((line, i) => html`<div><button type="button" role="switch" class="adp-switch" aria-checked=${String(line.on && !(i && closed))} ?disabled=${busy || (i > 0 && closed)} @click=${() => flip(one, thing, line, lines)}><span><b>${actionName(one, thing, line.action)}</b></span><i aria-hidden="true"></i></button>
+    return html`<div class="adp-switches">${lines.map((line, i) => html`<div><button type="button" role="switch" class="adp-switch" aria-checked=${String(line.on && !(i && closed))} aria-busy=${busy ? "true" : nothing} ?disabled=${i > 0 && closed} @click=${() => flip(one, thing, line, lines)}><span><b>${actionName(one, thing, line.action)}</b></span><i aria-hidden="true"></i></button>
         ${wide && line.action === "editar" ? html`<small>${O.alsoChanges}</small>` : nothing}
         ${line.invalid ? html`<small data-late>${A.permits.invalid}</small>` : line.on && thing.byClient && !(i && closed) ? html`<small>${line.value === "*" ? O.within : html`${O.some} ${named(line.value)}`} <button type="button" class="adp-text" ?disabled=${busy} @click=${() => admin.pick(thing.id, { target: one, give: false, actions: [line.action] })}>${O.choose}</button></small>` : nothing}</div>`)}
       ${mine ? trouble(mine) : nothing}<p>${one.mine ? O.onlyYou : O.only(first)}</p></div>`;
