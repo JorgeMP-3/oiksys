@@ -24,8 +24,8 @@ export function descriptor(matrix, noun = CLIENT_NOUN, ours = []) {
     // Clients apart. With false, a guest does not see their data in OikSys; Plane does not change.
     { key: "clientes.pueden_entrar", type: "boolean", label: person("Los clientes pueden entrar", "Las personas invitadas pueden entrar"), default: true, group: "clientes",
       help: SERVICES.plane ? person("Si los clientes invitados ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.", "Si las personas invitadas ven sus proyectos en OikSys. Con «no», ven «Tu acceso no está activo»; su cuenta de Plane no cambia.") : T.local.guestSetting },
-    ...[...programs].filter(([id]) => !OURS.has(id) || ours.includes(id)).map(([, { key, label, actions, bot }]) => ({ key, label, type: "boolean", default: false,
-      group: "agent_programs", help: A.settings.programs[1], ...(actions ? { actions } : {}), ...(bot ? { bot } : {}) })),
+    ...[...programs].filter(([id]) => !OURS.has(id) || ours.includes(id)).map(([, { key, label, actions, bot, proposals }]) => ({ key, label, type: "boolean", default: false,
+      group: "agent_programs", proposals: proposals === true, help: A.settings.programs[1], ...(actions ? { actions } : {}), ...(bot ? { bot } : {}) })),
     ...(!SERVICES.plane ? [] : [
     // A single button: it is switched on in the release that opens the own sign-in and switched off from
     // here without deploying. With the own sign-in closed it does nothing: the front page goes on with «Entrar con
@@ -74,8 +74,13 @@ export class SettingsStore {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY");
       const values = await this.values(tx);
       for (const [id, { key }] of programs) values[key] = (await programState(tx, id)).enabled;
+      // Only a recorded stop can be attributed. A switch may also be off because its value is unreadable.
+      const stopped = [...programs.values()].map(({ key }) => key).filter(key => values[key] === false);
+      const rows = stopped.length ? await tx.query(`SELECT DISTINCT ON (key) key, actor_id, changed_at, new_value
+        FROM settings_audit WHERE key = ANY($1) ORDER BY key, id DESC`, [stopped]) : [];
+      const stops = new Map(rows.filter(row => row.new_value === "false").map(row => [row.key, { by: row.actor_id, at: Number(row.changed_at) }]));
       return { status: 200, body: { schema_version: SCHEMA, owner: "bff", version: await this.version(tx), can_edit: true,
-        settings: this.settings.map(s => ({ ...s, value: values[s.key] })) } };
+        settings: this.settings.map(s => ({ ...s, value: values[s.key], ...(stops.has(s.key) ? { stopped: stops.get(s.key) } : {}) })) } };
     });
   }
   async update(actor, body, authorized = null) {

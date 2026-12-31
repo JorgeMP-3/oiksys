@@ -66,13 +66,13 @@ test("proponer checks, refuses the sample texts, and prepares and opens the issu
   const dir = mkdtempSync(path.join(os.tmpdir(), "devkit-propose-"));
   const fakeBin = path.join(dir, "bin"); mkdirSync(fakeBin);
   const stub = (name, body) => { const f = path.join(fakeBin, name); writeFileSync(f, `#!/bin/sh\n${body}\n`); chmodSync(f, 0o755); };
-  stub("pnpm", 'if [ "$1" = "run" ] && [ "$2" = "build" ]; then mkdir -p dist; echo "<!doctype html>" > dist/index.html; fi\nexit 0');
-  const log = path.join(dir, "gh-log");
+  const log = path.join(dir, "gh-log"), seen = path.join(dir, "seen-by-the-tool");
+  stub("pnpm", `[ "$1" = --version ] || printf '%s' "$GH_TOKEN$GITHUB_TOKEN" >> '${seen}'\nif [ "$1" = "run" ] && [ "$2" = "build" ]; then mkdir -p dist; echo "<!doctype html>" > dist/index.html; fi\nexit 0`);
   stub("gh", `printf '%s\\n' "$*" >> '${log}'\nif [ "$1" = --version ]; then exit 0; fi\nif [ "$1" = auth ]; then [ "$GH_FAKE_FAIL" != 1 ]; exit; fi\nwhile [ "$1" != "--body-file" ]; do shift; done\ncat "$2" >> '${log}'`);
   const installation = path.join(dir, "installation.json");
   writeFileSync(installation, JSON.stringify({ origin: "https://oiksys.example", proposals: "example-company/devkit" }));
   const home = path.join(dir, "home");
-  const env = { ...process.env, HOME: home, PATH: `${fakeBin}:${process.env.PATH}`, OIKSYS_KIT_INSTALLATION: installation };
+  const env = { ...process.env, HOME: home, PATH: `${fakeBin}:${process.env.PATH}`, OIKSYS_KIT_INSTALLATION: installation, GH_TOKEN: "invented", GITHUB_TOKEN: "invented" };
   const sent = path.join(kit, "propuestas", `${toolName}-0.1.0.zip`);
   const execute = (...args) => spawnSync(process.execPath, [cli, ...args], { env, encoding: "utf8" });
   t.after(() => { rmSync(sent, { force: true }); rmSync(tool, { recursive: true, force: true }); rmSync(dir, { recursive: true, force: true }); });
@@ -86,6 +86,7 @@ test("proponer checks, refuses the sample texts, and prepares and opens the issu
   writeFileSync(manifestFile, JSON.stringify(m, null, 2));
   result = execute("proponer", tool, "--seco");
   assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(readFileSync(seen, "utf8"), "", "the programs of the tool and its packages do not get the sign-in to GitHub");
   assert.match(result.stdout, /bff\.my-clients v1: ninguno/);
   assert.match(result.stdout, /gh issue create -R example-company\/devkit/);
   assert.equal(existsSync(log), false, "--seco does not call gh");
