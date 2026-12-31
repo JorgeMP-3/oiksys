@@ -33,22 +33,22 @@ export function homeWords({ data, timeZone, now = () => new Date() }) {
   const plain = (text) => (text ? [{ text }] : []);
   /**
    * The line under its name: who is waiting and for when, or what is known of it. In pieces, one after the other as they are, and nothing if there is
-   * nothing to say. `mark`: the ones that stand out, `late` or `warn`.
-   * @returns {{ text: string, mark?: "late" | "warn" }[]}
+   * nothing to say. `mark`: the ones that stand out, `late` or `warn`. `quote`: what somebody wrote, that is not ours: an agent has it apart, in `talkOf`.
+   * @returns {{ text: string, mark?: "late" | "warn", quote?: true }[]}
    */
   function lineOf(row) {
     if (isGone(row)) return plain(withdrew(row, row.shows.person?.name && I.given(row.shows.person.name)));
     const { person, asks, hour, back } = row.shows ?? {}, day = dayOf(row), late = row.urgency === "late", app = row.out ? t.sources.notifications : "";
     if (hour && day) return plain([hourOf(row, row.urgency === "past"), noted(row)].filter(Boolean).join(" · "));
     // What has to be changed, and not only that something has.
-    if (back) return plain(I.words(I.asks(person?.name ? I.given(person.name) : "", asks), back));
+    if (back) return [{ text: I.asks(person?.name ? I.given(person.name) : "", asks) }, { text: I.words(back), quote: true }];
     if (person?.name && asks) return plain(row.due ? I.needs(I.given(person.name), daysTo(row), day) : I.asks(I.given(person.name), asks));
     if (late) return [{ text: I.expired(day), mark: "late" }, ...plain(app && `, en ${app}`)];
     const said = [day && row.source !== "handed" ? I.for(day) : "", row.kind === "work" ? "" : besides(row), row.kind === "notice" ? ago(row.at) : "", row.shared ? t.team : ""].filter(Boolean).join(" · ");
     return row.urgent ? [{ text: I.urgent, mark: "warn" }, ...plain(said && " · " + said)] : plain(said);
   }
-  /** The same line for the agent of its person. What they corrected in a new letter is only theirs, so from their yes on it is what became of it, and not its words. */
-  const toldOf = (row) => (row.list?.fate !== undefined && row.list.state !== "prepared" ? row.list.fate : lineOf(row).map(({ text }) => text).join(""));
+  /** The same line for the agent of its person, without what somebody wrote, that goes apart. What they corrected in a new letter is only theirs, so from their yes on it is what became of it, and not its words. */
+  const toldOf = (row) => (row.list?.fate !== undefined && row.list.state !== "prepared" ? row.list.fate : lineOf(row).filter(({ quote }) => !quote).map(({ text }) => text).join(""));
   /**
    * Who has said what of it, as a person would tell it: the words of the time before, the change that somebody asks for, and since when.
    * @returns {{ person: object | null, quote?: string, text?: string, small: string }[]}  `quote`: what that person wrote, as they did

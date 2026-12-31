@@ -78,10 +78,12 @@
 .cit-lead li[aria-current] { box-shadow: -4px 0 0 var(--ok-hero-piece-apps); }
 .cit-lead li[aria-current]:not([data-next]) { padding-left: 0.75rem; }
 
-/* What was cancelled, in one line at the end of its day. */
-.cit-off { margin-top: 1rem; opacity: 0.85; font-size: 1rem; }
-.cit-off p { overflow-wrap: anywhere; }
-.cit-off small { font-size: inherit; }
+/* What was cancelled, at its hour and lighter than the rest: the face of who did it is where the others have their logo. */
+.cit .cit-off > time { font-weight: 450; }
+.cit-off s { text-decoration: line-through 1px color-mix(in srgb, currentColor 65%, transparent); }
+.cit .cit-off > p { font-size: 1rem; }
+.cit-off .cit-logo { display: grid; place-items: center; width: 3rem; }
+.cit-off .ok-face { --s: 2rem; }
 
 /* ── The days that follow ───────────────────────────────────────────────── */
 .cit-rest { container: cit-rest / inline-size; min-width: 0; padding: 1.75rem var(--pad) 3rem; background: var(--ok-bg); }
@@ -141,8 +143,11 @@
   .cit li > p > a { font-size: 1.75rem; }
   .cit li small { font-size: 1.375rem; }
   .cit .cit-logo .ok-logo { --s: 5rem; }
-  .cit-by, .cit-off, .cit .cit-do .ok-btn, .cit-do { font-size: 1.1875rem; }
-  .cit-by .ok-face { --s: 2.75rem; }
+  .cit-by, .cit .cit-do .ok-btn, .cit-do { font-size: 1.1875rem; }
+  .cit-by .ok-face, .cit-off .ok-face { --s: 2.75rem; }
+  .cit .cit-off > p { font-size: 1.375rem; }
+  .cit .cit-off small { font-size: 1.1875rem; }
+  .cit-off .cit-logo { width: 5rem; }
   .cit-lead li[data-next] { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem 2.5rem; padding: 2rem 2.25rem; }
   .cit-lead li[data-next] > time { font-size: 3.5rem; }
   .cit-lead li[data-next] > p > a { font-size: 3rem; }
@@ -168,6 +173,7 @@
   .cit-lead li[data-next] { padding: 0.875rem; }
   .cit-lead li[data-next] .cit-logo .ok-logo { --s: 4rem; }
   .cit .cit-logo { align-self: start; }
+  .cit-lead .cit-off .cit-logo { justify-items: end; }
   .cit .cit-logo .ok-logo { --s: 2.5rem; }
   .cit .cit-do { justify-content: flex-start; }
   /* The hour of now is at the end of its line: at the side there is only room for a number. */

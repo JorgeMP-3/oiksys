@@ -15,7 +15,7 @@ export default catalogue({
   needs: (name, days, day) => `${name} lo ${days < 0 ? "necesitaba" : "necesita"} ${day.replace(/^(era )?para /, "")}`,
   withdrew: (name, hour) => `${name ? `${name} lo` : "Se"} retiró a las ${hour}`,
   given: (name) => name.trim().split(/\s+/)[0],
-  asks: (name, asks) => (name ? `${name} ${asks}` : first(asks)), words: (who, words) => `${who}: «${words}»`, noted: (name) => `La apuntó ${name}`, expired: (day) => `Venció ${day.replace(/^era para /, "")}`, for: (day) => day[0].toUpperCase() + day.slice(1), at: (day, hour) => `${day}, a las ${hour}`,
+  asks: (name, asks) => (name ? `${name} ${asks}` : first(asks)), words: (words) => `: «${words}»`, noted: (name) => `La apuntó ${name}`, expired: (day) => `Venció ${day.replace(/^era para /, "")}`, for: (day) => day[0].toUpperCase() + day.slice(1), at: (day, hour) => `${day}, a las ${hour}`,
   // An appointment whose hour is past: it can still be marked.
   pastName: "Su hora ya ha pasado", wasAt: (day, hour) => `Era ${day.toLowerCase()}, a las ${hour}`,
   urgent: "Urgente",

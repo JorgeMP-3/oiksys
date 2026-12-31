@@ -89,6 +89,9 @@
 .ok-cl-next span { text-wrap: balance; overflow-wrap: anywhere; }
 .ok-cl-next small { display: block; margin-top: 0.125rem; font-size: 0.875rem; opacity: 0.86; }
 .ok-cl-next .is-last { font-size: 0.875rem; opacity: 0.86; }
+/* What somebody ended before its day, crossed out where it was. */
+.ok-cl-next .is-off b { font-weight: 450; }
+.ok-cl-next s { text-decoration: line-through 1px color-mix(in srgb, currentColor 65%, transparent); }
 .ok-cl-who [data-found], .ok-cl-person[data-found] { box-shadow: 0 0 0 0.625rem color-mix(in srgb, currentColor 16%, transparent), -0.875rem 0 0 0 currentColor; }
 
 /* ── What waits: the largest thing of the page ──────────────────────────── */
