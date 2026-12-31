@@ -101,11 +101,11 @@ export function clientView({ clients, data, blocks, known, offered, card, people
       ${page.more.map((one) => html`<a class="ok-cl-rest" href=${one.href}>${T.work.more(one.n, one.app)}</a>`)}</section>`;
   }
   const task = (one) => html`<li data-key=${one.key}><a href=${one.row.href ?? inHome(one)} target=${one.row.out ? "_blank" : nothing} rel=${one.row.out ? "noopener" : nothing}><time datetime=${one.due ?? nothing} ?data-late=${one.late}>${one.due ? datedDay(one.due) : T.tasks.noDay}</time><span>${one.title}</span></a></li>`;
-  /** The ones of whoever looks, and the way to the ones of everybody, which OikSys does not have. */
-  function tasks(one, { tasks: list }) {
+  /** The ones of whoever looks, and the way to the ones of everybody, which OikSys does not have. `alone`: nothing else is on the page, and the way to Tareas is not left out. */
+  function tasks(one, { tasks: list }, alone) {
     const own = app("plane-tasks"), root = data.plane && data.workspace && `${data.plane}/${encodeURIComponent(data.workspace)}/`;
     const all = root ? html`<a href=${root + (one.plane ? `projects/${encodeURIComponent(one.plane)}/issues/` : "")} target="_blank" rel="noopener">${T.tasks.all}</a>` : own ? html`<a href=${own.href}>${T.tasks.open(own.label)}</a>` : nothing;
-    if (!list.length) return html`${away(one)}${root ? html`<p class="ok-cl-part ok-cl-only">${all}</p>` : nothing}`;
+    if (!list.length) return html`${away(one)}${root || (own && alone) ? html`<p class="ok-cl-part ok-cl-only">${all}</p>` : nothing}`;
     return html`<section class="ok-cl-part" aria-labelledby="ok-p-tasks"><header class="ok-cl-head"><h3 class="ok-cl-h" id="ok-p-tasks">${T.tasks.name}</h3>${all}</header>
       <ul class="ok-cl-tasks is-own">${repeat(some("tasks", list, TASKS), ({ key }) => key, task)}</ul>${rest("tasks", list, TASKS, T.lead.rest)}${away(one)}</section>`;
   }
@@ -138,7 +138,7 @@ export function clientView({ clients, data, blocks, known, offered, card, people
     // What is known and every application have said no: they see who the client is, and nothing more. An empty client is another thing,
     // and so are something that could not be read and Tareas, which has no block that says no: whoever has it may see their tasks here.
     const missing = away(one) !== nothing || clients.workLacks().length || clients.workUnseen(one.id).length, parts = own.filter(({ id }) => !["card", "reads"].includes(id));
-    const only = parts.length > 0 && parts.every(({ id }) => clients.answer(id)?.refused) && !app("plane-tasks") && !missing && !now.lead && ![now.others, now.arrived, now.pieces, now.tasks].some((all) => all.length);
+    const alone = parts.length > 0 && parts.every(({ id }) => clients.answer(id)?.refused) && !missing && !now.lead && ![now.others, now.arrived, now.pieces, now.tasks].some((all) => all.length), only = alone && !app("plane-tasks");
     return html`<article class="ok-cl" aria-labelledby="ok-client-title" ?data-lead=${whole && now.lead && !deciding} ?data-known=${sees}>
       ${who(one, now, deciding)}
       <div class="ok-cl-main">${deciding ? offered.stage(one.id) : html`
@@ -147,7 +147,7 @@ export function clientView({ clients, data, blocks, known, offered, card, people
         <div class="ok-cl-do">${lacking(one, own)}
           ${lines("others", T.lead.others, now.others)}
           ${only ? quiet(asking(T.only)) : html`${work(one, now)}
-          ${tasks(one, now)}`}
+          ${tasks(one, now, alone)}`}
           ${lines("arrived", T.lead.arrived, now.arrived)}
           ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
           ${dated.length ? html`<div class="ok-blocks">${period()}${repeat(dated, ({ id }) => id, (block) => blockOf(block, one))}</div>` : nothing}

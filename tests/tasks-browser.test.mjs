@@ -147,7 +147,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.doesNotMatch((await page.goto(company.address + "/tareas/")).url(), /\/tareas\//);
     });
 
-    open("the page of a client says calmly that Plane is not connected, with the way to it, until it is", async ({ page, company, member, first, name, go, enter, connect }) => {
+    open("the page of a client says calmly that Plane is not connected, with the way to it, until it is", async ({ page, api, company, member, first, grant, name, go, enter, connect }) => {
       // Whoever has Tareas and nothing else of a client does not read that they have to ask for more, whatever is missing.
       const only = page.getByText("solo puedes ver quién es"), client = async (link) => {
         await go(`/next/clientes/?cliente=${first}`);
@@ -159,6 +159,8 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await enter("empleado");
       await client("Tus tareas de Plane aún no están conectadas");
       await enter("dueno");
+      const { id: empty } = (await api("/api/admin/client-registry", "POST", { name: "Taller Sin Nada" })).body, { version } = (await api("/api/admin/permisos")).body, both = grant(member, [first, empty]);
+      assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [both, { ...both, app: "clientes" }] })).status, 200);
       await name(member, "mateo@example.test");
       await enter("empleado");
       await client("Conecta tu cuenta de Plane");
@@ -166,11 +168,9 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await page.locator(".tar").getByText("Conecta tu cuenta de Plane").first().waitFor();
       await connect("plane_api_member");
       await client(null);
-      const { tasks } = company.plane.projects[bookshop], left = tasks.splice(0);
-      await go(`/next/clientes/?cliente=${first}`);
-      await page.locator(".ok-cl-do:not(:has(.ok-wait))").waitFor();
-      assert.equal(await only.count(), 0);
-      tasks.push(...left);
+      await go(`/next/clientes/?cliente=${empty}`);
+      await page.locator(".ok-cl-do").getByRole("link", { name: "Abrir Tareas" }).waitFor();
+      assert.equal(await said(page.locator(".ok-cl-do")), "Abrir Tareas");
       company.plane.fault = () => 500;
       await go(`/next/clientes/?cliente=${first}`);
       await page.getByText("Falta por leer: Tareas.", { exact: true }).waitFor();
