@@ -276,30 +276,31 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
     } finally { await context.close(); }
   });
 
+  const person = (page, name) => page.locator(".adp-row .ok-row-main").filter({ hasText: name });
   await t.test("an administrator can invite a team member or guest and close an existing member's access", async () => {
     await visit(false, "empleado", async employee => {
       await visit(false, "dueno", async (admin, go) => {
-        const panel = admin.locator(".ok-panel"), dialog = admin.locator("dialog[open]");
-        const invite = async (name, mail, role) => {
+        const panel = admin.getByRole("article"), dialog = admin.locator("dialog[open]");
+        const invite = async (name, mail, role, description) => {
           await go("/equipo/");
+          await admin.getByLabel("Un correo", { exact: true }).fill(mail);
           await admin.getByRole("button", { name: "Invitar" }).click();
           await dialog.getByLabel("Nombre").fill(name);
-          await dialog.getByLabel("Correo").fill(mail);
+          assert.equal(await dialog.getByLabel("Correo").inputValue(), mail);
           await dialog.getByLabel("Puesto").selectOption(role);
           await dialog.getByRole("button", { name: "Enviar invitación" }).click();
-          await admin.getByRole("heading", { name, level: 2 }).waitFor();
+          await person(admin, name).and(admin.locator('[aria-current="true"]')).waitFor();
+          await panel.getByRole("heading", { name: name.split(" ")[0] + " aún no ha entrado", level: 2 }).waitFor();
+          assert.match(await panel.locator(".adp-lin").innerText(), description);
         };
-        await invite("Sara Jara", "sara@veta.example", "carpentry");
-        assert.match(await panel.innerText(), /^Del equipo[^]*Carpintería/);
-        await invite("Inés Oliva", "ines@veta.example", "client");
-        assert.match(await panel.innerText(), /^De fuera del equipo/);
-        await go("/equipo/");
-        await admin.locator(".adm-row", { hasText: "Mateo Lino" }).getByRole("link").click();
-        await panel.getByRole("button", { name: "Más" }).click();
-        await admin.getByRole("menuitem", { name: "Quitar el acceso" }).click();
-        assert.match(await dialog.innerText(), /¿Quitar el acceso a Mateo Lino\?/);
-        await dialog.getByRole("button", { name: "Quitar el acceso" }).click();
-        await panel.getByRole("button", { name: "Devolver el acceso" }).waitFor();
+        await invite("Sara Jara", "sara@veta.example", "carpentry", /^Carpintería\./);
+        await invite("Inés Oliva", "ines@veta.example", "client", /^Es de fuera del equipo\./);
+        await person(admin, "Mateo Lino").click();
+        await panel.getByRole("button", { name: "Se va de la empresa" }).click();
+        await panel.getByRole("heading", { name: "Mateo se va" }).waitFor();
+        await panel.getByRole("button", { name: "Quitarle el acceso" }).click();
+        await panel.getByText("Mateo Lino ya no entra en OikSys").waitFor();
+        await admin.getByRole("button", { name: "Devolverle el acceso" }).waitFor();
       });
       assert.equal((await employee.request.get("/auth/session")).status(), 401);
       assert.equal((await employee.request.get("/api/bff/v1/my-clients")).status(), 401);
@@ -309,18 +310,29 @@ test("pnpm start:workshop serves the portal and enforces the workshop directory"
     await visit(false, "pendiente", async (page, open, user) => {
       assert.equal(user.is_guest, true);
       assert.equal((await page.request.get("/api/bff/v1/my-clients")).status(), 403);
-      await visit(false, "dueno", async (admin, go) => {
+      await visit(false, "dueno", async (admin, go, owner) => {
+        assert.equal(owner.is_owner, true);
         await go("/equipo/");
-        const panel = admin.locator(".ok-panel"), dialog = admin.locator("dialog[open]");
-        await admin.locator(".adm-row", { hasText: "Lucía Roble" }).getByRole("link").click();
-        assert.match(await panel.innerText(), /propietario del portal/);
-        // Nobody closes the access of the owner, nor changes where they are from, nor asks them for what they are always asked.
-        assert.deepEqual(await panel.locator(".ok-panel-do").getByRole("button").allInnerTexts(), ["Dar un permiso", "Cambiar puesto"]);
-        await admin.locator(".adm-row", { hasText: "Bruno Olmo" }).getByRole("link").click();
-        await panel.getByRole("button", { name: "Decir de dónde es" }).click();
-        await dialog.getByLabel("Del equipo", { exact: true }).check();
-        await dialog.getByRole("button", { name: "Guardar" }).click();
-        await panel.getByRole("button", { name: "Dale un puesto" }).waitFor();
+        const panel = admin.getByRole("article");
+        await person(admin, owner.display_name).click();
+        await panel.getByRole("button", { name: "Cambiar tu puesto" }).waitFor();
+        // No departure, change of membership or menu with either action for the owner.
+        assert.deepEqual(await panel.locator(".adp-one").getByRole("button").allInnerTexts(), ["Cambiar tu puesto"]);
+        const { csrf_token } = await (await admin.request.get("/auth/session")).json();
+        const headers = { "x-csrf-token": csrf_token };
+        assert.equal((await admin.request.post("/api/admin/identities", { headers, data: { orden: "desactivar", user_id: owner.id } })).status(), 403);
+        assert.equal((await admin.request.put("/api/admin/membership", { headers, data: { user_id: owner.id, member_type: "client" } })).status(), 400);
+        await person(admin, "Bruno Olmo").click();
+        await panel.getByRole("heading", { name: "¿Bruno Olmo es del equipo?" }).waitFor();
+        // The workshop offers just one role. Interrupt that second write after the real membership change.
+        await admin.route("**/api/admin/roles", route => route.request().method() === "PUT" ? route.abort() : route.continue());
+        const interrupted = admin.waitForEvent("requestfailed", request => request.method() === "PUT" && request.url().endsWith("/api/admin/roles"));
+        await panel.getByRole("button", { name: /^Es del equipo/ }).click();
+        assert.deepEqual((await interrupted).postDataJSON(), { user_id: user.id, role: "carpentry" });
+        await go("/equipo/");
+        await person(admin, "Bruno Olmo").click();
+        await panel.getByRole("heading", { name: "Bruno es del equipo y no tiene puesto" }).waitFor();
+        await panel.getByRole("button", { name: "Darle un puesto" }).waitFor();
       });
       await open("/next/");
       const current = (await (await page.request.get("/auth/session")).json()).user;
