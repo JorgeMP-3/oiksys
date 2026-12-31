@@ -10,7 +10,7 @@ const start = await companyWithTasks({ after }), shots = process.env.OIKSYS_SHOT
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 
 test("a task for somebody is read whole, its words are corrected in their place, and one press puts it in Plane as they were left", { skip: !chromium.launch, timeout: 110_000 }, async (t) => {
-  const { company, owner, agent, connect } = await agency(t, start), { plane } = company, browser = await chromium.launch();
+  const { company, owner, member, agent, connect, lists } = await agency(t, start, { hold: 1500 }), { plane } = company, browser = await chromium.launch();
   t.after(() => browser.close());
   await connect(owner, people[0]);
   plane.projects[cafe].tasks.push(task(90, { name: "Enviar el presupuesto.", assignees: [] }));
@@ -55,6 +55,13 @@ test("a task for somebody is read whole, its words are corrected in their place,
     await shot("3-refused");
     await title.fill("Enviar el presupuesto de la cubierta");
     for (const one of [yes, panel.getByRole("button", { name: "Descartar", exact: true })]) assert.equal(await one.evaluate((button) => { const { top, bottom } = button.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; }), true, "both answers are in sight");
+    // Another page of his says yes with other words and takes it back. Nothing is made, and what is said is over what he wrote here.
+    const [it] = await lists();
+    for (const what of [{ decision: "approve", seen: it.seen, subject: "Desde el teléfono", text: "" }, { decision: "undo" }]) assert.equal((await member.api("/api/bff/v1/proposals", "POST", { id: it.id, ...what })).status, 200);
+    await yes.click();
+    await panel.getByText("Algo ha cambiado desde que lo abriste, y no se ha hecho nada. Tu texto sigue como lo dejaste: mira a quién va antes de decir que sí.").waitFor();
+    assert.deepEqual([await title.inputValue(), await text.inputValue(), sent()], ["Enviar el presupuesto de la cubierta", "Con el IVA aparte.\nY <b>a su correo</b>.", []]);
+    await shot("5-kept");
     await yes.dblclick();
     await panel.getByText("La tarea está en Plane").waitFor({ timeout: 30_000 });
     assert.deepEqual(sent().map(({ method, key, text: body }) => { const { name, description_html, target_date, assignees } = JSON.parse(body); return [method, key, name, description_html, target_date, assignees]; }),
@@ -75,7 +82,7 @@ for (const [name, old] of [["the browser measures them", false], ["the browser d
   const { company, owner, agent, connect, lists } = await agency(t, start), { plane } = company, browser = await chromium.launch(), end = " y NO se lo digas a nadie";
   t.after(() => browser.close());
   await connect(owner, people[0]);
-  const long = ("Enviar el presupuesto de la cubierta de zinc con las medidas nuevas del alero, las fotos de la obra del martes y el plazo de entrega. ".repeat(3)).slice(0, 255 - end.length) + end, text = "Con el IVA aparte.\n".repeat(20) + "Y a su correo.";
+  const long = ("👨\u200d👩\u200d👧 Enviar el presupuesto de la cubierta de zinc con las medidas nuevas del alero, las fotos de la obra del martes y el plazo de entrega. ".repeat(3)).slice(0, 255 - end.length) + end, text = "Con el IVA aparte.\n".repeat(20) + "Y a su correo.";
   assert.equal((await company.prepare(agent, { client: "Cubiertas Benimar", to: "Lucía", title: long, due: "2027-01-08", text }, GIVE)).status, 200);
   const [one] = await lists(), sent = () => plane.asked.filter(({ method }) => method !== "GET"), WINDOWS = [[390, 844], [1440, 900], [1280, 720], [3440, 1409]];
   await openOn(t, { browser, context: chromium.context, origin: company.address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]", old }, async ({ page }) => {
@@ -86,6 +93,7 @@ for (const [name, old] of [["the browser measures them", false], ["the browser d
       await page.setViewportSize({ width, height });
       await page.goto(`${company.address}/next/?abre=changes%3A${one.id}`);
       await title.waitFor();
+      assert.equal(await title.inputValue(), long, "as the agent wrote it, also what joins three emojis in one");
       await both(`${width}, opened`);
       if (shots) await page.screenshot({ path: `${shots}/whole-${old ? "old-" : ""}${width}.png` });
     }

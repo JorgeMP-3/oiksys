@@ -125,7 +125,7 @@ The agent gets `{"result": "prepared", "operation", "subject", "things", "until"
 `without` is only yes or no: who does not go, by name, is for its person, and so are the `notes`.
 
 **A name of a person.** Accents and capitals do not matter, and whole words of a name are enough when they are of only one person of the
-company: «Lucía». The whole name is read before the yes. A name is of nobody, with the same 404, when it is of the person who asks, when
+company: «Lucía». The whole name is read before the yes. A name is of nobody, with one same 404, `no_person`, when it is of the person who asks, when
 somebody else is called the same or would look the same on a screen (an accent, a letter of another alphabet, a character that is not seen),
 or when that person does not reach the client in that program. The limits of lists, and then what is asked for, are looked at before any name: their refusals are
 the same whoever is named, and nothing is counted. Only when all of that is right a name is said to be of nobody, and then each one counts: six in one call are six. A right one
@@ -135,7 +135,7 @@ If somebody is called another way, or another person comes to look the same, a l
 | It answers | When |
 |---|---|
 | 400 `invalid_request`, with `field` | The input is not the one of the card. `field` says where: `copies.0.due` |
-| 404 `not_found` | The consent is not there, or a client or a person that was named is of nobody, of two or out of the reach of this person. It never says which. A person, only once the limits and the rest of the change have been looked at |
+| 404 `not_found` | The consent is not there, or a client or a person that was named is of nobody, of two or out of the reach of this person. It never says which. A person, only once the limits and the rest of the change have been looked at: with `reason: "no_person"` the client and everything else are right, and whether that name is of nobody, of two, of whoever asks or of somebody who does not reach that client is not said (T, `tests/give-a-task.test.mjs`) |
 | 409 `refused`, with `reason` | It cannot be done like that, and the clients were right. `no_project` and `no_permission`, with the `client`, that this person sees, and `too_many` are of the portal. Tareas has `no_kinds` and `kinds_unreadable`, when the company [has not said its kinds of piece](oiksys-plane-tasks-v1.md#the-kinds-of-piece) or the file cannot be read, `not_theirs`, of a task of somebody else or that is not there, `same_title`, when [another open one is called the same](#giving-somebody-a-task), `same_client`, `repeated`, `is_over`, `only_inside`, `shared`, `cannot_receive`, `is_a_step`, `outside`, `text_missing`, `text_split`, `price_missing`, `price_several`, `no_key` and those of [creating](oiksys-plane-tasks-v1.md#how-to-ask-for-it) |
 | 409 `already_proposed` | The same change waits for a yes, or is being done, also with its clients or tasks in another order |
 | 409 `program_off` | The company has the program [turned off for agents](oiksys-app-reads-v1.md#company-switches). Only for whoever could do it: the permission, the client and the consent are looked at first (T) |
@@ -218,6 +218,8 @@ A part ends as `done`, or as `stopped` with a reason:
 - If the letter of a reply was answered after that reply was prepared, it stops with `answered` and nothing leaves (T, `tests/mail-replies.test.mjs`).
 - If whoever was going to receive something no longer reaches that client or is called another way, that part stops with `cannot_receive` and the others go on (T,
   `tests/proposals-tasks.test.mjs`).
+- If whoever said yes is no longer in that project of Plane, or only looks at it, a copy or a task for somebody that has not begun stops with `outside`: to wait would not mend it (T,
+  `tests/give-a-task.test.mjs`, `tests/proposals-put-back.test.mjs`).
 - If the person loses a client that a part needs, that part stops with `client`. If they lose the permission, the consent or the agent, all that is left stops with
   `access` (T).
 
@@ -232,7 +234,7 @@ each thing was when it was seen, `people` if the part names somebody, and `name`
   down again and stops with `changed`, so that what Inicio says is there is what there is. This costs one request to Plane in each part that stops before it begins.
 - The way out does not remember which tasks are of the part, and refuses the next step. Tareas asks it for the piece by its identifier, which reminds it, and tries once more.
 
-(T, `tests/proposals-put-back.test.mjs`.) If the permission or the piece's client is lost at the same time as Tareas is put back, nobody can look, and what was there is not said.
+(T, `tests/proposals-put-back.test.mjs`.) If the permission, the piece's client or the place in that project of Plane is lost at the same time as Tareas is put back, nobody can look, and what was there is not said.
 
 With `leaves: false`, the portal asks for no project, even for a client with a link to Plane. In both passes `proyectos` is empty,
 `approval.project` is null, and the program checks the seal itself before changing its own data.
@@ -325,7 +327,7 @@ The portal checks the input and the client first. Then Citas answers 409 `refuse
 
 **When that minute already has another one.** Citas has no length of an appointment, so the same time is the same minute, as when moving.
 If one of them is of a client that this person sees in Citas, it is not prepared: `slot_busy`, without whose it is or what for. The agent says
-so and asks. Only if its person wants both it calls again with `both_at`, that same time: with another time in it, or without it, the answer is the same.
+so and asks. Which one it is, it says only if [its search](oiksys-agent-search-v1.md) gives it. Only if its person wants both it calls again with `both_at`, that same time: with another time in it, or without it, the answer is the same.
 Each refusal counts among the ones of the day, [as any other](#2-consent-and-preparation), so an agent does not go through the agenda by asking.
 If all of them are of clients that this person does not see, the agent is told nothing, with `both_at` or without it. In both cases the person reads
 in Inicio, in the `notes` that the agent never gets, that it will coincide with another one (T, `tests/appointment-making.test.mjs`).
@@ -351,7 +353,7 @@ It says what is wrong in this order, so that nothing that it says of a task depe
 |---|---|
 | 404 `not_found` | The client is not there, is not theirs, or they may not create tasks in it: the three are the same. And, last of all, a name of nobody, [as in any list](#2-consent-and-preparation) |
 | `outside` | Whoever asks is not in that project of Plane, or only looks at it |
-| `same_title` | That project has an open task with that name already, that whoever asks sees there. Accents, capitals, spaces, a character that is not seen and the point at the end do not count. The agent says so and asks. Only if its person wants both it calls again with `same_title`, **that same title**: with another one in it, or without it, the answer is the same |
+| `same_title` | That project has an open task with that name already, that whoever asks sees there. Accents, capitals, spaces, a character that is not seen and the punctuation signs at the end, however many there are, do not count: «Migrar a C#» is «Migrar a C», and «Subir el 5%» is «Subir el 5». The agent says so and asks. Only if its person wants both it calls again with `same_title`, **that same title**: with another one in it, or without it, the answer is the same |
 | `cannot_receive` | The person has not connected their account, is not in that project of Plane or only looks at it, or does not reach the client in Tareas. It is looked at when everything else is right |
 
 Each refusal counts among the ones of the day, so an agent does not go through the names of the tasks or the people by asking.
@@ -362,7 +364,7 @@ The `seal` has `title`, `text`, `due`, `to`, who receives it, `people`, with the
 
 **Two yeses for the same make one task.** Just before creating it Tareas reads that project again, one task at a time for each project. It stops with `same_title` if there is an open one with that name that is not in `same`: another list of the
 same person, the one of somebody else at the same moment, or one that somebody wrote in Plane by hand. If one with that name has left and nobody knows yet whether it is there, it waits until that is known.
-With an account that is not `by`, `changed`; and if whoever was going to receive it no longer can, `cannot_receive`. In all of them nothing is created (T, `tests/give-a-task.test.mjs`).
+With an account that is not `by`, `changed`; if whoever said yes is not in that project any more, `outside`; and if whoever was going to receive it no longer can, `cannot_receive`. In all of them nothing is created (T, `tests/give-a-task.test.mjs`).
 
 The task has the `external_id` of its part, so an answer that is lost, a cut or an older copy of Tareas put back never makes a second one: it is looked for by it first. If Plane says that it is there without the person who was going to have it, it is `differs`.
 Whoever receives it is in the same request that creates it, and Plane tells nobody of that: they find it in Inicio, like any other of theirs.

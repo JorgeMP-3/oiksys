@@ -371,7 +371,8 @@ export class Proposals {
       if (!answer) {
         await this.db.tx(async tx => { await this.permissions.lock(tx); await this.#guess(tx, given, between ? 1 : nobody); });
         if (between) fail(409, "refused", { reason: "not_linked" });
-        hidden();
+        // Everything else has been looked at and is right, the client too: only the name of a person is of nobody, and why is not said.
+        fail(404, "not_found", { reason: "no_person" });
       }
       if (personal) digest = personal.digest(op, answer.parts[0], input);
       const { one, active: current } = await this.connection(given);
