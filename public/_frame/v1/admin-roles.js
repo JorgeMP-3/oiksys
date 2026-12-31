@@ -7,11 +7,11 @@ import Profile from "./es-profile.js";
 import T from "./es-work.js";
 import R from "./es-admin-roles.js";
 import { LIST, reasons, levelOf, listOf, settingOf, thingOf } from "./admin-model.js";
-import { button, facts } from "./work-controls.js";
+import { roleDetail } from "./admin-role.js";
+import { facts } from "./work-controls.js";
 
-const p = A.permits;
-
-export function rolesView({ admin, leads, onlyOwner, row, head, seesOf, lacks, admins, panel, permits, sections, data, about, controls, mark, more, looks }) {
+export function rolesView(options) {
+  const { admin, leads, row, head, seesOf, lacks, admins, main, sections, data, about, controls, mark, more, looks } = options;
   const state = admin.state;
   const roles = () => html`${lacks()}${head([A.facts.role, A.facts.people, A.cols.sees, "", A.facts.admins])}<ul class="ok-rows">${repeat(admin.roles(), (one) => one.id, (one) => { const why = reasons(state().permits, one), sees = seesOf(why, one.id); return row(one, html`<b>${one.label}</b><span class="adm-role">${A.roles.people(one.people.length)}</span><span class="adm-sees">${sees.length ? A.sees(sees) : A.nothing}</span>${why.taken.length ? html`<span class="adm-apart is-ask" data-late>${A.asks.invalid}</span>` : nothing}${admins().includes(one.id) ? html`<span class="adm-status">${A.roles.admins}</span>` : nothing}`); })}</ul>`;
   /** The pages whose level is not changed here: each application decides it with its own rules. */
@@ -19,17 +19,10 @@ export function rolesView({ admin, leads, onlyOwner, row, head, seesOf, lacks, a
     const open = sections(false).filter((one) => !["home", "clients", "administration"].includes(one.id)).map((one) => [one.label, levelOf(state().access, role, one.id)]).filter(([, level]) => level !== "none");
     return open.length ? html`<li><span><b>${A.list(open.map(([label, level]) => (level === "partial" ? `${label} (${A.levels.partial.toLowerCase()})` : label)))}</b><small><span>${A.roles.fixed}</span></small></span></li>` : nothing;
   }
-  function role(one) {
-    const own = admin.locked(one), level = (section) => levelOf(state().access, one.id, section.id);
-    return panel({ kind: A.kinds.role, sign: "administration", title: one.label, actions: own ? nothing : button({ label: p.give, variant: "primary", click: () => admin.pick(null, { target: one, give: true }) }), body: html`
-      ${onlyOwner(one)}
-      ${facts([[A.facts.people, one.people.length ? html`<span class="adm-people">${one.people.map((who) => leads(who, "people"))}</span>` : A.roles.people(0)], [A.facts.admins, admins().includes(one.id) ? A.roles.adminsYes : A.roles.adminsNo]])}
-      ${permits(one)}${post(one)}
-      ${sections().length ? html`<section class="ok-block-of" aria-labelledby="ok-pages"><header><h3 id="ok-pages">${A.roles.pages}</h3></header><ul class="ok-todos">${sections().map((section) => html`<li><span><b>${section.label}</b><small><span>${A.levels[level(section)]}</span></small></span>${own ? nothing : html`<span class="adm-do">${button({ label: p.change, click: () => admin.ask("level", { role: one.id, section: section.id, label: section.label, level: level(section), before: level(section), people: one.people }) })}</span>`}</li>`)}${fixedPages(one.id)}</ul></section>` : nothing}` });
-  }
   function post(one) {
     const original = about.find(role => role.id === one.id);
-    if (!original) return nothing;
+    const fixed = fixedPages(one.id);
+    if (!original) return fixed === nothing ? nothing : html`<details class="adm-base"><summary>${A.roles.pages}</summary><ul>${fixed}</ul></details>`;
     const { install, pending } = original, words = Profile.posts;
     const menu = roleMenu(original.menu, data.catalogue, T.titles.clients);
     return html`<details class="adm-base"><summary>${words.title}</summary>
@@ -37,6 +30,7 @@ export function rolesView({ admin, leads, onlyOwner, row, head, seesOf, lacks, a
         [words.part, original.partial.length ? original.partial.map(([label, part]) => html`<p>${label}${part ? html`<small>${part}</small>` : nothing}</p>`) : null],
         [words.not, original.none.length ? A.list(original.none) : null],
         [words.plugins, install.length || pending.length ? html`${A.list(install)}${pending.length ? html`<small>${R.soon} · ${A.list(pending)}</small>` : nothing}` : null]])}
+      ${fixed === nothing ? nothing : html`<ul>${fixed}</ul>`}
       <small>${words.note} ${admin.local ? "" : words.plane}</small>
     </details>`;
   }
@@ -67,7 +61,7 @@ export function rolesView({ admin, leads, onlyOwner, row, head, seesOf, lacks, a
     const why = reasons(all, one);
     const opens = ({ thing, limit }) => thing.id !== LIST && (thing.id !== "mcp" || admin.agentsDoor) && limit.value.length;
     const apps = [...new Set(why.given.filter(opens).map(line => line.thing))];
-    return html`<section class="adm-role-card" data-role=${one.id}>
+    return html`<section class="adm-role-card adm-row" data-role=${one.id} data-key=${one.id}>
       <h3>${one.label}</h3>${faces(one.people)}
       <h4>${R.opens(count, apps.length, limit === "*")}</h4>
       <div class="adm-role-apps">${apps.map(app => html`<span>${mark(app.id, app.label)}<small>${app.label}</small></span>`)}</div>
@@ -77,7 +71,7 @@ export function rolesView({ admin, leads, onlyOwner, row, head, seesOf, lacks, a
         ${toggle("factor", "mfa.roles", one, R.second, R.secondNote)}
       </div>
       ${post(one)}
-      <div class="adm-history">${leads(one, "roles", admin.locked(one) ? R.see : R.change)}</div>
+      <div class="adm-history">${main(one, admin.locked(one) ? R.see : R.change)}</div>
     </section>`;
   }
   function guests() {
@@ -94,5 +88,5 @@ export function rolesView({ admin, leads, onlyOwner, row, head, seesOf, lacks, a
       <section class="ok-list-area adm-settings"><h3>${R.others}</h3>${more.topics(row, state().topics.map(one => ({ ...one, view: "settings" })))}</section>
     </div>`;
   }
-  return { board, list: roles, detail: role };
+  return { board, list: roles, detail: roleDetail(options) };
 }

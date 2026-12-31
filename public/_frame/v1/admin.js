@@ -26,7 +26,7 @@ const top = band({ onAction: () => admin.ask("invite", { name: "", email: "", ro
 const show = () => {
   const { kind, view, open, has } = admin.state(), one = kind === "ready" && open ? admin.one() : null;
   top.view(view === "settings" ? homeOf(open) : view);
-  top.open(Boolean(open) && view !== "record");
+  top.open(Boolean(open) && view !== "record" && view !== "roles");
   // Without the service that sends invitations there is nobody to invite from here.
   top.offer(["ready", "secondFactor"].includes(has.invites) && view === "people");
   const name = one && (one.name ?? A.settings[one.id]?.[0]);
