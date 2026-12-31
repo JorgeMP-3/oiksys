@@ -18,7 +18,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     // «Tu empresa» is a page of its own.
     const rows = page.locator(".ok-list-area .ok-row-main[href*='abre=']"), list = page.url(), title = page.locator(".ok-panel #ok-admin-title");
     const settings = await rows.evaluateAll((all) => all.map((row) => ({ name: row.querySelector("b").textContent.trim(), to: row.getAttribute("href") })));
-    assert.equal(settings.length, 8, "the settings of a company with Plane and with agents");
+    assert.equal(settings.length, 9, "the settings of a company with Plane and with agents");
     for (const { name: setting, to } of settings) {
       await page.locator(`.ok-row-main[href="${to}"]`).click();
       await title.filter({ hasText: setting }).waitFor();

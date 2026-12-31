@@ -87,7 +87,8 @@ export function toolReference(dir, name, address) {
     ? run("git", ["-C", dir, "log", "-1", "--format=%H%n%B", "HEAD"]).stdout : null;
   const id = reference(message) ?? randomUUID();
   const base = message?.match(/^([a-f0-9]{40})\nVersion /)?.[1] ?? message?.match(/^Base: ([a-f0-9]{40})$/m)?.[1];
-  writeRecord(dir, { ...record, name, reference: id, ...(base && { base }) });
+  const draft = message?.match(/^([a-f0-9]{40})\nSave work in progress\n/)?.[1];
+  writeRecord(dir, { ...record, name, reference: id, ...(base && { base }), draft: draft ?? null });
   return id;
 }
 
@@ -236,7 +237,7 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
   let found = await api("GET", `/repos/${owner}/${name}`);
   const remember = (files = [], base = null) => {
     if (!forwarded) writeRecord(dir, { ...record, repositories: address, id: found.body.id, name, reference: tool, files,
-      ...(base && { base, seen: base, prepared: null, previous: null, restore: null }) });
+      ...(base && (draft ? { draft: base } : { base, seen: base, prepared: null, previous: null, restore: null })) });
   };
   const created = found.status === 404;
   if (created) {
@@ -291,12 +292,14 @@ export async function handIn(dir, manifest, tree, { address, login = personLogin
   };
   if (draft) {
     const before = refs.get("refs/there/draft");
-    if (before && git(own, ["rev-parse", `${before}^{tree}`]).trim() === tree) return done(true);
+    if (before && git(own, ["rev-parse", `${before}^{tree}`]).trim() === tree) return done(true, before);
+    // Reading the publication does not mean the person has seen somebody else's unfinished work.
+    if ((before ?? null) !== (record?.draft ?? null)) fail("anotherDraft");
     // The owner may not even be filled in yet.
     const commit = git(own, ["-c", "user.name=OikSys", "-c", "user.email=kit@oiksys.invalid", "commit-tree", tree,
       ...(before ? ["-p", before] : []), "-m", "Save work in progress", "-m", `Tool: ${tool}`, ...(point.base ? ["-m", `Base: ${point.base}`] : [])]).trim();
-    git(own, ["push", "--quiet", remote, `${commit}:refs/heads/draft`], { env: secret });
-    return done(false);
+    git(own, ["push", "--quiet", `--force-with-lease=refs/heads/draft:${before ?? ""}`, remote, `${commit}:refs/heads/draft`], { env: secret });
+    return done(false, commit);
   }
   const versions = versionsOnMain(own, main, refs), tag = `v${manifest.version}`, mine = tag.match(VERSION);
   if (refs.has(`refs/tags/${tag}`)) {

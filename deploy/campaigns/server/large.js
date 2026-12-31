@@ -32,7 +32,7 @@ const line = (person, [who, what], { words, file, at, when, now = false, extra }
 function history(s) {
   const { piece, person, moment, list, going, decisions } = s, held = going(piece.id) ? decisions.of(piece.id) : null;
   // What has been pressed is not done until the server has said so: until then it is what was asked for, on its way.
-  const first = held ? [line(person(list.me), [held.decision === "approve" ? t.approve(held.n) : t.changes, ""], { words: held.text, when: t.onItsWay, now: true })] : [];
+  const first = held ? [line(person(list.me), [{ approve: t.approve(held.n), changes: t.changes, withdraw: t.withdraw }[held.decision], ""], { words: held.text, when: t.onItsWay, now: true })] : [];
   return html`<ol class="ok-layer-hist">${first}${piece.versions.flatMap(({ n, own, by, at, file, decision: one }) => [
     one ? line(person(one.by), t.did[one.what](one.own, person(one.by).name, n), { words: one.what === "changes" ? one.text : "", at: one.at, when: moment(one.at) }) : nothing,
     line(person(by), t.did.sent(own, person(by).name, n), { file, at, when: moment(at), extra: !one && n < piece.n ? t.noDecision : "" })])}</ol>`;
@@ -51,9 +51,9 @@ function about(s, one) {
     <h2 id="cam-title">${one.name}</h2>${one.due ? html`<p class="ok-layer-due ${late ? "is-late" : ""}">${t.due(dayOf(one.due), late)}</p>` : nothing}`;
 }
 
-/** The buttons. While somebody writes a change there is no «Aprobar»: only what sends it, and the way out. `early`: what a sending needs has not been read yet. */
+/** The buttons. While somebody writes a change, or is asked whether they withdraw the piece, only what does it, and the way out. `early`: what a sending needs has not been read yet. */
 function acts(s) {
-  const { piece, shown, writing, settled, going, resting, field, pictureOf, person, giving, alone, decisions } = s, early = !decisions.can(), front = piece.versions.find(({ n }) => n === shown) ?? piece.versions[0], inFront = front.n === piece.n, calm = (does) => (event) => { if (!resting(event)) does(); };
+  const { piece, shown, last, writing, taking, settled, going, resting, field, pictureOf, person, giving, alone, decisions } = s, early = !decisions.can(), front = piece.versions.find(({ n }) => n === shown) ?? piece.versions[0], inFront = front.n === piece.n, calm = (does) => (event) => { if (!resting(event)) does(); };
   if (going(piece.id) || settled === piece.id) {
     const next = s.waitsFor(), thumb = next && s.small.get(next.picture);
     return next ? html`<button type="button" class="ok-btn is-primary ok-layer-next" @click=${calm(() => s.go({ item: next.id }, { instead: true }))}><img data-small=${next.picture} src=${thumb || nothing} alt=""><span><small>${t.upNext}</small>${next.name}</span></button>` : html`<button type="button" class="ok-btn is-primary" @click=${calm(s.close)}>${t.ready}</button>`;
@@ -61,8 +61,12 @@ function acts(s) {
   if (writing) return html`<label class="ok-sr" for="cam-what">${t.what}</label>${field}<p class="cam-hint" id="cam-hint">${t.draft}</p>
     <button type="button" class="ok-btn is-primary" ?disabled=${!inFront || early} @click=${calm(() => s.decide("changes"))}>${t.send(front.own ? "" : person(piece.by).name)}${key(t.enter)}</button><button type="button" class="ok-btn" @click=${() => s.write(false)}>${t.leave}${key(t.esc)}</button>`;
   if (piece.can.decide) return !inFront ? nothing : html`<button type="button" class="ok-btn is-primary" ?disabled=${!pictureOf(front).ready || early} @click=${calm(() => s.decide("approve"))}>${t.approve(piece.n)}</button><button type="button" class="ok-btn" @click=${calm(() => s.write(true))}>${field.dataset.of === piece.id && field.value ? t.resume : t.changes}</button>`;
+  // Only over what they have seen: a version that has come since is seen first.
+  const theirs = piece.can.withdraw && piece.n === last;
+  if (theirs && taking) return html`<div class="cam-take" role="group" aria-labelledby="cam-take" tabindex="-1"><b id="cam-take">${t.take(piece.name, s.clients.get(piece.client)?.name)}</b><span>${t.taken(piece.versions.length)}</span></div>
+    <button type="button" class="ok-btn is-primary" ?disabled=${early} @click=${calm(() => s.decide("withdraw"))}>${t.withdraw}</button><button type="button" class="ok-btn" @click=${calm(() => s.take(false))}>${t.leave}${key(t.esc)}</button>`;
   const waits = piece.state !== "review" ? nothing : html`<p class="cam-hint">${!piece.own ? t.waits : alone(piece.client) ? html`${t.alone} ${giving()}` : t.notMine}</p>`;
-  return html`${waits}${piece.can.upload ? html`<button type="button" class="ok-btn ${piece.state === "changes" ? "is-primary" : ""}" @click=${() => s.uploading(piece)}>${t.another(piece.n + 1)}</button>` : nothing}`;
+  return html`${waits}${piece.can.upload ? html`<button type="button" class="ok-btn ${piece.state === "changes" ? "is-primary" : ""}" @click=${() => s.uploading(piece)}>${t.another(piece.n + 1)}</button>` : nothing}${theirs ? html`<button type="button" class="ok-btn is-quiet" @click=${calm(() => s.take(true))}>${t.withdraw}</button>` : nothing}`;
 }
 /** What has come of what was pressed, and whether what is in front is the last there is. `newer`: it came while this person was looking at the one before, which does not change under their eyes. */
 function notes({ piece, shown, last, note, look }) {

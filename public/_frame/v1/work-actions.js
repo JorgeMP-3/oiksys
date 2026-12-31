@@ -60,7 +60,7 @@ export const LEAVES = new Set(["seen", "finish", "answer"]);
  */
 export function problemOf(status, body) {
   const code = body?.error?.code;
-  if (status === 409) return { kind: { only_inside: "inside", newer_version: "newer", already_answered: "answered" }[code] ?? "changed" };
+  if (status === 409) return { kind: { only_inside: "inside", newer_version: "newer", already_answered: "answered", withdrawn: "withdrawn" }[code] ?? "changed" };
   if (status === 404) return { kind: "gone" };
   if (status === 403) return { kind: "denied" };
   if (code === "result_unknown") return { kind: "unknown" };

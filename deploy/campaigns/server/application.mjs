@@ -27,6 +27,8 @@ const EACH = 3;
 const FREE = 3 * 1024 ** 3;
 
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
+// The only thing that the agent of a person asks here (docs/contracts/oiksys-agent-search-v1.md).
+const SEARCH = "campaigns.search@1", UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /**
  * What answers each request.
@@ -57,13 +59,16 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     if (now >= pass.exp) throw new Refused(401, "expired");
     return pass;
   }
-  async function whoAsks(token) {
+  async function whoAsks(token, req) {
     const pass = verified(token, "oiksys.identity.v1+jwt");
-    // With `canal` it is a tool or a program with a key of the person, and not the person looking at the picture.
-    if (pass.member_type !== "team" || ["canal", "herramienta", "intento"].some((name) => pass[name] !== undefined)) throw new Refused(403, "forbidden");
+    // With `canal` it is a tool, a program with a key of the person or their agent, and not the person looking at the picture. Their agent only searches.
+    const agent = pass.canal === "agent" && pass.operation === SEARCH && UUID.test(pass.connection_id) && req.method === "GET" && req.url.split("?")[0] === "/api/campanas/v1/buscar";
+    if (pass.member_type !== "team" || ["herramienta", "intento", "approval", "approved_part", ...(agent ? [] : ["canal"])].some((name) => pass[name] !== undefined)) throw new Refused(403, "forbidden");
     // The clients are the ones of now: the pass may have been made some seconds before the last one was registered.
     const [me, { clientes }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }), clientsFor(pass.sub, "leer")]);
     if (me.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
+    // To an agent, only the clients for which the portal has let it ask.
+    if (agent) return { person: pass.sub, reads: new Set(me.clientes.map(({ id }) => id).filter((id) => clientes.includes(id))), waiting: null };
     const reads = new Set(clientes);
     return { person: pass.sub, reads, waiting: reads.size ? null : await waitsFor(pass.sub) };
   }
@@ -163,14 +168,15 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
     return { ...pieces.list({ reads, can, person, client: ask.get("client"), approved: Number(ask.get("aprobadas") ?? 30) }), uploads, alone: await aloneIn(person, uploads), waiting };
   }
   async function write(path, req, { person, reads }) {
-    const body = await bodyOf(req), client = path === "pieza" ? body.client : pieces.find(body.id)?.client;
+    const body = await bodyOf(req), client = path === "pieza" ? body.client : pieces.clientOfPiece(body.id);
     if (!reads.has(client)) throw new Refused(404, "not_found");
     await must(person, ["decision", "inicio"].includes(path) ? "aprobar" : "editar", client);
     // The same decision, from Inicio (docs/contracts/oiksys-work-v1.md, «Answering a row of an application»): `revision` is the version that they saw.
     if (path === "inicio") { pieces.decide({ id: body.id, n: body.revision, key: body.key, decision: body.answer, text: body.words }, person); return [200, { done: true }]; }
+    if (path === "retirada") return [200, pieces.withdraw(body, person)];
     return path === "pieza" ? [201, pieces.make(body, person)] : path === "version" ? [201, pieces.add(body, person)] : [200, pieces.decide(body, person)];
   }
-  const READS = new Set(["lista", "pieza", "imagen", "miniatura", "miniaturas", "inicio", "cliente", "buscar"]), WRITES = new Set(["subida", "pieza", "version", "decision", "inicio"]);
+  const READS = new Set(["lista", "pieza", "imagen", "miniatura", "miniaturas", "inicio", "cliente", "buscar"]), WRITES = new Set(["subida", "pieza", "version", "decision", "inicio", "retirada"]);
 
   return async (req, res) => {
     const json = (status, body, headers = {}) => res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
@@ -183,7 +189,7 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
       }
       // Whoever opens the page without permission gets a page (docs/contracts/oiksys-work-v1.md).
       const opens = url.pathname === "/campanas/" && ["GET", "HEAD"].includes(req.method);
-      const who = await whoAsks(req.headers["x-oiksys-identity"]).catch((error) => { if (opens && error.status === 403) return null; throw error; });
+      const who = await whoAsks(req.headers["x-oiksys-identity"], req).catch((error) => { if (opens && error.status === 403) return null; throw error; });
       if (!who) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/` }).end();
       if (!url.pathname.startsWith("/api/")) {
         if (!file) return json(404, { error: { code: "not_found" } });

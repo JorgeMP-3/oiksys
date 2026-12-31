@@ -3,6 +3,7 @@
 // is public or of another tool.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -261,6 +262,36 @@ test("a private draft can be resumed elsewhere and is never part of a version", 
   assert.equal(inside("rev-list", "v0.1.0", "--not", "draft"), inside("rev-parse", "main"));
   assert.match((await devkit("guardar", other)).said, /^He guardado/);
   assert.equal(asksForLogin(), false);
+});
+
+test("two copies of the publication cannot replace each other's draft and a clone can resume it", async t => {
+  const { host, dir, devkit, inside, show } = await trial(t);
+  assert.equal((await devkit("proponer", tool, "--entregar", (await show()).code)).status, 0);
+  const commit = inside("rev-parse", "main"), plan = path.join(dir, "published.json");
+  writeFileSync(plan, JSON.stringify({ schema_version: "oiksys-edit.v1", name, repository: host.repositories.get(name).id,
+    published: { version: "0.1.0", commit }, reviewed: createHash("sha256").update(JSON.stringify(commit)).digest("hex") }));
+  const first = path.join(dir, "first"), second = path.join(dir, "second"), other = path.join(dir, "other");
+  const save = async copy => {
+    const asked = await devkit("guardar", copy);
+    return asked.said.includes("--confirmar") ? devkit("guardar", copy, "--confirmar", confirmation(asked)) : asked;
+  };
+  for (const folder of [first, second]) assert.equal((await devkit("continuar", plan, folder)).status, 0);
+  const source = folder => path.join(folder, "src/es.ts");
+  writeFileSync(source(first), "// Nora's week");
+  writeFileSync(source(second), "// Ana's lines");
+  assert.equal((await save(first)).status, 0);
+  const stopped = await save(second);
+  assert.equal(stopped.status, 1, stopped.said);
+  assert.match(stopped.said, /otro borrador/);
+  assert.equal(readFileSync(source(second), "utf8"), "// Ana's lines");
+  const cloned = spawn("git", ["clone", "-q", "--single-branch", "--branch", "draft", host.address + "/" + name + ".git", other]);
+  assert.equal(await new Promise(resolve => cloned.on("close", resolve)), 0);
+  assert.equal(readFileSync(source(other), "utf8"), "// Nora's week");
+  writeFileSync(source(other), "// Nora on another computer");
+  assert.equal((await save(other)).status, 0);
+  assert.match((await save(first)).said, /otro borrador/);
+  assert.equal(inside("show", "draft:src/es.ts"), "// Nora on another computer");
+  assert.equal(inside("rev-parse", "main"), commit);
 });
 
 test("only versions on main can be parents, even with version tags on a draft", async (t) => {
