@@ -50,7 +50,7 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
 
   open("a piece in large closes, wherever it was opened, on coming back at once or after a while", async ({ page, layer, go, back, late, left, take, home, there }) => {
     const search = async () => {
-      await go("/next/ayuda/");
+      await go(`/next/clientes/?cliente=${others[0]}`);
       await page.keyboard.press("/");
       await page.locator("[data-ok-search-input]").fill(POSTER);
       await page.locator(".ok-search-option", { hasText: POSTER }).first().click();
@@ -66,7 +66,7 @@ for (const { name, launch, context } of browsers(["computer"])) describe(name, {
       await comes();
       await layer.waitFor({ state: "detached" });
       // The page behind reads its own list at the same time.
-      await page.waitForFunction((name) => !document.body.innerText.includes(name), POSTER);
+      await page.waitForFunction((names) => !names.some((name) => document.body.innerText.includes(name)), [CLIENT, POSTER]);
       assert.deepEqual(await left(), [[], [], []], where);
     }
   });
