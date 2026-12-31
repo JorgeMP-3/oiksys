@@ -17,6 +17,7 @@ const access = (permits, person) => {
 
 export function applicationsView({ admin, looks, exits, send, redraw, leads, mark, settings, more, row, lacks }) {
   const state = admin.state;
+  const brand = document.querySelector(".ok-brand .ok-brand-mark")?.cloneNode(true) ?? html`<img src="/_frame/v1/brand/oiksys-mark-small.svg" alt="" width="72" height="72">`;
   let manual = false, picked = null, draft = null, writing = false, problem = "", done = "", link = "";
   const portrait = (person, size = "l") => face(looks.person(person), size);
   const title = person => person.mine ? A.you : person.name;
@@ -129,7 +130,7 @@ export function applicationsView({ admin, looks, exits, send, redraw, leads, mar
       <div class="adm-links"><h3>${P.ifLeaving}</h3>
         ${[...groups.values()].map(({ person, name, apps }) => html`<div class="adm-who">${person ? portrait(person) : mark("profile")}
           <span><b>${person?.mine ? A.you : name}</b><small>${A.list(apps)}</small></span></div>`)}
-        ${auto.length ? html`<div class="adm-who">${mark("apps")}<span><b>OikSys</b><small>${P.closed(A.list(auto.map(label)))}</small></span></div>` : nothing}
+        ${auto.length ? html`<div class="adm-who">${brand}<span><b>OikSys</b><small>${P.closed(A.list(auto.map(label)))}</small></span></div>` : nothing}
         ${more.topics(row, admin.topics().filter(one => one.id !== "programs"))}
       </div>
       <form class="adm-add" @submit=${event => { event.preventDefault(); if (!draft && !writing) edit({ url: link }); }}>

@@ -10,10 +10,9 @@ import { departurePanel } from "./admin-departures.js";
 import { leaving, read, send } from "./work-frame.js";
 import { LEVELS, LIST, admits, agentIn, clientNamed, levelOf, limitOf, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { wayOut } from "./work-actions.js";
-import { ask, askEnd, button, detailPanel, doneLine, empty, focusRow, icon, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
+import { ask, askEnd, button, detailPanel, doneLine, empty, focusRow, programIcon, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { moreOf, problemWords } from "./admin-more.js";
 import { companyOf } from "./company-view.js";
-import { initialsOf } from "./faces.js";
 import { applicationsView } from "./admin-applications.js";
 import { agentPrograms } from "./admin-agents.js";
 import { peopleView } from "./admin-people.js";
@@ -131,7 +130,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   const settings = () => state().config?.settings.filter(one => one.group === "agent_programs") ?? [];
   const mark = (id, name = "") => {
     const sign = state().sections.find(one => one.id === id)?.icon ?? ({ "oiksys-home": "home", oiksys: "search", profile: "profile", vault: "vault", correo: "mail", "plane-tasks": "task", plane: "plane", mcp: "connections" })[id];
-    return html`<span class="adm-mark" aria-hidden="true">${(!sign || sign === "apps") && name ? initialsOf(name).slice(0, 1) : icon(sign || "apps")}</span>`;
+    return html`<span class="adm-mark" aria-hidden="true">${programIcon(sign, name)}</span>`;
   };
   const controls = {
     change(topic, setting, value, label, options = {}) {
