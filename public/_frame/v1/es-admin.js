@@ -66,7 +66,6 @@ export default catalogue({
     all: (label, n) => (n === 1 ? phrase`solo del cliente de «${label}»` : phrase`solo de ${agree("los", "las")} ${n} clientes de «${label}»`), empty: (label) => phrase`No da ningún cliente: la lista «${label}» está vacía.`, outside: (label, names) => `Aquí no vale para ${first(names, 3)}: no ${names.length === 1 ? "está" : "están"} en «${label}».`,
     later: clientText(agree("Los clientes que se creen después y los archivados que se recuperen no entran solos: hay que marcarlos.", "Los clientes que se creen después y las archivadas que se recuperen no entran solas: hay que marcarlas.")),
     own: (names) => `No cambia para ${list(names)}: ${names.length === 1 ? "tiene su propia lista y se queda como está. Si también es para esa persona, cambia la suya" : "tienen su propia lista y se quedan como están. Si también es para esas personas, cambia la de cada una"}.`,
-    see: (roles, people) => `${[roles && (roles === 1 ? "1 puesto" : `${roles} puestos`), people && (people === 1 ? "1 persona" : `${people} personas`)].filter(Boolean).join(" y ")} con permisos fuera de su lista`,
     given: (label) => phrase`Tienen en una aplicación algún cliente que no está en su lista «${label}», y ahí ` + agree("no lo ven. Si se les quitó a propósito, está bien así. Si deben verlo, márcalo en su lista.", "no la ven. Si se les quitó a propósito, está bien así. Si deben verla, márcala en su lista."),
     none: clientText("Y ninguna otra aplicación dará clientes."), every: clientText("todos los clientes"),
     where: (clients, apps) => `${first(clients, 2)}, en ${first(apps, 2)}`,
@@ -184,6 +183,11 @@ export default catalogue({
     agents: {
       agent_ended: (who, program, name) => `${who ? `${who} desconectó` : "Desconectaste"} ${program}, el agente de ${name}`,
       agent_end_requested: (who, program, name) => `${who ? `${who} pidió` : "Pediste"} desconectar ${program}, el agente de ${name}, y no hubo respuesta`,
+    },
+    applications: {
+      link_added: (who, name) => `${who ? `${who} añadió` : "Añadiste"} ${name ?? "un enlace"} a las aplicaciones del equipo`,
+      link_removed: (who, name) => `${who ? `${who} quitó` : "Quitaste"} ${name ?? "un enlace"} de las aplicaciones del equipo`,
+      application_saved: (who) => `${who ? `${who} guardó` : "Guardaste"} los datos de una aplicación`,
     },
     github: {
       connect_requested: (who, name) => `${who ? `${who} pidió` : "Pediste"} conectar GitHub con ${name}, y no consta que terminara`,

@@ -1,5 +1,7 @@
 // OikSys frame v1 · the rules of Administración: who there is, what each one can see and why, and what is sent to
 // change it. No DOM, no requests and no text (tests/admin-model.test.mjs). A permission that cannot be read is a no.
+import { isCompany } from "./known-topics.js";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, CLIENT = /^cl_[0-9a-hjkmnp-tv-z]{26}$/;
 export const isUuid = (value) => typeof value === "string" && UUID.test(value);
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -114,6 +116,19 @@ export function outsideList(permits, roles, people) {
     return clients.size ? [{ one, clients: clients.has("*") ? ["*"] : [...clients], apps: [...apps] }] : [];
   });
 }
+/**
+ * The clients that only this person sees, apart from whoever administers: the ones that nobody would have without them, and who of the
+ * team could be given them. Null while it is not known who administers or which clients there are: nothing is said then. Whoever has been
+ * invited counts from that moment, as in `seen_by` of oiksys.context.v1. A permission that cannot be read gives nothing, and is not written over.
+ */
+export function onlyTheirs(permits, person, { people, clients, admins, ready }) {
+  const thing = thingOf(permits, LIST), team = (one) => one.kind === "person" && !one.guest && !one.unknown && !one.waiting && Boolean(one.role);
+  if (!thing || !admins || !ready) return null;
+  const unread = (one) => permits.invalid.has([one.id, LIST, "leer"].join("|")), sees = (one, id) => { const value = unread(one) ? [] : valueOf(permits, one, thing, "leer").value; return value === "*" || value.some((each) => (permits.owners.get(each) ?? each) === id); };
+  const others = people.filter((one) => one.id !== person.id && team(one) && one.status !== "out"), rest = others.filter((one) => !administers(one, admins));
+  const alone = team(person) && !administers(person, admins) ? clients.filter(({ id }) => sees(person, id) && !rest.some((one) => sees(one, id))) : [];
+  return { clients: alone, people: rest.filter((one) => one.status !== "failed" && !unread(one)), admins: others.filter((one) => administers(one, admins) && alone.every(({ id }) => sees(one, id))) };
+}
 const some = (value) => value === "*" || value.length > 0;
 export const union = (a, b) => (a === "*" || b === "*" ? "*" : [...new Set([...a, ...b])].sort());
 
@@ -177,7 +192,7 @@ const BLOCKS = new Set(["preparada", "enviando", "desconocida", "no_aplicada", "
 const WAITING = new Set(["prepared", "pending", "sent", "resend_pending", "cancel_pending"]);
 export const accountOf = (rows, id) => {
   const own = list(rows).filter((row) => row?.id === id && ["active", "disabled"].includes(row.status));
-  return own.length ? { status: own[0].status, seen: own.some((row) => row.last_seen), links: own.filter((row) => typeof row.issuer === "string" && typeof row.subject === "string").map(({ issuer, subject, generation }) => ({ issuer, subject, generation: isUuid(generation) ? generation : null })) } : null;
+  return own.length ? { status: own[0].status, seen: own.some((row) => row.last_seen), seenAt: Math.max(...own.map((row) => row.last_seen ?? 0)) || null, links: own.filter((row) => typeof row.issuer === "string" && typeof row.subject === "string").map(({ issuer, subject, generation }) => ({ issuer, subject, generation: isUuid(generation) ? generation : null })) } : null;
 };
 /**
  * One row for each person, from everything that knows something of them. `answers`: the body of each source, or null
@@ -198,7 +213,7 @@ export function peopleOf(answers, { me, issuer = null, local = false, accounts: 
     const link = account?.links?.find((one) => one.issuer === issuer) ?? null, mine = id === me?.id;
     const whatsapp = list(answers.whatsapp?.people).find((one) => one.person_id === id) ?? null;
     const unsure = unread && !mine && !account?.seen && (["in", "none"].includes(status) || (status === "plane" && !plane?.get(id)?.active));
-    rows.set(id, { kind: "person", id, name: nameOf(name), role: null, owner: false, manages: types.get(id)?.owner_only === true, guest: false, proposed: null, mine, status, unsure, invite, link, departures, blocked: departures.some((row) => BLOCKS.has(row.estado)),
+    rows.set(id, { kind: "person", id, name: nameOf(name), role: null, owner: false, manages: types.get(id)?.owner_only === true, guest: false, proposed: null, mine, status, seenAt: account?.seenAt ?? null, unsure, invite, link, departures, blocked: departures.some((row) => BLOCKS.has(row.estado)),
       required: list(answers.factor?.required_people).includes(id), type: types.get(id)?.member_type ?? null, plane: plane ? plane.get(id) ?? null : undefined,
       whatsapp: whatsapp?.state ? whatsapp : null, adopted, waiting: false, ...more });
   };
@@ -252,7 +267,9 @@ export const found = (people, text) => { const plain = (value) => value.normaliz
 export const rolesOf = (body) => list(body?.roles).filter((role) => typeof role?.id === "string" && typeof role.label === "string").map(({ id, label }) => ({ id, label }));
 /** The others the registry knows, by their identifier: a permission may still name them. */
 export const archivedOf = (body) => new Map(list(body?.clients).filter((one) => one?.state !== "active" && nameOf(one?.name)).map(({ id, name }) => [id, nameOf(name)]));
-export const clientsOf = (body) => list(body?.clients).filter((one) => CLIENT.test(one?.id ?? "") && one.state === "active" && nameOf(one.name)).map(({ id, name }) => ({ id, name })).sort(byName);
+export const clientsOf = (body) => list(body?.clients).filter((one) => CLIENT.test(one?.id ?? "") && one.state === "active" && nameOf(one.name)).map(({ id, name, created_at: since }) => ({ id, name, since: Date.parse(since) || null })).sort(byName);
+/** The office stays in the grants and their editor. Only the client total shown for the role leaves it out. */
+export const clientCount = (clients, limit) => clients.filter(({ id, name }) => !isCompany(name) && (limit === "*" || limit.includes(id))).length;
 /** Which client each project of Plane is of: a permission given before can still name the project. */
 export const ownersOf = (body) => new Map(list(body?.clients).flatMap((one) => list(one?.plane_history).map((project) => [project, one.id])));
 /** How a client of a permission is called: by its name, as archived, or by its identifier. `unread`: the registry did not answer. */

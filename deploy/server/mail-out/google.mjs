@@ -4,6 +4,7 @@ import { Failure } from "./failure.mjs";
 import { DENY, doorOf } from "./google-door.mjs";
 import { AHEAD, askedOf, headed, isFrom, lineOf, readable } from "./letter.mjs";
 import { pageOf } from "./sign-in.mjs";
+import { preview, recentOf } from "./recent.mjs";
 
 const DAY = 86400_000, SCOPE = "https://www.googleapis.com/auth/";
 /** Where it goes, from the pages of Google, and nowhere else. The first one is only opened by the browser of the person. */
@@ -115,6 +116,23 @@ export function google({ id = "google", name = "Google", sends, accepted = false
         }
       }
       return work({
+        /** Search by folder and day only. A matching thread may also contain mail of other people or other folders. */
+        async recent(options) {
+          const complete = await gather(`{in:inbox in:sent} newer_than:${Math.ceil((now() - options.since) / DAY) + 1}d`, every);
+          const envelope = one => ({
+            id: one.id, at: atOf(one), sent: has(one, "SENT"), from: one.sender,
+            to: ["toRecipients", "ccRecipients", "bccRecipients"].flatMap(key => one[key] ?? []),
+          });
+          const included = one => (has(one, "INBOX") || has(one, "SENT")) && !["DRAFT", "SPAM", "TRASH"].some(label => has(one, label));
+          const candidates = [...threads.values()].flatMap(messages => messages.filter(included).map(envelope));
+          return recentOf({ ...options, account, has: found }, candidates, complete, async ({ id }) => {
+            const one = await contentOf(id);
+            if (one.id !== id || !included(one)) throw new Failure("gone");
+            const html = Boolean(!one.plaintextBody?.trim() && one.htmlBody);
+            const open = typeof one.viewUrl === "string" && one.viewUrl.length <= 2048 && /^https:\/\/mail\.google\.com\/mail\//.test(one.viewUrl) ? one.viewUrl : null;
+            return { ...envelope(one), ...preview({ content: String((html ? one.htmlBody : one.plaintextBody) ?? ""), html, cut: one.cut, subject: one.subject, open }, bytes, found) };
+          });
+        },
         /** Which letters are from `who` in these days, the newest first. `complete`: there are no more. */
         async search({ who, days, most: wanted }) {
           const query = queryOf(who, days), since = now() - days * DAY, letters = [];

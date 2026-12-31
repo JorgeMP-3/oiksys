@@ -55,6 +55,7 @@ fields shown.
 | `version` | The last one. `0` in a card that nobody has written |
 | `changed` | Who left it as it is, and when. The name can be empty, and is never an address |
 | `contacts` | In the order in which they were first written. Only `name` is always there; the others are `null` when nobody wrote them |
+| `blocks` | Optional on GET only. Sources of [personal messages](oiksys-work-v1.md#installed-applications) available to the current person for this client. Only the connection is checked. No message goes into the card or the directory. |
 | `may_write` | What this person may do now, to show a button or not. The server checks it again on each write |
 
 **The directory** answers `{"schema_version":"oiksys.my-contacts.v1","may_write":["cl_…"],"contacts":[{"client_id":"cl_…","name":"Rosa Calamiga","role":null,"phone":"600 000 000","email":null}]}`.

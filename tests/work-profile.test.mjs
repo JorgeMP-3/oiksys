@@ -19,12 +19,21 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
 
   open("each part opens, touched in the profile and loaded with its own address", "/next/perfil/?rol=paid", LIST, async ({ page, origin }) => {
     const rows = await page.locator(".ok-profile [data-part]").evaluateAll(all => [...new Set(all.map(row => row.dataset.part))]);
-    assert.deepEqual(rows.sort(), PARTS.filter(id => !["registro", "agente"].includes(id)).sort());
+    assert.deepEqual(rows.sort(), PARTS.filter(id => !["registro", "agente", "guardado"].includes(id)).sort());
+    assert.equal(await page.getByRole("link", { name: "Lo que se guarda de ti" }).count(), 0);
+    await page.locator(".ok-my-account").getByRole("button", { name: "Salir", exact: true }).waitFor();
     for (const href of rows) {
       await page.goto(origin + "/next/perfil/");
       await page.locator(`[data-part="${href}"]`).first().click();
       await title(page).waitFor();
       const said = await title(page).innerText();
+      assert.equal(await panel(page).locator("nav [aria-current=page]").innerText(), said);
+      assert.equal(await panel(page).locator(".ok-panel-kind, .ok-panel-close").count(), 0);
+      if (href === "permisos") {
+        assert.equal(said, "Qué puedes ver y por qué");
+        await panel(page).locator(".ok-my-clients a b").first().waitFor();
+        await panel(page).locator(".ok-my-programs li").first().waitFor();
+      }
       await page.reload();
       await title(page).filter({ hasText: said }).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${href}: no sideways scroll`);
@@ -68,7 +77,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     // The key is shown first, and the list is read again after it.
     await panel(page).getByRole("button", { name: "Retirar", exact: true }).waitFor();
     // It is not said again: neither when the part is closed and opened, nor when the page is loaded.
-    if (wide) await press(panel(page), "Cerrar"); else await page.goBack();
+    if (wide) await panel(page).getByRole("link", { name: "Mi perfil", exact: true }).click(); else await page.goBack();
     await row.click();
     await panel(page).getByRole("button", { name: "Retirar", exact: true }).waitFor();
     assert.equal(await secret.count(), 0);
@@ -85,7 +94,10 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await press(panel(page), "Pedir el cambio");
     await panel(page).getByText("Has pedido Cuentas.").waitFor();
 
-    await page.goto(origin + "/next/perfil/?ver=guardado");
+    await page.goto(origin + "/next/perfil/");
+    await page.getByRole("link", { name: "Lo que elegiste en el portal de antes" }).click();
+    await page.waitForURL(url => url.searchParams.get("ver") === "guardado");
+    await page.reload();
     const asked = [], stored = async () => (await api("/api/profile")).body.profile;
     await panel(page).getByText("Puesto pedido", { exact: true }).waitFor();
     assert.match(await panel(page).innerText(), /Puesto pedido\s+Cuentas/);
@@ -99,7 +111,7 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.equal((await stored()).proposed_role, "accounts");
     await press(panel(page), "Borrar todo");
     await confirm(page, "Borrar todo");
-    await panel(page).getByText("No hay nada guardado.").waitFor();
+    await panel(page).getByText("No queda nada de lo que elegiste en el portal de antes.").waitFor();
     assert.equal(await stored(), null);
     // The post who administers gave is as it was.
     await page.goto(origin + "/next/perfil/?ver=puesto");

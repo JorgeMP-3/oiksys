@@ -170,11 +170,9 @@ export async function sharedBrowser(tools) {
     await ownerSignsIn(office);
     await office.goto(origin + "/equipo/");
     const row = office.locator(".adm-row").filter({ hasText: name });
-    await row.getByText("Invitación enviada").waitFor();
+    await row.getByText(/^Invitación enviada/).waitFor();
     await row.getByRole("link").click();
-    await office.locator(".ok-panel").getByRole("button", { name: "Más acciones" }).click();
-    // On a phone the menu is a sheet of buttons.
-    await office.getByRole("dialog").getByRole("button", { name: "Reenviar invitación" }).click();
+    await office.locator(".ok-panel").getByRole("button", { name: "Enviarla otra vez" }).click();
     const sent = office.waitForResponse(r => r.url().endsWith("/resend") && r.request().method() === "POST");
     await office.getByRole("dialog").getByRole("button", { name: "Reenviar", exact: true }).click();
     assert.equal((await sent).status(), 202);

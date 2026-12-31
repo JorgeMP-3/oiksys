@@ -7,7 +7,7 @@ import { keyed } from "./lib/directives/keyed.js";
 import T from "./es-work.js";
 import A from "./es-admin.js";
 import { departurePanel } from "./admin-departures.js";
-import { leaving, read, send } from "./work-frame.js";
+import { drafts, leaving, read, send } from "./work-frame.js";
 import { LEVELS, LIST, admits, agentIn, clientNamed, levelOf, limitOf, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { wayOut } from "./work-actions.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, focusRow, programIcon, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
@@ -16,6 +16,8 @@ import { companyOf } from "./company-view.js";
 import { applicationsView } from "./admin-applications.js";
 import { agentPrograms } from "./admin-agents.js";
 import { peopleView } from "./admin-people.js";
+import { namedList, showing } from "./admin-person.js";
+import P from "./es-admin-people.js";
 import { rolesView } from "./admin-roles.js";
 import { recordOf } from "./admin-record-view.js";
 
@@ -85,13 +87,15 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     if (group === "taken") admin.save();
   }
   const limited = ({ kind, clients }) => ({ empty: () => A.limit.empty(listLabel()), all: () => A.limit.all(listLabel(), clients.length).replace(/^./, (letter) => letter.toUpperCase()) + ".", outside: () => A.limit.outside(listLabel(), names(clients)) }[kind]?.() ?? "");
+  /** The same in a line of the page, where the clients that do not fit open and are named. */
+  const told = (thing, actions, value, which = scope(thing, value)) => (thing.byClient && Array.isArray(value) && value.length > 4 && which === scope(thing, value) && state().has.clients === "ready" ? html`${says(thing, actions, value, "de")} ${namedList(names(value))}` : says(thing, actions, value, which));
   function lineOf(target, line, group, fixed) {
-    const { thing } = line, gone = thing.tool && thing.state !== "published" ? p.gone[thing.state] ?? p.gone.unpublished : "", may = !fixed;
-    return html`<li data-key=${line.key}><span><b>${thing.label}</b>${thing.tool ? nothing : exits.kind(thing.id)}<small>${line.invalid ? html`<span data-late>${p.invalid}</span>` : html`<span>${group === "taken" ? says(thing, line.actions, line.role) : says(thing, line.actions, line.value, covers(line))}</span>`}</small>
+    const { thing } = line, several = thing.byClient && Array.isArray(line.value) && line.value.length > 1 && !line.invalid ? line.value.length : 0, gone = thing.tool && thing.state !== "published" ? p.gone[thing.state] ?? p.gone.unpublished : "", may = !fixed;
+    return html`<li data-key=${line.key}><span><b>${thing.label}</b>${thing.tool ? nothing : exits.kind(thing.id)}<small>${line.invalid ? html`<span data-late>${p.invalid}</span>` : html`<span>${group === "taken" ? told(thing, line.actions, line.role) : told(thing, line.actions, line.value, covers(line))}</span>`}</small>
         ${group !== "taken" && ["empty", "outside"].includes(line.limit.kind) ? html`<small><span>${limited(line.limit)}</span></small>` : nothing}
         ${group === "given" && target.kind === "person" && (line.role === "*" || line.role.length) ? html`<small><span>${p.instead(scope(thing, line.role) || p.actions[line.actions[0]].toLowerCase())}</span></small>` : nothing}${gone ? html`<small><span>${gone}</span></small>` : nothing}</span>
       ${!may ? nothing : html`<span class="adm-do">${group === "taken" && !line.invalid ? button({ label: p.back, click: () => take(target, line, group) }) : html`
-        ${gone || group === "idle" || (!thing.byClient && group !== "role") ? nothing : thing.byClient ? button({ label: p.change, click: () => change(target, line) }) : nothing}${group === "role" && thing.byClient ? nothing : button({ label: p.take, click: () => take(target, line, line.invalid ? "given" : group) })}`}</span>`}</li>`;
+        ${gone || group === "idle" || (!thing.byClient && group !== "role") ? nothing : thing.byClient ? button({ label: p.change, click: () => change(target, line) }) : nothing}${group === "role" && thing.byClient ? nothing : button({ label: several ? P.clients.takeAll(several) : p.take, click: () => take(target, line, line.invalid ? "given" : group) })}`}</span>`}</li>`;
   }
   const lines = (target, title, rows, group, fixed, before = nothing) => (!rows.length && before === nothing ? nothing : html`<div class="adm-why" data-why=${group}>${title ? html`<h4>${title}</h4>` : nothing}<ul class="ok-todos">${before}${repeat(bundles(rows), (line) => line.key, (line) => lineOf(target, line, group, fixed))}</ul></div>`);
   /** What somebody will see with a role, before it is given to them. */
@@ -146,7 +150,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   };
   const options = { ...shared, settings, looks, exits, send, redraw, mark, more, controls };
   const roles = rolesView({ ...options, main, sections, data, lines, covers, limited, verb, noteOf, clientName, about: JSON.parse(decodeURIComponent(place.dataset.about ?? "[]")) });
-  const boards = { programs: applicationsView(options), agents: agentPrograms(options), roles: roles.board };
+  const boards = { programs: applicationsView({ ...options, drafts }), agents: agentPrograms(options), roles: roles.board };
   const people = peopleView({ ...shared, looks, redraw, read, verb, data, name, roleName, clientName, listLabel, exits, planeSilent });
 
   // ── Questions and forms ───────────────────────────────────────────────────
@@ -163,7 +167,9 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   function limits({ target, scope: chosen, give, clients, actions }, thing) {
     const all = state().permits, value = chosen === "all" ? "*" : chosen === "none" ? [] : give ? union(valueOf(all, target, thing, actions[0] ?? thing.actions[0]).value, clients) : clients;
     const own = thing.id === LIST && target.kind === "role" ? target.people.filter((one) => ownsList(all, one.id)) : [];
-    return [thing.id === LIST && chosen === "some" && A.limit.later, limited(limitOf(all, target, thing, value)), own.length > 0 && A.limit.own(own.map(name))].filter(Boolean).map((text) => html`<p class="ok-fill-note" role="status">${text}</p>`);
+    // In their list and in no application of theirs, a client is only a name: it is said before it is given.
+    const has = thing.id === LIST ? valueOf(all, target, thing, "leer").value : "*", fresh = has === "*" ? [] : state().clients.filter(({ id }) => !has.includes(id) && (value === "*" || value.includes(id))), bare = fresh.filter(({ id }) => !showing(all, target, id).length).map((one) => one.name);
+    return [thing.id === LIST && chosen === "some" && A.limit.later, bare.length > 0 && (bare.length === 1 && fresh.length === 1 ? P.clients.only : P.clients.onlyOf(bare)), limited(limitOf(all, target, thing, value)), own.length > 0 && A.limit.own(own.map(name))].filter(Boolean).map((text) => html`<p class="ok-fill-note" role="status">${text}</p>`);
   }
   function permitForm(form) {
     const { permits: all, clients } = state(), { target } = form, thing = thingOf(all, form.thing), now = thing ? valueOf(all, target, thing, form.actions[0] ?? thing.actions[0]) : null;
@@ -190,6 +196,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   function wordsOf(form) {
     const { action, person: who } = form, own = f[action === "cancelInvite" && who.invite?.state === "prepared" ? "unlist" : action], whose = who ? name(who) : "", grave = GRAVE.has(action) || form.taking || (action === "adopt" && form.back);
     if (action === "permit") return form.changes ? { title: form.title, text: form.text, yes: form.taking ? p.take : p.back, grave } : { title: form.give ? p.giveTo(name(form.target)) : p.changeFor(thingOf(state().permits, form.thing)?.label ?? "", name(form.target)), text: form.give ? "" : `${A.list(form.actions.map((one) => verb(thingOf(state().permits, form.thing), one)))}.`, yes: form.give ? p.give : p.save };
+    if (action === "lend") return { title: form.title };
     if (action === "level") return { title: A.roles.level(form.label, roleName(form.role)), text: "", yes: p.save };
     if (action === "factor") return { title: own.title(whose, form.required), text: own.text(form.required), yes: own.yes(form.required) };
     if (action === "config") return { title: A.settings[form.topic][0] };
@@ -226,8 +233,8 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   function doneWords(done) {
     // What was not done, or nobody knows, goes with what was asked: «Acceso quitado» would not be true.
     if (done.failed) return { name: wordsOf(done.form).title, title: "" };
-    const thing = done.action === "permit" ? thingOf(state().permits, done.form.thing)?.label : "", [title, what] = A.did[done.action](done.form, roleName, thing);
-    return { name: title, title: done.note ? A.didNote[done.note] ?? A.departures[done.note] ?? what : what };
+    const thing = done.action === "permit" ? thingOf(state().permits, done.form.thing)?.label : "", [title, what] = (!done.failed && done.form.did) || A.did[done.action](done.form, roleName, thing);
+    return { name: title, title: done.note ? done.form.notes?.[done.note] ?? A.didNote[done.note] ?? A.departures[done.note] ?? what : what };
   }
 
   // ── The page ──────────────────────────────────────────────────────────────

@@ -124,7 +124,6 @@ let fresh = null;
 
 const top = band({ onBack: () => clients.open(null) });
 const backName = document.querySelector(".ok-band-back span");
-const current = document.querySelectorAll('.ok-topnav [aria-current="page"], .ok-bar [aria-current="page"]');
 const show = () => {
   const { list, chosen, registered } = clients.state(), one = clients.client();
   // A zero says that there is none: whoever registers them sees it when the registry says so.
@@ -136,8 +135,7 @@ const show = () => {
   top.open(chosen.kind !== "list");
   const office = isCompany(one?.name);
   if (backName) backName.textContent = office ? T.close : T.titles.clients;
-  for (const link of current) office ? link.removeAttribute("aria-current") : link.setAttribute("aria-current", "page");
-  document.title = office ? `${one.name} · OikSys` : one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
+  document.title = one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
 };
 clients.subscribe(show);
 // With the list read, a page that has been loaded again goes back to what was being written, without waiting for the rest.
@@ -159,7 +157,7 @@ returned((sure) => { first.refresh(); if (has("context")) proposed.again(clients
 clients.start();
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
-drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, first, notes, decisions, pending, drafts, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
+drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, read, first, notes, decisions, pending, drafts, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
   recipients: async () => (await readAdministrators()).filter((name) => name !== data.person?.name),
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),

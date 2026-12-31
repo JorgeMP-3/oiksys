@@ -15,6 +15,8 @@ const called = (name, other) => (name ? `«${name}»` : other);
 const ENDS = { done: "Enviado", none: "No enviado", unknown: "No se sabe si salió" };
 // How a letter ended if the provider of the mailbox asked its person before it left, or if the mailbox went before it.
 const ASKED = { mailbox_gone: "Esperaba tu sí, y se borró al desconectarse tu correo. En Buzón verás cuándo y por qué.", denied: "Has respondido que no a la pregunta de tu correo.", question_over: "La pregunta de tu correo ya no valía. Pide a tu agente que lo prepare otra vez." };
+// It is the agent's change that is complete. The appointment may still be days away.
+const MOVED = "Cita movida", BOOKED = "Cita apuntada", UNFINISHED = "Sin terminar";
 const KINDS = {
   // `each`: one thing in each part, so the ones of a client are one list, and each one says what became of it.
   "plane-tasks.finish": {
@@ -73,18 +75,18 @@ const KINDS = {
   },
   "appointments.move": {
     app: "Citas", icon: "calendar", label: "Cambio de cita propuesto", title: (when) => when ? `Mover la cita ${when}` : "Mover una cita",
-    asks: () => "Tu agente propone mover una cita",
-    things: () => "Citas", made: (n) => n ? "Cita movida" : "Cambio de cita", yes: () => "Mover la cita",
+    asks: () => "Tu agente propone mover una cita", ends: { done: MOVED, unknown: UNFINISHED },
+    things: () => "Citas", made: (n) => n ? MOVED : "Cambio de cita", yes: () => "Mover la cita",
     will: () => "El cambio quedará a tu nombre. Puedes volver a mover la cita en Citas.",
-    doing: () => "Moviendo la cita", done: () => "Cita movida", part: (n) => n ? "Cita movida" : "No se ha podido mover la cita",
+    doing: () => "Moviendo la cita", done: () => MOVED, part: (n) => n ? MOVED : "No se ha podido mover la cita",
     outcomes: { done: ["Movida"], differs: ["La cita ha cambiado"], unknown: ["No se sabe", "Comprueba en Citas si se ha movido"], none: ["Sin mover"] },
   },
   "appointments.make": {
     app: "Citas", icon: "calendar", label: "Cita propuesta", title: (when) => when ? `Cita ${when}` : "Una cita nueva",
-    asks: () => "Tu agente propone apuntar una cita",
-    things: () => "Citas", made: (n) => n ? "Cita apuntada" : "Cita nueva", yes: () => "Apuntar la cita",
+    asks: () => "Tu agente propone apuntar una cita", ends: { done: BOOKED, unknown: UNFINISHED },
+    things: () => "Citas", made: (n) => n ? BOOKED : "Cita nueva", yes: () => "Apuntar la cita",
     will: () => "Quedará a tu nombre. Puedes moverla o anularla en Citas.",
-    doing: () => "Apuntando la cita", done: () => "Cita apuntada", part: (n) => n ? "Cita apuntada" : "No se ha podido apuntar la cita",
+    doing: () => "Apuntando la cita", done: () => BOOKED, part: (n) => n ? BOOKED : "No se ha podido apuntar la cita",
     outcomes: { done: ["Apuntada"], differs: ["La cita ha cambiado"], unknown: ["No se sabe", "Comprueba en Citas si está apuntada"], none: ["Sin apuntar"] },
   },
   "plane-tasks.copy": {
@@ -187,7 +189,7 @@ export const kindOf = (operation) => KINDS[operation.split("@")[0]] ?? OTHER;
 export default catalogue({
   list,
   where: (program) => (program ? ` en ${program}` : ""),
-  running: "En marcha", refusing: "No se va a enviar", over: "Terminado", half: "Sin terminar",
+  running: "En marcha", refusing: "No se va a enviar", over: "Terminado", half: UNFINISHED,
   many: (n, things) => (FEW[n] ? first(things.replace(String(n), n === 1 && things.endsWith("o") ? "un" : FEW[n])) : things),
   nobody: "Sin nadie", noDay: "Sin fecha", until: (day) => `Para ${day}`,
   labelled: (names) => (names.length === 1 ? `Etiqueta «${names[0]}»` : `Etiquetas ${list(names.map((name) => `«${name}»`))}`), hidden: phrase`${agree("Un", "Una")} cliente que ya no ves`,
