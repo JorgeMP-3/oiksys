@@ -292,6 +292,44 @@ test("a client comes with its project of Plane, and by it is known again whateve
   assert.deepEqual(await codes(listed(`Cinco;;${address(5)}\n`)), [[2, "project_agent"]]);
 });
 
+test("the line of the list says which client somebody gets, also when another one of OikSys has that name", async (t) => {
+  const project = (n) => `00000005-0000-4000-8000-${String(n).padStart(12, "0")}`, ONE = "Ana;ana@taller.test;Equipo;Norte\n";
+  const listed = (rows, people = ONE) => ({ clients: Buffer.from("Cliente;Contacto;Proyecto de Plane\n" + rows), people: Buffer.from(PEOPLE + people) });
+  /** A company with these clients: [name, project, archived]. What the plan says of Ana, and the projects of the clients that she ends up with. */
+  const gets = async (there, given) => {
+    const one = await company(t), ids = [];
+    for (const [name, n, archived] of there) {
+      const { id } = await one.registry.create(OWNER, { name, ...(n ? { plane_project_id: project(n) } : {}) }, yes);
+      if (archived) await one.registry.update(OWNER, id, { version: 1, state: "archived" }, yes);
+      ids.push(id);
+    }
+    const { plan, saved } = await one.fill(given), ana = await one.person("ana@taller.test"), told = one.says.plan(plan);
+    const has = ana && (await one.permissions.person(ana.user_id)).permisos.clientes.leer;
+    return { one, saved, wrong: plan.wrong.map(({ list, line, code }) => [list, line, code]), says: /Ana · ana@taller\.test · Equipo · (.+)/.exec(told)?.[1] ?? /personas\.csv, .+/.exec(told)?.[0], has: has && has.map((id) => ids.indexOf(id)) };
+  };
+  const right = async (there, given, has, says) => { const got = await gets(there, given); assert.deepEqual([got.saved, got.has, got.says], [true, has, says]); return got; };
+  const refused = async (there, given, code, says) => { const got = await gets(there, given); assert.deepEqual([got.saved, got.has, got.wrong], [false, undefined, [["people", 2, code]]]); assert.match(got.says, says); };
+
+  await right([["Norte Antiguo", 1], ["Norte", 9]], listed(`Norte;;${project(1)}\n`), [0], "ve a Norte Antiguo");
+  await right([["Norte Antiguo", 1], ["Norte"]], listed(`Norte;;${project(1)}\n`), [0], "ve a Norte Antiguo");
+  await right([["Norte", 1], ["Sur", 2]], listed(`Norte;;${project(2)}\nSur;;${project(1)}\n`), [1], "ve a Sur");
+  // The name alone would not say which of the two.
+  const { one } = await right([["Norte", 1], ["Norte", 2]], listed(`Norte;;${project(2)}\n`), [1], "ve a Norte (el de la línea 2 de los clientes)");
+  assert.doesNotMatch(await one.told(listed(`Norte;;${project(2)}\n`)), /en la lista,/, "the same list again");
+  assert.match(await one.told(listed(`Norte;;${project(1)}\n`)), /Ana · ana@taller\.test · clientes: en la lista, Norte \(el de la línea 2 de los clientes\); en OikSys, Norte \(otro con ese nombre\)\n/);
+
+  // The line does not say it for sure: nobody gets the other one of that name.
+  await refused([["Norte", 1, true], ["Norte", 2]], listed(`Norte;;${project(1)}\n`), "client_archived", /el cliente «Norte» está archivado/);
+  await refused([["Sur", 1, true], ["Norte", 2]], listed(`Norte;;${project(1)}\n`), "client_archived", /el cliente «Norte», que en OikSys se llama «Sur», está archivado/);
+  await refused([["Norte", 7]], listed(`Norte;;${project(1)}\n`), "client_unlinked", /«Norte», de la línea 2 de los clientes, no está enlazado con el proyecto/);
+  await refused([["Norte"]], listed(`Norte;;${project(1)}\n`), "client_unlinked", /deja vacía esa casilla/);
+  await refused([["Norte Antiguo", 1], ["Norte Sur", 9]], listed(`Norte-Sur;;${project(1)}\n`, "Ana;ana@taller.test;Equipo;Norte Sur\n"), "client_looks", /«Norte Sur» es un cliente que ya está en OikSys, y se confunde con «Norte-Sur», de la línea 2/);
+
+  // In no line: it is the one of OikSys, and the plan says so. Without a list of clients there is nothing to tell it from.
+  await right([["Norte", 9]], listed("Este;;\n"), [0], "ve a Norte (el de OikSys, que no está en la lista de clientes)");
+  await right([["Norte", 9]], lists(null, ONE), [0], "ve a Norte");
+});
+
 test("two people with the same name are two, and it is said before the yes", async (t) => {
   const one = await company(t);
   await one.fill(lists(TWO, ANA));
