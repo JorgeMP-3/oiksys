@@ -235,7 +235,7 @@ was lost meanwhile (T, `tests/appointment-proposals.test.mjs`).
 - If whoever said yes is no longer in that project of Plane, or only looks at it, a copy or a task for somebody that has not begun stops with `outside`: to wait would not mend it (T,
   `tests/give-a-task.test.mjs`, `tests/proposals-put-back.test.mjs`).
 - If the person loses a client that a part needs, that part stops with `client`. If they lose the permission, the consent or the agent, all that is left stops with
-  `access` (T).
+  `access` (T). If only the words of a permission of their agent changed, with [`words_changed`](#when-a-permission-has-new-words).
 
 The pass has `canal: "approved"`, the operation, the list and the part. It only exists while that part is being
 asked for, and every request asks `/me` again. There the portal gives `approval`: `id`, `part`, `operation`, `client`, `project`, `seal`, what
@@ -259,6 +259,19 @@ Inicio says, in the same sheets, which things are done, which are not, and which
 OikSys does not ask again by itself for what is missing. The page gives the person a text to copy for their agent, with what is not there by client. The list
 that the agent prepares from it needs a yes of its own.
 Of a client that they no longer have it only says how many things there were and what became of them (T).
+
+### When a permission has new words
+
+An application that changes the declaration of a line has to be [allowed again](oiksys-app-reads-v1.md), whichever line it is: the one of the change, or the one of [the letters](oiksys-mail-v1.md#preparing-a-reply) that it answers. What an agent had
+prepared before that can never be done, and its person is told so instead of finding that it is not there:
+
+- What waited for a yes ends with `words_changed` in every part, nothing of it done. It stays in Inicio with its words, so that they can copy them, until it is read or a week later. The list says `waited: true`: `yes_at` is then only when it ended.
+- What had its yes and had not begun, or was half done, stops with the same reason.
+- Each part has `lines`: what those permissions say now, as Mi perfil shows them. Inicio names them and leads there.
+
+It is said only if that is all that is missing. What its person took off, or lost with a client, a permission or the agent, goes without a word, as before. Nothing leaves because of it, and a yes from an Inicio that was open is the same 404. It is looked at when
+Inicio is asked for and just before the new words are allowed, so whoever allows them first is told too. In the log it is `expired`, or `stopped` if it had its yes, with that reason. Installing an application again gives its lines another identity, and says the same
+(T, `tests/reworded.test.mjs`, `tests/reworded-tasks.test.mjs`).
 
 ### The same copy again
 

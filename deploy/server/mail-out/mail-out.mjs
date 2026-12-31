@@ -215,7 +215,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     if (key === null) throw new Failure("reconnect");
     const same = () => { const current = keep.connection(one.id); return open(one.provider) === provider && current?.state === "connected" && current.since === one.since && current.mailbox === one.mailbox; };
     try {
-      const said = await provider.open({ account: one.address, key, time, signal, has: holds(key, keep.secrets()), may: same, renewing: renewing(one, same), registration: registrationOf(provider, "read") }, work);
+      const said = await provider.open({ account: one.address, key, time, signal, has: holds(key, keep.secrets(one)), may: same, renewing: renewing(one, same), registration: registrationOf(provider, "read") }, work);
       if (!same()) throw new Failure("reconnect");
       pages.heard(one, null);
       return said;
@@ -243,7 +243,7 @@ export function mailOut({ application, path, issuer, jwk, credential, program, s
     // One pass reads once.
     once(pass);
     // With `who`, what somebody wrote, with its text. Without it, what came since a day, from anybody. With the two, what that one wrote since then.
-    const me = await live(pass), { who, since } = me.input ?? {}, from = since === undefined ? null : Object.hasOwn(SINCE, since) ? dayStarts(SINCE[since]) : no(403, "forbidden"), most = who === undefined ? LISTED : MOST;
+    const me = await live(pass), { who, since } = me.input ?? {}, from = since === undefined ? null : typeof since === "string" && Object.hasOwn(SINCE, since) ? dayStarts(SINCE[since]) : no(403, "forbidden"), most = who === undefined ? LISTED : MOST;
     if (who === undefined ? from === null : typeof who !== "string" || !who.trim()) no(403, "forbidden");
     const boxes = readable(id, me.agents_generation);
     if (!boxes.length) return { status: without(id), letters: [] };

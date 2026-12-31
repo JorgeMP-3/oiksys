@@ -227,6 +227,10 @@ export default catalogue({
   errand: { name: "Copiar el encargo para tu agente", done: "Copiado. Pégaselo a tu agente", note: "El encargo pide solo lo que no está.",
     says: (what, lines) => [`De «${what}» no está todo.`, ...lines, "Prepara solo lo que no esté."].join("\n"),
     none: (name, titles) => `En ${name} falta: ${titles.map((title) => `«${title}»`).join(", ")}.`, unknown: (name, titles) => `En ${name} no se sabe si está: ${titles.map((title) => `«${title}»`).join(", ")}. Compruébalo antes.` },
+  // An application changed what a permission says, and it has to be given again. `names`: which ones, as Mi perfil calls them. Of something that only waited there was no yes.
+  reworded: (names = []) => (names.length > 1 ? `${first(FEW[names.length] || String(names.length))} permisos de tu agente tienen palabras nuevas y hay que darlos otra vez: ${list(names.map((name) => `«${name}»`))}. Están en Mi perfil, en «Tu agente».`
+    : `Un permiso de tu agente tiene palabras nuevas y hay que darlo otra vez${names.length ? `: «${names[0]}»` : ""}. Está en Mi perfil, en «Tu agente».`) + " Después, pídeselo de nuevo.",
+  waited: "Esperaba tu sí", permits: "Ver sus permisos",
   // Why it stopped.
   stops: {
     appointment_moved: "Alguien ya ha cambiado el día o la hora de la cita.", appointment_cancelled: "Alguien ha anulado la cita.",
