@@ -48,7 +48,7 @@ export class Filling {
         const first = seen.get(look(name)), near = registry.filter((one) => look(one.name) === look(name)), taken = !owner && near.length > 0 && !near.some((one) => one.name === name);
         if (first) bad(first.name === name ? "twice" : "twice_looks", name, { of: first.line, other: first.name });
         else if (taken) bad("looks", name, { other: near[0].name });
-        if (!first) seen.set(look(name), { line, name, taken, owner });
+        if (!first) seen.set(look(name), { line, name, taken, project, owner });
       }
       if ((phone || email) && !contact) bad("contact_missing");
       if (contact && (contact.length > MOST.name || !legible(contact))) bad("name", contact);
@@ -67,7 +67,11 @@ export class Filling {
     return { plan, listed: [...seen.values()].filter((one) => !one.taken) };
   }
 
-  /** Which clients the words of a person are: `"*"`, or for each one its identifier, or the line of the one that comes in the list. */
+  /**
+   * Which clients the words of a person are: `"*"`, or for each one its identifier, or the line of the one that comes in the list. **The line of the list
+   * with that name says which client it is,** by its project of Plane if it has one: another client of OikSys can have that same name. Only a name that is
+   * in no line is looked for among the ones that are there.
+   */
   scope(text, registry, listed, bad) {
     const words = [...new Set(text.split(BETWEEN).map((word) => word.trim()).filter(Boolean))], found = [];
     if (words.length === 1 && look(words[0]) === EVERYONE) {
@@ -77,13 +81,16 @@ export class Filling {
       return [];
     }
     for (const word of words) {
-      const same = registry.filter((one) => one.name === word), active = same.filter((one) => one.state === "active"), fresh = listed.find((one) => one.name === word), owner = fresh?.owner;
-      if (active.length > 1) bad("client_twice", word);
-      else if (active.length) found.push({ id: active[0].id, name: word });
-      else if (same.length || owner && owner.state !== "active") bad("client_archived", word);
-      // By its project it is one that is there with another name.
-      else if (owner) found.push({ id: owner.id, name: owner.name });
-      else if (fresh) found.push({ line: fresh.line, name: word });
+      const same = registry.filter((one) => one.name === word), active = same.filter((one) => one.state === "active"), own = listed.find((one) => one.name === word), near = !own && listed.find((one) => look(one.name) === look(word));
+      if (own?.owner) {
+        if (own.owner.state !== "active") bad("client_archived", word, own.owner.name === word ? {} : { other: own.owner.name });
+        else found.push({ id: own.owner.id, name: own.owner.name, line: own.line });
+      } else if (own?.project && same.length) bad("client_unlinked", word, { of: own.line });
+      else if (active.length && near && near.owner?.id !== active[0].id) bad("client_looks", word, { of: near.line, other: near.name });
+      else if (active.length > 1) bad("client_twice", word);
+      else if (active.length) found.push({ id: active[0].id, name: word, ...(listed.length && !own ? { unlisted: true } : {}) });
+      else if (same.length) bad("client_archived", word);
+      else if (own) found.push({ line: own.line, name: word });
       else bad("client", word, { other: [...registry, ...listed].find((one) => look(one.name) === look(word))?.name });
     }
     return found.filter((one, at) => !one.id || found.findIndex(({ id }) => id === one.id) === at);
@@ -139,8 +146,12 @@ export class Filling {
     const owners = new Map((await tx.query("SELECT project_id::text AS project, client_id FROM oiksys_plane_owners")).map((one) => [one.project, one.client_id]));
     const granted = new Set((await tx.query("SELECT DISTINCT jsonb_array_elements_text(lower(clients)::jsonb) AS one FROM agent_grants WHERE jsonb_typeof(clients::jsonb)='array'")).map((row) => row.one));
     const { plan: clients, listed } = this.clients(read("clients"), registry, contacts, { owners, granted }, wrong), people = await this.people(tx, read("people"), registry, listed, wrong);
-    const named = new Map(registry.map((one) => [one.id, one.name]));
-    for (const { there } of people) if (there && there.scope !== "*") there.scope = there.scope.map((id) => ({ id, name: named.get(id) }));
+    const known = new Map(registry.map((one) => [one.id, one])), twin = ({ name }) => registry.filter((one) => one.name === name).length > 1;
+    for (const { scope, there } of people) {
+      if (there && there.scope !== "*") there.scope = there.scope.map((id) => ({ id, name: known.get(id).name, ...(known.get(id).state === "active" ? {} : { archived: true }) }));
+      // Another client has that very name: the name alone does not say which one it is.
+      for (const one of [scope, there?.scope ?? []].filter(Array.isArray).flat()) if (one.id && twin(one)) one.twin = true;
+    }
     return { given: Object.keys(COLUMNS).filter((list) => lists[list]), clients, people, wrong };
   }
   async check(lists) {
