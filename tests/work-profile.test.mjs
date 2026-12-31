@@ -103,7 +103,9 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     await page.reload();
     const asked = [], stored = async () => (await api("/api/profile")).body.profile;
     await panel(page).getByText("Puesto pedido", { exact: true }).waitFor();
-    assert.equal(await panel(page).locator(":scope > :last-child button").innerText(), "Borrar todo");
+    const end = panel(page).locator(":scope > :last-child");
+    assert.equal(await end.locator("button").innerText(), "Borrar todo");
+    assert.equal(await end.evaluate(node => getComputedStyle(node).position), "static", "the action follows the whole list even on a phone");
     assert.match(await panel(page).innerText(), /Puesto pedido\s+Cuentas/);
     await page.route("**/api/profile", (route) => (route.request().method() === "DELETE" ? (asked.push("DELETE"), asked.length === 1 ? route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }) : route.fallback()) : route.fallback()));
     await press(panel(page), "Borrar todo");

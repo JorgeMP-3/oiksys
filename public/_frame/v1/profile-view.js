@@ -256,7 +256,9 @@ export function mountProfile(place, { profile, about, data, people, who, contact
     const { active, old } = keysOf(keys.items), copy = async () => { ui.copied = await navigator.clipboard.writeText(secret).then(() => true, () => false); if (!ui.copied) getSelection().selectAllChildren(place.querySelector(".ok-secret code")); draw(); };
     const enter = problem?.kind === "again" ? html`<a class="ok-btn" href="/auth/oidc/login?reauth=1&next=${encodeURIComponent(location.pathname)}">${k.enter}</a>`
       : problem?.kind === "factor" && about.second ? html`<a class="ok-btn" href=${about.second}>${k.addFactor}</a>` : nothing;
-    return panel({ title: k.title, lead: keys.next ? null : k.count(active.length), does: button({ label: k.create, variant: secret ? undefined : "primary", disabled: busy === "create", click: () => { ui.copied = false; profile.createKey(); } }) }, html`
+    // The list is paginated. Do not promise a total until the last page and any write have arrived.
+    const lead = keys.next || ["create", "withdraw"].includes(busy) ? null : k.count(active.length);
+    return panel({ title: k.title, lead, does: button({ label: k.create, variant: secret ? undefined : "primary", disabled: busy === "create", click: () => { ui.copied = false; profile.createKey(); } }) }, html`
       ${secret ? html`<section class="ok-secret" aria-label=${k.fresh}><b>${k.fresh}</b><code tabindex="0">${secret}</code><p>${k.once}</p>${button({ label: ui.copied ? k.copied : k.copy, variant: "primary", click: copy })}</section>` : html`<p class="ok-panel-text">${k.about}</p>`}
       ${wrong(state, ["create", "withdraw", "more"], k, enter)}
       ${active.length ? block(k.list, html`<ul class="ok-todos">${repeat(active, (one) => one.id, (one) => html`<li><span><b><code>${one.prefix}…</code></b><small><span>${k.until(untilOf(one.expires_at))}</span></small></span>${button({ label: k.withdraw, disabled: busy === "withdraw", click: () => profile.withdrawKey(one) })}</li>`)}</ul>`) : nothing}
@@ -371,7 +373,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
       ${wrong(state, ["forget"], s)}
       <p class="ok-panel-text">${s.about}</p>
       ${rows.length ? html`<dl class="ok-about">${rows.map(one => html`<div><dt>${s.rows[one.id]}</dt><dd>${T.list(one.values)}</dd></div>`)}</dl>` : nothing}
-      <div class="ok-panel-do">${button({ label: s.remove, disabled: state.busy === "forget", click: forget })}</div>`);
+      <div>${button({ label: s.remove, disabled: state.busy === "forget", click: forget })}</div>`);
   }
 
   const parts = { puesto: postPart, permisos: canPart, plane: planePart, claves: keysPart, registro: recordPart, puestos: postsPart, guardado: storedPart };
