@@ -116,11 +116,16 @@ const sender = ({ chat, mine, prepare, list, approve, ended }) => async (text, f
   return [outcome[0], reason, chat.messages.filter((each) => each.text === text).length];
 };
 test("what nobody knows whether it left is said so, and is never sent again", async (t) => {
-  const company = await talking(t, start), { chat } = company, send = sender(company);
+  const company = await talking(t, start), { chat, member, mine, home } = company, send = sender(company), { reads } = (await member.api("/api/bff/v1/agents")).body.agents.find(({ id }) => id === mine.id);
+  assert.equal((await member.api(`/api/bff/v1/agents/${mine.id}/reads/${reads.find(({ purpose }) => purpose.startsWith("Leer lo que me espera en Inicio")).stamp}`, "PUT")).status, 200);
+  // What their agent is told of the last one: the words of the page, without where it went nor what it said.
+  const told = async (words) => { const { waits, prepared, ...rest } = (await home(mine)).body; assert.deepEqual([prepared[0].result, prepared[0].why], words); assert.ok(waits.some(({ result, why }) => result === words[0] && why === words[1]), JSON.stringify(waits)); assert.doesNotMatch(JSON.stringify([waits, prepared, rest]), /Lumbre|Se corta|No lo deja/); };
   assert.deepEqual(await send("Se corta después", "cut"), ["unknown", "interrupted", 1]);
+  await told(["No sabemos si salió. No se volverá a enviar. Compruébalo en Canales.", undefined]);
   assert.deepEqual(await send("Falla sin decir qué", 500), ["unknown", "interrupted", 0]);
   assert.deepEqual(await send("Va a otra dirección", "redirect"), ["unknown", "interrupted", 0]);
   assert.deepEqual(await send("No lo deja pasar", 429), ["none", "try_later", 0]);
+  await told(["No se ha enviado el mensaje.", "Canales ha recibido demasiadas peticiones. Pídelo de nuevo dentro de un rato."]);
   assert.equal(await send("Aviso a @Todos"), "calls_everybody");
   await new Promise((resolve) => setTimeout(resolve, 1500));
   assert.equal(chat.messages.filter(({ text }) => text === "Se corta después").length, 1);

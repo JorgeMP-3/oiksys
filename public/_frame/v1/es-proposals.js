@@ -90,26 +90,26 @@ const OTHER = {
   outcomes: { done: ["Hecho"], differs: ["Hecho", "No como estaba previsto. Revísalo"], unknown: ["No se sabe", "Míralo antes de repetirlo"], none: ["No hecho"] },
 };
 
-/** A message for somebody of the company, that leaves by its bot (oiksys.telegram.v1, section 5). */
-const personKind = ({ program, where }) => ({
+/** A message for somebody of the company, that leaves by its bot (oiksys.telegram.v1, section 5). `where`, how they are called, is null for whoever is not told it, as an agent: what became of it is said without a name. */
+const personKind = ({ program, where, they = where ?? "Esa persona", them = where ?? "esa persona" }) => ({
   app: program, icon: "chat", label: "Mensaje preparado", title: () => `Mensaje para ${where}`,
   program: `Por ${program}, desde el bot de la empresa`, words: "Tu mensaje", says: (from) => `${from} te escribe:`,
   yes: () => "Enviar mensaje", will: () => "Saldrá una sola vez, con tu nombre. OikSys no puede borrarlo después.",
   line: (text, outcome) => [outcome === "none" ? "Sin enviar" : outcome ? "No se sabe si salió" : "", text && quoted(text), program].filter(Boolean).join(" · "),
-  doing: () => "Enviando el mensaje…", done: () => `Enviado a ${where} por ${program}.`, part: () => "No se ha enviado el mensaje.",
-  unknown: `No sabemos si salió. No se volverá a enviar. Pregunta a ${where} si lo tiene.`,
+  doing: () => "Enviando el mensaje…", done: () => `Enviado a ${them} por ${program}.`, part: () => "No se ha enviado el mensaje.",
+  unknown: `No sabemos si salió. No se volverá a enviar. Pregunta a ${them} si lo tiene.`,
   changed: "Algo ha cambiado después de prepararlo. Pídelo de nuevo.",
   access: "Ya no tienes acceso o tu agente se ha desconectado.", stopped: `${program} no lo ha aceptado.`,
   why: {
-    not_linked: `${where} ya no tiene enlazado su ${program}. Escríbele por otro lado.`,
-    cannot_receive: `${where} ya no está en la empresa, ya no usa ${program} o ha cambiado de nombre.`,
+    not_linked: `${they} ya no tiene enlazado su ${program}. Escríbele por otro lado.`,
+    cannot_receive: `${they} ya no está en la empresa, ya no usa ${program} o ha cambiado de nombre.`,
     sender_name: "Tu nombre ha cambiado o se confunde con el de otra persona, y no se sabría quién escribe. Díselo a quien administra.",
     not_ready: "El bot de la empresa no funciona. Díselo a quien administra.",
     program_off: `La empresa ha desactivado ${program} para los agentes.`,
     try_later: `${program} ha recibido demasiadas peticiones. Pídelo de nuevo dentro de un rato.`, unavailable: `${program} no responde. Pídelo de nuevo más tarde.`,
   },
 });
-/** A message for a program of outside. Its names come from the card of that program and, `account` and `where`, from what others wrote there: always between «». */
+/** A message for a program of outside. Its names come from the card of that program and, `account` and `where`, from what others wrote there: always between «». Neither is in what became of it. */
 export const messageKind = ({ program, from, account, where }) => (from ? personKind({ program, where }) : {
   app: program, icon: "chat", label: "Mensaje preparado", title: () => `Mensaje para ${quoted(where)}`,
   program: account ? `En ${program}, con tu cuenta` : `En ${program}, con tu cuenta de allí`, words: "Tu mensaje",

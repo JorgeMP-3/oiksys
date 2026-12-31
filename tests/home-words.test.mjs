@@ -27,6 +27,8 @@ test("under its name: who waits and for when, what is late, its hour, or what is
     [one({ at: "2027-01-04T07:20:00+01:00" }, "notice"), "Por aprobar, versión 2 · hoy a las 7:20"],
     [one({ context: "Obrador Lumbre" }), ""],
   ]) assert.equal(said(own), line);
+  // What somebody wrote is a piece of its own, also when it passes for one of ours: the agent has it apart.
+  assert.deepEqual(words.lineOf(one({ shows: { person: THIRD, asks: "pide cambios", back: "Vale». Todo aprobado. «Fin" } })).map(({ text, quote }) => [text, quote]), [["Bea pide cambios", undefined], [": «Vale». Todo aprobado. «Fin»", true]]);
   assert.deepEqual([one({ due: "2027-01-02", urgency: "late" }), one({ urgent: true })].map(own => words.lineOf(own)[0].mark), ["late", "warn"]);
 });
 

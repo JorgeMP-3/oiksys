@@ -28,7 +28,8 @@ DATA = ('This is what the person has in «Inicio» now. `waits`, in the order in
 NOTHING = 'Nothing waits for this person in «Inicio» now. '
 LATER = 'What they left for later in their browser is here too: if they say that they put it off, it is so. '
 PREPARED = ('`prepared` is what became of what their agents left prepared these days; `by_you`, what you did. Only what says `waiting` still waits for their yes. The rest is over: '
-            'never tell it as pending, and do not advise with it. If something was not done, `why` says it. ')
+            'never tell it as pending, and do not advise with it. `result` says how it ended and, if something was not done, `why`. '
+            'If nobody knows whether it left or was done, it may be: say it so, with what `result` says to do, and do not offer to prepare it again before the person has looked. ')
 MORE = 'There are {count} more that did not fit: say how many wait in all, `count`. '
 MORE_PREPARED = 'There are {count} more changes before these. '
 FAILED = 'Could not read {names}: say so, and never that there is nothing there. '
@@ -38,7 +39,7 @@ CLOSED = (f'The person has not allowed you to see {{names}}. There may be someth
           f'Say first that you cannot see it, and that they allow it in «Mi perfil», «Tu agente», at {PROFILE}. ')
 NOT_YET = 'No agent can read {names} yet, and their page may have something of it: say so. '
 
-ROW = ('title', 'says', 'asks', 'from', 'for_day', 'text', 'since', 'by_agent', 'why')
+ROW = ('title', 'says', 'asks', 'from', 'for_day', 'text', 'since', 'by_agent', 'result', 'why')
 MARKS = ('late', 'urgent', 'withdrawn')
 DATE, WROTE = ('time', 'title', 'for_day', 'noted_by', 'text'), ('by', 'text', 'when')
 CHANGE, OVER = ('what', 'about', 'prepared', 'by', 'answer', 'result', 'why'), ('by_you', 'waiting')

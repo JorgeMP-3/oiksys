@@ -65,6 +65,14 @@ def test_what_is_over_is_told_as_over_and_only_what_waits_as_waiting(home):
         assert said in answer['message'], answer['message']
 
 
+def test_what_may_have_left_is_not_to_be_sent_again(home):
+    result = 'No sabemos si salió. No se volverá a enviar. Pregunta a esa persona si lo tiene.'
+    sent = {'what': 'Enviar un mensaje', 'prepared': 'hoy, a las 8:30', 'by': 'Codex', 'answer': 'Dijiste que sí. Hoy, a las 8:31.', 'result': result}
+    answer = home({'count': 1, 'waits': [{'title': 'Preparar un mensaje', 'from': 'Sin terminar', 'result': result, 'url': '/next/?abre=changes%3A1'}], 'prepared': [sent]})
+    assert (answer['waits'][0]['result'], answer['prepared']) == (result, [sent])
+    assert 'do not offer to prepare it again before the person has looked' in answer['message']
+
+
 def test_what_was_not_read_is_named_and_never_nothing(home):
     told = home({'count': 61, 'waits': [POSTER], 'more': 60, 'failed': ['Tareas'], 'partial': ['Citas'], 'disabled': ['Buzón'], 'not_allowed': ['Campañas', 'Lo que sabemos'], 'not_offered': ['Anuncios']})['message']
     for said in ('60 more that did not fit', 'Could not read «Tareas»', 'Only a part of «Citas» came', 'turned off «Buzón»', 'has not allowed you to see «Campañas», «Lo que sabemos»', 'never say that there is none', 'No agent can read «Anuncios» yet'):
