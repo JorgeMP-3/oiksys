@@ -11,6 +11,7 @@ import { directoryView } from "./clients-list.js";
 import { isCompany } from "./known-topics.js";
 import { firstView } from "./client-first-view.js";
 import { clientView } from "./client-view.js";
+import { clientMessages } from "./client-messages.js";
 import { cardView } from "./client-card-view.js";
 import C from "./es-client.js";
 import { contextView } from "./clients-context-view.js";
@@ -79,7 +80,7 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
  * @param {{ clients: object, context: ReturnType<typeof import("./clients-context.js").createContext>, blocks: object[], data: object, costs: Function, manages: boolean, connect?: () => Promise<string | null>, administrators?: () => Promise<string | null> }} o
  *   connect: where this person connects their account with Plane, or null when only who administers can. administrators: their names, in words
  */
-export function mountClients(place, { clients, first, context, proposed, card, people, notes, decisions, pending, drafts, recipients, decided = () => false, asks, open, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
+export function mountClients(place, { clients, read, first, context, proposed, card, people, notes, decisions, pending, drafts, recipients, decided = () => false, asks, open, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
   // What is only of this screen: whether the blocks of the open client are out, and the question that is open.
   const ui = { whole: false, connect: undefined }, seen = { open: null, focus: null, problem: null, waits: "" }, at = heights(() => true), left = settling(place, ".is-own");
   let question = null;
@@ -106,6 +107,7 @@ export function mountClients(place, { clients, first, context, proposed, card, p
     denied: () => named(owns ? K.denied.own : K.denied.other), permissions: pageOf(data, "permissions") });
 
   const written = cardView({ card, nameOf });
+  const messages = clientMessages({ read, data, draw: () => draw() });
 
   /** Two clients with the same name are told apart wherever their name is. */
   /** Which of the ones of the same name: after it, or in a line of its own. */
@@ -220,7 +222,7 @@ export function mountClients(place, { clients, first, context, proposed, card, p
     const names = await recipients();
     return names.length === 1 ? names[0].split(/\s+/)[0] : namedSentence("{who}", names, t.admins);
   } });
-  const client = clientView({ clients, starting, data, blocks, known, readerAdmin, questionsForReaders: asks.forReaders, office: asked.office, companyLogo: place.dataset.companyLogo, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, asking: named, fits, acts, open, draw: () => draw() });
+  const client = clientView({ clients, starting, lastSaid: messages.view, data, blocks, known, readerAdmin, questionsForReaders: asks.forReaders, office: asked.office, companyLogo: place.dataset.companyLogo, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, asking: named, fits, acts, open, draw: () => draw() });
   /** What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. */
   function page(one) {
     ui.whole ||= !clients.workReading() && !blocks.some((block) => fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");
@@ -279,6 +281,7 @@ export function mountClients(place, { clients, first, context, proposed, card, p
       clearTimeout(ui.limit);
       if (open) ui.limit = setTimeout(() => { if (!ui.whole) { ui.whole = true; draw(); } }, TOGETHER);
     }
+    messages.see(open, open && clients.answer("card"));
     if (!state.form && question) { question.close(); question = null; }
     const leaving = open && card.leaving(open), shown = open && !opened && place.querySelector(".ok-cl"), hold = shown ? inHand(shown, ".ok-cl-who, .ok-cl-lead, .ok-cl-part, .ok-known, .ok-known-new") : () => {};
     render(html`<div class="ok-split is-clients" ?data-side=${side}>

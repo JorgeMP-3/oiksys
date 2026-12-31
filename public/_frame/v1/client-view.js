@@ -5,7 +5,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import T from "./es-client.js";
 import W from "./es-work.js";
 import K from "./es-context.js";
-import { ago, clientPage, dayOf, leadOf } from "./client-model.js";
+import { ago, clientPage, dayOf, folderOf, leadOf } from "./client-model.js";
 import { momentOf } from "./clients-context.js";
 import { readersView } from "./client-readers-view.js";
 import { agentFace, face, glow, logo } from "./faces.js";
@@ -58,15 +58,20 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
     const looks = own ? { name: one.name, logo: own.logo, colour: own.colour } : one, few = some("people", contacts, PEOPLE), line = own?.line;
     const company = isCompany(one.name), moreLabel = company ? T.office.more : T.acts.more;
     const mark = company && !looks.logo && companyLogo ? { name: one.name, logo: { src: companyLogo, width: 84, height: 84, on: "any" } } : looks;
+    const said = clients.answer("context"), folder = !company && said?.kind === "ready" && folderOf(said.texts);
     const contactsOf = () => html`<ul class="ok-cl-people">${repeat(few, ({ id }) => id, (each, n) => person(each, !n, writes))}</ul>${rest("people", contacts, PEOPLE, T.lead.rest)}`;
     const doing = [...(writes ? [{ id: "card", label: T.acts.card, run: () => card.open(one.id, "card") }, ...company ? [] : [{ id: "contact", label: T.acts.contact, run: () => card.open(one.id, "contact") }]] : []), ...acts(one)];
     return html`<aside class="ok-cl-who" aria-label=${company ? one.name : T.who}>
-      <div class="ok-cl-top">${start ? starting.mark(start, mark) : logo(mark, "l")}${menu({ title: moreLabel, items: doing, trigger: { label: moreLabel, icon: "dots", only: true, variant: "quiet" } })}</div>
+      <div class="ok-cl-top">${start ? starting.mark(start, mark) : logo(mark, "l")}
+        ${folder ? html`<a class="ok-cl-folder" href=${folder} title=${folder} target="_blank" rel="noopener noreferrer">
+          <svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5h6.5l2 2.5H21v11H3z"/></svg><u>${T.folder}</u></a>` : nothing}
+        ${menu({ title: moreLabel, items: doing, trigger: { label: moreLabel, icon: "dots", only: true, variant: "quiet" } })}</div>
       <h2 class="ok-cl-name" id="ok-client-title" tabindex="-1" ${vars({ "--n": longest(one.name).toFixed(2) })}>${one.name}${refOf(one.id, true)}</h2>
       ${line || company ? html`<p class="ok-cl-line">${line || T.office.line}</p>` : nothing}
       ${answer?.kind === "down" ? problemLine(company ? T.office.down : T.down, html`<button type="button" @click=${() => clients.retry("card")}>${W.retry}</button>`) : nothing}
-      ${deciding ? offered.list(one.id) : start ? starting.contact(start, contacts.length ? contactsOf() : null) : html`${company ? (offered.wholeTeam(one.id) && clients.answer("context")?.kind === "ready" ? html`<p class="ok-office-team">${T.office.team}</p>` : nothing) : contacts.length ? contactsOf()
+      ${deciding ? offered.list(one.id) : start ? html`${starting.contact(start, contacts.length ? contactsOf() : null)}${lastSaid?.(one, true)}` : html`${company ? (offered.wholeTeam(one.id) && clients.answer("context")?.kind === "ready" ? html`<p class="ok-office-team">${T.office.team}</p>` : nothing) : contacts.length ? contactsOf()
         : ready ? html`<div class="ok-cl-none"><p>${T.empty.contacts}</p>${writes ? button({ label: T.empty.contact, click: () => card.open(one.id, "contact") }) : nothing}</div>` : nothing}
+      ${lastSaid?.(one, true)}
       ${readersView({ clients, data, people, asking: readerAdmin, questionsForReaders, one, blocks: ownOf(one), wholeTeam: company && offered.wholeTeam(one.id) })}
       ${page.next.length || page.off.length || page.last.length ? html`<ul class="ok-cl-next" aria-label=${T.next.name}>${page.next.slice(0, FEW).map((next) => html`<li><a href=${next.href}><b ?data-late=${next.late}>${company && /^\p{L}{3}$/u.test(next.when) ? `${next.when} ${Number(next.due.slice(-2))}` : next.when}</b><span>${next.said}${didLine(next)}</span></a></li>`)}
         ${page.off.map((off) => html`<li class="is-off"><a href=${off.href}><b><s>${off.when}</s></b><span><s>${off.said}</s>${off.last.person.name ? didLine(off) : html`<small>${off.state}</small>`}</span></a></li>`)}
@@ -171,9 +176,11 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
     const empty = writable && !clients.workReading() && !said.texts.length && !said.deleted.length && others.length === figures.length &&
       (!now.lead || now.lead.row.source === "proposed") && ![now.others, now.arrived, now.pieces, now.tasks, now.next, now.last, now.off].some(rows => rows.length);
     const start = starting.seen(writable && (starting.here(one.id) || empty) ? one : null);
+    const messages = lastSaid?.(one) ?? nothing;
     if (start && !deciding) return html`<article class="ok-cl ok-first" aria-labelledby="ok-client-title" data-known>
       ${who(one, now, false, start)}
-      <div class="ok-cl-main">${starting.main(start, said, app, figures.length ? html`<div class="ok-blocks">${dated.length ? period() : nothing}${repeat(figures, ({ id }) => id, block => blockOf(block, one))}</div>` : nothing)}
+      <div class="ok-cl-main">${messages}
+        ${starting.main(start, said, app, figures.length ? html`<div class="ok-blocks">${dated.length ? period() : nothing}${repeat(figures, ({ id }) => id, block => blockOf(block, one))}</div>` : nothing)}
         ${lacking(one, own)}${away(one)}
         ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
       </div>${reading(own)}
@@ -190,7 +197,8 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
         ${!whole ? html`<div class="ok-cl-do">${loading()}</div>` : html`${waiting(one, now)}
         <div class="ok-cl-do">${lacking(one, own)}
           ${lines("others", now.lead ? T.lead.others : T.lead.waits, now.others)}
-          ${only ? quiet(asking(T.only)) : html`${lastSaid?.(one)}
+          ${messages}
+          ${only ? (messages === nothing ? quiet(asking(T.only)) : nothing) : html`
           ${work(one, now)}
           ${tasks(one, now, alone)}`}
           ${lines("arrived", T.lead.arrived, now.arrived)}

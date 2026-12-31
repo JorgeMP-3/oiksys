@@ -50,14 +50,14 @@ export default catalogue({
   notFound: {
     title: "No encontrado · {marca}",
     heading: "Esta página no existe",
-    text: ["La dirección no lleva a ninguna página de {marca}: puede estar mal escrita o ser de algo que ya no está.", "Vuelve a Inicio y entra desde el menú."],
+    text: ["La dirección no lleva a ninguna página de {marca}: puede estar mal escrita o ser de algo que ya no está.", "Vuelve a Inicio."],
     home: "Ir a Inicio",
   },
   // A page of the portal, and not of a module, that the person's permissions do not reach.
   noAccess: {
     title: "Sin acceso · {marca}",
     heading: "No tienes permiso para entrar aquí",
-    text: ["Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú."],
+    text: ["Los permisos los da quien administra {marca}. Pídeselo y vuelve a Inicio."],
     home: "Volver a Inicio",
   },
   menuGuide: (modules, size, admin) => ({
@@ -227,15 +227,13 @@ export default catalogue({
   admins: { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra {marca}" },
   entry: {
     title: "Entrar · {marca}",
-    headline: ["Todo tu trabajo, bajo un", "mismo techo."],
-    lead: "Una sola cuenta para ti y para tu agente de inteligencia artificial, con los mismos permisos.",
-    pieces: ["Personas", "Agentes", "Aplicaciones"],
-    heading: "Entra a tu espacio de trabajo",
-    text: "Las aplicaciones y los datos de tu equipo, con tu cuenta de siempre.",
+    headline: "Todo tu trabajo, bajo un mismo techo.",
+    heading: name => name ? `Entra en ${name}` : "Entra a tu espacio de trabajo",
+    text: "Con tu cuenta de siempre.",
     login: "Entrar",
+    enterKey: "Intro",
     loginPlane: "Entrar con Plane",
     first: "¿Primera vez? Pide una invitación a quien administra.",
-    foot: "{marca} · instalación de",
     notices: {
       "sin-vinculo": "Esta cuenta no tiene acceso a {marca}. Si crees que debería tenerlo, habla con quien administra.",
       "segundo-factor": "Para administrar, vuelve a entrar y confirma tu segundo factor.",
@@ -305,12 +303,34 @@ export default catalogue({
     groups: { clientes: "Clientes", contactos: "Contactos", herramientas: "Herramientas", respuestas: "Lo que sabemos", personas: "Personas", inicio: "tu Inicio", ayuda: "Ayuda" },
     // The line under each thing: what it is, and of whom.
     said: {
-      client: "Cliente", contact: "Contacto de {client}", role: "{role} de {client}", known: "Lo que sabemos de {client}", confirmed: "Lo último confirmado de {client}",
+      client: "Cliente", office: "Es de la oficina", officeConfirmed: "Es de la oficina. Lo último confirmado", contact: "Contacto de {client}", role: "{role} de {client}", known: "Lo que sabemos de {client}", confirmed: "Lo último confirmado de {client}",
       tool: "Herramienta del equipo", app: "Aplicación", admin: "Administra {marca}", out: "Sin acceso", help: "Ayuda",
       late: "Venció {day}", due: "Vence {day}", at: "{day}, a las {hour}", asks: "{person} {asks}",
       // What an application calls its work, by its id: with its client, and without one. Another one has its name.
       work: { "plane-tasks": ["Tarea de {client}, en Plane", "Tarea, en Plane"], appointments: ["Cita de {client}", "Cita"], campaigns: ["{client}", "Pieza"] },
       other: "{name}. {client}",
+    },
+    noMatch: {
+      title: (words) => `Nada sobre «${words}»`, example: "Vacaciones, impresora, furgoneta, llaves",
+      where: ({ office, count, complete, pieces, visits, known, apps }) => {
+        const places = office ? ["en la oficina"] : [];
+        if (count) {
+          const n = ["", "", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"][count] ?? count;
+          const what = [pieces && "sus piezas", visits && "sus citas", known && (count === 1 ? agree("lo que sabemos de él", "lo que sabemos de ella") : agree("lo que sabemos de ellos", "lo que sabemos de ellas"))].filter(Boolean);
+          const clients = !complete ? phrase`en tus clientes` : count === 1 ? phrase`en tu cliente` : phrase`en tus ${n} clientes`;
+          places.push([clients, new Intl.ListFormat("es").format(what)].filter(Boolean).join(", "));
+        }
+        const rest = apps ? "en las aplicaciones" : "en Ayuda";
+        const line = places.length ? places.join(", ") + (count && (pieces || visits || known) ? ", y " : " y ") + rest : rest;
+        return `Buscado ${line}.` + (!count && complete ? phrase` Aún no tienes clientes.` : "");
+      },
+      ask: "Pregúntaselo al equipo.", write: "Pregúntaselo al equipo, o escríbelo si lo sabes.",
+      choose: "¿Es de la oficina o de un cliente?", which: "¿De qué cliente es?",
+      team: "Pregunta al equipo", about: (name) => `Pregunta sobre ${name}`, back: "Volver",
+      stays: "Lo que te contesten se queda escrito en La oficina.", readers: "Lo que te contesten se queda escrito en «Lo que sabemos».",
+      only: (name) => `Se lo preguntas a ${name}.`, nobody: "Aquí nadie más puede contestar.",
+      sent: "Pregunta enviada", answered: "Ya te han contestado", down: "No se ha podido abrir la pregunta. Vuelve a pulsar.",
+      missing: "Si te falta un cliente o una aplicación, díselo a {who}.", directory: "No se han podido leer tus clientes. ", retry: "Reintentar",
     },
     // When nothing is found: the same words, in the answers of Ayuda.
     inHelp: "Buscar «{text}» en la ayuda",

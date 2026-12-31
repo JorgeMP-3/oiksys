@@ -20,9 +20,9 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
   open("the mail to come in is sent again to whoever was joined and never came in", TEAM, ROWS, async ({ page }) => {
     const sent = [];
     page.on("request", (request) => request.url().endsWith("/resend") && sent.push(request.postDataJSON()));
-    const group = page.locator(".ok-group", { hasText: "Aún no han entrado" }).locator("+ ul");
+    const group = page.locator(".adp-group", { hasText: "Aún no han entrado" }).locator("+ ul");
     await group.getByText("Olga Prado").click();
-    await page.locator("#ok-admin-title", { hasText: "Olga Prado" }).waitFor();
+    await page.locator("#ok-admin-title", { hasText: "Olga Prado aún no ha entrado" }).waitFor();
     assert.match(await page.locator(".ok-panel").innerText(), /no ha entrado nunca/);
     await page.locator(".ok-panel").getByRole("button", { name: "Reenviar su correo de entrada" }).click();
     await page.locator(".ok-ask").getByRole("button", { name: "Reenviar" }).click();
@@ -36,12 +36,13 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
   open("Plane says who is only there and whose account it has turned off, and when it does not answer it is asked again", TEAM.replace("=ok", "=plane"), ROWS, async ({ page }) => {
     const note = page.locator(".ok-problem.is-list", { hasText: "Plane no responde" });
     await note.waitFor();
-    assert.equal(await page.locator("[data-status=plane-apart]").count(), 0, "nothing is said of anybody while Plane is silent");
+    const off = page.locator(".adp-row small", { hasText: "desactivada en Plane" });
+    assert.equal(await off.count(), 0, "nothing is said of anybody while Plane is silent");
     await page.evaluate(() => fetch("/next/?equipo=ok"));
     await note.getByRole("button", { name: "Reintentar" }).click();
     await page.getByText("En Plane, pero no aquí: Invitada de Plane y Solo en Plane.").waitFor();
     assert.equal(await note.count(), 0);
-    assert.equal(await page.locator("[data-status=plane-apart]", { hasText: "Desactivada en Plane" }).first().isVisible(), true);
+    assert.ok(await off.count() > 0);
   });
 
   open("what the list lacks is said, with the way to ask again", TEAM, ROWS, async ({ page }) => {
@@ -50,11 +51,12 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     const note = page.locator(".ok-problem.is-list", { hasText: "las invitaciones" });
     await note.waitFor();
     // She is invited and has never come in: without the invitations nobody knows it.
-    const says = (who) => row(page, who).locator(".adm-status").textContent();
-    assert.deepEqual([await says("Nora Vega"), await says("Ana Ejemplo")], ["Sin dato", "Entra"]);
+    const says = (who) => row(page, who).locator("small").textContent();
+    assert.match(await says("Nora Vega"), /no se sabe si ha entrado/);
+    assert.doesNotMatch(await says("Ana Ejemplo"), /no se sabe/);
     await answers();
     await note.getByRole("button", { name: "Reintentar" }).click();
-    await row(page, "Nora Vega").getByText("Invitación enviada").waitFor();
+    await row(page, "Nora Vega").getByText(/^Invitación enviada/).waitFor();
     assert.equal(await note.count(), 0);
   });
 
@@ -67,8 +69,12 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
 
   open("the role of somebody without access can be changed before letting them in again", TEAM, ROWS, async ({ page }) => {
     await row(page, "Iván Soto").getByRole("link").click();
-    const panel = page.locator(".ok-panel");
-    await panel.getByRole("button", { name: "Más" }).click();
+    // A menu closes when what is around it moves: it is pressed once it is in sight and everything has been read.
+    const more = page.locator(".adp-side").getByRole("button", { name: "Más" });
+    await page.waitForLoadState("networkidle");
+    await more.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(200);
+    await more.click();
     await page.getByText("Cambiar puesto", { exact: true }).waitFor();
   });
 

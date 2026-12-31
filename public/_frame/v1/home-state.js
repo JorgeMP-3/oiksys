@@ -30,17 +30,17 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   // `last`: the row that is open, or the last one that was, as it was seen: once it has gone, only here is its title.
   let last = null;
   const inFront = () => { last = (state.open && find(state.open)) || last; };
-  /** The row in front: the one that is open or, in «Te toca», the first one. In «Avisos» somebody has to open it: having it in front is having read it. Until the list is shown nobody knows which one is the first. */
-  const front = () => (state.open && find(state.open) ? state.open : state.view === "mine" && state.together ? state.lead : null);
+  /** Showing the first row does not open it in the address or acknowledge a notice. */
+  const front = () => (state.open && find(state.open) ? state.open : state.together ? state.lead : null);
   /** It does not change by itself in front of somebody. When it goes, the next one takes its place. */
   const leading = (before) => {
-    const keys = state.view === "mine" ? flat(lists, "mine").map((row) => row.key) : [], at = before.indexOf(state.lead);
+    const keys = flat(lists, state.view).map((row) => row.key), at = before.indexOf(state.lead);
     if (!state.together || calm() || at < 0) return keys.includes(state.lead) && state.together && !calm() ? state.lead : keys[0] ?? null;
     return [state.lead, ...before.slice(at + 1), ...before.slice(0, at).reverse()].find((key) => keys.includes(key)) ?? keys[0] ?? null;
   };
   const waitsHere = (row) => !state.aside.has(row.key) && !(row.kind !== "notice" && later(row));
   const set = (change) => {
-    const before = flat(lists, "mine").map((row) => row.key);
+    const before = flat(lists, state.view).map((row) => row.key);
     state = { ...state, ...change };
     if (change.sources || change.aside) lists = listsOf(rows().filter(waitsHere), { now: now(), timeZone });
     state = { ...state, lead: leading(before) };

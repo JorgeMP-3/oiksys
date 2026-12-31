@@ -1,19 +1,362 @@
-/* OikSys frame v1 · «Personas» in «Administración», and somebody who leaves. */
+/* OikSys frame v1 · «Personas» in «Administración»: the list, who is open and what they can open, each one with its own scroll on a computer.
+   What only the programs of «Aplicaciones» use is at the end. Only tokens; the measures are those of the drawing. */
+.is-admin[data-view="people"] { --adp-side: var(--ok-surface-2); --adp-card: var(--ok-surface-2); --adp-field: var(--ok-surface); --adp-right: 23.25rem; --adp-pad: 2.25rem; --ok-gutter: var(--adp-pad); --adp-now: var(--ok-accent); --adp-on-now: var(--ok-on-accent); --adp-edge: var(--ok-fg); font-size: 1.0625rem; line-height: 1.42; }
+[data-ok-mode="dark"] .is-admin[data-view="people"] { --adp-side: var(--ok-surface); --adp-field: var(--ok-bg); --adp-now: var(--ok-bg); --adp-on-now: var(--ok-fg); --adp-edge: var(--ok-accent); }
+@media (max-width: 85rem) { .is-admin[data-view="people"] { --adp-right: 21rem; --adp-pad: 1.75rem; } }
+@media (min-width: 105rem) { .is-admin[data-view="people"] { --adp-right: 28.75rem; } }
+@media (max-width: 59.99rem) { .is-admin[data-view="people"] { --adp-pad: 1.25rem; } }
+
+/* ── The three parts ────────────────────────────────────────────────────── */
+.ok-work .is-admin[data-view="people"] > .ok-list-area { display: flex; flex-direction: column; min-height: 0; padding: 1.25rem 0 0; background: var(--adp-side); --ok-around: var(--adp-side); }
+.ok-work .is-admin[data-view="people"] > .adp-open { display: block; min-width: 0; padding: 1.5rem var(--adp-pad) 1.875rem; background: var(--adm-ground); box-shadow: none; }
+.ok-work .is-admin[data-view="people"] > .adp-open > * { max-width: none; }
+.ok-panel.is-admin.adp-open { container: adp-open ok-client / inline-size; }
+.adp-side { display: flex; flex-direction: column; gap: 1.625rem; min-width: 0; padding: 1.5rem 1.75rem 1.75rem; background: var(--adp-side); --ok-around: var(--adp-side); }
+@media (min-width: 45rem) {
+  .ok-work .ok-split.is-admin[data-view="people"] { grid-template-columns: minmax(15rem, var(--adm-left)) minmax(0, 1fr); align-items: start; }
+  .ok-work .is-admin[data-view="people"] > .ok-list-area { position: sticky; top: calc(var(--ok-head) + var(--ok-views-h)); grid-row: 1 / span 3; height: calc(100dvh - var(--ok-head) - var(--ok-views-h) - var(--ok-bar-h)); overflow: hidden; }
+  .ok-work .is-admin[data-view="people"] > .adp-open { position: relative; top: auto; height: auto; overflow: visible; grid-column: 2; }
+  .adp-side { grid-column: 2; }
+}
+@media (min-width: 60rem) and (max-width: 74.99rem) {
+  .ok-work .ok-split.is-admin[data-view="people"] { height: auto; }
+  .ok-work .is-admin[data-view="people"] > .ok-list-area { top: 0; height: calc(100dvh - var(--ok-topbar-h) - var(--ok-views-h) - var(--ok-strip, 0px)); }
+}
+@media (min-width: 75rem) {
+  /* The list and what the open one can open reach the bar, beside the tabs: this page scrolls inside, by its parts. */
+  .ok-frame.is-sheet .ok-stage:has([data-view="people"]) { overflow: visible; }
+  .ok-work .ok-split.is-admin[data-view="people"] { grid-template: minmax(0, 1fr) / var(--adm-left) minmax(0, 1fr); align-items: stretch; height: 100%; min-height: 0; }
+  .ok-work .ok-split.is-admin[data-view="people"]:has(> .adp-side) { grid-template-columns: var(--adm-left) minmax(0, 1fr) var(--adp-right); }
+  .ok-work .is-admin[data-view="people"] > :is(.ok-list-area, .adp-side) { position: relative; z-index: 12; top: auto; grid-row: 1; height: calc(100% + var(--ok-views-h)); margin-top: calc(-1 * var(--ok-views-h)); }
+  .ok-work .is-admin[data-view="people"] > .adp-open { grid-row: 1; height: 100%; overflow-y: auto; scrollbar-width: thin; }
+  .adp-side { grid-column: 3; overflow-y: auto; scrollbar-width: thin; scroll-padding-block: 1rem; }
+}
+/* Letters of the page. */
+.ok-work .adp-h2 { font: var(--ok-head-weight) 1.5625rem / 1.1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
+.ok-work .adp-big { max-width: none; margin: 1.125rem 0 1.625rem; font: 860 clamp(2.125rem, 6.7cqi, 7.25rem) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; overflow-wrap: break-word; text-wrap: balance; outline: none; }
+.ok-work .adp-open :is(h3, h4):not(.adp-h2), .ok-work .adp-side h3:not(.adp-h2) { font-family: var(--ok-font-head); font-weight: 740; letter-spacing: -0.012em; line-height: 1.25; font-size: 1.1875rem; color: var(--ok-fg); }
+.is-admin[data-view="people"] small { color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.32; }
+.ok-work .adp-text { min-height: 2rem; padding: 0.3125rem 0; border: 0; background: none; color: var(--ok-link); font: 560 1em / 1.3 var(--ok-font); text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.1875rem; cursor: pointer; }
+.ok-work .adp-text:hover { text-decoration-thickness: 2px; }
+.ok-work .adp-text:disabled { opacity: 0.45; cursor: default; }
+[data-ok-mode="dark"] .ok-work .adp-text { color: var(--ok-fg); }
+.ok-work :is(.adp-open, .adp-side, .adp-put) .ok-btn:not(.is-icon) { min-height: 2.875rem; padding: 0.5rem 1.125rem; font-size: 1.0625rem; font-weight: 640; line-height: 1.2; white-space: normal; text-align: center; }
+.ok-work :is(.adp-open, .adp-side) .ok-btn:not(.is-primary) { border: 1.5px solid var(--ok-action); background: transparent; color: var(--ok-action); }
+.ok-work :is(.adp-open, .adp-side) .ok-btn:not(.is-primary, .is-icon):hover:not(:disabled) { background: var(--ok-accent-soft); }
+.ok-work :is(.adp-open, .adp-side) .ok-btn.is-icon { min-width: 2.875rem; min-height: 2.875rem; }
+.ok-work .adp-open .ok-btn .ok-ic { width: 1.125rem; height: 1.125rem; flex: none; }
+.adp-do { display: flex; flex-wrap: wrap; gap: 0.625rem 0.75rem; }
+.adp-small { color: var(--ok-fg-2); font-size: 1rem; }
+.adp-open > :is(.ok-note, .ok-problem), .adp-its > .ok-problem { margin-top: 1.25rem; font-size: 1rem; }
+.is-admin[data-view="people"] :is(.ok-problem, .ok-note) :is(button, a) { font-size: 1rem; }
+
+/* ── The signs: an application, OikSys, an agent and a face, of the size of where they are ── */
+.ok-work :is(.adp-open, .adp-side) :is(.ok-face, .ok-agent, .ok-logo, .adp-mark, .adp-oiksys) { --s: var(--adp-s, 2.75rem); }
+.adp-mark { display: grid; flex: none; place-items: center; width: var(--s); height: var(--s); background: var(--ok-accent); color: var(--ok-on-accent); font: 760 calc(var(--s) * 0.5) / 1 var(--ok-font-head); }
+/* A circle without a photo is still seen over a card. */
+[data-ok-mode="dark"] .ok-work :is(.adp-door, .adp-closes, .adp-lack, .adp-mini) .ok-face { background: var(--ok-line); }
+[data-ok-mode="dark"] .adp-mark { background: var(--ok-raised); color: var(--ok-accent); }
+.ok-work .adp-mark > .ok-ic { width: 56%; height: 56%; }
+.adp-oiksys { display: grid; flex: none; width: var(--s); height: var(--s); }
+.ok-work .adp-oiksys > svg { width: 100%; height: 100%; }
+.adp-agent { position: relative; display: inline-grid; flex: none; }
+.ok-work .adp-agent .ok-agent > .ok-face { --s: calc(var(--adp-s, 2.75rem) * 0.46); right: -0.4375rem; bottom: -0.4375rem; }
+.ok-work .adp-agent[data-bare] .ok-face { display: none; }
+
+/* ── The list ───────────────────────────────────────────────────────────── */
+.adp-head { display: flex; align-items: center; justify-content: space-between; gap: 0.375rem; padding: 0 0.5rem 0 var(--adp-pad); }
+.adp-only { display: flex; }
+.ok-work .adp-only button { min-height: 2.25rem; padding: 0.4375rem; border: 0; border-radius: var(--ok-r-ctl); background: none; color: var(--ok-fg-2); font: 620 0.9375rem / 1.3 var(--ok-font); cursor: pointer; }
+.ok-work .adp-only button:hover { background: color-mix(in srgb, var(--ok-fg) 7%, transparent); }
+.ok-work .adp-only button[aria-pressed="true"] { background: var(--ok-fg); color: var(--adm-ground); }
+@media (max-width: 104.99rem) { .ok-work .adp-only [data-only="all"] { display: none; } }
+.adp-find { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.875rem; flex: none; min-height: 3.125rem; margin: 0.75rem 1.25rem 0.375rem var(--adp-pad); padding: 0 0.875rem; background: var(--adp-field); }
+.adp-find:focus-within { outline: 2px solid var(--ok-focus); outline-offset: -1px; }
+.ok-work .adp-find input { min-width: 0; width: 100%; min-height: 2.75rem; padding: 0; border: 0; outline: none; background: none; color: var(--ok-fg); font: 400 1.0625rem / 1.3 var(--ok-font); }
+.ok-work :is(.adp-find, .adp-put) input::placeholder { color: var(--ok-fg-2); opacity: 1; }
+.adp-all { flex: 1; min-height: 0; padding-bottom: 1rem; }
+@media (min-width: 45rem) { .adp-all { overflow-y: auto; scrollbar-width: thin; scroll-padding-block: 1rem; } }
+.ok-work .is-admin h2.adp-group { padding: 1.25rem var(--adp-pad) 0.5rem; font: 620 0.9375rem / 1.42 var(--ok-font); letter-spacing: 0; color: var(--ok-fg-2); }
+.ok-work .adp-row { display: flex; align-items: center; min-height: 4.25rem; padding: 0.5rem 1.25rem 0.5rem var(--adp-pad); border: 0; }
+.ok-work .adp-row .ok-row-main { display: grid; flex: 1; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.875rem; min-height: 0; padding: 0; }
+.ok-work .adp-row .ok-row-main > span { overflow: visible; color: inherit; font-size: inherit; line-height: 1.28; white-space: normal; }
+.ok-work .adp-row .ok-row-main > :is(.ok-face, .adp-agent) { --s: 3.25rem; --adp-s: 3.25rem; }
+.ok-work .adp-row .ok-row-main > .ok-face { overflow: hidden; font: 700 calc(var(--s) * 0.38) / 1 var(--ok-font); color: var(--ok-on-accent-soft); }
+[data-ok-mode="dark"] .ok-work .adp-row .ok-row-main > .ok-face { color: var(--ok-fg); }
+.ok-work .adp-row .ok-agent { --s: 3.25rem; }
+.ok-work .adp-row b { display: block; overflow-wrap: anywhere; font-size: 1.0625rem; font-weight: 660; line-height: 1.2; }
+.adp-you { font-weight: 500; opacity: 0.8; }
+.ok-work .adp-row small { display: block; margin-top: 0.125rem; overflow-wrap: anywhere; }
+.ok-work .adp-row .ok-btn { position: relative; z-index: 1; min-height: 2.75rem; padding: 0 0.5rem; border-color: transparent; background: none; color: var(--ok-link); font-size: 1rem; font-weight: 600; text-decoration: underline; text-underline-offset: 0.1875rem; }
+.ok-work .adp-row:hover { background: color-mix(in srgb, var(--ok-fg) 6%, var(--adp-side)); }
+.ok-work .adp-row[data-waits] { min-height: 6.25rem; padding-right: 0.75rem; }
+.ok-work .adp-row[data-waits] .ok-row-main { gap: 1rem; }
+.ok-work .adp-row[data-waits] .ok-row-main > .ok-face { --s: 4.5rem; }
+.ok-work .adp-row[data-waits] b { font-size: 1.25rem; font-weight: 760; letter-spacing: -0.015em; }
+.ok-work .adp-row[data-waits] small { color: var(--ok-fg); }
+.ok-work .is-admin[data-view="people"] .adp-row[data-open] { background: var(--adp-now); color: var(--adp-on-now); }
+.adp-row[data-open]::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--adp-edge); }
+.ok-work .adp-row[data-open] :is(.ok-row-main, small, .ok-btn) { color: inherit; }
+.ok-work .adp-row[data-open] .ok-row-main:focus-visible::after { outline-color: var(--adp-on-now); outline-offset: -4px; }
+.adp-put { display: grid; grid-template-columns: minmax(0, 1fr) auto; flex: none; align-items: center; gap: 0.5rem; padding: 0.625rem 0.875rem 0.625rem var(--adp-pad); border-top: 1px solid var(--ok-line); background: var(--adm-ground); }
+.ok-work .adp-put input { width: 100%; min-width: 0; min-height: 2.875rem; padding: 0; border: 0; background: none; color: var(--ok-fg); font: 400 1rem / 1.3 var(--ok-font); }
+
+/* ── Somebody who does not come in any more ─────────────────────────────── */
+.adp-who { display: flex; align-items: center; gap: 1.125rem; --adp-s: 4.5rem; }
+.adp-who b { display: block; font-size: 1.1875rem; font-weight: 680; line-height: 1.25; }
+.adp-who small { display: block; margin-top: 0.125rem; }
+.adp-doors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.625rem; }
+.adp-door { --adp-s: 4.5rem; display: flex; flex-direction: column; min-width: 0; padding: 1.25rem; background: var(--adp-card); --ok-around: var(--adp-card); }
+.ok-work .adp-open .adp-door > h3 { margin-top: 1rem; font-size: 1.5rem; font-weight: 780; font-stretch: 110%; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
+.adp-how { margin-top: 0.375rem; line-height: 1.3; }
+.adp-how b { display: block; font-weight: 680; }
+.adp-how small { display: block; margin-top: 0.125rem; }
+.adp-how.is-bad b { color: var(--ok-bad); }
+.adp-how.is-doubt b { color: var(--ok-warn); }
+.adp-how.is-good { display: flex; align-items: center; gap: 0.5rem; color: var(--ok-good); }
+.adp-whose { --adp-s: 2.75rem; display: flex; align-items: center; gap: 0.75rem; margin: 1.125rem 0; font-weight: 620; line-height: 1.3; }
+.adp-whose > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.adp-whose small { display: block; margin-top: 0.0625rem; font-weight: 400; }
+.adp-door > .adp-do { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; margin-top: auto; }
+.ok-work .adp-door .ok-btn:not(.is-icon) { padding-inline: 0.375rem; font-size: 0.96875rem; }
+.adp-door.is-out { background: none; box-shadow: inset 0 0 0 1.5px var(--ok-line); }
+.adp-door.is-out > :first-child { opacity: 0.55; }
+.adp-door.is-out > .adp-whose { margin-bottom: 0; }
+.adp-do.is-next { margin-top: 1.75rem; }
+@container adp-open (max-width: 47.5rem) { .ok-work .adp-door .ok-btn .ok-ic { display: none; } }
+@container adp-open (min-width: 36.01rem) and (max-width: 42.5rem) { .ok-work .adp-open .adp-door > h3 { font-size: 1.375rem; } }
+@container adp-open (max-width: 36rem) { .adp-doors { grid-template-columns: minmax(0, 1fr); } }
+.adp-shut { display: grid; gap: 0.625rem; }
+.adp-shut li { --adp-s: 2.75rem; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.875rem; }
+.adp-shut b { font-weight: 640; }
+.ok-work .adp-shut li > .ok-ic { width: 1.25rem; height: 1.25rem; color: var(--ok-good); }
+.adp-note p { margin-top: 0.1875rem; line-height: 1.4; }
+.adp-note .adp-do { margin-top: 0.875rem; }
+
+/* ── Before pressing ────────────────────────────────────────────────────── */
+.adp-leaves { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.1fr); min-height: calc(100% + 3.375rem); margin: -1.5rem calc(-1 * var(--adp-pad)) -1.875rem; }
+.adp-leaves > div { display: flex; flex-direction: column; min-width: 0; padding: 2rem var(--adp-pad); }
+.adp-leaves-who { --adp-s: clamp(9.375rem, 19cqi, 16rem); align-items: flex-start; }
+.ok-work .adp-leaves .adp-big { margin: 1.625rem 0 1.5rem; }
+.adp-leaves-who > .adp-do { display: grid; width: 100%; gap: 0.625rem; }
+.adp-leaves-who > .ok-problem { width: 100%; margin-bottom: 1rem; font-size: 1rem; }
+.adp-foot { margin-top: auto; padding-top: 1.5rem; color: var(--ok-fg-2); font-size: 1rem; }
+.adp-closes { background: var(--adp-card); --ok-around: var(--adp-card); }
+.adp-stays { box-shadow: inset 4px 0 0 var(--ok-accent); }
+.ok-work .adp-open .adp-leaves h3 { margin-bottom: 1.25rem; font-size: 1.5rem; font-weight: 780; font-stretch: 110%; letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance; }
+.adp-leaves ul { display: grid; flex: 1; grid-auto-rows: minmax(0, 1fr); gap: 1.125rem; max-height: 56.25rem; }
+/* One or two are not left alone in the middle of the height. */
+.adp-leaves ul:not(:has(> :nth-child(3))) { max-height: 24rem; }
+.adp-leaves li { --adp-s: 4rem; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1rem; line-height: 1.25; }
+.adp-leaves li b { display: block; font-size: 1.1875rem; font-weight: 690; overflow-wrap: anywhere; }
+.adp-leaves li small { display: block; margin-top: 0.125rem; }
+.adp-by { --adp-s: 2.75rem; display: grid; justify-items: center; gap: 0.1875rem; max-width: 7.5rem; }
+.adp-by small { text-align: center; }
+@container adp-open (min-width: 52.01rem) and (max-width: 65rem) { .adp-by { max-width: 6rem; } }
+.adp-leaves .ok-note { margin-top: 1.25rem; background: none; font-size: 1rem; }
+@container adp-open (max-width: 52rem) {
+  .adp-leaves { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .adp-leaves > .adp-leaves-who { grid-column: 1 / -1; }
+}
+@container adp-open (max-width: 36rem) { .adp-leaves { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── One person ─────────────────────────────────────────────────────────── */
+.adp-one { --adp-s: clamp(9.375rem, 21cqi, 16rem); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(1.75rem, 4cqi, 4rem); }
+.ok-work .adp-one .adp-big { margin: 0 0 0.875rem; font-size: clamp(2.125rem, 6cqi, 6rem); }
+.adp-lin { max-width: 36em; margin-top: 0.25rem; line-height: 1.4; }
+.adp-one .adp-do { margin-top: 1.375rem; }
+.adp-its { margin-top: 2rem; }
+.adp-lacks { display: grid; gap: 0.75rem; margin-bottom: 1.875rem; }
+.adp-lack { --adp-s: 5.25rem; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1.375rem; padding: 1.125rem 1.375rem 1.125rem 1.625rem; background: var(--adp-card); box-shadow: inset 4px 0 0 var(--ok-accent); }
+.adp-lack:not(:has(> .ok-logo)) { grid-template-columns: minmax(0, 1fr) auto; }
+.adp-lack b { display: block; font-family: var(--ok-font-head); font-size: 1.5rem; font-weight: 780; font-stretch: 108%; letter-spacing: -0.025em; line-height: 1.15; overflow-wrap: anywhere; }
+.ok-work .adp-lack small { display: block; margin-top: 0.3125rem; font-size: 1rem; line-height: 1.35; }
+.adp-lack > .adp-do { display: grid; gap: 0.5rem; }
+.adp-lack > .adp-do:empty { display: none; }
+.adp-lack > .adp-do > .ok-btn { width: 100%; }
+@media (min-width: 105rem) { .adp-lack > .adp-do { display: flex; flex-wrap: nowrap; } .adp-lack > .adp-do > .ok-btn { width: auto; } }
+@container adp-open (max-width: 40rem) { .adp-lack { grid-template-columns: auto minmax(0, 1fr); } .adp-lack > .adp-do { grid-column: 1 / -1; } }
+.adp-bar { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; }
+.adp-bar > h3 { flex: none; }
+.adp-bar > span { color: var(--ok-fg-2); font-size: 1rem; line-height: 1.3; text-align: right; }
+@container adp-open (max-width: 36rem) { .adp-bar { display: grid; } .adp-bar > span { text-align: left; } }
+.adp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.5rem; margin-top: 1.125rem; }
+.adp-tiles > li { display: grid; min-width: 0; }
+.ok-work .adp-tile { --adp-s: 3.25rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; width: 100%; min-width: 0; padding: 0.625rem; border: 0; border-radius: 0; background: var(--adp-card); color: var(--ok-fg); font: inherit; text-align: left; cursor: pointer; }
+.adp-tile b { max-width: 100%; font-size: 0.90625rem; font-weight: 620; line-height: 1.2; overflow-wrap: break-word; }
+.adp-tile:not(:disabled):hover { box-shadow: inset 0 0 0 2px var(--ok-accent); }
+.ok-work .adp-tile:disabled { opacity: 1; cursor: default; }
+.adp-tile[data-none] { background: none; box-shadow: inset 0 0 0 1.5px var(--ok-line); }
+.adp-tile[data-none] > .ok-logo { filter: grayscale(1); opacity: 0.4; }
+.adp-tile[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--ok-accent); }
+.adp-its > .adp-small { margin-top: 0.75rem; }
+.adp-its > .ok-more-of { margin-top: 1rem; }
+.adp-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(17.5rem, 1fr)); margin: 1rem 0 1.125rem; }
+.adp-mini > div { min-width: 0; padding: 1.375rem 1.5rem 1.5rem; }
+.ok-work .adp-open .adp-mini h4 { margin: 0 0 0.875rem; font-size: 1.3125rem; font-weight: 780; font-stretch: 110%; letter-spacing: -0.02em; line-height: 1.15; }
+.adp-mini .adp-closes > p + p { margin-top: 0.75rem; }
+.adp-mini .ok-problem { margin-top: 0.75rem; font-size: 1rem; }
+.adp-mini .adp-do { margin-top: 1.125rem; }
+.adp-mini .adp-whose { margin: 0; --adp-s: 3rem; }
+.adp-marks { --adp-s: 3rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; }
+.adp-below { display: grid; gap: 1.625rem; max-width: 40rem; margin-top: 2.5rem; }
+
+/* ── What they can open, and why ────────────────────────────────────────── */
+.adp-opens > li { --adp-s: 3.5rem; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.25rem 1rem; padding: 0.8125rem 0; border-bottom: 1px solid var(--ok-line); }
+.adp-opens > li:first-child { padding-top: 0; }
+.adp-opens > li:has(em) > .adp-mark { align-self: start; }
+.adp-opens > li > span:not(.adp-mark, .adp-agent, .ok-logo) { min-width: 0; overflow-wrap: anywhere; }
+.adp-opens b { font-weight: 680; line-height: 1.3; }
+.adp-opens small { display: block; }
+.adp-opens em { display: block; margin-top: 0.25rem; font-style: normal; font-weight: 620; line-height: 1.3; }
+.is-admin[data-view="people"] :is(.adp-opens, .adp-switches) [data-late] { color: var(--ok-bad); }
+.adp-opens > li > i { display: flex; grid-column: 2 / -1; align-items: center; justify-content: space-between; gap: 0.75rem; color: var(--ok-fg-2); font-size: 0.9375rem; font-style: normal; }
+@media (min-width: 105rem) { .adp-opens > li { grid-template-columns: auto minmax(0, 1fr) auto; } .adp-opens > li > i { flex-direction: column; grid-column: 3; align-items: flex-end; gap: 0.125rem; text-align: right; } }
+.adp-names { display: inline; }
+.adp-names > summary { display: inline; color: var(--ok-link); list-style: none; text-decoration: underline; text-underline-offset: 0.1875rem; cursor: pointer; }
+.adp-names > summary::-webkit-details-marker { display: none; }
+.adp-names[open] > summary { color: inherit; text-decoration: none; }
+.adp-names > span { display: block; }
+.adp-rest > summary { min-height: 2.75rem; padding-block: 0.625rem; font-weight: 620; cursor: pointer; }
+/* What opens has the small arrow of the rest of OikSys, and not the triangle of the browser. */
+.ok-work :is(.adp-rest, .adm-outside, .adp-its > .ok-more-of) > summary { display: flex; align-items: center; gap: 0.625rem; list-style: none; }
+:is(.adp-rest, .adm-outside, .adp-its > .ok-more-of) > summary::-webkit-details-marker { display: none; }
+:is(.adp-rest, .adm-outside, .adp-its > .ok-more-of) > summary::before { content: ""; flex: none; width: 0.375rem; height: 0.375rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--ok-dur) var(--ok-ease); }
+:is(.adp-rest, .adm-outside, .adp-its > .ok-more-of)[open] > summary::before { transform: rotate(45deg); }
+.adp-rest[open] > summary { margin-bottom: 0.5rem; }
+.adp-rest > .adp-small { margin-top: 0.75rem; }
+.adp-there { --adp-s: 2.25rem; display: flex; align-items: center; gap: 0.625rem; }
+.adp-there > span:last-child { min-width: 0; line-height: 1.35; }
+.adp-lately h3 { margin-bottom: 0.5rem; }
+.adp-lately li { --adp-s: 2rem; display: grid; grid-template-columns: 3.625rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; padding: 0.625rem 0; border-top: 1px solid var(--ok-line); font-size: 1rem; line-height: 1.3; }
+.adp-lately li:last-child { border-bottom: 1px solid var(--ok-line); }
+.adp-lately time { font: 500 0.90625rem / 1.3 var(--ok-font-num); }
+.adp-account h3 { margin-bottom: 0.5rem; }
+.adp-account .ok-about { font-size: 1rem; }
+.adp-account .ok-about small { display: block; }
+
+/* ── Whoever has come in and nobody knows ───────────────────────────────── */
+.adp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.875rem; margin-top: 2.5rem; }
+.adp-choice { display: grid; grid-template-rows: auto 1fr; align-content: start; min-width: 0; }
+.adp-choice > button { grid-row: 2; }
+.adp-choice > label { display: grid; gap: 0.375rem; margin-bottom: 0.625rem; font-size: 1rem; font-weight: 620; }
+.ok-work .adp-choice > button { display: grid; grid-template-rows: auto auto 1fr; align-content: start; gap: 0.5rem; width: 100%; min-height: 11.875rem; padding: 1.625rem 1.75rem 1.875rem; border: 0; border-radius: 0; background: var(--adp-card); color: var(--ok-fg); font: inherit; text-align: left; cursor: pointer; --ok-around: var(--adp-card); }
+.adp-choice > button > b { font: 840 clamp(1.625rem, 3.6cqi, 3rem) / 1.05 var(--ok-font-head); font-stretch: 114%; letter-spacing: -0.035em; }
+.adp-choice > button > span { max-width: 30em; line-height: 1.4; }
+.ok-work .adp-choice > button:not(:disabled):is(:hover, :focus-visible), .ok-work .adp-choice[data-on] > button { background: var(--ok-action); color: var(--ok-on-action); }
+.ok-work .adp-choice > button:disabled { cursor: default; }
+.ok-work .adp-choice:not([data-on]) > button:disabled { opacity: 0.55; }
+.adp-choice .adp-signs { --adp-s: 2.75rem; display: flex; flex-wrap: wrap; align-self: end; gap: 0.625rem; max-width: none; max-height: 9.375rem; margin-top: 1.625rem; overflow: hidden; }
+.adp-choice.is-out .adp-signs { filter: grayscale(1); opacity: 0.3; }
+@container adp-open (max-width: 36rem) { .adp-two { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── A large window ─────────────────────────────────────────────────────── */
+/* Of somebody from outside there is little to say, and it does not cross the whole window. */
+@container adp-open (min-width: 60rem) { .adp-below:has(> section + section) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 0 3.5rem; max-width: none; } }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .is-admin[data-view="people"] { --adp-right: 51.25rem; --adp-pad: 4rem; }
+  .is-admin[data-view="people"] > .ok-list-area { --adp-pad: 3.5625rem; padding-top: 1.5rem; }
+  .ok-work .adp-h2 { font-size: 2rem; }
+  .ok-work .is-admin[data-view="people"] > .adp-open { padding-block: 2.75rem 1.875rem; }
+  .adp-side { gap: 2.5rem; padding: 2rem 3.75rem 2.75rem; }
+  .ok-work .adp-side h3:not(.adp-h2) { font-size: 1.5rem; }
+  .adp-head { padding-right: 0.75rem; }
+  .ok-work .adp-only button { padding: 0.5625rem 0.5rem; font-size: 1rem; }
+  .adp-find { min-height: 3.5rem; margin: 1.125rem 1.5rem 0.5rem var(--adp-pad); }
+  .ok-work .is-admin h2.adp-group { padding-top: 1.625rem; font-size: 1.0625rem; }
+  .ok-work .adp-row { min-height: 5.5rem; padding-right: 0.875rem; }
+  .ok-work .adp-row .ok-row-main { gap: 1.25rem; }
+  .ok-work .adp-row .ok-row-main > :is(.ok-face, .adp-agent), .ok-work .adp-row .ok-agent { --s: 4rem; --adp-s: 4rem; }
+  .ok-work .adp-row b { font-size: 1.25rem; }
+  .is-admin[data-view="people"] small { font-size: 1.0625rem; }
+  .ok-work .adp-row[data-waits] { min-height: 8.375rem; }
+  .ok-work .adp-row[data-waits] .ok-row-main { gap: 1.25rem; }
+  .ok-work .adp-row[data-waits] .ok-row-main > .ok-face { --s: 5.5rem; }
+  .ok-work .adp-row[data-waits] b { font-size: 1.5rem; }
+  .ok-work .adp-put input { font-size: 1.1875rem; }
+  .adp-who { --adp-s: 5.75rem; }
+  .adp-who b { font-size: 1.5rem; }
+  .ok-work .adp-big { margin: 2.125rem 0 3rem; }
+  .ok-work .is-admin[data-view="people"] > .adp-open:has(> .adp-doors:not([data-clear])) { display: flex; flex-direction: column; }
+  .adp-doors { gap: 1.25rem; margin-top: 0; }
+  .adp-doors:not([data-clear]) { flex: 1; max-height: 41.25rem; }
+  .adp-door { --adp-s: 10.5rem; padding: 2.25rem; }
+  .ok-work .adp-open .adp-door > h3 { margin-top: 1.875rem; font-size: 2.375rem; }
+  .adp-how { margin-top: 0.625rem; font-size: 1.3125rem; }
+  .adp-whose { --adp-s: 3.75rem; margin: 1.625rem 0; font-size: 1.25rem; }
+  .ok-work .adp-door .ok-btn:not(.is-icon) { min-height: 3.75rem; padding-inline: 0.75rem; font-size: 1.25rem; }
+  .adp-door > .adp-do { gap: 0.75rem; }
+  .adp-shut { grid-template-columns: 1fr 1fr; gap: 1.375rem 2.25rem; }
+  .adp-shut li { --adp-s: 3.75rem; gap: 1.125rem; }
+  .adp-shut b { font-size: 1.3125rem; }
+  .adp-note { font-size: 1.1875rem; }
+  .adp-leaves { min-height: calc(100% + 4.625rem); margin: -2.75rem calc(-1 * var(--adp-pad)) -1.875rem; }
+  .adp-leaves > div { padding: 3.25rem 3.75rem; }
+  .ok-work .adp-leaves .adp-big { margin: 2.5rem 0; font-size: 6.5rem; }
+  .ok-work .adp-open .adp-leaves h3 { margin-bottom: 2.25rem; font-size: 2.25rem; }
+  .adp-leaves ul { gap: 0; }
+  .adp-leaves li { --adp-s: 6.75rem; gap: 1.75rem; }
+  .adp-leaves li b { font-size: 1.6875rem; }
+  .is-admin[data-view="people"] .adp-leaves li small { font-size: 1.1875rem; }
+  .adp-stays li { --adp-s: clamp(6.75rem, 5.2vw, 11.5rem); gap: 2.25rem; }
+  .adp-stays li b { font-size: 2.375rem; font-stretch: 108%; }
+  .adp-by { --adp-s: 7rem; max-width: 9rem; }
+  .ok-work .adp-leaves .ok-btn:not(.is-icon) { min-height: 4.25rem; font-size: 1.375rem; }
+  .adp-foot { font-size: 1.1875rem; }
+  .ok-work :is(.adp-one, .adp-lack, .adp-mini) .ok-btn:not(.is-icon) { min-height: 3.625rem; padding-inline: 1.625rem; font-size: 1.25rem; }
+  .ok-work .adp-one .ok-btn.is-icon { min-width: 3.625rem; min-height: 3.625rem; }
+  .adp-lin { font-size: 1.375rem; }
+  .ok-work .adp-one .adp-big { margin-bottom: 1.25rem; }
+  .adp-its { margin-top: 2.375rem; }
+  .adp-lacks { margin-bottom: 2.5rem; }
+  .adp-lack { --adp-s: 8.25rem; gap: 2.25rem; padding: 1.625rem 2.125rem 1.625rem 2.5rem; }
+  .adp-lack b { font-size: 2.375rem; }
+  .ok-work .adp-lack small { margin-top: 0.5rem; font-size: 1.25rem; }
+  .adp-bar > span { font-size: 1.25rem; }
+  .adp-tiles { grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.25rem; }
+  .ok-work .adp-tile { --adp-s: 5.25rem; gap: 0.75rem; padding: 1rem 1rem 0.875rem; }
+  .adp-tile b { font-size: 1.0625rem; }
+  .adp-mini { margin: 1.25rem 0 1.5rem; }
+  .adp-mini > div { padding: 1.75rem 2.125rem 1.875rem; }
+  .ok-work .adp-open .adp-mini h4 { font-size: 1.75rem; }
+  .adp-opens > li { --adp-s: 4.75rem; gap: 0.25rem 1.5rem; padding: 1.1875rem 0; }
+  .adp-opens b { font-size: 1.375rem; }
+  .adp-opens > li > i { font-size: 1.125rem; }
+  .adp-opens em { font-size: 1.1875rem; }
+  .adp-lately li { --adp-s: 2.75rem; grid-template-columns: 5.25rem minmax(0, 1fr) auto; padding: 0.9375rem 0; font-size: 1.25rem; }
+  .adp-lately time { font-size: 1.125rem; }
+  .adp-account .ok-about { font-size: 1.125rem; }
+  .adp-two { gap: 1.25rem; margin-top: 4.5rem; }
+  .ok-work .adp-choice > button { min-height: 20rem; padding: 2.75rem 3rem; }
+  .adp-choice > button > span { font-size: 1.375rem; }
+  .adp-choice .adp-signs { --adp-s: 4.5rem; gap: 1rem; max-height: none; align-self: start; margin-top: 2.25rem; }
+}
+
+/* ── A phone: what is open and then the list; with somebody opened, only them ── */
+@media (max-width: 44.99rem) {
+  .ok-work .ok-split.is-admin[data-view="people"] { display: flex; flex-direction: column; }
+  .ok-work .is-admin[data-view="people"] > .adp-open { order: -1; }
+  .ok-work:not([data-ok-open]) .is-admin[data-view="people"][data-side] > .ok-list-area { display: flex; }
+  .adp-side { padding: 1.5rem 1.25rem 2rem; }
+  .adp-one { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .adp-leaves { grid-template-columns: minmax(0, 1fr); }
+  .adp-put { padding-right: 0.875rem; }
+  .ok-work .adp-only button, .ok-work .adp-text { min-height: 2.75rem; }
+  .adp-names > summary { padding-block: 0.6875rem; }
+}
+@media (pointer: coarse) { .ok-work .adp-only button, .ok-work .adp-text { min-height: 2.75rem; } }
+.adp-all .adm-outside { padding: 1.25rem 1.25rem 1.25rem var(--adp-pad); }
+/* Among words, what is pressed is as tall as a finger without parting the lines. */
+@media (max-width: 44.99rem), (pointer: coarse) { .ok-work :is(.adp-switches small, .adp-bar > span) > .adp-text { margin-block: -0.625rem; } .ok-work .adp-all .adm-outside > summary { min-height: 2.75rem; } }
+@media print {
+  .is-admin[data-view="people"] > .ok-list-area { display: none !important; }
+  .ok-work .is-admin[data-view="people"] > :is(.adp-open, .adp-side) { height: auto; margin: 0; overflow: visible; }
+}
+
+/* ── The form of a program, in «Aplicaciones», and an old departure in Plane ── */
 .adm-note { display: grid; gap: 0.5rem; }
 .adm-note > p:last-child { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.adm-exits { padding: 0 var(--ok-gutter); }
-.adm-exits > .ok-group { padding-inline: 0; }
-.adm-exits .ok-more-of { margin-inline: 0; }
-.adm-exits .ok-todos, .adm-exit { overflow-wrap: anywhere; }
-.adm-exits .ok-todos b a, .adm-exit .ok-todos b a { color: var(--ok-link); }
-.adm-confirm summary { cursor: pointer; color: var(--ok-link); padding-block: 0.5rem; }
-.adm-confirm .ok-btn { margin-top: 0.5rem; white-space: normal; }
-.adm-exit p { margin: 0 0 0.75rem; }
 .adm-program { display: grid; gap: 0.75rem; max-width: 32rem; margin-block: 0.75rem; }
 .adm-program label { display: grid; gap: 0.25rem; font-size: var(--ok-t-small); }
 .adm-program input { min-width: 0; width: 100%; padding: 0.625rem; color: var(--ok-fg); background: transparent; border: 1px solid var(--ok-hair); border-radius: 0.5rem; }
 .adm-program div { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-@media (max-width: 44.99rem) {
-  :is(.adm-exits, .adm-exit) summary { min-height: 2.75rem; padding-block: 0.75rem; cursor: pointer; }
-  :is(.adm-exits, .adm-exit) .ok-todos b > a { min-height: 2.75rem; margin-block: -0.5rem; }
-}

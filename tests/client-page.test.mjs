@@ -195,13 +195,15 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const { id } = (await api("/api/admin/client-registry", "POST", { name: "La oficina" })).body;
     const path = origin + "/next/clientes/?cliente=" + id, read = "/api/bff/v1/clients/" + id + "/context";
     const search = page.getByLabel("Busca en lo que sabemos de la oficina"), note = page.locator(".ok-office-new"), reply = page.locator(".ok-office-reply");
-    const place = async (extra = "") => { await page.goto(path + extra); await search.waitFor(); await quiet(); };
+    const place = async (extra = "") => { await page.goto(path + extra); await page.locator(".ok-office-top").waitFor(); await quiet(); };
     await place();
     await page.getByText("Se llena con lo que preguntáis").waitFor();
     assert.equal(await page.locator(".ok-office-space").count(), 0);
     await place("#q=vacaciones");
     assert.equal(await search.inputValue(), "vacaciones");
-    assert.equal(await page.locator(".ok-topnav [aria-current=page], .ok-bar [aria-current=page], .ok-wall, .ok-cl-people, .ok-office-team").count(), 0);
+    assert.equal(await page.title(), "La oficina · Clientes · OikSys");
+    assert.ok(await page.locator(".ok-topnav [aria-current=page], .ok-bar [aria-current=page]").count());
+    assert.equal(await page.locator(".ok-wall, .ok-cl-people, .ok-office-team").count(), 0);
     assert.doesNotMatch(await page.locator(".ok-office").innerText(), /cliente/i);
     await named("Escribirlo yo").click();
     assert.equal(await note.locator("input").inputValue(), "Vacaciones");
@@ -210,8 +212,13 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal(await note.locator("textarea").inputValue(), "Antes del día veinte.");
     await named("Guardar y confirmar").click();
     await note.waitFor({ state: "detached" });
-    await search.fill("DIA veinte");
+    await page.locator(".ok-known").first().waitFor();
+    assert.equal(await search.count(), 0);
+    await place("#q=DIA%20veinte");
     assert.equal(await page.locator(".ok-knowns mark").count(), 2);
+    await search.fill("");
+    assert.equal(await search.count(), 0);
+    assert.equal(page.url(), path);
     const [saved] = (await api(read)).body.texts;
     await place("&texto=" + saved.id + "&version=" + saved.version);
     const shadow = await page.locator(".ok-known[data-found]").evaluate(one => getComputedStyle(one).boxShadow);
@@ -255,6 +262,28 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.doesNotMatch(await page.locator("body").innerText(), /La oficina|Se enciende por detrás/);
   });
 
+  open("six office notes are read together and the seventh brings back the search", "dueno", async ({ page, api, origin }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "La oficina" })).body;
+    const add = async title => {
+      const path = `/api/bff/v1/clients/${id}/context/${randomUUID()}`;
+      assert.equal((await api(path, "PUT", { version: 0, title, text: "Lo lleva Marta." })).status, 200);
+      assert.equal((await api(path + "/confirm", "POST", { version: 1 })).status, 200);
+    };
+    for (const title of ["Vacaciones", "Llaves", "Furgoneta", "Llamadas", "Impresora", "Ofertas"]) await add(title);
+    await page.goto(origin + "/next/clientes/?cliente=" + id);
+    const notes = page.locator(".ok-knowns .ok-known"), search = page.getByLabel("Busca en lo que sabemos de la oficina");
+    await notes.nth(5).waitFor();
+    assert.equal(await search.count(), 0);
+    await add("Correos");
+    await page.reload();
+    await notes.nth(6).waitFor();
+    await search.fill("llaves");
+    assert.equal(await notes.count(), 1);
+    await search.fill("");
+    assert.equal(await notes.count(), 7);
+    assert.equal(await search.count(), 1);
+  });
+
   open("whoever may only see reads all of it, and is offered nothing to write", "dueno", async ({ page, go, api, as, people, named }) => {
     const { users } = (await api("/api/admin/people")).body, reader = users.find((one) => one.display_name === "Nora Vidal").id, { version } = (await api("/api/admin/permisos")).body;
     assert.equal((await api("/api/admin/permisos", "PUT", { version, changes: [{ kind: "persona", user_id: reader, app: "context", action: "editar", clients: [] }] })).status, 200);
@@ -265,6 +294,75 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await named("Más de este cliente").click();
     await page.getByText("Copiar enlace", { exact: true }).waitFor();
     assert.equal(await page.getByText(/^(Cambiar logo|Añadir a alguien|Cambiar nombre|Archivar)/).count(), 0);
+  });
+
+  open("only the confirmed words link to their site, including the last confirmed version and an office search hit", "dueno", async ({ page, api, origin, named }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "La oficina" })).body;
+    const url = "https://archivos.example/campana?uno=1&dos=2#fotos", text = `Léelo en ${url}. <b>En papel</b> https://ana@otro.example/ http://otro.example/`;
+    const note = randomUUID(), at = `/api/bff/v1/clients/${id}/context/${note}`, path = origin + "/next/clientes/?cliente=" + id;
+    assert.equal((await api(at, "PUT", { version: 0, title: "Archivos", text })).status, 200);
+    await page.goto(path);
+    const line = page.locator(".ok-known .ok-known-text"), link = line.locator("a");
+    assert.equal(await line.innerText(), text);
+    assert.equal(await line.locator("a, b").count(), 0);
+    await named("Confirmar: Archivos").click();
+    assert.equal(await link.innerText(), url);
+    assert.deepEqual(await link.evaluate(one => [one.href, one.target, one.rel, one.title]), [url, "_blank", "noopener noreferrer", "archivos.example"]);
+    assert.equal(await line.innerText(), text);
+    await page.goto(path + "#q=fotos");
+    assert.equal(await link.locator("mark").innerText(), "fotos");
+    const start = text.indexOf("campana");
+    await page.goto(path + `&texto=${note}&version=1&desde=${start}&hasta=${start + 7}`);
+    assert.equal(await link.locator("#ok-found").innerText(), "campana");
+    assert.equal(await link.getAttribute("href"), url);
+    assert.equal((await api(at, "PUT", { version: 1, title: "Archivos", text: "https://otra.example/" })).status, 200);
+    await page.reload();
+    assert.equal(await page.locator(".ok-known-before a").innerText(), url);
+    assert.equal(await page.locator(".ok-known > .ok-known-text a").count(), 0);
+  });
+
+  open("a question starts beside the client search with its words and keeps its own draft", "dueno", async ({ page, form, named, calm, writes }) => {
+    const bar = page.locator(".ok-cl-known .ok-known-search"), search = bar.getByRole("searchbox");
+    await search.fill("  horarios de verano  ");
+    await named("Preguntar", bar).click();
+    assert.equal(await form.locator("textarea").inputValue(), "horarios de verano");
+    await form.getByRole("radio").first().waitFor();
+    if (await form.getByRole("radio").count() > 1) assert.equal(await form.getByRole("radio", { checked: true }).count(), 0);
+    await form.locator("textarea").fill("¿Cuándo empieza el horario de verano?");
+    await page.keyboard.press("Escape");
+    await form.waitFor({ state: "detached" });
+    await search.fill("otra cosa");
+    await calm();
+    await named("Seguir escribiendo", bar).click();
+    assert.equal(await form.locator("textarea").inputValue(), "¿Cuándo empieza el horario de verano?");
+    assert.equal(writes.filter(url => url.includes("/requests/")).length, 0);
+  });
+
+  open("the folder beside the logo waits for confirmation and its missing cue opens the ordinary draft", "dueno", async ({ page, api, origin, named, calm }) => {
+    const { id } = (await api("/api/admin/client-registry", "POST", { name: "Huerta de Prueba" })).body;
+    const at = "/api/bff/v1/clients/" + id + "/context/", address = "https://archivos.example/huerta";
+    assert.equal((await api(at + randomUUID(), "PUT", { version: 0, title: "Horario", text: "Abre a las nueve." })).status, 200);
+    await page.goto(origin + "/next/clientes/?cliente=" + id);
+    const cue = named("Escribirlo: Su carpeta"), form = page.locator(".ok-known-new"), folder = page.locator(".ok-cl-top .ok-cl-folder");
+    await cue.click();
+    assert.equal(await form.locator("input").inputValue(), "Su carpeta");
+    await form.locator("textarea").fill(address);
+    await calm();
+    await named("Guardar sin confirmar", form).click();
+    await named("Confirmar: Su carpeta").waitFor();
+    assert.equal(await folder.count(), 0);
+    await calm();
+    await named("Confirmar: Su carpeta").click();
+    assert.equal(await folder.innerText(), "Su carpeta");
+    assert.deepEqual(await folder.evaluate(a => [a.href, a.title, a.target, a.rel]), [address, address, "_blank", "noopener noreferrer"]);
+    assert.equal(await cue.count(), 0);
+    await page.reload();
+    await folder.waitFor();
+    await page.route("**/context", route => route.fulfill({ status: 403, json: {} }));
+    await page.reload();
+    await page.locator("#ok-client-title").waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await folder.count(), 0);
   });
 
   open("the new client keeps both drafts and all first steps in place until the next visit after a note", "dueno", async ({ page, api, named, origin, writes, calm }) => {

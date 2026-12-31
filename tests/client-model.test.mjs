@@ -1,7 +1,21 @@
 // The page of a client, from what each application says of it and what waits for whoever looks: what leads, what is seen and in which words.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ago, callsOf, clientPage, dayOf, leadOf, lineOf, marked, onDay, says, wordsOf } from "../public/_frame/v1/client-model.js";
+import { ago, callsOf, clientPage, dayOf, folderOf, leadOf, lineOf, marked, onDay, says, wordsOf } from "../public/_frame/v1/client-model.js";
+
+test("the folder comes from the newest confirmed note of that exact name, even under a later edit", () => {
+  const title = "Su carpeta", url = "https://archivos.example/enero";
+  const first = { title, text: url, confirmed: { by: { id: "marta" }, at: "2026-12-10T09:00:00Z" } };
+  const last = { ...first, text: "https://fotos.example/logo\nLa carpeta de este año.", confirmed: { by: { id: "bea" }, at: "2026-12-11T09:00:00Z" } };
+  assert.equal(folderOf([first, last]), "https://fotos.example/logo");
+  assert.equal(folderOf([{ ...first, confirmed: null, last_confirmed: last }, first]), "https://fotos.example/logo");
+  assert.equal(folderOf([first, { ...last, confirmed: null }]), url);
+  for (const name of ["Carpeta", "su carpeta", "Su carpeta de enero"]) assert.equal(folderOf([{ ...last, title: name }]), null);
+  for (const text of ["", "http://archivos.example", "https://bea@fotos.example", "Aquí https://fotos.example", "https:// https://fotos.example", "https://bea@fotos.example https://archivos.example"]) {
+    assert.equal(folderOf([first, { ...last, text }]), null, text);
+  }
+  assert.equal(folderOf([]), null);
+});
 
 const TODAY = "2026-12-30", ZONE = "Europe/Madrid", picture = { src: "/api/campanas/v1/imagen?v=1", small: "/api/campanas/v1/miniatura?v=1", width: 1080, height: 1350, alt: "Cartel" };
 const piece = (id, own = {}) => ({ id, name: "Pieza " + id, hour: "", picture, person: { id: "p", name: "Nora" }, state: "Aprobada", done: true, due: null, since: "2026-12-22T10:00:00Z", href: "/campanas/?item=" + id, ...own });

@@ -137,7 +137,7 @@ export function permissionRows(body, clients = null, { alone = false, agents = t
 
 /** The tools block: null (the tools flag is off: no block), "down" or the tools, each with a path inside this site. */
 export function toolsBlock(read) {
-  if (read?.status === 404) return null;
+  if (read === null || read?.status === 404) return null;
   if (!okRead(read) || read.body?.schema_version !== "oiksys.bff-my-tools.v1" || !Array.isArray(read.body.tools)) return { kind: "down" };
   const items = read.body.tools.filter((tool) => typeof tool?.path === "string" && /^\/(?![/\\])/.test(tool.path))
     .map((tool) => ({ title: String(tool.title || tool.name || tool.path), description: typeof tool.description === "string" ? tool.description : "", path: tool.path }));
