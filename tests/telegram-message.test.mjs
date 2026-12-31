@@ -191,20 +191,23 @@ test("Of each message her agent is told what her page says: who it is for, how i
   const closed = await look(other);
   assert.deepEqual([closed.waits, closed.prepared, closed.not_allowed], [[], [], ["Telegram"]]);
   assert.doesNotMatch(JSON.stringify(closed), /Mateo|cartel|imprenta/);
-  // One that she corrects, says yes to and takes back waits with her words, and they are only hers. Also after the next yes, that corrects nothing.
-  const [first, second] = await list(), hers = "Esto lo he escrito yo";
+  // One that she corrects, says yes to and takes back waits as her agent wrote it, with her words over it (oiksys.unsent.v1), and they are only hers.
+  const [first, second] = await list(), hers = "Esto lo he escrito yo", unsent = async () => (await owner.api("/api/bff/v1/unsent")).body.unsent.map(({ thing, words }) => [thing, words.text]);
   assert.equal((await decide(second.id, "discard")).status, 200);
   assert.deepEqual([(await approve(first, { text: hers })).status, (await decide(first.id, "undo")).status], [200, 200]);
-  const back = await look();
-  assert.deepEqual([back.waits.map(({ title, says }) => [title, says]), back.prepared.map(({ about, says, waiting }) => [waiting, about, says]).sort()], [[["Mensaje para Mateo Lino", "Telegram"]], [[undefined, undefined, undefined], [true, "Mensaje para Mateo Lino", "Telegram"]].sort()]);
+  const back = await look(), begins = `«${first.parts[0].text.replace(/\.$/, "")}» · Telegram`;
+  assert.deepEqual([back.waits.map(({ title, says }) => [title, says]), back.prepared.map(({ about, says, waiting }) => [waiting, about, says]).sort()], [[["Mensaje para Mateo Lino", begins]], [[undefined, undefined, undefined], [true, "Mensaje para Mateo Lino", begins]].sort()]);
   const [again] = await list();
-  assert.equal(again.parts[0].text, hers);
+  assert.deepEqual([again.parts[0].text, await unsent()], [first.parts[0].text, [["change:" + first.id, hers]]]);
+  assert.equal((await approve(again)).status, 409, "the ones of the agent do not go over hers");
   phone.faults.sendMessage = "cut";
-  assert.equal((await approve(again)).status, 200);
+  assert.equal((await approve(again, { text: hers })).status, 200);
+  const held = await look();
+  assert.deepEqual(await unsent(), []);
   assert.deepEqual((await ended(again.id)).outcome, ["unknown"]);
   const gone = await look();
   assert.deepEqual([gone.waits[0].title, gone.waits[0].says], ["Mensaje para Mateo Lino", "No se sabe si salió · Telegram"]);
-  assert.doesNotMatch(JSON.stringify([back, gone]), /escrito yo/);
+  assert.doesNotMatch(JSON.stringify([held, back, gone]), /escrito yo/);
   await decide(again.id, "read");
   // How each one ended. Of what nobody knows there is no reason: it would pass for one that did not arrive.
   const UNKNOWN = ["No sabemos si salió. No se volverá a enviar. Pregunta a esa persona si lo tiene.", undefined], REFUSED = ["No se ha enviado el mensaje.", "Telegram no responde. Pídelo de nuevo más tarde."];

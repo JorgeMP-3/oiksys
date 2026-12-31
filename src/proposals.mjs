@@ -17,6 +17,7 @@ import { personCalled } from "./person-called.mjs";
 import { photosOf } from "./photos.mjs";
 import { byName } from "./requests.mjs";
 import { UUID } from "./roles.mjs";
+import { hasUnsent, keepUnsent } from "./unsent.mjs";
 
 const PREPARE = "/internal/proposals/v1/prepare", MAIL_GONE = "/internal/proposals/v1/mail-gone", OWN = "/api/bff/v1/proposals";
 const DAY = 86_400_000, WEEK = 7 * DAY;
@@ -628,6 +629,7 @@ export class Proposals {
         if (back.length !== parts.length) fail(409, "begun");
         // When the yes was stays, and makes `seen` another one (view).
         await tx.run("UPDATE oiksys_proposals SET result='prepared' WHERE id=$1", [row.id]);
+        await this.#back(tx, row);
         await this.record(tx, row, "undone");
         return "undone";
       }
@@ -656,20 +658,24 @@ export class Proposals {
           if (titled !== Boolean(personal.subject)) invalid();
           const subject = titled ? personal.subject(input.subject) : undefined;
           if (titled) await tx.run("UPDATE oiksys_proposals SET subject=$2 WHERE id=$1", [row.id, subject]);
-          // `own`: these words are still the ones that the agent prepared, and it can be told them (agent-home.mjs). Once its person has changed any, never again.
-          const own = (row.decided === null || was.own === true) && text === was.text && (!titled || subject === row.subject);
-          // The text and the yes commit together. Undo leaves this exact text on the screen.
-          await keep({ text, own }, { text, ...(titled ? { subject } : {}) });
+          const same = text === was.text && (!titled || subject === row.subject);
+          if (same) await this.#theirs(tx, row);
+          // `own`: these words are still the ones that the agent prepared, and it can be told them (agent-home.mjs). Once its person has changed any, no more.
+          const own = (row.decided === null || was.own === true) && same;
+          // The text and the yes commit together. Undo leaves this exact text on the screen, over the one that there was (`#back`).
+          await keep({ text, own, ...(same ? {} : { before: { text: was.text, subject: row.subject, own: row.decided === null || was.own === true } }) }, { text, ...(titled ? { subject } : {}) });
         }
       } else if (editing) {
         const most = ownWords(op);
         // Both or neither. A page of before does not let them be corrected, and then they are as they were read.
         if (!most || !titled || everybody) invalid();
         const [part] = await tx.query("SELECT shown, seals FROM oiksys_proposal_parts WHERE proposal_id=$1", [row.id]), words = { title: titleOf(most.title, input.subject), text: textOf(most.text, input.text) };
-        const now = corrected({ shown: JSON.parse(part.shown), seals: JSON.parse(part.seals) }, words, row.decided === null);
+        const was = JSON.parse(part.shown), now = corrected({ shown: was, seals: JSON.parse(part.seals) }, words, row.decided === null);
+        if (words.title === was.items[0].title && words.text === was.text) await this.#theirs(tx, row);
+        else now.shown.before = { text: was.text, subject: was.items[0].title, own: row.decided === null || was.own === true };
         await tx.run("UPDATE oiksys_proposals SET subject=$2 WHERE id=$1", [row.id, words.title]);
         await tx.run("UPDATE oiksys_proposal_parts SET shown=$2, seals=$3 WHERE proposal_id=$1", [row.id, JSON.stringify(now.shown), JSON.stringify(now.seals)]);
-      }
+      } else await this.#theirs(tx, row);
       await requireProgram(tx, op.dueno);
       this.reads.check({ given: identity(row) });
       await tx.run("UPDATE oiksys_proposals SET result='approved', decided=$2 WHERE id=$1", [row.id, this.now()]);
@@ -679,6 +685,20 @@ export class Proposals {
     });
     if (approve) this.follow();
     return { result };
+  }
+
+  /** Its person has written other words over this one, perhaps in another page (oiksys.unsent.v1): the ones that it has do not go in their place. */
+  async #theirs(tx, row) { if (await hasUnsent(tx, row.person_id, "change:" + row.id)) fail(409, "changed"); }
+  /** A yes with other words was taken back: the ones that there were are in the change again, and theirs over them, not sent. */
+  async #back(tx, row) {
+    const [part] = await tx.query("SELECT shown, seals FROM oiksys_proposal_parts WHERE proposal_id=$1 ORDER BY n", [row.id]), { before, ...shown } = JSON.parse(part.shown);
+    // What the provider asked about cannot be corrected any more.
+    if (!before || shown.question) return;
+    await keepUnsent(tx, row.person_id, "change:" + row.id, { words: { text: shown.text ?? "", subject: row.subject }, mark: randomUUID(), at: this.now() });
+    const seals = JSON.parse(part.seals), titled = ownWords(this.reads.actions.get(row.operation));
+    if (titled) { shown.items[0].title = before.subject; Object.assign(seals[0], { title: before.subject, text: before.text }); }
+    await tx.run("UPDATE oiksys_proposals SET subject=$2 WHERE id=$1", [row.id, before.subject]);
+    await tx.run("UPDATE oiksys_proposal_parts SET shown=$2, seals=$3 WHERE proposal_id=$1", [row.id, JSON.stringify({ ...shown, text: before.text, own: before.own }), JSON.stringify(seals)]);
   }
 
   // ---- Doing it, until it is done
@@ -854,7 +874,7 @@ export class Proposals {
       if (!over) return;
       // The key of the mailbox was in the words: they are not kept until its person reads that it did not leave.
       if (reason === "has_key") {
-        await tx.run("UPDATE oiksys_proposal_parts SET shown=$2 WHERE id=$1", [part.id, JSON.stringify({ ...JSON.parse(over.shown), text: T.erasedLetter.text, own: false })]);
+        await tx.run("UPDATE oiksys_proposal_parts SET shown=$2 WHERE id=$1", [part.id, JSON.stringify({ ...JSON.parse(over.shown), text: T.erasedLetter.text, own: false, before: undefined })]);
         await tx.run("UPDATE oiksys_proposals SET subject=$2 WHERE id=$1", [row.id, T.erasedLetter.subject]);
       }
       await this.record(tx, row, state, { ...over, people: part.people }, reason);
