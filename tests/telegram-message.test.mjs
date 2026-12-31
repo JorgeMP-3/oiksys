@@ -95,7 +95,7 @@ test("What moves between the message and the yes, or in the six seconds, stops i
 
 test("What nobody knows whether it left is said so, and never sent again", { timeout: 90_000 }, async (t) => {
   const company = await writing(t), { one, approve, ended, said, phone } = company, results = {};
-  for (const [name, fault] of Object.entries({ cut: "cut", error: 500, echo: "echo", proxy: () => [404, { hello: true }], limit: { status: 429, after: 1 }, refused: 400 })) {
+  for (const [name, fault] of Object.entries({ cut: "cut", error: 500, echo: "echo", proxy: () => [404, { hello: true }], limit: { status: 429, after: 6 }, refused: 400 })) {
     phone.faults.sendMessage = fault;
     const row = await one("Mateo", name);
     await approve(row);
@@ -106,7 +106,7 @@ test("What nobody knows whether it left is said so, and never sent again", { tim
       const next = await one("Mateo", "justo después");
       await approve(next);
       assert.equal((await ended(next.id)).reason, "try_later");
-      await soon(1100);
+      await soon(6100);
     }
   }
   const unknown = ["stopped", "interrupted", "unknown"];

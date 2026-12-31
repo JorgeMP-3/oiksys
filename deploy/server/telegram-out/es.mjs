@@ -10,7 +10,7 @@ export default {
     notice: (address) => `Alguien espera tu respuesta en OikSys\n${address}`,
     message: (name, text) => `${name} te escribe:\n\n${text}`,
   },
-  title: (program) => `El bot de ${program}`, loading: "Cargando…", unread: "No se ha podido mirar cómo está el bot.", forbidden: "No tienes acceso a esta página.", retry: "Reintentar",
+  title: (program) => `El bot de ${program}`, loading: "Cargando…", unread: "No se ha podido mirar cómo está el bot.", forbidden: "No tienes permiso para usar este programa. Te lo puede dar quien administra.", retry: "Reintentar",
   person: "El bot lo pone quien administra. Tú enlazas tu Telegram en Mi perfil.", profile: "Ir a Mi perfil", programs: "Volver a Programas para agentes",
   why: "La empresa escribe a su gente con un bot suyo. Nadie pone su cuenta personal.",
   none: "Todavía no hay bot.", on: "El bot funciona.", since: (at) => `Puesto el ${day(at)}.`, open: "Abrir el bot en Telegram",
