@@ -417,6 +417,9 @@ export class PermissionsStore {
   // Lock of every write in permisos_*: the version is the number of rows of permisos_audit, and whoever compares it
   // (update) and whoever raises it have to go one after the other.
   async lock(tx) { await tx.query("SELECT pg_advisory_xact_lock(hashtext('bff.ajustes'))"); }
+  // For whoever only reads permissions and acts on them in that transaction: a change waits for them and they wait for a change, and not for one another.
+  // Never `lock` after it: two that did it would wait for each other.
+  async share(tx) { await tx.query("SELECT pg_advisory_xact_lock_shared(hashtext('bff.ajustes'))"); }
   // Writes and audits the changes already validated; each audit row raises the version. Only with the lock taken.
   async write(tx, actorId, clean, templates, exceptions, unreadable) {
       const broken = new Set(unreadable.map(i => [i.user_id ?? i.role, i.app, i.action].join("\u0000")));

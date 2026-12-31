@@ -6,9 +6,10 @@ import { after, test } from "node:test";
 import { companyWithApplications } from "../test-support/company-with-applications.mjs";
 import { bookshop, cafe } from "../test-support/company-with-tasks.mjs";
 import { connector } from "../test-support/connected-agents.mjs";
+import { ended, heldOpen } from "../test-support/held-open.mjs";
 
 const start = await companyWithApplications({ after });
-const { ANA: MEMBER, OWNER } = await import("../test-support/tools.mjs");
+const { ANA: MEMBER, OWNER } = await import("../test-support/tools.mjs"), { INSTALLED } = await import("../src/modules.mjs");
 const TODAY = "2026-12-31", FIND = "app-reads/v1/search", LINE = "Buscar en OikSys lo mismo que encuentro yo", NEXT = "Ver la fecha y hora de la próxima cita de un cliente", TASKS = "Ver mis tareas abiertas con cliente, estado y fecha", HIDDEN = { status: 404, body: { error: { code: "not_found" } } };
 const POSTER = "¿está aprobado ya el cartel de Reyes?", ORDER = "¿qué cliente pide el número de pedido en la factura?";
 
@@ -58,7 +59,7 @@ async function agency(t, { areas = {}, allow = [LINE] } = {}) {
   return { ...company, wire, api, bakery, kitchens, give, piece, write, visit, lines, consent, connect, find, turn, asked };
 }
 const titles = ({ status, body }) => { assert.equal(status, 200, JSON.stringify(body)); return body.found.map(({ kind, title }) => kind + ": " + title); };
-const NOTHING = { schema_version: "oiksys.agent-search.v1", found: [], more: [], failed: [], partial: [], disabled: [], not_allowed: [] };
+const NOTHING = { schema_version: "oiksys.agent-search.v1", found: [], more: [], failed: [], partial: [], disabled: [], not_allowed: [], not_offered: [] };
 
 test("Marta's two questions: the state of the poster, and which client asks for the order number, each one with where it opens", async t => {
   const f = await agency(t), agent = await f.connect(OWNER), id = f.piece(f.bakery, "Cartel de Reyes", { approve: true });
@@ -117,6 +118,21 @@ test("Citas is found only with a line of its own allowed, and what the company t
   await f.turn("agent_program.oiksys", false);
   assert.deepEqual(await f.find(agent, "fotos"), { status: 409, body: { error: { code: "program_off" } } });
   assert.equal((await f.lines(OWNER, agent)).find(({ purpose }) => purpose === LINE).disabled, "Búsqueda");
+});
+
+test("an application of before the portal, or whose search nobody confirmed for the agents, is named as one that was not looked in, and only to whoever reads a client there", async t => {
+  const app = INSTALLED.get("campaigns"), { manifest, readInstances } = app, { agent_operations: gone, ...before } = manifest;
+  t.after(() => Object.assign(app, { manifest, readInstances }));
+  for (const [what, own] of Object.entries({ "the card of before": { manifest: { ...before, version: "1.5.0" } }, "not confirmed": { readInstances: {} } })) {
+    Object.assign(app, { manifest, readInstances }, own);
+    const f = await agency(t), hers = await f.connect(OWNER), his = await f.connect(MEMBER);
+    f.piece(f.bakery, "Cartel de Reyes");
+    // Her own page does find it.
+    assert.deepEqual((await f.api[OWNER]("/api/campanas/v1/buscar?word=reyes")).body.found.map(({ title }) => title), ["Cartel de Reyes"], what);
+    assert.deepEqual((await f.find(hers, "reyes")).body, { ...NOTHING, not_allowed: ["Citas"], not_offered: ["Campañas"] }, what);
+    await f.give(MEMBER, [], "campaigns.leer");
+    assert.deepEqual((await f.find(his, "reyes")).body, { ...NOTHING, not_allowed: ["Citas"] }, what);
+  }
 });
 
 test("the open tasks of its person are found with their key of Plane, once they allow the agent to see their tasks, and never those of somebody else", async t => {
@@ -182,6 +198,12 @@ test("what is taken away while it searches is not given: a permission, a client,
   await f.give(MEMBER, [f.bakery], ...all);
   assert.deepEqual(await during(() => f.give(MEMBER, [], "clientes.leer")), AGAIN);
   await f.give(MEMBER, [f.bakery], ...all);
+  // Another client, given before the application is asked and taken away after: the pass was made for the ones of the beginning.
+  f.piece(f.kitchens, "Folleto de Reyes");
+  f.wire.gateway = async (url, options) => { await f.give(MEMBER, [f.bakery, f.kitchens], ...all); const answer = await fetch(url, options), copy = new Response(await answer.text(), answer); await f.give(MEMBER, [f.bakery], ...all); return copy; };
+  const { body: moved } = await f.find(his, "reyes");
+  f.wire.gateway = null;
+  assert.deepEqual([moved.found, moved.failed], [[], ["Campañas"]]);
   assert.deepEqual(await during(() => f.turn("agent_program.campaigns", false)), AGAIN);
   await f.turn("agent_program.campaigns", true);
   assert.equal((await during(() => f.turn("agent_program.oiksys", false))).body.error.code, "program_off");
@@ -191,6 +213,31 @@ test("what is taken away while it searches is not given: a permission, a client,
   await f.consent(MEMBER, his, LINE);
   assert.deepEqual(await during(() => { Object.assign(his, { ended_at: 1, ended_by: "person" }); }), HIDDEN);
   assert.equal((await f.asked()).length, kept, "what was not given is in no record");
+});
+
+test("an application that asks who it is for waits for a permission that is being taken away, and not for the others that ask", {
+  skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent PostgreSQL connections", timeout: 60_000,
+}, async t => {
+  const f = await agency(t), his = await f.connect(MEMBER), hers = await f.connect(OWNER);
+  f.piece(f.bakery, "Cartel de Reyes");
+  // The application asks with his search, and what it is told is still being told when hers is asked and ends.
+  const telling = heldOpen(f.db, { shared: true, turn: 2 }), first = f.find(his, "reyes");
+  await telling.reached;
+  assert.deepEqual(titles(await f.find(hers, "reyes")), ["work: Cartel de Reyes"]);
+  telling.go();
+  assert.deepEqual(titles(await first), ["work: Cartel de Reyes"]);
+  const answered = [];
+  f.wire.gateway = async (url, options) => {
+    const change = heldOpen(f.db), taking = f.give(MEMBER, [], "campaigns.leer");
+    await change.reached;
+    const answer = fetch(url, options);
+    answered.push(await ended(answer));
+    change.go(); await taking;
+    answered.push((await answer).ok);
+    return answer;
+  };
+  assert.equal((await f.find(his, "reyes")).status, 503);
+  assert.deepEqual(answered, [false, false], "it was told who it is for with a permission on its way out");
 });
 
 test("an application that does not answer, or says what it was not asked, is a source that failed, and the rest is found", async t => {
