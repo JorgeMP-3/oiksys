@@ -9,7 +9,9 @@ export const nameOf = (value) => (typeof value === "string" && value.trim() && !
 export const same = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a ?? null) === JSON.stringify(Array.isArray(b) ? [...b].sort() : b ?? null);
 
 // ── Where the page is ──
-export const VIEWS = ["people", "programs", "agents", "roles", "record", "company", "settings"];
+export const VIEWS = ["people", "programs", "agents", "roles", "record", "company"];
+// Keep the old deep links to a setting. Its tab is now the page that holds it.
+export const homeOf = (topic) => ["programs", "connected", "tokens", "agents"].includes(topic) ? "agents" : ["teamTools", "github", "jev"].includes(topic) ? "programs" : "roles";
 const ASKED = { people: null, programs: "aplicaciones", agents: "agentes", roles: "puestos", record: "registro", settings: "ajustes", company: "empresa" };
 /** The part of the record with what the agents read, as `open`: it is a list of its own, and no panel. */
 export const READS = "agentes";
@@ -17,16 +19,18 @@ export const READS = "agentes";
 export const agentIn = (open) => { const [list, id = ""] = String(open ?? "").split(":"); return list === READS && (!id || isUuid(id)) ? id : null; };
 export function placeOf(search) {
   const params = new URLSearchParams(search);
+  if (params.get("ver") === "ajustes") return { view: params.get("abre") ? "settings" : "roles", open: params.get("abre") || null };
   return { view: VIEWS.find((id) => ASKED[id] === params.get("ver")) ?? "people", open: params.get("abre") };
 }
 export function addressOf({ view, open }) {
   const params = new URLSearchParams();
+  if (view === "settings" && !open) view = "roles";
   if (ASKED[view]) params.set("ver", ASKED[view]);
   if (open) params.set("abre", open);
   return params.size ? "?" + params : "?";
 }
 // The tabs of the page before this one: a kept link still leads to the same thing.
-const TABS = { personas: ["people"], altas: ["people"], permisos: ["people"], acceso: ["roles"], registro: ["record"], ajustes: ["settings"], clientes: ["settings", "guests"], jev: ["settings", "jev"], agentes: ["settings", "connected"], adopcion: ["settings", "adoption"] };
+const TABS = { personas: ["people"], altas: ["people"], permisos: ["people"], acceso: ["roles"], registro: ["record"], ajustes: ["roles"], clientes: ["settings", "guests"], jev: ["settings", "jev"], agentes: ["settings", "connected"], adopcion: ["settings", "adoption"] };
 export function placeOfTab(hash) { const [view, open = null] = TABS[String(hash ?? "").replace(/^#/, "")] ?? []; return view ? { view, open } : null; }
 
 // ── What each application lets do ──
