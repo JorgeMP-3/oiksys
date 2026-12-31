@@ -75,10 +75,32 @@ export function createProfile({ read, send, session, address, about, ownName = "
     const run = ++readsRun, now = readsOf(await quiet(AGENT_READS));
     if (run === readsRun) set({ agentReads: now });
   }
+  const consentOf = (agent, read) => `${AGENTS}/${agent.id}/${read.proposal ? "proposals" : "reads"}/${read.stamp}`;
   const readAccess = (agent, read) => act(read.allowed ? "stopRead" : "allowRead", async () => {
-    const answer = await send(`${AGENTS}/${agent.id}/${read.proposal ? "proposals" : "reads"}/${read.stamp}`, undefined, read.allowed ? "DELETE" : "PUT").catch(() => null);
+    const answer = await send(consentOf(agent, read), undefined, read.allowed ? "DELETE" : "PUT").catch(() => null);
     await readAgents();
     return good(answer) ? null : "unknown";
+  }, { title: agent.program });
+  /**
+   * One press for `reads`, what a group had not allowed on the screen where it was pressed. Each one is a yes of its own, that the server looks at
+   * alone, and one that has come since is not among them. What was refused is said by its name, and the others stay given.
+   */
+  const allowAll = (agent, reads) => act(reads.length > 1 ? "allowAll" : "allowRead", async () => {
+    const given = new Set(), mark = (read) => (given.has(read.stamp) ? { ...read, allowed: true } : read);
+    for (const read of reads) {
+      const answer = await send(consentOf(agent, read), undefined, "PUT").catch(() => null);
+      // Nobody answers: the rest would only make the person wait for the same.
+      if (!answer || answer.status >= 500) break;
+      if (!good(answer)) continue;
+      given.add(read.stamp);
+      if (state.agents.kind === "ready") set({ agents: { ...state.agents, connected: state.agents.connected.map((one) => (one.id === agent.id && one.reads ? { ...one, reads: one.reads.map(mark) } : one)) } });
+    }
+    await readAgents();
+    const now = state.agents.connected?.find((one) => one.id === agent.id);
+    if (!now) return "unknown";
+    // An answer that was lost on the way may be of something that was given: the list says it.
+    const left = reads.filter(({ stamp }) => !given.has(stamp) && !now.reads?.some((one) => one.stamp === stamp && one.allowed));
+    return left.length ? { kind: "left", agent: agent.id, proposal: Boolean(reads[0].proposal), left: left.map(({ purpose }) => purpose), some: left.length < reads.length } : null;
   }, { title: agent.program });
   const endAgent = (agent) => act("end", async () => {
     const answer = await send(`${AGENTS}/${agent.id}`, undefined, "DELETE").catch(() => null);
@@ -110,13 +132,13 @@ export function createProfile({ read, send, session, address, about, ownName = "
   }
 
   // ── What is written ──
-  /** One at a time. An answer that never came may be of something that was saved: `again` reads what there is now. */
+  /** One at a time. An answer that never came may be of something that was saved: `again` reads what there is now. `work` gives what went wrong: its kind, or an object with it. */
   async function act(action, work, { title = "", again = null } = {}) {
     if (state.busy) return false;
     set({ busy: action, problem: null, done: null });
     let wrong = await work().catch(() => "unknown");
     if (wrong === "unknown" && again) wrong = (await again()) === "saved" ? null : wrong;
-    set({ busy: null, ...(wrong ? { problem: { action, kind: wrong, ...(title && { title }) } } : { done: { action, title } }) });
+    set({ busy: null, ...(wrong ? { problem: { action, ...(wrong.kind ? wrong : { kind: wrong }), ...(title && { title }) } } : { done: { action, title } }) });
     return !wrong;
   }
 
@@ -178,7 +200,7 @@ export function createProfile({ read, send, session, address, about, ownName = "
 
   return {
     state: () => state, subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); }, start, go, moved: () => show(openOf(address.search())), dismiss: () => set({ done: null }),
-    readProfile, readCan, readKeys, readMenu, readAgents, readAgentReads, endAgent, readAccess, more, askPost, forget, createKey, withdrawKey, whatsapp, saveMenu, useMenu, copyMenu, changeMenu, removeMenu,
+    readProfile, readCan, readKeys, readMenu, readAgents, readAgentReads, endAgent, readAccess, allowAll, more, askPost, forget, createKey, withdrawKey, whatsapp, saveMenu, useMenu, copyMenu, changeMenu, removeMenu,
     put: (id, on) => order((list) => toggle(list, id, on)), step: (id, by) => order((list) => move(list, id, by)),
   };
 }

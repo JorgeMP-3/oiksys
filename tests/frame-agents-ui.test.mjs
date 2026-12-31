@@ -12,7 +12,23 @@ const company = await companyWithAgents({ after }), { db, wire, people: { owner:
 if (captures) await mkdir(captures, { recursive: true });
 const READS = ["Ver la fecha y hora de la próxima cita de un cliente", "Ver mis tareas abiertas con cliente, estado y fecha", "Leer en tu correo lo que te ha escrito alguien en los últimos 90 días"];
 const PROPOSALS = ["Preparar un cambio de día u hora de una cita", "Preparar una cita nueva con un cliente", "Preparar copias de una pieza para otros clientes", "Preparar tareas mías para darlas por terminadas", "Preparar tareas mías para pasarlas a otra persona", "Preparar una respuesta para que la revises antes de enviarla al remitente"];
-const DAY = 86_400, now = Math.floor(Date.now() / 1000);
+const DAY = 86_400, now = Math.floor(Date.now() / 1000), ALL = READS.length + PROPOSALS.length;
+/** The company of these tests has no application, so the permissions of the invented agency are put in the answer. `given` keeps what is allowed, and the server says no to `refused`. */
+async function offer(page, given, refused = new Set()) {
+  const line = (purpose, i) => ({ id: purpose.startsWith("Leer en tu correo") ? "mail.written-by@1" : `app.line-${i}@1`, purpose, stamp: i.toString(16).repeat(64), allowed: given.has(purpose) });
+  const lines = () => [...READS, ...PROPOSALS].map((purpose, i) => ({ ...line(purpose, i + 1), ...(i < READS.length ? {} : { proposal: true }) }));
+  await page.route("**/api/bff/v1/agents", async (route) => {
+    const answer = await route.fetch(), body = await answer.json();
+    for (const one of body.agents) Object.assign(one, { reads: lines().filter((read) => !read.proposal), proposals: lines().filter((read) => read.proposal) });
+    await route.fulfill({ response: answer, json: body });
+  });
+  await page.route(/\/api\/bff\/v1\/agents\/[^/]+\/(?:reads|proposals)\//, (route) => {
+    const { purpose } = lines().find((read) => route.request().url().endsWith("/" + read.stamp));
+    if (refused.has(purpose)) return route.fulfill({ status: 404, json: { error: { code: "not_found" } } });
+    given.add(purpose);
+    return route.fulfill({ json: { allowed: true } });
+  });
+}
 
 for (const { name, launch, context } of browsers()) {
   describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
@@ -102,34 +118,64 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(await part.locator("code").isVisible(), true);
     });
 
-    // The company of these tests has no application, so the eight permissions of the invented agency are put in the answer.
     open("what it may do is one line with its button for each thing, all in one column, and ending it is out of that list", async ({ page, go, look, part, button, sent }) => {
-      const old = await wire.connect(db, OWNER, { program: "Codex", created_at: now - DAY }), mine = await wire.connect(db, OWNER, { created_at: now - 60 }), given = new Set(["Ver mis tareas abiertas con cliente, estado y fecha"]);
-      const offer = (rows, more) => rows.map((purpose, i) => ({ id: "x" + i, purpose, stamp: String(i + (more.proposal ? 5 : 1)).repeat(64), allowed: given.has(purpose), ...more }));
-      await page.route("**/api/bff/v1/agents", async (route) => {
-        const answer = await route.fetch(), body = await answer.json();
-        for (const one of body.agents) Object.assign(one, { reads: offer(READS, {}), proposals: offer(PROPOSALS, { proposal: true }) });
-        await route.fulfill({ response: answer, json: body });
-      });
-      await page.route("**/api/bff/v1/agents/*/proposals/*", (route) => { given.add(PROPOSALS[2]); return route.fulfill({ json: { allowed: true } }); });
+      const old = await wire.connect(db, OWNER, { program: "Codex", created_at: now - DAY }), mine = await wire.connect(db, OWNER, { created_at: now - 60 }), given = new Set([READS[1]]);
+      await offer(page, given);
       await go();
       const first = part.locator(`[data-key="${mine.id}"]`), group = (name) => first.getByRole("group", { name, exact: true }), rows = (name) => group(name).getByRole("listitem");
-      assert.deepEqual([await rows("Leer").count(), await rows("Preparar cambios").count(), await group("Leer").getByText("Permitido", { exact: true }).count()], [3, 5, 1]);
-      const column = async () => first.locator(".ok-let .ok-btn").evaluateAll((all) => [...new Set(all.map((one) => { const { left, right } = one.getBoundingClientRect(); return `${Math.round(left)} ${Math.round(right)}`; }))]);
+      assert.deepEqual([await rows("Leer").count(), await rows("Preparar cambios").count(), await group("Leer").getByText("Permitido", { exact: true }).count()], [READS.length, PROPOSALS.length, 1]);
+      const column = async () => first.locator(".ok-let li .ok-btn").evaluateAll((all) => [...new Set(all.map((one) => { const { left, right } = one.getBoundingClientRect(); return `${Math.round(left)} ${Math.round(right)}`; }))]);
       assert.equal((await column()).length, 1, "one column of buttons");
       assert.equal(await first.locator(".ok-let").getByRole("button", { name: /^Desconectar/ }).count(), 0);
-      await first.getByText("Le has dado 1 de 8 permisos.").waitFor();
+      await first.getByText(`Le has dado 1 de ${ALL} permisos.`).waitFor();
       await look("permissions");
       await button("Permitir · " + PROPOSALS[2]).first().press("Enter");
-      await first.getByText("Le has dado 2 de 8 permisos.").waitFor();
+      await first.getByText(`Le has dado 2 de ${ALL} permisos.`).waitFor();
       await page.waitForFunction((label) => document.activeElement?.getAttribute("aria-label") === label, "Quitar permiso · " + PROPOSALS[2]);
-      assert.deepEqual([sent(), await group("Preparar cambios").getByText("Permitido", { exact: true }).count(), (await column()).length], [[`/api/bff/v1/agents/${mine.id}/proposals/${"7".repeat(64)}`], 1, 1]);
+      assert.deepEqual([sent(), await group("Preparar cambios").getByText("Permitido", { exact: true }).count(), (await column()).length], [[`/api/bff/v1/agents/${mine.id}/proposals/${"6".repeat(64)}`], 1, 1]);
       // Of another one, only how many until somebody asks for them.
       const other = part.locator(`[data-key="${old.id}"]`);
       const shown = () => other.getByRole("group", { name: "Leer", exact: true }).count();
       assert.equal(await shown(), 0);
       await other.getByText("Ver sus permisos").click();
       assert.equal(await shown(), 1);
+    });
+
+    open("one press gives a group whole, and says what was refused; reading one's mail goes apart", async ({ page, go, look, part, done, sent }) => {
+      await wire.connect(db, OWNER, { created_at: now - 60 });
+      const given = new Set(), refused = new Set([PROPOSALS[1]]), group = (name) => part.getByRole("group", { name, exact: true }), whole = (name) => group(name).getByRole("button", { name: /^Permitir (?:los|el) / });
+      await offer(page, given, refused);
+      await go();
+      assert.deepEqual([await whole("Leer").innerText(), await whole("Preparar cambios").innerText()], ["Permitir los 2 que faltan", `Permitir los ${PROPOSALS.length} que faltan`]);
+      // Whoever only hears the button hears what it gives.
+      assert.equal(await whole("Leer").getAttribute("aria-description"), READS.slice(0, 2).join(". "));
+      assert.match(await group("Leer").getByRole("listitem").last().innerText(), /^Leer en tu correo[^]*Tu correo va aparte/);
+      await look("nothing-given");
+      await whole("Leer").press("Enter");
+      await done.filter({ hasText: "Permisos concedidos" }).waitFor();
+      assert.deepEqual([[...given], sent().length, await whole("Leer").count(), await group("Leer").getByRole("button", { name: /^Permitir · Leer en tu correo/ }).count()], [READS.slice(0, 2), 2, 0, 1]);
+      await page.waitForFunction(() => document.activeElement?.matches("h4") && document.activeElement.textContent === "Leer");
+      await whole("Preparar cambios").click();
+      await group("Preparar cambios").getByRole("alert").filter({ hasText: `No se ha podido permitir «${PROPOSALS[1]}». Lo demás, sí.` }).waitFor();
+      await part.getByText(`Le has dado ${ALL - 2} de ${ALL} permisos.`).waitFor();
+      assert.deepEqual([await whole("Preparar cambios").innerText(), sent().length, await part.getByRole("alert").count(), await done.count()], ["Permitir el que falta", 2 + PROPOSALS.length, 1, 0]);
+      await look("one-refused");
+      refused.clear();
+      await whole("Preparar cambios").click();
+      await done.filter({ hasText: "Permiso concedido" }).waitFor();
+      assert.deepEqual([given.size, await whole("Preparar cambios").count(), await part.getByRole("alert").count()], [ALL - 1, 0, 0]);
+    });
+
+    open("the two that any company has are kept by the server with one press, and each one is taken away alone", async ({ go, part, done, button }) => {
+      const mine = await wire.connect(db, OWNER, { created_at: now - 60 }), kept = async () => (await db.query("SELECT operation FROM oiksys_app_read_grants WHERE connection_id=$1", [mine.id])).map((one) => one.operation.split("@")[0]).sort();
+      await go();
+      await button("Permitir los 2 que faltan · Leer").click();
+      await part.getByText("Le has dado los 2 permisos.").waitFor();
+      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: "Claude Code" }).waitFor();
+      assert.deepEqual(await kept(), ["oiksys-home.read", "oiksys.search"]);
+      await button(/^Quitar permiso · Buscar en OikSys/).click();
+      await part.getByText("Le has dado 1 de 2 permisos.").waitFor();
+      assert.deepEqual([await kept(), await button("Permitir el que falta · Leer").count()], [["oiksys-home.read"], 1]);
     });
 
     open("it is said that it ended also when the list cannot be read after it", async ({ go, part, done, button, confirm }) => {
