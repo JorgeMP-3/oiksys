@@ -608,7 +608,7 @@ test("the agent can explain a missing permission only for a program this person 
   const required = { app: "Tareas", purpose: "Preparar copias de una pieza para otros clientes",
     permission: action_labels[APP].crear };
   const known = await list(mine);
-  assert.deepEqual(known.missing_permissions, [required, { ...required, purpose: "Preparar una tarea nueva para otra persona" }]);
+  assert.deepEqual(known.missing_permissions, [required, { ...required, purpose: "Preparar una tarea nueva, para mí o para otra persona" }]);
   assert.deepEqual(known.changes, []);
   assert.deepEqual(await list(other), empty);
   assert.deepEqual(await list(theirs), empty);

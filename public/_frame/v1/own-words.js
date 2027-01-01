@@ -9,7 +9,7 @@ export function ownWords(list, words, changes, disabled) {
   const [{ items: [{ who, notes }] }] = list.parts;
   // The title is one line, and all of it is in sight before the yes: its box grows, and what is pasted in several lines is one.
   const retitle = ({ target }) => { if (/[\r\n]/.test(target.value)) target.value = target.value.replace(/\s*[\r\n]+\s*/g, " "); changes.retitle(list, target.value); }, oneLine = (event) => { if (event.key === "Enter" && !event.isComposing) event.preventDefault(); };
-  return html`<ol>${who.map((one) => html`<li><span class="ok-changes-who">${face(one, "l")}</span><div><b><bdi>${one.name}</bdi></b><small>${words.has}</small></div></li>`)}</ol>
+  return html`<ol>${who.map((one) => html`<li><span class="ok-changes-who">${face(one, "l")}</span><div><b><bdi>${words.you ?? one.name}</bdi></b><small>${words.has}</small></div></li>`)}</ol>
     <div class="ok-changes-words">
       ${notes.map((note) => html`<p class="ok-alert is-warn"><span>${note}</span></p>`)}
       <div class="ok-field">${headOf(words.title_, "ok-own-words", list, changes, disabled)}

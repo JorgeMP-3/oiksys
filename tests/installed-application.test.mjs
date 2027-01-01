@@ -114,6 +114,8 @@ test("a change that an agent prepares is declared whole, as the contract prints 
     "the name of a read": op => { op.id = "plane-tasks.mine"; }, "somebody else's name": op => { op.id = "crm.copy"; } };
   for (const [why, change] of Object.entries(refused)) assert.throws(() => read(op => { change(op); }), /agent_operations/, why);
   assert.equal(read(op => { list(op).fields.to = { type: "person", help: "Who receives it" }; }).manifest.agent_operations.length, 2);
+  // Outside of a list, without it the change is for whoever asks.
+  assert.equal(read(op => { op.input.to = { type: "person", optional: true }; }).manifest.agent_operations.length, 2);
   // One that changes something of its own does not leave.
   const own = { ...card, id: "cita.move", dueno: "cita", permisos: ["cita:confirmar"], prepare: "/api/citas/v1/propuesta", do: "/api/citas/v1/mover", check: "/api/citas/v1/movida", leaves: false, input: { client: { type: "client", action: "confirmar" } } };
   delete own.salida;

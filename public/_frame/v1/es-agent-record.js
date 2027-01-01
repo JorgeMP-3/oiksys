@@ -13,7 +13,8 @@ const CHANGES = {
     what: (n, to) => `Pasar ${one(n, "una tarea", `${n} tareas`)} a ${to || "otra persona"}`, doubt: (clients, n, to) => one(n, `De una tarea de ${clients} no se sabe si ha pasado a ${to || "otra persona"}`, `De ${n} tareas de ${clients} no se sabe si han pasado a ${to || "otra persona"}`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
     made: (n) => one(n, "1 pasada", `${n} pasadas`), left: (n) => one(n, "1 sin pasar", `${n} sin pasar`),
   },
-  "plane-tasks.give": { what: (_n, to) => `Poner una tarea a ${to || "otra persona"}`, doubt: (clients, _n, to) => `De una tarea para ${to || "otra persona"}, de ${clients}, no se sabe si está en Plane`, look: "Buscarla en Plane" },
+  // `own`: whoever asked for it is who has it. Of one that was discarded nobody knows for whom it was.
+  "plane-tasks.give": { what: (_n, to, own) => (own ? "Apuntarse una tarea" : `Poner una tarea${to ? ` a ${to}` : ""}`), doubt: (clients, _n, to) => `De una tarea ${to ? `para ${to}, ` : ""}de ${clients}${to ? "," : ""} no se sabe si está en Plane`, look: "Buscarla en Plane" },
   "plane-tasks.copy": {
     what: (n) => one(n, "Crear una tarea", `Crear ${n} tareas`), doubt: (clients, n) => one(n, `De una tarea de ${clients} no se sabe si está en Plane`, `De ${n} tareas de ${clients} no se sabe si están en Plane`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
     made: (n) => one(n, "1 está", `${n} están`), left: (n) => one(n, "1 no está", `${n} no están`),
@@ -37,7 +38,7 @@ const ASKED = { "plane-tasks": phrase`Se sabe que preguntó por las tareas de es
 export default catalogue({
   list,
   whose: (name) => `El agente de ${name || nobody}`, yours: "Tu agente",
-  what: ({ change, personal, purpose, app, things, to }) => of(change, personal).what?.(things, to) ?? purpose ?? `Un cambio en ${app}`,
+  what: ({ change, personal, purpose, app, things, to, for_you: own }) => of(change, personal).what?.(things, to, own) ?? purpose ?? `Un cambio en ${app}`,
   doubt: ({ change, personal, clients, count, to }) => of(change, personal).doubt(list(clients), count, to), look: (change, n) => { const { look } = of(change); return typeof look === "string" ? look : look(n); },
   // `who`: the name of its person, or null when it is whoever looks.
   yes: {

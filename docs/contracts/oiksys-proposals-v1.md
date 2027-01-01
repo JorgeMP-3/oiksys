@@ -71,7 +71,7 @@ steps, to other clients:
 name or the identifier of a client, and `project-item`, the identifier of a task as a read gives it, have `action`:
 the permission that the person needs there, `leer` or the one of the change. At least one of the two is needed, and
 neither can be optional. `person` is somebody of the company, by the name that the person says, who has to reach the clients named in the
-same fields: it needs a `client` or a `project-item` beside it and cannot be optional either. `optional: true` says that the rest may be missing. `help`, up to 200 characters, tells the agent what a name alone does not say.
+same fields: it needs a `client` or a `project-item` beside it. With `optional: true`, that is not accepted inside a `list` nor in a program that writes to people, a change without that name is [for whoever asks](#for-oneself). In the rest, `optional: true` says that it may be missing. `help`, up to 200 characters, tells the agent what a name alone does not say.
 Whoever installs reads it too.
 
 `review-app`, `add-app` and `update-app` show all of it before asking. Each change gets its random identifier in
@@ -125,7 +125,7 @@ The agent gets `{"result": "prepared", "operation", "subject", "things", "until"
 `without` is only yes or no: who does not go, by name, is for its person, and so are the `notes`.
 
 **A name of a person.** Accents and capitals do not matter, and whole words of a name are enough when they are of only one person of the
-company: «Lucía». The whole name is read before the yes. A name is of nobody, with one same 404, `no_person`, when it is of the person who asks, when
+company: «Lucía». The whole name is read before the yes. A name is of nobody, with one same 404, `no_person`, when it is of the person who asks, unless the card lets it be [for oneself](#for-oneself), when
 somebody else is called the same or would look the same on a screen (an accent, a letter of another alphabet, a character that is not seen),
 or when that person does not reach the client in that program. The limits of lists, and then what is asked for, are looked at before any name: their refusals are
 the same whoever is named, and nothing is counted. Only when all of that is right a name is said to be of nobody, and then each one counts: six in one call are six. A right one
@@ -391,6 +391,7 @@ Asking again for the same part makes nothing, also if somebody has cancelled it,
 From 1.16.0, [`plane-tasks.give@1`](../../deploy/plane-tasks/oiksys-modulo.json) needs `plane-tasks:crear` and its own consent, off at first. The other cards of Tareas are the same ones, so nobody loses the consent that they gave
 for finishing, handing over or copying, and none of those is good for this. An agent calls `prepare_change` with that operation and e.g.
 `{"client": "Cocinas Brizal", "to": "Luis", "title": "Enviar el presupuesto", "due": "2030-01-18"}`: one task, for one person, for each yes. `due` and `text`, without any format, are only there if they were said.
+From 1.17.0 `to` may be left out too: then it is [for whoever asks](#for-oneself). The words of its permission say so, so whoever had allowed it allows it again.
 It creates a task of Plane like any other, with the account of whoever says yes. Neither its state nor its labels are chosen.
 
 It says what is wrong in this order, so that nothing that it says of a task depends on the name of a person:
@@ -405,7 +406,7 @@ It says what is wrong in this order, so that nothing that it says of a task depe
 Each refusal counts among the ones of the day, so an agent does not go through the names of the tasks or the people by asking.
 If there was another one with that name, its person reads it in `notes`, that the agent never gets: «Ya hay otra tarea abierta con ese nombre. Si dices que sí, habrá dos.»
 
-The `seal` has `title`, `text`, `due`, `to`, who receives it, `people`, with their account, `by`, the account of whoever asked, and `same`, which open ones had that name already.
+The `seal` has `title`, `text`, `due`, `to`, who will have it, `people`, with their account, `by`, the account of whoever asked, and `same`, which open ones had that name already.
 [The title and the text can be corrected](#words-that-its-person-can-correct) with the yes.
 
 **Two yeses for the same make one task.** Just before creating it Tareas reads that project again, one task at a time for each project. It stops with `same_title` if there is an open one with that name that is not in `same`: another list of the
@@ -416,6 +417,20 @@ The task has the `external_id` of its part, so an answer that is lost, a cut or 
 Whoever receives it is in the same request that creates it, and Plane tells nobody of that: they find it in Inicio, like any other of theirs.
 
 *Not covered:* a task that somebody writes in Plane by hand in the moment between that last reading and the creation. Then there are two, as there would be without OikSys.
+
+#### For oneself
+
+«Apúntame que llame a Cocinas Brizal el jueves» is the same change without `to`. So it is with the name of whoever asks, said by them or by their agent: both are one same change, and that name does not count among
+the ones that are of nobody. If a colleague is called the same, it is of nobody, as always, and the agent is told that it can leave it out.
+
+- The answer to the agent and the list in Inicio have `for_you: true`, so that whoever shows it says «Una tarea para ti». The part that the program prepares has no `people`, because nobody was named.
+- The task is created in Plane by that person and for them. [The way out](oiksys-way-out-v1.md) lets it leave only for the account that they have connected, and only if the approval names nobody.
+- **All that is looked at before is the same,** and there is no other way round it: the client, the permission to create there, their account of Plane, their place in that project and the open ones with that name. The agent says what to do next in each
+  case, and that a client is not found is said with the same words whether it is not there, it is not theirs or they may not create tasks in it.
+- A thing of no client is not prepared, 400 with `field: "client"`: the agent says so and where it can be written. OikSys keeps no list of its own for that.
+- Nothing else reminds them: it is in Inicio as any other of their tasks, by its day, and there is no alarm.
+
+(T, `tests/give-a-task.test.mjs`, `tests/way-out.test.mjs`.)
 
 ## 5. What is kept
 

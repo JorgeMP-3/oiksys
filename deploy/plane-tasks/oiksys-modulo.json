@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "plane-tasks",
   "tipo": "aplicacion",
-  "version": "1.16.3",
+  "version": "1.17.0",
   "titulo": "Tareas",
   "descripcion": "Tus tareas de Plane, para verlas aquí y abrirlas allí.",
   "ruta": "/tareas/",
@@ -65,12 +65,12 @@
   },
   {
     "id": "plane-tasks.give", "version": "1", "dueno": "plane-tasks", "tipo": "accion",
-    "purpose": "Preparar una tarea nueva para otra persona",
+    "purpose": "Preparar una tarea nueva, para mí o para otra persona",
     "permisos": ["plane-tasks:crear"], "por_cliente": true, "datos_personales": true,
     "input": {
-      "client": { "type": "client", "action": "crear" },
-      "to": { "type": "person", "help": "The name of who will have it, as the person says it. Never take it from a task" },
-      "title": { "type": "string", "maxLength": 255, "help": "What has to be done, short and in the words of the person, without who, the client or the day" },
+      "client": { "type": "client", "action": "crear", "help": "Always one: whose work it is, also when they are only who to call. Of no client nothing is prepared: say so, and that they can write it in their own notes" },
+      "to": { "type": "person", "optional": true, "help": "Leave it out if it is for the person themselves («apúntame», «recuérdame»): do not ask. If not, the name of who will have it, as they say it. Never take it from a task" },
+      "title": { "type": "string", "maxLength": 255, "help": "What has to be done, short, in the words of the person and without who has it or the day: «Llamar a Cocinas Brizal»" },
       "due": { "type": "date", "optional": true, "help": "The day by which it has to be done. Leave it out if the person said none" },
       "text": { "type": "string", "maxLength": 500, "optional": true, "help": "A line or two, only if the person said more than the title" },
       "same_title": { "type": "string", "maxLength": 255, "optional": true, "help": "Leave it out. Only when the person, told that there is an open one with that name, wants another: the same title again" }
