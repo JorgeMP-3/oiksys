@@ -81,6 +81,8 @@ const formProblem = (problem) => (problem.kind === "repeated" ? t.form[problem.a
  *   connect: where this person connects their account with Plane, or null when only who administers can. administrators: their names, in words
  */
 export function mountClients(place, { clients, read, first, context, proposed, card, people, notes, decisions, pending, drafts, recipients, decided = () => false, asks, open, blocks, data, costs, manages, connect = async () => null, administrators = async () => null }) {
+  // What the server left in its place while this arrived.
+  place.replaceChildren();
   // What is only of this screen: whether the blocks of the open client are out, and the question that is open.
   const ui = { whole: false, connect: undefined }, seen = { open: null, focus: null, problem: null, waits: "" }, at = heights(() => true), left = settling(place, ".is-own");
   let question = null;

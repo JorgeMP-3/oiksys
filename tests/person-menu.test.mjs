@@ -103,6 +103,12 @@ test("Menú completo says which module does not answer and why the tools are not
   for (const current of ["guias", "aplicaciones", "conexiones", "help"]) assert.match(page(current).split("<main>")[0], /href="\/next\/guias\/"[^>]*aria-current="page"/, current);
 });
 
+test("the place of Clientes has the look of its list from the first paint, and not where the address names one client", () => {
+  const page = (more) => writeFrame('<div class="ok-topbar"></div><div data-ok-clients><!--ok:list--></div>', { person: { name: "Ana", role: "Admin" }, menu: [], foot: [], ...more });
+  assert.equal(page({ list: true }), '<div class="ok-topbar" data-ok-ground="hero"></div><div data-ok-clients><section class="ok-list-area is-directory" aria-busy="true"></section></div>');
+  assert.equal(page(), '<div class="ok-topbar"></div><div data-ok-clients></div>');
+});
+
 test("Todo lists first what a person uses, and last the administration and their account", () => {
   const page = personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm"]), connected: true, workspace: "demo", gallery: true, tools: [], order: ["clients", "home"] });
   const [pages] = page.data.catalogue;

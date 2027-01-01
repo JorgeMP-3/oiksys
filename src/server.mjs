@@ -907,7 +907,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         const text = data.toString("utf8"), named = new URL(req.url, "http://localhost").searchParams;
         // An owner sends from here a form to GitHub, to connect the tools: only from this page, and only there.
         if (toolConnection?.formOrigin && session.user.is_owner === true && path === CONNECTION_PAGE) res.setHeader("Content-Security-Policy", CSP.replace("form-action 'self'", `form-action 'self' ${toolConnection.formOrigin}`));
-        const html = Buffer.from(renderFrame(path === MODULE_FRAME ? aroundModule(text, page, { current: named.get("current") ?? "", at: named.get("at") ?? "" }) : text, page));
+        const html = Buffer.from(renderFrame(path === MODULE_FRAME ? aroundModule(text, page, { current: named.get("current") ?? "", at: named.get("at") ?? "" }) : text, { ...page, list: !named.has("cliente") }));
         res.writeHead(200, { "content-type": MIME[".html"], "content-length": html.length, "cache-control": "private, no-store" });
         return res.end(req.method === "HEAD" ? undefined : html);
       }

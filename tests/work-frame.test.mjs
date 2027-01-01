@@ -509,15 +509,43 @@ for (const { name, launch, context } of browsers(["computer"])) {
       assert.equal(await page.evaluate(() => sessionStorage.getItem("alarm")), null);
     });
 
+    open("Clientes has the look of its list before its script arrives, and the one of a client when the address names one", "/next/todo/", async ({ page, origin }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const at = () => page.evaluate(() => [document.querySelector(".ok-stage").getBoundingClientRect().top, document.querySelector(".ok-band").getBoundingClientRect().height > 1, getComputedStyle(document.querySelector(".ok-crown")).backgroundColor]);
+      for (const [address, band] of [["/next/clientes/", false], ["/next/clientes/?cliente=cl_0000000000000000000000000q", true]]) {
+        let arrive;
+        const held = new Promise((done) => { arrive = done; }), late = async (route) => { await held; await route.continue(); };
+        await page.route("**/_frame/v1/clients.js*", late);
+        await page.goto(origin + address, { waitUntil: "commit" });
+        await page.locator("[data-ok-clients]").waitFor({ state: "attached" });
+        // The stylesheets are there: the mark has its size.
+        await page.waitForFunction(() => getComputedStyle(document.querySelector(".ok-stage")).display === "flex");
+        const before = await at();
+        assert.equal(before[1], band, address);
+        arrive();
+        await page.locator("[data-ok-clients] .ok-split").waitFor({ state: "attached" });
+        assert.deepEqual(await at(), before, address);
+        assert.equal(await page.locator("[data-ok-clients] > *").count(), 1, address);
+        await page.unroute("**/_frame/v1/clients.js*", late);
+      }
+    });
+
     open("the page does not move while it loads", "/next/todo/", async ({ page, origin }) => {
       if (name.startsWith("webkit")) return; // It does not measure it.
-      await page.addInitScript(() => { globalThis.moved = 0; new PerformanceObserver((list) => { for (const one of list.getEntries()) if (!one.hadRecentInput) globalThis.moved += one.value; }).observe({ type: "layout-shift", buffered: true }); });
+      await page.addInitScript(() => {
+        globalThis.moved = { all: 0, what: [] };
+        const nameOf = (node) => node?.className ? `${node.localName}.${String(node.className).split(" ").join(".")}` : node?.nodeName ?? "gone";
+        new PerformanceObserver((list) => { for (const one of list.getEntries()) if (!one.hadRecentInput) {
+          globalThis.moved.all += one.value;
+          globalThis.moved.what.push(`${one.value.toFixed(3)} ${one.sources.map(({ node, previousRect: from, currentRect: to }) => `${nameOf(node)} ${from.y}+${from.height} to ${to.y}+${to.height}`).join(", ")}`);
+        } }).observe({ type: "layout-shift", buffered: true });
+      });
       for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
         for (const path of ["/next/", "/next/clientes/", "/next/todo/"]) {
           await page.goto(origin + path, { waitUntil: "networkidle" });
-          const moved = await page.evaluate(() => globalThis.moved);
-          assert.ok(moved <= 0.1, `${path} at ${width}: ${moved}`);
+          const { all, what } = await page.evaluate(() => globalThis.moved);
+          assert.ok(all <= 0.1, `${path} at ${width}: ${all}\n${what.join("\n")}`);
         }
       }
     });
