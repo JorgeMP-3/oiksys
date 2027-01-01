@@ -1,7 +1,7 @@
 // One author's working copy and their last successful build. Neither ever enters the tool registry.
 import { randomUUID } from "node:crypto";
 import { request } from "node:http";
-import { setTimeout as wait } from "node:timers/promises";
+import timers from "node:timers/promises";
 import { AgentLook, hidden } from "./agent-look.mjs";
 import { PAGES } from "./agent-programs.mjs";
 import { agentDoor, connected, fail } from "./context.mjs";
@@ -43,7 +43,7 @@ export async function compile(files, socketPath = "/run/rebuild/build.sock") {
   for (let attempt = 0; attempt < 20; attempt++) {
     const result = await submit();
     if (result !== again) return result;
-    await wait(250);
+    await timers.setTimeout(250);
   }
   return busy;
 }
@@ -55,7 +55,19 @@ export async function pruneDrafts(db, now) {
   await db.run("DELETE FROM oiksys_private_builds WHERE at <= $1", [now - HOUR]);
 }
 
-export const createDraftService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 160000,
+// The service has finished (or refused) the call and released every transaction
+// and turn. Use elapsed time, independent of the installation's calendar clock.
+export const createDraftService = ({ store, pace = 500, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 160000,
+  beforeReply: async (start, body) => {
+    if (!pace || body?.action === "write") return;
+    const ticks = Math.max(1, Math.ceil((performance.now() - start) / pace));
+    const due = start + ticks * pace;
+    while (true) {
+      const left = due - performance.now();
+      if (left <= 0) return;
+      await timers.setTimeout(Math.ceil(left));
+    }
+  },
   routes: path => path === "/internal/app-reads/v1/pages" && (body => store ? store.ask(connected(body, "action", "input")) : hidden()) });
 
 export class PrivatePages extends AgentLook {
@@ -181,7 +193,7 @@ export class PrivatePages extends AgentLook {
       this.jobs.set(revision, this.tail);
     }
     const job = this.jobs.get(revision);
-    if (job && !queued) await Promise.race([job, wait(this.patience, null, { ref: false })]);
+    if (job && !queued) await Promise.race([job, timers.setTimeout(this.patience, null, { ref: false })]);
     return this.held(given, async (tx, { person }) => {
       const current = await this.copy(tx, person, id);
       if (current.revision !== revision) refuse("A newer change arrived. Read this draft again.");

@@ -932,6 +932,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-stage > [data-private-draft] > p { flex-basis: 11rem; }
 /* A warning can grow below the controls. It must never move them over the page. */
 .ok-stage > [data-private-draft] > [data-draft-warning] { flex: 0 0 100%; }
+.ok-stage > [data-draft-limit] { padding: clamp(2rem, 8vh, 7rem) var(--ok-gutter); }
+.ok-stage > [data-draft-limit] h2 { max-width: 22ch; margin: 0; font: 800 clamp(2rem, 4vw, 5rem) / 1.05 var(--ok-title-font); letter-spacing: -.035em; text-wrap: balance; }
+.ok-stage > [data-draft-limit] p { max-width: 54ch; margin: 1.5rem 0 0; font-size: clamp(1rem, 1.3vw, 1.25rem); color: var(--ok-fg-2); text-wrap: balance; }
 @media (min-width: 90rem) {
   .ok-stage > [data-private-draft] > p, .ok-stage > [data-private-draft] > .ok-seg > * { font-size: 1rem; }
 }

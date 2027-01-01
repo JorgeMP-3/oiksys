@@ -49,15 +49,20 @@ test("only the connected author can build and see a read-only private draft", as
   assert.equal(f.ok(await f.api.nora(path)).version, revision);
   const signIn = await fetch(f.address + "/__entrar?quien=nora", { redirect: "manual" });
   const cookie = signIn.headers.getSetCookie().map(line => line.split(";")[0]).join("; ");
-  const frame = await fetch(f.address + new URL(first.url).pathname + revision + "/index.html",
+  const outer = await fetch(f.address + new URL(first.url).pathname, { headers: { cookie } });
+  const inner = /data-caja data-src="([^"]+)"/.exec(await outer.text())[1];
+  assert.ok(inner.startsWith(new URL(first.url).pathname + revision + "/"));
+  const frame = await fetch(f.address + inner,
     { headers: { cookie, "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" } });
   assert.equal(frame.status, 200);
   const html = await frame.text();
-  assert.ok(html.includes(`<script src="${DRAFT_CHECK}"></script>`));
+  assert.ok(html.includes(`<script src="${DRAFT_CHECK}" data-files="32"></script>`));
   const css = /<style>([\s\S]*?)<\/style>/.exec(html)[1];
   const font = await readFile(new URL("../public/_frame/v1/fonts/archivo-latin-standard-5.3.0.woff2", import.meta.url), "base64");
   assert.ok(css.includes('font-family:"OK Archivo"') && css.includes("data:font/woff2;base64," + font));
   const policy = frame.headers.get("content-security-policy");
+  assert.ok(!policy.includes("report-uri"));
+  assert.ok(policy.includes("img-src " + f.address + inner.slice(0, -"index.html".length) + " data:"));
   assert.ok(policy.includes("'sha256-" + createHash("sha256").update(css).digest("base64") + "'"));
   assert.ok(policy.includes("connect-src 'none'") && !policy.includes("'unsafe-inline'"));
   const clients = async alias => f.ok(await f.api.nora(path + "/" + revision + "/" + alias + "/bff.my-clients")).clients;
@@ -78,6 +83,22 @@ test("only the connected author can build and see a read-only private draft", as
   const untouched = await snapshot();
   assert.deepEqual(untouched.read.browser, { status: "unopened" });
   assert.deepEqual(untouched.list[0].browser, untouched.read.browser);
+  // Neither missing files nor later refusals need to know who sent a cookie.
+  const { SessionStore } = await import("../src/session-store.mjs");
+  const sessions = t.mock.method(SessionStore.prototype, "get");
+  const image = new URL("picture.png", f.address + inner);
+  const files = await Promise.all(Array.from({ length: 48 }, (_, index) =>
+    fetch(image + "?" + index, { headers: index % 2 ? { cookie } : {} })));
+  assert.ok(files.some(r => r.status === 404));
+  assert.ok(files.some(r => r.status === 429));
+  assert.equal((await fetch(image.href.replace("~draft", "%7Edraft"), { headers: { cookie } })).status, 429);
+  assert.equal(sessions.mock.callCount(), 0);
+  sessions.mock.restore();
+  const poll = path + "?frame=" + inner.split("/").at(-2);
+  assert.equal(f.ok(await f.api.nora(poll)).limited, true);
+  assert.equal((await f.api.marta(poll)).status, 404);
+  assert.equal(f.ok(await f.api.nora(path)).limited, undefined);
+  assert.deepEqual(await snapshot(), untouched);
   const inspection = path + "/" + revision + "/inspection";
   const report = { device: "computer", low: 2, examples: [0], overflow: true, errors: 1, empty: false };
   assert.equal((await f.api.nora(inspection, "POST", report)).status, 405);

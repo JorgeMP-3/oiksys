@@ -272,7 +272,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     portal: homePortal({ db, membership, permissions, context, requests, proposedTexts, problems, changes: () => changes, left: () => appReads.left, handedIn: () => handedIn }) });
   if (appReads && config.pageDrafts) appReads.pages = new PrivatePages(appReads, { origin: PUBLIC_ORIGIN,
     page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }) });
-  const draftService = createDraftService({ store: appReads?.pages, services: config.permissions?.services,
+  const draftService = createDraftService({ store: appReads?.pages, pace: config.draftPace, services: config.permissions?.services,
     isProxy: config.identity?.isInternalRequest });
   // A list of changes of any program that declares them (oiksys.proposals.v1).
   const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold, requests }) : null;
@@ -995,10 +995,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     return res.end(req.method === "HEAD" ? undefined : file.data);
   }
   // The empty sheet that a page of that folder is printed on: ours, with none of the tool's files. For whoever may open the page.
-  function sheetOfPaper(req, res, name) {
+  function sheetOfPaper(req, res, name, html = paperPage) {
     for (const [header, value] of Object.entries({ "Content-Security-Policy": paperCsp(PUBLIC_ORIGIN, name), "X-Content-Type-Options": "nosniff", ...NO_LOOKUPS })) res.setHeader(header, value);
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(paperPage) });
-    return res.end(req.method === "HEAD" ? undefined : paperPage);
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(html) });
+    return res.end(req.method === "HEAD" ? undefined : html);
   }
   // /m/~<digest>/: a version that has been handed in, for whoever administers to open it before publishing it. The
   // same box and the same policies, with the permissions of whoever is looking, and no actions. Nothing leads here from
@@ -1047,10 +1047,19 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const server = createServer((req, res) => {
     // A request target that cannot be read as a URL (a raw «GET //») is not an address: 400 before any service
     // parses it. Every handler below may then build its URL from req.url.
-    try { new URL(req.url ?? "", "http://localhost"); }
+    let pathname;
+    try { pathname = new URL(req.url ?? "", "http://localhost").pathname; }
     catch { return res.writeHead(400, { "cache-control": "private, no-store" }).end(); }
     const host = requestHost(req);
     if (INSTALLATION.vistaHost && host === INSTALLATION.vistaHost) return previewGone(res);
+    if (drafts && (req.method === "GET" || req.method === "HEAD")) {
+      try { if (pathname.includes("%")) pathname = decodeURIComponent(pathname); }
+      catch { return res.writeHead(400, { "cache-control": "private, no-store" }).end(); }
+      if (/^\/m\/~draft-[^/]+\/.+/.test(pathname) && portalHost(host)) {
+        const status = drafts.refuseFile(pathname, req.headers);
+        if (status) return res.writeHead(status, { "cache-control": "private, no-store" }).end();
+      }
+    }
     const target = req.method === "GET" && /^\/(?:auth\/session|roles\.json|api\/profile|api\/herramientas\/v1|api\/sections\/(?:notices|notifications|inbox|plan|paid)|api\/bff\/v1\/buscar)(?:\?|$)/.test(req.url ?? "");
     const timing = target ? { start: performance.now(), entries: [] } : null;
     if (timing) {

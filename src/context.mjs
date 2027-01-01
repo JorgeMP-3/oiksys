@@ -319,11 +319,17 @@ export function connected(body, ...fields) {
 }
 /** A door for the connector, which speaks for the agent of a person. `services`: those of oiksys.permisos.v1. `isProxy(req)`: the
  * connection comes from the peer «proxy». `routes(path)`: what answers there, given the body and which service asks, or nothing. `scope`: the one that opens it. */
-export function agentDoor({ services, isProxy, scope, allows = service => service.scopes.includes(scope), most, routes }) {
+export function agentDoor({ services, isProxy, scope, allows = service => service.scopes.includes(scope), most, routes, beforeReply }) {
   return async function forTheConnector(req, res) {
     const url = req.url ?? "", path = url.split("?")[0], does = routes(path);
     if (!does) return false;
-    const answer = (status, value) => res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" }).end(JSON.stringify(value));
+    const started = beforeReply && performance.now();
+    let body;
+    const answer = async (status, value) => {
+      const text = JSON.stringify(value);
+      if (beforeReply) await beforeReply(started, body);
+      res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" }).end(text);
+    };
     try {
       if (!services || !isProxy) fail(404, "not_found");
       let proxy;
@@ -333,13 +339,13 @@ export function agentDoor({ services, isProxy, scope, allows = service => servic
       const service = authenticatedService(services, req.headers.authorization) ?? fail(401, "invalid_service");
       if (!allows(service)) fail(403, "scope_forbidden");
       if (url !== path || !/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) invalid();
-      let size = 0, body; const chunks = [];
+      let size = 0; const chunks = [];
       for await (const chunk of req) { size += chunk.length; if (size > most) fail(413, "body_too_large"); chunks.push(chunk); }
       try { body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))); } catch { invalid(); }
-      answer(200, await does(body, service));
+      await answer(200, await does(body, service));
     } catch (error) {
-      if (error instanceof ContextError) answer(error.status, { error: { code: error.code }, ...error.extra });
-      else answer(503, { error: { code: "unavailable" } });
+      if (error instanceof ContextError) await answer(error.status, { error: { code: error.code }, ...error.extra });
+      else await answer(503, { error: { code: "unavailable" } });
     }
     return true;
   };

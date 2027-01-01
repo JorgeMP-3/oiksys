@@ -76,6 +76,8 @@ read, 503.
   broken (`GET /api/admin/csp-informes`), and neither the address that was asked for, nor the tool, the hour or how many
   times: a page could write there what whoever opened it reads. Who is looking at the page gets the notice of
   [What stops, and what it says](#what-stops-and-what-it-says), and its console has the address.
+  The [private draft and its print sheet](oiksys-private-pages-v1.md#file-requests) keep refusals in the browser so that
+  blocked loads cannot generate more portal requests.
 
 - That policy does not reach **name lookups**: a link with `dns-prefetch`, `preconnect` or `prerender` makes the browser
   ask for the name of a server, and the name can carry data. So does an address that the policy refuses to open. For them
