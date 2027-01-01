@@ -51,6 +51,22 @@ test("forty later discards cannot displace three deliveries, even with identical
   assert.deepEqual(few.lines.map(row => row.action), ["Hecho", "Hecho", "Hecho"]);
   assert.deepEqual(few.omitted, [{ source: "Qué ha hecho cada agente", count: 1 }]);
   assert.equal(few.discarded.count, 40);
+  // A busy setup day used to give a false impression that the earlier work was missing too.
+  await f.db.run(`INSERT INTO settings_audit (actor_id, key, new_value, changed_at)
+    SELECT $1, 'sample', 'true', $2::bigint + n FROM generate_series(1, 167) n`, [mine.person_id, yesterday]);
+  const whole = await read({ period: "yesterday" });
+  assert.deepEqual(whole.failed, []);
+  assert.equal(whole.more, false);
+  assert.equal(whole.discarded.count, 41);
+  assert.equal(whole.lines.filter(row => row.action === "Hecho").length, 3);
+  assert.equal(whole.lines.at(-1).section, "administration");
+  const changes = whole.lines.filter(row => row.action === "Cambios de configuración");
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].count, 167);
+  assert.equal(changes[0].by, undefined);
+  const cut = await read({ period: "yesterday", limit: 3 });
+  const events = whole.lines.filter(row => row.source === "Registro").reduce((total, row) => total + (row.count ?? 1), 0);
+  assert.equal(cut.omitted.find(row => row.source === "Registro").count, events);
 });
 
 test("one request, one line with its approved answer. Only this connection's my_requests permission opens the words", async () => {

@@ -51,7 +51,7 @@ The [OpenAPI operation](../../openapi/bff.v1.json) has the full shapes.
 
 | Source | What can go in a line |
 | --- | --- |
-| [Registro](../../src/audit-log.mjs) | Its sentence, without setting values, permission lists or import totals. Client events require a visible client. A client filter excludes company-wide changes. |
+| [Registro](../../src/audit-log.mjs) | Client events require a visible client and keep their own line. A client filter excludes company-wide changes. Repeated administrative events of the same kind share one anonymous line with `count` and the latest time. A single event keeps its sentence. No setting values, permission lists or import totals. |
 | [Qué ha hecho cada agente](oiksys-agent-reads-v1.md) | One line per proposal, with the last result visible inside the dates. The title matches Registro. It says what kind of change the agent prepared, how many items it covers and who receives them when known. It never includes task names, the text the agent prepared, mail, conversations, personal entries or figures comparing people. With `other_agents`, also daily client consultations, at the last recorded time. Asking says nothing about the answer. |
 | [Lo que sabemos](oiksys-context-v1.md) | A title and link per visible version. A confirmation includes `written_by` if written in the same period. An unconfirmed version goes under waiting. |
 | [Peticiones](oiksys-requests-v1.md) | One line per request from the person’s own questions or those their area can still answer. It gives the area, asker and latest event in the period, with the question and approved answer when permitted. |
@@ -71,7 +71,8 @@ absolute links and names.
 
 - Lead with `work` (decisions, deliveries, sent and completed items), then `waiting` as of the end of the period.
   Follow with `unfulfilled` changes, `consultations` if requested and `administration` last. Newest first within each
-  section. Give short linked lines by client. Omit a table of hours unless asked. Never pair lines by title or time.
+  section. Give short linked lines by client. Omit tables unless asked. Never pair lines by title or time.
+  Answer from this read alone. On refusal, stop and give only the refusal. Never fill gaps from Inicio or search.
 - The proposal ID joins preparation, approval and outcome in Registro. `at` is the latest of those visible in the window.
   `prepared_at` and `approved_at` give the earlier steps when in scope (`prepared` and `approved` in the tool).
   A yes alone leaves the change waiting for execution. A later outcome cannot close an earlier day. An agent taking

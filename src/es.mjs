@@ -97,6 +97,10 @@ export default {
   activity: {
     program: "Actividad", purpose: "Ver qué ha hecho el equipo y qué han consultado o preparado sus agentes, sin correos ni mensajes privados",
     audit: "Registro", agents: "Qué ha hecho cada agente", context: "Lo que sabemos", requests: "Peticiones", tasks: "Tareas de Plane",
+    register: { rol: "Cambios de puesto", ajuste: "Cambios de configuración", acceso: "Cambios de acceso", permiso: "Cambios de permisos",
+      identidad: "Cambios de cuenta", invitacion: "Movimientos de invitaciones", adopted_resend: "Reenvíos de invitaciones", mfa: "Cambios de segundo factor",
+      problema: "Informes de problemas eliminados", membresia: "Cambios en el equipo", agente: "Cambios de conexión de agentes",
+      github: "Solicitudes de GitHub", aplicacion: "Cambios de aplicaciones" },
     wrote: "Escribió", confirmed: "Confirmó", asked: "Envió una petición", answered: "Contestó una petición", said: "Intervino en una petición",
     finished: "Tarea terminada", consulted: "Consultó", read: "Leyó textos", questions: "Leyó peticiones",
     prepared: "Preparó", changed: "Cambió lo preparado", approved: "Dio el visto bueno", unknown: "Alguien del equipo",

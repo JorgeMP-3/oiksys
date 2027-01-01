@@ -63,7 +63,8 @@ const labels = { who: (person, unknown = words.unknown) => person?.display_name 
   roleName: role => role || "", verb: (_, action) => action, scope: () => "" };
 async function registry(tx, { clients, client }, range) {
   const page = await auditLog(tx, { limit: MAX, activity: { ...range, clients: clients.map(one => one.id), only: Boolean(client) } });
-  return { omitted: page.total - page.entries.length, lines: page.entries.map(one => {
+  return { omitted: page.total - page.entries.reduce((sum, one) => sum + one.entries, 0), lines: page.entries.map(one => {
+    if (one.entries > 1) return { section: "administration", at: one.at, action: words.register[one.kind] ?? words.audit, count: one.entries, url: LOG };
     const { text: action } = sentenceOf(one.kind === "permiso" ? { ...one, before: null, after: null } : one, labels);
     return { section: "administration", at: one.at, action, ...(one.client && { client: one.client }), url: LOG };
   }) };
@@ -297,7 +298,7 @@ export class AgentActivity extends AgentLook {
     await Promise.all(work);
     const ordered = lines.sort(order);
     const shown = ordered.slice(0, dates.limit);
-    for (const row of ordered.slice(dates.limit)) skip(row.source, 1);
+    for (const row of ordered.slice(dates.limit)) skip(row.source, row.count ?? 1);
     const included = shown.flatMap(row => row.clients ?? (row.client ? [row.client] : []));
     await this.held(given, async (tx, after) => {
       if (after.mark !== before.mark || included.some(row => !clients.some(c => c.id === row.id && c.name === row.name))) bad();

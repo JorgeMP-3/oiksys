@@ -61,7 +61,7 @@ export async function auditLog(db, { limit, before, about, activity }) {
     UNION ALL SELECT id FROM oiksys_users WHERE plane_user_id = ${aboutId}
     UNION ALL SELECT plane_user_id FROM oiksys_users WHERE id = ${aboutId})`;
   const where = [window, before && "(at, kind, id) < ($2::bigint, $3::text, $4::bigint)", targets].filter(Boolean).join(" AND ");
-  const rows = await db.query(`SELECT *${activity ? ", count(*) OVER ()::int AS total" : ""} FROM (
+  const events = `SELECT * FROM (
       SELECT confirmed_at AS at, 'rol' AS kind, id, actor_id AS actor, target_id AS target, 'role_confirmed' AS action,
         NULL AS key, previous_role AS before, new_role AS after, NULL AS role, NULL AS alias, NULL AS scope, NULL AS operation FROM role_audit
       UNION ALL SELECT changed_at, 'ajuste', id, actor_id, NULL, 'setting_changed', key, previous_value, new_value, NULL, NULL, NULL, NULL FROM settings_audit
@@ -87,7 +87,14 @@ export async function auditLog(db, { limit, before, about, activity }) {
         FROM tool_connection_audit r WHERE r.request_id IS NULL AND NOT EXISTS (SELECT 1 FROM tool_connection_audit done WHERE done.request_id = r.id)
       UNION ALL SELECT at, 'lista', id, actor, NULL, 'list_loaded', NULL, clients::text, people::text, NULL, NULL, NULL, NULL FROM oiksys_list_loads
       UNION ALL SELECT at, 'aplicacion', version, actor, NULL, 'application_saved', NULL, NULL, NULL, NULL, NULL, NULL, NULL FROM departure_programs
-    ) e ${where && "WHERE " + where} ORDER BY at DESC, kind DESC, id DESC LIMIT $1`, [limit + 1, ...asked]);
+    ) e ${where && "WHERE " + where}`;
+  // The closing report keeps client decisions individually. Repeated setup changes take one anonymous line per kind.
+  const group = "kind, CASE WHEN kind = 'cliente' THEN id END";
+  const listed = activity ? `SELECT *, sum(entries) OVER ()::int AS total FROM (
+    SELECT DISTINCT ON (${group}) *, count(*) OVER (PARTITION BY ${group})::int AS entries
+    FROM (${events}) filtered ORDER BY ${group}, at DESC, id DESC
+  ) grouped` : events;
+  const rows = await db.query(`${listed} ORDER BY at DESC, kind DESC, id DESC LIMIT $1`, [limit + 1, ...asked]);
   // The subject is the id that was audited: linking with Plane later does not change it. Its name is looked up by that
   // id and, if it is not there, by its Plane UUID.
   const page = rows.slice(0, limit), ids = [...new Set(page.flatMap(row => [row.actor, row.target, row.alias]).filter(Boolean))];
@@ -111,6 +118,7 @@ export async function auditLog(db, { limit, before, about, activity }) {
     schema_version: "oiksys.audit.v1",
     ...(activity && { total: rows[0]?.total ?? 0 }),
     entries: page.map(row => ({
+      ...(activity && { entries: row.entries }),
       at: Number(row.at), kind: row.kind, action: row.action, actor: person(row.actor), target: person(row.target, row.alias),
       ...(row.kind === "rol" ? { before: row.before, after: row.after } : {}),
       ...(row.kind === "membresia" ? { before: row.before, after: row.after } : {}),

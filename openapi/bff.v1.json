@@ -19478,6 +19478,7 @@
                           "at": { "type": "string", "format": "date-time" },
                           "source": { "type": "string" },
                           "section": { "enum": ["work", "waiting", "unfulfilled", "consultations", "administration"] },
+                          "count": { "type": "integer", "minimum": 2, "description": "Administrative events of this kind, without names." },
                           "action": { "type": "string" },
                           "url": { "type": "string", "format": "uri-reference" },
                           "client": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },

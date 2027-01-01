@@ -57,7 +57,10 @@ def test_one_client_and_the_others_agents_gaps_and_more(record):
 @pytest.mark.parametrize('status, words', [(403, 'ask whoever administers'), (404, 'Tu agente'), (400, 'from_date'), (409, 'turned off'),
                                             (429, 'few seconds'), (503, 'could not be read')])
 def test_refusals_do_not_look_like_empty_records(record, status, words):
-    assert words in record({}, status, period='week')
+    message = record({}, status, period='week')
+    assert words in message
+    if status in (403, 404):
+        assert 'only this refusal' in message and 'my_home' in message
     assert record.sent['filter']['period'] == 'week'
 
 
@@ -74,12 +77,14 @@ def test_yesterday_gives_outcomes_local_times_and_only_an_unnamed_total_of_disca
               'clients': [{**BAKERY, 'action': 'Hecho'}, {'name': 'Librería Papel de Río'}]}
     del change['client']
     result = record({**RECORD, 'more': True, 'omitted': [{'source': 'Registro', 'count': 12}, {'source': 'Citas', 'count': 52, 'at_least': True}],
-                     'discarded': {'count': 40, 'by': 'Not visible', 'url': AGENT['url']}, 'lines': [change]}, period='yesterday')
+                     'discarded': {'count': 40, 'by': 'Not visible', 'url': AGENT['url']},
+                     'lines': [change, {**AGENT, 'section': 'administration', 'count': 167}]}, period='yesterday')
     assert record.sent['filter']['period'] == 'yesterday'
     row = result['lines'][0]
     assert (row['prepared'], row['approved']) == ('2027-01-01T09:30:00+01:00', '2027-01-01T10:00:00+01:00')
     assert row['clients'] == [{'name': BAKERY['name'], 'action': 'Hecho'}, {'name': 'Librería Papel de Río'}]
     assert result['discarded'] == {'count': 40, 'url': installation.PORTAL_ORIGIN + AGENT['url']}
+    assert result['lines'][1]['count'] == 167
     assert result['omitted'] == [{'source': 'Registro', 'count': 12}, {'source': 'Citas', 'count': 52, 'at_least': True}]
     assert all(phrase in result['message'] for phrase in ('Never pair', 'No table', 'No names', 'how many lines'))
     for wrong in [{'count': True}, {'count': -1}, {'url': '//outside.example'}]:
