@@ -76,7 +76,8 @@ One person sends it and everybody loads it, also before signing in, so it is nev
 - the server takes PNG only, up to 300,000 bytes. It checks each part and its checksum, bounds the inflation, decodes the
   image, clears the colour under what is fully transparent and writes a new PNG;
 - it is served as an SVG that only holds that PNG, at `/brand/company/<content>.svg` and, for the sign-in page and the
-  mails, at `/brand/logo.svg`, with `nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`.
+  mails, at `/brand/logo.svg`, with `nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`. The dark pages of an
+  invitation ask for `/brand/logo-on-dark.svg`: the same logo, over a white ground when its `on` is `light`.
 
 Only `oiksys company --logo`, from whoever has the server already, may put an SVG as it is, as in the site folder.
 

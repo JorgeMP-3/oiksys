@@ -2517,11 +2517,13 @@ test("a logo that one person sends is loaded by everybody as a drawing, and noth
   const png = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAD0lEQVR4AWP4z8DwnwEIAAz8Af85AT1GAAAAAElFTkSuQmCC";
   const saved = await (await f.request("/api/company/v1", { method: "PUT", headers, body: JSON.stringify({ revision, request_id: "logo", company: { ...company, logo: { png, on: "light" } } }) })).json();
   assert.match(saved.logo_src, /^\/brand\/company\/[0-9a-f]{16}\.svg$/);
-  for (const path of [saved.logo_src, "/brand/logo.svg"]) {
+  for (const path of [saved.logo_src, "/brand/logo.svg", "/brand/logo-on-dark.svg"]) {
     const answer = await f.request(path);
     assert.deepEqual([answer.status, answer.headers.get("content-type")], [200, "image/svg+xml"], path);
     assert.match(answer.headers.get("content-security-policy"), /default-src 'none'.*sandbox/);
-    assert.match(await answer.text(), new RegExp(`^<svg .*${png.slice(0, 20)}`));
+    const text = await answer.text();
+    assert.match(text, new RegExp(`^<svg .*${png.slice(0, 20)}`));
+    assert.equal(text.includes("fill:#fff"), path.includes("on-dark"), "only the one of a dark page brings its white ground");
   }
   assert.ok((await (await f.request("/next/")).text()).includes(`src="${saved.logo_src}"`));
 });

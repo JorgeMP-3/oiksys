@@ -636,7 +636,8 @@ def apply():
     brand.branding_logo = brand.branding_favicon = "/static/brand/logo.svg"
     brand.branding_default_flow_background = ""
     brand.branding_custom_css = theme()
-    brand.attributes = {"settings": {"locale": "es", "theme": "light"}, "company": name}
+    # Its own pages are light whatever the device says: the stylesheet only draws the ones of an invitation for both.
+    brand.attributes = {"settings": {"locale": "es", "theme": {"base": "light"}}, "company": name}
     brand.save()
     provider, _ = OAuth2Provider.objects.update_or_create(name=CLIENT, defaults=dict(
         client_id=CLIENT, client_secret=Path("/run/secrets/oidc").read_text(), client_type="confidential",

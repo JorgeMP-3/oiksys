@@ -28,7 +28,7 @@
   font-family: Archivo, sans-serif;
 }
 body, .pf-c-login { background: #eceef2 !important; color: #0b0b0f; }
-.pf-c-login__footer, [part="list-item"], ak-locale-select, :host(ak-locale-select) select {
+.pf-c-login__footer, [part="list-item"], ak-locale-select, :host(ak-locale-select) :is(label, select) {
   color: #454a57 !important;
   text-shadow: none !important;
   filter: none !important;
@@ -250,8 +250,11 @@ code, input[autocomplete="one-time-code"], input[name="code"] { font-family: "Je
     display: block;
     width: min(100%, var(--ok-logo) * 2.5);
     height: var(--ok-logo);
-    background: white url("/static/brand/logo.svg") left center / contain no-repeat;
+    background: url("/static/brand/logo.svg") left center / contain no-repeat;
     margin-bottom: var(--ok-gap);
+  }
+  @media (prefers-color-scheme: dark) {
+    .ok-intro::before, ak-empty-state > div::before { background-image: url("/static/brand/logo-on-dark.svg"); }
   }
   .ok-heading { display: block; font-size: var(--ok-heading); margin-bottom: 18px; }
   .ok-intro > span { display: block; }

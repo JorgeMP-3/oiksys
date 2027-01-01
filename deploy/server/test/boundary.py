@@ -92,7 +92,7 @@ for path in ["/", "/if/admin/", "/if/flow/initial-setup/", "/api/v3/flows/execut
     check(login, path, [404])
 # «Volver al portal» in the pages of the accounts service leads to the portal.
 check(login, "/flows/-/cancel/", [302])
-for path in ["/if/flow/company-login/", "/if/flow/company-activate/", "/if/flow/company-cancel/", "/static/brand/logo.svg",
+for path in ["/if/flow/company-login/", "/if/flow/company-activate/", "/if/flow/company-cancel/", "/static/brand/logo.svg", "/static/brand/logo-on-dark.svg",
              "/static/fonts/archivo-latin-standard-5.3.0.woff2",
              "/static/fonts/jetbrains-mono-latin-wght-5.3.0.woff2"]:
     check(login, path, [200])
