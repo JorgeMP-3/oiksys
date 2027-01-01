@@ -517,13 +517,16 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await page.goto(origin + "/next/clientes/?cliente=" + id);
     const area = page.locator(".ok-first-people"), effects = area.locator("#ok-first-effects"), face = area.getByTitle(luis.display_name, { exact: true });
     const warning = await effects.innerText();
+    assert.equal(await face.getAttribute("aria-describedby"), "ok-first-effects");
+    assert.equal(await area.locator("div + #ok-first-effects").count(), 1);
     assert.match(warning, /Si eliges a Hugo, tendrá una lista propia/);
     assert.doesNotMatch(warning, /Si eliges a Luis/);
-    assert.match(warning, /Si das acceso a Luis,.*Anuncios.*CRM.*Lo que sabemos/);
+    assert.match(warning, /Si das acceso a Luis, podrá usar también Anuncios, CRM.+Lo que sabemos/);
+    assert.doesNotMatch(warning, /\(/);
     assert.match(await face.innerText(), /Por Plane/);
     assert.equal(writes.includes(at), false);
     await face.click();
-    assert.match(await done.innerText(), /También puede usar .*Anuncios.*CRM.*Lo que sabemos/);
+    assert.match(await done.innerText(), /También puede usar .*Anuncios \(ver\).*CRM \(ver\).*Lo que sabemos \(leer/);
     await calm();
     await named("Deshacer", done).click();
     await done.getByText(/sigue viendo la página y los contactos por el proyecto/).waitFor();
