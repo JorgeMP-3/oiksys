@@ -318,7 +318,7 @@ test("team tasks require a separate yes, this person's clients and their own vie
 
   // Still in both projects in Plane. Only one in the portal, and even there a guest can see only what they created.
   await set([{ ...grant(member.id, [a]), app: "clientes" }]);
-  books.members[memberThere] = 5;
+  books.members = { ...books.members, [memberThere]: 5 };
   const at = plane.asked.length;
   assert.deepEqual((await team(one)).body.items, [seen.items[1]]);
   assert.deepEqual((await page(member)).body, { status: "complete", late: 1, assignees: [], unassigned: true });
@@ -628,7 +628,7 @@ test("an update keeps the unchanged read alone, and a restored copy grants neith
   assert.deepEqual(await next(mine), missing);
   assert.equal((await allow(mine, update[NEXT])).status, 404);
   const replacement = await wire.connect(db, member.id), restored = await choices(replacement);
-  assert.deepEqual(Object.values(restored).map(row => row.allowed), [false, false, false, false, false, false]);
+  assert.deepEqual(Object.values(restored).map(row => row.allowed), [false, false, false, false, false, false, false]);
   assert.deepEqual(await list(replacement), []);
   assert.deepEqual(await readApp(replacement), missing);
   assert.deepEqual(await next(replacement), missing);
@@ -736,7 +736,7 @@ test("company switches apply to every connection, spare the portal and never rev
   assert.equal(stopped.stopped.by, owner.id);
   assert.ok(Number.isSafeInteger(stopped.stopped.at));
   assert.equal(stopped.proposals, true);
-  assert.deepEqual(await choices(), original.map(row => row.id === MINE ? { ...row, disabled: "Plane" } : row));
+  assert.deepEqual(await choices(), original.map(row => [MINE, TEAM.id].includes(row.id) ? { ...row, disabled: "Plane" } : row));
   assert.equal((await owner.api(settingsPath, "PUT", body)).status, 409);
   const before = (await db.query("SELECT count(*) AS n FROM oiksys_app_reads"))[0].n;
   for (const agent of [mine, other]) {

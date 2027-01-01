@@ -178,7 +178,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   // minute. Leave 20 of the usual 60 for the person, and stop agents earlier after a busy page.
   const spent = new Map();
   function charge(person, agent = false) {
-    if (!permitsList) return;
+    if (!lists.size) return;
     const at = now();
     for (const [id, times] of spent) if (at - times.at(-1).at >= MINUTE) spent.delete(id);
     const recent = (spent.get(person) ?? []).filter(one => at - one.at < MINUTE);
