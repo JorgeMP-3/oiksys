@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { agencyWithAgents, LINES } from "../test-support/agency-agents.mjs";
 import { companyWithApplications } from "../test-support/company-with-applications.mjs";
@@ -108,6 +109,20 @@ test("a daily sheet has Inicio's rows, in order, and loses them with the writer'
   await bar.locator("[data-with-clients]").click();
   await bar.locator("button[aria-pressed=true]").waitFor();
   assert.deepEqual(await read(), { today: f.visits.today(), items: [], day: [], message: "" });
+
+  // A full sheet is complete until another appointment actually falls off the end.
+  const visit = i => f.visits.make({ id: randomUUID(), client: f.clients["Autoescuela Timón"], date: f.visits.today(),
+    time: "09:" + String(i).padStart(2, "0"), reason: "Clase " + i }, f.people.luis);
+  for (let i = 0; i < 40; i++) visit(i);
+  await page.reload();
+  const full = await read();
+  assert.deepEqual([full.day.length, full.day.at(-1)?.time, full.message], [40, "09:39", ""]);
+  visit(40);
+  await page.reload();
+  const limited = await read(), times = sheet => sheet.day.map(row => row.time);
+  assert.deepEqual(times(limited), times(full));
+  assert.equal(limited.message, words.partial.my_home);
+
   await page.goto("about:blank");
   await f.consent(other, LINES.next, "DELETE");
   await page.goto(own);

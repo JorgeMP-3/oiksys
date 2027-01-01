@@ -246,7 +246,7 @@ export class AgentHome extends AgentLook {
   // create a receipt. Use the same permissions, words, order and response size.
   async forPage(given, visible) {
     if (!this.mayPrint(given.person_id)) fail(429, "try_later");
-    const { result, waits } = await this.#read(given, false);
+    const { result, waits, dayTruncated } = await this.#read(given, false);
     if (Buffer.byteLength(JSON.stringify(result)) > 500_000) fail(503, "unavailable");
     const show = client => !client || visible.has(client.id);
     const items = result.waits.flatMap(({ title, from, client, says, wrote, checked, withdrawn }, i) => {
@@ -258,7 +258,7 @@ export class AgentHome extends AgentLook {
     });
     const day = result.day.flatMap(({ time, title, client, past }) =>
       show(client) ? [{ time, title, client: client?.name ?? "", past: Boolean(past) }] : []);
-    const incomplete = result.more > 0 || items.length !== result.waits.length || day.length !== result.day.length || day.length === MOST.day ||
+    const incomplete = result.more > 0 || items.length !== result.waits.length || day.length !== result.day.length || dayTruncated ||
       [result.failed, result.partial, result.disabled, result.not_allowed, result.not_offered].some(list => list.length);
     return { today: result.today, items, day, incomplete };
   }
@@ -280,7 +280,8 @@ export class AgentHome extends AgentLook {
         ...(one.list ? { why: letter?.why ? whyIn(kindOf(one.list.operation), letter.why) : "", ...this.#ending({ operation: one.list.operation, personal: ofNobody(one.list), program: one.list.leaves, parts: one.list.parts }) } : {}), url: at(one, view) });
     };
     const date = one => only({ time: one.shows.hour, title: nameOf(one), ...(one.due === today ? {} : { for_day: one.due }), client: clientOf(one), noted_by: notedBy(one, data.person)?.name, past: one.urgency === "past", text: cut(one.body, MOST.text), url: at(one) });
-    const day = ofDay(lists, today).sort((a, b) => (a.shows.hour < b.shows.hour ? -1 : 1)).slice(0, MOST.day), next = lists.coming.filter(({ due }) => due > today).slice(0, MOST.next), notices = lists.arrived.filter(({ source, reply }) => source !== "changes" && !reply).slice(0, MOST.notices), replies = lists.replies.slice(0, MOST.notices);
+    const appointments = ofDay(lists, today).sort((a, b) => (a.shows.hour < b.shows.hour ? -1 : 1));
+    const day = appointments.slice(0, MOST.day), next = lists.coming.filter(({ due }) => due > today).slice(0, MOST.next), notices = lists.arrived.filter(({ source, reply }) => source !== "changes" && !reply).slice(0, MOST.notices), replies = lists.replies.slice(0, MOST.notices);
     const out = [...replies, ...waits, ...day, ...next, ...notices];
     const arrival = await this.held(given, async (tx, after) => {
       // It is only for whoever may still read it. With anything changed meanwhile, it is asked for again.
@@ -299,6 +300,6 @@ export class AgentHome extends AgentLook {
     const result = { schema_version: AGENT_HOME_SCHEMA, today, ...only({ arrival, answers }), count, waits: waits.map(one => line(one)), more: Math.max(0, count - waits.filter(one => !isGone(one)).length), day: day.map(date), next: next.map(date), notices: notices.map(one => line(one, "arrived")),
       prepared: (became?.rows ?? []).map(({ id, ...one }) => ({ ...one, ...only({ ...which(names.get(id)), change: change(id) }) })), prepared_more: became?.more ?? 0,
       failed: once(seen.failed), partial: once(seen.partial), disabled: once(seen.closed.disabled), not_allowed: once(seen.closed.not_allowed), not_offered: once(seen.closed.not_offered), ...(seen.beside.length ? { outside: seen.beside } : {}), ...(noun ? { client_noun: noun } : {}) };
-    return { result, waits };
+    return { result, waits, dayTruncated: appointments.length > day.length };
   }
 }
