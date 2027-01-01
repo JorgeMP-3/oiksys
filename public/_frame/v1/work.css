@@ -1185,6 +1185,9 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* ── On paper ─────────────────────────────────────────────────────────────── */
 /* The title and the content (the rest, in frame.css). What only leads elsewhere stays out, and nothing scrolls. */
 @media print {
+  /* The browser menu cannot wait for the private sheet's permission check. Never print the viewport. */
+  body[data-draft-print] > * { display: none !important; }
+  body[data-draft-print]::before { content: attr(data-draft-print); }
   .ok-work :is(.ok-crown, .ok-topbar .ok-brand, .ok-topnav, .ok-topbar-me, .ok-band-back, .ok-band-end, .ok-views, .ok-bar, .ok-done-place) { display: none; }
   .ok-work :is(.ok-frame, .ok-page, .ok-stage, .ok-topbar, .ok-topbar-main) { display: block; height: auto; min-height: 0; padding: 0; overflow: visible; box-shadow: none; }
   .ok-work .ok-band { position: static; min-height: 0; margin-bottom: 1rem; padding: 0; box-shadow: none; }

@@ -198,6 +198,9 @@ button.pg-row { cursor: pointer; }
   .pg-group > h2 > span, .pg-group .pg-note { display: none; }
   .pg-group .pg-row { min-height: 8mm; padding: 0; border: 0; font-size: 15pt; }
   .pg-sheets { display: block; }
-  .pg-sheet { zoom: 1 !important; width: auto; height: 276mm; padding: 0; break-after: page; }
+  /* A4 inside 10 mm margins, with 1 mm to spare at the break. WebKit can give the printable
+     area fewer CSS pixels than those millimetres. Keep its proportions at the width it gives us. */
+  .pg-sheet { zoom: 1 !important; width: 100%; height: auto; aspect-ratio: 190 / 276; container-type: inline-size; padding: 0; break-after: page; }
+  .pg-sheet > * { zoom: min(1, 100cqw / 190mm); }
   .pg-sheet:last-child { break-after: auto; }
 }

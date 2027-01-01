@@ -249,12 +249,13 @@ export class AgentHome extends AgentLook {
     const { result, waits, dayTruncated } = await this.#read(given, false);
     if (Buffer.byteLength(JSON.stringify(result)) > 500_000) fail(503, "unavailable");
     const show = client => !client || visible.has(client.id);
-    const items = result.waits.flatMap(({ title, from, client, says, wrote, checked, withdrawn }, i) => {
+    const items = result.waits.flatMap(({ title, from, client, says, wrote, checked, withdrawn, for_day }, i) => {
       if (!show(client)) return [];
       // Only a change request quoted on the row, never the body of a letter or a proposal.
       const back = waits[i].shows?.back;
       const quote = back && wrote?.some(one => one.text === back) ? I.words(back) : "";
-      return [{ title, from, client: client?.name ?? "", says: [(says ?? client?.name ?? "") + quote, checked].filter(Boolean).join(" · "), withdrawn: Boolean(withdrawn) }];
+      return [{ title, from, client: client?.name ?? "", for_day: for_day ?? null,
+        says: [(says ?? client?.name ?? "") + quote, checked].filter(Boolean).join(" · "), withdrawn: Boolean(withdrawn) }];
     });
     const day = result.day.flatMap(({ time, title, client, past }) =>
       show(client) ? [{ time, title, client: client?.name ?? "", past: Boolean(past) }] : []);

@@ -163,16 +163,29 @@ test("the author alone switches one document to the writer's scope, prints, find
   assert.equal((await read("me")).id, f.people.nora);
   assert.deepEqual(await read("team"), [{ id: f.people.nora, name: "Nora Vidal" }]);
   await shot("02-nora");
-  await root.getByRole("button").click();
-  await page.waitForFunction(() => document.querySelector(".caja-papel"));
-  await page.waitForFunction(() => !document.querySelector(".caja-papel"));
-  assert.deepEqual(sheets.map(sheet => sheet.names), [expected.map(one => one.name)]);
+  const print = async press => {
+    const before = sheets.length;
+    await press();
+    const paper = page.locator(".caja-papel");
+    await paper.waitFor({ state: "attached" });
+    await paper.waitFor({ state: "detached" });
+    assert.equal(sheets.length, before + 1);
+    assert.deepEqual(sheets.at(-1).names, expected.map(one => one.name));
+  };
+  await print(() => root.getByRole("button").click());
   assert.match(sheets[0].family, /^"?OK Archivo"?/);
   assert.equal(sheets[0].loaded, true);
   assert.equal(await snapshot(), before);
   await page.reload();
   await personal();
   assert.deepEqual(await read("clients"), expected);
+  await print(() => root.getByRole("button").press("Control+p"));
+  await print(() => bar.locator("a").first().press("Meta+p"));
+  // The browser menu cannot wait for an access check. Only the instruction goes on that paper.
+  await page.emulateMedia({ media: "print" });
+  assert.deepEqual(await page.evaluate(() => [document.body.innerText.trim(), getComputedStyle(document.body, "::before").content]),
+    ["", JSON.stringify(words.printHelp)]);
+  await page.emulateMedia({ media: "screen" });
   await page.goto(path + "?como=leo");
   await bar.locator('a[aria-current="page"]').waitFor();
   assert.equal((await read("clients")).length, 3);
@@ -210,7 +223,7 @@ test("the author alone switches one document to the writer's scope, prints, find
   await f.give("nora", [expected[0].id], "context.leer");
   await root.getByRole("button").click();
   await simulated();
-  assert.equal(sheets.length, 1);
+  assert.equal(sheets.length, 3);
   await real();
   assert.deepEqual(await read("clients"), expected.slice(0, 1));
   writer.draft_clients = false;
