@@ -92,7 +92,7 @@
   },
   {
     "titulo": "Te pide la cara",
-    "cambia": "La ventana la pone tu ordenador. Detrás está la otra forma de entrar.",
+    "cambia": "Si la última vez entraste con ella, la puerta te trae aquí directamente. Detrás está la otra forma de entrar.",
     "hoy": null,
     "por_que": "Hoy es la misma página, con el aspecto de antes.",
     "abre": "entrar.html#cara"

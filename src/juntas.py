@@ -70,7 +70,7 @@ VA = {"nuestra-compartir.html": "<strong>La pregunta para ti:</strong> ¿te pare
 AG, _YA = "https://development.tail225518.ts.net:8491", AQUI / "en-la-agencia.json"
 YA = json.loads(_YA.read_text(encoding="utf-8")) if _YA.exists() else {}
 # Built and joined, and not in the agency until its next update: page → its sentence. Then it goes to en-la-agencia.json.
-PRONTO = {"entrar.html": "<strong>Ya está construida, y te llega con la siguiente actualización.</strong> Hoy, en oscuro, casi no se leen los nombres «Correo» y «Contraseña»: eso también viene corregido."}
+PRONTO = {"entrar.html": "<strong>Ya está construida, y te llega con la siguiente actualización.</strong> Si entras con la cara, solo la verás la primera vez: después, al pulsar «Entrar», tu aparato te la pide directamente. Y en oscuro ya se leen los nombres «Correo» y «Contraseña», que hoy casi no se ven."}
 # How the two of #700 came out, photographed in the trial of whoever built them: (picture in img/juntas, its size, title, what to know)
 HECHAS = {"correo.html": [("hecha-correo", (1440, 900), "El correo que llega", "En el móvil se lee igual. Falta lo que el dibujo ya dejaba para después: que Marta escriba una línea y que salga su foto.")],
           "cuenta.html": [("hecha-cuenta", (3440, 1409), "Abrir la cuenta", "Con la cara, la huella o el PIN."),
