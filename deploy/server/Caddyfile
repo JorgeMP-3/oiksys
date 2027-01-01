@@ -51,6 +51,11 @@
 		try_files /updating
 	}
 	@immediate vars immediate yes
+	# Some sign-in GETs spend a code.
+	@read {
+		method GET HEAD
+		not path /auth/oidc/* /auth/mcp/* /auth/plane/* /auth/login /auth/callback
+	}
 	# What somebody was saving when it closed. Nobody knows whether it was saved, so nobody is invited to repeat it.
 	@halfway {
 		not method GET HEAD
@@ -128,17 +133,21 @@
 			{block}
 		}
 	}
-	handle {
+	handle @read {
 		{args[0]} portal:8080 {
-			# Caddy 2.11.9 retries any method if it could not connect. Once
-			# connected, only reads, excluding sign-in links that spend a code.
 			lb_try_duration 10s
 			lb_try_interval 250ms
-			lb_retry_match {
-				method GET HEAD
-				not path /auth/oidc/* /auth/mcp/* /auth/plane/* /auth/login /auth/callback
-			}
-			# A fresh connection also avoids transport retries on a stale one.
+			lb_retry_match method GET HEAD
+			{block}
+		}
+	}
+	handle {
+		{args[0]} portal:8080 {
+			# Caddy 2.11.9 still retries a failed dial. After connecting,
+			# neither Caddy nor the transport may send a write a second time.
+			lb_try_duration 10s
+			lb_try_interval 250ms
+			lb_retry_match expression `false`
 			transport http {
 				keepalive off
 			}
