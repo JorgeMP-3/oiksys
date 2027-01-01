@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { BRAND_FORM, brandLockup, companyLogo, entryPage, frameChrome, frameDocument, frameManifest, installation, logoGround, notFoundPage } from "../src/render-frame.mjs";
+import { BRAND_FORM, brandLockup, companyLogo, entryPage, frameChrome, frameDocument, frameManifest, installation, logoGround, logoOnDark, notFoundPage } from "../src/render-frame.mjs";
 
 const MARK = '<svg class="ok-brand-mark" aria-hidden="true"></svg>', WORDMARK = '<svg class="ok-brand-name" role="img" aria-label="OikSys"></svg>';
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 5"><path d="M0 0h10v5H0z"/></svg>';
@@ -103,4 +103,24 @@ test("the example opens with the look of OikSys, and its logo exists, follows th
   assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="[\d. ]+">/);
   assert.ok(svg.includes('fill="currentColor"'), "its dark shapes follow light and dark");
   assert.doesNotMatch(svg, /style=|<style|<script|\son\w+=|href=|url\(/i);
+});
+
+test("on a dark page that only asks for a picture, the logo is alone or over white up to just after it", async () => {
+  const square = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#b4412a"/></svg>', wide = await readFile(new URL("../deploy/server/test/workshop.svg", import.meta.url), "utf8");
+  assert.equal(logoOnDark(square), square, "its colours are seen on dark");
+  assert.equal(logoGround(wide), "light");
+  assert.match(logoOnDark(wide), /^<svg xmlns="[^"]+" viewBox="-4 -4 210 48"><rect x="-4" y="-4" width="210" height="48" style="fill:#fff;stroke:none"\/>\s*<path fill="#0047ff"/);
+  // One that was sent as a picture says it of itself, and a pale one already brings its dark ground.
+  const sent = (on) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10" data-on="${on}"><image width="20" height="10" href="data:,"/></svg>`;
+  assert.deepEqual(["light", "dark", "any"].map((on) => logoOnDark(sent(on)) === sent(on)), [false, true, true]);
+  // The size that a drawing says of itself no longer holds, and one without a box is filled whole.
+  assert.match(logoOnDark('<svg width="40" height="20" viewBox="0 0 40 20"><path d="M0 0h9"/></svg>'), /^<svg viewBox="-2 -2 44 24"><rect x="-2"/);
+  assert.match(logoOnDark('<svg width="40" height="20"><path d="M0 0h9"/></svg>'), /^<svg width="40" height="20"><rect width="100%" height="100%"/);
+});
+
+test("the gateway of the accounts serves each logo that its stylesheet asks for, and the build writes them", async () => {
+  const [css, gateway] = await Promise.all(["iam/theme.css", "Caddyfile"].map((file) => readFile(new URL("../deploy/server/" + file, import.meta.url), "utf8")));
+  const asked = [...new Set(css.match(/\/static\/brand\/[\w-]+\.svg/g))].sort();
+  assert.deepEqual(asked, ["/static/brand/logo-on-dark.svg", "/static/brand/logo.svg"]);
+  assert.deepEqual(/@logo path (.+)/.exec(gateway)[1].split(" ").sort(), asked);
 });

@@ -357,8 +357,9 @@
 	# Whose passwords are counted together. A browser cannot say it. Behind Serve the import finds it out.
 	vars visitor {remote_host}
 	import /etc/caddy/login/*.caddy
-	# The one of now, which whoever administers changes in the portal.
-	handle /static/brand/logo.svg {
+	# The one of now, which whoever administers changes in the portal, and the same with the ground that a dark page may need.
+	@logo path /static/brand/logo.svg /static/brand/logo-on-dark.svg
+	handle @logo {
 		uri strip_prefix /static
 		import to-portal reverse_proxy {
 			header_up Host {$PORTAL}

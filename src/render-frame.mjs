@@ -55,6 +55,17 @@ export function brandLockup({ site, mark, wordmark, form = BRAND_FORM }) {
 export const logoGround = (logo) => /^<svg [^>]*data-on="(\w+)"/.exec(logo.trim())?.[1] ?? (/currentcolor/i.test(logo) || !/\b(?:fill|stroke|stop-color)\s*[=:](?!\s*["']?none)/i.test(logo) ? "light" : "any");
 
 /**
+ * The same logo for a dark page that can only ask for a picture, as the sign-in of the accounts does: alone when its colours are seen there, and
+ * when they are not, over a white ground that ends just after it.
+ */
+export const logoOnDark = (logo) => logoGround(logo) !== "light" ? logo.trim() : logo.trim().replace(/<svg\b[^>]*>/, (root) => {
+  const box = /\bviewBox="\s*(-?[\d.]+)[\s,]+(-?[\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*"/.exec(root)?.slice(1).map(Number), white = 'style="fill:#fff;stroke:none"';
+  if (!box) return `${root}<rect width="100%" height="100%" ${white}/>`;
+  const edge = box[3] / 10, [x, y, width, height] = [box[0] - edge, box[1] - edge, box[2] + 2 * edge, box[3] + 2 * edge];
+  return `${root.replace(/\s(?:width|height)="[^"]*"/g, "").replace(/\bviewBox="[^"]*"/, `viewBox="${x} ${y} ${width} ${height}"`)}<rect x="${x}" y="${y}" width="${width}" height="${height}" ${white}/>`;
+});
+
+/**
  * The company's own logo, inlined so that its dark shapes (`currentColor`) follow light and dark, or "" when the
  * installation has none. `logo` is the text of its SVG, read by the build: only its root tag is touched, to give it the
  * frame's class and the company's name. One that somebody sent as a picture is a picture here too, with the ground it needs.

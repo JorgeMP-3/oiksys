@@ -11,7 +11,7 @@ import { appSheetPage, mobileGuidePage } from "./render-frame-sheets.mjs";
 import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { accessDeniedPage, appsPage, brandLockup, companyLogo, entryPage, frameManifest, installation, logoGround, notFoundPage, toolsPage } from "./render-frame.mjs";
+import { accessDeniedPage, appsPage, brandLockup, companyLogo, entryPage, frameManifest, installation, logoGround, logoOnDark, notFoundPage, toolsPage } from "./render-frame.mjs";
 import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { videosManifest } from "./guides.mjs";
@@ -109,6 +109,11 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   if (CHANGED?.logo) {
     await mkdir(join(outDir, "brand/company"), { recursive: true });
     for (const path of [installation(site).logo, "/brand/logo.svg"]) await writeFile(join(outDir, path), CHANGED.logo);
+  }
+  // That sign-in is dark at night in the pages of an invitation, and a picture cannot be given a ground from there (deploy/server/iam/theme.css).
+  if (ownLogo) {
+    await mkdir(join(outDir, "brand"), { recursive: true });
+    await writeFile(join(outDir, "brand/logo-on-dark.svg"), logoOnDark(ownLogo));
   }
   // <video>.oiksys.webp is published as <video>.webp, and the one of the earlier name is not.
   const videoDir = join(installationPublic, "guias/video");
