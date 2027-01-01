@@ -85,6 +85,14 @@ export async function auditLog(db, { limit, before, about, activity }) {
   // The subject is the id that was audited: linking with Plane later does not change it. Its name is looked up by that
   // id and, if it is not there, by its Plane UUID.
   const page = rows.slice(0, limit), ids = [...new Set(page.flatMap(row => [row.actor, row.target, row.alias]).filter(Boolean))];
+  // Only the administration page receives client lists and the reason for a handover.
+  const permissions = activity ? [] : page.filter(row => row.kind === "permiso").map(row => row.id);
+  const handed = new Map();
+  if (permissions.length) for (const row of await db.query(
+    "SELECT id, handover_from, added_clients FROM permisos_audit WHERE id = ANY($1) AND handover_from IS NOT NULL", [permissions])) {
+    ids.push(row.handover_from);
+    handed.set(row.id, row);
+  }
   const names = new Map(ids.length
     ? (await db.query("SELECT user_id, name FROM identities WHERE user_id = ANY($1)", [ids])).map(row => [row.user_id, name(row.name)]) : []);
   const person = (id, alias = null) => id ? { id, display_name: names.get(id) || (alias && names.get(alias)) || "" } : null;
@@ -102,6 +110,7 @@ export async function auditLog(db, { limit, before, about, activity }) {
       ...(row.kind === "ajuste" ? { key: row.key, before: parse(row.before), after: parse(row.after) } : {}),
       ...(row.kind === "permiso" ? { scope: row.scope, ...(row.role ? { role: row.role } : {}), app: row.key,
         operation: row.operation, before: parse(row.before), after: parse(row.after) } : {}),
+      ...(row.kind === "permiso" && handed.has(row.id) ? { handover: { from: person(handed.get(row.id).handover_from), clients: handed.get(row.id).added_clients } } : {}),
       ...(row.kind === "agente" ? { program: row.key } : {}),
       ...(row.kind === "aplicacion" ? applications.get(String(row.id)) : {}),
       // Only how many: the clients and the people are each in their own entry.

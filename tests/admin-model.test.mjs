@@ -1,7 +1,7 @@
 // Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionsForClient, addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, officeChanges, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
+import { handoverOptions, handoverChanges, actionsForClient, addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, officeChanges, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
 import A from "../public/_frame/v1/es-admin.js";
 import { sentenceOf } from "../public/_frame/v1/admin-record.js";
 import { ACTIONS, departureOf, perform, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
@@ -397,8 +397,34 @@ test("whoever leaves loses the access first, and giving their clients never hold
   assert.equal((await does(yes, { status: 200, body: {} })).note, "given");
   assert.deepEqual(sent, [["/api/admin/identities", "POST"], ["/api/admin/permisos", "PUT"]]);
   // It was not given: the access has been taken away all the same. Of an answer that was lost, nothing is said.
-  assert.deepEqual([(await does(yes, { status: 409, body: {} })).ok, (await does(yes, { status: 409, body: {} })).note], [true, "notGiven"]);
+  assert.deepEqual([(await does(yes, { status: 409, body: {} })).ok, (await does(yes, { status: 409, body: {} })).note], [true, "moved"]);
   assert.deepEqual([(await does(yes, null)).ok, (await does(yes, null)).note], [true, null]);
   // Without the access taken away, nothing is given.
   for (const off of [{ status: 503, body: {} }, { status: 200, body: { resultado: false } }]) { assert.equal((await does(off, { status: 200, body: {} })).ok, false); assert.equal(sent.length, 1); }
+});
+
+test("an unticked handover adds the list alone and a tick adds only the missing actions of that client", () => {
+  const app = (id, roles) => ({ id, label: id, roles, por_cliente: true });
+  const third = client("c"), project = id(8), other = id(9), from = { ...ana, id: NEW, role: "writer", status: "out" };
+  const permits = permitsOf({
+    schema_version: "oiksys.permisos.v1", version: 5, actions: ["leer", "editar"],
+    apps: [app("clientes"), app("tasks"), app("notes"), app("onlyFrom", ["writer"]), app("onlyTo", ["studio"]), { id: "mcp", label: "MCP" }],
+    templates: { writer: { clientes: { leer: [NORTH, SOUTH] }, tasks: { leer: "*", editar: "*" }, notes: { leer: [project] },
+      onlyFrom: { leer: "*" }, onlyTo: { leer: "*" }, mcp: { leer: "*" } },
+      studio: { tasks: { leer: [other], editar: "*" } } },
+    exceptions: { [NEW]: { tasks: { editar: [SOUTH] } }, [ANA]: { clientes: { leer: [third] }, tasks: { editar: [] } } },
+  }, { owners: new Map([[project, NORTH], [other, third]]) });
+  const row = (id, checked = false) => ({ client: { id }, checked, ...handoverOptions(permits, from, ana, id) });
+  const changes = (...rows) => handoverChanges(permits, ana, rows).map(({ app, action, clients }) => [app, action, clients]);
+  const list = ["clientes", "leer", [NORTH, SOUTH, third]];
+  assert.deepEqual(changes(row(NORTH), row(SOUTH)), [list]);
+  assert.deepEqual(changes(row(NORTH, true), row(SOUTH)), [list, ["tasks", "leer", [other, NORTH]], ["notes", "leer", [NORTH]]]);
+  assert.deepEqual(changes(row(NORTH, true), row(SOUTH, true)), [list, ["tasks", "leer", [other, NORTH, SOUTH]], ["notes", "leer", [NORTH]], ["tasks", "editar", [SOUTH]]]);
+  for (const to of [{ ...ana, guest: true }, { ...ana, kind: "agent" }, { ...ana, role: null }]) assert.deepEqual(handoverOptions(permits, from, to, NORTH).extra, []);
+  assert.deepEqual(row(client("d")).extra, []);
+  permits.templates.studio.notes = { leer: [project] };
+  permits.invalid.add("writer|tasks|leer");
+  permits.invalid.add(ANA + "|tasks|editar");
+  assert.deepEqual(changes(row(NORTH, true), row(SOUTH, true)), [list]);
+  assert.deepEqual(row(NORTH).base.map(({ app }) => app.id), ["notes"]);
 });

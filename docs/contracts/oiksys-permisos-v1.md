@@ -14,7 +14,7 @@ A permission is **an application and an action, with a scope of clients**.
 
 | Application | What it governs | By client |
 |---|---|---|
-| `clientes` | Seeing the name and the identifier of a client. It is also [the limit](#the-list-clientes-is-the-limit) of the others that are by client | yes |
+| `clientes` | Seeing a client, including its card and contacts. It is also [the limit](#the-list-clientes-is-the-limit) of the others that are by client | yes |
 | `plane` | The work in Plane: projects, orders and files | yes |
 | `context` | [What the company knows of a client](oiksys-context-v1.md) | yes |
 | `anuncios`, `crm`, `tableros` | Each of those modules | yes |
@@ -113,7 +113,7 @@ Whoever reads the lists applies the same rule, or denies.
 ### Client directory
 
 `clientes · leer` lets a role or a person see that a client exists, with its name and its `cl_…`, in every installation.
-It opens no data: each application still needs its own permission. It takes only `cl_…`, or `"*"`. A client that is taken
+It opens the client page and [card, including contacts](oiksys-client-card-v1.md). Each application still needs its own permission. It takes only `cl_…`, or `"*"`. A client that is taken
 away from it is only seen by whoever is [a member of its project in Plane](oiksys-bff-my-clients-v1.md).
 
 ## Administration
@@ -175,6 +175,23 @@ as another role does not change the person or their permissions.
 
 `"clients": null` leaves a role with nothing there, and a person with what their role says. An authorised caller
 can also remove an exception for somebody who left.
+
+When handing over clients after a departure, the same PUT also sends
+`"handover": {"from": "<uuid>", "roles": {"<uuid>": "member", "<recipient uuid>": "member"}, "revision": 7}`.
+It names the disabled person, the roles shown for them and every recipient, and the registry revision.
+The page disables the account first, independently. Failure of the handover never restores access.
+
+- The same administrator rules apply. Both sides must be ordinary team members with a role. A disabled
+  recipient, guest, administrator, agent or role cannot receive a handover.
+- For each recipient, the page adds the active clients to `clientes.leer`. Existing actions now apply within
+  that list. A separate, initially unchecked choice per recipient and client adds the missing actions only.
+  These are personal exceptions, preserving all other scopes. Project membership in Plane and channel
+  membership in Slack are separate. No agent settings or consent change.
+- Under the permissions lock, the server checks the version, revision and roles, and verifies that the changes
+  only add clients from the departed person's stored assignment. Each extra action must be by client, admitted
+  for both roles, granted to the departing person after the list limit, and apply to a client added for that
+  recipient in this same batch. A mismatch rejects the whole batch (`409 version_conflict` for stale choices).
+  [The log](oiksys-team-v1.md#the-log-get-apiadminaudit-oiksysauditv1) records the source and additions with each change.
 
 For `kind: "agente"`, an owner can grant any scope. Other administrators may add only clients they can read in that
 application when saving, after the limit of «Clientes». Only an effective `"*"` lets them add `"*"`. They can keep or
