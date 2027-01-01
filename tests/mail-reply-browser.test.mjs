@@ -62,12 +62,14 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       // The company clock, even when Marta is abroad. Open both, then approve only the earlier quote.
       for (const { at, proposal } of [high, low]) {
         const entry = page.locator(`[data-key="changes:${proposal.id}"] .ok-row-main`);
-        const when = dateStyle => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", dateStyle, timeStyle: "short" }).format(at);
-        assert.ok((await entry.textContent()).includes(when("short")));
+        const when = options => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", timeStyle: "short", ...options }).format(at);
+        // The day as the other lines say it, and not its figures: «hoy, 9:05».
+        assert.ok((await entry.textContent()).includes(`, ${when()} · `));
+        assert.doesNotMatch(await entry.textContent(), /\d\/\d/);
         await entry.press("Enter");
         const time = reply.locator(`time[datetime="${at.toISOString()}"]`);
         await time.waitFor();
-        assert.equal(await time.innerText(), when("long"));
+        assert.equal(await time.innerText(), when({ dateStyle: "long" }));
         assert.equal(await field.inputValue(), "Sí, adelante.");
         if (proposal.id === high.proposal.id) {
           await field.press("Escape");
