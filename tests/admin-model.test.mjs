@@ -1,7 +1,7 @@
 // Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionsForClient, addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
+import { actionsForClient, addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, officeChanges, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
 import A from "../public/_frame/v1/es-admin.js";
 import { sentenceOf } from "../public/_frame/v1/admin-record.js";
 import { ACTIONS, departureOf, perform, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
@@ -15,6 +15,15 @@ const permitsWith = (exceptions) => permitsOf({
 const ISSUER = "https://login.example/", all = { invites: true, accounts: true, factor: true, membership: true, whatsapp: true, adopted: true, departures: true, local: false };
 const permits = permitsWith({ crm: { leer: [NORTH, SOUTH] }, tableros: { editar: [SOUTH] } });
 const ana = { kind: "person", id: ANA, name: "Ana", role: "studio", status: "in", departures: [] };
+
+test("the invitation preview and the server change only the lists needed for the office", () => {
+  const project = id(7), owners = new Map([[project, NORTH]]), clients = [{ id: NORTH }, { id: SOUTH }];
+  const changes = (read, listed, known) => officeChanges({ clientes: { leer: listed }, context: { leer: known } }, { id: NORTH, read }, clients, owners);
+  assert.deepEqual(changes(true, [SOUTH], [project]), [{ app: "clientes", clients: [SOUTH, NORTH] }]);
+  assert.deepEqual(changes(true, "*", [SOUTH]), [{ app: "context", clients: [SOUTH, NORTH] }]);
+  assert.deepEqual(changes(false, "*", "*"), [{ app: "clientes", clients: [SOUTH] }]);
+  assert.deepEqual(changes(false, [SOUTH], "*"), []);
+});
 
 test("what somebody sees says why: theirs, by their role, or taken away", () => {
   const why = reasons(permits, ana);

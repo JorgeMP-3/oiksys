@@ -2,7 +2,7 @@
 // and what was last confirmed.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { arrivalOf, confirmedOf, factsOf, givenOf, inFront, lastPiece, lineOf, onDay, teamOf, titleOf } from "../public/_frame/v1/first-day.js";
+import { arrivalOf, calmFor, confirmedOf, factsOf, givenOf, inFront, lastPiece, lineOf, onDay, teamOf, titleOf } from "../public/_frame/v1/first-day.js";
 import { COMPANY } from "../public/_frame/v1/es-known-topics.js";
 
 const timeZone = "Europe/Madrid", now = new Date("2026-12-30T11:00:00Z"), day = "2026-12-30", clock = "12:00", picture = { src: "/a", small: "/a", width: 4, height: 5, alt: "x" };
@@ -10,6 +10,19 @@ const [bakery, shop, school] = [{ id: "cl_1", name: "Obrador" }, { id: "cl_2", n
 const who = (id, name, photo = null) => ({ id, name, photo }), [bea, maker, luis, owner, ME] = [who("b", "Bea Soto"), who("n", "Nora Vidal"), who("l", "Luis Pardo"), who("m", "Marta Roble"), "me"];
 const work = (own) => ({ name: "Cartel de Reyes", picture, state: "Por aprobar", done: false, due: null, person: maker, since: "2026-12-30T10:40:00Z", ...own });
 const date = (client, hour, person = bea, own = {}) => ({ client, title: hour + " · Enseñar los carteles", shows: { hour, person, name: "Enseñar los carteles" }, ...own });
+
+test("the same first morning gives way to pending work on the page and for an agent", () => {
+  const me = { id: ME }, lists = { mine: [], withdrawn: [], coming: [date(bakery, "14:00")], past: [] };
+  assert.ok(calmFor(lists, me, false));
+  assert.ok(!calmFor(lists, me, true));
+  assert.ok(!calmFor(lists, me, false, [{}]));
+  assert.ok(!calmFor({ ...lists, withdrawn: [{}] }, me, false));
+  assert.ok(!calmFor({ ...lists, coming: [date(bakery, "14:00", me)] }, me, false));
+  const mine = [{ rows: [{ source: "app:tasks", id: "aviso.connect" }] }];
+  assert.ok(calmFor({ ...lists, mine }, me, false));
+  mine[0].rows[0].id = "a-task";
+  assert.ok(!calmFor({ ...lists, mine }, me, false));
+});
 
 test("the title names whoever gave the clients only when it was one person", () => {
   const all = [bakery, shop], given = (...by) => new Map(all.map(({ id }, i) => [id, by[i]]));

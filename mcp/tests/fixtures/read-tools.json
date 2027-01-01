@@ -4037,7 +4037,7 @@
   },
   {
     "name": "my_home",
-    "description": "Everything that waits for this person in OikSys, as they see it in «Inicio» and in its order: pieces to approve, changes asked for and in which words, tasks, questions, and today's appointments of every client at once. Also what became of what you or another agent left prepared: sent, moved, refused or still waiting. Call it for «¿Qué tengo hoy?», «¿Qué citas tengo hoy?», «¿Qué cambios me han pedido?», «¿Qué ha pasado con lo que me preparaste?», and always before you tell them that something is pending. It takes nothing and only reads.",
+    "description": "Read this person's «Inicio». Call first for «Acabo de llegar. ¿Por dónde empiezo?» and «¿Quién es quién aquí?»: in their first days, `arrival` names who invited them, their clients, colleagues and first-day guide. What waits, in order: pieces to approve, changes asked for and in which words, tasks, questions, and today's appointments of every client at once. Also what became of what you or another agent left prepared: sent, moved, refused or still waiting. Call it for «¿Qué tengo hoy?», «¿Qué citas tengo hoy?», «¿Qué cambios me han pedido?», «¿Qué ha pasado con lo que me preparaste?», and always before you tell them that something is pending. It takes nothing and only reads.",
     "inputSchema": {
       "properties": {},
       "title": "my_homeArguments",
