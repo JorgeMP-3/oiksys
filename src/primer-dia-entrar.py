@@ -26,7 +26,7 @@ CSS = '''
 @media (max-width:820px){.paso #fe .btn{width:100%}}
 '''
 JS = cu.MODE + '''const W=$('.so');
-const bad=(f,m)=>{const p=$('.err',f);p.hidden=!m;p.textContent=m||''},no='El correo o la contraseña no son esos. Prueba otra vez.';
+const bad=(f,m)=>{const p=$('.err',f);p.hidden=!m;p.textContent=m||''},no='No se ha podido entrar. Mira el correo y la contraseña.';
 function go(p,push){const mal=p==='mal';if(mal||!$(`.paso[data-p="${p}"]`))p='inicio';$$('.paso').forEach(x=>x.hidden=x.dataset.p!==p);W.hidden=p!=='cara';if(mal){$('#e1').value='nuria@agenciatejado.example';bad($('#fe'),no)}if(push)history.pushState(null,'','#'+p)}
 document.addEventListener('click',e=>{const x=e.target.closest('[data-to]');if(x)go(x.dataset.to,1);if(e.target.closest('[data-in]'))location.href='index.html'});
 $('#fe').onsubmit=e=>{e.preventDefault();if(!$('#e1').value||!$('#e2').value){bad(e.target,$('#e1').value?'Falta la contraseña.':'Falta el correo.');return $($('#e1').value?'#e2':'#e1').focus()}bad(e.target);go('codigo',1);$('#c6').focus()};
