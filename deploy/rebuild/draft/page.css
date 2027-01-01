@@ -114,7 +114,7 @@ button.pg-row { cursor: pointer; }
 @layer base {
   .pg-sheet > header, .pg-sheet > header *, .pg-place * {
     overflow: visible !important; text-overflow: clip !important; -webkit-line-clamp: unset !important;
-    white-space: pre-line !important; min-width: 0 !important;
+    white-space: pre-line !important; text-wrap: balance !important; min-width: 0 !important;
   }
   .pg-sheet > header, .pg-sheet > header *, .pg-place :not(.pg-fit-text, .pg-fit-text *) {
     overflow-wrap: anywhere !important;

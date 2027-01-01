@@ -33,6 +33,8 @@ def test_installation_switch(monkeypatch):
             assert 'list_pages' in start[:600]
             assert 'printable sheet' in offered['list_pages'].description
             assert 'open tab' in offered['read_page'].description
+            for tool in ('write_page', 'read_page'):
+                assert 'one line with the link' in offered[tool].description
             assert 'nobody has looked' not in pages.GUIDE
             assert 'compile' not in pages.GUIDE
 

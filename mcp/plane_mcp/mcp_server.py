@@ -101,7 +101,7 @@ UNDO = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=
 
 def instructions():
     text = APP_READS + INSTRUCTIONS + (CRM_INSTRUCTIONS if get_settings().crm_providers else '')
-    start = ('For a page or printout only list_pages then page tools (it reads data), else for clients, payments, contacts or terms except Citas '
+    start = ('For pages or printouts use list_pages then only page tools (pages read data), else for clients, shops, contacts, pay or terms except Citas '
              if get_settings().page_drafts else
              'Except for Citas, when the person names a customer, a shop or another company, or asks how one pays, who has it, whom to call or what was agreed, ')
     return text.replace('{for_clients}', start).replace('{brand}', branding.NAME).replace('{company}', installation.COMPANY)
