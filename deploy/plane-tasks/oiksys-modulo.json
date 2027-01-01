@@ -104,7 +104,7 @@
     "shows": ["title", "due"], "maxItems": 15,
     "salida": {
       "prepare": [
-        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent" },
+        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state,project&fields=project,sequence_id,id,name,target_date,priority,state,assignees,updated_at,parent" },
         { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/states/", "accion": "terminar", "query": "" },
         { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/", "accion": "leer", "query": "per_page=250&order_by=state__group&expand=state&fields=id,name,parent,state,sequence_id&cursor=250:{n}:0" }
       ],
@@ -130,7 +130,7 @@
     "shows": ["title", "who", "due"], "maxItems": 15,
     "salida": {
       "prepare": [
-        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent" },
+        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state,project&fields=project,sequence_id,id,name,target_date,priority,state,assignees,updated_at,parent" },
         { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/project-members-lite/", "accion": "leer", "query": "per_page=1000" }
       ],
       "do": [
@@ -156,7 +156,7 @@
     "shows": ["title", "due"], "maxItems": 15,
     "salida": {
       "prepare": [
-        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent" }
+        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state,project&fields=project,sequence_id,id,name,target_date,priority,state,assignees,updated_at,parent" }
       ],
       "do": [
         { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent" },

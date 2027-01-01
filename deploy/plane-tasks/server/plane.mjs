@@ -194,13 +194,15 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       throw refusal(error);
     }
   }
-  /** A task as it is at this moment, whoever has it, or null: it is not there. For what an agent prepared, asked with the words that its card declares. */
-  async function current({ project, id, ask, end }) {
+  /** One task now, whoever has it, or null if absent. Only preparation asks for the number printed on the card. */
+  async function current({ project, id, ask, end, preparing = false }) {
     try {
       return await settled(project, async () => {
-        const one = bodyOf(await ask(`${project}/work-items/${id}/?${QUERY},parent`, end).catch(() => missing("unread")));
+        const one = bodyOf(await ask(`${project}/work-items/${id}/?${preparing ? SHORT + FIELDS : QUERY},parent`, end).catch(() => missing("unread")));
         if (one?.id !== id || !Array.isArray(one.assignees) || typeof one.state?.id !== "string" || typeof one.state.group !== "string" || typeof one.updated_at !== "string" || one.parent === undefined) missing("unread");
-        return { title: String(one.name ?? "").trim(), due: DAY.test(one.target_date) ? one.target_date : null, state: one.state.id, open: !CLOSED.has(one.state.group), people: one.assignees, revision: one.updated_at, step: one.parent !== null };
+        const code = one.project?.identifier;
+        const short = one.project?.id === project && one.sequence_id > 0 && typeof code === "string" && code.trim() && !/[\p{Cc}\p{Cf}]/u.test(code) ? shortOf(one) : null;
+        return { title: String(one.name ?? "").trim(), short, due: DAY.test(one.target_date) ? one.target_date : null, state: one.state.id, open: !CLOSED.has(one.state.group), people: one.assignees, revision: one.updated_at, step: one.parent !== null };
       });
     } catch (error) {
       if (error.why === "outside") return null;
