@@ -107,7 +107,7 @@ for (const { name, wide, launch, context } of browsers()) {
         assert.equal((await prepare(74, { replaces: first.body.id })).status, 200);
         await page.reload();
         await row.getByText("OBRA-74 · Nuevo día para todos").waitFor();
-        assert.equal(await said(row), before.replace("OBRA-72", "OBRA-74"));
+        assert.equal(await said(row), before.replace("-72 · ", "-74 · "));
         await shot("move-second");
         await panel.getByRole("button", { name: "Cambiar el día", exact: true }).click();
         await until(({ state }) => state === "ended");
