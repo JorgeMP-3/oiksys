@@ -176,6 +176,20 @@ export function outsideList(permits, roles, people) {
     return clients.size ? [{ one, clients: clients.has("*") ? ["*"] : [...clients], apps: [...apps] }] : [];
   });
 }
+function seesClient(permits, one, thing, id) {
+  if (unreadable(permits, one, thing, "leer")) return false;
+  const { value } = valueOf(permits, one, thing, "leer");
+  return value === "*" || value.some(each => (permits.owners.get(each) ?? each) === id);
+}
+
+/** A saved list alone cannot confirm a handover. Check the recipient and every client again. */
+export function received({ permits, clients, has }, person, ids) {
+  const thing = thingOf(permits, LIST);
+  return Boolean(thing && has.clients === "ready" && person?.role && !person.guest && !person.unsure &&
+    (person.status === "in" || (person.status === "plane" && person.plane?.active)) &&
+    ids.every(id => clients.some(client => client.id === id) && seesClient(permits, person, thing, id)));
+}
+
 /**
  * The clients that only this person sees, apart from whoever administers: the ones that nobody would have without them, and who of the
  * team could be given them. Null while it is not known who administers or which clients there are: nothing is said then. Whoever has been
@@ -184,7 +198,7 @@ export function outsideList(permits, roles, people) {
 export function onlyTheirs(permits, person, { people, clients, admins, ready }) {
   const thing = thingOf(permits, LIST), team = (one) => one.kind === "person" && !one.guest && !one.unknown && !one.waiting && Boolean(one.role);
   if (!thing || !admins || !ready) return null;
-  const unread = (one) => unreadable(permits, one, thing, "leer"), sees = (one, id) => { const value = unread(one) ? [] : valueOf(permits, one, thing, "leer").value; return value === "*" || value.some((each) => (permits.owners.get(each) ?? each) === id); };
+  const unread = (one) => unreadable(permits, one, thing, "leer"), sees = (one, id) => seesClient(permits, one, thing, id);
   const others = people.filter((one) => one.id !== person.id && team(one) && one.status !== "out"), rest = others.filter((one) => !administers(one, admins));
   const alone = team(person) && !administers(person, admins) ? clients.filter(({ id }) => sees(person, id) && !rest.some((one) => sees(one, id))) : [];
   return { clients: alone, people: rest.filter((one) => one.status !== "failed" && !unread(one)), admins: others.filter((one) => administers(one, admins) && alone.every(({ id }) => sees(one, id))) };

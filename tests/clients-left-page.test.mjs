@@ -110,5 +110,28 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     assert.deepEqual(await listOf(NORA), [id(BOOKS)]);
     assert.deepEqual((await read()).exceptions[NORA]["plane-tasks"], had["plane-tasks"]);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing goes over the side");
+
+    // Somebody else takes away the chosen person's access before the press.
+    const disable = async user_id => assert.equal((await api("/api/admin/identities", "POST", { orden: "desactivar", user_id })).status, 200);
+    await page.goto(origin + "/equipo/?abre=" + HUGO);
+    await face(sample.people.luis).click();
+    await disable(who(sample.people.luis));
+    await alone.getByRole("button", { name: "Dar " + CAFE + " a Luis" }).click();
+    await alone.getByText(CAFE + " sigue sin nadie", { exact: false }).waitFor();
+    assert.equal(await done.count(), 0);
+
+    // Even a successful write is not enough. Disable Nora after it commits but before the fresh read.
+    await face(sample.people.nora).click();
+    await page.route("**/api/admin/permisos", async route => {
+      if (route.request().method() !== "PUT") return route.continue();
+      const saved = await route.fetch();
+      assert.equal(saved.status(), 200);
+      await disable(NORA);
+      await route.fulfill({ response: saved });
+    });
+    await give.click();
+    await done.getByText(CAFE + " sigue sin nadie", { exact: false }).waitFor();
+    assert.doesNotMatch(await done.innerText(), /Nora ya ve/);
+    assert.ok((await listOf(NORA)).includes(id(CAFE)), "a stored list is not proof of access");
   });
 });

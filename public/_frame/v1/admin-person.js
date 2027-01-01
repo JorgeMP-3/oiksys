@@ -5,7 +5,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { button, facts, icon, linkButton, menu, problemLine } from "./work-controls.js";
 import { departureOf } from "./admin-actions.js";
-import { LIST, actionsForClient, admits, clientNamed, followsRoleList, levelOf, listOf, permitChange, permissionLines, reasons, same, seen, thingOf, union, valueOf } from "./admin-model.js";
+import { LIST, actionsForClient, admits, clientNamed, followsRoleList, levelOf, listOf, permitChange, permissionLines, reasons, received, same, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { permitSwitches } from "./admin-permit-switches.js";
 import { personAction } from "./admin-record.js";
 import { directoryOf } from "./profile-rows.js";
@@ -90,7 +90,8 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
   function askClient(one, { id, name: label }, taking, now = false) {
     const { permits, clients } = state(), thing = thingOf(permits, LIST), { value } = valueOf(permits, one, thing, "leer"), first = firstOf(one), C = said(one);
     const next = taking ? (value === "*" ? clients.map((each) => each.id) : value).filter((each) => (permits.owners.get(each) ?? each) !== id) : union(value, [id]);
-    admin.ask("permit", { target: one, thing: LIST, actions: ["leer"], changes: [permitChange(permits, one, thing, "leer", next)], taking, giving: !taking, title: taking ? C.pick(first, label) : C.offer(first, label), did: [taking ? C.didTake(first, label) : C.didGive(first, label), ""], client: id, quiet: true });
+    admin.ask("permit", { target: one, thing: LIST, actions: ["leer"], changes: [permitChange(permits, one, thing, "leer", next)], taking, giving: !taking, title: taking ? C.pick(first, label) : C.offer(first, label), did: taking ? [C.didTake(first, label), ""] : null,
+      receipt: taking ? null : read => [read && received(state(), personOf(one.id), [id]) ? C.didGive(first, label) : P.alone.unconfirmed, ""], client: id, quiet: true });
     if (now && !followsRoleList(permits, one)) settle(admin.save(), id); else setTimeout(() => { const place = document.querySelector(".adp-mini"); place?.scrollIntoView({ block: "nearest" }); place?.querySelector("button")?.focus({ preventScroll: true }); });
   }
   const marks = (one, apps) => html`<p class="adp-marks">${oiksys()}${apps.map((app) => mark(app.id, app.label))}${hasAgent(one) ? agentMark(one) : nothing}<span class="ok-sr">${P.list(["OikSys", ...apps.map((app) => app.label), ...(hasAgent(one) ? [O.agent] : [])])}</span></p>`;

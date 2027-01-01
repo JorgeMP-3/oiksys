@@ -241,15 +241,22 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   }
   /** A question can be closed while it is being saved, and another one opened: the answer only touches its own. */
   const isOpen = (form) => state.form?.request === form.request, shut = (form) => (isOpen(form) ? { form: null } : {});
+  // Some confirmations depend on who can still see a client after the write. Use the
+  // same fresh reading when recovering a lost answer, including a closed question.
+  function completed(form, back, note = null, read = true) {
+    if (form.receipt) return { action: form.action, form: { ...form, did: form.receipt(read, note) }, ...back, note: null };
+    return { action: form.action, form, ...back, note };
+  }
   /** It went wrong, or nobody knows, and its question is no longer there to say it: the bar below does. */
   async function unseen(form, back, problem) {
     const { read, sent, there } = problem.kind === "unknown" ? await look(form, back) : {};
-    set({ done: there ? { action: form.action, form, ...back, note: null } : { action: form.action, form, undo: null, note: null, ...(sent ? {} : { failed: true, problem: read ? { kind: back.left ? "notDone" : "checked" } : problem }) } });
+    set({ done: there ? completed(form, back) : { action: form.action, form, undo: null, note: null, ...(sent ? {} : { failed: true, problem: read ? { kind: back.left ? "notDone" : "checked" } : problem }) } });
   }
   async function done(form, back, { body, note = null }) {
     const waited = isOpen(form);
-    set({ ...shut(form), done: { action: form.action, form, ...back, note } });
-    await load();
+    const read = form.receipt && await load();
+    set({ ...shut(form), done: completed(form, back, note, read) });
+    if (!form.receipt) await load();
     // Whoever has gone on to something else is not taken away from it.
     if (waited && !state.form && form.action === "invite" && body?.user_id) go({ view: "people", open: body.user_id });
     if (form.action === "token") await readTokens();
@@ -269,7 +276,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const { form } = state;
     set({ form: { ...form, saving: true } });
     const { read, sent, there } = await look(form, form.back), problem = { kind: !read ? "unknown" : form.back?.left ? "notDone" : "checked" };
-    if (there) return set({ ...shut(form), done: { action: form.action, form, ...form.back, note: null } });
+    if (there) return set({ ...shut(form), done: completed(form, form.back) });
     if (!isOpen(form)) return set({ done: { action: form.action, form, undo: null, note: null, ...(sent ? {} : { failed: true, problem }) } });
     if (sent) { set({ form: null, done: { action: "invite", form, undo: null } }); return go({ view: "people", open: sent.id }); }
     set({ form: { ...state.form, saving: false, problem } });

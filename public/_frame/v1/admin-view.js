@@ -251,7 +251,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     // What was not done, or nobody knows, goes with what was asked: «Acceso quitado» would not be true.
     if (done.failed) return { name: wordsOf(done.form).title, title: "" };
     const thing = done.action === "permit" ? thingOf(state().permits, done.form.thing)?.label : "", [title, what] = (!done.failed && done.form.did) || A.did[done.action](done.form, roleName, thing);
-    return { name: title, title: done.note ? done.form.notes?.[done.note] ?? A.didNote[done.note] ?? A.departures[done.note] ?? what : what };
+    return { name: title, title: done.note ? A.didNote[done.note] ?? A.departures[done.note] ?? what : what };
   }
 
   // ── The page ──────────────────────────────────────────────────────────────

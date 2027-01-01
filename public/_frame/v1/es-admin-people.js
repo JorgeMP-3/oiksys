@@ -73,9 +73,10 @@ export default catalogue({
     outside: "Quien administra el proyecto de Plane o el canal de Slack da el acceso allí.",
     confirm: n => n === 1 ? clientText("Quitarle el acceso y dar el cliente") : clientText("Quitarle el acceso y dar los clientes"),
     moved: "Algo ha cambiado. No se ha hecho el reparto. Revísalo y vuelve a elegir.",
+    unconfirmed: "No se ha podido comprobar quién ve la ficha.",
     gone: (first, agent) => `${first} ya no entra en OikSys${agent ? ", ni su agente" : ""}`,
     given: (names, people) => `${theirClients(names)} ${them(names.length)} ${people.length === 1 ? "ve" : "ven"} ${list(people)}`,
-    notGiven: (names) => (names.length === 1 ? `${names[0]} sigue sin nadie: no se ha podido dar` : `${theirClients(names)} siguen sin nadie: no se han podido dar`),
+    notGiven: (names) => (names.length === 1 ? `${names[0]} sigue sin nadie.` : `${theirClients(names)} siguen sin nadie.`),
     offer: (first, names) => `Dar ${namedClients(names, theClients)} a ${first}`, did: (first, names) => `${first} ya ve ${namedClients(names, theClients)}`,
   },
 

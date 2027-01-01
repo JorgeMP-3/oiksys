@@ -1,7 +1,7 @@
 // Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handoverOptions, handoverChanges, actionsForClient, addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, officeChanges, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
+import { handoverOptions, handoverChanges, actionsForClient, addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, officeChanges, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, received, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
 import A from "../public/_frame/v1/es-admin.js";
 import { sentenceOf } from "../public/_frame/v1/admin-record.js";
 import { ACTIONS, departureOf, perform, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
@@ -372,6 +372,17 @@ test("the program and agent tabs have their own addresses and keep old settings 
     assert.deepEqual(placeOf(url), { view, open });
     assert.equal(addressOf({ view, open }), url);
   }
+});
+
+test("a saved client list only confirms access after a fresh read of an active person and all the clients", () => {
+  const view = { permits: listed(), clients: [{ id: NORTH }, { id: SOUTH }, { id: EAST }], has: { clients: "ready" } };
+  assert.equal(received(view, ana, [NORTH, SOUTH]), true);
+  assert.equal(received(view, ana, [NORTH, EAST]), false);
+  for (const person of [undefined, { ...ana, status: "out" }, { ...ana, guest: true }, { ...ana, status: "unknown" }]) assert.equal(received(view, person, [NORTH]), false);
+  assert.equal(received({ ...view, has: { clients: "down" } }, ana, [NORTH]), false);
+  assert.equal(received({ ...view, clients: [] }, ana, [NORTH]), false);
+  view.permits.invalid.add("studio|clientes|leer");
+  assert.equal(received(view, ana, [NORTH]), false);
 });
 
 test("the clients that only somebody who leaves can see, and to whom of the team they can be given", () => {
