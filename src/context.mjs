@@ -109,6 +109,15 @@ export class ContextStore {
     });
   }
 
+  /** Only the titles the page can still open. Bound the work across clients, without retrieving any bodies. */
+  async activity(tx, person, clients, { start, end }, limit) {
+    const allowed = await this.reads(tx, person);
+    return tx.query(`SELECT c.id, c.client_id, event.* ${VERSIONS}
+      CROSS JOIN LATERAL (VALUES (v.version, v.title, v.author, v.at, false),
+        (k.version, k.title, k.person, k.confirmed_at, true)) event(version, title, author, at, confirmed)
+      WHERE c.client_id = ANY($1) AND event.at >= $2 AND event.at < $3 ORDER BY event.at DESC, c.id LIMIT $4`,
+    [clients.filter(id => allowed.includes(id)), start, end, limit]);
+  }
   async texts(tx, clientId, id = null) {
     const rows = await tx.query(`SELECT c.id, c.author AS owner, v.version, v.title, v.body, v.author, v.at, v.said_by, v.said_on,
         k.version AS k_version, k.title AS k_title, k.body AS k_body, k.author AS k_author, k.at AS k_at, k.said_by AS k_said_by, k.said_on AS k_said_on, k.person, k.confirmed_at

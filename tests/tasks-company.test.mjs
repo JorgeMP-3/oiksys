@@ -514,7 +514,8 @@ const missing = { status: 404, body: { error: { code: "not_found" } } };
 
 async function allowBoth(person, agent) {
   // Inicio and the search of the portal have a line of their own, the first ones (agent-home.test.mjs, agent-search.test.mjs).
-  const [home, leave, search, ...reads] = (await person.api("/api/bff/v1/agents")).body.agents.find(one => one.id === agent.id).reads;
+  const [home, leave, search, ...reads] = (await person.api("/api/bff/v1/agents")).body.agents.find(one => one.id === agent.id).reads
+    .filter(one => one.id !== "oiksys-activity.read@1");
   assert.deepEqual([home, leave, search, ...reads].map(r => [r.id, r.allowed]), [[HOME, false], [LEAVE, false], [SEARCH, false], [MINE, false], [TEAM.id, false], [NEXT, false]]);
   assert.deepEqual(reads.map(row => row.app), ["Plane", "Plane", "Citas"]);
   const paths = {};

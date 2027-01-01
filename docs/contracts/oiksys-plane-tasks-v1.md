@@ -190,6 +190,7 @@ title, in the state or in «tarea», or that are of a client called so. Also the
 - With a project that could not be read, `incomplete: true`, and Plane rests for ten seconds before it is asked again. With none, 503.
 - Without the account or the key, or without clients, nothing is found: Inicio already says what is missing.
 - A title with nothing to see in it is «Tarea sin nombre», here and in the list.
+- **Finished tasks for [company activity](oiksys-agent-activity-v1.md#applications)** use `plane-tasks.activity@1` and the same person's key and project checks as team tasks. Only completed work with a known completion time in the interval qualifies. The people named are the assignees.
 - **The agent of a person [finds the same](oiksys-agent-search-v1.md),** with the operation `plane-tasks.search@1`: only the clients that are both in its `/me` and in the permissions of now. It reads [its own list](oiksys-app-reads-v1.md#the-way-out),
   that says nothing of the steps, so a page does not use what an agent read. The agent does use what its person has read.
 - **It reads in Inicio [the rows of its person](oiksys-agent-home-v1.md),** with the operation `plane-tasks.home@1`, put together as for them, with the steps, and only of those clients.

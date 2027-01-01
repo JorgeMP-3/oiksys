@@ -324,9 +324,9 @@ def test_what_waits_is_said_with_another_answer_and_never_delays_or_breaks_it(us
 
 def test_no_tool_approves_and_the_ones_that_write_do_not_say_that_they_read(client, use):
     listed = {tool['name']: tool for tool in rpc(client, use.pair).json()['result']['tools']}
-    assert sorted(listed) == ['ask_area', 'draft_answer', 'get_client_context', 'how_to_in_oiksys', 'leave_in_home', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
+    assert sorted(listed) == ['ask_area', 'draft_answer', 'get_client_context', 'how_to_in_oiksys', 'leave_in_home', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'what_was_done', 'whoami']
     assert {name: tool['annotations']['readOnlyHint'] for name, tool in listed.items() if name != 'whoami'} == {
-        'ask_area': False, 'draft_answer': False, 'get_client_context': True, 'how_to_in_oiksys': True, 'leave_in_home': False, 'list_app_reads': True, 'my_home': True, 'my_requests': True, 'prepare_message': False, 'propose_client_facts': False, 'read_app': True, 'search_oiksys': True}
+        'ask_area': False, 'draft_answer': False, 'get_client_context': True, 'how_to_in_oiksys': True, 'leave_in_home': False, 'list_app_reads': True, 'my_home': True, 'my_requests': True, 'prepare_message': False, 'propose_client_facts': False, 'read_app': True, 'search_oiksys': True, 'what_was_done': True}
     assert 'It sends nothing. Only the person sends it' in listed['ask_area']['description'] and 'approves nothing' in listed['draft_answer']['description']
     assert all(word in listed['draft_answer']['description'] for word in ('get_client_context', '`source`', '`version`', 'Never invent a source'))
 

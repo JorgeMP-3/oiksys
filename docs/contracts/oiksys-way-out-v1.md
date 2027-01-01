@@ -134,7 +134,7 @@ For the key page and its static files, a correctly signed team pass for `clave:<
 
 ### Team projects
 
-For the first pages of the installed [team list](oiksys-app-reads-v1.md#team-tasks), the way out checks coverage
+For the first pages of the installed [team list](oiksys-app-reads-v1.md#team-tasks) and [completed tasks](oiksys-agent-activity-v1.md#applications), the way out checks coverage
 once per read, with the same personal key, within the same request and rate limits. An agent's `jti` identifies its
 read. On the page Tareas supplies a new `X-Oiksys-Team-Read` UUID for each list, since the portal can reuse the same
 pass. It grants no access. Each work-item route still requires the live project and the usual permission checks.

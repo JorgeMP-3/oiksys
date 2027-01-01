@@ -81,6 +81,14 @@ export default {
       ],
       leo: [[2, "Hotel Cala Surna"], [12, "Librería Nébula"], [13, "Viveros Linde"]],
     } },
+  activity: {
+    program: "Actividad", purpose: "Ver qué ha hecho el equipo y qué han consultado o preparado sus agentes, sin correos ni mensajes privados",
+    audit: "Registro", agents: "Qué ha hecho cada agente", context: "Lo que sabemos", requests: "Peticiones", tasks: "Tareas de Plane",
+    wrote: "Escribió", confirmed: "Confirmó", asked: "Envió una petición", answered: "Contestó una petición", said: "Intervino en una petición",
+    finished: "Tarea terminada", consulted: "Consultó", read: "Leyó textos", questions: "Leyó peticiones",
+    prepared: "Preparó", changed: "Cambió lo preparado", approved: "Dio el visto bueno", unknown: "Alguien del equipo",
+    result: { doing: "En curso", discarded: "Descartado", expired: "Caducado", withdrawn: "Retirado", done: "Hecho", partly: "Hecho en parte", refused: "No se hizo", unknown: "Resultado desconocido" },
+  },
   // Inicio, read by the agent of a person (agent-home.mjs). `became`: how it is called when it could not be read.
   // `leaves`: what it leaves there for its person alone (left-waiting.mjs).
   agentHome: { purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", leaves: "Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta", program: "Inicio", became: "qué ha pasado con lo que prepararon tus agentes" },

@@ -12,6 +12,9 @@ there are and what is not obvious from it.
 - `how_to_in_oiksys(words)` gives the guides that the person has in Ayuda: the steps, with the names of the buttons, and the link that opens the place. For «¿dónde lo hago?», and for whatever they ask for
   that an agent neither does nor prepares, as adding a client or changing who sees one: the agent says where in that same answer. It names nothing that the person does not have, and there is nothing to allow.
   How the company itself does something is not there but in `search_oiksys`. See [the contract](../../docs/contracts/oiksys-agent-guides-v1.md).
+- [`what_was_done(period?, from_date?, to_date?, client?, other_agents?, limit?)`](../../docs/contracts/oiksys-agent-activity-v1.md) reads work
+  for an administrator with a separate grant. Use today, this week, or two inclusive dates. Optionally select one client, or just colleagues' agents.
+  Give the links, name the gaps, say «hay más» when `more` is true and stop on refusal. Never count or compare people.
 - `my_home()` reads what the person has in Inicio: what waits, in its order and in the words that they read there, today's appointments, and what became of what their agents prepared.
   What could not be read, or is closed for this agent, is named. It takes nothing and only reads. See [the contract](../../docs/contracts/oiksys-agent-home-v1.md).
 - `ask_area`, `my_requests`, `prepare_message` and `draft_answer` prepare and follow requests for the person. None of them sends or approves:

@@ -37,7 +37,7 @@ const MADE = { made: (n) => one(n, "1 hecho", `${n} hechos`), left: (n) => one(n
 const is = ({ change, personal }, state) => of(change, personal).is?.[state];
 /** What an application was asked for, and what that does not say. */
 const ASKED = { "plane-tasks": phrase`Se sabe que preguntó por las tareas de este cliente, no cuáles vio.`, appointments: phrase`Se sabe que consultó las citas de este cliente, no si había alguna.`,
-  oiksys: phrase`Se sabe que en su búsqueda salió algo de este cliente, no qué.`, "oiksys-home": phrase`Se sabe que leyó en Inicio algo de este cliente, no qué.` };
+  oiksys: phrase`Se sabe que en su búsqueda salió algo de este cliente, no qué.`, "oiksys-activity": phrase`Leyó en Actividad algo de este cliente, no se sabe qué.`, "oiksys-home": phrase`Se sabe que leyó en Inicio algo de este cliente, no qué.` };
 
 export default catalogue({
   list,

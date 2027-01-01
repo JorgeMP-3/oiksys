@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "plane-tasks",
   "tipo": "aplicacion",
-  "version": "1.19.2",
+  "version": "1.20.0",
   "titulo": "Tareas",
   "descripcion": "Tus tareas de Plane, para verlas aquí y abrirlas allí.",
   "ruta": "/tareas/",
@@ -196,6 +196,16 @@
     "salida": {
       "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/", "accion": "leer",
       "query": "per_page=250&order_by=state__group&expand=state,assignees,project&fields=id,name,target_date,state,assignees,project,sequence_id",
+      "maxPages": 40
+    }
+  }, {
+    "id": "plane-tasks.activity", "version": "1", "dueno": "plane-tasks", "tipo": "activity",
+    "purpose": "Ver las tareas terminadas del equipo, cuándo se terminaron y quién las tiene asignadas",
+    "permisos": ["plane-tasks:leer"], "por_cliente": true, "datos_personales": true,
+    "method": "GET", "path": "/api/tareas/v1/activity",
+    "salida": {
+      "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/", "accion": "leer",
+      "query": "per_page=250&order_by=state__group&expand=state,assignees,project&fields=id,name,completed_at,state,assignees,project,sequence_id",
       "maxPages": 40
     }
   }],

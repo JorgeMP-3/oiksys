@@ -1,6 +1,8 @@
 // OikSys frame v1 · the other readers of a client's texts (client-readers-view.js).
 const and = new Intl.ListFormat("es"), states = new Map([["Por aprobar", "Subió"], ["Aprobada", "Aprobó"], ["Cambios pedidos", "Pidió cambios en"]]);
 const visits = new Map([["La movió", "Movió"], ["La anuló", "Anuló"]]);
+/** The action as it appears beside the name of the person on the client page. */
+export const activityVerb = (state, visit) => (visit ? visits : states).get(state);
 const date = new Intl.DateTimeFormat("es", { timeZone: "UTC", day: "numeric", month: "long" });
 export default {
   title: "Quién más puede leer «Lo que sabemos»",

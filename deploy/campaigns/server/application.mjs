@@ -27,8 +27,8 @@ const EACH = 3;
 const FREE = 3 * 1024 ** 3;
 
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
-// The only thing that the agent of a person asks here (docs/contracts/oiksys-agent-search-v1.md).
-const SEARCH = "campaigns.search@1", HOME = "campaigns.home@1", UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+// What the agent of a person can ask here. Each pass is good only on its own route.
+const SEARCH = "campaigns.search@1", ACTIVITY = "campaigns.activity@1", HOME = "campaigns.home@1", UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /**
  * What answers each request.
@@ -61,12 +61,18 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
   }
   async function whoAsks(token, req) {
     const pass = verified(token, "oiksys.identity.v1+jwt");
-    // With `canal` it is a tool, a program with a key of the person or their agent, and not the person looking at the picture. Their agent only searches, and reads what Inicio shows.
-    const agent = pass.canal === "agent" && UUID.test(pass.connection_id) && req.method === "GET" && (pass.operation === SEARCH ? req.url.split("?")[0] === "/api/campanas/v1/buscar" : pass.operation === HOME && req.url === "/api/campanas/v1/inicio");
+    // A pass for the company record opens only this read, with the clients and dates supplied by the portal.
+    const activity = pass.operation === ACTIVITY && req.url === "/api/campanas/v1/activity";
+    const agent = pass.canal === "agent" && UUID.test(pass.connection_id) && req.method === "GET" && (activity || (pass.operation === SEARCH ? req.url.split("?")[0] === "/api/campanas/v1/buscar" : pass.operation === HOME && req.url === "/api/campanas/v1/inicio"));
     if (pass.member_type !== "team" || ["herramienta", "intento", "approval", "approved_part", ...(agent ? [] : ["canal"])].some((name) => pass[name] !== undefined)) throw new Refused(403, "forbidden");
     // The clients are the ones of now: the pass may have been made some seconds before the last one was registered.
     const [me, { clientes }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }), clientsFor(pass.sub, "leer")]);
     if (me.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
+    if (agent && activity) {
+      if (!Array.isArray(me.clientes) || me.clientes.some(one => one.nivel !== "read" || !clientes.includes(one.id))
+          || !Number.isSafeInteger(me.input?.start) || !Number.isSafeInteger(me.input.end)) throw new Refused(403, "forbidden");
+      return { activity: me.input, clients: me.clientes };
+    }
     // To an agent, only the clients for which the portal has let it ask.
     if (agent) return { person: pass.sub, reads: new Set(me.clientes.map(({ id }) => id).filter((id) => clientes.includes(id))), waiting: null };
     const reads = new Set(clientes);
@@ -203,6 +209,16 @@ export function campaigns({ app, issuer, jwk, authorization, pieces, base = "htt
       const opens = url.pathname === "/campanas/" && ["GET", "HEAD"].includes(req.method);
       const who = await whoAsks(req.headers["x-oiksys-identity"], req).catch((error) => { if (opens && error.status === 403) return null; throw error; });
       if (!who) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/` }).end();
+      if (who.activity) {
+        const { start, end } = who.activity;
+        let partial = false;
+        const items = who.clients.flatMap(({ id: client }) => {
+          const page = pieces.record(client);
+          if (page.more) partial = true;
+          return page.work.map(({ id, title, person, state, since }) => ({ id, title, client, by: person.id, action: state, at: Date.parse(since) }));
+        }).filter(({ at }) => at >= start && at < end).sort((a, b) => b.at - a.at);
+        return json(200, { operation: ACTIVITY, items: items.slice(0, 100), more: items.length > 100, partial });
+      }
       if (!url.pathname.startsWith("/api/")) {
         if (!file) return json(404, { error: { code: "not_found" } });
         if (!["GET", "HEAD"].includes(req.method)) return json(405, { error: { code: "method_not_allowed" } });

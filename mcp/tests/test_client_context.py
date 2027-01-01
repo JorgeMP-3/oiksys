@@ -21,7 +21,7 @@ from test_agent_connections import FIRST, LEVELS, MARTA, connected, portal, row,
 
 pytestmark = pytest.mark.oiksys_guard
 BAKERY, SHOP, CAR, HIDDEN = ('cl_' + str(n).zfill(26) for n in range(1, 5))
-TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'how_to_in_oiksys', 'leave_in_home', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
+TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'how_to_in_oiksys', 'leave_in_home', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'what_was_done', 'whoami']
 WHO = {'id': MARTA, 'display_name': 'Luis Pardo'}
 
 
@@ -348,6 +348,8 @@ def test_the_instructions_begin_with_when_to_call_it():
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:640]), said[:600]
         assert 'whoami mismatch once per user per chat' in said[:1200] and 'another name there is normal: a short note, never a warning' in said
         assert all(name in said[:1600] for name in ('ask_area', 'my_requests', 'prepare_message', 'draft_answer')), said[:1600]
+        assert 'Work done: what_was_done. My work: my_home.' in said
+        assert 'Open team, colleague or client tasks: list_app_reads, then read_app' in said
         assert 'promotional offer, also call get_client_context()' in said
         # Nor the name of the place: whoever may not read it would be told that there may be one.
         assert 'where the company writes how it works, read that with its id' in said and context.OFFICE not in said

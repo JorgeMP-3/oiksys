@@ -9,7 +9,7 @@ export function ok({ status, body }) {
 
 export function refused({ status, body }) {
   assert.ok([403, 404, 409].includes(status), JSON.stringify({ status, body }));
-  assert.ok(["not_found", "forbidden", "connection_over", "refused", "agent_only_reads", "not_theirs_to_write", "program_off"].includes(body.error?.code), JSON.stringify(body));
+  assert.ok(["not_found", "forbidden", "admin_required", "connection_over", "refused", "agent_only_reads", "not_theirs_to_write", "program_off"].includes(body.error?.code), JSON.stringify(body));
   assert.deepEqual(Object.keys(body.error), ["code"]);
   // A hint about a missing choice or a refusal is public. No item or proposal travels with it.
   for (const key of Object.keys(body)) assert.ok(["error", "reason", "app", "purpose"].includes(key), key);

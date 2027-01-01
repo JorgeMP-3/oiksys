@@ -35,6 +35,8 @@ row("requests", "my_requests", "context:leer", questions, "Yes", "Own or area");
 row("requests", "prepare_message", "context:leer", questions, "Yes", "Own turn or area");
 row("requests", "draft_answer", "context:editar", questions, "Yes", "Answering area");
 row("desk", "search_oiksys", "mcp:leer", search, "Per source", "Own results", "oiksys", "last check");
+const activity = "oiksys-activity.read@1";
+row("activity", "what_was_done", "mcp:leer", activity, "Per source", "Admins only", "oiksys-activity", "last check");
 row("desk", "my_home", "mcp:leer", home, "Per source", "Own inbox", "oiksys-home", "last check");
 row("waiting", "leave_in_home", "mail:leer", "oiksys-home.leave@1", "No, personal item", "Own item", "oiksys-home");
 row("connector", "page_guide", "mcp:leer", direct, "No, static guide", "Same guide", "installation");
@@ -43,7 +45,7 @@ for (const id of ["list_pages", "read_page", "write_page"]) row("pages", id, "mc
 function app(group, id, colleague, client = "Yes") {
   const card = cards.get(id);
   if (!card) throw Error("Obsolete operation row " + id);
-  const line = { inicio: home, busqueda: search }[card.tipo] ?? id;
+  const line = { inicio: home, busqueda: search, activity }[card.tipo] ?? id;
   row(group, id, card.permisos[0], line, client, colleague, card.dueno, card.path ?? card.prepare);
 }
 app("tasks", "plane-tasks.mine@1", "Own assignments");
@@ -62,6 +64,9 @@ app("desk", "appointments.make@1", "Own draft");
 app("desk", "appointments.move@1", "Shared slot, own draft");
 app("desk", "campaigns.search@1", "Shared pieces");
 app("desk", "campaigns.home@1", "Own decisions");
+app("activity", "plane-tasks.activity@1", "Visible completions");
+app("activity", "appointments.activity@1", "Shared changes");
+app("activity", "campaigns.activity@1", "Shared decisions");
 app("mail", "mail.home@1", "Admins only", "No, registration");
 app("mail", "mail.written-by@1", "Own + shared inboxes", personal);
 app("mail", "mail.recent@1", "Own mailbox");
@@ -92,7 +97,7 @@ export async function table() {
   for (const r of rows.values()) {
     const gate = r.program === "installation" ? "Install" : r.program ?? (["read_app", "prepare_change"].includes(r.id) ? "By row" : "None");
     const cut = r.cut ? "Checked" : ["read_app", "prepare_change"].includes(r.id) ? "By row" : "Pending";
-    const person = r.id === "leave_in_home" ? "Source read" : r.id === "mail.home@1" ? r.permission + " + admin" : r.permission;
+    const person = r.id === "leave_in_home" ? "Source read" : r.id === "mail.home@1" || r.line === activity ? r.permission + " + admin" : r.permission;
     lines.push(["", "`" + r.id + "`", person, consent(r, apart), r.client, r.colleague, "None", gate, cut, ""].join(" | ").trim());
   }
   return [...lines, end].join("\n");
