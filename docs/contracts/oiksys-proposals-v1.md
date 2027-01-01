@@ -121,7 +121,7 @@ whether it is still what was seen. `without` says what does not go: `person`, `l
 In `who`, `name` is how the program calls that person and `person` is who they are in OikSys, or null when it does not know. When the
 input names people, each part also has `people`, the identifiers of the ones that it is for, only among the ones that were named for that client.
 
-The agent gets `{"result": "prepared", "operation", "subject", "things", "until", "clients": [{"name", "things", "without"}]}`. There
+The agent gets `{"result": "prepared", "id", "operation", "subject", "things", "until", "clients": [{"name", "things", "without"}]}`. With `id` it can [change it or take it back](#changing-it-and-taking-it-back). There
 `without` is only yes or no: who does not go, by name, is for its person, and so are the `notes`.
 
 **A name of a person.** Accents and capitals do not matter, and whole words of a name are enough when they are of only one person of the
@@ -164,6 +164,23 @@ it was named, and up to 500 people in each. Those identifiers do not go out of t
 connection and twenty for each person, and then nothing else is prepared until the next day. Each one is written down before it is answered, as `not_prepared`,
 with its reason and without a word of what was asked for. `no_key`, `no_kinds`, `kinds_unreadable` and `sending_off` are not counted: they are of something still to be set up, and say
 nothing of what there is. Nor are `no_project` and `no_permission`, which only name clients that this person sees (T, `tests/proposals-twice.test.mjs`).
+
+### Changing it and taking it back
+
+Nobody corrects a letter only once. **While nobody has said yes, the agent that prepared something changes it, or takes it back.** «Más corto» leaves one letter, the new one, and «mejor no» leaves none (T, `tests/mail-changed.test.mjs`, `tests/proposals-changed.test.mjs`).
+
+- **Changing it** is preparing it again with one thing more, `replaces`, its `id`: `prepare_change(operation, input, replaces)`. It can be another change: a task that was going to be finished is handed over. `input` is all of it, as the first time, and it is looked at in the same way.
+  The new one takes the place of the old one in the same step in which it is kept, **with the same `id`**. So when it is refused (a name of two, an hour that is taken, a permission, the same words as before) the old one waits as it was; a yes to the old one, from a page that was open,
+  is 409 `changed` and shows the new one; and its day begins again. While it waits it has `changed: true`. It is not one more that waits, and it is one more of the day.
+- **Taking it back** is `withdraw_change(change)`. The connector posts `change`, the `id`, to `/internal/proposals/v1/withdraw`, with the same service and the four fields of the connection, and gets `{"result": "withdrawn", "operation"}`. Nothing is done and none of its words is kept.
+- **Only the same connection,** and only if it may still write. What another agent of that person prepared is 404 `not_found` with `reason: "no_change"`, as if it was not there.
+- **After a yes nothing is touched,** also in its six seconds and while [a program asks its person](#when-the-program-asks-its-person). It is 409 `decided`, and `became` says what there was: `yes`, `asked`, `no`, `withdrawn`, by the agent itself, or `over`, it expired or its permission was taken away.
+  Of a change that this agent may not prepare any more, 404. A yes that is taken back leaves it waiting, and then it can be changed again.
+- **An agent never says yes,** and its taking back is not the no of its person: [the record](oiksys-agent-reads-v1.md#the-changes-that-it-proposed) says which of the two it was.
+- **What its person corrected by hand over the old one is not lost without a word** ([`oiksys-unsent-v1`](oiksys-unsent-v1.md#when-the-agent-changes-it-or-takes-it-back)). A change [with words that they can correct](#words-that-its-person-can-correct) is not replaced by one that has none:
+  409 `refused`, `other_kind`, whether they had written any or not, because no agent hears that they did. It is prepared apart, and the old one taken back after.
+
+[A question for an area](oiksys-requests-v1.md) and [a text about a client](oiksys-proposed-texts-v1.md) are kept apart and have ways of their own.
 
 ## 3. The yes
 
@@ -216,7 +233,7 @@ Nothing else in the card says so, so a portal from before reads the same card. W
   So what is done is what its person left written, and the way out compares it with that.
 - **What they have corrected and not sent is there when they come back,** in any page of theirs, and the card says whose the words are: [`oiksys-unsent-v1`](oiksys-unsent-v1.md). It is so for [a personal change](#a-personal-change) too. While it is there, a yes with
   the words of the agent is 409 `changed` and nothing is done (T, `tests/unsent.test.mjs`, `tests/unsent-browser.test.mjs`).
-- For whom, for which client and by when are not corrected here: they are of the agent's input, and to change one its person says no and asks again.
+- For whom, for which client and by when are not corrected here: they are of the agent's input, and to change one its person asks for it, and the agent [changes it](#changing-it-and-taking-it-back).
 - If one of the two changed, [its agent](oiksys-agent-home-v1.md#which-one-it-is) hears that it is done and for whom, and not the words (T, `tests/give-a-task.test.mjs`, `tests/agent-home.test.mjs`).
 
 ## 4. Doing it
@@ -421,5 +438,6 @@ Whoever receives it is in the same request that creates it, and Plane tells nobo
 
 The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. If the yes had other words, the ones that there were go with it, for whoever takes it back. After that, only who, with which connection, which change, in which
 clients, how many things, who received it and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T). Of its words there is only a digest, that says whether [a new letter](oiksys-mail-v1.md#writing-first) is the same as one that left, and cannot be read back. There is also each one that a program refused to prepare, with its reason.
+When the agent itself changed what waited, the log has `prepared` once more with `changed` as its reason, and when it took it back, `expired` with `withdrawn`. They are events that the version before knows: it reads one that waits, or one that stopped being valid.
 Its person and whoever administers [read it](oiksys-agent-reads-v1.md#the-changes-that-it-proposed), of the clients that they see. A personal change, only its person.
 What was prepared from a mailbox goes before that, [when it is disconnected](oiksys-mail-v1.md#disconnecting) (T, `tests/mail-gone.test.mjs`). If its person did not do it, what waited says so until they read it, with the reason `mailbox_gone` and without a word of what it was.

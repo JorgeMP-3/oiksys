@@ -52,12 +52,14 @@ One line for each change, that is [a list with one yes](oiksys-proposals-v1.md).
 | `doing` | There is a yes, and it is being done. Of a task, for one minute at most |
 | `discarded` | Its person said no |
 | `expired` | Nobody decided in 24 hours |
-| `withdrawn` | It stopped being valid before that: its permission was taken away, or another change took its place |
+| `withdrawn` | It stopped being valid before that: its permission was taken away or, with `taken`, its own agent took it back |
 | `done` | It is done, or it already was as the change wanted it |
 | `partly` | Of a list: some things are done, and the rest are not or nobody knows |
 | `refused` | There was a yes, and nothing was done |
 | `unknown` | There was a yes, and **nobody knows whether it was done.** Also a task whose result is not written down one minute after the yes, and an event that this version does not know |
 
+- **`changed: true`:** [the agent changed it](oiksys-proposals-v1.md#changing-it-and-taking-it-back) while it waited. It is one line, of what there is now, and `prepared_at` is when that was prepared: «Lo cambió tu agente hoy, a las 12:30». **`taken: true`,** with `withdrawn`: the agent took it back,
+  and it is said so, «Lo retiró tu agente». It is never a no of its person. Without it, an agent of before or a permission that went is «Nadie contestó», as always.
 - **`closed: true`,** only in what each person has of their own: it waits, and they cannot answer it now, because it is not in Inicio any more. They have lost a client of it, or the permission to do it there.
   It does not say which of the two, nor the name of the client. With the permission back within the day, it waits for them again. When nobody can know it, it is not said.
 - **`changes.lost`,** only in what each person has of their own: what waits of a client that they do not see any more. It is not among the `lines`, and nothing says of whom it was: only what kind of change, how many `things`, which agent and when.

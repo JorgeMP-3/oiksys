@@ -55,10 +55,14 @@ OUTSIDE = ('This is not all if they asked how everything is, what they have toda
 
 CHECKED = ('`checked` is how the signature of that letter was, and anybody can write as somebody else: where it is not a valid one, say so beside the name of who wrote, and that they check it by another way before they pay, sign in or send anything. ')
 
-ROW = ('title', 'says', 'asks', 'from', 'for_day', 'text', 'since', 'by_agent', 'checked', 'result', 'why')
+# «Más corto» in another conversation: what is there to correct has its name beside it, and only what this same agent prepared.
+CHANGES = ('What has a `change` is yours: you prepared it, and they have not said yes. If they want it in another way, call prepare_change with the whole of it as it has to be now and that `change` in `replaces`, and only the new one waits. '
+           'If they do not want it any more, withdraw_change. Do it yourself, and do not send them to discard it. ')
+
+ROW = ('title', 'says', 'asks', 'from', 'for_day', 'text', 'since', 'by_agent', 'change', 'checked', 'result', 'why')
 MARKS = ('late', 'urgent', 'withdrawn')
 DATE, WROTE = ('time', 'title', 'for_day', 'noted_by', 'text'), ('by', 'text', 'when')
-CHANGE, OVER = ('what', 'about', 'says', 'prepared', 'by', 'answer', 'result', 'why'), ('by_you', 'waiting')
+CHANGE, OVER = ('what', 'about', 'says', 'prepared', 'by', 'change', 'answer', 'result', 'why'), ('by_you', 'waiting')
 
 
 def only(one, texts, marks=()):
@@ -115,6 +119,8 @@ def told(body):
         message += PREPARED
         if any(not one.get('about') and not one.get('wrote') and one.get('waiting') is not True for one in body['prepared']):
             message += WHICH
+    if any(one.get('change') for one in body['waits'] + body['prepared']):
+        message += CHANGES
     if outside := [f'«{name}»' for name in body.get('outside', [])]:
         message += OUTSIDE.format(names=', '.join(outside))
     for key, text in (('more', MORE), ('prepared_more', MORE_PREPARED)):

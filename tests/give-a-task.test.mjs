@@ -32,10 +32,12 @@ test("a task for somebody else is read whole, corrected and made once, in the na
   const { changes } = (await company.listReads(agent)).body, card = changes.find(({ id }) => id === GIVE);
   assert.deepEqual([card.app, Object.keys(card.input)], ["Tareas", ["client", "to", "title", "due", "text", "same_title"]]);
   // By part of the names, as a person says them. The agent hears of nobody.
-  assert.deepEqual({ ...await give({ client: "Benimar", to: "lucia", text: "Con el alero nuevo.\nY sin la chapa." }), until: null },
+  const { id, ...prepared } = await give({ client: "Benimar", to: "lucia", text: "Con el alero nuevo.\nY sin la chapa." });
+  assert.deepEqual({ ...prepared, until: null },
     { result: "prepared", operation: GIVE, subject: "Enviar el presupuesto", things: 1, until: null, clients: [{ name: B, things: 1, without: false }] });
   assert.equal(sent().length, 0, "preparing changes nothing");
   const one = await waits(), [part] = one.parts;
+  assert.equal(one.id, id);
   assert.deepEqual([one.words, one.leaves, one.undo, part.client, part.text, part.items], [{ title: 255, text: 500 }, "Plane", false, { id: b, name: B }, "Con el alero nuevo.\nY sin la chapa.",
     [{ title: "Enviar el presupuesto", who: [{ name: "Lucía Roble", id: owner.id, photo: null }], due: "2027-01-08", labels: [] }]]);
   assert.deepEqual([await lists(owner), (await owner.api(LIST, "POST", { id: one.id, decision: "approve", seen: one.seen })).status], [[], 404]);

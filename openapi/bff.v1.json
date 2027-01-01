@@ -12882,6 +12882,8 @@
                               "purpose": { "type": ["string", "null"] },
                               "things": { "type": "integer", "minimum": 1, "description": "How many it was going to change" },
                               "closed": { "const": true },
+                              "changed": { "const": true, "description": "The agent changed it while it waited: prepared_at is when it prepared what there is now" },
+                              "taken": { "const": true, "description": "With withdrawn: the agent itself took it back" },
                               "prepared_at": { "type": "string", "format": "date-time" },
                               "yes_at": { "type": ["string", "null"], "format": "date-time" },
                               "state": { "const": "waiting" },
@@ -13032,6 +13034,8 @@
                                   }
                                 }
                               },
+                              "changed": { "const": true, "description": "The agent changed it while it waited: prepared_at is when it prepared what there is now" },
+                              "taken": { "const": true, "description": "With withdrawn: the agent itself took it back" },
                               "prepared_at": {
                                 "type": "string",
                                 "format": "date-time"
@@ -13261,6 +13265,8 @@
                                     ],
                                     "description": "What the card of the program calls it now, or null when it no longer has it"
                                   },
+                                  "changed": { "const": true, "description": "The agent changed it while it waited: prepared_at is when it prepared what there is now" },
+                                  "taken": { "const": true, "description": "With withdrawn: the agent itself took it back" },
                                   "prepared_at": {
                                     "type": "string",
                                     "format": "date-time"
@@ -13746,13 +13752,14 @@
           "properties": {
             "person_id": { "type": "string", "format": "uuid" }, "agents_generation": { "type": "string", "format": "uuid" },
             "connection_id": { "type": "string", "format": "uuid" }, "program": { "type": "string", "minLength": 1, "maxLength": 300 },
-            "operation": { "type": "string", "maxLength": 100 }, "input": { "type": "object", "description": "What the card of that change asks for (oiksys-proposals-v1.md)" }
+            "operation": { "type": "string", "maxLength": 100 }, "input": { "type": "object", "description": "What the card of that change asks for (oiksys-proposals-v1.md)" },
+            "replaces": { "type": "string", "format": "uuid", "description": "The one that this same connection prepared, still waits and this one takes the place of" }
           }
         } } } },
         "responses": {
           "200": { "description": "Waiting for its person in Inicio", "content": { "application/json": { "schema": {
-            "type": "object", "required": ["result", "operation", "subject", "things", "until", "clients"], "properties": {
-              "result": { "const": "prepared" }, "operation": { "type": "string" }, "subject": { "type": "string" }, "things": { "type": "integer", "minimum": 1 }, "until": { "type": "string", "format": "date-time" },
+            "type": "object", "required": ["result", "id", "operation", "subject", "things", "until", "clients"], "properties": {
+              "result": { "const": "prepared" }, "id": { "type": "string", "format": "uuid", "description": "With it the same connection changes it or takes it back while it waits. The one of before, when this one took its place" }, "operation": { "type": "string" }, "subject": { "type": "string" }, "things": { "type": "integer", "minimum": 1 }, "until": { "type": "string", "format": "date-time" },
               "answered": { "const": true, "description": "Only mail.reply: that letter had already been answered" }, "repeated": { "const": true, "description": "Only mail.write: a letter with the same words already went to that address, or may have" },
               "clients": { "type": "array", "items": { "type": "object", "required": ["name", "things", "without"], "properties": {
                 "name": { "type": "string" }, "things": { "type": "integer" }, "without": { "type": "boolean", "description": "Whether something does not go. What it is, only its person reads" } } } }
@@ -13761,11 +13768,39 @@
           "400": { "description": "Invalid request. field says which part of the input" },
           "401": { "description": "Authentication required" },
           "403": { "description": "Forbidden" },
-          "404": { "description": "No such change, client or task for this person and connection. It never says which" },
+          "404": { "description": "No such change, client or task for this person and connection. It never says which, except no_change, about replaces" },
           "405": { "description": "Method not allowed" },
-          "409": { "description": "already_proposed, program_off, or refused with its reason" },
+          "409": { "description": "already_proposed, program_off, refused with its reason, or decided: what it was going to take the place of does not wait any more, and became says what there was" },
           "413": { "description": "Body too large" },
           "429": { "description": "proposal_limit, too_many_names, or try_later when the program outside is busy" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
+    "/internal/proposals/v1/withdraw": {
+      "post": {
+        "operationId": "agent.withdrawList",
+        "summary": "Take back what this same connection prepared and nobody has said yes to",
+        "security": [{ "servicioBearer": [] }],
+        "x-oiksys-sin-capacidad": "Only the connector with apps:propose, for the connection that prepared it.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "additionalProperties": false, "required": ["person_id", "agents_generation", "connection_id", "program", "change"], "properties": {
+            "person_id": { "type": "string", "format": "uuid" }, "agents_generation": { "type": "string", "format": "uuid" },
+            "connection_id": { "type": "string", "format": "uuid" }, "program": { "type": "string", "minLength": 1, "maxLength": 300 },
+            "change": { "type": "string", "format": "uuid", "description": "The id that preparing it gave" }
+          }
+        } } } },
+        "responses": {
+          "200": { "description": "It does not wait any more, and nothing was done", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["result", "operation"], "properties": { "result": { "const": "withdrawn" }, "operation": { "type": "string" } }
+          } } } },
+          "400": { "description": "Invalid request" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden" },
+          "404": { "description": "no_change: this connection has prepared nothing with that id" },
+          "405": { "description": "Method not allowed" },
+          "409": { "description": "decided: it does not wait any more, and became says what there was" },
+          "413": { "description": "Body too large" },
           "503": { "description": "Unavailable" }
         }
       }
@@ -14361,6 +14396,8 @@
                                   }
                                 }
                               },
+                              "changed": { "const": true, "description": "The agent changed it while it waited: prepared_at is when it prepared what there is now" },
+                              "taken": { "const": true, "description": "With withdrawn: the agent itself took it back" },
                               "prepared_at": {
                                 "type": "string",
                                 "format": "date-time"
@@ -19733,7 +19770,7 @@
                           "wrote": { "type": "array", "description": "What somebody wrote, in their very words", "items": { "type": "object", "additionalProperties": false, "required": ["text"], "properties": { "by": { "type": "string" }, "text": { "type": "string" }, "when": { "type": "string" } } } },
                           "text": { "type": "string" },
                           "since": { "type": "string" },
-                          "by_agent": { "type": "string" }, "checked": { "type": "string", "description": "How the signature of the letter was, only of one that an agent left there" },
+                          "by_agent": { "type": "string" }, "change": { "type": "string", "format": "uuid", "description": "Only of what this same agent prepared and nobody has said yes to: with it, it is changed or taken back (oiksys-proposals-v1.md)" }, "checked": { "type": "string", "description": "How the signature of the letter was, only of one that an agent left there" },
                           "result": { "type": "string", "description": "How a change ended, as its page says it" },
                           "why": { "type": "string", "description": "What stopped what was not done. Of what nobody knows there is none" },
                           "url": { "type": "string", "description": "Where it opens, in the portal" }
@@ -19817,7 +19854,7 @@
                           "wrote": { "type": "array", "description": "What somebody wrote, in their very words", "items": { "type": "object", "additionalProperties": false, "required": ["text"], "properties": { "by": { "type": "string" }, "text": { "type": "string" }, "when": { "type": "string" } } } },
                           "text": { "type": "string" },
                           "since": { "type": "string" },
-                          "by_agent": { "type": "string" }, "checked": { "type": "string", "description": "How the signature of the letter was, only of one that an agent left there" },
+                          "by_agent": { "type": "string" }, "change": { "type": "string", "format": "uuid", "description": "Only of what this same agent prepared and nobody has said yes to: with it, it is changed or taken back (oiksys-proposals-v1.md)" }, "checked": { "type": "string", "description": "How the signature of the letter was, only of one that an agent left there" },
                           "result": { "type": "string", "description": "How a change ended, as its page says it" },
                           "why": { "type": "string", "description": "What stopped what was not done. Of what nobody knows there is none" },
                           "url": { "type": "string", "description": "Where it opens, in the portal" }
@@ -19838,6 +19875,7 @@
                           "by": { "type": "string" },
                           "by_you": { "const": true },
                           "waiting": { "const": true, "description": "Only these still wait for a yes" },
+                          "change": { "type": "string", "format": "uuid", "description": "Only of what this same agent prepared and still waits: with it, it is changed or taken back" },
                           "answer": { "type": "string" },
                           "result": { "type": "string" },
                           "why": { "type": "string" },
@@ -22338,6 +22376,7 @@
           "yes_at": { "type": "string", "format": "date-time", "description": "After the yes: when it was. What is missing is tried until 24 hours later" },
           "begins_at": { "type": "string", "format": "date-time", "description": "After the yes: until then nothing has been asked for, and undo takes the yes back" },
           "disabled": { "const": true, "description": "Only while it waits for a yes and the company has its program turned off for agents" },
+          "changed": { "const": true, "description": "Only while it waits for a yes: the agent changed it, and at is when it prepared what there is now" },
           "words": { "type": "object", "additionalProperties": false, "required": ["title", "text"], "description": "Only while it waits for a yes, of a change whose title and text its person can correct: the most characters of each one", "properties": { "title": { "type": "integer", "minimum": 1 }, "text": { "type": "integer", "minimum": 1 } } },
           "parts": { "type": "array", "minItems": 1, "items": {
             "type": "object", "required": ["client", "things", "items", "text", "without"], "properties": {

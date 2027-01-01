@@ -1,5 +1,6 @@
 // A proposal as it was left by its person (oiksys.proposal-card.v1). The record, including the one for administrators,
 // has no words. Read these from the proposal itself, never from a second copy, and only while all of it is still in sight.
+import { WITHDRAWN } from "./change-of-agent.mjs";
 import { fail } from "./context.mjs";
 import { letterNow } from "./first-letter.mjs";
 
@@ -32,7 +33,7 @@ export async function proposalCards(store, tx, { person, looking, id, waiting, d
   const available = [], clients = new Map(), people = [...new Set([person, looking])];
   for (const row of rows) {
     const op = store.reads.actions.get(row.operation), all = parts.get(row.id);
-    if (!op || !all?.length || all.some(part => !part.kept || ["has_key", "mailbox_gone"].includes(part.reason))) continue;
+    if (!op || !all?.length || all.some(part => !part.kept || ["has_key", "mailbox_gone", WITHDRAWN].includes(part.reason))) continue;
     if (row.result === "prepared" && !await waiting(row)) continue;
     const named = JSON.parse(row.named);
     let visible = null;
