@@ -39,14 +39,14 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(Object.keys(said)[0], "Tu primer día");
       assert.doesNotMatch(said["Tu primer día"], /Guía completa/);
       assert.match(said["Falta algo que deberías ver"], /puede que no tengas permiso para verlo\. Dátelo en Administración\./);
-      assert.match(said["Crear una página en Clientes"], /Quien tiene permiso para ver todas las páginas también verá la nueva/);
+      assert.match(said["Añadir un cliente en Clientes"], /Quien tiene permiso para ver todos también lo verá/);
       for (const title of ["Tu primer día", "Qué hay en cada sitio", "Falta algo que deberías ver"]) assert.doesNotMatch(said[title], /herramienta/);
       assert.match(said["Instalarlo en tu ordenador"], /Chrome o Edge.*«Instalar».*Safari.*«Archivo».*«Añadir al Dock»/);
       assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregunta a|\{|null|undefined/);
       assert.match(said["Contar un problema y seguirlo"], /Los que cuenta tu equipo están en Inicio hasta que alguien los contesta/);
       // Each one opens what it says, and what it names is there.
       const follow = async (title, link) => { await go(HELP); await page.locator(".ok-row-main", { hasText: title }).click(); await page.locator(".ok-panel").getByRole("link", { name: link }).click(); };
-      await follow("Crear una página en Clientes", "Abrir Clientes");
+      await follow("Añadir un cliente en Clientes", "Abrir Clientes");
       await page.getByRole("button", { name: "Nuevo cliente" }).waitFor();
       await follow("Dejar entrar a otra persona", "Abrir Administración");
       await page.locator(".adp-put").getByRole("button", { name: "Invitar", exact: true }).waitFor();
@@ -63,7 +63,7 @@ for (const { name, launch, context } of browsers()) {
       // Nobody shares a problem there: whoever tells it reads it, and what they are answered.
       assert.match(said["Contar un problema y seguirlo"], /Lo recibe quien administra\. Cuando te contesten, lo verás en Inicio, en «Avisos», y en «Problemas»\./);
       assert.doesNotMatch(Object.values(said).join(" "), /compart/);
-      assert.deepEqual(Object.keys(said).filter((title) => /Crear una página en Clientes|Dejar entrar/.test(title)), []);
+      assert.deepEqual(Object.keys(said).filter((title) => /Añadir un cliente|Dar o quitar|Dejar entrar/.test(title)), []);
       assert.doesNotMatch(Object.values(said).join(" "), /Dátelo/);
     });
 

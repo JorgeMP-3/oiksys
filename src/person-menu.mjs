@@ -24,7 +24,7 @@ export async function preferences(tools, order, links = () => [], ms = 1000, fac
 }
 
 // OikSys owns the pages. A module comes from its installed path and the shared catalogue, never from a saved view.
-export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), teamTasks = false, connected, workspace, search, events, gallery, changes, leftWaiting, handedIn, tools, order, photo = null, links = [], partial = [], noun = CLIENT_NOUN }) {
+export function personMenu({ matrix, user, see, readable, applications: granted = new Set(), teamTasks = false, pieces = false, connected, workspace, search, events, gallery, changes, leftWaiting, handedIn, tools, order, photo = null, links = [], partial = [], noun = CLIENT_NOUN }) {
   if (user?.is_guest !== false || user.role === "client") return null;
   const role = matrix.roles.find(r => r.id === user.role);
   const pages = [], applications = [], published = [], daily = [], stable = new Map(), about = words(noun);
@@ -101,6 +101,8 @@ export function personMenu({ matrix, user, see, readable, applications: granted 
   if (!user.role) notes.push("choose_role");
   if (user.can_manage_roles === true) can.push("clients");
   if (gallery) can.push("tools");
+  // Uploading a piece in Campañas, of one client or more. That application asks again for each one.
+  if (pieces && index.has("campaigns")) can.push("pieces");
   // Only an owner gives themselves a permission (src/permissions.mjs): anybody else is told who can.
   if (user.is_owner === true) can.push("own_permissions");
   // What the company knows of a client. The store checks it on every read, client by client, so nothing here remembers a yes.

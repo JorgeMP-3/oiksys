@@ -33,7 +33,7 @@ CONTACT = (' A telephone is a data of a person: give it only if they ask for it.
            'prepare nothing yet: ask with the whole name and the client, «¿Julia Brizal, de Cocinas Brizal?», and wait for their yes.')
 WORK = ' Of `work`, `state` is how it is now, `for_day` and `time` when it is for, and `asks` what waits for this person.'
 NOTHING = ('Nothing has all those words. Search once more with one or two others: the name of the thing, a singular, a synonym. If there is nothing again, say only that '
-           'you do not find it: it may not exist or not be for this person, and nobody can tell you which. Do not say that it does not exist.')
+           'you do not find it: it may not exist or not be for this person, and nobody can tell you which. Do not say that it does not exist. If they ask how or where something is done in OikSys, such as adding a client, how_to_in_oiksys has it.')
 MORE = ' There is more than what is here in {names}: say so, or search with one more word.'
 FAILED = ' Could not look in {names}: say so, and never that there is nothing there.'
 PARTIAL = ' Only a part of {names} was looked in: say so, and search with one more word, or again in a moment.'
