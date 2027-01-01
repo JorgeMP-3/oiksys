@@ -312,13 +312,18 @@ test("only a successful sign-in remembers the device choice and a password clear
   await begin("__Host-nexo-face=other", false);
   claims = { issuer, subject: "unknown", usedPasskey: true, mfa: true };
   const refused = await begin("", false);
-  assert.equal(preference(await refused()), undefined);
+  const response = await refused();
+  assert.equal(response.headers.get("location"), "/?aviso=sin-vinculo");
+  assert.equal(preference(response), undefined);
   claims = { ...claims, subject: "initial" };
   const face = await begin("", false);
   assert.equal(preference(await face()), note + "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=31536000");
   claims.usedPasskey = false;
   const password = await begin(note, true);
   assert.equal(preference(await password()), "__Host-nexo-face=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
+  // Another tab could have set the preference while this sign-in was in flight.
+  const firstPassword = await begin("", false);
+  assert.equal(preference(await firstPassword()), "__Host-nexo-face=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
 });
 
 test("an account that lost its access does not keep the browser for itself", async t => {

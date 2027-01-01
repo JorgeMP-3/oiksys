@@ -1361,7 +1361,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         });
         const issued = [cookie(FLOW, "", 0), cookie(COOKIE, session.cookie, Math.floor(store.ttl / 1000))];
         // Keep only the last successful method across sign-out, never a person or a credential.
-        if (rememberFace && (claims.usedPasskey || cookies(req).has(FACE)))
+        if (rememberFace)
           issued.push(claims.usedPasskey === true ? cookie(FACE, "1", 365 * 86400) : cookie(FACE, "", 0));
         res.setHeader("set-cookie", issued);
         const next = safeNext(flow.next) ?? "/";
