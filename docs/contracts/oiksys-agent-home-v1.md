@@ -15,6 +15,7 @@ nothing is decided, sent, marked as seen or put off from here. To leave there wh
 
 | What | With what it is read |
 |---|---|
+| Their [first days](oiksys-bff-my-arrival-v1.md), when Inicio welcomes them | The line of Inicio. A colleague's appointment or confirmed note needs the same read as below |
 | What an application puts in Inicio that has a read or more in «Permitir», as Citas and Tareas | The line of Inicio, and also any one of those reads. Without it, not a row nor an appointment of it |
 | What one puts there that has none, as Campañas: the piece, who asks and **the words of the change that they ask for** | The line of Inicio |
 | The questions between areas, what is known of a client and nobody has confirmed, what changed in it and what an agent proposed for it | Also «Lo que sabemos», that comes with the connection |
@@ -36,13 +37,33 @@ What stays closed is named in `not_allowed`, with the name of its place, only to
 | Which rows there are and in which order, how many wait and the appointments of a day | [`home-model.js`](../../public/_frame/v1/home-model.js) |
 | What each row says: its name, its line, who said what of it, and how what could not be read is called | [`home-words.js`](../../public/_frame/v1/home-words.js) |
 | What is asked again, what failed | [`home-state.js`](../../public/_frame/v1/home-state.js) |
+| When to show the welcome, which clients and which colleagues come first | [`first-day.js`](../../public/_frame/v1/first-day.js) |
 | How a change that an agent prepared ended, and why | [`agent-record.js`](../../public/_frame/v1/agent-record.js), [`proposals-model.js`](../../public/_frame/v1/proposals-model.js) |
 
 Whoever changes what Inicio shows changes it there, and both change. `tests/agent-home-page.test.mjs` opens the page of four people in a browser, reads it, and compares it with what their agents are told: it fails when
 one of the two changes alone.
 
 **What only the browser of that person knows, the agent does not,** and the connector says so: what they left for later comes in its place as if they had not, the news that they have already seen are still news, but for [the answers to their questions](#what-the-connector-asks), and
-what somebody withdrew today is told each time and not once. What is on the page beside what waits is not here either: what was done since yesterday, their clients and their pictures.
+what somebody withdrew today is told each time and not once. What was done since yesterday, the ordinary list of clients and their pictures stay on the page.
+
+## Their first morning
+
+When Inicio welcomes this person, the answer also has `arrival`. The connector leads with it even when nothing waits.
+
+```json
+{ "arrival": {
+  "invited_by": "Marta Vidal",
+  "clients": [{ "id": "cl_…", "name": "Obrador Lumbre", "by": "Marta Vidal", "url": "/next/clientes/?cliente=cl_…" }],
+  "more": 0,
+  "team": [{ "name": "Marta Vidal", "line": "Administra. Si te falta algo, pídeselo" }],
+  "guide": { "title": "Tu primer día", "url": "/next/guias/?abrir=primer-dia" }
+} }
+```
+
+- Only during the same seven days from first sign-in as [my-arrival](oiksys-bff-my-arrival-v1.md), with an invitation, at least one client and a quiet Inicio. The portal checks that in the last permission snapshot. Otherwise this field is absent. There is no person to choose or date to pass in.
+- `invited_by` and each `by` are names, omitted when unknown. Of the clients the agent can read, up to four come first, with today's appointments first. `more` counts the others. «La oficina» never counts as a client here.
+- `team` has up to four names and the lines that go with them, including whom to ask for access. These come from today's appointments, recent approvals already sent to Inicio, confirmed notes and the colleagues [this person can ask](oiksys-bff-my-team-v1.md). A separate application read on the page of a client is outside the Inicio pass, so a detail or an ordering that depends on that read can be missing. No directory, person identifiers, photos or addresses. As for other rows, the portal records the clients and the versions of the notes it quotes.
+- `guide` goes to «Tu primer día» at the address the page uses in this installation. The connector makes that address and the client links absolute.
 
 ## What the connector asks
 

@@ -9,11 +9,19 @@ import { endingFor } from "./change-ending.mjs";
 import { WITHDRAWN } from "./change-of-agent.mjs";
 import { fail } from "./context.mjs";
 import T from "./es.mjs";
+import { FIRST_DAY_GUIDE } from "./frame-entry.mjs";
 import { REPLY } from "./mail-reply.mjs";
+import { arrivalIn } from "./my-arrival.mjs";
+import { byName } from "./my-clients.mjs";
 import { ownWords } from "./own-words.mjs";
+import { readable } from "./people.mjs";
+import { photosOf } from "./photos.mjs";
 import { searchRateLimit } from "./search-rate-limit.mjs";
 import { saidOf } from "../public/_frame/v1/agent-record.js";
 import { readsOf } from "../public/_frame/v1/agent-reads.js";
+import { clientPageOf } from "../public/_frame/v1/client-id.js";
+import E from "../public/_frame/v1/es.js";
+import { calmFor, confirmedOf, givenOf, inFront, teamOf } from "../public/_frame/v1/first-day.js";
 import { addressOf, countOf, listed, localDay, notedBy, ofDay } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { createHome } from "../public/_frame/v1/home-state.js";
@@ -61,12 +69,12 @@ function sentIn(body, clients) {
 
 export class AgentHome extends AgentLook {
   /**
-   * @param {{ page: (identity: object) => Promise<object | null>, portal: Record<string, (identity: object, params: URLSearchParams) => Promise<object>>, did: AgentReads, timeZone: string, now: () => number, limit?: number, wakes?: number, answers?: number }} o
+   * @param {{ page: (identity: object) => Promise<object | null>, portal: Record<string, (identity: object, params: URLSearchParams) => Promise<object>>, did: AgentReads, requests: RequestStore, timeZone: string, now: () => number, limit?: number, wakes?: number, answers?: number }} o
    *   `page`: what the server says in the page of that person (person-menu.mjs). `portal`: what it answers to each read of Inicio that is its own. `did`: what their agents have done
    */
-  constructor(reads, { page, portal, did, timeZone, now, limit = LIMIT, wakes = WAKES, answers = ANSWERS, log = console.error }) {
+  constructor(reads, { page, portal, did, requests, timeZone, now, limit = LIMIT, wakes = WAKES, answers = ANSWERS, log = console.error }) {
     super(reads, { id: HOME_READ, dueno: HOME, purpose: T.agentHome.purpose });
-    Object.assign(this, { page, portal, did, timeZone, now, limit, wakes, answers, log, may: searchRateLimit(now, PER_SECOND) });
+    Object.assign(this, { page, portal, did, requests, timeZone, now, limit, wakes, answers, log, may: searchRateLimit(now, PER_SECOND) });
   }
 
   /** Whether what their agents prepared in a program is for this one: its person lets it read there or, where nothing is read, prepare there. `none`: that person has nothing there now, and there is nothing to allow. */
@@ -188,9 +196,36 @@ export class AgentHome extends AgentLook {
     const words = homeWords({ data, timeZone: this.timeZone, now }), lacks = home.lacks(), state = Object.entries(home.state().sources);
     // An application that this person has and that is not in their page: who may read it could not be known.
     const unread = data.sources.includes("requests") ? scope.apps.filter(({ op }) => op.app.menu && !items.some(({ home: at }) => at === op.path)).map(({ op }) => op.app.label) : [];
-    return { beside: scope.beside, lists: home.lists(), beyond: home.beyond().mine, words, became, names, closed: { ...closed, not_allowed: [...closed.not_allowed, ...(shut.length ? [T.agentSearch.known] : [])], not_offered: [...closed.not_offered, ...words.sourceNames(outside)] },
+    return { beside: scope.beside, lists: home.lists(), recent: home.recent(), beyond: home.beyond().mine, words, became, names, closed: { ...closed, not_allowed: [...closed.not_allowed, ...(shut.length ? [T.agentSearch.known] : [])], not_offered: [...closed.not_offered, ...words.sourceNames(outside)] },
       failed: [...words.sourceNames([...lacks.missing, ...state.filter(([, { kind }]) => kind === "loading").map(([id]) => id)]), ...unread, ...(became ? [] : [T.agentHome.became])],
       partial: words.sourceNames([...lacks.partial, ...lacks.more.map(({ id }) => id), ...home.lacking()]) };
+  }
+
+  /** Read the welcome under the final permission lock, after any slow application. The agent has only the work the
+   * application already gave Inicio. Its pass cannot open a separate work block on the client's page. */
+  async #welcome(tx, scope, data, day, recent, known) {
+    const all = givenOf(scope.clients).sort(byName);
+    if (!all.length) return null;
+    const { context } = this.reads, { roles } = context.permissions, { identity } = scope;
+    const first = await arrivalIn(tx, { roles, membership: roles.membership, now: this.now, clients: () => all, requests: this.requests }, identity);
+    if (!first) return null;
+    const { askable, ask, invited, given } = first, able = new Set(askable.map(one => one.id)), by = new Map(given.map(one => [one.client, one.by?.name]));
+    const clients = inFront(all, day), texts = new Map(), works = new Map(), timeZone = this.timeZone, now = new Date(this.now());
+    for (const { id } of clients) works.set(id, recent.filter(one => one.client?.id === id).map(one => ({ ...one, since: one.at, done: true })));
+    if (scope.known) {
+      const allowed = new Set(await context.reads(tx, identity.id));
+      for (const { id } of clients) if (allowed.has(id)) texts.set(id, confirmedOf({ texts: (await context.texts(tx, id)).map(one => one.view) }));
+      // As on the page, the name in an old note alone is no sign that its author still works here.
+      const authors = [...texts.values()].flat().flatMap(one => [one.by, one.wrote]);
+      const photos = await photosOf(tx, authors.map(person => person.id));
+      for (const person of authors) { person.name = readable(person.name); person.photo = photos.get(person.id); }
+    }
+    const clock = new Intl.DateTimeFormat("sv-SE", { timeZone, hour: "2-digit", minute: "2-digit" }).format(now);
+    const team = teamOf({ clients, today: day, works, texts, ask, here: person => able.has(person.id) || Boolean(person.photo), askable, me: identity.id, now, clock, timeZone });
+    for (const { text, client } of team) if (text) known.push({ client, id: text.id, version: text.version });
+    return { ...only({ invited_by: invited.by?.name }), clients: clients.map(({ id, name }) => only({ id, name, by: by.get(id), url: clientPageOf(id, PAGES.clients) })),
+      more: all.length - clients.length, team: team.map(({ person, line }) => ({ name: person.name, line })),
+      guide: { title: E.firstDay.title, url: data.guides ? FIRST_DAY_GUIDE : PAGES.guias + "?abrir=primer-dia" } };
   }
 
   async look(given) {
@@ -213,18 +248,20 @@ export class AgentHome extends AgentLook {
     const date = one => only({ time: one.shows.hour, title: nameOf(one), ...(one.due === today ? {} : { for_day: one.due }), client: clientOf(one), noted_by: notedBy(one, data.person)?.name, past: one.urgency === "past", text: cut(one.body, MOST.text), url: at(one) });
     const day = ofDay(lists, today).sort((a, b) => (a.shows.hour < b.shows.hour ? -1 : 1)).slice(0, MOST.day), next = lists.coming.filter(({ due }) => due > today).slice(0, MOST.next), notices = lists.arrived.filter(({ source, reply }) => source !== "changes" && !reply).slice(0, MOST.notices), replies = lists.replies.slice(0, MOST.notices);
     const out = [...replies, ...waits, ...day, ...next, ...notices];
-    await this.held(given, async (tx, after) => {
+    const arrival = await this.held(given, async (tx, after) => {
       // It is only for whoever may still read it. With anything changed meanwhile, it is asked for again.
       if (after.mark !== before.mark) fail(503, "unavailable");
       this.reads.check({ given });
       const known = out.filter(({ source, client }) => ["unconfirmed", "context"].includes(source) && client?.id).map(({ id, version: which, client }) => ({ client: client.id, id, version: which }));
-      await this.record(tx, given, [...out.flatMap(({ client, list }) => [client?.id, letterTo(list)?.client.id, ...(list?.parts ?? []).map(part => part.client?.id)]), ...(became?.rows ?? []).flatMap(({ id, clients = [] }) => [letterTo(names.get(id))?.client.id, ...clients.map(one => one.id)])], known);
+      const first = calmFor(lists, data.person, seen.beyond) ? await this.#welcome(tx, after, data, day, seen.recent, known) : null;
+      await this.record(tx, given, [...(first?.clients ?? []).map(one => one.id), ...out.flatMap(({ client, list }) => [client?.id, letterTo(list)?.client.id, ...(list?.parts ?? []).map(part => part.client?.id)]), ...(became?.rows ?? []).flatMap(({ id, clients = [] }) => [letterTo(names.get(id))?.client.id, ...clients.map(one => one.id)])], known);
+      return first;
     });
     this.reads.check({ given });
     // As over the list of the page: who answered, and what was asked.
     const answers = replies.map(one => only({ title: one.reply, says: one.title, from: labelOf(one), client: clientOf(one), since: words.since(one.at), url: at(one) }));
     const once = list => [...new Set(list)], noun = this.reads.noun();
-    return { schema_version: AGENT_HOME_SCHEMA, today, ...only({ answers }), count, waits: waits.map(one => line(one)), more: Math.max(0, count - waits.filter(one => !isGone(one)).length), day: day.map(date), next: next.map(date), notices: notices.map(one => line(one, "arrived")),
+    return { schema_version: AGENT_HOME_SCHEMA, today, ...only({ arrival, answers }), count, waits: waits.map(one => line(one)), more: Math.max(0, count - waits.filter(one => !isGone(one)).length), day: day.map(date), next: next.map(date), notices: notices.map(one => line(one, "arrived")),
       prepared: (became?.rows ?? []).map(({ id, ...one }) => ({ ...one, ...only({ ...which(names.get(id)), change: change(id) }) })), prepared_more: became?.more ?? 0,
       failed: once(seen.failed), partial: once(seen.partial), disabled: once(seen.closed.disabled), not_allowed: once(seen.closed.not_allowed), not_offered: once(seen.closed.not_offered), ...(seen.beside.length ? { outside: seen.beside } : {}), ...(noun ? { client_noun: noun } : {}) };
   }

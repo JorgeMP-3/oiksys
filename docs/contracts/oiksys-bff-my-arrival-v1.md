@@ -4,6 +4,8 @@
 who gave them each client. **Only of oneself:** it takes no parameter, and nobody reads the one of another here. Whoever administers
 has the same facts of everybody in [the log](oiksys-team-v1.md#the-log-get-apiadminaudit-oiksysauditv1).
 
+[`my_home`](oiksys-agent-home-v1.md#their-first-morning) uses this same selection for its own person under the existing Inicio permission. It has no access to this session route.
+
 ```json
 {"schema_version": "oiksys.bff-my-arrival.v1", "arrival": {
   "invited": {"by": {"id": "<uuid>", "name": "Marta"}, "at": "2026-12-31T09:05:00.000Z"},

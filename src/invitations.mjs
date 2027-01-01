@@ -1,5 +1,9 @@
 import { forgetPerson } from "./views.mjs";
 import { SERVICES } from "./installation.mjs";
+import { CLIENT_ID } from "./clients.mjs";
+import { scope } from "./permissions.mjs";
+import { officeChanges } from "../public/_frame/v1/admin-model.js";
+import { COMPANY as OFFICE } from "../public/_frame/v1/es-known-topics.js";
 import { randomUUID } from "node:crypto";
 import { UUID } from "./roles.mjs";
 import { IdentityMap } from "./auth-oidc/identity-map.mjs";
@@ -126,6 +130,26 @@ export class Invitations {
     }
     return required;
   }
+  /** Only a choice made in the invitation form. The role and both lists are still the ones the inviter saw.
+   * A personal list replaces the role's list, so keep its other entries and write only the exceptions needed. */
+  async office(tx, actor, user, role, { id, read, version, revision }) {
+    const permissions = this.roles.permissions;
+    check(await this.roles.mayManage(tx, actor, { people: [user] }), 403, "forbidden");
+    const [listed, known] = await permissions.reaches(actor, [["clientes", "leer"], ["context", "leer"]], tx);
+    check(listed.has(id) && known.has(id), 403, "forbidden");
+    const active = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active'"), offices = active.filter(one => one.name === OFFICE);
+    const [registry] = await tx.query("SELECT revision FROM oiksys_client_registry");
+    check(offices.length === 1 && offices[0].id === id && revision === Number(registry.revision) && version === await permissions.version(tx), 409, "version_conflict");
+    const { tree, invalid } = await permissions.templateRows(tx, role);
+    check(!invalid.some(one => ["clientes", "context"].includes(one.app) && one.action === "leer"), 409, "version_conflict");
+    const projects = await tx.query("SELECT project_id FROM oiksys_plane_owners WHERE client_id=$1", [id]);
+    const changes = officeChanges(tree[role], { id, read }, active, new Map(projects.map(row => [row.project_id, id]))).map(change => {
+      const { app } = change, clients = scope(app, change.clients);
+      check(clients, 400, "invalid_invitation", "office");
+      return { kind: "persona", subject: user, app, action: "leer", clients };
+    });
+    if (changes.length) await permissions.write(tx, actor, changes, {}, {}, []);
+  }
   /** `later`: only the person, prepared. Their first mail is asked for apart (`release`). */
   async create(actor, body, authorized, { later = false } = {}) {
     const { nombre, correo, role } = body ?? {};
@@ -134,6 +158,10 @@ export class Invitations {
     check(typeof correo === "string" && correo.length <= 254 && EMAIL.test(correo), 400, "invalid_invitation", "correo");
     const guest = role === "client";
     check(this.roles.matrix.roles.some(r => r.id === role) && (!guest || !SERVICES.plane), 400, "invalid_invitation", "role");
+    const { office } = body;
+    if (Object.hasOwn(body, "office")) check(!guest && !later && typeof office?.id === "string" && CLIENT_ID.test(office.id)
+      && typeof office.read === "boolean" && Number.isSafeInteger(office.version) && Number.isSafeInteger(office.revision)
+      && Object.keys(office).length === 4, 400, "invalid_invitation", "office");
     const planeRequested = Object.hasOwn(body, "plane");
     check(!planeRequested || SERVICES.plane, 409, "plane_unavailable");
     // Only Equipo can read the actor's eligible candidates. Keep UUID assignment closed until the BFF can verify it.
@@ -160,6 +188,7 @@ export class Invitations {
       if (!guest) {
         await tx.run("INSERT INTO role_assignments (user_id,role,confirmed_by,updated_at) VALUES ($1,$2,$3,$4)", [userId, role, actor.id, now]);
         await tx.run("INSERT INTO role_audit (actor_id,target_id,previous_role,new_role,confirmed_at) VALUES ($1,$2,NULL,$3,$4)", [actor.id, userId, role, now]);
+        if (office) await this.office(tx, actor.id, userId, role, office);
       }
       await tx.run(`INSERT INTO invitations (id,user_id,name,email,role,actor,state,operation_id,next_attempt,created,updated,plane_requested)
         VALUES ($1,$2,$3,$4,$5,$6,$9,$1,$7,$7,$7,$8)`, [id, userId, nombre.trim(), correo, role, actor.id, now, planeRequested, later ? "prepared" : "pending"]);
