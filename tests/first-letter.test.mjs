@@ -356,7 +356,7 @@ test("of what waits in Inicio the agent is told a letter to a contact as the pag
   assert.equal((await yes(await of(), { subject: "Solo mío", text: "Lo he cambiado antes." })).status, 200);
   assert.equal((await member.api(LIST, "POST", { id: taken, decision: "undo" })).status, 200);
   assert.deepEqual([(await of()).state, (await of()).subject], ["prepared", "El cartel de Reyes"]);
-  assert.deepEqual((await member.api("/api/bff/v1/unsent")).body.unsent.map(({ thing, words }) => [thing, words]), [["change:" + taken, { subject: "Solo mío", text: "Lo he cambiado antes." }]]);
+  assert.deepEqual((await member.api("/api/bff/v1/unsent")).body.unsent.map(({ thing, words }) => [thing, words]), [["change:" + taken, { subject: "Solo mío", text: "Lo he cambiado antes.", at: (await of()).at }]]);
   const back = await look(), waits = by(back, taken);
   assert.deepEqual([waits.title, waits.says], ["Correo para Inés Lumbre, de Obrador Lumbre", "El cartel de Reyes · «El cartel está listo.»"]);
   assert.doesNotMatch(JSON.stringify(back), /Solo mío|cambiado antes/);
