@@ -1,7 +1,8 @@
 // The agent of a person reads the guides that this person has in Ayuda (oiksys.agent-guides.v1): the same ones, with the same steps, and no other.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { connector } from "../test-support/connected-agents.mjs";
@@ -25,7 +26,7 @@ async function office(t) {
   };
   for (const person of [OWNER, READER]) await agents(person, "*");
   const find = async (agent, words, more = {}) => { f.clock.now += 3_000; return f.agent(agent.person_id, undefined, { path: FIND, connection: agent.id, program: agent.program, words, ...more }); };
-  return { ...f, wire, agents, find };
+  return { ...f, wire, dist, agents, find };
 }
 
 test("who may add a client is told how, in the words of the screen, and who may not hears of no such button", async t => {
@@ -56,12 +57,25 @@ test("who may add a client is told how, in the words of the screen, and who may 
 test("a guide is found by its title, by other words and by a step, and what is not a question is refused", async t => {
   const f = await office(t), agent = await f.wire.connect(f.db, READER), ids = async words => (await f.find(agent, words)).body.found?.map(({ url }) => url.split("=")[1]);
   assert.deepEqual([await ids("¿Instalarlo en un iPhone?"), await ids("teléfono Safari"), await ids("relámpago")], [["iphone"], ["iphone"], []]);
-  for (const words of ["", "a", "x".repeat(101), "dos\nlíneas", 7]) assert.equal((await f.find(agent, words)).status, 400, String(words));
+  for (const words of ["", "a", "x".repeat(101), "dos\nlíneas", "iPho\u200bne", 7]) assert.equal((await f.find(agent, words)).status, 400, String(words));
   assert.equal((await f.find(agent, "iPhone", { client: "x" })).status, 400);
   let last; for (let i = 0; i < 12; i++) { last = await f.agent(agent.person_id, undefined, { path: FIND, connection: agent.id, program: agent.program, words: "iPhone" }); }
   assert.equal(last.status, 429);
   Object.assign(agent, { ended_at: 1, ended_by: "person" });
   assert.equal((await f.find(agent, "iPhone")).status, 404);
+});
+
+test("with a permission that changes while the guides are read, none is given, and the next call goes by the new one", async t => {
+  const f = await office(t), here = await f.client("Pan de Ayer"), agent = await f.wire.connect(f.db, READER), file = f.dist + "/next/guias/index.html", html = await readFile(file, "utf8");
+  // The page is a pipe: whoever reads it waits, with the person already looked at, until it is written here.
+  await rm(file); execFileSync("mkfifo", [file]);
+  const asked = f.find(agent, "iPhone"), pipe = await open(file, "w");
+  await f.give(READER, here, "clientes.leer");
+  await pipe.writeFile(html); await pipe.close();
+  const { status, body } = await asked;
+  assert.deepEqual([status, body.found, body.error.code], [503, undefined, "unavailable"]);
+  await rm(file); await writeFile(file, html);
+  assert.equal((await f.find(agent, "iPhone")).status, 200);
 });
 
 test("a piece and the tasks of the team have a guide where they are, for whoever can do it", () => {
