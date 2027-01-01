@@ -1,7 +1,7 @@
 # oiksys.private-pages.v1
 
 A member of the team can ask a connected agent for a private preview and try it as Vera or Leo.
-A second, independent choice lets only the author try it with clients the writing agent can already read.
+A second, independent choice lets only the author try it with clients the writing connection may read at that moment.
 Both choices start off. Nothing is handed in or published. No draft can write or keep what somebody enters.
 
 ## Opening it
@@ -141,7 +141,7 @@ the portal checks that exact pair and the current permissions again before issui
 ticket. Choosing Vera or Leo explicitly tries that invented view without changing the saved choice.
 A new displayed revision starts with invented data, including after a change of writer. A failed
 build leaves the existing display and choice intact. A replacement grant cannot restore the choice.
-A missing permission, an unavailable check or a disabled switch gives only an invented preview.
+A missing base permission, an unavailable check or a disabled switch gives only an invented preview.
 `GET /api/bff/v1/private-pages/<id>` returns `id`, `nombre` and displayed `version`. In the last week it also returns the bar’s `expiry_notice`. In an invented
 preview the outer portal can send `X-Private-Draft-Offer` to recheck the button (`offered`).
 In a personal view it sends the view header to recheck access.
@@ -162,7 +162,7 @@ The existing [browser limits](oiksys-caja-v1.md#known-limit) still apply. The ru
 
 Migration 75 stores the optional read names alongside the successful display. A quoted literal in
 any submitted file (including a comment) declares a name from the table. The portal shows the full
-declaration before a choice. A failed edit cannot change it. A build from a portal of before, including
+declaration before a choice. A failed edit cannot change it. A build from an earlier portal, including
 one made after a rollback, has only the original three reads. A declared name grants nothing by itself.
 
 The template exports `usePageRead(name)` from `./page`. Call it once for the list. The frame supplies
@@ -209,7 +209,6 @@ the private bar. The outer page chooses fixed sentences. Warnings grow below the
 button never moves over the page. A pointer press immediately after the button moves is ignored. The box is untrusted and may give a wrong
 warning or none at all. The check is local to the tab. There is no reporting endpoint. No result,
 count, label, device or time of the check goes to the agent. The author can choose what to tell it.
-
 
 Open before use by real people: it is unknown whether shared load could make `read_page` latency
 reveal something about interactions in a draft. The local rate limit bounds requests from the frame.

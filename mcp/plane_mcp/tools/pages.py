@@ -85,7 +85,7 @@ WORDS. Short, as said aloud to whoever opens the page, who is not technical. The
 useCapability reads: bff.my-clients {clients:[{id,name}]}, bff.my-name {id,name:string|null}, bff.my-team {people:[{id,name}]}.
 From "./page", usePageRead("appointments.next@1") gives {status:"loading"|"ready"|"error", items:[{client_id,date,time}], message:string, unavailable:string[]} (next appointment per client, YYYY-MM-DD, HH:MM). Show message if present. Never treat unavailable client ids as empty.
 usePageRead("get_client_context") same shape, items:[{client_id,name,phone:string|null}] for all contacts. Join each list to bff.my-clients by client_id.
-usePageRead("plane-tasks.mine@1") same shape, items:[{client_id,title,state,due:string|null}] for my open tasks. Call each needed hook once with that literal, never per client.
+usePageRead("plane-tasks.mine@1") same shape, items:[{client_id,title,state,due:string|null}] for my open tasks. Call each needed hook once with that literal. For meeting sheets use Sheets cols={1}, four columns within each row, plain 10–12pt text, one line per task or contact. Fit only client names.
 For a page from another connection or before this feature, personal use requires all source files in a single build. For changes read_page(id), then write_page(id, base=revision, edits=[{file,find,replace}]) or replace only changed files. find must match once. 32 KiB per file, 64 KiB total. While waiting tell the person their page is queued. While waiting or building call read_page again, never resend. A page that is open shows the new version by itself, so never ask them to reload it. For busy retry with only id and base."""
 
 

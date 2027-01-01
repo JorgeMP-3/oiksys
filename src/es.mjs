@@ -46,7 +46,7 @@ export default {
     private: "Borrador privado.", invented: "Datos inventados.", as: "Probar como",
     mine: "Con mis clientes", personal: "Estás viendo tus clientes.",
     explain: "Solo tu agente ha visto el código y, si eliges tus clientes, esta versión podrá leer tu nombre y los de los clientes que ambos veis cada vez que la abras.",
-    explainReads: parts => `Solo tu agente ha visto el código. Con tus clientes, esta versión podrá leer tu nombre, los de tus clientes y ${new Intl.ListFormat("es").format(parts)} dentro de lo que ese agente tenga permitido.`,
+    explainReads: parts => `Solo tu agente ha visto el código. Si eliges tus clientes, la página podrá leer ${new Intl.ListFormat("es").format(["tu nombre", "los de tus clientes", ...parts])} si tu agente tiene acceso.`,
     details: {
       "get_client_context": "sus contactos y teléfonos",
       "appointments.next@1": "sus próximas citas",
