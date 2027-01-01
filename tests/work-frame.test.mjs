@@ -26,7 +26,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
 
     open("resizing an open search keeps its words, keyboard and way back to the button", "/equipo/", async ({ page }) => {
       const button = page.locator("[data-ok-search-open]"), field = page.locator("[data-ok-search-input]");
-      await button.click();
+      await button.press("Enter");
       await field.fill("nortelia");
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 844 });
