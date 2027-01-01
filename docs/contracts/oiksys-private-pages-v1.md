@@ -109,9 +109,29 @@ require the session again, an iframe request from the same origin and the displa
 There is no public JavaScript or stylesheet URL for a draft. The authenticated document carries
 both bundles under their individual CSP hashes. Its style carries the portal's Archivo font as a
 data URL and the `--ox-font` fallback that selects it. The print sheet therefore keeps Archivo even
-when the guard drops links to the shell's stylesheets. This requires no change to CORS, the allowed
-style sources or the switch for published tools. The outer frame checks for a new revision
+when the guard drops links to the shell's stylesheets. The outer frame checks for a new revision
 every four seconds while visible and reloads the same address.
+
+### File requests
+
+The portal gives each opening a separate folder under the displayed revision. The folder name
+lets the portal count requests from the isolated frame, which can arrive without a cookie.
+It grants no access. Only the portal can open the document and print sheet with the author's session.
+Both load the fixed portal scripts and styles first. A second browser policy then prevents further
+loads of shared scripts, styles and fonts. Blocked loads in these two documents send no CSP reports.
+Embedded pictures and the bundled font need no request.
+
+For other files in the folder, a draft starts with 32 requests and recovers two per second, up to 32.
+All the author's drafts together start with 96 and recover six per second, up to 96. Two windows
+or a new revision share the same limits. There are no separate draft files to serve. Even the first
+miss gets a 404 before any session or database lookup. Once either limit is exceeded the portal
+returns 429 for the rest of that opening. The limits live in one portal process and reset on restart.
+
+The outer page sends `?frame=<opening>` on the visible tab's version request. After 32 file
+requests the frame can bring one check forward. Only the server can mark that opening as
+`limited: true` in the author's reply. The portal closes the frame and sheet,
+asks the author to have their agent simplify the page and keeps checking for a new revision.
+Other pages and the [read limits](#read-limits) are independent.
 
 The relay reads `GET /api/bff/v1/private-pages/<id>/<version>/<alias>/<capability>` for
 `bff.my-clients`, `bff.my-name`, `bff.my-team` and any declared [additional reads](#additional-reads). By default these are
@@ -238,6 +258,7 @@ button never moves over the page. A pointer press immediately after the button m
 warning or none at all. The check is local to the tab. There is no reporting endpoint. No result,
 count, label, device or time of the check goes to the agent. The author can choose what to tell it.
 
-Open before use by real people: it is unknown whether shared load could make `read_page` latency
-reveal something about interactions in a draft. The local rate limit bounds requests from the frame.
-It does not establish that the timing of the agent's own calls is independent of them.
+The portal sends `read_page` and `list_pages` replies at the next half second measured from the
+start of each call. A reply ready in 510 ms waits until one second. This includes errors and a
+request for another author's page. The portal releases the database and the agent's turn before
+waiting. `write_page` does not wait for this clock. Network time and scheduling can still add delay.

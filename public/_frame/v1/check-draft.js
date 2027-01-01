@@ -1,6 +1,22 @@
 // Local hint in the author's tab only. The outer page chooses its own fixed words.
 (() => {
   const { origin } = new URL(document.currentScript.src);
+  // A busy frame can keep asking until the next four-second check. Prompt
+  // that check once, without sending any address, count or page content.
+  if (globalThis.PerformanceObserver) {
+    const folder = new URL(".", location.href).href, burst = Number(document.currentScript.dataset.files);
+    let files = 0;
+    const observer = new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) {
+        if (entry.name.startsWith(folder) && ++files > burst) {
+          observer.disconnect();
+          parent.postMessage({ tipo: "oiksys.draft-files.v1" }, origin);
+          break;
+        }
+      }
+    });
+    observer.observe({ entryTypes: ["resource"] });
+  }
   let error = false, sent = false;
   const failed = () => { error = true; };
   addEventListener("error", failed);

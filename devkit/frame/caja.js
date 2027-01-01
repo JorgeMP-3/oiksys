@@ -56,8 +56,10 @@ if (placed && data) {
     clearTimeout(leaving); relay?.close(); port?.close(); relay = port = null;
     window.removeEventListener("message", hear); notices.clear();
     frame.remove();
+    if (why === "draft-limit") return;
     const notice = document.querySelector("[data-caja-cerrada]"); if (notice) { notice.textContent = es.closed[why] ?? es.closed.other; notice.hidden = false; }
   };
+  if (config.draftFrame) frame.addEventListener("oiksys:draft-limit", () => close("draft-limit"), { once: true });
   const hear = ({ source, data }) => {
     if (source === null || source !== frame.contentWindow || data?.v !== VERSION) return;
     if (data.tipo === "oiksys-caja.v1/notice") notices.say(data.what, data.detail);

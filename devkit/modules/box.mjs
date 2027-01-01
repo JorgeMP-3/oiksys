@@ -109,7 +109,8 @@ const policy = (origin, name, { scripts, styles = "", sandbox }) => {
   return ["default-src 'none'", `script-src ${scripts}`, `style-src ${own} ${shell} ${origin}/styles.css ${origin}/nexo-ui.css${styles}`,
     `img-src ${own} data:`, `font-src ${own} ${origin}/brand/ ${origin}/_frame/v1/fonts/ data:`, `media-src ${own}`, "connect-src 'none'", "frame-src 'none'",
     "worker-src 'none'", "manifest-src 'none'", "object-src 'none'", "form-action 'none'", "base-uri 'none'",
-    `frame-ancestors ${origin}`, `sandbox ${sandbox}`].join("; ") + REPORTS;
+    // A draft's blocked loads must not turn into calls to a shared reporting endpoint.
+    `frame-ancestors ${origin}`, `sandbox ${sandbox}`].join("; ") + (name.startsWith("~draft-") ? "" : REPORTS);
 };
 export const toolCsp = (origin, name) => policy(origin, name, { scripts: `${origin}${GUARD} ${origin}${INSIDE} ${origin}/m/${name}/ ${origin}/_shell/v1/`, sandbox: SANDBOX });
 // The two files of a private draft are carried inside the authenticated frame document. No public
@@ -125,6 +126,11 @@ export const draftCsp = (origin, name, scriptHash, styleHash) => policy(origin, 
 export const PAPER = "~paper.html", PAPER_SCRIPT = "/herramientas/paper.js";
 export const paperCsp = (origin, name) => policy(origin, name, { scripts: `${origin}${GUARD} ${origin}${PAPER_SCRIPT}`, styles: " 'unsafe-inline'", sandbox: "allow-scripts allow-modals" });
 export const paperPage = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title></title><script src="${GUARD}"></script><script src="${PAPER_SCRIPT}"></script></head><body></body></html>\n`;
+// Once the portal's own files have loaded, a draft may no longer ask for more
+// copies of shared styles, scripts or fonts. Its pictures stay in its folder.
+export const draftSheets = '<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/_shell/v1/shell.css">';
+export const draftPolicy = hash => `<meta http-equiv="Content-Security-Policy" content="script-src ${hash ? `'sha256-${hash}'` : "'none'"}; style-src ${hash ? "'none'" : "'unsafe-inline'"}; font-src data:">`;
+export const draftPaper = paperPage.replace("</head>", draftSheets + draftPolicy() + "</head>");
 // CSP of everything that is not the document of the tool (code, styles, images…): opened alone, an SVG or anything else
 // runs nothing and does not navigate. As a resource of its document it is used just the same: this CSP does not affect
 // it.

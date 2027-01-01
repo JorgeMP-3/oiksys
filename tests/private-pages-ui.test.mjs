@@ -77,4 +77,26 @@ test("draft warnings stay in the author's tab and use only portal words", {
   assert.deepEqual(writes, ["POST"]);
   writes.length = 0;
   await checkBar();
+
+  // The trusted bar stops a busy personal document, including its print and
+  // relay controls. The check for a new build keeps working after it closes.
+  await button.press("Enter");
+  await page.locator("[data-private-draft] button[aria-pressed=true]").waitFor();
+  await page.frameLocator("iframe[data-caja]").getByRole("textbox").evaluate(input => {
+    for (let i = 0; i < 80; i++) {
+      const picture = new Image();
+      picture.src = "label.png?" + i;
+      input.after(picture);
+    }
+  });
+  const notice = page.locator("[data-draft-limit]");
+  await notice.waitFor({ timeout: 15_000 });
+  assert.equal(await notice.locator("h2").textContent(), words.stopped);
+  assert.equal(await notice.locator("p").textContent(), words.simplify);
+  assert.equal(await page.locator("iframe[data-caja], .caja-papel, [data-private-draft]").count(), 0);
+  assert.deepEqual(await snapshot(), before);
+  await ask("write", { id: draft.id, base: draft.revision, title: "Etiquetas pequeñas" });
+  await page.waitForFunction(() => document.title.includes("Etiquetas pequeñas"));
+  await page.frameLocator("iframe[data-caja]").getByRole("textbox").waitFor();
+  assert.equal(await notice.isVisible(), false);
 });

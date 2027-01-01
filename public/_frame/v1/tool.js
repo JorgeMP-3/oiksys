@@ -49,19 +49,27 @@ if (document.querySelector("[data-private-draft]")) {
     history.replaceState(null, "", location.pathname);
     addEventListener("pageshow", event => { if (event.persisted) location.replace(location.pathname); });
   }
+  const status = config.draftFrame ? config.acceso + "?frame=" + config.draftFrame : config.acceso;
   let timer;
   async function check() {
     clearTimeout(timer);
     try {
       if (!document.hidden) {
         const headers = button?.isConnected ? { "x-private-draft-offer": button.dataset.withClients } : {};
-        const response = await read(config.acceso, { cache: "no-store", redirect: "error", headers });
+        const response = await read(status, { cache: "no-store", redirect: "error", headers });
         const answer = response.ok && await response.json();
         if ([401, 403, 404].includes(response.status) || answer && answer.version !== config.version) {
           location.replace(location.pathname + (config.draftView ? "" : location.search));
           return;
         }
-        if (answer) document.querySelector("[data-draft-until]").textContent = answer.expiry_notice ?? "";
+        if (answer?.limited && frame.isConnected) {
+          frame.dispatchEvent(new Event("oiksys:draft-limit"));
+          document.querySelector(".caja-papel")?.remove();
+          document.querySelector("[data-private-draft]").remove();
+          document.querySelector("[data-draft-limit]").hidden = false;
+        }
+        const expiry = document.querySelector("[data-draft-until]");
+        if (answer && expiry) expiry.textContent = answer.expiry_notice ?? "";
         if (answer && answer.offered === false) {
           button?.remove();
           document.querySelector("[data-before-clients]")?.remove();
@@ -71,6 +79,14 @@ if (document.querySelector("[data-private-draft]")) {
     clearTimeout(timer);
     timer = setTimeout(check, 4000);
   }
+  // A hint from the box can bring one check forward. Only the portal may
+  // decide that the opening has used up its budget.
+  function busy({ source, origin, data }) {
+    if (!source || source !== frame.contentWindow || origin !== "null" || data?.tipo !== "oiksys.draft-files.v1") return;
+    removeEventListener("message", busy);
+    check();
+  }
+  addEventListener("message", busy);
   document.addEventListener("visibilitychange", check);
   timer = setTimeout(check, 4000);
 }

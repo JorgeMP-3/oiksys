@@ -2,7 +2,7 @@
 // invented answers all require the author's live browser session. No public asset path.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { boxConfig, DRAFT_CHECK, draftCsp, esc, NO_LOOKUPS, PAPER, toolPageCsp, withGuard } from "../devkit/modules/box.mjs";
+import { boxConfig, DRAFT_CHECK, draftCsp, draftPaper, draftPolicy, draftSheets, esc, NO_LOOKUPS, PAPER, toolPageCsp, withGuard } from "../devkit/modules/box.mjs";
 import { PEOPLE, inventedAnswer, inventedBox, inventedPerson } from "./invented.mjs";
 import { draftPath } from "./private-pages.mjs";
 import { toolInFrame } from "./tools.mjs";
@@ -12,6 +12,7 @@ import T from "./es.mjs";
 import { TIME_ZONE } from "./installation.mjs";
 import { displayedReads, exampleRead, PAGE_HOME } from "./private-reads.mjs";
 import { privateView } from "./private-view.mjs";
+import { FILE_BURST, privateFiles } from "./private-files.mjs";
 
 const API = "/api/bff/v1/private-pages", NAME = "mi-herramienta";
 const capabilities = ["bff.my-clients", "bff.my-name", "bff.my-team"].map(id => ({ id, version: "1" }));
@@ -32,22 +33,24 @@ function notice({ id, details }, person, offer, active, until) {
   return `<div class="caja-prueba" data-private-draft><p><b>${esc(words.private)}</b> ${esc(active ? personal : words.invented)}
 ${offer ? `<span data-before-clients>${esc(explain)}</span>` : esc(active?.missing?.join(" ") ?? "")} <span data-draft-until>${until ? esc(words.until(date.format(until))) : ""}</span></p>
 <form action="${draftPath(id)}" method="post" class="ok-seg" aria-label="${esc(words.as)}">${PEOPLE.map(one => `<a href="${draftPath(id)}?como=${one.alias}"${!active && one === person ? ' aria-current="page"' : ""}>${esc(one.name)}</a>`).join("")}${button}</form>
-<span role="status" hidden data-warn data-draft-warning><span hidden data-unreadable>${esc(words.unreadable)}</span> <span hidden data-overflow>${esc(words.overflow)}</span> <span hidden data-error>${esc(words.error)}</span> <span hidden data-tell>${esc(words.tell)}</span></span></div>`;
+<span role="status" hidden data-warn data-draft-warning><span hidden data-unreadable>${esc(words.unreadable)}</span> <span hidden data-overflow>${esc(words.overflow)}</span> <span hidden data-error>${esc(words.error)}</span> <span hidden data-tell>${esc(words.tell)}</span></span></div>
+<div role="alert" hidden data-draft-limit><h2>${esc(words.stopped)}</h2><p>${esc(words.simplify)}</p></div>`;
 }
 
-function documentOf({ script, style }) {
+function documentOf({ script, style }, scriptHash) {
   // A fixed document. Refuse end tags before storage AND here at the HTML boundary.
   if (!script || !style || /<\/(script|style)|<!--|\r|\0/i.test(script + style)) return null;
   return withGuard(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/_shell/v1/shell.css">
+${draftSheets}
 <script src="/_shell/v1/pre.js"></script>
-<script src="${DRAFT_CHECK}"></script>
-<style>${style}</style><script type="module">${script}</script></head>
+<script src="${DRAFT_CHECK}" data-files="${FILE_BURST}"></script>
+<style>${style}</style>${draftPolicy(scriptHash)}<script type="module">${script}</script></head>
 <body class="nx ox" data-oiksys-module="${NAME}"><div class="ox-app" data-oiksys-shell><div class="ox-main"><main id="root"></main></div></div></body></html>`);
 }
 
 export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, pages }) {
   const personal = pages && privateView({ pages, origin, now });
+  const files = privateFiles(now);
   // Only published tools open the font routes to an opaque origin. Carry the frame's Archivo
   // in the existing hashed stylesheet. The guard can discard the links to the shell while
   // parsing a print sheet. Keep its font token with the face, letting the shell win when present.
@@ -65,19 +68,21 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
   }
 
   return {
+    refuseFile: files.refuse,
     async serve(req, res, url, name, rest, notFound) {
-      const id = name.slice("~draft-".length), page = rest === "/";
-      const [, version, file] = /^\/([a-f0-9-]+)\/(index\.html|~paper\.html)$/.exec(rest) ?? [];
+      const id = name.slice("~draft-".length).toLowerCase(), page = rest === "/";
+      const [, version, opening, file] = /^\/([a-f0-9-]+)\/([a-f0-9-]+)\/(index\.html|~paper\.html)$/.exec(rest) ?? [];
       if (!UUID.test(id) || !page && (!file || req.headers["sec-fetch-dest"] !== "iframe" || req.headers["sec-fetch-site"] !== "same-origin")) return notFound();
       const session = await sessionOf(req, res);
       if (!session && page && req.method === "GET") return res.writeHead(302, { location: "/?" + new URLSearchParams({ next: draftPath(id) }) }).end();
       const as = url.searchParams.getAll("como"), person = inventedPerson(as[0] ?? "vera");
       if (as.length > 1 || !person) return notFound();
       const row = await mine(session, id, file === "index.html");
-      if (!row || !page && row.displayed !== version) return notFound();
+      if (!row || !page && (row.displayed !== version || files.find(id, version, opening)?.person !== session.user.id)) return notFound();
       res.setHeader("Cache-Control", "private, no-store");
       res.setHeader("X-Content-Type-Options", "nosniff");
-      const folder = name + "/" + row.displayed;
+      const frame = page ? files.open(session, row) : opening;
+      const folder = "~draft-" + id + "/" + row.displayed + "/" + frame;
       let html;
       if (page) {
         const manifest = { id, nombre: NAME, titulo: row.title, version: row.displayed, ruta: "/m/" + folder + "/", capacidades: capabilities };
@@ -88,6 +93,7 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
         const offer = top && !active && req.method === "GET" && await personal?.offer(session, row);
         const viewing = active ? { alias: "mine" } : person;
         const own = inventedBox(mine, known, row.displayed, viewing, access(id));
+        own.draftFrame = frame;
         for (const read of row.details) own.capacidades[read] = {
           version: "1", ruta: [access(id), row.displayed, viewing.alias, read].join("/"), query: [], patrones: {},
         };
@@ -101,12 +107,13 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
           ? built.replace("<head>", '<head><meta name="referrer" content="same-origin">') : built,
           manifest, own, notice(row, person, offer, active, until)));
       } else {
-        if (file === PAPER) return sheet(req, res, folder);
-        if (!row.style) return notFound();
+        if (file === PAPER) return sheet(req, res, folder, draftPaper);
+        if (!row.script || !row.style) return notFound();
         const style = row.style + "\n" + type;
-        html = documentOf({ ...row, style });
+        const scriptHash = hash(row.script);
+        html = documentOf({ ...row, style }, scriptHash);
         if (!html) return notFound();
-        res.setHeader("Content-Security-Policy", draftCsp(origin, folder, hash(row.script), hash(style)));
+        res.setHeader("Content-Security-Policy", draftCsp(origin, folder, scriptHash, hash(style)));
         for (const [header, value] of Object.entries(NO_LOOKUPS)) res.setHeader(header, value);
       }
       if (!html) return notFound();
@@ -146,9 +153,10 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
       const row = id && await mine(session, id);
       if (!row || version && version !== row.displayed) return null;
       const extra = row.details.includes(capability);
+      const frame = !version && /^\?frame=([a-f0-9-]+)$/.exec(search)?.[1];
       if (version && !extra && !capabilities.some(one => one.id === capability)) return null;
       if (alias === "mine" || key !== undefined) {
-        if (search || version && alias !== "mine") return null;
+        if (search && !frame || version && alias !== "mine") return null;
         const allowed = await personal?.read(session, row, key, capability);
         if (!allowed) return null;
         if (version) return { status: 200, body: allowed };
@@ -156,6 +164,11 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
       if (extra) return search ? { status: 400, body: { error: { code: "invalid_request" } } } : { status: 200, body: exampleRead(capability, alias, lists[alias], now(), TIME_ZONE) };
       if (!version) {
         const body = { id, nombre: NAME, version: row.displayed };
+        if (frame) {
+          const opening = files.find(id, row.displayed, frame);
+          if (opening?.person !== session.user.id) return null;
+          if (opening.limited) body.limited = true;
+        }
         // The tab may have stayed open into the last week or another tab renewed the page.
         if (row.expires - now() <= WEEK) body.expiry_notice = words.until(date.format(row.expires));
         if (offer) body.offered = Boolean(await personal?.offered(session, row, offer));

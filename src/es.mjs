@@ -42,6 +42,8 @@ export default {
   // The search of the portal by the agent of a person (agent-search.mjs): its line in «Permitir», and its name among the programs.
   agentSearch: { purpose: "Buscar en OikSys lo mismo que encuentro yo", program: "Búsqueda", known: "Lo que sabemos" },
   privatePages: { program: "Borradores", purpose: "Ver qué páginas tengo y crear, leer y cambiar mis borradores con datos inventados",
+    stopped: "Esta página ha pedido demasiados archivos.",
+    simplify: "La hemos parado. Pídele a tu agente que la simplifique y verás aquí los cambios.",
     waiting: "Tu página está en cola. Ya he guardado los cambios.",
     private: "Borrador privado.", invented: "Datos inventados.", as: "Probar como",
     mine: "Con mis clientes", personal: "Estás viendo tus clientes.",
