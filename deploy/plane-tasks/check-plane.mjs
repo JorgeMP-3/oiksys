@@ -88,6 +88,10 @@ export async function checkPlane({ address, key, say = () => {}, manifest = MANI
         expect(await reader().assign({ project, id: first, people: [account], ask, times: TIMES }) === "done", "it was not saved");
         expect(same(await reader().assigned({ project, id: first, ask, wait: TIME }), [account]), "it is not theirs");
       });
+      await check("moving the day of a task", async () => {
+        const day = "2030-01-08", said = await reader().change({ project, id: first, body: { target_date: day }, ask, times: TIMES, is: ({ target_date }) => target_date === day, read: "target_date" });
+        expect(said === "done" && (await reader().one({ account, client: "client", project, id: first, ask }))?.due === day, "it was not saved");
+      });
       await check("reading a piece and its steps, to copy it", async () => {
         const one = await reader().piece(at({ id: piece }));
         expect(one?.name === "Anuncio" && one.text.includes("<strong>texto</strong>") && same([...one.labels].sort(), [...labels.keys()].sort()) && same(one.people, [account]) && one.parent === null, "something of it is missing");

@@ -534,9 +534,9 @@ printf %s "$KEY" | node deploy/plane-tasks/check-plane.mjs https://plane.example
 ```
 
 - The key is of somebody who may create projects in that workspace. It goes by the standard input, and is neither shown nor kept.
-- It creates a project of its own, with three invented tasks, and does in it what Tareas does, **with the same code** (`server/plane.mjs`): who may have a task, creating, not creating twice, giving a step, reading a piece, the two lists, finishing, since when it is finished, and what is refused. Then it deletes the project. If it cannot, it says so.
+- It creates a project of its own, with three invented tasks, and does in it what Tareas does, **with the same code** (`server/plane.mjs`): who may have a task, creating, not creating twice, giving a step, moving its day, reading a piece, the two lists, finishing, since when it is finished, and what is refused. Then it deletes the project. If it cannot, it says so.
 - **What the manifest declares and nobody called is also a failure,** and so is each field of a change, and anything that was called without being declared. So a new route cannot be left out of this.
-- It says the version, each thing that works or fails, and ends with 1 if something failed. Too many requests in a minute are said as that. It makes some 33, so it fits in the 60 of a key that nobody else is using.
+- It says the version, each thing that works or fails, and ends with 1 if something failed. Too many requests in a minute are said as that. It makes some 37, so it fits in the 60 of a key that nobody else is using.
 
 *Not looked at:* the pages of Plane, such as the one where a key is made; how long a large project takes; what Plane takes out of a text; and what updating does to the data that was there.
 

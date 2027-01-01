@@ -17,6 +17,11 @@ let demo;
 before(async () => { demo = await startExample({ port: 0, signIn: true, person: OWNER, news: "vacio" }); });
 after(() => demo?.close());
 
+const connected = { id: "00000000-0000-4000-8000-000000000001", program: "Assistant", verified: false, goes_to: null,
+  areas: { mcp: "read" }, allow_delete: false, created_at: 1800000000, last_used_at: null, connected: true, ended_at: null, ended_by: null };
+const withAgents = (page, agents) => page.route("**/api/bff/v1/agents", route => route.fulfill({ json: {
+  schema_version: "oiksys.bff-agents.v1", address: "https://agentes.example/mcp", may_connect: true, agents } }));
+
 for (const { name, launch, context } of browsers(["computer"])) {
   describe(name.split(",")[0], { skip: launch ? false : "the engine is not installed" }, () => {
     let browser;
@@ -101,6 +106,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
         day, agent, client: { id: name, name }, known: 1, questions: 0, last_at: day + "T0" + i + ":00:00Z",
       }));
       let asked = 0;
+      await withAgents(page, [connected]);
       await page.route("**/api/bff/v1/agent-reads", route => {
         asked++;
         return route.fulfill({ json: { schema_version: "oiksys.agent-reads.v1", lines, total: lines.length } });
@@ -137,6 +143,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
         const company = getComputedStyle(header.querySelector(".ok-brand-company")), mark = getComputedStyle(header.querySelector(".is-agent"));
         return { bar: getComputedStyle(header).backgroundColor, name: company.color, piece: mark.color, square: mark.backgroundColor };
       });
+      await withAgents(page, [connected]);
       const light = await colours();
       assert.equal(light.bar, light.piece);
       assert.equal(light.square, light.name);
@@ -147,9 +154,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       const dark = await colours();
       assert.notEqual(dark.bar, dark.square);
       assert.notEqual(dark.piece, dark.square);
-      await page.route("**/api/bff/v1/agents", route => route.fulfill({ json: {
-        schema_version: "oiksys.bff-agents.v1", address: "https://agentes.example/mcp", may_connect: true, agents: [],
-      } }));
+      await withAgents(page, []);
       await page.goto(origin + "/next/perfil/?rol=admin");
       await page.locator(".ok-crown .ok-agent-menu[data-ok-unconnected]").waitFor();
       const empty = await colours();
@@ -183,9 +188,7 @@ for (const { name, launch, context } of browsers(["computer"])) {
       }
     });
 
-    open("the agent mark follows only the connections already read on that page", "/next/todo/", async ({ page, origin, quiet }) => {
-      const connected = { id: "00000000-0000-4000-8000-000000000001", program: "Assistant", verified: false, goes_to: null,
-        areas: { mcp: "read" }, allow_delete: false, created_at: 1800000000, last_used_at: null, connected: true, ended_at: null, ended_by: null };
+    open("the agent mark follows the connections read on that page, which a page asks for once when its menu is opened", "/next/todo/", async ({ page, origin, quiet }) => {
       let asked = 0, agents = [], may = true;
       await page.route("**/api/bff/v1/agents", route => {
         asked++;
@@ -193,9 +196,14 @@ for (const { name, launch, context } of browsers(["computer"])) {
       });
       const mark = page.locator(".ok-topbar .ok-agent-menu"), outlined = mark.locator(".is-agent");
       await page.reload();
-      await mark.locator("summary").click();
       await quiet();
-      assert.equal(asked, 0, "opening the menu here asks for activity alone");
+      assert.equal(asked, 0, "a page that nobody has opened the menu of asks for nothing");
+      await mark.locator("summary").click();
+      await mark.getByRole("link", { name: "Conecta tu agente" }).waitFor();
+      for (let n = 0; n < 2; n++) await mark.locator("summary").click();
+      await quiet();
+      assert.equal(asked, 1, "once for each page");
+      asked = 0;
       await page.goto(origin + "/next/perfil/?ver=agente");
       await page.locator(".ok-topbar .ok-agent-menu[data-ok-unconnected]").waitFor();
       await mark.locator("summary").click();

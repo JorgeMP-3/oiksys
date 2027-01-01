@@ -55,6 +55,8 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       await field.press("Tab");
       assert.ok((await send.boundingBox()).height >= 44);
       assert.ok(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth));
+      // What it is has just changed, so for a moment the button takes no press, and keeps the focus (press-after-a-change.test.mjs).
+      await page.waitForFunction(() => document.activeElement.matches(".ok-change-foot .is-primary:not([aria-disabled])"));
       await send.press("Enter");
       await button("Deshacer").press("Enter");
       assert.equal(await field.inputValue(), "El cartel está mañana a las 10");
