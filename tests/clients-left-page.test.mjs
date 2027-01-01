@@ -19,7 +19,7 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     const ME = (await api("/auth/session")).body.user.id;
     // Nobody of the team sees any client, except Hugo, one, and Bea, another. Whoever looks administers and sees all of them.
     const now = await read(), own = (user_id, list) => ({ kind: "persona", user_id, app: "clientes", action: "leer", clients: list }), others = Object.keys(now.exceptions).filter((one) => now.exceptions[one].clientes && ![ME, HUGO, BEA, NORA].includes(one));
-    const wrote = await api("/api/admin/permisos", "PUT", { version: now.version, changes: [{ kind: "rol", role: "member", app: "clientes", action: "leer", clients: [] }, own(HUGO, [id(CAFE)]), { ...own(HUGO, [id(CAFE)]), app: "plane-tasks", action: "terminar" }, own(BEA, [id(BOOKS)]), own(NORA, []), ...others.map((one) => own(one, []))] });
+    const wrote = await api("/api/admin/permisos", "PUT", { version: now.version, changes: [{ kind: "rol", role: "member", app: "clientes", action: "leer", clients: [] }, own(HUGO, [id(CAFE)]), { ...own(HUGO, [id(CAFE)]), app: "plane-tasks", action: "terminar" }, own(BEA, [id(BOOKS)]), own(NORA, null), ...others.map((one) => own(one, []))] });
     assert.equal(wrote.status, 200, JSON.stringify(wrote.body));
     const alone = page.locator(".adp-alone"), face = (label) => alone.getByRole("button", { name: label.split(" ")[0], exact: true }), done = page.locator(".ok-done"), given = () => writes.filter((one) => one === "/api/admin/permisos").length;
     const leaving = async (person) => { await page.goto(`${origin}/equipo/?abre=${person}`); await page.getByRole("button", { name: "Se va de la empresa" }).click(); await page.locator(".adp-leaves").waitFor(); };
@@ -56,7 +56,11 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     assert.equal(given(), before);
     // What the title asks for stays first: the clients are beside it, with what has been closed.
     assert.equal(await page.locator(".adp-open .adp-alone").count(), 0);
+    const warning = alone.getByText("Nora dejará de seguir la lista de clientes de su puesto.");
+    await face(sample.people.bea).click();
+    assert.doesNotMatch(await alone.innerText(), /dejará de seguir/);
     await face(sample.people.nora).click();
+    await warning.waitFor();
     await scope(alone, /Nora.*podrá/);
     assert.equal(given(), before);
     const tick = alone.getByRole("checkbox", { name: /Lo mismo que tenía Hugo en este cliente.*Tareas.*terminar sus tareas/ });
@@ -92,6 +96,7 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     assert.equal(await alone.locator(".adp-effects").count(), 0);
     await face(sample.people.nora).click();
     await scope(alone, /Nora.*podrá/);
+    await warning.waitFor();
     await alone.locator('[aria-pressed="true"]').getByText("Nora").waitFor();
     assert.equal(given(), before);
     assert.deepEqual(await listOf(NORA) ?? [], []);

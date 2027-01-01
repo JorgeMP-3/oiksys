@@ -5,7 +5,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { button, icon, problemLine } from "./work-controls.js";
 import { logo } from "./faces.js";
-import { handoverChanges, handoverOptions, onlyTheirs } from "./admin-model.js";
+import { followsRoleList, handoverChanges, handoverOptions, onlyTheirs } from "./admin-model.js";
 import { departurePrograms, outside } from "./departure-programs.js";
 import A from "./es-admin.js";
 import D from "./es-departures.js";
@@ -125,7 +125,8 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
     return html`<section class="adp-alone" aria-labelledby="adp-alone"><p class="adp-alone-of">${found.clients.slice(0, SEEN).map((each) => client(each, "l"))}${n > SEEN ? html`<b>${W.more(n - SEEN)}</b>` : nothing}</p>
       <h3 id="adp-alone">${W.title(found.names)}</h3><p>${n > 1 ? P.list(found.names) + ". " : ""}${leaving ? W.before(firstOf(one), n, found.admins) : W.after(n, found.admins)}${found.people.length ? " " + W.whom(n) : ""}</p>
       ${found.people.length ? html`<div class="adp-faces" role="group" aria-label=${W.faces}>${repeat(found.people, ({ id }) => id, (who) => html`<button type="button" data-key=${who.id} aria-pressed=${String(pressed.includes(who.id))} ?disabled=${off} @click=${() => mark(who)}>${portrait(who, "l")}<small>${firstOf(who)}</small></button>`)}</div>` : nothing}
-      ${repeat(plans, plan => plan.who.id, plan => html`<p role="status">${effects(plan).map(text => html`<span class="adp-effects">${text}</span>`)}</p>
+      ${repeat(plans, plan => plan.who.id, plan => html`<p role="status">${effects(plan).map(text => html`<span class="adp-effects">${text}</span>`)}
+        ${followsRoleList(state().permits, plan.who) ? html`<span class="adp-effects">${P.clients.separate(firstOf(plan.who))}</span>` : nothing}</p>
         ${repeat(plan.rows.filter(row => row.extra.length), row => row.key, ({ client, extra, checked, key }) => html`
           <label class="adp-copy"><input type="checkbox" .checked=${checked} ?disabled=${off} @change=${event => tick(key, event.target.checked)}>
             <span><b>${W.copy(firstOf(one), n > 1 ? client.name : null, plans.length > 1 ? firstOf(plan.who) : null)}</b>

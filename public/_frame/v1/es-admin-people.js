@@ -96,14 +96,15 @@ export default catalogue({
     planeIn: (when) => `En su proyecto de Plane sigue dentro: mirado ${when}.`, planeUnknown: (when) => `No se ha podido mirar en su proyecto de Plane desde ${when}: puede que siga dentro.`, planeNotYet: "Falta mirar si sigue en su proyecto de Plane.", planeOld: "El enlace lleva al último proyecto que se conoce.", takePlane: `Quitárse${it} en Plane`, gone: (name) => `${name}, en Plane`,
     willLose: (first, name) => `${first} deja de ver ${name} al pulsar`, willSee: (first, name) => `${first} verá ${name} al pulsar`, choose: `Desde ahora ${agree("los", "las")} eliges tú: ${aNew} no le saldrá hasta que se ${it} des.`, plane: "Sigue en su proyecto de Plane", planeYou: `De allí se ${it} quitas tú`, planeLooks: "OikSys mirará si ya está fuera",
     didTake: (first, name) => `${first} ya no ve ${name}`, didGive: (first, name) => `${first} vuelve a ver ${name}`, planeMaybe: "Puede que siga en su proyecto de Plane",
-    onlyOf: (names) => `De ${list(names)} verá el nombre y nada más: ninguna de sus aplicaciones da nada de ${names.length > 1 ? agree("ellos", "ellas") : thisClient}.`, takeAll: (n) => `Quitar ${theClients(n)}`,
-    only: `Verá su nombre y nada más: ninguna de sus aplicaciones da nada de ${thisClient}.`, pick: (first, name) => `Quitar ${name} a ${first}`, offer: (first, name) => `Dar ${name} a ${first}`,
+    separate: (who, mine) => mine ? clientText("Dejarás de seguir la lista de clientes de tu puesto.") : phrase`${who} dejará de seguir la lista de clientes de su puesto.`,
+    onlyOf: (names) => `De ${list(names)} solo verá ${names.length === 1 ? "la ficha" : "las fichas"} y los datos de contacto.`, takeAll: (n) => `Quitar ${theClients(n)}`,
+    only: "Solo verá la ficha y los datos de contacto.", pick: (first, name) => `Quitar ${name} a ${first}`, offer: (first, name) => `Dar ${name} a ${first}`,
     // The same words when the page is one's own.
     mine: {
       chosen: `${agree("Los", "Las")} eliges tú: ${aNew} no te sale hasta que te ${it} des`, chosenBy: `${agree("Elegidos", "Elegidas")} para ti: ${aNew} no te sale hasta que te ${it} den`, roleSome: `${agree("Los", "Las")} que da tu puesto`, his: agree("Los que ves", "Las que ves"),
       you: (when) => `Te ${it} quitaste ${when}.`, who: (who, when) => `${who} te ${it} quitó ${when}.`, effect: "No te sale en OikSys.", effectAgent: "No te sale en OikSys, ni a tu agente.", back: `Devolvérte${it}`, give: `Dárte${it}`, take: `Quitárte${it}`,
       willLose: (_, name) => `Dejas de ver ${name} al pulsar`, willSee: (_, name) => `Verás ${name} al pulsar`, choose: `Desde ahora ${agree("los", "las")} eliges tú: ${aNew} no te saldrá hasta que te ${it} des.`,
-      didTake: (_, name) => `Ya no ves ${name}`, didGive: (_, name) => `Vuelves a ver ${name}`, only: `Verás su nombre y nada más: ninguna de tus aplicaciones da nada de ${thisClient}.`, pick: (_, name) => `Quitarte ${name}`, offer: (_, name) => `Darte ${name}`,
+      didTake: (_, name) => `Ya no ves ${name}`, didGive: (_, name) => `Vuelves a ver ${name}`, only: "Solo verás la ficha y los datos de contacto.", pick: (_, name) => `Quitarte ${name}`, offer: (_, name) => `Darte ${name}`,
     },
   },
   opens: {
