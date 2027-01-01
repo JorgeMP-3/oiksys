@@ -115,6 +115,25 @@ test("a lost answer is never sent again: it is checked", async () => {
   assert.equal(admin.one().name, "Nora");
 });
 
+test("a client confirmation waits for the fresh reading, including when a reply was lost or the read failed", async () => {
+  for (const outcome of ["saved", "lost", "stale"]) {
+    const down = [], { admin, server } = page({ fail: outcome === "lost" ? "lost" : null, down });
+    await admin.start();
+    give(admin, [NORTH]);
+    admin.change({ receipt: read => [read, admin.state().permits.version] });
+    const seen = [];
+    admin.subscribe(() => { if (admin.state().done) seen.push(admin.state().done.form.did); });
+    if (outcome === "stale") down.push("/api/admin/permisos");
+    await admin.save();
+    if (outcome === "lost") {
+      assert.deepEqual(seen, []);
+      await admin.check();
+    }
+    assert.deepEqual(seen, [outcome === "stale" ? [false, 1] : [true, 2]]);
+    assert.equal(server.writes.length, 1);
+  }
+});
+
 test("a refusal and a server that is down keep the form", async () => {
   for (const [status, kind] of [[403, "denied"], [503, "down"]]) {
     const { admin } = page({ fail: status });

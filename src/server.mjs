@@ -1955,6 +1955,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             const admins = await roles.adminRoles();
             return json(res, 200, { people: (await membership.list()).map(row => ({
               user_id: row.user_id, name: holdsAddress(row.name) ? '' : row.name, is_owner: membership.owners.has(row.user_id),
+              ...(row.member_type === "client" && row.role ? { stored_role: row.role } : {}),
               owner_only: membership.owners.has(row.user_id) || admins.includes(row.role), member_type: row.member_type })) });
           }
           if (req.method !== 'PUT') throw new OAuthError(405, 'method_not_allowed');

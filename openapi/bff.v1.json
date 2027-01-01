@@ -7133,7 +7133,7 @@
             "name": "about",
             "in": "query",
             "required": false,
-            "description": "Only the entries whose target is that person",
+            "description": "Only changes targeting this person. Either the account ID or its linked Plane ID returns both sets of entries.",
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -8199,6 +8199,10 @@
                           "owner_only": {
                             "type": "boolean",
                             "description": "Changing this person's classification requires an owner, including when a guest has a stored administrator role."
+                          },
+                          "stored_role": {
+                            "type": "string",
+                            "description": "Only for guests with a saved team role. It applies again on rejoining the team."
                           },
                           "member_type": {
                             "type": [

@@ -105,7 +105,7 @@
 }
 .adm-role-change { display: flex; gap: 1.375rem; align-items: center; justify-content: flex-end; color: var(--ok-fg-2); font-size: 0.9375rem; }
 .adm-role-change > span { max-width: 20rem; text-align: right; }
-.adm-role-page .adm-role-change .adm-text { min-width: 2.75rem; padding: 0; font-weight: 560; color: var(--ok-link); }
+.adm-role-page .adm-role-change .adm-text { flex: none; min-width: 2.75rem; padding: 0; font-weight: 560; color: var(--ok-link); }
 [data-ok-mode="dark"] .adm-role-page .adm-role-change .adm-text { color: var(--ok-fg); }
 .adm-role-scope { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 0 0.375rem; font-weight: 660; }
 .adm-role-scope > div { display: flex; gap: 0.25rem; }

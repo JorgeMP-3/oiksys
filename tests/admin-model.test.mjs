@@ -1,7 +1,7 @@
 // Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handoverOptions, handoverChanges, actionsForClient, addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, officeChanges, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
+import { handoverOptions, handoverChanges, actionsForClient, addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, officeChanges, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, received, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
 import A from "../public/_frame/v1/es-admin.js";
 import { sentenceOf } from "../public/_frame/v1/admin-record.js";
 import { ACTIONS, departureOf, perform, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
@@ -214,6 +214,13 @@ test("whoever has an account and has never come in is in the list, with the mail
   assert.deepEqual([bea.status, groupOf(bea, null), does.adopted, does.role, does.off], ["waiting", "team", true, true, true]);
 });
 
+test("the role shown before a guest returns grants them nothing while they are outside", () => {
+  const [guest] = peopleOf({ guests: { clients: [{ id: ANA, display_name: "Ana" }] },
+    membership: { people: [{ user_id: ANA, member_type: "client", stored_role: "studio" }] } }, agency);
+  assert.deepEqual([guest.storedRole, guest.role, mayDo(guest, boss, all).permit], ["studio", null, false]);
+  assert.deepEqual(listOf(listed(), guest), []);
+});
+
 test("who has come in and nobody has said where they are from waits for somebody to say it, with Plane too", () => {
   const read = { roles: known(), guests: { clients: [] }, accounts: { identities: [{ id: ANA, status: "active", issuer: ISSUER, subject: "2", last_seen: 5 }, { id: NEW, status: "disabled" }] }, membership: { people: [{ user_id: ANA, name: "Ana", is_owner: false, member_type: null }, { user_id: NEW, name: "", member_type: null }] } };
   assert.deepEqual(peopleOf(read, agency).map((one) => [one.name, asks(one, null)]), [["Ana", "unknown"], ["Olga", null]]);
@@ -294,6 +301,21 @@ test("the list «Clientes» is the limit of the others, and the page says it as 
   assert.equal(clientNamed({ clients: [{ id: NORTH, name: "Norte" }], archived: new Map(), has: { clients: "ready" }, permits: read }, PROJECT)[1], "Norte");
 });
 
+test("a role with personal lists describes each person's scope without giving a new member their clients", () => {
+  for (const id of ["studio", "admin"]) {
+    const role = { kind: "role", id, people: [{ ...ana, role: id }] };
+    const read = listed({ templates: { [id]: { crm: { leer: "*" } } }, exceptions: { [ANA]: { clientes: { leer: [NORTH] } } } });
+    const [list, crm, , agent] = read.apps;
+    assert.equal(limitOf(read, role, crm, "*").kind, "each");
+    assert.equal(limitOf(read, role, crm, [NORTH]).kind, "each");
+    assert.equal(limitOf(read, role, list, "*").kind, null);
+    assert.equal(limitOf(read, role, agent, "*").kind, null);
+    assert.deepEqual(limitOf(read, role.people[0], crm, "*").value, [NORTH]);
+    assert.deepEqual(outsideList(read, [role], role.people), []);
+    assert.deepEqual(limitOf(read, { kind: "role", id }, crm, "*"), { kind: "empty", value: [], clients: [] });
+  }
+});
+
 test("who has a client outside their list is named, once: the role, and each person with something of their own", () => {
   const templates = { studio: { clientes: { leer: [NORTH] }, tableros: { leer: [NORTH, SOUTH] }, crm: { leer: "*" } } }, role = { kind: "role", id: "studio" }, bea = { ...ana, id: NEW, name: "Bea" };
   const who = (exceptions, over = templates) => outsideList(listed({ templates: over, exceptions }), [role], [ana, bea]).map(({ one, clients, apps }) => [one.id, clients, apps]);
@@ -357,6 +379,17 @@ test("the program and agent tabs have their own addresses and keep old settings 
     assert.deepEqual(placeOf(url), { view, open });
     assert.equal(addressOf({ view, open }), url);
   }
+});
+
+test("a saved client list only confirms access after a fresh read of an active person and all the clients", () => {
+  const view = { permits: listed(), clients: [{ id: NORTH }, { id: SOUTH }, { id: EAST }], has: { clients: "ready" } };
+  assert.equal(received(view, ana, [NORTH, SOUTH]), true);
+  assert.equal(received(view, ana, [NORTH, EAST]), false);
+  for (const person of [undefined, { ...ana, status: "out" }, { ...ana, guest: true }, { ...ana, status: "unknown" }]) assert.equal(received(view, person, [NORTH]), false);
+  assert.equal(received({ ...view, has: { clients: "down" } }, ana, [NORTH]), false);
+  assert.equal(received({ ...view, clients: [] }, ana, [NORTH]), false);
+  view.permits.invalid.add("studio|clientes|leer");
+  assert.equal(received(view, ana, [NORTH]), false);
 });
 
 test("the clients that only somebody who leaves can see, and to whom of the team they can be given", () => {

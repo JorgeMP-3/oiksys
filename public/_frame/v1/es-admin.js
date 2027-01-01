@@ -64,6 +64,7 @@ export default catalogue({
   },
   // The list «Clientes» is the limit of the others. `label` is its name, and `names`, the clients that it does not have.
   limit: {
+    each: "Cada persona, solo con los clientes de su lista.",
     all: (label, n) => (n === 1 ? phrase`solo del cliente de «${label}»` : phrase`solo de ${agree("los", "las")} ${n} clientes de «${label}»`), empty: (label) => phrase`No da ningún cliente: la lista «${label}» está vacía.`, outside: (label, names) => `Aquí no vale para ${first(names, 3)}: no ${names.length === 1 ? "está" : "están"} en «${label}».`,
     later: clientText(agree("Los clientes que se creen después y los archivados que se recuperen no entran solos: hay que marcarlos.", "Los clientes que se creen después y las archivadas que se recuperen no entran solas: hay que marcarlas.")),
     own: (names) => `No cambia para ${list(names)}: ${names.length === 1 ? "tiene su propia lista y se queda como está. Si también es para esa persona, cambia la suya" : "tienen su propia lista y se quedan como están. Si también es para esas personas, cambia la de cada una"}.`,
@@ -93,7 +94,8 @@ export default catalogue({
     resend: { title: (name) => `¿Reenviar la invitación a ${name}?`, text: (mail) => `Llega otra vez a ${mail}. El enlace anterior deja de servir.`, yes: "Reenviar" },
     retry: { title: (name) => `¿Volver a intentar la invitación de ${name}?`, text: (mail) => `Se envía a ${mail}.`, yes: "Volver a intentar" },
     factor: { title: (name, on) => (on ? `¿Exigir segundo factor a ${name}?` : `¿Quitar la exigencia de segundo factor a ${name}?`), text: (on) => (on ? "La próxima vez que entre tendrá que poner también un código o usar su llave." : "Se le pedirá solo si lo exige su puesto."), yes: (on) => (on ? "Exigir" : "Quitar exigencia") },
-    type: { title: (name) => `¿De dónde es ${name}?`, text: "Quien es del equipo puede tener un puesto. Quien es de fuera solo ve lo suyo.", yes: "Guardar", team: "Del equipo", client: "De fuera del equipo" },
+    type: { title: (name) => `¿De dónde es ${name}?`, text: "Quien es del equipo puede tener un puesto. Quien es de fuera solo ve lo suyo.", yes: "Guardar", team: "Del equipo", client: "De fuera del equipo",
+      back: role => role ? `Al guardar recuperará el puesto de ${role} y sus accesos personales.` : "Si tenía accesos personales, los recuperará al guardar." },
     link: { title: (name) => `Unir una cuenta de OikSys a ${name}`, text: (name) => `Quien entre con esa cuenta entrará como ${name}. Es el identificador de su usuario en el servicio de cuentas, no su correo.`, yes: "Unir cuenta", subject: "Identificador de la cuenta" },
     unlink: { title: (name) => `¿Separar la cuenta de OikSys de ${name}?`, text: "No podrá entrar con ella y se cierran las sesiones abiertas. Su cuenta de Plane no cambia. Se puede volver a unir.", yes: "Separar cuenta" },
     whatsapp: { title: (name) => `Vincular el WhatsApp de ${name}`, text: "Con el número que te haya dado. Después lo acepta esa persona desde su perfil.", yes: "Vincular", number: "Número con prefijo" },

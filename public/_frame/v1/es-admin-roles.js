@@ -25,9 +25,9 @@ export default {
   upper,
 
   ofRole: (n, role) => count(n) + (n < 2 ? " persona tiene" : " personas tienen") + " el puesto de " + role,
-  opens: (n, apps, all) => {
+  opens: (n, apps, all, personal) => {
     if (n === null) return apps ? "Abre" : "Sin aplicaciones";
-    if (!n) return clientText(apps ? "Cada uno ve sus clientes, y abre" : "Cada uno ve sus clientes");
+    if (personal || !n) return clientText(apps ? "Cada uno ve sus clientes, y abre" : "Cada uno ve sus clientes");
     const what = n === 1 ? clientText("Ve un cliente")
       : (all ? agree("Ve los ", "Ve las ") : "Ve ") + count(n).toLowerCase() + clientText(" clientes");
     return what + (apps ? " y abre" : "");

@@ -87,10 +87,11 @@ export function roleDetail({ admin, main, leads, looks, lacks, onlyOwner, sectio
     const verbs = group => R.actions(group.map(line => verb(thing, line.action)));
     const scope = group => {
       const { value } = group[0], limit = limitOf(permits, one, thing, value);
+      if (limit.kind === "each" && value === "*") return limited(limit);
       const text = value !== "*" && value.length > 4 && has.clients === "ready"
         ? html`${R.upper(p.some(value.slice(0, 3).map(clientName)))} <details class="adm-role-names"><summary>${R.more(value.length - 3)}</summary>${A.list(value.slice(3).map(clientName))}</details>`
         : R.upper(covers({ thing, value, limit }));
-      return html`${text}${["empty", "outside"].includes(limit.kind) ? html`<small>${limited(limit)}</small>` : nothing}`;
+      return html`${text}${["empty", "outside", "each"].includes(limit.kind) ? html`<small>${limited(limit)}</small>` : nothing}`;
     };
     const list = thing.id === LIST && active.length && has.clients === "ready", all = active[0]?.value;
     const count = list ? clientCount(clients, all) : null;
