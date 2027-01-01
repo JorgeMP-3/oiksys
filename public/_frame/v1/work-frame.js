@@ -144,6 +144,17 @@ function stopBadge() {
 
 /** What could still be undone (`flush`, `drop`): it is sent with their session, before they sign out, or never. */
 export const leaving = new Set();
+/**
+ * What was being decided as a page is left is sent then (`sentOnLeaving`, decisions.js). With the server busy it arrives when the next page of
+ * this tab has already read, and that one would go on asking for what is decided. So it looks again twice, as when somebody comes back to it.
+ */
+const LEFT = "ok:left", RECENT = 15_000, AGAIN = [2_000, 6_000];
+function arrivesLate() {
+  addEventListener("pagehide", () => { if ([...leaving].some((one) => one.pending?.())) try { sessionStorage.setItem(LEFT, String(Date.now())); } catch { /* private mode: it is seen on the next visit */ } });
+  let left = 0;
+  try { left = Number(sessionStorage.getItem(LEFT)); sessionStorage.removeItem(LEFT); } catch { /* private mode */ }
+  if (left && Date.now() - left < RECENT) for (const ms of AGAIN) setTimeout(look, ms);
+}
 const dropped = () => { for (const one of leaving) one.drop(); };
 async function leave(button) {
   button.disabled = true;
@@ -480,7 +491,7 @@ function day() {
  *   not written the page (mount.js)
  */
 export function startFrame({ back = renew } = {}) {
-  openSession(over); person(); search(); guard(); menuConnection(); health(); returned(back); keyboard(); onePress(); day(); watchBadge();
+  openSession(over); person(); search(); guard(); arrivesLate(); menuConnection(); health(); returned(back); keyboard(); onePress(); day(); watchBadge();
   if (location.pathname !== PAGES.all && !location.pathname.startsWith(PAGES.guias)) drafts.set(LAST, location.pathname);
 }
 export { PAGES, T };

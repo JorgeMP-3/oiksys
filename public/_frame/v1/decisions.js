@@ -69,6 +69,8 @@ export function createDecisions({ run, ready, wait = WAIT, later = setTimeout, s
     again: (key) => { const one = all.get(key); return one?.kind === "refused" ? send(one) : Promise.resolve(null); },
     forget: (key) => { if (!isGoing(key) && all.delete(key)) tell(); },
     held: () => held, of: (key) => all.get(key) ?? null, last: () => last,
+    /** Whether something decided here has not been kept yet, as far as this page knows: it waits for its six seconds, or is being sent. */
+    pending: () => held !== null || [...all.values()].some(({ kind }) => kind === "sending"),
     dismiss: () => { if (last && last.kind !== "held") { last = null; tell(); } },
     subscribe(one) { listeners.add(one); return () => listeners.delete(one); },
   };
