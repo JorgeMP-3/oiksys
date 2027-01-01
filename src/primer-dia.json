@@ -26,6 +26,34 @@
     "abre": "cuenta.html#sin-cara"
   },
   {
+    "titulo": "El ordenador le pide la cara",
+    "cambia": "Lee de quién es la ventana que se ha abierto, y que su cara no sale de ahí.",
+    "hoy": null,
+    "por_que": "Hoy es la misma página, con el aspecto de antes.",
+    "abre": "cuenta.html#ventana"
+  },
+  {
+    "titulo": "No la ha reconocido",
+    "cambia": "Lee qué probar, y tiene al lado la otra forma de entrar.",
+    "hoy": null,
+    "por_que": "Hoy es la misma página, con el aspecto de antes.",
+    "abre": "cuenta.html#no-ha-podido"
+  },
+  {
+    "titulo": "Inventa una contraseña",
+    "cambia": "Solo quien no puede con la cara, la huella o el PIN.",
+    "hoy": null,
+    "por_que": "Hoy es la misma página, con el aspecto de antes.",
+    "abre": "cuenta.html#contrasena"
+  },
+  {
+    "titulo": "El código, en su móvil",
+    "cambia": "Apunta al dibujo con la cámara, una sola vez. Si está con el móvil, copia la clave.",
+    "hoy": null,
+    "por_que": "Hoy es la misma página, con el aspecto de antes.",
+    "abre": "cuenta.html#codigos"
+  },
+  {
     "titulo": "Su primer Inicio",
     "cambia": "Ve sus cuatro clientes por su último trabajo, y las caras de con quién va a trabajar.",
     "hoy": "hoy/inicio-d.png",

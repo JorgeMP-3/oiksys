@@ -10,7 +10,7 @@
   "administracion.html#registro": ["/equipo/?ver=registro", ""],
   "perfil.html": ["/next/perfil/", "Hasta que conectes tu agente, en el centro pone «¿Qué programa usas?»."],
   "correo.html": [null, "Para verlo, invita a alguien inventado en <a href='https://development.tail225518.ts.net:8491/equipo/' target='agencia'>Administración</a>. Su correo llega al <a href='https://development.tail225518.ts.net:8494/' target='buzon'>buzón de prueba</a>, y a nadie más."],
-  "cuenta.html": [null, "Solo la ve quien recibe una invitación: abre el enlace de ese correo en una ventana privada. Todavía no es para personas de verdad: falta revisar si alguien podría usar un enlace que no es suyo."],
+  "cuenta.html": [null, "Solo la ve quien recibe una invitación: abre el enlace de ese correo en una ventana privada. Cuatro de las que salen después tienen todavía el aspecto de antes: son lo siguiente que se construye. Todavía no es para personas de verdad: falta revisar si alguien podría usar un enlace que no es suyo."],
   "primer-dia.html": [null, "Solo la ve quien entra por primera vez. Tú ya entraste."],
   "cliente-nuevo.html": ["/next/clientes/", "Sale al crear un cliente: pulsa «Nuevo cliente» y ponle un nombre inventado."],
   "cambios.html#leer": ["/next/", "Sale en Inicio cuando tu agente te prepara varias tareas a la vez."],

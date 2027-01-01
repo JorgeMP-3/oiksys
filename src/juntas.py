@@ -12,7 +12,7 @@ OUT, PORTAL, HOME = AQUI.parent, AQUI.parent.parent, pathlib.Path.home()
 T = {x["abre"]: x for g in ("nuestra", "ensenar", "clientes", "administracion", "primer-dia", "agentes", "equipo", "mensajes", "ayuda") for x in json.loads((AQUI / f"{g}.json").read_text(encoding="utf-8"))}
 CL = "img/pc-light-cliente.png"
 # Decided by the Home chat on 31 December, at 19:20, inside «de forma autónoma, sin depender de mí»: they were built that night as they are drawn. In the agency since 7:32 on 1 January, and the mail of the invitation and the page of opening an account (#700) since 14:02.
-CUANDO = {"8": ("Dibujada el 1 de enero. Es la última que quedaba con el aspecto de antes", []), "6": ("Una idea para ti. No se construye sin tu sí", []), "7": ("Otra idea para ti. No se construye sin tu sí", []), "1": ("En la agencia desde el 1 de enero", []), "2": ("En la agencia desde el 1 de enero", []), "3": ("En la agencia desde el 1 de enero", []),
+CUANDO = {"8": ("Dibujada y construida el 1 de enero", []), "6": ("Una idea para ti. No se construye sin tu sí", []), "7": ("Otra idea para ti. No se construye sin tu sí", []), "1": ("En la agencia desde el 1 de enero", []), "2": ("En la agencia desde el 1 de enero", []), "3": ("En la agencia desde el 1 de enero", []),
           "4": ("En la agencia desde el 31 de diciembre", []), "5": ("En la agencia desde el 1 de enero. Lo echaron en falta tres agentes que pasaron un día como Marta, Bea y Nora, y otro que miró todas las páginas seguidas", [])}
 # group, its place in CUANDO, and its screens: (page, its other states, the picture of today when it is not the one of the list)
 G = [
@@ -39,7 +39,7 @@ G = [
     ("Tu perfil y el primer día", "3", [
         ("perfil.html", ["perfil.html#recien", "perfil.html#plane-parado", "agentes.html#mio"], None),
         ("correo.html", [], None),
-        ("cuenta.html", ["cuenta.html#usado", "cuenta.html#sin-cara"], None),
+        ("cuenta.html", ["cuenta.html#ventana", "cuenta.html#no-ha-podido", "cuenta.html#sin-cara", "cuenta.html#contrasena", "cuenta.html#codigos", "cuenta.html#usado"], None),
         ("primer-dia.html", ["primer-dia.html#b=plotter", "clientes-vacio.html"], None),
         ("cliente-nuevo.html", ["cliente-nuevo.html#sin-agente", "diez-datos-nuevo.html#primero"], None)]),
     ("Lo que traen los agentes", "4", [
@@ -62,7 +62,6 @@ G = [
 # what exists today and changes place or goes away: his yes covers it, so he reads it beside the screen
 VA = {"nuestra-compartir.html": "<strong>La pregunta para ti:</strong> ¿te parece bien que cada uno comparta con su grupo sin preguntar, y que solo «Toda la agencia» necesite el sí de quien administra? Es lo que te recomiendo.",
       "ensenar.html": "<strong>La pregunta para ti:</strong> ¿lo construimos? Yo te recomiendo que sí, solo con correo, y que lo que conteste Inés no apruebe nada: aprueba siempre alguien de la agencia.",
-      "entrar.html": "<strong>Es la siguiente que se construye.</strong> En oscuro, como la ves tú, casi no se leían los nombres «Correo» y «Contraseña». Se corrigió el 1 de enero, y te llega con la siguiente actualización, sin esperar al resto.",
       "oficina.html": "Antes salía como un cliente, y tres agentes que hacían de empleados nuevos no la habrían buscado ahí. Yo la pondría además en la barra de arriba. Se ha construido sin eso, porque la barra la aceptaste con tres palabras.",
       "aplicaciones.html": "«Menú completo» ya no es una página: lo que tenía está aquí y en el menú de tu cara.",
       "perfil.html": "Se ha ido «Colores», porque el portal lleva siempre los de OikSys, y «Tu menú», porque ya no hay menú lateral. «Qué ve cada puesto» está en Administración.",
@@ -70,8 +69,8 @@ VA = {"nuestra-compartir.html": "<strong>La pregunta para ti:</strong> ¿te pare
 # What is really in the agency that Jorge opens: its address there (null if no address opens it for him) and, if it is not seen at once, what has to happen before. Opened one by one at 7:34 to 8:05 on 1 January.
 AG, _YA = "https://development.tail225518.ts.net:8491", AQUI / "en-la-agencia.json"
 YA = json.loads(_YA.read_text(encoding="utf-8")) if _YA.exists() else {}
-# Built and joined, and not in the agency until its next update: page → its sentence. Then it goes to en-la-agencia.json. Empty since 14:02 on 1 January.
-PRONTO = {}
+# Built and joined, and not in the agency until its next update: page → its sentence. Then it goes to en-la-agencia.json.
+PRONTO = {"entrar.html": "<strong>Ya está construida, y te llega con la siguiente actualización.</strong> Hoy, en oscuro, casi no se leen los nombres «Correo» y «Contraseña»: eso también viene corregido."}
 # How the two of #700 came out, photographed in the trial of whoever built them: (picture in img/juntas, its size, title, what to know)
 HECHAS = {"correo.html": [("hecha-correo", (1440, 900), "El correo que llega", "En el móvil se lee igual. Falta lo que el dibujo ya dejaba para después: que Marta escriba una línea y que salga su foto.")],
           "cuenta.html": [("hecha-cuenta", (3440, 1409), "Abrir la cuenta", "Con la cara, la huella o el PIN."),
@@ -111,11 +110,11 @@ def par(i, g, s, a, otros, h):
 <div class="dos"><figure><figcaption>{"Construida, el 31 por la mañana" if s == "4" else "Antes" if a in YA else "Hoy"}</figcaption>{antes}</figure><figure><figcaption>Dibujada</figcaption><a href="{a}">{img(slug(a), "Dibujada")}</a></figure></div>{f'<h3>Así ha quedado</h3><ul class="mas">{hechas}</ul>' if hechas else ""}{"<h3>Cómo se dibujó lo demás</h3>" if hechas and mas else ""}{f'<ul class="mas">{mas}</ul>' if mas else ""}</section>'''
 
 
-SIN = [a for _, s, a, _, _ in PARES if s in "678"]  # drawn, and nobody has built them yet
+SIN = [a for _, s, a, _, _ in PARES if s in "67"]  # drawn, and nobody has built them yet
 FALTAN = [a for _, _, a, _, _ in PARES if a not in YA and a not in SIN]
 assert len(YA) + len(FALTAN) + len(SIN) == N and set(YA) <= {x[2] for x in PARES}, "a screen of en-la-agencia.json is not seen large"
 assert set(PRONTO) == set(FALTAN), "a screen that is not in the agency does not say when"
-ENTRA = f"{len(YA)} de estas {N} pantallas ya están en la agencia: lo pone debajo de cada una. <strong>Entra primero en <a href=\"{AG}/\" target=\"agencia\">la agencia</a></strong>, y cada enlace te lleva justo a la suya. Las cinco primeras son dos ideas sin construir, y la sexta es la próxima."
+ENTRA = f"{len(YA)} de estas {N} pantallas ya están en la agencia: lo pone debajo de cada una. <strong>Entra primero en <a href=\"{AG}/\" target=\"agencia\">la agencia</a></strong>, y cada enlace te lleva justo a la suya. Las cinco primeras son dos ideas sin construir. La sexta está construida, y llega con la siguiente actualización."
 body = f'''<main class="jt"><div id="todas"><header><div><h1 class="big">Lo que faltaba del portal</h1><p>{ENTRA}</p></div><p>Pulsa una y la ves al lado de como era antes. Con las flechas ← → pasas a otra.<br>Desde ahí la abres en la agencia.</p><p class="pide"><strong>¿Algo no te gusta?</strong><br>Dilo en la ficha de Orca o en el chat, y se cambia.</p></header>{mapa}</div>
 {"".join(par(i, *p) for i, p in enumerate(PARES))}<p class="pie">También: <a href="aprendido.html">lo que he copiado de otros</a> y <a href="antes.html">lo de antes</a>.</p></main>
 <script>addEventListener('keydown',e=>{{const d={{ArrowRight:1,ArrowLeft:-1}}[e.key];if(!d||e.altKey||e.ctrlKey||e.metaKey)return;const s=[document.getElementById('todas'),...document.querySelectorAll('.par')],y=scrollY+60;let i=s.findLastIndex(x=>x.offsetTop<=y);i=Math.max(0,Math.min(s.length-1,i+d));e.preventDefault();s[i].scrollIntoView()}})</script>'''
