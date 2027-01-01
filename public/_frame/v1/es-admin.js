@@ -176,6 +176,7 @@ export default catalogue({
     search: "Busca en el registro", hint: "Hugo, archivado, Citas…", narrow: "Una persona, un cliente", noMatch: "Nada de eso.",
     intro: "Aquí queda quién cambió qué, y no se puede borrar.", byAgent: "Qué ha hecho cada agente",
     latest: (day, hour) => `Lo último, ${day} a las ${hour}`,
+    handover: (who, name, from, clients, app, action) => `${who ? `${who} dio` : "Diste"} a ${name} ${app ? `«${action}» en ${app} para ${clients}` : clients} por la salida de ${from}`,
     gave: (who, name, client) => `${who ? `${who} dio` : "Diste"} ${client} a ${name}`,
     took: (who, name, client) => `${who ? `${who} quitó` : "Quitaste"} ${client} a ${name}`,
     changed: (who, what) => `${who ? `${who} cambió` : "Cambiaste"} ${what}`,

@@ -63,13 +63,16 @@ export default catalogue({
     after: (n, admins) => ({ me: `Solo ${them(n)} ves tú, que administras.`, some: `Solo ${them(n)} ve quien administra.`, none: `No ${them(n)} ve nadie.` })[admins],
     whom: (n) => `¿A quién se ${them(n)} das?`, more: (n) => `y ${n} más`, faces: "A quién se da",
     app: (label, actions) => `${label} (${list(actions.map(action => small(theirs(action))))})`,
-    access: (first, apps, names, separate, when) => {
-      if (!first) return apps.length ? `También puede usar ${list(apps)}.` : `Solo ve ${names.length === 1 ? "el nombre" : "los nombres"}.`;
-      const who = when === "offer" ? `Si eliges a ${first},` : first, done = when === "done";
-      const subject = separate ? `Para ${list(names)}, ${when === "offer" ? small(who) : who}` : who;
-      if (!apps.length) return `${subject} solo ${done ? "ve" : "verá"} ${names.length === 1 ? "el nombre" : "los nombres"}.`;
-      return `${subject} ${done ? "puede" : "podrá"} usar ${list(apps)}.`;
+    access: (first, apps, names, separate, done) => {
+      const card = names.length === 1 ? "la ficha y los datos de contacto" : "las fichas y los datos de contacto";
+      if (!first) return apps.length ? `También puede usar ${list(apps)}.` : `Ve ${card}.`;
+      const subject = separate ? `Para ${list(names)}, ${first}` : first;
+      return `${subject} ${done ? "ve" : "verá"} ${card}${apps.length ? ` y ${done ? "puede" : "podrá"} usar ${list(apps)}` : ""}.`;
     },
+    copy: (from, client, to) => `${to ? `Para ${to}, lo` : "Lo"} mismo que tenía ${from} en ${client || thisClient}`,
+    outside: "Quien administra el proyecto de Plane o el canal de Slack da el acceso allí.",
+    confirm: n => n === 1 ? clientText("Quitarle el acceso y dar el cliente") : clientText("Quitarle el acceso y dar los clientes"),
+    moved: "Algo ha cambiado. No se ha hecho el reparto. Revísalo y vuelve a elegir.",
     gone: (first, agent) => `${first} ya no entra en OikSys${agent ? ", ni su agente" : ""}`,
     given: (names, people) => `${theirClients(names)} ${them(names.length)} ${people.length === 1 ? "ve" : "ven"} ${list(people)}`,
     notGiven: (names) => (names.length === 1 ? `${names[0]} sigue sin nadie: no se ha podido dar` : `${theirClients(names)} siguen sin nadie: no se han podido dar`),

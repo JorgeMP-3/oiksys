@@ -1,7 +1,7 @@
 // OikSys frame v1 · everything Administración can change: where each thing is asked for, what is sent, how it is taken
 // back and why it was not done. One list for the panel, the menus and the questions. No DOM and no text
 // (tests/admin-state.test.mjs). A request is sent once: when nobody knows whether it was saved, the person checks.
-import { LIST, changed, invitationOffice, isUuid, levelOf, permitBack, permitChange, same, settingOf, thingOf, union, valueOf } from "./admin-model.js";
+import { changed, invitationOffice, isUuid, levelOf, permitBack, permitChange, same, settingOf, thingOf, union, valueOf } from "./admin-model.js";
 import { changeProblem } from "./work-actions.js";
 import { URL_GITHUB } from "./admin-github.js";
 
@@ -43,7 +43,7 @@ async function leave(send, { person, lending }) {
   if (!lending || !good(left) || left.body?.resultado === false) return left;
   const given = await send(URLS.permits, lending, "PUT").catch(() => null);
   // An answer that was lost says nothing: the page reads again and shows who has them.
-  return { ...left, note: good(given) ? "given" : given?.status >= 400 && given.status < 500 ? "notGiven" : null };
+  return { ...left, note: good(given) ? "given" : given?.status === 409 ? "moved" : given?.status >= 400 && given.status < 500 ? "notGiven" : null };
 }
 
 /** What is sent of a permission: only what is different. */
@@ -78,10 +78,14 @@ export const ACTIONS = {
   factor: { ask: ({ person, required }) => [URLS.factor, { user_id: person.id, required }, "PUT"], undo: ({ person, required }) => ["factor", { person, required: !required }],
     needs: "factor", left: ({ person, required }) => ({ people }) => people.find((one) => one.id === person.id)?.required === required },
   type: { ask: ({ person, type }) => [URLS.membership, { user_id: person.id, member_type: type }, "PUT"], missing: ({ person, type }) => (!type ? "type" : type === person.type ? "same" : null) },
-  // The same clients for each person chosen, in one writing.
-  lend: { ask: ({ changes }, { permits }) => [URLS.permits, { version: permits.version, changes }, "PUT"],
-    undo: ({ people }, { permits }) => ["lend", { changes: people.map((one) => permitBack(permits, one, thingOf(permits, LIST), "leer")) }],
-    left: ({ people, changes }) => ({ permits: now }) => { const own = thingOf(now, LIST); return Boolean(own) && people.every((one, at) => sameChange(permitBack(now, one, own, "leer"), changes[at])); } },
+  // Undo the whole handover only while every exception is still as we left it.
+  lend: { ask: ({ version, changes, handover }, { permits }) => [URLS.permits, { version: version ?? permits.version, changes, handover }, "PUT"],
+    undo: ({ changes }, { permits }) => ["lend", { changes: changes.map(({ user_id, app, action }) => permitBack(permits, { kind: "person", id: user_id }, thingOf(permits, app), action)) }],
+    left: ({ changes }) => ({ permits }) => changes.every(change => {
+      const app = thingOf(permits, change.app);
+      return app && !permits.invalid.has([change.user_id, change.app, change.action].join("|")) &&
+        sameChange(permitBack(permits, { kind: "person", id: change.user_id }, app, change.action), change);
+    }) },
   off: { run: leave, left: ({ person }) => ({ people }) => people.find((one) => one.id === person.id)?.status === "out" }, on: { run: comeBack, left: ({ person }) => ({ people }) => ["in", "waiting", "none"].includes(people.find((one) => one.id === person.id)?.status) },
   departure: { ask: ({ row, me }) => [`${URLS.departures}/${row.id}/${{ reactivada: "recuperada", verificar_bff: "comprobar" }[row.estado] ?? (row.estado === "preparada" && row.actor === me.id ? "confirmar" : "reintentar")}`, {}] },
   link: { ask: ({ person, subject, issuer }) => order("enlazar", { issuer, subject: subject.trim().toLowerCase(), plane_user_id: person.id, nombre: person.name }), missing: ({ subject }) => (isUuid(subject?.trim().toLowerCase()) ? null : "subject") },

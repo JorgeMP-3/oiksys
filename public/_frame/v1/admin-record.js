@@ -92,6 +92,11 @@ function describe(entry, state) {
   if (entry.kind === "aplicacion" && Object.hasOwn(r.applications, entry.action)) return r.applications[entry.action](by, entry.program ? quoted(entry.program) : null);
   if (entry.kind === "github" && Object.hasOwn(r.github, entry.action)) return r.github[entry.action](by, entry.organisation);
   if (entry.kind === "permiso") {
+    if (entry.handover) {
+      const thing = permits.apps.find(one => one.id === entry.app) ?? { label: entry.app, names: {} };
+      const clients = A.list(entry.handover.clients.map(id => clientNamed(state, id)[1]));
+      return r.handover(by, target, who(entry.handover.from), clients, entry.app === LIST ? null : thing.label, verb(thing, entry.operation));
+    }
     const client = clientChange(entry, state);
     if (client) return (client.gave ? r.gave : r.took)(by, target, client.name);
     const thing = [...permits.apps, ...permits.tools].find((one) => one.id === entry.app) ?? { label: entry.app, byClient: true, names: {} };

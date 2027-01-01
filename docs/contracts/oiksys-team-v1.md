@@ -105,7 +105,7 @@ Filters and word search apply to the pages loaded so far, including the actor's 
 | `rol` | `role_confirmed` | `before`, `after` |
 | `ajuste` | `setting_changed` | `key`, `before`, `after` |
 | `acceso` | `access_changed` | `role`, `section`, `before`, `after` |
-| `permiso` | `permission_changed` | `scope`, `role?`, `app`, `operation`, `before`, `after` |
+| `permiso` | `permission_changed` | `scope`, `role?`, `app`, `operation`, `before`, `after`, `handover?` |
 | `aplicacion` | `link_added`, `link_removed` or `application_saved` for other program settings | For a link added or removed, `program` is its name at that time or empty when unsafe to display. No URLs, contact details or previous lists. One entry per saved version. |
 | `cliente` | `client_created`, `client_renamed`, `client_archived`, `client_restored`, `plane_linked`, `plane_unlinked` | `client: {id, name}`, `before`, `after` |
 | `lista` | `list_loaded`: the clients and people that came in [from a list](oiksys-lists-v1.md) | `clients`, `people`: how many |
@@ -116,6 +116,11 @@ Filters and word search apply to the pages loaded so far, including the actor's 
 | `problema` | `problem_deleted`: who deleted it and whose it was, and nothing of [what it said](oiksys-problems-v1.md#when-somebody-leaves-and-what-is-deleted) | |
 | `identidad` | Below | |
 | `invitacion`, `adopted_resend` | The steps of an invitation, and sending an enrolment again | |
+
+For a [client handover](oiksys-permisos-v1.md#administration), each permission entry adds
+`handover: {from: {id, display_name}, clients: ["cl_…"]}`. The actor gave the target that action
+on exactly those clients because `from` left. The client IDs are the additions at the time, even
+when `before` or `after` is null because the role supplied the grant.
 
 The codes of `identidad` do not change:
 
