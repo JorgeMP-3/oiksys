@@ -56,6 +56,8 @@ is unavailable, it refuses the entire result. Both histories and the fixed page 
 is still active after the final lookup.
 For `write_page` a second cut during compilation keeps the last working preview and saves the source for retry.
 The walk checks change ownership on withdrawal, and the original connection and client on history.
+For tasks it also checks [names shared by eligible colleagues](oiksys-proposals-v1.md#whom-they-can-name-instead),
+a cut during a refusal, and the [recipient's name in Inicio](oiksys-agent-home-v1.md) with and without «Lo que sabemos».
 A shared calendar, a shared mailbox or a team list can legitimately return a colleague’s work.
 
 <!-- agent operations -->

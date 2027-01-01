@@ -173,6 +173,8 @@ test("who cannot have it is not the end: the agent is told who of the colleagues
   // Hugo could have it, and does not see what is known of the client. The last two are called alike.
   await join(hugo, sees([b], "clientes", "plane-tasks"), cafe);
   for (const same of [one, two]) await join(same, sees([b], ...whole), cafe);
+  // Both lookalikes can receive it. Neither spelling can be suggested safely.
+  can[0].more = 2;
   // Whoever asks does not see what is known of the clients either: it is said that it cannot be, and not who does.
   assert.deepEqual(await said("Nadie Conocido"), [404, "no_person", undefined]);
   await known();

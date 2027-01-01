@@ -15,6 +15,11 @@ function usableName(value) {
 const nameKey = value => sameLook(tidy(value));
 
 const said = value => tidy(value).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+/** How many of the eligible colleagues share a usable name with another eligible colleague. */
+export function sharingName(names) {
+  const groups = Map.groupBy(names.filter(name => name && usableName(name)), said);
+  return [...groups.values()].reduce((total, group) => total + (group.length > 1 ? group.length : 0), 0);
+}
 /**
  * The only one of `people` who is called like that, or null: `{ id, name }`. Accents and capitals do not matter, and whole words of a name are
  * enough when they are of one person alone, because whoever decides reads the whole name before saying yes.

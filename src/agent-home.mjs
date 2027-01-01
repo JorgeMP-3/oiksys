@@ -48,6 +48,13 @@ const KNOWN = new Set(["requests", "context", "unconfirmed", "proposed"]), OF_SE
 const ofNobody = ({ parts: [{ reply, letter, message }] }) => Boolean(reply || letter || message);
 /** Who a new letter is for, if that can be told: a contact in the card of a client that the person sees, to an agent that has «Lo que sabemos». Whoever only wrote to them is of nobody. */
 const contactOf = (list, known) => (known && list?.parts[0].letter?.contact) || null;
+/** Both the change record and the waiting row can expand a short name to a colleague's whole name. */
+const hideRecipient = (scope, operation, clients) => operation.startsWith("plane-tasks.") && (!clients.length || clients.some(client => !scope.contextClients.has(client?.id)));
+function forAgent(scope, one) {
+  if (!hideRecipient(scope, one.operation, one.parts.map(part => part.client))) return one;
+  // Let the same page model write the title without a recipient. The person still sees the original before approving.
+  return { ...one, parts: one.parts.map(part => part.items ? { ...part, items: part.items.map(item => ({ ...item, who: [] })) } : part) };
+}
 /** Whether an agent that has a program open is told which one of these it is. */
 const canTell = (one, known) => ofNobody(one) && (!one.parts[0].letter || Boolean(contactOf(one, known)));
 /** How a change is for this agent: of a program that is closed for it, only what it prepared itself with a line that is still allowed is told.
@@ -109,8 +116,9 @@ export class AgentHome extends AgentLook {
     // Where somebody may be waiting for them that is not in Inicio: what this agent may read there, and leave here.
     const beside = this.reads.left && allowed.has(this.reads.left.op) ? [...new Set([...this.reads.reads.values()].filter(op => isWritten(op) && prepared[op.dueno] === "open" && allowed.has(op) && permitted(allowed.who, op)).map(({ dueno }) => programs.get(dueno).label))] : [];
     const owns = await this.#owns(tx, allowed), had = [...new Set([...this.reads.reads.values(), ...this.reads.actions.values()].filter(allowed.has).map(({ dueno }) => dueno))].sort();
-    return { identity: { id: person, is_guest: false, ...effective }, clients, known, apps, prepared, owns, had, closed, beside,
-      mark: version([allowed.who.role, allowed.who.permisos, effective, allowed.grants, program, known, clients, prepared, owns, had, closed, beside, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
+    const contextClients = new Set(known ? (await this.clients(tx, person, "context")).map(client => client.id) : []);
+    return { identity: { id: person, is_guest: false, ...effective }, clients, known, contextClients, apps, prepared, owns, had, closed, beside,
+      mark: version([allowed.who.role, allowed.who.permisos, effective, allowed.grants, program, known, [...contextClients], clients, prepared, owns, had, closed, beside, apps.map(({ op, clients, programVersion }) => [op.id, op.stamp, clients, programVersion])]) };
   }
 
   /** What one application sends to Inicio of this person. It asks the portal who it is for: the same is looked at again then, so what was taken away meanwhile closes it. */
@@ -132,7 +140,8 @@ export class AgentHome extends AgentLook {
     for (const one of recent) if (stateOf(one) !== "open") closed[stateOf(one)]?.push(one.app.name);
     const shown = mine.slice(0, MOST.prepared), parts = await this.#parts(person, shown.map(({ id }) => id));
     return { more: mine.length - shown.length, rows: shown.map(one => {
-      const said = saidOf(one, when), clients = one.personal ? [] : one.clients, own = (parts.get(one.id) ?? []).filter(({ client }) => client === null || clients.some(({ id }) => id === client));
+      const clients = one.personal ? [] : one.clients, own = (parts.get(one.id) ?? []).filter(({ client }) => client === null || clients.some(({ id }) => id === client));
+      const said = saidOf(one.to && hideRecipient(scope, one.change, clients) ? { ...one, to: null } : one, when);
       const { result = said.result, why } = this.#ending({ operation: one.change, personal: one.personal, program: one.app.name, parts: own });
       return { id: one.id, ...only({ what: said.what, clients: clients.map(({ id, name }) => ({ id, name })), prepared: when(one.prepared), by: one.agent.program, by_you: one.agent.id === given.connection_id, waiting: one.state === "waiting" && !one.closed,
         answer: `${said.yes}. ${said.when}.`, result, why }) };
@@ -183,7 +192,7 @@ export class AgentHome extends AgentLook {
       const mine = new Set((await this.reads.context.db.query("SELECT id FROM oiksys_proposals WHERE person_id=$1 AND connection_id=$2", [given.person_id, given.connection_id])).map(({ id }) => id));
       const stateOf = ({ id, operation }) => toldIn(scope, operation.split(".")[0], operation, mine.has(id));
       for (const one of body.proposals) if (stateOf(one) !== "open") closed[stateOf(one)]?.push(programs.get(one.operation.split(".")[0])?.label ?? T.agentHome.program);
-      const seen = body.proposals.filter(one => stateOf(one) === "open"), { told, theirs } = await this.#tells(given.person_id, seen, scope.known);
+      const seen = body.proposals.filter(one => stateOf(one) === "open").map(one => forAgent(scope, one)), { told, theirs } = await this.#tells(given.person_id, seen, scope.known);
       const open = seen.map(one => (!ofNobody(one) && theirs.has(one.id) ? { ...one, subject: null, words: undefined } : one));
       for (const one of open) names.set(one.id, { ...one, told: told.get(one.id), mine: mine.has(one.id) });
       return { proposals: open };
@@ -214,8 +223,7 @@ export class AgentHome extends AgentLook {
     const clients = inFront(all, day), texts = new Map(), works = new Map(), timeZone = this.timeZone, now = new Date(this.now());
     for (const { id } of clients) works.set(id, recent.filter(one => one.client?.id === id).map(one => ({ ...one, since: one.at, done: true })));
     if (scope.known) {
-      const allowed = new Set(await context.reads(tx, identity.id));
-      for (const { id } of clients) if (allowed.has(id)) texts.set(id, confirmedOf({ texts: (await context.texts(tx, id)).map(one => one.view) }));
+      for (const { id } of clients) if (scope.contextClients.has(id)) texts.set(id, confirmedOf({ texts: (await context.texts(tx, id)).map(one => one.view) }));
       // As on the page, the name in an old note alone is no sign that its author still works here.
       const authors = [...texts.values()].flat().flatMap(one => [one.by, one.wrote]);
       const photos = await photosOf(tx, authors.map(person => person.id));
