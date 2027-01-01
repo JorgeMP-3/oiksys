@@ -33,7 +33,7 @@ from work_mail import EMAIL
 TEXT = json.loads(Path("/app/es.json").read_text())
 SITE = json.loads(Path("/site.json").read_text())["installation"]
 SITE_NAME = SITE["name"]
-ZONE = SITE.get("timeZone", "UTC")
+ZONE = SITE.get("timeZone", "Europe/Madrid")  # an older company has none: the same one as applications.py and nightly.py
 PORTAL = "https://" + os.environ["PORTAL"]
 CLIENT = "oiksys-app"
 SCOPES = ["goauthentik.io/providers/oauth2/scope-" + s for s in ("openid", "email", "profile")]

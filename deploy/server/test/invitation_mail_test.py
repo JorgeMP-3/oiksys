@@ -1,4 +1,5 @@
 """The message in a reader with and without HTML, including a change to summer time."""
+import ast
 from datetime import datetime, timezone
 from email import policy
 from email.parser import BytesParser
@@ -58,6 +59,18 @@ class InvitationMail(unittest.TestCase):
         self.assertIn("A &amp; B", html)
         self.assertIn("Núria&lt;i&gt;", html)
         self.assertNotIn("<b>Hola</b>", html)
+
+    def test_an_older_company_without_a_zone_reads_the_hour_of_madrid(self):
+        # configure.py only runs inside Authentik: its line is read from it.
+        line = next(one.value for one in ast.parse((IAM / "configure.py").read_text()).body
+                    if isinstance(one, ast.Assign) and one.targets[0].id == "ZONE")
+        for site, summer, winter in (({}, "viernes 16 de julio a las 00:30", "viernes 15 de enero a las 13:05"),
+                                     ({"timeZone": "UTC"}, "jueves 15 de julio a las 22:30", "viernes 15 de enero a las 12:05"),
+                                     ({"timeZone": "Atlantic/Canary"}, "jueves 15 de julio a las 23:30", "viernes 15 de enero a las 12:05")):
+            zone = eval(compile(ast.Expression(line), "configure.py", "eval"), {"SITE": site})
+            for expires, hour in ((datetime(2027, 7, 15, 22, 30, tzinfo=timezone.utc), summer), (datetime(2027, 1, 15, 12, 5, tzinfo=timezone.utc), winter)):
+                for part in sent(zone=zone, expires=expires)[1]:
+                    self.assertIn(hour, part)
 
 
 if __name__ == "__main__":
