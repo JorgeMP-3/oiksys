@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { BRAND_FORM, brandLockup, companyLogo, entryPage, frameChrome, frameDocument, frameManifest, installation, notFoundPage } from "../src/render-frame.mjs";
+import { BRAND_FORM, brandLockup, companyLogo, entryPage, frameChrome, frameDocument, frameManifest, installation, logoGround, notFoundPage } from "../src/render-frame.mjs";
 
 const MARK = '<svg class="ok-brand-mark" aria-hidden="true"></svg>', WORDMARK = '<svg class="ok-brand-name" role="img" aria-label="OikSys"></svg>';
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 5"><path d="M0 0h10v5H0z"/></svg>';
@@ -52,6 +52,20 @@ test("the company's logo is only an SVG of the site under /brand/, and only SVG 
   }
   assert.equal(companyLogo({ site: site({}) }), "");
   assert.equal(companyLogo({ site: site({ logo: "/brand/acme/logo.svg" }), logo: "<p>not an svg</p>" }), "");
+});
+
+test("La oficina is the company itself: it has its logo, over the ground where that one is seen, and no other client does", async (t) => {
+  // A drawing with the colour of the text, or with none, is black as a picture. One that was sent as a picture says its own ground.
+  const drawn = (attributes) => LOGO.replace("<path", "<path " + attributes);
+  for (const [logo, on] of [[LOGO, "light"], [drawn('fill="currentColor"'), "light"], [drawn('fill="none"'), "light"], [drawn('fill="#c8341c"'), "any"], [drawn('style="fill:#c8341c"'), "any"], [LOGO.replace("<svg", '<svg data-on="dark"'), "dark"]]) assert.equal(logoGround(logo), on, logo);
+  const { logoOf } = await import("../public/_frame/v1/office-logo.js"), { COMPANY } = await import("../public/_frame/v1/es-known-topics.js"), dataset = { companyLogo: "/brand/acme/logo.svg", companyLogoOn: "light" }, own = { src: "/own.png", on: "dark" };
+  globalThis.document = { body: { dataset } };
+  t.after(() => { delete globalThis.document; });
+  assert.deepEqual(logoOf({ name: COMPANY }), { src: "/brand/acme/logo.svg", width: 84, height: 84, on: "light" });
+  assert.equal(logoOf({ name: COMPANY, logo: own }), own, "the one of its card goes first");
+  assert.equal(logoOf({ name: "Obrador Lumbre" }), null);
+  delete dataset.companyLogo;
+  assert.equal(logoOf({ name: COMPANY }), null, "a company without a logo has the letter");
 });
 
 test("the entry page says whose door it is: the company's logo or, without one, its name in a chip", () => {

@@ -98,17 +98,20 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
         ${gone || group === "idle" || (!thing.byClient && group !== "role") ? nothing : thing.byClient ? button({ label: p.change, click: () => change(target, line) }) : nothing}${group === "role" && thing.byClient ? nothing : button({ label: several ? P.clients.takeAll(several) : p.take, click: () => take(target, line, line.invalid ? "given" : group) })}`}</span>`}</li>`;
   }
   const lines = (target, title, rows, group, fixed, before = nothing) => (!rows.length && before === nothing ? nothing : html`<div class="adm-why" data-why=${group}>${title ? html`<h4>${title}</h4>` : nothing}<ul class="ok-todos">${before}${repeat(bundles(rows), (line) => line.key, (line) => lineOf(target, line, group, fixed))}</ul></div>`);
-  /** What somebody will see with a role, before it is given to them. */
-  const opens = (id, office = null) => {
+  /** What somebody will see with a role, before it is given to them. Whoever is not in yet does not lose anything: what it does not give is not said. */
+  const opens = (id, office = null, fresh = false) => {
     const { roles, permits: current, access, clients } = state();
     if (!roles.some(role => role.id === id)) return nothing;
     const template = { ...current.templates[id] };
     if (office) for (const change of officeChanges(template, office, clients, current.owners)) template[change.app] = { ...template[change.app], leer: change.clients };
     const permits = office ? { ...current, templates: { ...current.templates, [id]: template } } : current;
     const pages = sections().filter(one => levelOf(access, id, one.id) !== "none").map(one => one.label);
+    // One line for each application, as in the page of a person: what covers the same clients goes together.
+    const said = ({ thing, actions, value }) => (fresh && thing.id === "context" && actions.join() === "leer" ? f.invite.reads(thing.label, scope(thing, value))
+      : `${thing.label} · ${P.theirs(says(thing, actions, value, ""))}, ${value.length ? scope(thing, value) : f.denied}`);
     return html`<div class="ok-fill-note" role="status">
       <p>${f.opens(seen(reasons(permits, { kind: "role", id })), pages, Boolean(office))}</p>
-      ${roleScopes(permits, id).map(({ thing, action, value }) => html`<p>${thing.label} · ${verb(thing, action)}, ${value.length ? scope(thing, value) : f.denied}</p>`)}
+      ${bundles(roleScopes(permits, id)).filter(({ value }) => value.length || !fresh).map((line) => html`<p>${said(line)}</p>`)}
     </div>`;
   };
   // Match the names people actually open, including this installation's aliases.
@@ -203,7 +206,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     invite: (form) => {
       const office = invitationOffice(state(), { ...form, me: admin.me });
       return html`${written(form, "name", f.invite.name)}${written(form, "email", f.invite.email, { type: "email", max: 254, mode: "email" })}
-      <label><span>${f.invite.role}</span><span class="ok-select"><select aria-invalid=${form.problem?.field === "role" ? "true" : nothing} @change=${(event) => admin.change({ role: event.target.value })}><option value="" disabled .selected=${!form.role}>${f.invite.pick}</option>${admin.givable().map((one) => html`<option value=${one.id} .selected=${one.id === form.role}>${one.label}</option>`)}${admin.local && state().roles.some((one) => one.id === "client") ? html`<option value="client" .selected=${form.role === "client"}>${f.invite.guest}</option>` : nothing}</select></span></label>${officeChoice(form, office)}${notGiven()}${form.role === "client" ? nothing : opens(form.role, office)}`;
+      <label><span>${f.invite.role}</span><span class="ok-select"><select aria-invalid=${form.problem?.field === "role" ? "true" : nothing} @change=${(event) => admin.change({ role: event.target.value })}><option value="" disabled .selected=${!form.role}>${f.invite.pick}</option>${admin.givable().map((one) => html`<option value=${one.id} .selected=${one.id === form.role}>${one.label}</option>`)}${admin.local && state().roles.some((one) => one.id === "client") ? html`<option value="client" .selected=${form.role === "client"}>${f.invite.guest}</option>` : nothing}</select></span></label>${officeChoice(form, office)}${notGiven()}${form.role === "client" ? nothing : opens(form.role, office, true)}`;
     },
     role: (form) => html`${picks(A.facts.role, admin.givable().map((one) => [one.id, one.label, one.id === form.person.proposed && one.id !== form.person.role ? f.role.proposed : ""]), form.role, (id) => admin.change({ role: id }))}${notGiven()}${opens(form.role)}`,
     level: (form) => html`${picks(A.roles.levelLegend, LEVELS.map((id) => [id, A.levels[id]]), form.level, (id) => admin.change({ level: id }))}<p class="ok-fill-note">${p.affects(form.people.map(name))}</p>`,

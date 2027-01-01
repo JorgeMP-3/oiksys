@@ -47,7 +47,7 @@ fields shown.
 
 | Field | Meaning |
 |---|---|
-| `line`, `logo`, `colour` | `null` when it has none. Then the page writes the initials of the client, and uses the colour of OikSys |
+| `line`, `logo`, `colour` | `null` when it has none. Then the page writes the initials of the client, over a neutral grey. «La oficina» is the company itself, and has its logo |
 | `logo.on` | Over which ground it is seen: `light`, `dark` or `any`. A white logo without a ground of its own is lost on a white page |
 | `colour.value` | The one that somebody chose |
 | `colour.ink` | What is read over it: white or black |

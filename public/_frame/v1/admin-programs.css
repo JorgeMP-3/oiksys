@@ -63,6 +63,7 @@
 .adm-app { display: grid; gap: 0.875rem; align-items: start; }
 .adm-mark { font: 760 2.25rem / 1 var(--ok-font-head); display: inline-grid; flex: none; place-items: center; width: 4.5rem; aspect-ratio: 1; background: var(--ok-accent); color: var(--ok-on-accent); }
 [data-ok-mode="dark"] .adm-mark { background: var(--ok-surface-2); color: var(--ok-accent); }
+[data-ok-mode="dark"] .ok-work :is(.adm-kind[data-kind="integrated"], .adm-choice, .adm-program-card) .ok-face { background: var(--ok-line); }
 [data-ok-mode="dark"] :is(.adm-kind[data-kind="integrated"], .adm-program-card, .adm-role-card) .adm-mark { background: var(--ok-soft); }
 .adm-mark .ok-ic { width: 66%; height: 66%; }
 .adm-app h4 { font-size: 1.375rem; }
@@ -148,6 +149,8 @@
   .adm-program-card > header h3 { font-size: clamp(2.375rem, 1.8vw, 4rem); }
   .adm-program-card > header { gap: clamp(1.5rem, 1vw, 2.25rem); margin-bottom: 2.25rem; }
   .adm-program-card > header p { font-size: 1.5rem; }
+  .adm-program-card .ok-block-of h3 { font-size: 1.25rem; }
+  .adm-program-card .ok-block-of :is(.ok-note, .ok-btn) { font-size: 1.125rem; }
   .adm-board .adm-effects { gap: 2.75rem; padding-bottom: 3rem; }
   .adm-effects li { flex-direction: row; align-items: center; gap: 1.625rem; font-size: 1.5rem; }
   .adm-effects li > div { max-width: 42%; }

@@ -2,6 +2,7 @@
 // a person, their face; the rest, its icon. It is a drawing beside the name that says the same, so nobody is read it.
 import ICONS from "./work-icons.js";
 import { el, icon } from "./dom.js";
+import { logoOf } from "./office-logo.js";
 
 const initials = (name, most) => name.split(/\s+/).filter(Boolean).slice(0, most).map((word) => [...word][0].toUpperCase()).join("");
 const tile = (name) => el("span", { class: "ok-search-tile" }, icon(ICONS[name] ?? ICONS.apps));
@@ -15,7 +16,8 @@ function picture(src, look, instead, on = null) {
   image.addEventListener("load", () => { arrived.set(src, image); meanwhile.replaceWith(image); }, { once: true });
   return meanwhile;
 }
-function client({ nombre: name, logo, colour }) {
+function client({ nombre: name, logo: its, colour }) {
+  const logo = logoOf({ name, logo: its });
   const letter = () => {
     const node = el("span", { class: "ok-search-letter", text: initials(name, 1) });
     // By its property: the page takes no style that is written in it.

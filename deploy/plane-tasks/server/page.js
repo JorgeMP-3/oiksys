@@ -118,14 +118,16 @@ function drawList({ list, names, links }, ...notes) {
   return others.length ? page(lead, [...others, foot]) : page([...lead, foot]);
 }
 /** The personal list already works. The team can change even when nothing of mine has changed. */
-async function teamLine(names, mine) {
+async function teamLine(names, mine, unlinked) {
   const line = host.querySelector("[data-team]");
   if (!line) return;
   const result = await read(API + "equipo", false).catch(() => null);
   if (mine !== turn || !line.isConnected) return;
-  if (result?.status === "complete") line.textContent = t.team.say(result);
+  // The clients without a project in Plane are said once, beside who links them (`lacks`): here, only what could not be read.
+  const unread = result?.unread?.filter((id) => !unlinked.includes(id)) ?? [];
+  if (result?.status === "complete" || (result?.unread?.length && !unread.length)) line.textContent = t.team.say(result);
   else {
-    const gap = result?.unread?.length && result.unread.every(id => names.has(id)) ? t.team.missing(joined(result.unread, names)) : t.team.error;
+    const gap = unread.length && unread.every(id => names.has(id)) ? t.team.missing(joined(unread, names)) : t.team.error;
     line.textContent = result?.status === "incomplete" && result.late > 0 ? t.team.say(result) + " " + gap : gap;
   }
 }
@@ -230,7 +232,7 @@ async function load(quiet = false, note = null) {
       shown = text;
       now.one ? drawOne(now, note) : drawList(now, now.gone ? alert(now.gone) : note);
     }
-    if (now.list?.team) teamLine(now.names, mine);
+    if (now.list?.team) teamLine(now.names, mine, now.list.unlinked);
   } catch (error) {
     if (mine !== turn) return;
     // Refused is not a failure: what is there is no longer theirs to see. The portal says why, when the page is opened again.

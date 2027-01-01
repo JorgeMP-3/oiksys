@@ -147,6 +147,24 @@ test("the last messages keep their place, belong to whoever looks, and distingui
       }
     }
   });
+  // The usual letter: who wrote it, when and whose signature it has are whole. The name of a site that is read by half deceives.
+  mail.box(marta).addMessage("INBOX", { internaldate: new Date(Date.now() - 20_000), raw: ["Authentication-Results: localhost; dkim=pass header.d=cocinas-brizal.example", `From: Julia Brizal <${contactEmail}>`,
+    `To: ${marta}`, "Subject: La entrega", "Content-Type: text/plain; charset=utf-8", "", "Nos vemos en la tienda a las diez. Llevo las llaves del almacén y los planos firmados, y me traes la muestra."].join("\r\n") });
+  await on("empleado", async ({ page }) => {
+    await page.goto(url);
+    for (const [width, height] of sizes.filter(([width]) => width !== 3440)) {
+      await page.setViewportSize({ width, height });
+      const block = page.locator(width === 390 ? ".ok-messages-phone" : ".ok-message-strip"), passed = block.locator('.ok-message-check[data-signature="passed"]');
+      await passed.scrollIntoViewIfNeeded();
+      assert.match(await block.innerText(), /Julia[^]*firma válida de cocinas-brizal\.example[^]*Nos vemos en la tienda/);
+      assert.deepEqual(await block.locator(".ok-message-author > *").evaluateAll(all => all.filter(one => one.scrollWidth > one.clientWidth).map(one => one.textContent)), [], `cut at ${width}`);
+      assert.ok(await block.evaluate(node => {
+        const all = node.getBoundingClientRect(), words = node.querySelector(".ok-message-words").getBoundingClientRect();
+        return words.top >= all.top && words.bottom <= all.bottom;
+      }), `outside its place at ${width}`);
+      await shot(page, `passed-${width}`);
+    }
+  });
   await on("dueno", async ({ page, quiet }) => {
     page.setDefaultTimeout(12_000);
     const answers = [];

@@ -109,6 +109,24 @@ const reviewed = new Map([
   ["661aeb479948ad8cf22af4d114d06975b90ba701ca9f40f567a1f4edf802b49f", "proposed-texts/small-correct-dark.png"],
   ["75e4e504bef6b50de3ea4b51d3c7997054a5f8ab0e1b333863220933240c49cd", "proposed-texts/typed-on-light.png"],
   ["84ab3d3121142e8b622e25b0fe12281d79fac8310d3c8e38b2d1c89f8675e6f3", "proposed-texts/wide-dark.png"],
+  // Personas and Puestos of Administración, looked at on 2027-01-01.
+  ["6e4d14ce9ebbc6c555e751229aa89eac5a01ba330b3b000a47a311e0bf3ca7c3", "admin-people/handover-1440-dark.png"],
+  ["b17ea7fbb16518103085618aed8354077521f96551a310388f4b78aa65656d91", "admin-people/history-1440-dark.png"],
+  ["e7644caac36edf74ffdc79c9a68adffd8ac50339a7987dfbe1b6439fcf1afd6b", "admin-people/role-1440-light.png"],
+  // A page of an agent that asked for too many files, looked at on 2027-01-01.
+  ["8ea5099d62c37776f757d31db8ba47164a2611555c9aa7d6bf2779df26f62999", "private-pages/limit-computer-dark.png"],
+  ["fa3447eda2657b19f39e38479e40278dcea4b5bf7a8caaed51de37b19bcbc351", "private-pages/limit-computer-light.png"],
+  ["1d206405e0859b4b9dc68b881d1df0e694b340ff3e349f628127c478d156439e", "private-pages/limit-phone-dark.png"],
+  ["562448ae77c1fb77c54217410732e89b3676a30faeafc2072c6fdd0ba8cd79f8", "private-pages/limit-phone-light.png"],
+  // The list of the day and the stickers that a page of an agent prints, looked at on 2027-01-01.
+  ["d31b6310581a117a58f655d770c2c27ca225688a1469f5b95f8ab199e0366c7c", "private-pages/stickers-1.png"],
+  ["9a07c3d5084b3d4b7771500207b380b5d39191c24733da10a86a679b7e524247", "private-pages/stickers-2.png"],
+  ["0531b2303e6ef4b3474aed0509bb5b28ab64f93857326de1b92d60675a7216a5", "private-pages/stickers-3.png"],
+  ["56403a6e221775818e0f27ded124824986dd351a835d9a2d815fd9d09c4b2e7b", "private-pages/today-computer-dark.png"],
+  ["038236ef64c1939b883e24bd6f9e5844cb71042e3383ab33909f0574b7afbe56", "private-pages/today-computer-light.png"],
+  ["81cd0cbdb5c7db0e85f60e841d2fe9dc2a36b16f27e7999708eb68f43a4a147b", "private-pages/today-paper.png"],
+  ["749ee8f701f069b553a5725b3cb3746c1a13caeb055f120fcfbd045767e34cd6", "private-pages/today-phone-dark.png"],
+  ["e2d35daed75264cd94e4d1aeacee1a1e39880d18e61e24fd255465500ac038f6", "private-pages/today-phone-light.png"],
 ]);
 
 // The full-size symbol has a different coordinate system from the two horizontal lockups.

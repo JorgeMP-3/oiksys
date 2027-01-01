@@ -15,6 +15,8 @@ const BESIDE = "appointments", start = await companyWithTasks({ after }, { besid
 // What only lacks «Permitir», and a name of no client of theirs, once the read is allowed.
 const LOOKS = [{ app: "Inicio", purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó" }, { app: "Inicio", purpose: "Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta" }, { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }], OPEN = { app: "Plane", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", id: "plane-tasks.mine@1", kind: "read" };
 const TEAM = { app: "Plane", purpose: "Ver las tareas abiertas del equipo en mis clientes, quién las lleva y para cuándo son", id: "plane-tasks.team@1", kind: "read" };
+// Only an agent of somebody who administers hears of it.
+const TEAM_ACTIVITY = { app: "Actividad", purpose: "Ver qué ha hecho el equipo y qué han consultado o preparado sus agentes, sin correos ni mensajes privados" };
 const nobody = { status: 404, body: { error: { code: "not_found" }, reason: "no_client" } };
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_marked" }];
 const grant = (user_id, clients, action = "leer") => ({ kind: "persona", user_id, app: APP, action, clients });
@@ -724,7 +726,7 @@ test("the agent can explain a missing permission only for a program this person 
   assert.deepEqual(known.missing_permissions, [required, { ...required, purpose: "Preparar una tarea nueva, para mí o para otra persona" }]);
   assert.deepEqual(known.changes, []);
   assert.deepEqual(await list(other), empty);
-  assert.deepEqual(await list(theirs), empty);
+  assert.deepEqual(await list(theirs), { ...empty, not_allowed: [...LOOKS, TEAM_ACTIVITY, OPEN, TEAM] });
   assert.equal(plane.asked.length, before);
   await switchProgram(owner, false);
   assert.deepEqual(await list(mine), { ...empty, disabled: ["Plane"], not_allowed: LOOKS });
@@ -765,7 +767,7 @@ test("company switches apply to every connection, spare the portal and never rev
   const key = "agent_program.appointments";
   const config = (await owner.api(settingsPath)).body;
   assert.deepEqual(config.settings.filter(s => s.group === "agent_programs").map(s => [s.label, s.value]).sort(),
-    [["Búsqueda", true], ["Citas", true], ["Inicio", true], ["Plane", true]]);
+    [["Actividad", true], ["Búsqueda", true], ["Citas", true], ["Inicio", true], ["Plane", true]]);
   const body = { version: config.version, values: { [key]: false } };
   assert.equal((await member.api(settingsPath, "PUT", body)).status, 403);
   assert.equal((await owner.api(settingsPath, "PUT", body, { "x-csrf-token": "" })).status, 403);

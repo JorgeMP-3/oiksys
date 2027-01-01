@@ -53,7 +53,6 @@
 .ok-directory-people p a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .ok-directory-buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.375rem; }
 .ok-work .is-directory .ok-btn { min-height: 3.125rem; padding: 0.625rem 1.25rem; font-size: 1.0625rem; font-weight: 650; }
-.ok-work .is-directory .ok-logo.is-none { background: var(--c, #545a6b); color: var(--i, #fff); }
 .ok-work .ok-directory-lead .ok-btn { color: var(--ok-hero); background: var(--ok-on-hero); border-color: transparent; }
 .ok-work .ok-directory-lead .ok-btn:hover { background: color-mix(in srgb, var(--ok-on-hero) 88%, var(--ok-hero)); }
 .ok-work .ok-directory-lead .ok-btn:focus-visible { outline-color: var(--ok-on-hero); }
@@ -273,6 +272,7 @@
   .ok-directory-latest > span > span { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-size: 1.1875rem; line-height: 1.36; margin-top: 0.4375rem; }
   .ok-directory-latest small { font-size: 1.0625rem; margin-top: 0.5rem; }
   .ok-directory-main .ok-directory-office ul { display: block; margin: 1.375rem 0 1rem 4.125rem; }
+  .ok-directory-main .ok-directory-office-title + a:not(.ok-btn, .ok-directory-latest) { margin: 1.375rem 0 0 4.125rem; }
   .ok-directory-office li { border-top: 1px solid var(--ok-line); }
   .ok-directory-office li a { display: block; padding: 0.6875rem 0; font-weight: 640; line-height: 1.25; }
   .ok-directory-main .ok-directory-office > .ok-btn:last-child { display: flex; margin-top: auto; min-height: 3.5rem; font-size: 1.1875rem; }

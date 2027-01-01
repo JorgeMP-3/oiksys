@@ -65,7 +65,7 @@ ${fresh ? `<h1 class="ok-band-title" tabindex="-1">${esc(title)}</h1>` : `<p cla
 <div class="ok-band-end">${searchBox(F.search)}${action ? `<button class="ok-btn is-primary ok-band-action" type="button" data-ok-action="${esc(action.id)}" hidden>${glyph("plus")}<span>${esc(action.label)}</span></button>` : ""}</div>
 </header>`;
   return `${head({ title: `${title} · OikSys`, theme, logo, script, styles })}
-<body class="ok ok-work" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}">
+<body class="ok ok-work" data-ok-issues="${site?.issuesEnabled ? "1" : "0"}" data-ok-current="${esc(current)}"${logo ? ` data-company-logo="${esc(logo)}" data-company-logo-on="${esc(site.installation.logoOn ?? "any")}"` : ""}>
 <div class="ok-frame${sheet ? " is-sheet" : ""}">
 ${skip}
 <div class="ok-page">
@@ -108,7 +108,7 @@ export const homePage = ({ guide = INTERFACE_GUIDE, ...o }) => workDocument({ ..
   views: VIEWS.map(([id, href]) => ({ id, label: T.home.views[id], href })), main: `<div class="ok-app-root" data-ok-home${guide && installation(o.site).newInterfaceUntil ? ` data-ok-new-interface="${installation(o.site).newInterfaceUntil}" data-ok-new-guide="${esc(guide)}"` : ""}></div>` });
 /** Clientes: the list, and beside it the open one (clients-view.js). */
 export const clientsPage = (o) => workDocument({ ...o, sheet: false, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/talk.css", "/_frame/v1/client.css", "/_frame/v1/client-readers.css", "/_frame/v1/proposed-texts.css", "/_frame/v1/clients-list.css", "/_frame/v1/office.css", "/_frame/v1/client-first.css", "/_frame/v1/client-messages.css"],
-  action: { id: "new-client", label: T.clients.new }, main: `<div class="ok-app-root" data-ok-clients data-company-logo="${esc(installation(o.site).logo || "")}"></div>` });
+  action: { id: "new-client", label: T.clients.new }, main: `<div class="ok-app-root" data-ok-clients></div>` });
 /**
  * A tool of the team inside the frame: the build leaves the name of the tool and its box to be filled when somebody opens
  * it (toolInFrame, src/tools.mjs). `data-ok-frame` tells the box to pass on the look (public/herramientas/caja.js).

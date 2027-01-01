@@ -221,7 +221,7 @@ export function mountClients(place, { clients, read, first, context, proposed, c
     const names = await recipients();
     return names.length === 1 ? names[0].split(/\s+/)[0] : namedSentence("{who}", names, t.admins);
   } });
-  const client = clientView({ clients, starting, lastSaid: messages.view, data, blocks, known, readerAdmin, questionsForReaders: asks.forReaders, office: asked.office, companyLogo: place.dataset.companyLogo, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, asking: named, fits, acts, open, draw: () => draw() });
+  const client = clientView({ clients, starting, lastSaid: messages.view, data, blocks, known, readerAdmin, questionsForReaders: asks.forReaders, office: asked.office, offered, card, people, decided, asked: under.asked, blockOf, period, away, refOf, notRead, names: namesOf, asking: named, fits, acts, open, draw: () => draw() });
   /** What there is, all at once, so that nothing pushes anything: what takes longer than `TOGETHER` holds its place. */
   function page(one) {
     ui.whole ||= !clients.workReading() && !blocks.some((block) => fits(block, one) && (clients.answer(block.id)?.kind ?? "loading") === "loading");

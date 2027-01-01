@@ -235,7 +235,7 @@ test("the BFF: sign-in with no session, frame with a session, and nothing else u
   for (const name of ["work-frame", "home-view"]) assert.match(script, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
   const shell = await (await f.request("/_frame/v1/shell.js")).text();
   for (const name of ["es", "icons", "pages", "menu-model", "dom", "session-model"]) assert.match(shell, new RegExp(`from "\\./${name}\\.js\\?v=[0-9a-f]{16}"`));
-  assert.match(frameHtml, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="home">/);
+  assert.match(frameHtml, /<body class="ok ok-work" data-ok-issues="[01]" data-ok-current="home"[^>]*>/);
 
   // The bridge receives the frame by frame.json (oiksys-frame.v1). It asks for a session: without it there is no frame to mount.
   assert.notEqual((await f.request("/_frame/v1/frame.json")).status, 200);
@@ -327,7 +327,7 @@ test("Aplicaciones: one card per application, in its groups, with its entry and 
   const [apps, guides] = await Promise.all([read("apps.json"), read("guides.json")]);
   const site = JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8"));
   const html = appsPage({ site, lockup: "<svg></svg>", apps, guides });
-  assert.match(html, /data-ok-current="aplicaciones">/);
+  assert.match(html, /data-ok-current="aplicaciones"[^>]*>/);
   assert.deepEqual([...html.matchAll(/<article class="ok-card ok-app-card" id="app-([a-z]+)"/g)].map((m) => m[1]).sort(), apps.map((a) => a.id).sort());
   // Each card opens its application at its address, and links its complete card.
   for (const a of apps) assert.ok(html.includes(`<a class="ok-link" href="${PAGES[`app-${a.id}`] ?? `/apps/${a.id}/`}">Ficha completa</a>`), a.id);
@@ -357,7 +357,7 @@ test("Mi perfil: the theme and the mode are chosen in Aspecto, not in the bar of
   const shellSource = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8");
   assert.match(shellSource, /rail\.querySelector\("a\[href\]:not\(\[data-ok-skip\]\), button"\)/);
   assert.match(shellSource, /\[data-ok-skip\]"\)\?\.addEventListener\("click"[\s\S]{0,200}document\.querySelector\("main"\)[\s\S]{0,200}target\.focus\(\)/);
-  assert.match(html, /data-ok-current="perfil">/);
+  assert.match(html, /data-ok-current="perfil"[^>]*>/);
   // What it has to say goes in the page as data, and profile.js writes it: the looks this company has, the preferences of
   // each application and the guides of the assistant, at the addresses of the frame.
   const about = (own) => JSON.parse(/data-ok-profile="([^"]*)"/.exec(own)[1].replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&#39;", "'").replaceAll("&amp;", "&"));

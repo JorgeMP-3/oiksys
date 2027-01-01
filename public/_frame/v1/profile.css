@@ -40,6 +40,7 @@
 /* The photograph, the mode of the page and where notices arrive. */
 .ok-profile-me { --photo: min(16rem, var(--my-left) - 2 * var(--pad)); display: flex; flex-direction: column; padding: 0.375rem var(--pad) 1.75rem; background: var(--ok-hero); color: var(--ok-on-hero); }
 .ok-work .ok-profile-me > .ok-face { --s: var(--photo); background: var(--ok-surface-2); color: var(--ok-accent); }
+[data-ok-mode="dark"] .ok-work .ok-profile-me > .ok-face { color: var(--ok-fg); }
 .ok-work .ok-profile-me h2 { --size: clamp(1.25rem, (var(--my-left) - 2 * var(--pad)) / var(--n), var(--my-left) * 0.166); margin-top: 1.125rem; }
 .ok-profile-me > a { display: flex; align-items: center; min-height: 2.75rem; font-weight: 500; }
 .ok-my-photo { display: grid; gap: 0.5rem; margin-top: 0.625rem; }
@@ -55,6 +56,7 @@
 .ok-my-notices .ok-modes:has(> :nth-child(3)) { grid-template-columns: repeat(3, auto); }
 .ok-my-notices .ok-modes:has(> :nth-child(3)) button { font-size: 0.9rem; }
 .ok-my-notices .ok-set-name { font-weight: 620; }
+.ok-my-notices .ok-row-source { color: inherit; }
 .ok-telegram-now, .ok-telegram-code { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-width: 0; font-size: 0.9375rem; }
 .ok-telegram-code strong { font: 700 1.75rem/1.2 var(--ok-font-num); letter-spacing: 0.06em; }
 .ok-telegram-code > span { flex-basis: 100%; }

@@ -89,6 +89,8 @@
 .tar-half .tar-do { margin-top: 0.75rem; }
 .tar-foot { font-size: 1rem; }
 .tar-rest .tar-foot { color: var(--ok-fg-2); }
+/* In dark the words of a link are white, and its line is the cyan. */
+[data-ok-mode="dark"] .tar-rest .tar-foot .ok-link { color: var(--ok-fg); }
 .tar-lead .tar-foot { margin-top: 3rem; }
 .tar-foot > * + * { margin-top: 0.5rem; }
 .tar-team { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; }

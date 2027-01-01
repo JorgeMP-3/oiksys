@@ -19,6 +19,8 @@
 .adm-role-card .adm-faces { margin-block: 1.125rem 1.625rem; }
 .adm-role-card .adm-faces small { margin-left: 0.5rem; }
 .adm-role-card .adm-faces .ok-face.is-l { --s: 4rem; }
+/* A circle without a photo is still seen over a card. */
+[data-ok-mode="dark"] .ok-work .adm-role-card .ok-face { background: var(--ok-line); }
 .adm-role-card h4 { font: 720 1.1875rem / 1.35 var(--ok-font); letter-spacing: normal; }
 .adm-role-apps { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.125rem; margin-top: 0.875rem; }
 .adm-role-apps > span { width: 4.875rem; }
