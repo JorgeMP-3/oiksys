@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "appointments",
   "tipo": "aplicacion",
-  "version": "1.10.1",
+  "version": "1.11.0",
   "titulo": "Citas",
   "descripcion": "Quién viene cada día, a qué hora y para qué.",
   "ruta": "/citas/",

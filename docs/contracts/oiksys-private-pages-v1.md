@@ -111,8 +111,8 @@ data URL so the opaque frame and print sheet can use it without enabling publish
 CORS or allowing another style source. The outer frame checks for a new revision
 every four seconds while visible and reloads the same address.
 
-The relay reads `GET /api/bff/v1/private-pages/<id>/<version>/<alias>/<capability>` for just
-`bff.my-clients`, `bff.my-name` and `bff.my-team`. By default these are
+The relay reads `GET /api/bff/v1/private-pages/<id>/<version>/<alias>/<capability>` for
+`bff.my-clients`, `bff.my-name`, `bff.my-team` and any declared [additional reads](#additional-reads). By default these are
 [the invented answers](oiksys-handed-in-v1.md#as-an-invented-person). Vera has nine directory entries
 and Leo has three different ones. The fixed names include long examples and have no testing suffix.
 The bar identifies them as invented. An address can request an invented view but cannot grant access to personal data.
@@ -150,14 +150,46 @@ For each personal read, visible tab check and print, the server verifies the liv
 team membership, MCP permission, original page grant, generation and live writing connection with
 `context` read access. The connector must affirm effective access under the current account policy. It recomputes the permitted answers. A revoked grant, failure or changed scope
 ends the view, including the ability to print the old sheet. The bar identifies personal data throughout.
-The existing [browser limits](oiksys-caja-v1.md#known-limit) still apply. The maximum is what that agent
-already may see, even if the portal could return more to a published tool.
+The existing [browser limits](oiksys-caja-v1.md#known-limit) still apply. The rule is that **a page reads nothing that this connection may not read**. A client given to the author later can appear even if the agent has never asked about that client.
 
 - Clients are active and in both the author's directory and the connection's `get_client_context` scope
   (`clientes.leer` and `context.leer`). Only ids and names. The company’s own «La oficina» entry is excluded. No card, logo, project or membership detail.
 - The author's own id and displayable name are available to `whoami`.
 - There is no equivalent agent read for the full team directory. The team contains only the author
   when their name is displayable, otherwise nobody.
+
+## Additional reads
+
+Migration 75 stores the optional read names alongside the successful display. A quoted literal in
+any submitted file (including a comment) declares a name from the table. The portal shows the full
+declaration before a choice. A failed edit cannot change it. A build from a portal of before, including
+one made after a rollback, has only the original three reads. A declared name grants nothing by itself.
+
+The template exports `usePageRead(name)` from `./page`. Call it once for the list. The frame supplies
+no arguments. The hook adds `status` (loading, ready or error) to `{items, message, unavailable}`.
+Every item includes `client_id` from the displayed directory. A missing row for a client in
+`unavailable` means unknown. Show the Spanish `message` when present. A missing consent also appears
+in the portal bar, even when the page ignores it. No installed application is contacted for Vera or Leo.
+Each has at least one client without an appointment and another without a telephone.
+
+| Name | Additional item fields | Source and limit |
+| --- | --- | --- |
+| `get_client_context` | `name`, nullable `phone` | One query over the same contacts and scope as the writing connection. No email, role, card text or notes. |
+| `appointments.next@1` | `date`, `time` | One [batch of next appointments](oiksys-app-reads-v1.md#next-appointment), at most one per client. No reason. |
+| `plane-tasks.mine@1` | `title`, `state`, nullable `due` | One [open tasks](oiksys-app-reads-v1.md#open-tasks) call, up to 200 rows. No project or task identifiers. |
+
+Each application uses the existing operation and exact consent on the writing connection. Its own
+permissions, program switch, live identity checks, output checks and limits still apply. The page sees
+only the intersection with its own client list. The tasks application still has its budget of 40 Plane
+requests per read. An incomplete list carries a warning and all clients are marked uncertain.
+The portal checks the document before and after the application answers. A changed grant, program
+version, client or project scope or changed contact data invalidates the open sheet. There is no new
+agent operation, switch, receipt in Inicio or entry in agent read history.
+
+The trusted relay of each private document allows 12 reads in a rolling minute, at most two per
+read name. Even a cancelled attempt counts. The relay refuses the excess locally with 429 before
+the portal access check. The portal's independent visibility and print checks continue. Published
+tools keep their existing limits.
 
 ## What the agent can know
 
@@ -177,3 +209,8 @@ the private bar. The outer page chooses fixed sentences. Warnings grow below the
 button never moves over the page. A pointer press immediately after the button moves is ignored. The box is untrusted and may give a wrong
 warning or none at all. The check is local to the tab. There is no reporting endpoint. No result,
 count, label, device or time of the check goes to the agent. The author can choose what to tell it.
+
+
+Open before use by real people: it is unknown whether shared load could make `read_page` latency
+reveal something about interactions in a draft. The local rate limit bounds requests from the frame.
+It does not establish that the timing of the agent's own calls is independent of them.

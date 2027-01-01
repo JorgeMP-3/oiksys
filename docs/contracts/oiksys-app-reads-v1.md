@@ -137,6 +137,12 @@ without a query. It checks the single client supplied by the live `/me` against 
 The read skips marked arrivals and slots at or before the current minute in the company's time zone.
 The client page still allows recording late arrivals. The response gives `status: "complete"` and either one item
 with `client`, `date` and `time`, or an empty array for no upcoming appointment. The private reason never leaves Citas through this read.
+For a [private page](oiksys-private-pages-v1.md#additional-reads) only, the portal can batch that same read.
+The portal supplies `input: {by_client: true}` in the identity answer of the live call. Neither a caller
+of `read_app` nor the frame can supply this field. Citas verifies every client and read level and looks
+them up in one query. The same item schema applies, at most once per authorized client. A normal call
+without that internal instruction still requires exactly one client.
+
 [Preparing a move](oiksys-proposals-v1.md#moving-an-appointment) has a separate consent and pass.
 
 ### Open tasks

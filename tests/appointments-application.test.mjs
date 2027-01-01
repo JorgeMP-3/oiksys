@@ -443,10 +443,10 @@ test("the client page and the agent skip unmarked past appointments even when ar
 
 test("a Citas agent can only read the next time for the one client in both live lists", async t => {
   const app = visits();
-  let selected = ["cl_a"];
+  let selected = ["cl_a"], input;
   const portal = await listen(t, (req, res) => {
     const path = req.url.split("?")[0];
-    res.end(JSON.stringify(path === "/identity/v1/me" ? { ...answers[path], clientes: selected.map(id => ({ id, nivel: "read" })) } : answers[path]));
+    res.end(JSON.stringify(path === "/identity/v1/me" ? { ...answers[path], input, clientes: selected.map(id => ({ id, nivel: "read" })) } : answers[path]));
   });
   const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" }));
   const next = "/api/citas/v1/proxima";
@@ -460,4 +460,20 @@ test("a Citas agent can only read the next time for the one client in both live 
   for (const wrong of [{ operation: "other" }, { connection_id: null }, { canal: "token_personal" }, { herramienta: id(2) }])
     assert.equal((await ask(next, "GET", wrong)).status, 403);
   for (selected of [[], ["cl_b"], ["cl_a", "cl_b"]]) assert.equal((await ask(next)).status, 403);
+  input = { by_client: true };
+  assert.equal((await ask(next)).status, 403, "cl_b is still outside this permission");
+  selected = ["cl_a"];
+  app.make({ id: id(51), client: "cl_a", date: addDays(TODAY, 1), time: "09:15", reason: "Private" }, ana);
+  assert.deepEqual((await (await ask(next)).json()).items, [{ client: { id: "cl_a" }, date: addDays(TODAY, 1), time: "09:15" }]);
+});
+
+test("two hundred clients in one appointment query, with the same local cutoff as individual reads", () => {
+  const app = visits();
+  const clients = Array.from({ length: 200 }, (_, i) => "cl_" + i);
+  for (const [i, client] of clients.entries()) {
+    if (i % 5 === 0) continue;
+    for (const offset of [2, 1]) app.make({ id: id(offset * 200 + i), client, date: addDays(TODAY, offset),
+      time: String(Math.floor(i / 60) + 10) + ":" + String(i % 60).padStart(2, "0"), reason: "Private" }, ana);
+  }
+  assert.deepEqual(app.nextFor(clients), clients.toSorted().flatMap(id => app.next(id) ? [{ client: { id }, ...app.next(id) }] : []));
 });

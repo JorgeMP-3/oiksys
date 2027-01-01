@@ -7,6 +7,7 @@ import { PAGES } from "./agent-programs.mjs";
 import { agentDoor, connected, fail } from "./context.mjs";
 import { UUID } from "./roles.mjs";
 import { changeSource, fields, refuse } from "./private-source.mjs";
+import { declaredReads } from "./private-reads.mjs";
 import T from "./es.mjs";
 
 const HOUR = 3600000, MOST = 6, ATTEMPTS = 15;
@@ -150,7 +151,8 @@ export class PrivatePages extends AgentLook {
         const key = [id, current.person, revision, this.now()];
         const where = " WHERE id=$1 AND person_id=$2 AND revision=$3 AND expires>$4 AND state='building'";
         if (result.state === "ready") await tx.run(`UPDATE oiksys_private_pages SET state='ready', displayed=revision, first_opened=NULL,
-          title=$5, script=$6, style=$7, writer_revision=revision, writer_grant=source_grant` + where, [...key, title, result.script, result.style]);
+          title=$5, script=$6, style=$7, writer_revision=revision, writer_grant=source_grant,
+          reads_revision=revision, page_reads=$8` + where, [...key, title, result.script, result.style, declaredReads(files)]);
         else await tx.run("UPDATE oiksys_private_pages SET state=$5, diagnostic=$6" + where, [...key, result.state, result.diagnostic]);
       });
     } catch {

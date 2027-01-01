@@ -5,6 +5,7 @@
 import { Children, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@oiksys/ui";
 import "./page.css";
+export { usePageRead } from "./reads";
 
 // What is inside takes its largest size, from a quarter to the whole, at which it fits. The letters go first and then the places
 // of a sheet, because a smaller letter can be enough.
