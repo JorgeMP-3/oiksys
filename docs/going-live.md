@@ -43,11 +43,11 @@ In a [two-core lab with 4 GB](https://github.com/JorgeMP-3/oiksys/pull/170), ins
 
 ## If the power goes
 
-Give the server a few minutes after it starts. The portal and agents come back on their own, and unexpired sessions still work. [A long stop brings a DOWN email, then UP](fall-notice.md#when-each-mail-arrives).
+Allow a few minutes after the server starts. The portal and agents reconnect with valid sessions. [Outage emails](fall-notice.md#when-each-mail-arrives) say **DOWN** after a long stop and **UP** on return.
 
-Check **Inicio** before asking again. Approved work can finish on its own. If a [private page](contracts/oiksys-private-pages-v1.md#through-the-same-mcp) was being built, ask the agent to retry the saved change.
+Check **Inicio** before asking again. Approved changes can finish on their own. Ask the agent to retry an interrupted [private page build](contracts/oiksys-private-pages-v1.md#through-the-same-mcp) from the saved copy.
 
-If the [nightly copy](nightly-copy.md#what-happens-every-night) was interrupted, check `sudo deploy/server/oiksys status`. The last good copy stays in place. The next one runs the following night.
+If the [nightly copy](nightly-copy.md#what-happens-every-night) was interrupted, check `sudo deploy/server/oiksys status`. The last good copy stays. The next is due the following night.
 
 ## The first two weeks
 
