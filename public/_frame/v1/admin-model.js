@@ -83,18 +83,59 @@ export function permissionLines(permits, one, thing) {
   });
 }
 
+// A broken personal exception denies even if the role grants. A broken template matters
+// only to the people who inherit it. Neither is repaired by handing somebody a client.
+function unreadable(permits, target, app, action) {
+  const broken = id => permits.invalid.has([id, app.id, action].join("|"));
+  return broken(target.id) || (target.role && broken(target.role) && ownValue(permits, target.kind, target.id, app, action) === undefined);
+}
+
 /** What adding this client to the list would unlock. The list itself is the change, so look at
  * the independent actions before applying its limit. An exception can also deny a role action. */
 export function actionsForClient(permits, target, id) {
   return permits.apps.flatMap(app => {
     if (!app.byClient || app.id === LIST || !admits(app, target)) return [];
     const actions = app.actions.filter(action => {
-      if (permits.invalid.has([target.id, app.id, action].join("|"))) return false;
+      if (unreadable(permits, target, app, action)) return false;
       const { value } = valueOf(permits, target, app, action);
       return value === "*" || value.some(each => (permits.owners.get(each) ?? each) === id);
     });
     return actions.length ? [{ app, actions }] : [];
   });
+}
+
+/** The recipient's own actions will apply with just the list. Only offer the difference
+ * from the departed person's stored assignment, inside their list and the recipient's role. */
+export function handoverOptions(permits, from, to, id) {
+  const list = thingOf(permits, LIST), none = { base: [], extra: [] };
+  if (!list || [from, to].some(one => one.kind !== "person" || one.guest || !one.role || unreadable(permits, one, list, "leer"))) return none;
+  const sees = one => { const scope = listOf(permits, one); return scope === "*" || scope.includes(id); };
+  if (!sees(from) || sees(to)) return none;
+  const base = actionsForClient(permits, to, id);
+  const extra = actionsForClient(permits, from, id).flatMap(({ app, actions }) => {
+    if (!admits(app, to)) return [];
+    const given = base.find(row => row.app === app);
+    const missing = actions.filter(action => !given?.actions.includes(action) && !unreadable(permits, to, app, action));
+    return missing.length ? [{ app, actions: missing }] : [];
+  });
+  return { base, extra };
+}
+
+/** One exception per person, application and action, even for several clients. Keep the
+ * entire old scope (including inherited clients and old projects outside today's list). */
+export function handoverChanges(permits, to, rows) {
+  const additions = new Map();
+  function add(app, action, id) {
+    const key = [app.id, action].join("|");
+    if (!additions.has(key)) additions.set(key, { app, action, ids: [] });
+    additions.get(key).ids.push(id);
+  }
+  for (const { client, checked, extra } of rows) {
+    add(thingOf(permits, LIST), "leer", client.id);
+    if (checked) for (const { app, actions } of extra) for (const action of actions) add(app, action, client.id);
+  }
+  return [...additions.values()].map(({ app, action, ids }) =>
+    permitChange(permits, to, app, action, union(valueOf(permits, to, app, action).value, ids)));
 }
 
 /** The list «Clientes» of a person or a role. An agent of the company has none: what it is given is its own. */
@@ -138,7 +179,7 @@ export function outsideList(permits, roles, people) {
 export function onlyTheirs(permits, person, { people, clients, admins, ready }) {
   const thing = thingOf(permits, LIST), team = (one) => one.kind === "person" && !one.guest && !one.unknown && !one.waiting && Boolean(one.role);
   if (!thing || !admins || !ready) return null;
-  const unread = (one) => permits.invalid.has([one.id, LIST, "leer"].join("|")), sees = (one, id) => { const value = unread(one) ? [] : valueOf(permits, one, thing, "leer").value; return value === "*" || value.some((each) => (permits.owners.get(each) ?? each) === id); };
+  const unread = (one) => unreadable(permits, one, thing, "leer"), sees = (one, id) => { const value = unread(one) ? [] : valueOf(permits, one, thing, "leer").value; return value === "*" || value.some((each) => (permits.owners.get(each) ?? each) === id); };
   const others = people.filter((one) => one.id !== person.id && team(one) && one.status !== "out"), rest = others.filter((one) => !administers(one, admins));
   const alone = team(person) && !administers(person, admins) ? clients.filter(({ id }) => sees(person, id) && !rest.some((one) => sees(one, id))) : [];
   return { clients: alone, people: rest.filter((one) => one.status !== "failed" && !unread(one)), admins: others.filter((one) => administers(one, admins) && alone.every(({ id }) => sees(one, id))) };

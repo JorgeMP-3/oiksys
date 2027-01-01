@@ -5,7 +5,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { button, icon, problemLine } from "./work-controls.js";
 import { logo } from "./faces.js";
-import { LIST, actionsForClient, onlyTheirs, permitChange, thingOf, union, valueOf } from "./admin-model.js";
+import { handoverChanges, handoverOptions, onlyTheirs } from "./admin-model.js";
 import { departurePrograms, outside } from "./departure-programs.js";
 import A from "./es-admin.js";
 import D from "./es-departures.js";
@@ -52,7 +52,7 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
       <h2 class="ok-panel-title adp-big" id="ok-admin-title" tabindex="-1">${!exit ? G.unread(first) : left.length ? G.left(first, left.map(d.label)) : G.clear(first)}</h2>
       ${onlyOwner(one)}${older(one)}${d.problem()}${key ? problemLine(D.ownKey, html`<a href=${key}>${D.key}</a>`) : nothing}
       ${apps.length ? html`<ul class="adp-doors" ?data-clear=${!left.length}>${repeat(apps, ({ id }) => id, (app) => door(app, exit, locked))}</ul>` : nothing}
-      ${trouble(state().form)}
+      ${state().form?.action === "lend" && !locked && alone(one) ? nothing : trouble(state().form)}
       ${next ? html`<div class="adp-do is-next">${button({ label: G.next(name(next)), variant: "primary", click: () => open(next) })}</div>` : nothing}`;
   }
   const shut = (sign, label) => html`<li>${sign}<b>${label}</b>${icon("check")}<span class="ok-sr">${G.yes}</span></li>`;
@@ -72,43 +72,73 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
     if (!found?.clients.length) return null;
     return { ...found, people: found.people.filter((each) => admin.may(each).permit), names: found.clients.map((each) => each.name), admins: !found.admins.length ? "none" : found.admins.every(({ id }) => id === admin.me.id) ? "me" : "some" };
   }
-  // Only the list is written, but any matching actions of their own or their role start applying.
-  // Describe clients together only when they open exactly the same actions for this person.
-  function effects(found, whom, stage) {
-    const { permits } = state();
-    return whom.flatMap(who => {
-      const groups = new Map();
-      for (const { id, name } of found.clients) {
-        const access = actionsForClient(permits, who, id), key = JSON.stringify(access.map(({ app, actions }) => [app.id, actions]));
-        if (!groups.has(key)) groups.set(key, { access, names: [] });
-        groups.get(key).names.push(name);
-      }
-      return [...groups.values()].map(({ access, names }) => {
-        const apps = access.map(({ app, actions }) => W.app(app.label, actions.map(action => verb(app, action))));
-        const justNamed = stage === "done" && whom.length === 1 && groups.size === 1;
-        return W.access(justNamed ? null : firstOf(who), apps, names, groups.size > 1, stage);
-      });
-    });
+  const describe = ({ app, actions }) => W.app(app.label, actions.map(action => verb(app, action)));
+  // A tick belongs to one recipient, one client and the assignment on screen. It does
+  // not follow a new reading after a conflict, or a face removed and selected again.
+  function choices(one, found, pressed) {
+    const { permits, revision, form } = state();
+    return found.people.filter(who => pressed.includes(who.id)).map(who => ({
+      who, rows: found.clients.map(client => {
+        const key = [who.id, client.id, permits.version, revision, one.role, who.role].join("|");
+        return { client, key, checked: form.copy?.includes(key) ?? false, ...handoverOptions(permits, one, who, client.id) };
+      }),
+    }));
   }
-  const summary = (found, whom) => html`<span class="adp-effects">${effects(found, whom, "done").join(" ")}</span>`;
+  function lending(one, plans) {
+    const { permits, revision } = state();
+    const roles = Object.fromEntries([one, ...plans.map(plan => plan.who)].map(person => [person.id, person.role]));
+    return { version: permits.version, handover: { from: one.id, roles, revision }, changes: plans.flatMap(({ who, rows }) => handoverChanges(permits, who, rows)) };
+  }
+  // Combine clients only if the actions are the same. The confirmation includes the
+  // additions, while the preview keeps them beside their own unticked box.
+  function effects({ who, rows }, done = false, alone = false) {
+    const groups = new Map();
+    for (const { client, base, extra, checked } of rows) {
+      const byApp = new Map(base.map(({ app, actions }) => [app, actions]));
+      if (done && checked) for (const { app, actions } of extra) byApp.set(app, [...(byApp.get(app) ?? []), ...actions]);
+      const access = [...byApp].map(([app, actions]) => ({ app, actions }));
+      const key = JSON.stringify(access.map(({ app, actions }) => [app.id, actions]));
+      if (!groups.has(key)) groups.set(key, { access, names: [] });
+      groups.get(key).names.push(client.name);
+    }
+    return [...groups.values()].map(({ access, names }) =>
+      W.access(alone && groups.size === 1 ? null : firstOf(who), access.map(describe), names, groups.size > 1, done));
+  }
+  const summary = plans => html`<span class="adp-effects">${plans.flatMap(plan => effects(plan, true, plans.length === 1)).join(" ")}</span>`;
 
-  const adding = (found, whom) => { const { permits } = state(), thing = thingOf(permits, LIST); return whom.map((each) => permitChange(permits, each, thing, "leer", union(valueOf(permits, each, thing, "leer").value, found.clients.map(({ id }) => id)))); };
-  /** `pressed`: who is marked, before anything is done. Without it, pressing a face gives them at once. */
-  function nobody(one, found, pressed) {
+  function nobody(one, found, leaving = false) {
     const { form } = state(), n = found.names.length, off = Boolean(form?.saving) || form?.problem?.kind === "unknown";
-    const give = (who) => { admin.ask("lend", { people: [who], changes: adding(found, [who]), title: W.offer(firstOf(who), found.names), did: [W.did(firstOf(who), found.names), summary(found, [who])], quiet: true }); settle(admin.save()); };
-    // After the departure a press gives the clients immediately. Say what it would do before that press too.
-    const candidates = pressed ? found.people.filter(who => pressed.includes(who.id)) : found.people;
-    const mark = (who) => admin.change({ chosen: pressed.includes(who.id) ? pressed.filter((id) => id !== who.id) : [...pressed, who.id] });
+    const pressed = (leaving || (form?.action === "lend" && form.person.id === one.id)) ? form.chosen ?? [] : [];
+    const plans = choices(one, found, pressed);
+    const mark = who => {
+      const remove = pressed.includes(who.id);
+      if (!leaving) return remove ? admin.closeForm() : admin.ask("lend", { person: one, chosen: [who.id], quiet: true });
+      const chosen = remove ? pressed.filter(id => id !== who.id) : [...pressed, who.id];
+      admin.change({ chosen, copy: form.copy?.filter(key => !key.startsWith(who.id + "|")) });
+    };
+    const give = () => {
+      const first = firstOf(plans[0].who);
+      admin.change({ ...lending(one, plans), title: W.offer(first, found.names), did: [W.did(first, found.names), summary(plans)] });
+      settle(admin.save());
+    };
+    const tick = (key, checked) => admin.change({ copy: checked ? [...(form.copy ?? []), key] : form.copy.filter(value => value !== key) });
     return html`<section class="adp-alone" aria-labelledby="adp-alone"><p class="adp-alone-of">${found.clients.slice(0, SEEN).map((each) => client(each, "l"))}${n > SEEN ? html`<b>${W.more(n - SEEN)}</b>` : nothing}</p>
-      <h3 id="adp-alone">${W.title(found.names)}</h3><p>${n > 1 ? P.list(found.names) + ". " : ""}${pressed ? W.before(firstOf(one), n, found.admins) : W.after(n, found.admins)}${found.people.length ? " " + W.whom(n) : ""}</p>
-      ${found.people.length ? html`<div class="adp-faces" role="group" aria-label=${W.faces}>${repeat(found.people, ({ id }) => id, (who) => html`<button type="button" data-key=${who.id} aria-pressed=${pressed ? String(pressed.includes(who.id)) : nothing} ?disabled=${off} @click=${() => (pressed ? mark(who) : give(who))}>${portrait(who, "l")}<small>${firstOf(who)}</small></button>`)}</div>` : nothing}
-      <p role="status">${effects(found, candidates, pressed ? "chosen" : "offer").map(text => html`<span class="adp-effects">${text}</span>`)}</p></section>`;
+      <h3 id="adp-alone">${W.title(found.names)}</h3><p>${n > 1 ? P.list(found.names) + ". " : ""}${leaving ? W.before(firstOf(one), n, found.admins) : W.after(n, found.admins)}${found.people.length ? " " + W.whom(n) : ""}</p>
+      ${found.people.length ? html`<div class="adp-faces" role="group" aria-label=${W.faces}>${repeat(found.people, ({ id }) => id, (who) => html`<button type="button" data-key=${who.id} aria-pressed=${String(pressed.includes(who.id))} ?disabled=${off} @click=${() => mark(who)}>${portrait(who, "l")}<small>${firstOf(who)}</small></button>`)}</div>` : nothing}
+      ${repeat(plans, plan => plan.who.id, plan => html`<p role="status">${effects(plan).map(text => html`<span class="adp-effects">${text}</span>`)}</p>
+        ${repeat(plan.rows.filter(row => row.extra.length), row => row.key, ({ client, extra, checked, key }) => html`
+          <label class="adp-copy"><input type="checkbox" .checked=${checked} ?disabled=${off} @change=${event => tick(key, event.target.checked)}>
+            <span><b>${W.copy(firstOf(one), n > 1 ? client.name : null, plans.length > 1 ? firstOf(plan.who) : null)}</b>
+              <small>${P.list(extra.map(describe))}</small></span></label>`)}`)}
+      ${plans.length ? html`<p class="adp-outside">${W.outside}</p>` : nothing}
+      ${!leaving && form?.action === "lend" ? trouble(form) : nothing}
+      ${!leaving && plans.length ? html`<div class="adp-do">${button({ label: W.offer(firstOf(plans[0].who), found.names), variant: "primary", disabled: off, click: give })}</div>` : nothing}</section>`;
   }
   /** Taking the access away never waits for the other. What was chosen goes behind it, and each thing is said only when the server has said it. */
   function takeAway(one, found, pressed) {
-    const whom = found?.people.filter(({ id }) => pressed.includes(id)) ?? [];
-    admin.change(whom.length ? { lending: { version: state().permits.version, changes: adding(found, whom) }, did: [W.gone(firstOf(one), admin.agentsDoor), ""], notes: { given: html`${W.given(found.names, whom.map(firstOf))}. ${summary(found, whom)}`, notGiven: W.notGiven(found.names) } } : { lending: null, did: null, notes: null });
+    const plans = found ? choices(one, found, pressed) : [];
+    admin.change(plans.length ? { lending: lending(one, plans), did: [W.gone(firstOf(one), admin.agentsDoor), ""],
+      notes: { given: html`${W.given(found.names, plans.map(({ who }) => firstOf(who)))}. ${summary(plans)}`, notGiven: W.notGiven(found.names), moved: W.moved } } : { lending: null, did: null, notes: null });
     settle(admin.save());
   }
 
@@ -120,8 +150,8 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
     const { closed, open } = departurePrograms(programs, own ?? []);
     return html`<div class="adp-leaves" ?data-alone=${Boolean(found)} @keydown=${(event) => { if (event.key === "Escape" && !form.saving) { event.preventDefault(); settle(admin.closeForm()); } }}>
       <div class="adp-leaves-who">${portrait(one, "xl")}<h2 class="ok-panel-title adp-big" id="ok-admin-title" tabindex="-1">${L.title(first)}</h2>
-        ${found ? nobody(one, found, pressed) : nothing}${trouble(form)}
-        <div class="adp-do">${button({ label: L.yes, variant: "primary", disabled: form.saving || form.problem?.kind === "unknown", click: () => takeAway(one, found, pressed) })}${button({ label: L.no, disabled: form.saving, click: () => settle(admin.closeForm()) })}</div>
+        ${found ? nobody(one, found, true) : nothing}${trouble(form)}
+        <div class="adp-do">${button({ label: found && pressed.length ? W.confirm(found.names.length) : L.yes, variant: "primary", disabled: form.saving || form.problem?.kind === "unknown", click: () => takeAway(one, found, pressed) })}${button({ label: L.no, disabled: form.saving, click: () => settle(admin.closeForm()) })}</div>
         <p class="adp-foot">${G.back}, ${P.small(back())}</p></div>
       <div class="adp-closes"><h3>${L.closes}</h3><ul>${line(oiksys(), "OikSys", L.devices)}${closed.map((app) => line(mark(app.id, d.label(app)), d.label(app)))}${admin.agentsDoor && !one.guest ? line(agentMark(one), G.agent, L.agent(first)) : nothing}</ul></div>
       <div class="adp-stays"><h3>${L.stays}</h3>${d.problem()}

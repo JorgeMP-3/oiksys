@@ -521,3 +521,45 @@ test("with Plane, two people see exactly their own client in the portal and thro
     }
   }
 });
+
+test("a handover checks the disabled assignment, roles, active clients and the whole batch before saving", async t => {
+  const { db, roles, store, put } = await setup(t), registry = new ClientRegistry(db);
+  const a = (await registry.create(OWNER, { name: "First", plane_project_id: C1 }, async () => true)).id;
+  const b = (await registry.create(OWNER, { name: "Second" }, async () => true)).id;
+  const { revision } = await registry.list();
+  await db.run("INSERT INTO role_assignments VALUES ($1,'studio',$2,0)", [OTHER, OWNER]);
+  await db.run("INSERT INTO oiksys_users (id,status,created) VALUES ($1,'disabled',0),($2,'active',0)", [PAID, OTHER]);
+  const grant = (user_id, app, clients, action = "leer") => ({ kind: "persona", user_id, app, clients, action });
+  const seed = await put(owner, 0, [grant(PAID, "clientes", [a]), grant(PAID, "crm", [C1, b]),
+    { kind: "rol", role: "paid", app: "crm", action: "editar", clients: "*" },
+    { kind: "rol", role: "studio", app: "crm", action: "leer", clients: [b] }]);
+  assert.equal(seed.status, 200);
+  const handover = { from: PAID, revision, roles: { [PAID]: "paid", [OTHER]: "studio" } }, version = seed.body.version;
+  const give = (changes, more = {}, actor = owner) => store.update(actor, { handover, version, changes, ...more }, tx => roles.effective(actor, tx));
+  const list = grant(OTHER, "clientes", [a]), read = grant(OTHER, "crm", [a, b]), edit = grant(OTHER, "crm", [a], "editar");
+  assert.equal(await store.person(PAID), null);
+  for (const bad of [[read], [list, { ...read, clients: [a] }], [list, { ...edit, action: "borrar" }],
+    [list, grant(OTHER, "mcp", "*")], [list, { ...edit, clients: "*" }], [list, { ...edit, clients: [a, b] }],
+    [grant(OTHER, "clientes", [b])], [list, grant(GUEST, "clientes", [a])], [list, grant(ADMIN2, "clientes", [a])]]) {
+    assert.ok([400, 409].includes((await give(bad)).status));
+  }
+  assert.equal((await give([list], { handover: { ...handover, revision: revision - 1 } })).status, 409);
+  assert.equal((await give([list], { handover: { ...handover, roles: { ...handover.roles, [OTHER]: "paid" } } })).status, 409);
+  assert.equal((await give([list], {}, { id: OTHER, can_manage_roles: false })).status, 403);
+  const manager = { id: ADMIN2, can_manage_roles: true };
+  assert.equal((await give([list, grant(OWNER, "clientes", [a])], {}, manager)).status, 403);
+  // Interrupt after the list is written. Its grant and log must roll back with the failing action.
+  await db.run("ALTER TABLE permisos_audit ADD CONSTRAINT stop_action CHECK (handover_from IS NULL OR app='clientes')");
+  await assert.rejects(give([list, read, edit]), /stop_action/);
+  assert.equal(await store.version(), version);
+  assert.equal((await store.exceptions())[OTHER], undefined);
+  await db.run("ALTER TABLE permisos_audit DROP CONSTRAINT stop_action");
+  const saved = await give([list, read, edit]);
+  assert.equal(saved.status, 200);
+  assert.equal((await give([list, read, edit])).status, 409);
+  assert.equal(await store.version(), version + 3);
+  assert.deepEqual((await store.person(OTHER)).permisos.crm, { leer: [a], editar: [a] });
+  const log = await auditLog(db, { limit: 10, about: OTHER });
+  assert.equal(log.entries.length, 3);
+  for (const row of log.entries) assert.deepEqual(row.handover, { from: { id: PAID, display_name: "Paid" }, clients: [a] });
+});

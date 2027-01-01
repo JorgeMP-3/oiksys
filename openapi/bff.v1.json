@@ -2335,11 +2335,8 @@
                               "type": "string"
                             },
                             "action": {
-                              "enum": [
-                                "leer",
-                                "editar",
-                                "borrar"
-                              ]
+                              "type": "string",
+                              "description": "An action admitted by this application, including installed actions."
                             },
                             "clients": {
                               "oneOf": [
@@ -2424,6 +2421,29 @@
                         }
                       ]
                     }
+                  },
+                  "handover": {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "roles": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      },
+                      "revision": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "roles",
+                      "revision"
+                    ]
                   }
                 },
                 "required": [
@@ -6984,6 +7004,36 @@
                           },
                           "action": {
                             "type": "string"
+                          },
+                          "handover": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "display_name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "display_name"
+                                ]
+                              },
+                              "clients": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "clients"
+                            ]
                           }
                         },
                         "required": [
