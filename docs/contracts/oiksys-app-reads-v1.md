@@ -49,8 +49,8 @@ and whether the walk cuts the connection during the answer. Install means the in
 None in Switch means there is no separate program to turn off. Pending means **not looked at yet**.
 
 The walk checks direct calls as well as discovery. Queued means the portal has received the call and learns of
-the cut while the work waits for access. Lookup means the cut arrives while checking the writing connection.
-Permissions and Identity mark the connector's corresponding live lookup. A retry after disconnection gets HTTP 401.
+the cut while the work waits for access, before the portal can read the item or change it.
+Permissions and Identity mark the connector's live lookup. On these four tools a retry after disconnection gets HTTP 401.
 For `write_page` a second cut during compilation keeps the last working preview and saves the source for retry.
 The walk checks change ownership on withdrawal, and the original connection and client on history.
 A shared calendar, a shared mailbox or a team list can legitimately return a colleague’s work.
@@ -65,7 +65,7 @@ A shared calendar, a shared mailbox or a team list can legitimately return a col
 | `list_app_reads` | mcp:leer | At connection | No, catalogue | Own choices | None | None | Checked |
 | `read_app` | mcp:leer | Read below | By read | By read | None | By row | By row |
 | `prepare_change` | mcp:editar | Change below | By change | By change | None | By row | By row |
-| `withdraw_change` | mcp:editar | MCP write | No, pending ID | Own connection | None | None | Lookup |
+| `withdraw_change` | mcp:editar | MCP write | No, pending ID | Own connection | None | None | Queued |
 | `get_client_context` | context:leer | Context read | Yes | Shared facts | None | None | Queued |
 | `propose_client_facts` | context:editar | Context + MCP write | Yes | Own proposals | None | None | Queued |
 | `ask_area` | context:leer | Context + MCP write | Yes | Unsent is private | None | None | Queued |

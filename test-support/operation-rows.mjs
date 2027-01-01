@@ -27,7 +27,7 @@ row("desk", "how_to_in_oiksys", "mcp:leer", direct, "No, guides", "Own menu", nu
 row("tasks", "list_app_reads", "mcp:leer", direct, "No, catalogue", "Own choices", null, "after access");
 row("connector", "read_app", "mcp:leer", "Read below", "By read", "By read");
 row("connector", "prepare_change", "mcp:editar", "Change below", "By change", "By change");
-row("withdraw", "withdraw_change", "mcp:editar", "MCP write", "No, pending ID", "Own connection", null, "connection lookup");
+row("withdraw", "withdraw_change", "mcp:editar", "MCP write", "No, pending ID", "Own connection", null, "in queue");
 row("requests", "get_client_context", "context:leer", context, "Yes", "Shared facts", null, "in queue");
 row("requests", "propose_client_facts", "context:editar", questions, "Yes", "Own proposals", null, "in queue");
 row("requests", "ask_area", "context:leer", questions, "Yes", "Unsent is private", null, "in queue");
@@ -90,7 +90,7 @@ function consent({ id, line }, apart) {
 
 export const contract = new URL("docs/contracts/oiksys-app-reads-v1.md", root);
 export const start = "<!-- agent operations -->", end = "<!-- end agent operations -->";
-const cutLabels = { "in queue": "Queued", "connection lookup": "Lookup", permissions: "Permissions", identity: "Identity" };
+const cutLabels = { "in queue": "Queued", permissions: "Permissions", identity: "Identity" };
 function cutAt(row) {
   if (row.id === "write_page") return "Queued + build";
   if (row.cut) return cutLabels[row.cut] ?? "Checked";

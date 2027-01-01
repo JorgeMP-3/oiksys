@@ -74,8 +74,8 @@ async function interrupt(t, f, cut, ask, expect = refused) {
       await this.cuts.read(async () => wire.connections);
       return person || original.call(this, tx, given);
     });
-  } else if (cut === "last check" || cut === "connection lookup") wire.fails = (method, path) => {
-    if (path === "people/" + agent.person_id && ++calls === (cut === "last check" ? 2 : 1)) end();
+  } else if (cut === "last check") wire.fails = (method, path) => {
+    if (path === "people/" + agent.person_id && ++calls === 2) end();
     return saved(method, path);
   };
   else t.mock.method(globalThis, "fetch", async (url, options) => {
