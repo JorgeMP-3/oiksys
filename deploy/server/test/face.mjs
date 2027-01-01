@@ -253,9 +253,15 @@ export const faces = tools => async function walk() {
     step((desktop ? "computer" : "phone") + ": the last successful method chooses the first page, never the person");
     const page = await newPage({ desktop });
     const press = async target => desktop ? target.click() : target.tap();
+    const fromDoor = async () => {
+      const door = page.locator("[data-ok-login]");
+      await press(door);
+      // A tap can finish before navigation. The door and Inicio have the same address.
+      await door.waitFor({ state: "detached" });
+    };
     const enter = async () => {
       await signOutToDoor(page);
-      await press(page.locator("[data-ok-login]"));
+      await fromDoor();
     };
     const who = desktop ? "Leo" : "Paz";
     await admin.goto(origin + "/equipo/");
@@ -267,7 +273,7 @@ export const faces = tools => async function walk() {
     // Let the portal session expire while the provider still knows the person.
     await page.context().clearCookies({ name: "__Host-nexo" });
     await page.goto(origin + "/next/");
-    await press(page.locator("[data-ok-login]"));
+    await fromDoor();
     await inside(page, "member");
     assert.deepEqual(pages(), []);
     assert.equal(await person(page), invited.user_id);
@@ -277,10 +283,12 @@ export const faces = tools => async function walk() {
     assert.deepEqual(pages(), ["company-face"]);
     assert.equal(await person(page), invited.user_id);
 
-    // A browser that requires a press on this page declines the first request.
-    await page.addInitScript(() => {
+    // Playwright's own evaluations can set userActivation. Require an actual press on this page.
+    const needsPress = await page.addInitScript(() => {
       const get = navigator.credentials.get.bind(navigator.credentials);
-      navigator.credentials.get = options => navigator.userActivation.isActive ? get(options)
+      let pressed = false;
+      addEventListener("click", event => { pressed = event.isTrusted; }, { capture: true });
+      navigator.credentials.get = options => pressed ? get(options)
         : Promise.reject(new DOMException("A press is needed", "NotAllowedError"));
     });
     await enter();
@@ -288,10 +296,21 @@ export const faces = tools => async function walk() {
     await press(page.locator(".pf-c-form button:visible"));
     await inside(page, "member");
     assert.deepEqual(pages(), ["company-face"]);
+    await needsPress.dispose();
 
-    // Cancelling the window gives the same answer. The password link must not loop.
+    // Cancel an open prompt, then let the next person enter with a password without looping.
+    const prompt = await page.addInitScript(() => {
+      navigator.credentials.get = () => new Promise((_, reject) => {
+        window.dismiss = () => reject(new DOMException("Cancelled", "NotAllowedError"));
+      });
+    });
     await enter();
+    await page.waitForFunction(() => window.dismiss);
+    await page.evaluate(() => window.dismiss());
     await failed(page, true);
+    assert.ok(await note(page));
+    assert.equal((await session(await visit(page))).status, 401);
+    await prompt.dispose();
     await press(other(page));
     await signIn(page, ugo, ugoIs.password, ugoIs.seed);
     assert.deepEqual(pages(), ["company-face", "company-login"]);
@@ -300,8 +319,6 @@ export const faces = tools => async function walk() {
 
     await enter();
     await press(page.locator('a[data-ouia-component-id="passwordless"]:visible'));
-    await failed(page, true);
-    await press(page.locator(".pf-c-form button:visible"));
     await inside(page, "member");
     assert.deepEqual(pages(), ["company-login", "company-face"]);
     assert.equal(await person(page), invited.user_id);
