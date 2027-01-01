@@ -19661,11 +19661,11 @@
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
           { "name": "version", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
           { "name": "person", "in": "path", "required": true, "schema": { "enum": ["vera", "leo", "mine"] } },
-          { "name": "capability", "in": "path", "required": true, "schema": { "enum": ["bff.my-name", "bff.my-clients", "bff.my-team"] } }
+          { "name": "capability", "in": "path", "required": true, "schema": { "enum": ["bff.my-name", "bff.my-clients", "bff.my-team", "appointments.next@1", "plane-tasks.mine@1", "get_client_context"] } }
         ],
         "responses": {
           "200": {
-            "description": "The selected response according to oiksys.private-pages.v1",
+            "description": "The selected response according to oiksys.private-pages.v1. Additional reads return items, message and unavailable.",
             "content": { "application/json": { "schema": { "type": "object", "properties": { "schema_version": { "type": "string" } } } } }
           },
           "400": { "description": "Unrecognised input" },
