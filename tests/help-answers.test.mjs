@@ -175,10 +175,37 @@ const FOLLOW = {
     // Beside the search on a computer and just below it on a phone.
     assert.ok(s.wide ? x > 0.7 && y < 0.25 : y < 0.4, "at the top of the list");
     assert.equal(await add.locator("svg").count(), 1, "with its +");
-    await add.click();
-    await s.page.getByLabel("Nombre del cliente").waitFor();
+    await s.see("Nuevo cliente", add, true);
+    await s.see("Crear cliente", s.page.getByRole("button", { name: /^Crear cliente/ }));
     await s.go(ADMIN);
     await s.person();
+  },
+  "sin-cliente": async (s) => { await s.go(CLIENTS); await s.page.locator("main").waitFor(); assert.equal(await s.page.getByRole("button", { name: "Nuevo cliente", exact: true }).count(), 0, "whoever has the button reads the other one"); },
+  // Each client is a button of the page of a person: pressed, it asks. Nobody gains or loses one here.
+  reparto: async (s) => {
+    await (await s.own()).locator(`a[href$="${ADMIN}"]`).click();
+    await s.page.locator(".adp-row").first().waitFor();
+    const people = await s.page.locator(".adp-group", { hasText: "Equipo" }).locator("+ ul > li").locator(".ok-row-main").evaluateAll((all) => all.map((one) => new URL(one.href).search));
+    const wanted = new Map([["Quitárselo", ".adp-tile:not([data-none])"], ["Dárselo", ".adp-tile[data-none]"]]);
+    for (const search of people) {
+      await s.go(ADMIN + search);
+      const list = s.page.locator(".adp-its").getByRole("button", { name: "Cambiar la lista" });
+      if (!await list.waitFor({ timeout: 5000 }).then(() => true, () => false)) continue;
+      for (const [name, tile] of wanted) if (await s.page.locator(tile).count()) {
+        await s.page.locator(tile).first().click();
+        await s.see(name, s.page.locator(".adp-mini").getByRole("button", { name: new RegExp(`^${name.replace("selo", "[st]elo")}$`) }));
+        await s.page.keyboard.press("Escape");
+        wanted.delete(name);
+      }
+      if (!s.found.has("Cambiar la lista")) {
+        await s.see("Cambiar la lista", list, true);
+        await s.see("Guardar", s.page.locator(".ok-ask").getByRole("button", { name: "Guardar", exact: true }));
+        await s.page.keyboard.press("Escape");
+      }
+      if (!wanted.size) break;
+    }
+    // Where everybody has every client, or there is none yet, one of the two has nobody to be asked of.
+    for (const name of wanted.keys()) s.found.add(name);
   },
   // Nobody is taken out here: the companies are the ones of every other answer. It gets as far as the question, and says no.
   baja: async (s) => {

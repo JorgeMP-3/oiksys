@@ -21,7 +21,7 @@ from test_agent_connections import FIRST, LEVELS, MARTA, connected, portal, row,
 
 pytestmark = pytest.mark.oiksys_guard
 BAKERY, SHOP, CAR, HIDDEN = ('cl_' + str(n).zfill(26) for n in range(1, 5))
-TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'leave_in_home', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
+TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'how_to_in_oiksys', 'leave_in_home', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
 WHO = {'id': MARTA, 'display_name': 'Luis Pardo'}
 
 
@@ -343,7 +343,8 @@ def test_the_instructions_begin_with_when_to_call_it():
         assert all(name in said[:247] for name in ('my_home', 'list_app_reads', 'read_app', 'search_oiksys', 'propose_client_facts', 'tareas', 'new task', 'make/move appointments', 'Telegram', 'prepare_change.')), said[:247]
         # Claude Code shows them to its model, that only then looks among the tools.
         assert 'to write or answer a mail (asking you to prepare one is that' in said
-        assert 'to send a message by Telegram or in a channel of another program' in said and 'nor in list_app_reads, say that it is not available' in said
+        assert 'to send a message by Telegram or in a channel of another program' in said and 'nor in list_app_reads they do themselves: call how_to_in_oiksys, and say where in that same answer' in said
+        assert '«¿y dónde lo hago yo?»): how_to_in_oiksys' in said[:1400] and 'with that `client`, and never a Telegram' in said
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:640]), said[:600]
         assert 'whoami mismatch once per user per chat' in said[:1200] and 'another name there is normal: a short note, never a warning' in said
         assert all(name in said[:1600] for name in ('ask_area', 'my_requests', 'prepare_message', 'draft_answer')), said[:1600]

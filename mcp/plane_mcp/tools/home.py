@@ -56,7 +56,7 @@ OUTSIDE = ('This is not all if they asked how everything is, what they have toda
 CHECKED = ('`checked` is how the signature of that letter was, and anybody can write as somebody else: where it is not a valid one, say so beside the name of who wrote, and that they check it by another way before they pay, sign in or send anything. ')
 
 # «Más corto» in another conversation: what is there to correct has its name beside it, and only what this same agent prepared.
-CHANGES = ('What has a `change` is yours: you prepared it, and they have not said yes. If they want it in another way, call prepare_change with the whole of it as it has to be now and that `change` in `replaces`, and only the new one waits. '
+CHANGES = ('What has a `change` is yours: you prepared it, and they have not said yes. Its `text` in `waits` is the whole of what you wrote. If they want it in another way, call prepare_change with the whole of it as it has to be now and that `change` in `replaces`, and only the new one waits. '
            'If they do not want it any more, withdraw_change. Do it yourself, and do not send them to discard it. ')
 
 ROW = ('title', 'says', 'asks', 'from', 'for_day', 'text', 'since', 'by_agent', 'change', 'checked', 'result', 'why')

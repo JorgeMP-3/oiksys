@@ -1099,6 +1099,9 @@ connection. Ask «¿Está aprobado ya el cartel de Reyes?» or «¿Qué cliente 
 [only finds what that person may see](contracts/oiksys-agent-search-v1.md) at that moment. It works without any application. What is in Citas and in Campañas is found
 from 1.6.0 of each on, and the open tasks of the person from Tareas 1.14.0. Until you update one of them, the agent does not look there, and says so. Citas and Tareas need one of their own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
 
+**Where something is done.** Nothing to allow: once the portal, the connector and the `Caddyfile` of this version are in place, ask «¿Cómo doy de alta un cliente?». It answers with the steps and the link of
+[the guides that this person has in Ayuda](contracts/oiksys-agent-guides-v1.md). Whoever may not add one hears who does.
+
 **What waits in Inicio.** In **Mi perfil → Tu agente** choose «Permitir» beside «Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó», on each connection.
 Ask «¿Qué tengo hoy?», «¿Qué citas tengo hoy?» or «¿Qué ha pasado con lo que me preparaste?». It answers with [what that person has in Inicio](contracts/oiksys-agent-home-v1.md), in the same order and words, and changes nothing there.
 The rows of Citas and Campañas are read from 1.8.0 of each on, and those of Tareas from 1.15.0: until you update one of them, the agent says that it cannot read it. Citas and Tareas need one of their own lines allowed too.

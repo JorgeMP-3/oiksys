@@ -93,8 +93,8 @@ test("what cannot be is said before anything waits, the person last, and of what
 
 test("«apúntame…» is a task for oneself, with no name or with their own, and after the yes it is in their tasks, made by them", limit, async (t) => {
   const { company, owner, member, b, give, waits, yes, over, made, sent, lists, read } = await open(t), own = { to: undefined, title: "Llamar a Cubiertas Benimar" };
-  const { until, ...answer } = await give(own);
-  assert.deepEqual([answer, typeof until], [{ result: "prepared", operation: GIVE, for_you: true, subject: own.title, things: 1, clients: [{ name: B, things: 1, without: false }] }, "string"]);
+  const { until, id: change, ...answer } = await give(own);
+  assert.deepEqual([answer, typeof until, typeof change], [{ result: "prepared", operation: GIVE, for_you: true, subject: own.title, things: 1, clients: [{ name: B, things: 1, without: false }] }, "string", "string"]);
   // The same, said with his name in any way: it is already there, and it counts as no guess. More than the five that stop an agent.
   for (const to of ["Mateo Lino", "mateo", "LINO", "Matéo", "mateo lino", "Mateo"]) assert.equal(await give({ ...own, to }), "409 already_proposed", to);
   assert.equal(await give({ ...own, to: "Nadie Conocido" }), "404 not_found no_person", "and somebody else is still looked for");

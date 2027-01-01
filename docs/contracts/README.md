@@ -87,6 +87,7 @@ A contract says what one piece promises to another: the address, the fields, the
 | [`oiksys-mcp-connect-v1`](oiksys-mcp-connect-v1.md) | How a person connects their agent | Off: `OIKSYS_MCP_CONNECT` |
 | [`oiksys-app-reads-v1`](oiksys-app-reads-v1.md) | An agent reads installed applications for its person | Off until allowed per connection and declaration |
 | [`oiksys-agent-search-v1`](oiksys-agent-search-v1.md) | An agent finds what its person finds with the search | Off until allowed per connection |
+| [`oiksys-agent-guides-v1`](oiksys-agent-guides-v1.md) | An agent says how and where its person does something in OikSys, from the guides that they have in Ayuda | In force with a connected agent, with nothing to allow |
 | [`oiksys-agent-home-v1`](oiksys-agent-home-v1.md) | An agent reads what its person has in Inicio, and what became of what it prepared | Off until allowed per connection |
 | [`oiksys-left-waiting-v1`](oiksys-left-waiting-v1.md) | An agent leaves in the Inicio of its person what it read in their mail or in a channel and waits for their answer | Off until allowed per connection |
 | [`oiksys-proposal-card-v1`](oiksys-proposal-card-v1.md) | The retained words of a change, only for the person whose agent proposed it | In force |

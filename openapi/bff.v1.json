@@ -19329,6 +19329,96 @@
         }
       }
     },
+    "/internal/app-reads/v1/guides": {
+      "post": {
+        "operationId": "agent.guides",
+        "summary": "Give an agent the guides of Ayuda that its person can open",
+        "security": [
+          { "servicioBearer": [] }
+        ],
+        "x-oiksys-sin-capacidad": "Only the connector with apps:read. Nothing in it is of a person nor of a client.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["person_id", "agents_generation", "connection_id", "program", "words"],
+                "properties": {
+                  "person_id": { "type": "string", "format": "uuid" },
+                  "agents_generation": { "type": "string", "format": "uuid" },
+                  "connection_id": { "type": "string", "format": "uuid" },
+                  "program": { "type": "string", "minLength": 1, "maxLength": 300 },
+                  "words": { "type": "string", "minLength": 2, "maxLength": 100, "description": "Words of what is done, or the title of a guide. No control or format characters." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Up to three guides with their steps, and the titles of all the ones of this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["schema_version", "found", "guides"],
+                  "properties": {
+                    "schema_version": { "const": "oiksys.agent-guides.v1" },
+                    "found": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["title", "about", "steps", "url"],
+                        "properties": {
+                          "title": { "type": "string" },
+                          "about": { "type": "string" },
+                          "steps": { "type": "array", "items": { "type": "string" } },
+                          "opens": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["name", "url"],
+                            "properties": {
+                              "name": { "type": "string" },
+                              "url": { "type": "string", "description": "The place, in the portal, or the https address of the kit" }
+                            }
+                          },
+                          "whole": { "type": "string", "description": "A longer guide with a page of its own" },
+                          "url": { "type": "string", "description": "The guide, in Ayuda" }
+                        }
+                      }
+                    },
+                    "guides": { "type": "array", "items": { "type": "string" } },
+                    "client_noun": {
+                      "type": "object",
+                      "required": ["singular", "plural", "gender"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "singular": { "type": "string", "maxLength": 40 },
+                        "plural": { "type": "string", "maxLength": 40 },
+                        "gender": { "enum": ["m", "f"] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid request" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden" },
+          "404": { "description": "Not found" },
+          "405": { "description": "Method not allowed" },
+          "413": { "description": "Body too large" },
+          "429": { "description": "try_later, ten at once and then one every two seconds for each person" },
+          "503": { "description": "Unavailable, or a permission changed while it was read: ask again" }
+        }
+      }
+    },
     "/internal/app-reads/v1/leave": {
       "post": {
         "operationId": "agent.leave",

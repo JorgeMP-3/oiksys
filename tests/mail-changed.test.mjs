@@ -20,7 +20,7 @@ test("«Escríbele a Inés», «más corto», «mejor no lo mandes»: one letter
   assert.deepEqual([old.id, old.changed], [id, undefined]);
   // Its agent finds it in Inicio by its name, also in another conversation.
   const seen = good(await home(mine));
-  assert.deepEqual([seen.waits.map(({ change }) => change), seen.prepared.map(({ change }) => change)], [[id], [id]]);
+  assert.deepEqual([seen.waits.map(({ change, text }) => [change, text]), seen.prepared.map(({ change }) => change)], [[[id, PHOTOS.text]], [id]], "with the whole of what it wrote");
 
   // «Más corto», refused: a name of nobody, one that is the same as before, or one that is not read. The one before still waits, as it was.
   assert.deepEqual(code(await write({ to: "Nadie de Aquí", text: SHORT }, id)), [409, "refused", "no_contact"]);

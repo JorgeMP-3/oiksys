@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createHelp } from "../public/_frame/v1/help-state.js";
 import { guidesFor, hasOf, matching, meantBy, placeOf } from "../public/_frame/v1/help-model.js";
 import T from "../public/_frame/v1/es-help.js";
+import { clientText } from "../public/_frame/v1/client-words.js";
 
 function page({ write, issues = [], kept = new Map(), from = "id", admin = false } = {}) {
   const sent = [], place = { search: "" };
@@ -226,8 +227,9 @@ test("a company without the module of the problems is offered none: no answer se
 test("the answers use the words of each company, and nobody reads about what they do not have", () => {
   const names = { who: "Ana", clients: "Pacientes", all: "Menú", me: "tu nombre", mine: "Te toca", arrived: "Avisos" };
   const said = (has) => guidesFor({ guides: [], tools: {} }, new Set(has), names).flatMap((group) => group.items.flatMap((one) => [one.title, one.about, ...one.steps, one.open?.[0]])).join(" ");
-  const clinic = said(["problems", "search", "clients", "can:clients", "blocks", "administration", "tools", "tool"]);
-  assert.match(clinic, /Pacientes/);
+  // The build puts the word of the company where a text says «cliente».
+  const clinic = clientText(said(["problems", "search", "clients", "can:clients", "blocks", "administration", "tools", "tool"]), { singular: "paciente", plural: "pacientes", gender: "m" });
+  assert.match(clinic, /Pacientes.*Abre Pacientes y pulsa «Nuevo paciente»/);
   assert.doesNotMatch(clinic, /\{[a-z]+\}|\b(?:clientes?|piezas?|proyectos?|plane|leads?|gasto|concesionarios?)\b/i);
   assert.match(said(["keys", "connect_plane"]), /Plane/);
   assert.doesNotMatch(said(["approve"]), /Aprobar una pieza/);
@@ -245,7 +247,7 @@ test("each one is told how they get a permission, and nobody is sent to ask them
   for (const who of ["otra persona que administra", "quien administra"]) assert.match(last({ own: false, who }, "falta"), new RegExp(`Pídeselo a ${who}\\.$`));
   // That nobody has given it to them is not known: the company may not have it.
   assert.match(last({ own: true, who: null }, "falta"), /puede que no tengas permiso/);
-  assert.match(last({ own: true, who: null }, "alta"), /Para dar o quitar acceso, abre Administración/);
+  assert.match(last({ own: true, who: null }, "alta"), /Para que lo vea alguien más, dáselo en Administración/);
 });
 
 test("that each part of a client says which application it comes from is told where there is one", () => {
