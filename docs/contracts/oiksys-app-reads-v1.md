@@ -51,6 +51,9 @@ None in Switch means there is no separate program to turn off. Pending means **n
 The walk checks direct calls as well as discovery. Queued means the portal has received the call and learns of
 the cut while the work waits for access, before the portal can read the item or change it.
 Permissions and Identity mark the connector's live lookup. On these four tools a retry after disconnection gets HTTP 401.
+Before returning either history, the connector asks for the person's permissions again. If the answer changed or
+is unavailable, it refuses the entire result. Both histories and the fixed page guide also check that the connection
+is still active after the final lookup.
 For `write_page` a second cut during compilation keeps the last working preview and saves the source for retry.
 The walk checks change ownership on withdrawal, and the original connection and client on history.
 A shared calendar, a shared mailbox or a team list can legitimately return a colleague’s work.

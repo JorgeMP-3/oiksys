@@ -215,8 +215,18 @@ def test_question_for_the_office(use, desk):
     assert len(desk.did("ask")) == 1
 
 
-@pytest.mark.parametrize("name", ["whoami", "page_guide", "list_my_changes", "list_client_changes"])
-@pytest.mark.parametrize("case", ["guest", "permission removed", "connection ends"])
+HISTORIES = ("list_my_changes", "list_client_changes")
+
+
+@pytest.mark.parametrize(("case", "name"), [
+    (case, name)
+    for case in ("guest", "permission removed", "connection ends")
+    for name in ("whoami", "page_guide", *HISTORIES)
+] + [
+    (case, name)
+    for case in ("MCP read lost", "source read lost", "permissions unavailable")
+    for name in HISTORIES
+] + [("end during final lookup", name) for name in ("page_guide", *HISTORIES)])
 def test_direct_call(name, case, portal, monkeypatch):
     """Call the installed tool over MCP, including the tools whose installation switch defaults to off."""
     enabled(monkeypatch)
@@ -234,12 +244,14 @@ def test_direct_call(name, case, portal, monkeypatch):
     scopes = {"mcp": {"leer": "*"}, "anuncios": {"leer": "*"}, "crm": {"leer": "*"}}
     args = {"since": now.date().isoformat()} if name == "list_client_changes" else {}
     field = {"whoami": "user_id", "page_guide": "guide", "list_my_changes": "changes", "list_client_changes": "cambios"}[name]
-    stop = False
+    testing = False
+    lookups = 0
+    read_registry = False
     reached = False
 
     def end():
         nonlocal reached
-        if not stop or reached:
+        if not testing or reached:
             return
         with Session(_engine) as db:
             tokens.revoke_connection_tokens(db, UUID(connection).hex, "person")
@@ -247,18 +259,30 @@ def test_direct_call(name, case, portal, monkeypatch):
         reached = True
 
     async def current(person):
-        end()
+        nonlocal lookups
+        lookups += 1
+        if case == "connection ends" or (case == "end during final lookup" and (read_registry or name == "page_guide")):
+            end()
+        if case == "permissions unavailable" and read_registry:
+            return None
         return PermissionSnapshot('"walk"', {} if person in portal.guests else dict(scopes))
 
     async def registry():
+        nonlocal read_registry
+        # The connector has already received the permissions it will use to filter the rows.
+        if testing:
+            read_registry = True
+            if case == "MCP read lost":
+                scopes.pop("mcp")
+            elif case == "source read lost":
+                scopes.pop("crm" if name == "list_client_changes" else "anuncios")
         return RegistrySnapshot(1, frozenset({CL_A}), {P1: CL_A}, frozenset())
 
     identity = mcp._identity.current
 
     async def person(*args, **kwargs):
         result = await identity(*args, **kwargs)
-        # The static guide makes no permission request. Its only lookup is the live identity.
-        if name == "page_guide":
+        if name == "page_guide" and case == "connection ends":
             end()
         return result
 
@@ -267,7 +291,7 @@ def test_direct_call(name, case, portal, monkeypatch):
     monkeypatch.setattr(mcp._permissions, "registry", registry)
 
     async def run():
-        nonlocal stop
+        nonlocal testing
         async with bridge.run(), httpx.AsyncClient(transport=httpx.ASGITransport(app=bridge), base_url="http://localhost:8000") as client:
             bridge._identity, bridge._permissions = mcp._identity, mcp._permissions
 
@@ -276,14 +300,15 @@ def test_direct_call(name, case, portal, monkeypatch):
 
             first = (await call()).json()["result"]
             assert not first["isError"] and first["structuredContent"][field], name
+            if name != "whoami":
+                assert lookups == (2 if name in HISTORIES else 1)
+            testing = True
             if case == "guest":
                 portal.guests.add(MARTA)
             elif case == "permission removed":
                 scopes.pop("mcp")
-            else:
-                stop = True
             response = await call()
-            if stop:
+            if case in ("connection ends", "end during final lookup"):
                 assert reached, name
                 again = await call()
                 assert again.status_code == 401, name
@@ -297,6 +322,8 @@ def test_direct_call(name, case, portal, monkeypatch):
     if received == expected:
         pytest.fail(f"{name} returned the full permitted result during {case}")
     assert result["isError"] and not result.get("structuredContent"), name
+    if name != "whoami":
+        assert "Permission denied" in response.text, name
     for private in (MARTA, CL_A, "Cartel del domingo"):
         assert private not in response.text, name
 

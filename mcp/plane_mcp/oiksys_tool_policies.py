@@ -17,7 +17,7 @@ PAGE_TOOLS = frozenset({'list_pages', 'page_guide', 'read_page', 'write_page'})
 # No change to a company or client. The private working copy needs its own explicit connection grant.
 POLICIES.update({name: ('mcp', 'leer') for name in PAGE_TOOLS})
 # The portal decides on each call of these, and the tool tells an outage from a refusal. Every company has them.
-PORTAL_DECIDES = PAGE_TOOLS | frozenset({'prepare_change', 'withdraw_change', 'list_app_reads', 'read_app', 'search_oiksys', 'how_to_in_oiksys', 'my_home', 'what_was_done', 'leave_in_home', 'get_client_context', 'ask_area', 'my_requests', 'prepare_message', 'draft_answer', 'propose_client_facts'})
+PORTAL_DECIDES = (PAGE_TOOLS - {'page_guide'}) | frozenset({'prepare_change', 'withdraw_change', 'list_app_reads', 'read_app', 'search_oiksys', 'how_to_in_oiksys', 'my_home', 'what_was_done', 'leave_in_home', 'get_client_context', 'ask_area', 'my_requests', 'prepare_message', 'draft_answer', 'propose_client_facts'})
 
 MODULE_POLICIES = {}
 
