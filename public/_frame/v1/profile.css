@@ -56,6 +56,7 @@
 .ok-my-notices .ok-modes:has(> :nth-child(3)) { grid-template-columns: repeat(3, auto); }
 .ok-my-notices .ok-modes:has(> :nth-child(3)) button { font-size: 0.9rem; }
 .ok-my-notices .ok-set-name { font-weight: 620; }
+.ok-my-notices .ok-row-source { color: inherit; }
 .ok-telegram-now, .ok-telegram-code { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-width: 0; font-size: 0.9375rem; }
 .ok-telegram-code strong { font: 700 1.75rem/1.2 var(--ok-font-num); letter-spacing: 0.06em; }
 .ok-telegram-code > span { flex-basis: 100%; }
