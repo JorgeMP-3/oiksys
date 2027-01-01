@@ -67,7 +67,7 @@ CLIENTS = (
     "How or where something is done in OikSys itself («¿y dónde lo hago yo?»): how_to_in_oiksys. "
     "If the answer is not there, say so and prepare the question for another area with ask_area. It sends nothing, so do not ask before: they send it in «Inicio». "
     "For what became of a question, call my_requests. prepare_message prepares what they say in one (never a Telegram or a mail), draft_answer its answer; a person sends or approves it later, never you. "
-    "Work done: what_was_done. My work: my_home. Open team, colleague or client tasks: plane-tasks.team@1 via list_app_reads and read_app. "
+    "Work done: what_was_done. My work: my_home. Open team, colleague or client tasks: list_app_reads, then read_app if it lists team tasks. "
     "When asked to propose, note or keep client facts or agreements, also from a pasted conversation, a list in this chat is not the answer. "
     "Call propose_client_facts with only `client` before you write anything: it says what is known, what is missing and what a fact has to be. "
     "Nothing is kept until the person says yes to each one in the portal. "
