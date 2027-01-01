@@ -19411,12 +19411,13 @@
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
-                      "period": { "enum": ["today", "week"] },
+                      "period": { "enum": ["today", "yesterday", "week"] },
                       "from_date": { "type": "string", "format": "date" },
                       "to_date": { "type": "string", "format": "date" },
                       "client": { "type": "string", "minLength": 1, "maxLength": 200 },
                       "other_agents": { "type": "boolean", "default": false },
-                      "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 25 }
+                      "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 50 },
+                      "request_words": { "type": "boolean", "default": false, "description": "Set only by the connector when this connection has the effective my_requests permission. The portal checks both consent areas and each request." }
                     },
                     "oneOf": [
                       { "not": { "anyOf": [{ "required": ["from_date"] }, { "required": ["to_date"] }] } },
@@ -19436,7 +19437,7 @@
                 "schema": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["schema_version", "from_date", "to_date", "time_zone", "more", "failed", "partial", "disabled", "not_allowed", "not_offered", "lines"],
+                  "required": ["schema_version", "from_date", "to_date", "time_zone", "more", "omitted", "failed", "partial", "disabled", "not_allowed", "not_offered", "lines"],
                   "properties": {
                     "schema_version": { "const": "oiksys.agent-activity.v1" },
                     "from_date": { "type": "string", "format": "date" },
@@ -19445,6 +19446,24 @@
                     "client": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
                     "client_noun": { "type": "object", "required": ["singular", "plural", "gender"], "properties": { "singular": { "type": "string" }, "plural": { "type": "string" }, "gender": { "enum": ["m", "f"] } } },
                     "more": { "type": "boolean" },
+                    "omitted": {
+                      "type": "array",
+                      "items": {
+                        "type": "object", "additionalProperties": false, "required": ["source", "count"],
+                        "properties": {
+                          "source": { "type": "string" },
+                          "count": { "type": "integer", "minimum": 1 },
+                          "at_least": { "type": "boolean" }
+                        }
+                      }
+                    },
+                    "discarded": {
+                      "type": "object", "additionalProperties": false, "required": ["count", "url"],
+                      "properties": {
+                        "count": { "type": "integer", "minimum": 1 },
+                        "url": { "type": "string", "format": "uri-reference" }
+                      }
+                    },
                     "failed": { "type": "array", "items": { "type": "string" } },
                     "partial": { "type": "array", "items": { "type": "string" } },
                     "disabled": { "type": "array", "items": { "type": "string" } },
@@ -19454,13 +19473,29 @@
                       "type": "array", "maxItems": 50,
                       "items": {
                         "type": "object", "additionalProperties": false,
-                        "required": ["at", "source", "action", "url"],
+                        "required": ["at", "source", "section", "action", "url"],
                         "properties": {
                           "at": { "type": "string", "format": "date-time" },
                           "source": { "type": "string" },
+                          "section": { "enum": ["work", "waiting", "unfulfilled", "consultations", "administration"] },
                           "action": { "type": "string" },
                           "url": { "type": "string", "format": "uri-reference" },
                           "client": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+                          "clients": {
+                            "type": "array", "minItems": 2,
+                            "items": {
+                              "type": "object", "additionalProperties": false, "required": ["id", "name"],
+                              "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "action": { "type": "string" } }
+                            }
+                          },
+                          "prepared_at": { "type": "string", "format": "date-time" },
+                          "approved_at": { "type": "string", "format": "date-time" },
+                          "reason": { "type": "string" },
+                          "area": { "type": "string" },
+                          "asked_by": { "type": ["string", "null"] },
+                          "written_by": { "type": ["string", "null"] },
+                          "question": { "type": "string", "maxLength": 180 },
+                          "answer": { "type": "string", "maxLength": 180 },
                           "by": { "type": ["string", "null"] },
                           "agent": { "type": "string" },
                           "title": { "type": "string" },

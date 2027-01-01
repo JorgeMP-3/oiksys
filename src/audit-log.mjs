@@ -61,7 +61,7 @@ export async function auditLog(db, { limit, before, about, activity }) {
     UNION ALL SELECT id FROM oiksys_users WHERE plane_user_id = ${aboutId}
     UNION ALL SELECT plane_user_id FROM oiksys_users WHERE id = ${aboutId})`;
   const where = [window, before && "(at, kind, id) < ($2::bigint, $3::text, $4::bigint)", targets].filter(Boolean).join(" AND ");
-  const rows = await db.query(`SELECT * FROM (
+  const rows = await db.query(`SELECT *${activity ? ", count(*) OVER ()::int AS total" : ""} FROM (
       SELECT confirmed_at AS at, 'rol' AS kind, id, actor_id AS actor, target_id AS target, 'role_confirmed' AS action,
         NULL AS key, previous_role AS before, new_role AS after, NULL AS role, NULL AS alias, NULL AS scope, NULL AS operation FROM role_audit
       UNION ALL SELECT changed_at, 'ajuste', id, actor_id, NULL, 'setting_changed', key, previous_value, new_value, NULL, NULL, NULL, NULL FROM settings_audit
@@ -109,6 +109,7 @@ export async function auditLog(db, { limit, before, about, activity }) {
   const applications = await applicationChanges(db, page), last = page.at(-1);
   return {
     schema_version: "oiksys.audit.v1",
+    ...(activity && { total: rows[0]?.total ?? 0 }),
     entries: page.map(row => ({
       at: Number(row.at), kind: row.kind, action: row.action, actor: person(row.actor), target: person(row.target, row.alias),
       ...(row.kind === "rol" ? { before: row.before, after: row.after } : {}),

@@ -3,6 +3,7 @@ const and = new Intl.ListFormat("es"), states = new Map([["Por aprobar", "Subió
 const visits = new Map([["La movió", "Movió"], ["La anuló", "Anuló"]]);
 /** The action as it appears beside the name of the person on the client page. */
 export const activityVerb = (state, visit) => (visit ? visits : states).get(state);
+export const awaitingApproval = (state) => state === "Por aprobar" || state === "Cambios pedidos";
 const date = new Intl.DateTimeFormat("es", { timeZone: "UTC", day: "numeric", month: "long" });
 export default {
   title: "Quién más puede leer «Lo que sabemos»",

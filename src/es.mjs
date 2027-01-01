@@ -100,7 +100,8 @@ export default {
     wrote: "Escribió", confirmed: "Confirmó", asked: "Envió una petición", answered: "Contestó una petición", said: "Intervino en una petición",
     finished: "Tarea terminada", consulted: "Consultó", read: "Leyó textos", questions: "Leyó peticiones",
     prepared: "Preparó", changed: "Cambió lo preparado", approved: "Dio el visto bueno", unknown: "Alguien del equipo",
-    result: { doing: "En curso", discarded: "Descartado", expired: "Caducado", withdrawn: "Retirado", done: "Hecho", partly: "Hecho en parte", refused: "No se hizo", unknown: "Resultado desconocido" },
+    taken: "Lo retiró su agente", again: "Falta otro visto bueno", off: "El programa no estaba activado para los agentes",
+    result: { doing: "En curso", expired: "Caducó sin respuesta", withdrawn: "Dejó de ser válido", done: "Hecho", partly: "Hecho en parte", refused: "No se hizo", unknown: "Resultado desconocido" },
   },
   // Inicio, read by the agent of a person (agent-home.mjs). `became`: how it is called when it could not be read.
   // `leaves`: what it leaves there for its person alone (left-waiting.mjs).

@@ -208,7 +208,7 @@ export class RequestStore {
   }
 
   /** `after`: where each list goes on, `[asked_at, id]` of the last one that was given, or null to start. `client`: only what is of that one. */
-  async list(me, { client = null, ...after } = {}) {
+  async list(me, { client = null, ...after } = {}, { answerVersion = false } = {}) {
     return this.permissions.snapshot(async tx => {
       const may = async (app, action) => (await this.permissions.clients(me.id, app, action, tx)).clientes;
       const listed = new Set(await may("clientes", "leer")), reads = (await may("context", "leer")).filter(id => listed.has(id) && (client === null || id === client));
@@ -232,7 +232,8 @@ export class RequestStore {
       const view = row => ({ ...this.base(row, { id: row.client_id, name: row.client_name }, who, about), turn: turnOf(row, row.person && row), prepared_message: row.to_say,
         last: row.person && { by: who(row.person), at: iso(row.said_at), text: row.body },
         your_turn: row.answered_by === null && (row.to_say || (row.asked_by === me.id ? turnOf(row, row.person && row) === "asker" : theirTurn(row))),
-        answered: row.answered_by && { by: who(row.answered_by), at: iso(row.answered_at), text_id: about.has(row.text_id) ? row.text_id : null, read: read.has(row.id) } }), more = rows => (rows[0]?.total ?? 0) - rows.length;
+        answered: row.answered_by && { by: who(row.answered_by), at: iso(row.answered_at), text_id: about.has(row.text_id) ? row.text_id : null,
+          ...(answerVersion && { version: row.text_version }), read: read.has(row.id) } }), more = rows => (rows[0]?.total ?? 0) - rows.length;
       // In the page of a client, whoever asked reads who can answer now: of one client, its people are looked at once.
       const waiting = client === null ? [] : mine.filter(row => row.answered_by === null), crowd = waiting.length ? await this.crowd(tx, client) : [];
       const inside = await this.inside(tx, crowd, waiting.map(row => row.area), me.id);

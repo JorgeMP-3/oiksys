@@ -29,10 +29,11 @@ before(async () => {
 after(async () => { for (const close of closers.reverse()) await close(); });
 
 test("Monday to Sunday, including a change of year. Only a period or two real dates and unambiguous options", () => {
-  assert.deepEqual(activityDates({ period: "week" }, "2027-01-03"), { from: "2026-12-28", to: "2027-01-03", others: false, limit: 25 });
+  assert.deepEqual(activityDates({ period: "week" }, "2027-01-03"), { from: "2026-12-28", to: "2027-01-03", others: false, limit: 50 });
+  assert.deepEqual(activityDates({ period: "yesterday" }, "2027-01-01"), { from: "2026-12-31", to: "2026-12-31", others: false, limit: 50 });
   for (const filter of [null, [], { from_date: "2026-01-01" }, { to_date: "2026-01-01" }, { from_date: "2026-02-29", to_date: "2026-03-01" },
     { from_date: "2026-10-25", to_date: "2026-10-24" }, { period: "today", from_date: "2026-10-25", to_date: "2026-10-25" },
-    { period: "yesterday" }, { limit: 0 }, { limit: 51 }, { client: "a\u200bb" }, { other_agents: "all" }, { person: "Luis" }]) {
+    { period: "tomorrow" }, { request_words: "yes" }, { limit: 0 }, { limit: 51 }, { client: "a\u200bb" }, { other_agents: "all" }, { person: "Luis" }]) {
     assert.throws(() => activityDates(filter, "2027-01-03"), { status: 400 });
   }
 });
@@ -51,7 +52,7 @@ test("only an administrator can opt in, separately, on this connection. The inte
   assert.equal((await ask({ client: "Inexistente" })).body.reason, "no_client");
 });
 
-test("what the client page and Registro say today. A prepared change, the yes and the outcome stay separate", async () => {
+test("what the client page and Registro say today. The preparation and the yes go with the outcome", async () => {
   project.tasks = [task(86, { name: "Escaparate", state: "Hecha", completed_at: new Date().toISOString(), assignees: [memberThere] })];
   const date = new Date(Date.now() + 20 * 86400_000).toISOString().slice(0, 10);
   f.ok(await f.wire.ask(other, "proposals/v1/prepare", { operation: "appointments.make@1",
@@ -83,12 +84,14 @@ test("what the client page and Registro say today. A prepared change, the yes an
   await f.db.run(`INSERT INTO oiksys_app_reads (person_id, connection_id, program, operation, clients, at)
     VALUES ($1,$2,'Personal','mail.read@1','[]',$3)`, [other.person_id, other.id, Date.now()]);
   const others = await read({ other_agents: true });
-  assert.deepEqual(others.lines.map(row => row.action).sort(), ["Dio el visto bueno", "Hecho", "Preparó"]);
+  assert.deepEqual(others.lines.map(row => row.action), ["Hecho"]);
+  assert.deepEqual([others.lines[0].prepared_at, others.lines[0].approved_at, others.lines[0].at], [screen.prepared_at, screen.yes_at, screen.at]);
   assert.ok(others.lines.every(row => row.client.id === bakery && row.agent === screen.agent.program && row.by === screen.person.display_name && row.url.includes(other.id)));
   assert.doesNotMatch(JSON.stringify(others), /Personal|Palabras de la propuesta|times|things|total|known|mailto:/);
   assert.deepEqual(JSON.parse((await stored()).at(-1).clients), [bakery]);
   const limited = await read({ limit: 1, period: "week", client: "lúmbre" });
   assert.deepEqual([limited.lines.length, limited.more, limited.client.id], [1, true, bakery]);
+  assert.ok(limited.omitted.some(row => row.source === "Peticiones" && row.count === 1));
 });
 
 test("a prepared handover has the same title as Registro, with the size and recipient but no task names", async () => {
@@ -107,6 +110,7 @@ test("a prepared handover has the same title as Registro, with the size and reci
   const today = f.ok(await ask({}, admin));
   const line = today.lines.find(row => row.url.includes(agent.id) && row.action === "Preparó");
   assert.equal(line.title, title);
+  assert.equal(line.section, "waiting");
   for (const { name } of tasks) assert.ok(!JSON.stringify(line).includes(name));
 });
 

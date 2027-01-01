@@ -576,6 +576,10 @@ Four tools of the connector. Each answer has a `result` and a `message` in Engli
 - When nothing is written about a client, `get_client_context` says that a question can be prepared for another area. The first sentences of the connector's instructions say it too,
   because Codex shows its model those, and not what each tool is for.
 
+The [company activity report](oiksys-agent-activity-v1.md) may quote a short question and its approved answer
+to an administrator with its separate grant and the same permission to open that request here. Each quoted request
+is reopened and recorded as read. Its messages, drafts and unsent questions stay out of the report.
+
 ## What proves it
 
 What the pages do is in `tests/requests-page.test.mjs` and `tests/requests-send-page.test.mjs`, in a browser and with the real store, and in `tests/requests-state.test.mjs` and
