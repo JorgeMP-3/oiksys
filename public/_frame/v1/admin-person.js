@@ -7,6 +7,7 @@ import { button, facts, icon, linkButton, menu, problemLine } from "./work-contr
 import { departureOf } from "./admin-actions.js";
 import { LIST, actionsForClient, admits, clientNamed, levelOf, listOf, permitChange, permissionLines, reasons, same, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { permitSwitches } from "./admin-permit-switches.js";
+import { personAction } from "./admin-record.js";
 import { directoryOf } from "./profile-rows.js";
 import { logo } from "./faces.js";
 import { shortDay } from "./work-dates.js";
@@ -217,13 +218,14 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     function tell(entry, also) {
       const by = who(entry);
       if (entry.kind === "rol") return P.did.role(by, roleName(entry.after));
-      if (entry.kind === "membresia") return P.did.type[entry.after]?.(by) ?? A.record.other(by, entry.action, firstOf(one));
-      if (entry.kind !== "permiso") return Object.hasOwn(A.record.verbs, entry.action) ? A.record.said(by, A.record.verbs[entry.action], firstOf(one)) : A.record.other(by, entry.action, firstOf(one));
-      const thing = thingOf(permits, entry.app) ?? { id: entry.app, label: entry.app, names: {}, actions: [] };
+      if (entry.kind === "membresia") return P.did.type[entry.after]?.(by) ?? P.did.other(by);
+      if (entry.kind !== "permiso") return personAction(entry, by, firstOf(one), P.did.other);
       if (entry.app === LIST) {
         const at = entry.at, set = (value) => { const given = value ?? role; return clients.filter(({ id, since }) => (given === "*" ? !since || since <= at : given.some((each) => (permits.owners.get(each) ?? each) === id))); }, was = set(entry.before), now = set(entry.after), lost = was.filter((each) => !now.includes(each)), got = now.filter((each) => !was.includes(each));
         return lost.length && !got.length ? P.did.took(by, P.did.clients(lost.map((each) => each.name))) : got.length && !lost.length ? P.did.gave(by, P.did.clients(got.map((each) => each.name))) : P.did.list(by);
       }
+      const thing = thingOf(permits, entry.app);
+      if (!thing || also.some(({ operation }) => !thing.names[operation] && !A.permits.actions[operation])) return P.did.permissions(by);
       const acts = P.did.acts(also.map((each) => verb(thing, each.operation)).reverse(), thing.label), on = (value) => value === true || value === "*" || (Array.isArray(value) && value.length > 0);
       return also.every((each) => each.after == null) ? P.did.asRole(by, acts) : also.every((each) => on(each.after) && !on(each.before)) ? P.did.gave(by, acts) : also.every((each) => !on(each.after)) ? P.did.took(by, acts) : P.did.changed(by, acts);
     }

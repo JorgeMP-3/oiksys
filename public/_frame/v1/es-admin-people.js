@@ -118,6 +118,7 @@ export default catalogue({
   },
   // ── The record, about one person ──
   did: {
+    other: (who) => `${who} hizo un cambio`, permissions: (who) => `${who} cambió lo que puede hacer`,
     role: (who, role) => `${who} le dio el puesto de ${role}`, type: { team: (who) => `${who} dijo que es del equipo`, client: (who) => `${who} dijo que es de fuera del equipo` }, gave: (who, what) => `${who} le dio ${what}`, took: (who, what) => `${who} le quitó ${what}`, list: (who) => `${who} cambió${clientText(" los clientes que ve").replace(/^ los/, agree(" los", " las"))}`, changed: (who, what) => `${who} cambió ${what}`,
     asRole: (who, what) => `${who} dejó ${what} como en su puesto`, clients: (names) => namedClients(names, n => said(n) + clientText(" clientes"), 2), acts: (verbs, app) => `${list(verbs.map(small))} en ${app}`,
   },
