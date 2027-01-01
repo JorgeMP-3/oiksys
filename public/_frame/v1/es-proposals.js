@@ -43,6 +43,18 @@ const KINDS = {
     part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} tareas` : "No se ha pasado ninguna tarea"),
     outcomes: { done: ["Pasada"], differs: ["Pasada"], unknown: ["No se sabe", "Míralo antes de repetirla"], none: ["Sigue siendo tuya"] },
   },
+  "plane-tasks.reschedule": {
+    each: true, label: "Tareas para cambiar de día",
+    title: (name, _clients, n) => `Cambiar de día ${n === 1 ? called(name, "una tarea") : `${few(n)} tareas`}`,
+    asks: (n, where) => `Tu agente propone cambiar de día ${n === 1 ? "una tarea tuya" : `${few(n)} tareas tuyas`}${where}`,
+    things: (n) => count(n, "tarea", "tareas"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "tarea cambiada de día", "tareas cambiadas de día"),
+    yes: (n) => (n === 1 ? "Cambiar el día" : `Cambiar de día las ${few(n)} tareas`),
+    will: (n, where) => `Solo cambia ${n === 1 ? "su día" : "el día de cada una"}${where}, con tu nombre. Lo demás queda igual.`,
+    doing: (made, all, where) => (made ? `${made} de ${all} tareas ya tienen su nuevo día` : `Cambiando el día ${all === 1 ? "de la tarea" : `de las ${few(all)} tareas`}${where}`),
+    done: (n) => (n === 1 ? "La tarea ya tiene su nuevo día" : `Las ${few(n)} tareas ya tienen su nuevo día`),
+    part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} tareas` : "No se ha cambiado ningún día"),
+    outcomes: { done: ["Cambiada"], differs: ["Cambiada"], unknown: ["No se sabe", "Míralo antes de repetirla"], none: ["Sin cambiar"] },
+  },
   // One new thing for somebody, whose words are of the person who says yes (own-words.js).
   "plane-tasks.give": {
     each: true, label: "Tarea para otra persona", to: (name) => `Para ${name}`,
@@ -203,6 +215,8 @@ export default catalogue({
   running: "En marcha", refusing: "No se va a enviar", over: "Terminado", half: UNFINISHED,
   many: (n, things) => (FEW[n] ? first(things.replace(String(n), n === 1 && things.endsWith("o") ? "un" : FEW[n])) : things),
   nobody: "Sin nadie", noDay: "Sin fecha", until: (day) => `Para ${day}`,
+  // The day that it has, or null, and the new one, as it is read before the yes and after it.
+  moves: (was, due) => `${was ? (was.startsWith("el ") ? "Del " + was.slice(3) : `De ${was},`) : "Sin fecha. Pasa"} ${due.startsWith("el ") ? "al " + due.slice(3) : "a " + due}`,
   labelled: (names) => (names.length === 1 ? `Etiqueta «${names[0]}»` : `Etiquetas ${list(names.map((name) => `«${name}»`))}`), hidden: phrase`${agree("Un", "Una")} cliente que ya no ves`,
   compared: phrase`Lo subrayado cambia de ${agree("un", "una")} cliente a ${agree("otro", "otra")}.`,
   // What does not go to the other side.
@@ -239,7 +253,7 @@ export default catalogue({
   // For the agent of this person, in the words of a person: only what is not there.
   errand: { name: "Copiar el encargo para tu agente", done: "Copiado. Pégaselo a tu agente", note: "El encargo pide solo lo que no está.",
     says: (what, lines) => [`De «${what}» no está todo.`, ...lines, "Prepara solo lo que no esté."].join("\n"),
-    none: (name, titles) => `En ${name} falta: ${titles.map((title) => `«${title}»`).join(", ")}.`, unknown: (name, titles) => `En ${name} no se sabe si está: ${titles.map((title) => `«${title}»`).join(", ")}. Compruébalo antes.` },
+    one: (title, day) => `«${title}»${day ? ` (para ${day})` : ""}`, none: (name, them) => `En ${name} falta: ${them.join(", ")}.`, unknown: (name, them) => `En ${name} no se sabe si está: ${them.join(", ")}. Compruébalo antes.` },
   // An application changed what a permission says, and it has to be given again. `names`: which ones, as Mi perfil calls them. Of something that only waited there was no yes.
   reworded: (names = []) => (names.length > 1 ? `${first(FEW[names.length] || String(names.length))} permisos de tu agente tienen palabras nuevas y hay que darlos otra vez: ${list(names.map((name) => `«${name}»`))}. Están en Mi perfil, en «Tu agente».`
     : `Un permiso de tu agente tiene palabras nuevas y hay que darlo otra vez${names.length ? `: «${names[0]}»` : ""}. Está en Mi perfil, en «Tu agente».`) + " Después, pídeselo de nuevo.",
@@ -253,6 +267,7 @@ export default catalogue({
     program_off: (program) => `La empresa desactivó ${program ?? "este programa"} para los agentes y no se ha podido terminar en un día.`, late: "No se ha podido terminar en un día.", unavailable: (program) => `${program ?? "El programa"} no ha respondido en un día.`, no_key: (program) => `Tu cuenta${program ? ` de ${program}` : ""} ha estado un día sin conectar.`,
     outside: (program) => `Ya no estás en ese proyecto${program ? ` de ${program}` : ""}, o ahí solo puedes mirar, así que no se ha seguido. Pide a quien lo administra que te añada.`,
     withdrawn: "Tu agente lo ha retirado. Esto es lo que habías escrito tú.",
+    not_theirs: "Ya no es tuya, así que no se ha tocado.", is_over: "Ya estaba cerrada, así que no se ha tocado.", other_day: "Alguien le ha puesto otro día después de prepararlo, y se ha quedado con ese.",
     cannot_receive: "Esa persona ya no puede recibirla.", same_title: "Ya hay otra tarea abierta con ese nombre, que no estaba cuando se preparó o que no habías visto. Si quieres las dos, pídeselo a tu agente.", already_copied: "Esta pieza ya se copió aquí después de prepararlo, y no se ha copiado otra vez.", changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,
   },
   discard: "Descartar", understood: "Entendido", busy: "Un momento…",

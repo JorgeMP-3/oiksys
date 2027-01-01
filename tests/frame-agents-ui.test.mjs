@@ -11,13 +11,13 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 const company = await companyWithAgents({ after }), { db, wire, people: { owner: OWNER, other: ANA } } = company, captures = process.env.AGENTS_SCREENSHOTS;
 if (captures) await mkdir(captures, { recursive: true });
 const READS = ["Ver el día, la hora y el cliente de cada cita que veo en Citas", "Ver mis tareas abiertas con cliente, estado y fecha", "Ver en tu correo quién te ha escrito en la última semana y con qué asunto, y leer lo que te ha escrito alguien en los últimos 90 días"];
-const PROPOSALS = ["Preparar un cambio de día u hora de una cita", "Preparar una cita nueva con un cliente", "Preparar copias de una pieza para otros clientes", "Preparar una tarea nueva, para mí o para otra persona", "Preparar tareas mías para darlas por terminadas", "Preparar tareas mías para pasarlas a otra persona", "Preparar una respuesta para que la revises antes de enviarla al remitente"];
+const PROPOSALS = ["Preparar un cambio de día u hora de una cita", "Preparar una cita nueva con un cliente", "Preparar copias de una pieza para otros clientes", "Preparar una tarea nueva, para mí o para otra persona", "Preparar tareas mías para darlas por terminadas", "Preparar tareas mías para pasarlas a otra persona", "Preparar un cambio de día de tareas mías", "Preparar una respuesta para que la revises antes de enviarla al remitente"];
 const DAY = 86_400, now = Math.floor(Date.now() / 1000);
 
 const ALL = READS.length + PROPOSALS.length;
 /** The company of these tests has no application, so the permissions of the invented agency are put in the answer. `given` keeps what is allowed, and the server says no to `refused`. */
 async function offer(page, given, refused = new Set()) {
-  const line = (purpose, i) => ({ app: i === 3 || i === 10 ? "Buzón" : "Aplicación", id: purpose.startsWith("Ver en tu correo") ? "mail.written-by@1" : purpose.startsWith("Preparar una respuesta") ? "mail.reply@1" : `app.line-${i}@1`, purpose, stamp: i.toString(16).repeat(64), allowed: given.has(purpose) });
+  const line = (purpose, i) => ({ app: i === 3 || i === 11 ? "Buzón" : "Aplicación", id: purpose.startsWith("Ver en tu correo") ? "mail.written-by@1" : purpose.startsWith("Preparar una respuesta") ? "mail.reply@1" : `app.line-${i}@1`, purpose, stamp: i.toString(16).repeat(64), allowed: given.has(purpose) });
   const lines = () => [...READS, ...PROPOSALS].map((purpose, i) => ({ ...line(purpose, i + 1), ...(i < READS.length ? {} : { proposal: true }) }));
   await page.route("**/api/bff/v1/agents", async (route) => {
     const answer = await route.fetch(), body = await answer.json();
@@ -213,7 +213,7 @@ for (const { name, launch, context } of browsers()) {
       const given = new Set(), refused = new Set([PROPOSALS[1]]), group = (name) => part.getByRole("group", { name, exact: true }), whole = (name) => group(name).getByRole("button", { name: /^Permitir (?:los|el) / });
       await offer(page, given, refused);
       await go();
-      assert.deepEqual([await whole("Leer").innerText(), await whole("Preparar cambios").innerText()], ["Permitir los dos que faltan", `Permitir los siete que faltan`]);
+      assert.deepEqual([await whole("Leer").innerText(), await whole("Preparar cambios").innerText()], ["Permitir los dos que faltan", `Permitir los ocho que faltan`]);
       // Whoever only hears the button hears what it gives.
       assert.equal(await whole("Leer").getAttribute("aria-description"), READS.slice(0, 2).join(". "));
       assert.match(await group("Leer").getByRole("listitem").last().innerText(), /^Ver en tu correo[^]*Se decide aparte, porque es tu correo\./);
@@ -248,11 +248,11 @@ for (const { name, launch, context } of browsers()) {
       await go();
       await group.evaluate((one) => one.scrollIntoView({ block: "start" }));
       const before = await top();
-      await button(`Permitir los siete que faltan`).click();
-      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `Los siete que faltaban en «Preparar cambios»` }).waitFor();
+      await button(`Permitir los ocho que faltan`).click();
+      await done.filter({ hasText: "Permisos concedidos" }).filter({ hasText: `Los ocho que faltaban en «Preparar cambios»` }).waitFor();
       await stays(before);
       // Three that were taken away and are given back: each one by its name, also the longest ones.
-      const back = PROPOSALS.slice(4);
+      const back = PROPOSALS.slice(-3);
       for (const purpose of back) {
         await button("Quitar permiso · " + purpose).click();
         await done.filter({ hasText: "Permiso quitado" }).filter({ hasText: `«${purpose}»` }).waitFor();

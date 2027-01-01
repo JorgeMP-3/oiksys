@@ -74,11 +74,11 @@ function partOf(part, waits, mail, timeZone) {
   const received = arrival(reply?.received_at, timeZone, "long");
   const { client, things, items, text, without, state, made, outcome, reason } = part ?? {};
   if (client !== null && !(words(client?.id) && words(client.name)) || !whole(things) || !things
-    || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due)) && (one.notes === undefined || Array.isArray(one.notes) && one.notes.every(words))))
+    || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due)) && (one.was === undefined || one.was === null || words(one.was)) && (one.notes === undefined || Array.isArray(one.notes) && one.notes.every(words))))
     || without !== null && !Array.isArray(without) || text !== null && typeof text !== "string"
     || (waits ? !client && !mail && !message && !letter || !items && !lost : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
   return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), ...(letter ? { letter } : {}), question: waits && part.question ? questionOf(part.question) : null, answer: words(part.answer?.label) && words(part.answer.from) ? { from: clean(part.answer.from), label: clean(part.answer.label), denies: part.answer.denies === true } : null, client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
-    items: items?.map((one) => ({ title: drawn(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, notes: one.notes?.map(clean) ?? [] })) ?? null,
+    items: items?.map((one) => ({ title: drawn(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, ...(one.was === undefined ? {} : { was: one.was }), notes: one.notes?.map(clean) ?? [] })) ?? null,
     lines: Array.isArray(part.lines) ? part.lines.filter(words).map(clean) : [],
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
 }

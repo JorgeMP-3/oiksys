@@ -136,6 +136,19 @@ GIVE_REFUSALS = {
     'no_key': 'The person has not connected their account of Plane, and the task is made with it. They do it themselves in «Tareas», in the portal, and then they can ask you again.',
     'no_permission': 'The person sees that client but may not create tasks there. Say so, and what they can do next: ask whoever administers for that permission, and then ask you again. Do not ask for other names.',
 }
+# Another day for tasks of theirs (docs/contracts/oiksys-proposals-v1.md, «Another day»). What is not a task of theirs has its day somewhere else, and the agent says where.
+MOVE = 'plane-tasks.reschedule@1'
+ELSEWHERE_DAY = ('A task of somebody else: in Plane, where whoever has it sees it. A piece of Campañas: its day is the one that it was uploaded with, and nobody can change it there either. While it is not approved, whoever uploaded it can withdraw it in «Campañas» and upload it again with another day. '
+                 'An appointment: appointments.move@1. Say it of the one that they mean, and do not take another one instead.')
+MOVE_REFUSALS = {
+    'not_theirs': 'One of those is not a task that this person has now. Read their tasks again: if it is there, prepare it with that id. If not, its day is changed somewhere else. ' + ELSEWHERE_DAY,
+    'not_a_task': 'That identifier is not the one of a task. Only a task of theirs changes its day here, with the id that a fresh read of their tasks gives. ' + ELSEWHERE_DAY,
+    'same_day': 'One of those already has that day. Leave it out, prepare the others, and say so.',
+    'is_over': 'One of those is already finished or cancelled, so its day is not changed. Read the tasks again, and prepare the others.',
+    'no_permission': 'The person sees that client but may not change the day of their tasks there. Whoever administers grants it: it is «Terminar mis tareas y cambiar su día». Do not ask for other names.',
+}
+MOVED = ('NOTHING has changed yet. Name each task that you took, with its client, the day that it has now and the new one, also if there is only one: it was you who chose which one they meant, and they have to be able to say that it is another. '
+         'One that changes before their yes is left as it is, and «Inicio» tells them which one and why.')
 # What happens once they say yes, so that nobody waits for another reminder.
 THEIR_OWN = ('The task is for the person themselves, and it is NOT in Plane yet. They can correct its words there. Once they say yes it is one of their tasks, and «Inicio» has it from that moment, with its day if it has one: '
              'nothing else reminds them, so never promise an alarm or a message.')
@@ -359,7 +372,7 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=READ)
     async def list_app_reads() -> dict[str, Any]:
-        """Find what I allow now: `operations` to read, and `changes` to prepare for my approval, also a message to send by Telegram or in another program, or a task for me or for somebody («apúntame…»). One with `allowed` false is off for you, not for me: its `purpose` says how I allow it, and you tell me that. Call again for each live question."""
+        """Find what I allow now: `operations` to read, and `changes` to prepare for my approval, also a message to send by Telegram or in another program, a task for me or for somebody («apúntame…»), or another day for mine. One with `allowed` false is off for you, not for me: its `purpose` says how I allow it, and you tell me that. Call again for each live question."""
         return await request('list')
 
     @server.tool(structured_output=True, annotations=READ)
@@ -395,6 +408,8 @@ def register(server, bridge):
         if status == 400:
             if operation == GIVE and field == 'client':
                 return GIVE_REFUSALS['of_none']
+            if operation == MOVE and field.endswith('.item'):
+                return 'No change prepared. ' + MOVE_REFUSALS['not_a_task']
             where = f' Look at `{field}`.' if re.fullmatch(r'[a-z0-9_.]{1,80}', field) else ''
             return f'No change prepared. The input is not the one that `list_app_reads` gives for this change.{where} Correct it once.'
         if status == 404 and reason == 'no_person':
@@ -432,6 +447,8 @@ def register(server, bridge):
             return 'The same change already waits in «Inicio», or is being done. Do not retry.'
         if status == 409 and operation in (WRITE_FIRST, 'mail.reply@1') and reason in LETTER_REFUSALS:
             return 'No change prepared. ' + LETTER_REFUSALS[reason]
+        if status == 409 and operation == MOVE and reason in MOVE_REFUSALS:
+            return 'No change prepared. ' + MOVE_REFUSALS[reason]
         if status == 409 and operation == GIVE and reason in GIVE_REFUSALS:
             return 'No change prepared. ' + GIVE_REFUSALS[reason]
         if status == 409:
@@ -451,10 +468,11 @@ def register(server, bridge):
     @server.tool(structured_output=True, annotations=WRITE)
     async def prepare_change(operation: str, input: dict[str, Any],
                              replaces: Annotated[str | None, Field(description='The `change` of something that you prepared and still waits, when this one takes its place')] = None) -> dict[str, Any]:
-        """Send a message by Telegram or in a channel of another program, answer a letter or write a new mail, finish or hand over tasks, give somebody a new task, note one for me («apúntame que…», «recuérdame…»), make or move an appointment, copy a piece: prepare it here for the person's approval.
+        """Send a message by Telegram or in a channel of another program, answer a letter or write a new mail, finish or hand over tasks, change the day of my tasks («pásame la más urgente al lunes»), give somebody a new task, note one for me («apúntame que…», «recuérdame…»), make or move an appointment, copy a piece: prepare it here for the person's approval.
         Only on their explicit request, and only what `list_app_reads` gives now in `changes`: call it first. This sends and changes nothing.
         `input` has the fields that `list_app_reads` gives for it, and `help` explains some. A `project-item` is the id of a task from a fresh read, or
         PROJECT.ITEM with the two identifiers of a Plane address that the person gives. A `client` or a `person` is the name that they used. A `date` is YYYY-MM-DD.
+        Only a task of the person themselves changes its day here. A piece of Campañas keeps the one that it was uploaded with: whoever uploaded it withdraws it there and uploads it again.
         For mail.reply@1 use the id of one letter the person chose as ref and only the text they asked for. For mail.write@1, a mail that answers none, `to` is the contact as the person calls them, never an address. For a message in another program, `where` is the place as the person calls it.
         Who a message or a mail is for is asked here, not searched before: give the name just as the person said it, also a first name alone. Nobody of a client gets a Telegram: to write to a contact of one use mail.write@1, and give that client in `client` whenever this conversation is about one or the person names it, because another client may have a contact called the same. telegram.say@1 is for somebody of the company.
         When it could be of more than one, or of a contact of a client, nothing is prepared, and the answer has who they are and of which client, to ask it all in one question. Do not ask before by which way to write.
@@ -495,7 +513,7 @@ def register(server, bridge):
                 return {'result': 'prepared', **change, 'things': 1, 'message': 'A message waits in Inicio for 24 hours. Nothing sent. The person alone reads there where it goes and its words, corrects them and says yes.' + after}
             own = operation == GIVE and body.get('for_you') is True
             effect = THEIR_OWN if own else {'appointments.move@1': 'The appointment has NOT moved yet.', 'appointments.make@1': 'The appointment has NOT been made yet.',
-                      GIVE: 'The task is NOT in Plane yet, and nobody has been told. They can correct its words there.'}.get(operation, 'NOTHING has been done yet.')
+                      GIVE: 'The task is NOT in Plane yet, and nobody has been told. They can correct its words there.', MOVE: MOVED}.get(operation, 'NOTHING has been done yet.')
             message = ('Waiting for the person to read and approve it in «Inicio», all of it with one yes. '
                        f'It waits there for 24 hours. {effect} Say the whole name of each client.')
             if any(one['without'] for one in clients):

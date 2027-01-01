@@ -19,7 +19,7 @@ function partOf(part, client) {
   }
   if (!client || items?.length !== part.things) hidden();
   return { client: { id: client.id, name: client.name }, text, without,
-    items: items.map(({ title, who, labels, due, notes }, n) => ({ title, who, labels, due, notes, result: result(n) })) };
+    items: items.map(({ title, who, labels, due, was, notes }, n) => ({ title, who, labels, due, was, notes, result: result(n) })) };
 }
 
 /** Without id, just the identifiers for the arrows. The same checks run again when opening one, in one snapshot with its words.

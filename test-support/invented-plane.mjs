@@ -84,7 +84,7 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
       const strangers = (change.assignees ?? []).filter((account) => active(account) < 15);
       if (strangers.length) return [400, { non_field_errors: [`Assignees ${JSON.stringify(strangers)} are not active members of this project`] }];
       // The date moves with each change.
-      Object.assign(found, { state, ...("state" in change ? { completed_at: GROUPS[state] === "completed" ? new Date(now()).toISOString() : null } : {}), updated_at: `2026-12-28T11:00:00.${String(++changes).padStart(6, "0")}Z`, updated_by: person.id, ...("assignees" in change ? { assignees: change.assignees } : {}) });
+      Object.assign(found, { state, ...("state" in change ? { completed_at: GROUPS[state] === "completed" ? new Date(now()).toISOString() : null } : {}), updated_at: `2026-12-28T11:00:00.${String(++changes).padStart(6, "0")}Z`, updated_by: person.id, ...("assignees" in change ? { assignees: change.assignees } : {}), ...("target_date" in change ? { target_date: change.target_date } : {}) });
       return [200, drawn(found)];
     }
     const per = Number(query.get("per_page") ?? 1000), [size, page = 0] = (query.get("cursor") ?? `${per}:0:0`).split(":").map(Number);

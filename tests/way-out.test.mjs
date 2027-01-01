@@ -1167,8 +1167,24 @@ test("a task that was already there changes only in what its person saw, and onl
   assert.equal(changes(world).length, 1);
   assert.equal(await hand.send(theirs), 200);
   assert.deepEqual([one.assignees, changes(world).length], [[hugoThere], 2]);
+  // Another day: that one, and nothing else of the task. Its day is never taken away, and somebody else's task keeps its own.
+  Object.assign(one, { assignees: [olgaThere], target_date: "2026-12-30", updated_at: "2026-12-28T11:30:00.000000Z" });
+  const monday = { target_date: "2027-01-04" }, day = await approved("plane-tasks.reschedule@1", monday, { due: one.target_date });
+  assert.equal(await day.send(monday), 403, "nobody has looked at it");
+  assert.equal(await day.look(), 200);
+  await refused(day.send, [["another day", { target_date: "2027-01-05" }], ["none", { target_date: null }], ["an hour too", { target_date: "2027-01-04T10:00" }], ["its state", ended], ["who has it", theirs], ["both things", { ...monday, ...ended }], ["when it begins", { start_date: "2027-01-04" }], ["its name", { name: "x" }], ["another task", monday, { at: uuid(7, 8) }]]);
+  for (const people of [[hugoThere], [olgaThere, hugoThere]]) {
+    Object.assign(one, { assignees: people });
+    assert.deepEqual([await day.look(), await day.send(monday)], [200, 403], "it is of somebody else, or also of somebody else");
+  }
+  Object.assign(one, { assignees: [olgaThere] });
+  // With a seal that says to leave it without a day, neither.
+  const none = await approved("plane-tasks.reschedule@1", { target_date: null }, { due: one.target_date });
+  assert.deepEqual([await none.look(), await none.send({ target_date: null }), changes(world).length], [200, 403, 2]);
+  const again = await approved("plane-tasks.reschedule@1", monday, { due: one.target_date });
+  assert.deepEqual([await again.look(), await again.send(monday), one.target_date, changes(world).at(-1).text], [200, 200, "2027-01-04", JSON.stringify(monday)]);
   // One that is shared is not taken from the others, whatever the program says that was seen.
   Object.assign(one, { assignees: [olgaThere, adaThere], updated_at: "2026-12-28T12:00:00.000000Z" });
   const shared = await approved("plane-tasks.handover@2", theirs, { to: hugo }, [hugo]);
-  assert.deepEqual([await shared.look(), await shared.send(theirs), changes(world).length], [200, 403, 2]);
+  assert.deepEqual([await shared.look(), await shared.send(theirs), changes(world).length], [200, 403, 3]);
 });

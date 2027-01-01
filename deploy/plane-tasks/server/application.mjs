@@ -3,7 +3,7 @@
 // the key of that person, which never comes here. Nothing of a request goes to the output.
 import { createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { changes, FINISH, HAND } from "./changes.mjs";
+import { changes, FINISH, HAND, MOVE } from "./changes.mjs";
 import t from "./es.mjs";
 import { GIVE, giving } from "./giving.mjs";
 import { LATE, pieces } from "./pieces.mjs";
@@ -30,7 +30,7 @@ const FOUND = 10, REST = 10_000;
 const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 // What an agent of a person asks for, and what it prepares (docs/contracts/oiksys-proposals-v1.md): saying what would be done, doing one part, and what became of it.
 const MINE = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1", HOME = "plane-tasks.home@1", FIND = "/api/tareas/v1/buscar", COPY = "plane-tasks.copy@1", PLAN = "/api/tareas/v1/propuesta", DO = "/api/tareas/v1/aprobada", LEFT = "/api/tareas/v1/hecha";
-const PREPARED = new Set([COPY, GIVE, FINISH, HAND]);
+const PREPARED = new Set([COPY, GIVE, FINISH, HAND, MOVE]);
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, STATES = new Set(["not_named", "named", "connected", "refused", "ended"]);
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 const localDay = (at) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
@@ -355,7 +355,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const { input, ...more } = body, end = AbortSignal.timeout(READ);
     if (Object.keys(more).length) throw new Refused(422, "invalid_request");
     if (account.state !== "connected") throw new Refused(409, "no_key");
-    const o = { ...changing(who, account), accounts: who.operation === FINISH ? [] : await accountsNow(who.token, end), end };
+    const o = { ...changing(who, account), accounts: [FINISH, MOVE].includes(who.operation) ? [] : await accountsNow(who.token, end), end };
     return (who.operation === GIVE ? forOthers.planned(input, { ...o, projects: who.projects }) : passing.planned(who.operation, input, o)).catch(later);
   }
   const busy = (error) => { throw error.busy ? new Refused(503, "too_many") : error; };

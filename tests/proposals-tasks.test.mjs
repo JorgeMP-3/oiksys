@@ -2,7 +2,7 @@
 // each one in Inicio and says yes once. The portal, Tareas, its way out and an invented Plane are the real ones of an installation.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agency, APP, at, colleagues, COPY, FINISH, GIVE, grant, HAND, people, PIECE, work } from "../test-support/agency.mjs";
+import { agency, APP, at, colleagues, COPY, FINISH, GIVE, grant, HAND, MOVE, people, PIECE, work } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks, memberThere, ownerThere } from "../test-support/company-with-tasks.mjs";
 import { stateId, uuid } from "../test-support/invented-plane.mjs";
 
@@ -14,7 +14,7 @@ const changes = (plane) => plane.asked.filter(({ method }) => method !== "GET");
 
 test("three tasks of two clients are finished with one yes, each one once, and the one that has changed stops alone", { timeout: 120_000 }, async (t) => {
   const { company, member, owner, a, b, agent, lists, decide, until, set } = await agency(t, start, { projects: work() }), { plane } = company;
-  assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id }) => id).slice(1), [GIVE, FINISH, HAND]);
+  assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id }) => id).slice(1), [GIVE, FINISH, HAND, MOVE]);
   const items = [at(bookshop, 70), at(cafe, 80), at(bookshop, 71)], asked = await company.prepare(agent, { tasks: items.map((item) => ({ item })) }, FINISH);
   assert.equal(asked.status, 200, JSON.stringify(asked.body));
   assert.deepEqual({ ...asked.body, until: null }, { result: "prepared", id: asked.body.id, operation: FINISH, subject: "Medir el alero", things: 3, until: null, clients: [["Tejados Alameda", 1], ["Tejados Alameda", 1], ["Cubiertas Benimar", 1]].map(([name, things]) => ({ name, things, without: false })) });

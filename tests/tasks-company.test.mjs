@@ -638,8 +638,8 @@ test("the agent can explain a missing permission only for a program this person 
   assert.deepEqual(paused.proposals.find(one => one.id === copy.id), { ...copy, allowed: true, disabled: "Plane" });
   await switchProgram(owner, true);
   await set([grant(member.id, [], "crear")]);
-  // They may prepare changes by now, and these two they have not allowed.
-  const waits = [["plane-tasks.finish@2", "Preparar tareas mías para darlas por terminadas"], ["plane-tasks.handover@2", "Preparar tareas mías para pasarlas a otra persona"]].map(([id, purpose]) => ({ app: "Plane", purpose, id, kind: "change" }));
+  // They may prepare changes by now, and these three they have not allowed.
+  const waits = [["plane-tasks.finish@2", "Preparar tareas mías para darlas por terminadas"], ["plane-tasks.handover@2", "Preparar tareas mías para pasarlas a otra persona"], ["plane-tasks.reschedule@1", "Preparar un cambio de día de tareas mías"]].map(([id, purpose]) => ({ app: "Plane", purpose, id, kind: "change" }));
   assert.deepEqual(await list(mine), { ...known, not_allowed: [...LOOKS, ...waits] });
   assert.equal((await prepare(mine, { item: bookshop + "." + randomUUID(), copies: [{ client: b }] })).status, 404);
   await switchProgram(owner, false);

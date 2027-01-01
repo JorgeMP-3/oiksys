@@ -75,7 +75,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
         const { item, gone, n } = one, how = waits ? null : stands(one, list, going), names = item.who.map(({ name }) => name), alone = gone.map(({ name }) => T.without.person(name)).join(". ");
         const about = [
           names.length ? (kind.to ? kind.to(T.list(names)) : T.list(names)) : kind.each || kind.app ? "" : html`<em>${T.nobody}.</em>`,
-          alone, item.labels.length ? T.labelled(item.labels) : "", days.size > 1 ? marked(item.due ? T.until(dayOf(item.due)) : T.noDay, waits && changed(i)) : "",
+          alone, item.labels.length ? T.labelled(item.labels) : "", item.was !== undefined ? T.moves(item.was && dayOf(item.was), dayOf(item.due)) : days.size > 1 ? marked(item.due ? T.until(dayOf(item.due)) : T.noDay, waits && changed(i)) : "",
         ].filter(Boolean), line = how?.hint ? how.hint : about.map((what, at) => html`${at ? (names.length || at > 1 || !alone ? " · " : " ") : ""}${what}`);
         return html`<li data-state=${how?.state ?? nothing}>${signOf(one, kind)}<div>${titleOf(item.title, n || kind.each ? piece : "", apart(i, (other) => other.title))}${about.length || how?.hint ? html`<small>${line}</small>` : nothing}${waits ? item.notes.map((note) => html`<small><em>${note}</em></small>`) : nothing}</div>${how ? html`<span class="ok-changes-how">${how.state === "done" ? icon("check") : nothing}${how.word}</span>` : nothing}</li>`;
       })}</ol>` : nothing}
@@ -90,7 +90,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
   function missing(row) {
     const { list } = row;
     if (kindOf(list.operation, list.for_you).app || withdrawnIn(list)) return { said: "", errand: "" };
-    const titles = (parts, which) => rowsOf(parts).filter(({ what }) => (what ?? "none") === which).map(({ item }) => item.title), of = byClient(list.parts.filter(({ client }) => client)).map((parts) => ({ name: parts[0].client.name, none: titles(parts, "none"), unknown: titles(parts, "unknown") })).filter(({ none, unknown }) => none.length || unknown.length);
+    const titles = (parts, which) => rowsOf(parts).filter(({ what }) => (what ?? "none") === which).map(({ item }) => T.errand.one(item.title, item.was !== undefined && dayOf(item.due))), of = byClient(list.parts.filter(({ client }) => client)).map((parts) => ({ name: parts[0].client.name, none: titles(parts, "none"), unknown: titles(parts, "unknown") })).filter(({ none, unknown }) => none.length || unknown.length);
     return { said: of.map(({ name, none, unknown }) => T.left(name, none.length, unknown.length)).join(". "),
       errand: of.length ? T.errand.says(row.title, of.flatMap(({ name, none, unknown }) => [none.length && T.errand.none(name, none), unknown.length && T.errand.unknown(name, unknown)].filter(Boolean))) : "" };
   }
