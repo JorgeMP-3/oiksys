@@ -227,7 +227,7 @@ test("a client is read by the part of its name that a person says, whole in the 
 });
 
 test("one Citas grant reads all visible appointments in a period, or just the next for one client", async t => {
-  const { wire, agent, member, visits, id, a, b, put, db } = await open(t), operation = "appointments.next@1";
+  const { wire, agent, member, owner, visits, id, a, b, put, db } = await open(t), operation = "appointments.next@1";
   agent.areas.mcp = "read";
   const read = fields => wire.ask(agent, "app-reads/v1/read", { operation, ...fields });
   const week = { period: "week" }, day = { from_date: TODAY, to_date: TODAY };
@@ -265,6 +265,10 @@ test("one Citas grant reads all visible appointments in a period, or just the ne
   await put([grant("leer", [a, b], "clientes"), grant("leer", [b])]);
   assert.deepEqual((await read(day)).body.items.map(row => row.client.id), [b]);
   await put([grant("leer", [a], "clientes")]);
+  // Disjoint grants remove the permission. An archived client leaves the permission but no active clients.
+  assert.deepEqual(await read(day), hidden);
+  await put([grant("leer", [a])]);
+  assert.equal((await owner("/api/admin/client-registry/" + a, "PATCH", { version: 1, state: "archived" })).status, 200);
   assert.deepEqual(await read(day), answer([]));
   assert.equal((await member(path, "DELETE")).status, 200);
   assert.deepEqual(await read(day), hidden);
