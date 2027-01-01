@@ -137,11 +137,11 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
     const call = callsOf(rows.map(row => row.display_name));
     const label = row => call(row.display_name) || F.someone;
     const editable = rows.filter(row => row.editable), inherited = editable.filter(row => row.inherited), project = rows.filter(row => row.in_plane_project);
-    // Keep the one-press faces. Describe identical grants together, before the buttons.
+    // Group matching applications in the preview. The confirmation names the chosen person's actions.
     const groups = new Map();
     for (const row of editable) {
       if (row.sees || !row.opens.length) continue;
-      const key = JSON.stringify(row.opens);
+      const key = JSON.stringify(row.opens.map(app => app.id));
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(row);
     }
@@ -164,8 +164,8 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
     const title = manages ? F.who(rows.filter(row => row.sees || row.in_plane_project).map(label)) : rows.length ? R.also(rows.length) : R.solo;
     return html`<section class="ok-cl-part ok-first-people"><h3 class="ok-cl-h">${title}</h3>
       ${editable.length ? html`<p>${F.hint}</p>` : nothing}
-      ${warnings.length ? html`<p id="ok-first-effects">${warnings.map(line => html`<span>${line}</span>`)}</p>` : nothing}
-      <div>${rows.map(entry)}</div></section>`;
+      <div>${rows.map(entry)}</div>
+      ${warnings.length ? html`<p id="ok-first-effects">${warnings.map(line => html`<span>${line}</span>`)}</p>` : nothing}</section>`;
   }
   function notice() {
     const state = first.current(), done = state?.notice;
