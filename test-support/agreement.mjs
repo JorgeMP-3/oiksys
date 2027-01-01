@@ -88,4 +88,7 @@ const ON_PAGE = [
   ["/equipo/?ver=agentes", /^(Cortados|Qué ha hecho cada uno|Si paras uno, ningún agente entra en él|Parar (Búsqueda|Inicio) para todos los agentes)$/],
   ["/equipo/?abre&ver=registro", /^(Todos los agentes|Desconectarlo|Deja de leer y de proponer, y lo que hizo sigue aquí\. Para que vuelva, Luis Pardo tiene que conectarlo otra vez\.)$/],
 ];
-export const knownOnPage = (where, text) => ON_PAGE.some(([page, phrase]) => where.startsWith(page) && phrase.test(text));
+export function knownOnPage(where, text) {
+  const page = where.replace(/^\/\?/, "/next/?"); // Inicio has both addresses.
+  return ON_PAGE.some(([prefix, phrase]) => page.startsWith(prefix) && phrase.test(text));
+}
