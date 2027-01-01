@@ -26,7 +26,7 @@ const date = new Intl.DateTimeFormat("es-ES", { timeZone: TIME_ZONE, day: "numer
 const author = session => (session?.tokens.provider === "oidc" || session?.tokens.oidc) && session.user.is_guest === false && session.user.role !== "client";
 function notice({ id, details }, person, offer, active, until) {
   const explain = details.length ? words.explainReads(details.map(id => words.details[id])) : words.explain;
-  const personal = details.includes(PAGE_HOME) && !active?.missing.includes(words.missing[PAGE_HOME]) ? words.personalHome : words.personal;
+  const personal = active && details.includes(PAGE_HOME) && !active.missing.includes(words.missing[PAGE_HOME]) ? words.personalHome : words.personal;
   const button = active ? `<button type="button" aria-pressed="true" disabled>${esc(words.mine)}</button>`
     : offer ? `<button type="button" data-with-clients="${offer}">${esc(words.mine)}</button>` : "";
   return `<div class="caja-prueba" data-private-draft><p><b>${esc(words.private)}</b> ${esc(active ? personal : words.invented)}
