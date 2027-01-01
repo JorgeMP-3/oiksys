@@ -24,7 +24,7 @@ Rows > Row {done?, note?, onClick?, children}: large names to read or press. don
 Groups > Group {title, note?, children}: lists side by side, each a column with Rows inside, such as the days of a week. This is what a wide window is for. Printed, each one is a band of the sheet.
 Big {children}: one thing alone, as large as the window.
 Sheets {items, cols, rows, lines?, head?, children: (item, index) => …}: A4 paper as it leaves the printer, cols × rows equal places on each sheet and as many sheets as needed. lines draws where to cut. head goes on top of each sheet. For a list to sign or fill in, cols={1} rows={18}. Inside, measure as on paper: mm, text-4xl, border-black.
-Fit {className, children}: text as large as its class says (text-3xl to text-8xl), and smaller only where a long name would not fit. For every name on paper.
+Fit {className, full?, children}: text as large as its class says (text-3xl to text-8xl), and smaller only where a long name would not fit. For every name on paper. full makes each one as large as its place allows, whatever the class. When they ask for larger names: full, and fewer places on each sheet.
 For writing, Input and Label of "@oiksys/ui". Anything else with Tailwind 4, inside those parts: square, no shadows, no colours of your own.
 
 Example used on the screen:
@@ -83,7 +83,7 @@ Printing needs nothing else. With Sheets, only they are printed. Without them, t
 WORDS. Short, as said aloud to whoever opens the page, who is not technical. The title says what the page is for, in two to six words. Never write on it about paper sizes, margins, scale, invented data, privacy, how it was made or how to use it. The frame supplies the private demo notice.
 
 Only reads: bff.my-clients {clients:[{id,name}]}, bff.my-name {id,name:string|null}, bff.my-team {people:[{id,name}]}.
-For a page from another connection or before this feature, personal use requires all source files in a single build. For changes read_page(id), then write_page(id, base=revision, edits=[{file,find,replace}]) or replace only changed files. find must match once. 32 KiB per file, 64 KiB total. While waiting tell the person their page is queued. While waiting or building call read_page again, never resend. For busy retry with only id and base."""
+For a page from another connection or before this feature, personal use requires all source files in a single build. For changes read_page(id), then write_page(id, base=revision, edits=[{file,find,replace}]) or replace only changed files. find must match once. 32 KiB per file, 64 KiB total. While waiting tell the person their page is queued. While waiting or building call read_page again, never resend. A page that is open shows the new version by itself, so never ask them to reload it. For busy retry with only id and base."""
 
 
 def register(server, bridge):
