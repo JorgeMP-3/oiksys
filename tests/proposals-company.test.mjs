@@ -10,7 +10,7 @@ const start = await companyWithTasks({ after: (fn) => test.after(fn) });
 
 test("eight tasks are read whole, one yes creates each of them once, and nobody else learns of it", { timeout: 90_000 }, async (t) => {
   const { company, member, owner, a, b, c, agent, lists, decide, made, until } = await agency(t, start);
-  assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id, app, input }) => [id, app, Object.keys(input)]), [[COPY, "Tareas", ["item", "copies"]], [GIVE, "Tareas", ["client", "to", "title", "due", "text", "same_title"]], [FINISH, "Tareas", ["tasks"]], [HAND, "Tareas", ["tasks"]]]);
+  assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id, app, input }) => [id, app, Object.keys(input)]), [[COPY, "Tareas", ["item", "copies"]], [GIVE, "Tareas", ["client", "to", "title", "due", "text", "same_title"]], [FINISH, "Tareas", ["tasks"]], [HAND, "Tareas", ["tasks"]], ["plane-tasks.reschedule@1", "Tareas", ["tasks"]]]);
   const asked = await company.prepare(agent, { item: PIECE, copies: [{ client: "BENÍMAR" }, { client: "Canalones Cierzo", due: "2027-02-01", replace: [{ text: "39 €", with: "45 €" }] }] });
   assert.equal(asked.status, 200, JSON.stringify(asked.body));
   assert.deepEqual({ ...asked.body, until: null }, { result: "prepared", id: asked.body.id, operation: COPY, subject: "Cartel de otoño", things: 8, until: null, clients: [{ name: "Cubiertas Benimar", things: 4, without: true }, { name: "Canalones Cierzo", things: 4, without: true }] });
