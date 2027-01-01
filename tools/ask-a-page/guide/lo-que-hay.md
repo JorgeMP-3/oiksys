@@ -1,6 +1,6 @@
 # Lo que Agencia Tejado ya tiene
 
-Qué resuelve cada programa y cada página de la agencia, con las palabras de quien lo busca. La lista está escrita a mano, y comprobada con la agencia el 1 de enero de 2027 a las 15:10.
+Qué resuelve cada programa y cada página de la agencia, con las palabras de quien lo busca. La lista está escrita a mano, y comprobada con la agencia el 1 de enero de 2027 a las 14:54.
 
 **Quién trabaja aquí:** Marta Roble y Jorge, que son los dueños. Luis Pardo y Bea Soto llevan clientes. Nora Vidal diseña. Hugo Ferrer lleva los anuncios y se va estos días.
 **Sus clientes:** Obrador Lumbre, Cocinas Brizal, Autoescuela Timón, Librería Papel de Río y Café de la Plazuela.
