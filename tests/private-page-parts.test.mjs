@@ -26,13 +26,16 @@ test("the parts load nothing and stay out of the kit of the tools", () => {
   free(read("devkit/ui/src/index.ts") + read("devkit/ui/src/tokens.css"), /pg-|\/page"/g);
 });
 
-test("the full name and phone number wrap on the sheet and on paper despite clipping classes", {
-  skip: !process.env.PROFILE_BROWSER_MODULE && "PROFILE_BROWSER_MODULE is missing",
-}, async t => {
+const withBrowser = { skip: !process.env.PROFILE_BROWSER_MODULE && "PROFILE_BROWSER_MODULE is missing" };
+async function preview(t) {
   const { chromium } = await import(process.env.PROFILE_BROWSER_MODULE);
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 3440, height: 1409 } });
+  return browser.newPage({ viewport: { width: 3440, height: 1409 } });
+}
+
+test("the full name and phone number wrap on the sheet and on paper despite clipping classes", withBrowser, async t => {
+  const page = await preview(t);
   // As in the sheet from a real agent, clipping in a child hid the overflow from Place.
   // Use a narrow column even when print metrics would let the complete number fit on screen.
   const text = "Sergio Calvo · 600 000 003";
@@ -55,5 +58,29 @@ test("the full name and phone number wrap on the sheet and on paper despite clip
       return lines.length > 1 && lines.every(line => line.right <= area.right + 1 && line.bottom <= area.bottom + 1);
     }));
     assert.deepEqual(full, [true, true, true, true], media);
+  }
+});
+
+test("fitted names start beside the phone in a row and stay centred on stickers", withBrowser, async t => {
+  assert.match(parts, /data-cols=\{cols\}/);
+  const page = await preview(t);
+  await page.setContent(`<!doctype html><style>${looks}</style>
+    <div class="pg-sheets"><section class="pg-sheet"><div><div class="pg-place">
+      <div style="display:grid;grid-template-columns:1fr 1fr;height:120px">
+        <span class="pg-fit"><span class="pg-fit-box"><span class="pg-fit-text">Autoescuela Timón</span></span></span>
+        <span class="phone">600 000 003</span>
+      </div>
+    </div></div></section></div>`);
+  for (const media of ["screen", "print"]) {
+    await page.emulateMedia({ media });
+    for (const cols of [1, 2]) {
+      const offset = await page.locator(".pg-sheets").evaluate((sheet, cols) => {
+        sheet.dataset.cols = cols;
+        const name = sheet.querySelector(".pg-fit-text").getBoundingClientRect();
+        const cell = sheet.querySelector(".phone").getBoundingClientRect();
+        return name.top - cell.top - (cols === 1 ? 0 : (cell.height - name.height) / 2);
+      }, cols);
+      assert.ok(Math.abs(offset) < 1, `${media}, ${cols} columns, off by ${offset}px`);
+    }
   }
 });

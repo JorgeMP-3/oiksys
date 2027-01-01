@@ -183,7 +183,7 @@ export function Sheets<T>({ items, cols = 2, rows = 5, lines, head, children }: 
   }, [many]);
   if (!many) return null;
   return (
-    <div className="pg-sheets" data-lines={lines || undefined} ref={desk}>
+    <div className="pg-sheets" data-cols={cols} data-lines={lines || undefined} ref={desk}>
       {sheets.map((some, page) => (
         <section className="pg-sheet bg-surface" key={page}>
           {head && <header>{head}</header>}

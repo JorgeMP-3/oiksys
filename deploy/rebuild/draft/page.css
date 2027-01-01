@@ -108,6 +108,8 @@ button.pg-row { cursor: pointer; }
 .pg-sheet > div { flex: 1; display: grid; min-height: 0; }
 .pg-place { min-width: 0; min-height: 0; overflow: hidden; }
 .pg-place > div { height: 100%; }
+/* A single column is a table. Start the name beside the other cells, keeping labels centred. */
+.pg-sheets[data-cols="1"] .pg-place .pg-fit-box { align-items: start; }
 /* A sheet must show the whole number, both on screen and on the copy sent to print.
    A clipped child hides overflow from Place, so let the text wrap before it measures.
    Layered important rules also win over important utility classes. Fit measures its own words. */
