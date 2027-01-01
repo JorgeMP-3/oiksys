@@ -22,6 +22,9 @@ import { vars } from "./set-vars.js";
 import { beside, clientMark } from "./home-beside.js";
 import { leftPaper } from "./left-paper.js";
 import { firstDay } from "./first-day-view.js";
+import { beforeClients } from "./before-clients.js";
+import { givenOf } from "./first-day.js";
+import L from "./es-clients-list.js";
 import { together } from "./together.js";
 
 const t = T.home, a = T.actions;
@@ -42,10 +45,10 @@ const monthOf = new Intl.DateTimeFormat("es-ES", { month: "short", timeZone: "UT
 /**
  * @param {Element} place
  * @param {{ home: object, data: object, read: (url: string) => Promise<any>, notes?: { id: string, href?: string, what?: string, close?: () => void }[], panels?: Record<string, { panel: (row: object) => unknown, follow: () => void, whole?: boolean }>,
- *   markHere?: (row: object) => (() => void) | undefined, decisions: ReturnType<typeof import("./decisions.js").createDecisions>, later: ReturnType<typeof import("./later.js").createLater>, told: ReturnType<typeof import("./withdrawn.js").createTold>, open: (series: object[], key: string) => unknown }} o
+ *   markHere?: (row: object) => (() => void) | undefined, decisions: ReturnType<typeof import("./decisions.js").createDecisions>, drafts: object, later: ReturnType<typeof import("./later.js").createLater>, told: ReturnType<typeof import("./withdrawn.js").createTold>, open: (series: object[], key: string) => unknown }} o
  *   panels: the sources whose rows have a panel of their own, on a sheet beside the name or, with `whole`, in all the place of the lead; `open`: a piece in large
  */
-export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, later, told, open, people = null, markHere }) {
+export function mountHome(place, { home, data, read, notes = [], panels = {}, administrators = async () => null, decisions, drafts, later, told, open, people = null, markHere }) {
   const left = settling(place), at = heights(isStacked);
   // What is only of this screen: their clients, where nothing sends rows yet or none is registered.
   const ofPlane = ({ id }) => ["connect_plane", "connect_ask"].includes(id), unlinked = notes.some(ofPlane);
@@ -91,12 +94,18 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
    */
   async function readClients(sure = false) {
     const mine = ++reading, late = () => mine !== reading;
-    const found = await read("/api/bff/v1/my-clients").then(({ clients, plane_membership_known: known }) => ({ clients: clients.map(({ id, name, logo, colour, plane_project_id }) => ({ id, name, logo, colour, plane: plane_project_id })), known }))
+    const found = await read("/api/bff/v1/my-clients").then(({ clients, plane_membership_known: known }) => ({ clients: clients.map(({ id, name, line, logo, colour, plane_project_id }) => ({ id, name, line, logo, colour, plane: plane_project_id })), known }))
       .catch((error) => ({ clients: [403, 404].includes(error?.status) ? [] : null, failed: true }));
     if (late()) return;
+    if (first.awaiting() && givenOf(found.clients).length) {
+      // A new client can bring today's appointments and work that was absent from the first read.
+      first.again(true);
+      await Promise.all([first.start(), home.fresh(true)]);
+      if (late()) return;
+    }
     const asks = !found.failed && !found.clients.length && data.can?.includes("clients");
     // The clients that were there stay. That there was none does not: it is no longer known.
-    set({ tried: true, clients: found.clients ?? (!sure && ui.clients?.length ? ui.clients : null), apart: Boolean(data.plane) && found.known === false,
+    set({ tried: true, clients: found.clients ?? (!sure && ui.clients?.length ? ui.clients : null), apart: Boolean(data.plane) && found.known === false, failed: found.failed,
       registered: !asks ? null : Number.isInteger(ui.registered) ? ui.registered : "loading" });
     if (!asks) return;
     const registered = await read("/api/admin/client-registry").then((body) => activeIn(body.clients)).catch(() => "down");
@@ -362,9 +371,11 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   // ── The page ──────────────────────────────────────────────────────────────
   const around = beside({ home, data, read, draw: () => draw(), clients: () => ui.clients, openPieces });
   const first = firstDay({ data, read, home, people, clients: () => ui.clients, tried: () => ui.tried, clientMark: mark, draw: () => draw() });
+  const requestClients = beforeClients({ place, data, people, pending: decisions, drafts, draw: () => draw() });
   /** One line for what is being sent, what has just been done and what was left for later. */
   function last() {
     const { done, gone } = home.state(), held = decisions.held(), now = decisions.last();
+    if (now?.key === "request" && (held || now.kind === "sending")) return { done: { title: "" }, name: L.sending, undo: held ? decisions.undo : null, dismiss: decisions.flush };
     if (held || now?.kind === "sending") return { done: { title: (held ?? now).title }, name: held?.action === "finish" || now?.action === "finish" ? I.sendingDone : I.sending, ...(held ? { undo: takeBack } : {}), dismiss: () => decisions.flush() };
     if (ui.said) return { done: { title: ui.said.title }, name: ui.said.name, undo: ui.said.undo, dismiss: () => say(null) };
     if (now?.kind === "refused" && home.state().problems.get(now.key)) return { done: { title: now.title }, name: problemText(home.state().problems.get(now.key)), dismiss: decisions.dismiss };
@@ -372,7 +383,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   }
   function takeBack() {
     const one = decisions.undo();
-    if (!one) return;
+    if (!one || one.key === "request") return;
     home.go({ view: "mine", open: one.key }, { replace: true });
     if (one.action === "answer") openPieces(series(), one.key, one);
     else say({ name: I.still, title: one.title });
@@ -397,15 +408,18 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const aside = leads && view === "mine" && state.open !== front && asksToRepair(leads) && (first.waits() || first.on()), row = aside ? null : leads;
     const open = row && state.open === front ? front : null, opened = open !== seen.open, night = Boolean(row?.proposal);
     // Somebody's first days, while nothing waits for them.
-    const begins = view === "mine" && !row && state.together && first.on(), known = begins && doubt();
+    const begins = view === "mine" && !row && state.together && first.on() && !(ui.failed && first.awaiting()), known = begins && doubt();
+    const sayRow = (one) => ({ sign: iconOf(one), name: together(nameOf(one)), line: lineOf(one) });
+    const before = begins && first.before(sayRow);
     document.body.toggleAttribute("data-ok-night", night);
     turned = turn(row);
     // What is said over a box, as whose its words are or that they could not be kept, does not push it from under whoever writes in it.
     const hold = !opened && inField(document.activeElement) ? inHand(place, ".ok-panel") : null;
-    render(html`<div class="ok-home" ?data-open=${Boolean(open)} ?data-night=${night} ?data-first=${begins}>
+    render(html`<div class=${before ? "ok-home is-directory" : "ok-home"} ?data-open=${Boolean(open)} ?data-night=${night} ?data-first=${begins}>
+      ${before ? requestClients({ ...before, notes: ownNotes(true), notices: html`${replies(front)}${trouble()}${lateLine(view)}` }) : html`
       <div class="ok-home-lead" @click=${stays}>${keyed(row ? row.key : begins ? "first" : view, row ? lead(row) : begins ? first.lead() : calmLead(view, state))}</div>
-      ${begins ? first.column({ replies: replies(front), notes: ownNotes(true), trouble: trouble(), late: lateLine(view), sure: !known.reading && !known.unsure, say: (one) => ({ sign: iconOf(one), name: together(nameOf(one)), line: lineOf(one) }) }) : list(view, front)}
-      <div class="ok-home-under">${around.draw(begins ? first : null)}</div>
+      ${begins ? first.column({ replies: replies(front), notes: ownNotes(true), trouble: trouble(), late: lateLine(view), sure: !known.reading && !known.unsure, say: sayRow }) : list(view, front)}
+      <div class="ok-home-under">${around.draw(begins ? first : null)}</div>`}
       ${/* What became of what they had in front is said in the same place, always in sight: the list may be scrolled far from its top. */ doneLine(last())}
     </div>`, place);
     hold?.();
@@ -460,5 +474,9 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   draw();
   // Whoever is new sees their clients first: they do not wait for the rows.
   first.start().then((isNew) => { if (isNew && !seen.asked) { seen.asked = true; readClients(); } });
-  return { draw, again: (sure) => { first.again(sure); return seen.asked && readClients(sure); }, readClients };
+  return { draw, again: async (sure) => {
+    first.again(sure);
+    if (first.awaiting()) await first.start();
+    return seen.asked && readClients(sure);
+  }, readClients };
 }

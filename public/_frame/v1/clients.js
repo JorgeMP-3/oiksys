@@ -2,7 +2,7 @@
 // reads is in clients-reads.js, what it remembers in clients-state.js, and clients-view.js draws it.
 import { data, session, read, send, drafts, leaving, band, returned, said, startFrame, PAGES, T } from "./work-frame.js";
 import { isCompany } from "./known-topics.js";
-import { API as PROBLEMS } from "./problems-model.js";
+import { sendClientRequest } from "./before-clients.js";
 import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
@@ -62,12 +62,7 @@ const reads = clientReads({ read: directory.read, blocks, work, manages, session
 const clients = createClients({ reads, blocks: has("context") ? [...blocks, { id: "colleagues" }] : blocks, send, drafts, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
 // The same six seconds to take a press back as in Inicio. A later form is never submitted by an earlier press.
 const pending = createDecisions({ ready: session, run: async ({ key, form, one, body, version }) => {
-  if (key === "request") {
-    const answer = await send(PROBLEMS, body);
-    const ok = [200, 201].includes(answer.status);
-    if (ok) drafts.set("clients:access", null);
-    return { ok };
-  }
+  if (key === "request") return sendClientRequest(send, drafts, body);
   if (key === "create" && clients.state().form?.id === form) await clients.save();
   if (key === "archive") await clients.archive(one, version);
   if (key === "recover") await clients.recover(one);

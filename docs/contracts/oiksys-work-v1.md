@@ -502,7 +502,9 @@ logos and for «Tus clientes», after the rows are in sight.
 
 **Somebody's first days are another Inicio** (`first-day.js`, `first-day-view.js`). For seven days since whoever was invited first came in ([who says it](oiksys-bff-my-arrival-v1.md)), and only while nothing
 waits for them and they see a client, four clients lead by their last work, and beside them are who works there, what was last confirmed of those clients, and their photo and their agent if those are missing.
-As soon as something waits, it is the Inicio of always; what comes late, with the page in their hand, waits behind its line here too, and is never «nothing». What an application asks to connect (`aviso.…` in `id`) does not count as waiting: it stays beside them, without a day, and of `aviso.nombrar` it says who administers.
+Before any client, the same message as in Clientes leads. Inicio says who invited them and who can give them clients. Beside it are «La oficina» when visible,
+«Tu primer día», their profile and their agent when available. While this message is in sight Inicio checks their list every ten seconds and shows the first client as soon as it arrives.
+As soon as something waits, it is the Inicio of always. What comes late, with the page in their hand, waits behind its line here too, and is never «nothing». What an application asks to connect (`aviso.…` in `id`) does not count as waiting: it stays beside them, without a day, and of `aviso.nombrar` it says who administers.
 It has no rule of its own about who sees what: each sentence comes from a read that this person already had. An appointment that somebody noted for today comes first,
 and otherwise the last thing that each person did, by the `person`, `state` and `since` of [the work of a client](#what-an-item-can-show), or what they wrote or confirmed. «Subió», «aprobó» and «pidió un cambio en» are said by
 the `state`: «Aprobada…» and «Cambio…», and any other one that is not `done` is who uploaded it. Of a state that says none of them, nothing is said of a person. Whoever may have left is not named: only who can be
@@ -783,7 +785,8 @@ of those, it was their own change and it takes it as saved, or puts the new one 
 **The directory holds each write for six seconds with «Deshacer».** This includes creating, archiving, restoring and asking
 for clients. The name and line of a new client and the message asking for access are drafts of this person in this tab.
 With no clients and no registry access, a person can ask the administrators through the existing problems channel,
-or copy the message when it is off. Sending uses the same request identifier on retry.
+or copy the message when it is off. Sending uses the same request identifier on retry. During their first days Inicio and Clientes
+share that identifier and the [receipt](oiksys-problems-v1.md#sent-twice-without-network-or-too-big), including across tabs. Both pages then say they asked and name the administrators.
 
 **An empty list is not a company without clients.** `my-clients` says which clients this person sees; whether there is any that they do
 not, only the registry, and only to whoever registers them. It is asked apart, and its answer, or its failure, changes nothing else:

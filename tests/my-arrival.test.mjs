@@ -56,7 +56,26 @@ test("the first morning in my_home belongs to this connection's person, until th
   own.areas.context = "none";
   assert.deepEqual(await answer(), first, "no facts without the corresponding read");
   await f.give(NEW, office, "clientes.leer", "context.leer");
-  assert.equal(await answer(), undefined, "the company itself is never an assigned client");
+  const before = await answer();
+  assert.deepEqual(before, { invited_by: "Marta", clients: [], more: 0, guide: first.guide,
+    team: ["Marta", "Olga"].map(name => ({ name, line: "Administra. Si te falta algo, pídeselo" })),
+    request: { url: "/next/", state: "ready" }, office: { id: office, name: "La oficina", url: "/next/clientes/?cliente=" + office } });
+  assert.deepEqual(JSON.parse((await db.query("SELECT clients FROM oiksys_app_reads WHERE operation='oiksys-home.read@1' ORDER BY id DESC LIMIT 1"))[0].clients), [office], "the office is a link, never an assigned client or a fact");
+  await f.give(NEW, [], "clientes.leer");
+  const { office: _office, ...withoutOffice } = before;
+  assert.deepEqual(await answer(), withoutOffice, "without access, no name, address or contents of the office");
+  const post = (text, page) => as(NEW, "POST", "/api/problems/v1", { request_id: NEW, kind: "problem", title: "Solicitud de clientes", text, page });
+  const messages = [["¿Me dais los que voy a llevar?", "Inicio"], ["¿Cuáles llevo yo?", "Clientes"]];
+  const responses = await Promise.all(messages.map(one => post(...one)));
+  assert.deepEqual(responses.map(one => one.status).sort(), [201, 409]);
+  assert.equal(responses.find(one => one.status === 409).body.error.code, "already_sent");
+  assert.equal((await post(...messages[responses.findIndex(one => one.status === 201)])).status, 200, "a lost answer can be asked for again");
+  assert.deepEqual((await f.read(NEW)).before_clients, { givers: ["Marta", "Olga"], sent: true });
+  assert.equal((await answer()).request.state, "sent");
+  for (const id of [OWNER, ADMIN, OTHER]) {
+    const { items } = (await as(id, "GET", "/api/problems/v1/home")).body;
+    assert.deepEqual(items.map(one => one.title), id === OTHER ? [] : ["Solicitud de clientes"]);
+  }
   await f.give(NEW, [hotel, office], "clientes.leer");
   assert.deepEqual((await answer()).clients.map(one => one.name), ["Hotel"]);
   await db.run("UPDATE oiksys_identities SET first_seen=$2 WHERE user_id=$1", [NEW, clock.now - 7 * DAY]);
@@ -80,7 +99,7 @@ test("each one reads their own arrival, for seven days since they came in", asyn
   assert.deepEqual((await read(NEW)).given.map((one) => one.client), [hotel]);
   // Somebody else sees nothing of it, with their own or with a parameter.
   await invited(OTHER, OWNER, sent);
-  assert.deepEqual(await read(OTHER), { invited: { by: giver, at: at(sent) }, ask: giver, given: [] });
+  assert.deepEqual(await read(OTHER), { invited: { by: giver, at: at(sent) }, ask: giver, given: [], before_clients: { givers: ["Marta", "Olga"], sent: false } });
   assert.equal(await read(OWNER), null, "nobody invited them");
   assert.equal((await as(OTHER, "GET", PATH + "?id=" + NEW)).status, 400);
   assert.equal((await as(GUEST, "GET", PATH)).status, 403);

@@ -13,14 +13,36 @@ for (const { name, launch, context } of browsers()) test(`the first day of someb
   const company = await start(), { address, db } = company;
   t.after(company.close);
   await firstWeek(company);
-  const { id, office } = await newcomer(company, { at: base - 3_600_000 }), browser = await launch();
+  const { id, office, clients } = await newcomer(company, { at: base - 3_600_000 }), browser = await launch();
+  const see = ids => db.run("UPDATE permisos_persona SET clients=$2 WHERE user_id=$1 AND app='clientes' AND action='leer'", [id, JSON.stringify(ids)]);
+  await see([office]);
   t.after(() => browser.close());
   await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=pendiente", ready: "[data-ok-home]" }, async ({ page }) => {
     await patient(page);
     await page.clock.install({ time: new Date(base) });
     await page.goto(address + "/");
     const lead = page.locator(".ok-first-clients > li"), team = page.locator(".ok-first-team .ok-rows").first().locator("> li"), title = page.locator("#ok-lead-title");
+    const empty = page.locator(".ok-directory-empty");
+    await empty.getByText("Te ha invitado Marta Roble").waitFor();
+    assert.match(await empty.innerText(), /Todavía no te han dado ningún cliente/);
+    assert.doesNotMatch(await empty.innerText(), /Obrador Lumbre|no ves ninguno|No tienes nada pendiente/);
+    assert.ok(await empty.locator(`a[href*="${office}"]`).count());
+    assert.match(await empty.getByRole("link", { name: "Tu primer día" }).getAttribute("href"), /primer-dia/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    // Either page can send the request. The other shows its receipt, even after a reload.
+    await empty.getByRole("button", { name: /^Enviárselo/ }).click();
+    await page.clock.fastForward(7_000);
+    await empty.getByText("Ya has pedido tus clientes").waitFor();
+    await page.goto(address + "/next/clientes/");
+    await empty.getByText("Ya has pedido tus clientes").waitFor();
+    assert.equal(await empty.locator("textarea").count(), 0);
+    await page.goto(address + "/");
+    await empty.getByText("Ya has pedido tus clientes").waitFor();
+    // The grant reaches an open Inicio without navigation.
+    await see([...clients, office]);
+    await page.clock.fastForward(11_000);
     await lead.first().waitFor();
+    assert.equal(await empty.count(), 0);
     assert.equal(await title.innerText(), "Marta te ha dado cuatro clientes");
     assert.deepEqual((await lead.locator("b").allInnerTexts()).sort(), [...CLIENTS].sort());
     assert.match(await lead.first().innerText(), /Obrador Lumbre\s+Cita hoy, a las 12:30/);

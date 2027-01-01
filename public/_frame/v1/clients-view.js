@@ -183,7 +183,7 @@ export function mountClients(place, { clients, read, first, context, proposed, c
       ${directory.show(state, notices, columns ? figures : null, visible.length ? nothing : none(registered))}
     </section>`;
   }
-  const directory = directoryView({ place, clients, blocks, data, manages, people, decided, open, named, refOf, formProblem, draw: () => draw(), pending, drafts, recipients });
+  const directory = directoryView({ place, read, clients, blocks, data, manages, people, decided, open, named, refOf, formProblem, draw: () => draw(), pending, drafts, recipients });
 
   // ── The open client ───────────────────────────────────────────────────────
   /** Whether a block can say anything of this client: some need it to be in Plane. */

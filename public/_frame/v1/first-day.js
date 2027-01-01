@@ -27,7 +27,9 @@ export function arrivalOf(body) {
   const one = body.arrival;
   if (one === null) return null;
   if (!Array.isArray(one?.given)) throw new Error("invalid_arrival");
-  return { invited: one.invited, ask: one.ask, given: new Map(one.given.map(({ client, by }) => [client, by])) };
+  const before = one.before_clients;
+  if (before !== undefined && (!Array.isArray(before?.givers) || before.givers.some(name => typeof name !== "string") || typeof before.sent !== "boolean")) throw new Error("invalid_arrival");
+  return { invited: one.invited, ask: one.ask, before, given: new Map(one.given.map(({ client, by }) => [client, by])) };
 }
 
 /** What the company knows of itself is in the same list, and nobody was given it as a client. */

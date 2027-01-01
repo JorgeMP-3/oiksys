@@ -38,6 +38,9 @@ test("the title names whoever gave the clients only when it was one person", () 
 
 test("an answer that is not understood is not that somebody is not new", () => {
   assert.equal(arrivalOf({ schema_version: "oiksys.bff-my-arrival.v1", arrival: null }), null);
+  const read = before_clients => arrivalOf({ schema_version: "oiksys.bff-my-arrival.v1", arrival: { given: [], before_clients } });
+  assert.deepEqual(read({ givers: ["Sol"], sent: false }).before, { givers: ["Sol"], sent: false });
+  for (const damaged of [null, {}, { givers: [{}], sent: true }, { givers: [], sent: "no" }]) assert.throws(() => read(damaged));
   for (const body of [null, {}, { schema_version: "oiksys.bff-my-arrival.v2", arrival: null }, { schema_version: "oiksys.bff-my-arrival.v1" }, { schema_version: "oiksys.bff-my-arrival.v1", arrival: {} }]) assert.throws(() => arrivalOf(body));
 });
 

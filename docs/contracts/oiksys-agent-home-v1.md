@@ -60,9 +60,11 @@ When Inicio welcomes this person, the answer also has `arrival`. The connector l
 } }
 ```
 
-- Only during the same seven days from first sign-in as [my-arrival](oiksys-bff-my-arrival-v1.md), with an invitation, at least one client and a quiet Inicio. The portal checks that in the last permission snapshot. Otherwise this field is absent. There is no person to choose or date to pass in.
+- Only during the same seven days from first sign-in as [my-arrival](oiksys-bff-my-arrival-v1.md), with an invitation and a quiet Inicio. The portal checks that in the last permission snapshot. Otherwise this field is absent. There is no person to choose or date to pass in.
 - `invited_by` and each `by` are names, omitted when unknown. Of the clients the agent can read, up to four come first, with today's appointments first. `more` counts the others. «La oficina» never counts as a client here.
-- `team` has up to four names and the lines that go with them, including whom to ask for access. These come from today's appointments, recent approvals already sent to Inicio, confirmed notes and the colleagues [this person can ask](oiksys-bff-my-team-v1.md). A separate application read on the page of a client is outside the Inicio pass, so a detail or an ordering that depends on that read can be missing. No directory, person identifiers, photos or addresses. As for other rows, the portal records the clients and the versions of the notes it quotes.
+- Before the first assignment, `clients` is empty and `more` is zero. `team` names the first two people who can grant access, or fewer if there are fewer to name. `request` has the `url` of Inicio and a `state` of `ready` to send there, `copy` to copy the message when sending is unavailable, or `sent` when they already asked. The agent only points to the request.
+- In that case, if the person can see «La oficina», `office` has its `name`, `url` and, inside the portal only, `id` for the read record. It contains no notes. The connector makes the links absolute.
+- With clients, `team` has up to four names and the lines that go with them, including whom to ask for access. These come from today's appointments, recent approvals already sent to Inicio, confirmed notes and the colleagues [this person can ask](oiksys-bff-my-team-v1.md). A separate application read on the page of a client is outside the Inicio pass, so a detail or an ordering that depends on that read can be missing. No directory, person identifiers, photos or addresses. As for other rows, the portal records the clients and the versions of the notes it quotes.
 - `guide` goes to «Tu primer día» at the address the page uses in this installation. The connector makes that address and the client links absolute.
 
 ## What the connector asks
