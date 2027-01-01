@@ -4,7 +4,7 @@ import { programName } from "./agents-model.js";
 import { row } from "./home-model.js";
 import W from "./es-work.js";
 import { clean as typed, JOINED, visible } from "./typed.js";
-import { longDay } from "./work-dates.js";
+import { longDay, shortDay } from "./work-dates.js";
 import { unsentHere } from "./unsent.js";
 import T, { kindOf, letterKind, messageKind } from "./es-proposals.js";
 
@@ -31,7 +31,12 @@ export const proposalWords = { title: drawn, text: lines, name: clean };
 const whoOf = (one) => ({ name: clean(one.name), id: words(one.id) ? one.id : null, photo: words(one.photo?.src) ? one.photo : null });
 const invalid = () => { throw Object.assign(new Error("proposals_invalid"), { status: 502 }); };
 
-const arrival = (iso, timeZone, dateStyle) => iso && new Intl.DateTimeFormat("es-ES", { timeZone, dateStyle, timeStyle: "short" }).format(new Date(iso));
+const arrival = (iso, timeZone) => iso && new Intl.DateTimeFormat("es-ES", { timeZone, dateStyle: "long", timeStyle: "short" }).format(new Date(iso));
+/** The same in the line of a list, as the other lines say a day: «hoy, 7:25», «30 dic, 13:20». */
+function arrivalInLine(iso, timeZone, now) {
+  const day = (at) => new Intl.DateTimeFormat("sv-SE", { timeZone }).format(at), at = new Date(iso);
+  return iso && `${shortDay(day(at), day(now))}, ${new Intl.DateTimeFormat("es-ES", { timeZone, timeStyle: "short" }).format(at)}`;
+}
 /** Where a message goes in a program of outside, and the words that call everybody there, or somebody. What was written in that program is only a name. */
 function messageOf({ program, from, account, place, where, everybody, somebody = [], adds } = {}) {
   if (![program, place, where].every(words) || account !== null && !words(account) || [from, adds].some((one) => one !== undefined && !words(one)) || ![everybody, somebody].every((all) => Array.isArray(all) && all.every(words))) invalid();
@@ -60,8 +65,8 @@ function letterOf({ from, name = null, to, contact, wrote, ready, why, repeats =
     || wrote && (wrote.name !== null && typeof wrote.name !== "string" || !["passed", "failed", "unknown"].includes(wrote.check) || !moment(wrote.received_at) || wrote.known !== null && ![wrote.known, ...wrote.known?.also ?? []].every((one) => words(one?.name) && client(one.client)))
     || repeats && !(["sent", "maybe"].includes(repeats.state) && moment(repeats.at))) invalid();
   const named = (one) => one && { name: clean(one.name), role: one.role ? clean(one.role) : null, client: { id: one.client.id, name: clean(one.client.name) } };
-  return { from, name, to, contact: named(contact), wrote: wrote && { ...wrote, name: clean(wrote.name ?? ""), known: wrote.known && { ...named(wrote.known), also: (wrote.known.also ?? []).map(named) }, received: arrival(wrote.received_at, timeZone, "long") }, ready, why,
-    repeats: repeats && { state: repeats.state, on: arrival(repeats.at, timeZone, "long") } };
+  return { from, name, to, contact: named(contact), wrote: wrote && { ...wrote, name: clean(wrote.name ?? ""), known: wrote.known && { ...named(wrote.known), also: (wrote.known.also ?? []).map(named) }, received: arrival(wrote.received_at, timeZone) }, ready, why,
+    repeats: repeats && { state: repeats.state, on: arrival(repeats.at, timeZone) } };
 }
 function partOf(part, waits, mail, timeZone) {
   const reply = mail ? part?.reply : null, message = part?.message ? messageOf(part.message) : null, letter = part?.letter ? letterOf(part.letter, timeZone) : null, lost = letter?.why === "client";
@@ -71,13 +76,13 @@ function partOf(part, waits, mail, timeZone) {
     || reply.received_at != null && !moment(reply.received_at)
     || ![undefined, null, "outside"].includes(reply.answered) && !(["sent", "maybe"].includes(reply.answered) && moment(reply.answered_at))
     || !["passed", "failed", "unknown"].includes(reply.check) || typeof reply.ready !== "boolean")) invalid();
-  const received = arrival(reply?.received_at, timeZone, "long");
+  const received = arrival(reply?.received_at, timeZone);
   const { client, things, items, text, without, state, made, outcome, reason } = part ?? {};
   if (client !== null && !(words(client?.id) && words(client.name)) || !whole(things) || !things
     || items !== null && !(Array.isArray(items) && items.length === things && items.every((one) => words(one?.title) && Array.isArray(one.who) && one.who.every((who) => words(who?.name)) && Array.isArray(one.labels) && (one.due === null || words(one.due)) && (one.was === undefined || one.was === null || words(one.was)) && (one.notes === undefined || Array.isArray(one.notes) && one.notes.every(words))))
     || without !== null && !Array.isArray(without) || text !== null && typeof text !== "string"
     || (waits ? !client && !mail && !message && !letter || !items && !lost : !PARTS.includes(state) || !whole(made) || outcome !== null && !(Array.isArray(outcome) && outcome.length === things && outcome.every((one) => OUTCOMES.includes(one))))) invalid();
-  return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone, "long"), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), ...(letter ? { letter } : {}), question: waits && part.question ? questionOf(part.question) : null, answer: words(part.answer?.label) && words(part.answer.from) ? { from: clean(part.answer.from), label: clean(part.answer.label), denies: part.answer.denies === true } : null, client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
+  return { ...(reply ? { reply: { ...reply, received, answered: reply.answered ?? null, answered_on: arrival(reply.answered_at, timeZone), ready: Boolean(received && reply.ready) } } : {}), ...(message ? { message } : {}), ...(letter ? { letter } : {}), question: waits && part.question ? questionOf(part.question) : null, answer: words(part.answer?.label) && words(part.answer.from) ? { from: clean(part.answer.from), label: clean(part.answer.label), denies: part.answer.denies === true } : null, client, things, state: waits ? null : state, made: made ?? 0, outcome: outcome ?? null, reason: reason ?? null, text: text && lines(text),
     items: items?.map((one) => ({ title: drawn(one.title), who: one.who.map(whoOf), labels: one.labels.map(clean), due: one.due, ...(one.was === undefined ? {} : { was: one.was }), notes: one.notes?.map(clean) ?? [] })) ?? null,
     lines: Array.isArray(part.lines) ? part.lines.filter(words).map(clean) : [],
     without: without?.map((one) => ({ ...one, ...(one.name ? { name: clean(one.name) } : {}) })) ?? [] };
@@ -166,7 +171,7 @@ const namedWith = (list, unsent) => NAMES.get(list)?.(ownOf(unsent, list)) ?? {}
 /** The rows say the words that would leave: the ones of their person, where they have written others. An agent has them without this. */
 export const rowsWithOwn = (rows, unsent) => rows.map((row) => ({ ...row, ...namedWith(row.list, unsent) }));
 /** One row for each list. What has been done whole is a notice; what waits for a yes, what is being done and what was left half done are for this person. */
-export function changeRows(body, timeZone) {
+export function changeRows(body, timeZone, now = new Date()) {
   if (!Array.isArray(body?.proposals)) invalid();
   return body.proposals.map((one) => {
     const waits = one?.state === "prepared";
@@ -183,7 +188,7 @@ export function changeRows(body, timeZone) {
     const named = (mine) => {
       const its = mine ? { ...list, subject: typeof mine.subject === "string" ? drawn(mine.subject) : subject, parts: [{ ...parts[0], text: lines(mine.text) }, ...parts.slice(1)] } : list;
       return { title: isWiped(list) ? T.wiped[letter ? "letter" : "reply"] : kind.title(its.subject, clients, all, people),
-        context: message || letter ? lineFor(its) : (reply ? [lineFor(its), ...isWiped(list) ? [] : [arrival(reply.received_at, timeZone, "short"), reply.to]] : [waits ? kind.when?.(due && dayOf(due)) ?? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · ") };
+        context: message || letter ? lineFor(its) : (reply ? [lineFor(its), ...isWiped(list) ? [] : [arrivalInLine(reply.received_at, timeZone, now), reply.to]] : [waits ? kind.when?.(due && dayOf(due)) ?? kind.things(all) : kind.made(made, all), T.list(names)]).filter(Boolean).join(" · ") };
     };
     NAMES.set(list, named);
     return row("changes", one.id, good ? "notice" : "decision", { ...named(null), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits && parts[0].question ? T.question.label(parts[0].question.from) : waits ? kind.label : running ? parts[0].answer?.denies ? T.refusing : T.running : kind.ends ? kind.ends[good ? "done" : cutOf(list)] ?? kind.ends.unknown : good ? T.over : T.half,

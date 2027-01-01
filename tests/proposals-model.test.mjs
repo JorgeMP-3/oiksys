@@ -109,10 +109,13 @@ function page(answer, after, first = waiting()) {
 test("two answers to the same letter are told apart in the list by how they begin", () => {
   const reply = { from: "marta@tejado.test", to: "ines@lumbre.test", received_at: "2026-12-30T12:20:00.000Z", check: "unknown", ready: true };
   const letter = (text) => waiting({ operation: "mail.reply@1", subject: "Re: El cartel de Reyes", parts: [{ client: null, things: 1, text, reply, without: [], items: [item("Re: El cartel de Reyes")] }] });
-  const rows = changeRows({ proposals: [letter("Hola, Inés:\n\nEl roscón lo cambiamos hoy."), letter("El horario queda como dices, de nueve a dos, y los domingos hasta la una."), letter("Uno » de » dos"), letter("Hola, Inés:")] }, "Europe/Madrid");
+  const rows = changeRows({ proposals: [letter("Hola, Inés:\n\nEl roscón lo cambiamos hoy."), letter("El horario queda como dices, de nueve a dos, y los domingos hasta la una."), letter("Uno » de » dos"), letter("Hola, Inés:")] }, "Europe/Madrid", new Date("2027-01-01T10:00:00Z"));
   assert.deepEqual(rows.map(({ title }) => title), Array(4).fill("Re: El cartel de Reyes"));
-  const rest = " · 30/12/26, 13:20 · ines@lumbre.test";
+  const rest = " · 30 dic, 13:20 · ines@lumbre.test";
   assert.deepEqual(rows.map(({ context }) => context), ["«El roscón lo cambiamos hoy.»", "«El horario queda como dices…»", "«Uno ' de ' dos»", "«Hola, Inés:»"].map((words) => words + rest));
+  // The day is the one of the company, also for whoever reads it somewhere else: 23:30 of the 31st there is 00:30 of the 1st.
+  const arrived = (received_at, now) => changeRows({ proposals: [waiting({ operation: "mail.reply@1", subject: "Re: El cartel de Reyes", parts: [{ client: null, things: 1, text: "Hecho", reply: { ...reply, received_at }, without: [], items: [item("Re: El cartel de Reyes")] }] })] }, "Europe/Madrid", new Date(now))[0].context.split(" · ")[1];
+  assert.deepEqual([arrived("2026-12-31T22:05:00Z", "2026-12-31T22:50:00Z"), arrived("2026-12-31T22:05:00Z", "2026-12-31T23:30:00Z"), arrived("2026-12-31T23:30:00Z", "2026-12-31T23:50:00Z")], ["hoy, 23:05", "ayer, 23:05", "hoy, 0:30"]);
   // Its agent has the subject apart, because somebody else wrote it, and never the address. What its person corrected, neither.
   const wrote = [{ text: "Re: El cartel de Reyes", when: "Asunto del correo al que contesta, que llegó el 30 de diciembre de 2026 a las 13:20" }];
   const checked = "Remitente sin comprobar";
