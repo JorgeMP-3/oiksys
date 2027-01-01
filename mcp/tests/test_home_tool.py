@@ -80,6 +80,15 @@ def test_what_is_over_is_told_as_over_and_only_what_waits_as_waiting(home):
     assert told == [True, True, False, False, False]
 
 
+def test_what_the_agent_may_still_change_has_its_name_and_says_how(home):
+    name = '0f000000-0000-4000-8000-000000000001'
+    waits, own = {'title': 'Correo para Inés Lumbre', 'from': 'Correo preparado', 'by_agent': 'Claude Code', 'url': '/next/?abre=changes%3A1'}, {**MOVED, 'waiting': True}
+    answer = home({'count': 1, 'waits': [{**waits, 'change': name}], 'prepared': [{**own, 'change': name}]})
+    assert [answer[key][0]['change'] for key in ('waits', 'prepared')] == [name, name] and '`replaces`' in answer['message'] and 'withdraw_change' in answer['message']
+    # One of another agent, or one that is over, has none.
+    assert 'withdraw_change' not in home({'count': 1, 'waits': [waits], 'prepared': [own]})['message']
+
+
 def test_what_may_have_left_is_not_to_be_sent_again(home):
     result = 'No sabemos si salió. No se volverá a enviar. Pregunta a esa persona si lo tiene.'
     sent = {'what': 'Enviar un mensaje', 'prepared': 'hoy, a las 8:30', 'by': 'Codex', 'answer': 'Dijiste que sí. Hoy, a las 8:31.', 'result': result}

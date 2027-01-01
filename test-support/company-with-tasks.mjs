@@ -88,9 +88,15 @@ async function withTasks(t, start, beside) {
     // To the program directly, as only its gateway can.
     if (wire) wire.gate = (path, options) => fetch(app.own + path, options);
     /** What the connector asks for when an agent prepares a change that a program declares. */
-    const prepare = async (connection, input, operation = "plane-tasks.copy@1") => {
+    const prepare = async (connection, input, operation = "plane-tasks.copy@1", more = {}) => {
       const response = await fetch(portal + "/internal/proposals/v1/prepare", { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
-        body: JSON.stringify({ person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id, program: connection.program, operation, input }) });
+        body: JSON.stringify({ person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id, program: connection.program, operation, input, ...more }) });
+      return { status: response.status, body: await response.json() };
+    };
+    /** And when it takes one back. */
+    const withdraw = async (connection, change, more = {}) => {
+      const response = await fetch(portal + "/internal/proposals/v1/withdraw", { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
+        body: JSON.stringify({ person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id, program: connection.program, change, ...more }) });
       return { status: response.status, body: await response.json() };
     };
     const readApp = async (connection, extra = {}) => {
@@ -101,7 +107,7 @@ async function withTasks(t, start, beside) {
       return { status: response.status, body: await response.json() };
     };
     const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { proposalHold: hold, ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
-    return { ...company, visits, readApp, prepare, kinds: (...other) => (other.length ? ([file] = other) : file), listReads: connection => readApp(connection, null), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
+    return { ...company, visits, readApp, prepare, withdraw, kinds: (...other) => (other.length ? ([file] = other) : file), listReads: connection => readApp(connection, null), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
       close: async () => { await company.close(); for (const { server } of [app, out, calendarServer].filter(Boolean)) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
   };
 }

@@ -16,6 +16,9 @@ const whole = (value) => Number.isSafeInteger(value) && value >= 0, moment = (va
 const words = (value) => typeof value === "string" && value.trim() !== "";
 /** The reason of what hung from a permission whose words an application changed (oiksys.proposals.v1): its part says which ones, `lines`. */
 const REWORDED = "words_changed";
+/** The reason of what the agent took back while there were words of this person over it: they stay, until they have read it. */
+const WITHDRAWN = "withdrawn";
+export const withdrawnIn = ({ state, parts }) => state === "ended" && parts.some(({ reason }) => reason === WITHDRAWN);
 /** Which permissions have to be given again for what this list was, or null: that is not why it was not done. */
 export const rewordedIn = ({ state, parts }) => (state === "ended" ? parts.find(({ reason }) => reason === REWORDED)?.lines ?? null : null);
 // A character that is not seen, or that turns the line round, could make a text say something else. What joins several emojis in one stays, as when it is sent.
@@ -98,7 +101,7 @@ export function endingOf(kind, { outcome, reason, lines }) {
   return what === "done" ? { said: kind.done() } : what === "none" ? { said: kind.part(), why: whyIn(kind, reason, lines) } : { said: kind.unknown };
 }
 /** The reasons of what goes to one person or place. */
-export const whyIn = (kind, reason, lines) => reason === REWORDED ? T.reworded(lines) : kind.why?.[reason] ?? { access: kind.access, answered: kind.already, changed: kind.changed, gone: kind.changed }[reason] ?? kind.stopped;
+export const whyIn = (kind, reason, lines) => reason === REWORDED ? T.reworded(lines) : reason === WITHDRAWN ? T.stops.withdrawn : kind.why?.[reason] ?? { access: kind.access, answered: kind.already, changed: kind.changed, gone: kind.changed }[reason] ?? kind.stopped;
 
 // A number with its euros is one word: what changes is the price, and not only its figure.
 const WORD = /\d+(?:[.,]\d+)*(?:\s?€)?|[\p{L}\p{N}]+|\s+|[^\p{L}\p{N}\s]/gu, MOST = 1_000_000, blank = (word) => !word.trim();
@@ -176,7 +179,7 @@ export function changeRows(body, timeZone) {
     if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject)) || (message || letter) && all !== 1 || one.operation === "mail.write@1" && !letter || letter && letter.why !== "client" && !words(one.subject)) invalid();
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply, subject = words(one.subject) ? drawn(one.subject) : null;
     const own = wordsIn(one.words, waits, parts, subject), due = parts[0].items?.[0].due ?? null;
-    const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, for_you, subject, leaves, disabled, parts, all, made, good, words: own, waited: one.waited === true };
+    const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, for_you, subject, leaves, disabled, parts, all, made, good, words: own, waited: one.waited === true, changed: waits && one.changed === true };
     const named = (mine) => {
       const its = mine ? { ...list, subject: typeof mine.subject === "string" ? drawn(mine.subject) : subject, parts: [{ ...parts[0], text: lines(mine.text) }, ...parts.slice(1)] } : list;
       return { title: isWiped(list) ? T.wiped[letter ? "letter" : "reply"] : kind.title(its.subject, clients, all, people),

@@ -42,19 +42,20 @@ export const counted = (one) => ({ things: one.things ?? sum(one, "things"), mad
 export const marksOf = ({ things, made, unknown }) => [...Array(made).fill("done"), ...Array(unknown).fill("doubt"), ...Array(things - made - unknown).fill("none")];
 /**
  * A change as it is told. `yes`: `{ what, at }`, who answered; and `result`: `{ what, tone }`, apart from it. A yes that is there with nothing after it did
- * nothing: the company had that program turned off for agents (`off`). `closed`: it waits, and its person cannot answer it now.
+ * nothing: the company had that program turned off for agents (`off`). `closed`: it waits, and its person cannot answer it now. `taken`: the agent itself took it back.
  */
-export function told({ state, closed, prepared, yes, at: moment }) {
+export function told({ state, closed, taken, prepared, yes, at: moment }) {
   const ends = ["waiting", "discarded", "expired", "withdrawn"].includes(state), lapses = new Date(Date.parse(prepared) + DAY).toISOString();
-  const answer = state === "waiting" ? { what: closed ? "closed" : yes ? "again" : "waiting", at: lapses } : yes ? { what: "yes", at: yes } : { what: { discarded: "no", withdrawn: "withdrawn" }[state] ?? "expired", at: moment };
+  const answer = state === "waiting" ? { what: closed ? "closed" : yes ? "again" : "waiting", at: lapses } : yes ? { what: "yes", at: yes } : { what: { discarded: "no", withdrawn: taken ? "taken" : "withdrawn" }[state] ?? "expired", at: moment };
   return { yes: answer, result: { what: ends && yes ? "off" : ends && state !== "waiting" ? "refused" : state, tone: TONES[state] } };
 }
 /** What a change is called: «Pasar 3 tareas a Nora». */
 export const whatOf = (one) => D.what({ ...one, app: one.app.name, things: counted(one).things, to: one.to?.name });
-/** A change in the words of its row, that are the same for its person and for their agent. `when(iso)`: a moment as it is read. `who`: the name of its person, or null when it is whoever reads. */
+/** A change in the words of its row, that are the same for its person and for their agent. `when(iso)`: a moment as it is read. `who`: the name of its person, or null when it is whoever reads.
+ * `changed`: when its agent changed it, while it waited. */
 export function saidOf(one, when, who = null) {
   const { yes, result } = told(one), at = when(yes.at);
-  return { what: whatOf(one), yes: D.yes[yes.what](who), when: D.when[yes.what]?.(at) ?? at.replace(/^./, (letter) => letter.toUpperCase()), result: D.result[result.what]({ ...counted(one), change: one.change, personal: one.personal, app: one.app.name }) };
+  return { what: whatOf(one), changed: one.changed ? D.changed(who, when(one.prepared)) : null, yes: D.yes[yes.what](who), when: D.when[yes.what]?.(at) ?? at.replace(/^./, (letter) => letter.toUpperCase()), result: D.result[result.what]({ ...counted(one), change: one.change, personal: one.personal, app: one.app.name }) };
 }
 /** The changes of a tone, or `all`, whose words have each one of those that somebody writes. `words(one)`: what is read in its row. */
 export function chosenOf(changes, { tone, text }, words) {

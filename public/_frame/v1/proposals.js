@@ -9,7 +9,7 @@ import { ownWords } from "./own-words.js";
 import { momentOf } from "./clients-context.js";
 import { longDay, namedDay } from "./work-dates.js";
 import { agentFace, face, logo } from "./faces.js";
-import { apartIn, callsAll, callsIn, dayOf, rewordedIn, whyOf } from "./proposals-model.js";
+import { apartIn, callsAll, callsIn, dayOf, rewordedIn, whyOf, withdrawnIn } from "./proposals-model.js";
 import PAGES from "./pages.js";
 import T, { kindOf, letterKind, messageKind } from "./es-proposals.js";
 
@@ -79,7 +79,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
         ].filter(Boolean), line = how?.hint ? how.hint : about.map((what, at) => html`${at ? (names.length || at > 1 || !alone ? " · " : " ") : ""}${what}`);
         return html`<li data-state=${how?.state ?? nothing}>${signOf(one, kind)}<div>${titleOf(item.title, n || kind.each ? piece : "", apart(i, (other) => other.title))}${about.length || how?.hint ? html`<small>${line}</small>` : nothing}${waits ? item.notes.map((note) => html`<small><em>${note}</em></small>`) : nothing}</div>${how ? html`<span class="ok-changes-how">${how.state === "done" ? icon("check") : nothing}${how.word}</span>` : nothing}</li>`;
       })}</ol>` : nothing}
-      ${waits && text && !list.words ? html`<p class="ok-changes-text">${compared(text, alike.map(([{ part }]) => part.text ?? ""))}</p>` : nothing}
+      ${(waits || withdrawnIn(list)) && text && !list.words ? html`<p class="ok-changes-text">${compared(text, alike.map(([{ part }]) => part.text ?? ""))}</p>` : nothing}
       ${waits && rest.length ? html`<div class="ok-changes-left"><h4>${kind.compares ? T.without.name : T.without.other}</h4><ul>${rest.map((one) => html`<li>${T.without[one.kind](one.name ?? one.count)}</li>`)}</ul></div>` : nothing}
       ${stopped && !rewordedIn(list) ? html`<p class="ok-changes-why">${whyOf(list.operation, stopped.reason, list)}</p>` : nothing}
     </section>`;
@@ -89,7 +89,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
   /** How many are not there, and what a person would tell their agent so that it prepares only those. */
   function missing(row) {
     const { list } = row;
-    if (kindOf(list.operation, list.for_you).app) return { said: "", errand: "" };
+    if (kindOf(list.operation, list.for_you).app || withdrawnIn(list)) return { said: "", errand: "" };
     const titles = (parts, which) => rowsOf(parts).filter(({ what }) => (what ?? "none") === which).map(({ item }) => T.errand.one(item.title, item.was !== undefined && dayOf(item.due))), of = byClient(list.parts.filter(({ client }) => client)).map((parts) => ({ name: parts[0].client.name, none: titles(parts, "none"), unknown: titles(parts, "unknown") })).filter(({ none, unknown }) => none.length || unknown.length);
     return { said: of.map(({ name, none, unknown }) => T.left(name, none.length, unknown.length)).join(". "),
       errand: of.length ? T.errand.says(row.title, of.flatMap(({ name, none, unknown }) => [none.length && T.errand.none(name, none), unknown.length && T.errand.unknown(name, unknown)].filter(Boolean))) : "" };
@@ -113,7 +113,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
     const { list } = row, { state, all, leaves, parts, disabled: off } = list, kind = kindOf(list.operation, list.for_you), waits = state === "prepared", held = changes.holds(row), doing = changes.busy(row.key), problem = changes.problem(row.key);
     const now = [row.key, state, held, list.seen].join(" ");
     if (now !== fresh.what) fresh = { what: now, since: performance.now() };
-    const does = (decision) => () => changes.decide(row, decision), where = T.where(leaves), moved = !parts[0].letter?.why && changes.moved(list), wrong = problem || moved ? problemLine(problem ? T.problems[problem === "changed" && moved ? "kept" : problem] : T.moved) : nothing, closes = (event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); };
+    const does = (decision) => () => changes.decide(row, decision), where = T.where(leaves), moved = !parts[0].letter?.why && changes.moved(list), wrong = problem || moved ? problemLine(problem ? T.problems[problem === "changed" && moved ? "kept" : problem] : list.changed ? T.rewritten : T.moved) : nothing, closes = (event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); };
     if (parts[0].reply || parts[0].message || parts[0].letter) return letter(row, { waits, held, doing, off, wrong, does, closes, where });
     const going = held || state !== "approved" ? null : parts.find((one) => ["waiting", "stopping"].includes(one.state)), lacks = state === "ended" && !list.good ? missing(row) : { said: "", errand: "" };
     const [title, who, small] = saying(row, { held, waits, going, lacks }), sheets = byClient(parts), rows = sheets.map(rowsOf);

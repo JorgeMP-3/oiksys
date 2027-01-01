@@ -6,6 +6,7 @@ import { answerOf } from "./app-read-schema.mjs";
 import { permitted, version } from "./app-reads.mjs";
 import { isWritten, LEFT } from "./left-waiting.mjs";
 import { endingFor } from "./change-ending.mjs";
+import { WITHDRAWN } from "./change-of-agent.mjs";
 import { fail } from "./context.mjs";
 import T from "./es.mjs";
 import { REPLY } from "./mail-reply.mjs";
@@ -131,7 +132,7 @@ export class AgentHome extends AgentLook {
   /** What the portal wrote down of each part of those changes. */
   async #parts(person, ids) {
     const rows = ids.length ? await this.reads.context.db.query(`SELECT a.proposal_id, a.client_id AS client, a.things, a.state, a.outcome, a.reason FROM oiksys_proposal_parts a JOIN oiksys_proposals p ON p.id=a.proposal_id
-      WHERE p.person_id=$1 AND p.id=ANY($2) ORDER BY a.proposal_id, a.n`, [person, ids]) : [];
+      WHERE p.person_id=$1 AND p.id=ANY($2) AND a.reason IS DISTINCT FROM $3 ORDER BY a.proposal_id, a.n`, [person, ids, WITHDRAWN]) : [];
     return Map.groupBy(rows.map(row => ({ ...row, outcome: row.outcome ? JSON.parse(row.outcome) : null })), row => row.proposal_id);
   }
   /**
@@ -167,13 +168,15 @@ export class AgentHome extends AgentLook {
       // What another agent left from a program that is closed for this one: only that there is something.
       if (pathname === LEFT) return { ...body, waiting: body.waiting.filter(({ app }) => scope.prepared[app.id] === "open" || void closed[scope.prepared[app.id]]?.push(app.name)) };
       if (pathname !== PROPOSALS) return body;
+      // What an agent took back is over for all of them. That it is still there says that its person had words of their own over it (oiksys.unsent.v1), and no agent hears of those.
+      body.proposals = body.proposals.filter(({ parts }) => !parts.some(({ reason }) => reason === WITHDRAWN));
       // The page is not told which connection prepared each one.
       const mine = new Set((await this.reads.context.db.query("SELECT id FROM oiksys_proposals WHERE person_id=$1 AND connection_id=$2", [given.person_id, given.connection_id])).map(({ id }) => id));
       const stateOf = ({ id, operation }) => toldIn(scope, operation.split(".")[0], operation, mine.has(id));
       for (const one of body.proposals) if (stateOf(one) !== "open") closed[stateOf(one)]?.push(programs.get(one.operation.split(".")[0])?.label ?? T.agentHome.program);
       const seen = body.proposals.filter(one => stateOf(one) === "open"), { told, theirs } = await this.#tells(given.person_id, seen, scope.known);
       const open = seen.map(one => (!ofNobody(one) && theirs.has(one.id) ? { ...one, subject: null, words: undefined } : one));
-      for (const one of open) names.set(one.id, { ...one, told: told.get(one.id) });
+      for (const one of open) names.set(one.id, { ...one, told: told.get(one.id), mine: mine.has(one.id) });
       return { proposals: open };
     };
     const now = () => new Date(this.now()), { sources } = homeReads({ data: { ...data, sources: data.sources.filter(id => !outside.includes(id) && !shut.includes(id) && itsOwn(id)) }, read, pages: PAGES, store: null });
@@ -196,10 +199,14 @@ export class AgentHome extends AgentLook {
     const { lists, words, became, names } = seen, today = localDay(new Date(this.now()), this.timeZone), all = listed(lists, "mine"), count = countOf(lists) + seen.beyond, waits = all.slice(0, MOST.waits);
     const at = (one, view = "mine") => PAGES.home + addressOf("", { view, open: one.key }), clientOf = ({ client }) => (client?.name ? only({ id: client.id, name: client.name }) : null);
     const letterTo = list => contactOf(list, before.known), which = one => (!one ? {} : one.told ? { about: one.told.title, says: one.told.says, wrote: one.told.wrote } : { about: ofNobody(one) ? "" : one.subject });
+    // By this name its own agent changes it or takes it back (oiksys.proposals.v1), only while nobody has said yes: what the provider of a mailbox asks comes after one.
+    const change = id => { const { mine, state, parts } = names.get(id) ?? {}; return mine && state === "prepared" && !parts[0].question ? id : undefined; };
+    // To write it again, in another conversation, it has to have the whole of what it wrote: «más corto» of a letter that it sees by its first words would lose the rest.
+    const written = ({ id }) => { const one = change(id) && names.get(id); return one && one.subject !== null && !one.parts[0].letter?.why && (one.told || !ofNobody(one)) ? one.parts[0].text : null; };
     const line = (one, view) => {
       const letter = one.list?.parts[0].letter, own = Boolean(one.list) && ofNobody(one.list), { told, purpose } = names.get(one.id) ?? {}, says = own ? told?.says : words.toldOf(one), said = words.talkOf(one);
       return only({ title: own ? told?.title || purpose || labelOf(one) : nameOf(one), says, asks: isGone(one) || one.left ? "" : said.filter(({ text, quote }) => text && !quote && text !== says).map(({ text }) => text).join(" · "), from: labelOf(one), client: clientOf(one), for_day: one.due, late: one.urgency === "late", urgent: one.urgent, withdrawn: isGone(one),
-        wrote: [...said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), ...(told?.wrote ?? [])], text: one.shows?.picture ? "" : cut(one.body, MOST.text), since: words.since(one.shows?.since ?? one.at), by_agent: names.get(one.id)?.program ?? one.proposal?.program ?? one.left?.program, checked: one.left?.check,
+        wrote: [...said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), ...(told?.wrote ?? [])], text: written(one) || (one.shows?.picture ? "" : cut(one.body, MOST.text)), since: words.since(one.shows?.since ?? one.at), by_agent: names.get(one.id)?.program ?? one.proposal?.program ?? one.left?.program, change: change(one.id), checked: one.left?.check,
         // A letter that can only be discarded says so while it waits, and names nobody.
         ...(one.list ? { why: letter?.why ? whyIn(kindOf(one.list.operation), letter.why) : "", ...this.#ending({ operation: one.list.operation, personal: ofNobody(one.list), program: one.list.leaves, parts: one.list.parts }) } : {}), url: at(one, view) });
     };
@@ -218,7 +225,7 @@ export class AgentHome extends AgentLook {
     const answers = replies.map(one => only({ title: one.reply, says: one.title, from: labelOf(one), client: clientOf(one), since: words.since(one.at), url: at(one) }));
     const once = list => [...new Set(list)], noun = this.reads.noun();
     return { schema_version: AGENT_HOME_SCHEMA, today, ...only({ answers }), count, waits: waits.map(one => line(one)), more: Math.max(0, count - waits.filter(one => !isGone(one)).length), day: day.map(date), next: next.map(date), notices: notices.map(one => line(one, "arrived")),
-      prepared: (became?.rows ?? []).map(({ id, ...one }) => ({ ...one, ...only(which(names.get(id))) })), prepared_more: became?.more ?? 0,
+      prepared: (became?.rows ?? []).map(({ id, ...one }) => ({ ...one, ...only({ ...which(names.get(id)), change: change(id) }) })), prepared_more: became?.more ?? 0,
       failed: once(seen.failed), partial: once(seen.partial), disabled: once(seen.closed.disabled), not_allowed: once(seen.closed.not_allowed), not_offered: once(seen.closed.not_offered), ...(seen.beside.length ? { outside: seen.beside } : {}), ...(noun ? { client_noun: noun } : {}) };
   }
 }

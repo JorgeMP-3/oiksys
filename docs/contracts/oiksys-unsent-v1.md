@@ -42,6 +42,12 @@ To send the ones of the agent they go back to them first, which leaves nothing k
 
 A yes that is taken back leaves the change with the words that it had before, and the ones that had the yes are kept over it, not sent.
 
+## When the agent changes it or takes it back
+
+[An agent can change what it prepared](oiksys-proposals-v1.md#changing-it-and-taking-it-back) while nobody has said yes. **The words of its person stay over the new one,** because it is the same change: the card says that the agent changed it and that the ones of the agent are in
+«Volver a las de tu agente», and their yes sends theirs only after they have seen what there is now. When the agent takes it back, **they stay in Inicio until they have read it,** in the change, that is over (`ended`) with the reason `withdrawn`: «Tu agente lo ha retirado. Esto es lo que habías escrito tú».
+They go with «Entendido», or in a week. Without words of theirs, nothing stays. The agent gets the same answer, and reads the same in Inicio and in the record, whether there were any or not (T, `tests/proposals-changed.test.mjs`, `tests/mail-changed.test.mjs`).
+
 ## In the page
 
 - **It is there when they come back, and it says whose it is:** «Son tus palabras, no las de tu agente», beside the box and before the button, with «Volver a las de tu agente». Then it says «Son las palabras de tu agente»,
@@ -64,7 +70,7 @@ No log has them, and no page of whoever administers.
 
 Migration 68 adds the table `oiksys_unsent`, one row for each person and thing: its words, its `mark` and when. **The database erases it, with a trigger and not the portal,** in the same step in which:
 
-- the change stops waiting: a yes, a no, or its time is over. An answer to [a question of the program](oiksys-proposals-v1.md#when-the-program-asks-its-person) too;
+- the change stops waiting: a yes, a no, its agent takes it back, or its time is over. An answer to [a question of the program](oiksys-proposals-v1.md#when-the-program-asks-its-person) too;
 - the question is sent, answered or deleted; for its answer, that person writes its draft by hand; for a conversation, they say something in it;
 - the person leaves the team.
 

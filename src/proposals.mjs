@@ -3,6 +3,7 @@
 // and going on until each part is done or it is known why not.
 import { randomUUID } from "node:crypto";
 import { programState, requireProgram } from "./agent-programs.mjs";
+import { CHANGED, WITHDRAWN } from "./change-of-agent.mjs";
 import { answerOf, clientCalled, exact, realDay } from "./app-read-schema.mjs";
 import { mayPropose, version } from "./app-reads.mjs";
 import { claimed } from "./characters.mjs";
@@ -21,7 +22,7 @@ import { UUID } from "./roles.mjs";
 import { hasUnsent, keepUnsent } from "./unsent.mjs";
 
 const PREPARE = "/internal/proposals/v1/prepare", MAIL_GONE = "/internal/proposals/v1/mail-gone", OWN = "/api/bff/v1/proposals";
-const CARD = "/api/bff/v1/proposal-card";
+const CARD = "/api/bff/v1/proposal-card", WITHDRAW = "/internal/proposals/v1/withdraw";
 const DAY = 86_400_000, WEEK = 7 * DAY;
 // How many can wait for the same person, and how many can be prepared in a day: of all their agents, and of each one. A whole morning of work fits, and an
 // agent gone mad does not fill Inicio. What a program refuses says something of what is there, so of that there are fewer (`refused`).
@@ -44,6 +45,8 @@ const KINDS = ["person", "label", "pictures", "mentions", "links"], OUTCOMES = [
 const REASON = /^[a-z_]{1,40}$/;
 // Why something is not done when the application has changed the words of a line that its person had allowed. Any line: the one of the change, or the one of the letters that it answers.
 const REWORDED = "words_changed";
+// What its person can correct before the yes: there may be words of theirs over it.
+const isWorded = op => Boolean(op && (personalOf(op) || ownWords(op)));
 const hidden = () => fail(404, "not_found");
 const unavailable = () => fail(503, "unavailable");
 const isHidden = error => error instanceof ContextError && error.status === 404;
@@ -355,7 +358,9 @@ export class Proposals {
   /** The connection of each list of today and, in `refused`, of each one that a program did not prepare. Discarding does not give one back. */
   async today(tx, person) {
     const since = this.now() - 26 * 3_600_000, day = this.context.day(this.now()), ofToday = rows => rows.filter(row => this.context.day(row.at) === day);
-    return { made: ofToday(await tx.query("SELECT connection_id, made AS at FROM oiksys_proposals WHERE person_id=$1 AND made>$2", [person, since])),
+    // One that was changed is one row, and was prepared as many times as the log says.
+    return { made: ofToday(await tx.query(`SELECT connection_id, made AS at FROM oiksys_proposals WHERE person_id=$1 AND made>$2
+        UNION ALL SELECT connection_id, at FROM oiksys_proposal_log WHERE person_id=$1 AND event='prepared' AND reason=$3 AND at>$2`, [person, since, CHANGED])),
       refused: ofToday(await tx.query("SELECT connection_id, at FROM oiksys_proposal_log WHERE person_id=$1 AND event='not_prepared' AND at>$2", [person, since])) };
   }
   async withinLimit(tx, given, active, digest) {
@@ -365,14 +370,52 @@ export class Proposals {
   }
   /** Whether one more list fits, and if not which limit it is: all of it is of the person who asks. Deciding what waits does not help with the ones of the day,
    *  so those are said first. An agent does not read by asking: each refusal of a program says something, and they have a limit of their own. */
-  async #room(tx, { person_id: person, connection_id: connection }, active) {
+  async #room(tx, { person_id: person, connection_id: connection, replaces }, active) {
     const mine = row => row.connection_id === connection, full = (rows, all, own) => rows.length >= all || rows.filter(mine).length >= own, { made, refused } = await this.today(tx, person);
     if (full(made, LIMITS.day, LIMITS.connectionDay) || full(refused, LIMITS.refused, LIMITS.connectionRefused)) fail(429, "proposal_limit", { reason: "day" });
+    // One that takes the place of another is not one more that waits.
+    if (replaces !== undefined) return;
     // The ones that their person cannot see any more do not count. To know it each one is looked at, and that takes time: only when it could be full.
     if (!full(await tx.query("SELECT connection_id FROM oiksys_proposals WHERE person_id=$1 AND result='prepared'", [person]), LIMITS.waiting, LIMITS.connectionWaiting)) return;
     const waits = await this.waiting(tx, person, active);
     if (waits.filter(mine).length >= LIMITS.connectionWaiting) fail(429, "proposal_limit", { reason: "waiting_agent", waiting: waits.filter(mine).length });
     if (waits.length >= LIMITS.waiting) fail(429, "proposal_limit", { reason: "waiting", waiting: waits.length });
+  }
+
+  /**
+   * The change `id`, that this same connection prepared and that still waits for its person, so that their agent changes it or takes it back. One of somebody else or of another connection is not there.
+   * After a yes it is of its person, also while they can take it back and while their provider asks them something: nothing is touched, and `became` says what there was, if this agent may still know it.
+   */
+  async #waitsFor(tx, given, id) {
+    const [row] = await tx.query("SELECT * FROM oiksys_proposals WHERE id=$1 AND person_id=$2 AND connection_id=$3 FOR UPDATE", [id, given.person_id, given.connection_id]), gone = () => fail(404, "not_found", { reason: "no_change" });
+    if (!row) gone();
+    const asks = await tx.query("SELECT 1 FROM oiksys_proposal_parts WHERE proposal_id=$1 AND shown::jsonb ? 'question'", [id]);
+    if (row.result === "prepared" && !asks.length && this.now() - row.made < DAY) return row;
+    await this.allowed(tx, given, this.reads.actions.get(row.operation) ?? gone(), row).catch(error => { if (isHidden(error)) gone(); throw error; });
+    if (row.result === "prepared" && asks.length) fail(409, "decided", { became: "asked" });
+    const [last] = await tx.query(`SELECT event FROM oiksys_proposal_log WHERE proposal_id=$1 AND part_id IS NULL AND (event IN ('approved','undone','discarded') OR event='expired' AND reason=$2) ORDER BY id DESC LIMIT 1`, [id, WITHDRAWN]);
+    return fail(409, "decided", { became: { approved: "yes", discarded: "no", expired: "withdrawn" }[last?.event] ?? "over" });
+  }
+  /** The agent takes back what it prepared. **It never says yes, and it is not the no of its person:** the record tells them apart. */
+  async withdraw(given) {
+    if (typeof given.change !== "string" || !UUID.test(given.change)) fail(400, "invalid_request", { field: "change" });
+    await this.connection(given);
+    return this.db.tx(async tx => {
+      await this.permissions.lock(tx);
+      const row = await this.#waitsFor(tx, given, given.change), [mine] = await tx.query("SELECT words FROM oiksys_unsent WHERE person=$1 AND thing=$2", [row.person_id, "change:" + row.id]);
+      await tx.run("UPDATE oiksys_proposals SET result='expired' WHERE id=$1", [row.id]);
+      if (mine) await this.#leave(tx, row, JSON.parse(mine.words)); else await this.#forget(tx, [row.id]);
+      await this.record(tx, row, "expired", null, WITHDRAWN);
+      return { result: "withdrawn", operation: row.operation };
+    });
+  }
+  /** Its person had corrected it, and had not said that they were done: their words stay in Inicio, over, until they have read that it was taken back. No agent hears of it (agent-home.mjs). */
+  async #leave(tx, row, { text, subject }) {
+    const [part] = await tx.query("SELECT id, things, shown FROM oiksys_proposal_parts WHERE proposal_id=$1", [row.id]), was = JSON.parse(part.shown), said = (one, before) => (typeof one === "string" && one.trim() ? one : before);
+    const shown = { ...was, text: said(text, was.text), waited: true }, title = said(subject, row.subject);
+    if (ownWords(this.reads.actions.get(row.operation))) shown.items[0].title = title;
+    await tx.run("UPDATE oiksys_proposal_parts SET state='stopped', outcome=$2, reason=$3, next=NULL, body=NULL, seals=NULL, people=NULL, shown=$4 WHERE id=$1", [part.id, JSON.stringify(Array(part.things).fill("none")), WITHDRAWN, JSON.stringify(shown)]);
+    await tx.run("UPDATE oiksys_proposals SET result='ended', subject=$2, decided=COALESCE(decided, $3), ended=$3 WHERE id=$1", [row.id, title, this.now()]);
   }
 
   /** What an agent is told of who could be meant is written down where everything that it is given of a client is. */
@@ -383,6 +426,7 @@ export class Proposals {
   async prepare(given) {
     const op = this.reads.actions.get(given.operation), person = given.person_id, personal = personalOf(op);
     if (!op) hidden();
+    if (Object.hasOwn(given, "replaces") && !(typeof given.replaces === "string" && UUID.test(given.replaces))) fail(400, "invalid_request", { field: "replaces" });
     if (this.#preparing.has(person)) fail(429, "proposal_limit", { reason: "one_at_a_time" });
     this.#preparing.add(person);
     const began = this.now();
@@ -402,6 +446,9 @@ export class Proposals {
         // It is one that this person sees, so saying what it lacks tells them nothing new.
         for (const one of named.values()) if (op.leaves && !one.project) fail(409, "refused", { reason: "no_project", client: one.name });
         await this.clean(tx, person);
+        // Words that its person may have over the one of before have to fit over this one, and whether there are any is not said.
+        const before = given.replaces && await this.#waitsFor(tx, given, given.replaces);
+        if (before && isWorded(this.reads.actions.get(before.operation)) && !isWorded(op)) fail(409, "refused", { reason: "other_kind" });
         if (personal?.finds) {
           await this.#room(tx, given, active);
           if (!input.ref) await this.#guess(tx, given);
@@ -490,17 +537,21 @@ export class Proposals {
         // A part needs its own client, and the ones where nothing is done and something is read: without them there is nothing to compare with.
         const does = new Set(answer.parts.map(part => part.client.id)), needs = client => JSON.stringify(kept.filter(one => one.id === client || !does.has(one.id)));
         const things = answer.parts.reduce((all, part) => all + part.items.length, 0), own = !people.length && Object.values(op.input).some(({ type, optional }) => type === "person" && optional);
+        // **The one that takes its place is the same one, with everything of it new.** So a yes to what was there before is not good (`seen`), the page shows what there is now, and the words of its person stay over it.
+        const old = given.replaces && await this.#waitsFor(tx, given, given.replaces);
+        if (old) await tx.run("DELETE FROM oiksys_proposal_parts WHERE proposal_id=$1", [old.id]);
         const [row] = await tx.query(`INSERT INTO oiksys_proposals (id, person_id, connection_id, generation, program, grant_id, operation, digest, named, subject, made, result, mail_read_grant)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'prepared',$12) RETURNING *`, [id, person, one.id, one.agents_generation, one.program, grant.grant_id, op.id, digest, JSON.stringify(kept), answer.subject, this.now(), grant.mail_read_grant]);
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'prepared',$12)
+          ON CONFLICT (id) DO UPDATE SET program=$5, grant_id=$6, operation=$7, digest=$8, named=$9, subject=$10, made=$11, decided=NULL, mail_read_grant=$12 RETURNING *`, [old?.id ?? id, person, one.id, one.agents_generation, one.program, grant.grant_id, op.id, digest, JSON.stringify(kept), answer.subject, this.now(), grant.mail_read_grant]);
         for (const [n, part] of answer.parts.entries())
           await tx.run(`INSERT INTO oiksys_proposal_parts (id, proposal_id, n, client_id, needs, things, body, shown, seals, people) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-            [randomUUID(), id, n, part.client.id, needs(part.client.id), part.items.length, JSON.stringify(part.do),
-              JSON.stringify({ items: part.items.map(({ seal, who, ...shown }) => ({ ...shown, who: who.map(({ name }) => name), people: who.map(one => one.person) })), text: part.text, without: part.without, reply: part.reply, message: part.message, letter: part.letter, ...(own ? { for_you: true } : {}) }),
+            [randomUUID(), row.id, n, part.client.id, needs(part.client.id), part.items.length, JSON.stringify(part.do),
+              JSON.stringify({ items: part.items.map(({ seal, who, ...shown }) => ({ ...shown, who: who.map(({ name }) => name), people: who.map(one => one.person) })), text: part.text, without: part.without, reply: part.reply, message: part.message, letter: part.letter, ...(old ? { changed: true } : {}), ...(own ? { for_you: true } : {}) }),
               JSON.stringify(part.items.map(({ seal }) => seal)), part.people ? JSON.stringify(people.filter(one => one.client === part.client.id && part.people.includes(one.id))) : null]);
-        await this.record(tx, { ...row, things }, "prepared");
+        await this.record(tx, { ...row, things }, "prepared", null, old ? CHANGED : null);
         this.reads.check({ given });
         // The agent learns how much is waiting and where. The names of the people of the other project are only for its person.
-        return { result: "prepared", operation: op.id, subject: personal ? op.purpose : answer.subject, things, until: iso(this.now() + DAY), ...(own ? { for_you: true } : {}),
+        return { result: "prepared", id: row.id, operation: op.id, subject: personal ? op.purpose : answer.subject, things, until: iso(this.now() + DAY), ...(own ? { for_you: true } : {}),
           ...(answer.parts[0].reply?.answered ? { answered: true } : {}), ...(op.id === WRITE && await repeatOf(tx, row) ? { repeated: true } : {}),
           clients: personal ? [] : answer.parts.map(part => ({ name: named.get(part.client.id).name, things: part.items.length, without: part.without.length > 0 })) };
       }).catch(async error => {
@@ -582,7 +633,7 @@ export class Proposals {
           // What the provider asks before it leaves. Once it is answered, what they chose.
           ...(!words?.question || row.result === "ended" ? {} : waits ? { question: { ...words.question, answer: undefined } } : words.question.answer ? { answer: { from: words.question.from, ...words.question.answer } } : {}),
           ...(waits ? {} : { state: part.state, made: outcome ? madeOf(outcome) : 0, outcome, reason: part.reason }), ...(words?.lines ? { lines: words.lines } : {}) };
-      }), ...([...texts.values()].some(words => words?.waited) ? { waited: true } : {}) };
+      }), ...([...texts.values()].some(words => words?.waited) ? { waited: true } : {}), ...(waits && [...texts.values()].some(words => words?.changed) ? { changed: true } : {}) };
     // The name of the piece was read in one client. Without that one, it is not said.
     shown.subject = !lost && JSON.parse(row.named).every(({ id }) => clients.has(id)) ? row.subject : null;
     // While the company has the program turned off for agents it is seen, and nobody can say yes to it.
@@ -924,7 +975,8 @@ export async function handleList(store, { path, method, search, person, looking,
 }
 
 export const createListService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:propose", most: 32_768,
-  routes: path => path === PREPARE && (body => (store ? store.prepare(connected(body, "operation", "input")) : hidden())) });
+  routes: path => path === PREPARE && (body => (store ? store.prepare(connected(body, "operation", "input", ...(Object.hasOwn(body ?? {}, "replaces") ? ["replaces"] : []))) : hidden()))
+    || path === WITHDRAW && (body => (store ? store.withdraw(connected(body, "change")) : hidden())) });
 /** Only the way out of the mail says that a mailbox was disconnected, with the credential of its application. */
 export const createMailGoneService = ({ store, left = null, ...door }) => agentDoor({ ...door, allows: ({ name, apps }) => keepsMail(name) && apps.includes(name), most: 4096,
   routes: path => path === MAIL_GONE && (async (body, { name }) => {

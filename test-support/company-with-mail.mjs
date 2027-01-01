@@ -71,6 +71,8 @@ export async function companyWithMail(t, options = {}) {
     };
     /** What the connector asks for an agent: `ask(connection)` lists, and `ask(connection, { operation, who })` reads. `home(connection)`, the Inicio of its person. */
     const ask = (connection, input) => post(connection, ["mail.reply@1", "mail.write@1"].includes(input?.operation) ? "proposals/v1/prepare" : "app-reads/v1/" + (input ? "read" : "list"), input), home = connection => post(connection, "app-reads/v1/home"),
+      /** What it prepared and nobody has said yes to, taken back. */
+      withdraw = (connection, change) => post(connection, "proposals/v1/withdraw", { change }),
       /** What an agent leaves in the Inicio of its person, and what it has seen answered. */
       leave = (connection, waiting, answered = []) => post(connection, "app-reads/v1/leave", { waiting, answered });
     /** What the way out says when a mailbox is not connected any more. `as`, with which credential. */
@@ -82,7 +84,7 @@ export async function companyWithMail(t, options = {}) {
     const onward = (address) => address.replace(PUBLIC_ORIGIN, company.address), back = PUBLIC_ORIGIN + "/buzon/_key/return";
     if (there) Object.assign(there, { onward }).registration.back = back;
     if (office) for (const one of Object.values(Object.assign(office, { onward }).apps)) one.back = back;
-    return { ...company, mail, google: there, microsoft: office, smtp, keep, ask, home, leave, tell,
+    return { ...company, mail, google: there, microsoft: office, smtp, keep, ask, home, withdraw, leave, tell,
       /** What the portal answers the gateway of somebody without a session who opens this address: the front of this company would let them in as its owner. */
       stranger: (uri, module) => fetch(portal + "/internal/auth/v1/verify", { redirect: "manual", headers: { accept: "text/html", "sec-fetch-mode": "navigate", "sec-fetch-site": "cross-site", "x-oiksys-module": module, "x-forwarded-method": "GET", "x-forwarded-uri": uri } }),
       keys: () => readdirSync(folder), round: () => way?.round(),

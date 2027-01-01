@@ -72,7 +72,7 @@ const ROUTER_LINES = {
     'if (url.pathname !== "/internal/eventos/v1/salida/oiksys") return false;': "Internal outbox: extracted by bffRoutes."
   },
   "changes": {
-    'const CARD = "/api/bff/v1/proposal-card";': "Private proposal card, extracted by bffRoutes.",
+    'const CARD = "/api/bff/v1/proposal-card", WITHDRAW = "/internal/proposals/v1/withdraw";': "Private proposal card, and what an agent takes back: extracted by bffRoutes.",
     'const PREPARE = "/internal/proposals/v1/prepare", MAIL_GONE = "/internal/proposals/v1/mail-gone", OWN = "/api/bff/v1/proposals";': "Lists of changes with one yes, extracted by bffRoutes."
   },
   "appReads": {
@@ -197,6 +197,8 @@ function bffRoutes(routers) {
   assert.ok(routers.changes.includes('path === CARD') && routers.changes.includes('if (method !== "GET")'));
   add('GET', capture(routers.changes, /const CARD = "([^"]+)"/, 'one proposal as seen by its person'));
   add('POST', capture(routers.changes, /const PREPARE = "([^"]+)"/, 'prepare a list of changes'));
+  assert.ok(routers.changes.includes('path === WITHDRAW &&'));
+  add('POST', capture(routers.changes, /, WITHDRAW = "([^"]+)"/, 'what an agent takes back'));
   assert.ok(routers.changes.includes('path === MAIL_GONE &&'));
   add('POST', capture(routers.changes, /, MAIL_GONE = "([^"]+)"/, 'a mailbox that was disconnected'));
   for (const [,method] of routers.changes.matchAll(/if \(method === "([A-Z]+)"\)/g)) add(method, capture(routers.changes, /, OWN = "([^"]+)"/, 'lists of changes'));
@@ -579,7 +581,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
   excluded.add('handed-in.edit');
   excluded.add('unsent.list'); excluded.add('unsent.keep');
   excluded.add('agent.downloadClaude');
-  excluded.add('agent.proposalCard');
+  excluded.add('agent.proposalCard'); excluded.add('agent.withdrawList');
   excluded.add('workNotices.read'); excluded.add('workNotices.choose');
   excluded.add('departures.list'); excluded.add('departures.update');
   for (const operation of ['clientCard.directory', 'clientRegistry.archived', 'clientCard.read', 'clientCard.write', 'clientCard.sharing', 'clientCard.share', 'clientCard.writeContact', 'clientCard.removeContact', 'clientCard.logo', 'photos.mine', 'photos.put', 'photos.remove', 'photos.picture']) excluded.add(operation);

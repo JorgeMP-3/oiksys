@@ -47,8 +47,9 @@ export default catalogue({
   // `who`: the name of its person, or null when it is whoever looks.
   yes: {
     yes: (who) => (who === null ? "Dijiste que sí" : `${first(who || nobody)} dijo que sí`), no: (who) => (who === null ? "Dijiste que no" : `${first(who || nobody)} dijo que no`),
-    waiting: (who) => (who === null ? "Falta tu sí" : `Falta el sí de ${who || nobody}`), again: (who) => (who === null ? "Falta otro sí tuyo" : `Falta otro sí de ${who || nobody}`), closed: () => "Ahora no puedes contestar", expired: () => "Nadie contestó", withdrawn: () => "Nadie contestó",
+    waiting: (who) => (who === null ? "Falta tu sí" : `Falta el sí de ${who || nobody}`), again: (who) => (who === null ? "Falta otro sí tuyo" : `Falta otro sí de ${who || nobody}`), closed: () => "Ahora no puedes contestar", expired: () => "Nadie contestó", withdrawn: () => "Nadie contestó", taken: (who) => `Lo retiró ${who === null ? "tu" : "su"} agente`,
   },
+  changed: (who, at) => `Lo cambió ${who === null ? "tu" : "su"} agente ${at}`,
   when: { waiting: (at) => `Caduca ${at}`, again: (at) => `Caduca ${at}`, closed: (at) => `Caduca ${at}`, expired: (at) => `Caducó ${at}`, withdrawn: (at) => `Dejó de valer ${at}` },
   result: {
     waiting: (o) => is(o, "waiting") ?? "Aún no se ha hecho", doing: (o) => is(o, "doing") ?? (o.things > 1 ? `En marcha: ${o.made} de ${o.things}` : "Aún no consta si se ha hecho"), done: (o) => is(o, "done") ?? "Hecho", refused: (o) => is(o, "refused") ?? "No se hizo",

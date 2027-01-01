@@ -266,11 +266,14 @@ export default catalogue({
     client: phrase`Ya no tienes permiso para esto en ${agree("este", "esta")} cliente, así que no se ha seguido.`, access: "Ya no tienes el permiso, o el agente ya no está conectado, así que no se ha seguido.",
     program_off: (program) => `La empresa desactivó ${program ?? "este programa"} para los agentes y no se ha podido terminar en un día.`, late: "No se ha podido terminar en un día.", unavailable: (program) => `${program ?? "El programa"} no ha respondido en un día.`, no_key: (program) => `Tu cuenta${program ? ` de ${program}` : ""} ha estado un día sin conectar.`,
     outside: (program) => `Ya no estás en ese proyecto${program ? ` de ${program}` : ""}, o ahí solo puedes mirar, así que no se ha seguido. Pide a quien lo administra que te añada.`,
+    withdrawn: "Tu agente lo ha retirado. Esto es lo que habías escrito tú.",
     not_theirs: "Ya no es tuya, así que no se ha tocado.", is_over: "Ya estaba cerrada, así que no se ha tocado.", other_day: "Alguien le ha puesto otro día después de prepararlo, y se ha quedado con ese.",
     cannot_receive: "Esa persona ya no puede recibirla.", same_title: "Ya hay otra tarea abierta con ese nombre, que no estaba cuando se preparó o que no habías visto. Si quieres las dos, pídeselo a tu agente.", already_copied: "Esta pieza ya se copió aquí después de prepararlo, y no se ha copiado otra vez.", changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,
   },
   discard: "Descartar", understood: "Entendido", busy: "Un momento…",
   moved: "Algo ha cambiado mientras escribías. Tu texto sigue como lo dejaste: mira a quién va antes de decir que sí.",
+  // The same, when what changed is what the agent prepared.
+  rewritten: "Tu agente lo ha cambiado. Aquí siguen tus palabras, y las suyas están en «Volver a las de tu agente». Mira a quién va antes de decir que sí.",
   problems: {
     reply: "Escribe la respuesta en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
     letter: "Escribe el asunto en una línea y el correo en texto sencillo, sin caracteres ocultos y con un máximo de 200 y 2048 caracteres.",

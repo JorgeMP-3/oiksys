@@ -11,7 +11,8 @@ OikSys as that person: it sees and changes what they can, never more.
 - [`my_home`](../docs/contracts/oiksys-agent-home-v1.md) reads what the person has in Inicio, in its order, and what became of what their agents prepared.
 - [`leave_in_home`](../docs/contracts/oiksys-left-waiting-v1.md) leaves there what the agent read in their mail or in a channel and waits for their answer. Only they see it, and nothing is sent.
 - [Installed reads](../docs/contracts/oiksys-app-reads-v1.md) use `list_app_reads` and `read_app`, and
-  [prepared changes](../docs/contracts/oiksys-proposals-v1.md) use `prepare_change`. Only Tareas
+  [prepared changes](../docs/contracts/oiksys-proposals-v1.md) use `prepare_change`, and
+  `withdraw_change` to take one back while nobody has said yes. Only Tareas
   reaches stock Plane through the way out. No native Plane tools or personal Plane credentials enter the agent path.
 - What each family of tools does and guarantees: [`docs/tools.md`](docs/tools.md). Contracts with the portal's sign-in:
   [`docs/contracts/`](docs/contracts/).
