@@ -19,7 +19,7 @@ const ALLOWED = {
   nexo: "the prefix of technical names that other pieces depend on (`nexo-…`)",
   anuncios: "the name of a piece of the product", cendra: "an invented brand", levante: "an invented client",
   bruno: "an invented person", cai: "an invented person", carla: "an invented person", dora: "an invented person",
-  luis: "an invented person",
+  luis: "an invented person", clara: "an invented person", marta: "an invented person", nora: "an invented person",
 };
 
 // What stays as it is, and why. Not work to do: what has to change first is outside this repository, or it is not written here.

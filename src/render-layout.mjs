@@ -40,7 +40,7 @@ const person = (place, current) => `<!--ok:agent--><details class="ok-who is-${p
 <summary aria-label="${esc(t.person)}"><span class="ok-avatar" aria-hidden="true"><!--ok:initials--></span><span data-ok-arrived></span></summary>
 <div class="ok-who-menu">
 <a class="ok-who-name" href="${PAGES.perfil}"${current === "perfil" ? ' aria-current="page"' : ""}><span class="ok-avatar" aria-hidden="true"><!--ok:initials--></span><span><b><!--ok:name--></b><small>${esc(t.profile)}</small></span></a>
-<!--ok:foot-->
+${place === "top" ? "<!--ok:notices-->" : ""}<!--ok:foot-->
 <div class="ok-modes" role="group" aria-label="${esc(t.mode)}"><button type="button" data-ok-mode-set="light" aria-pressed="false">${esc(t.light)}</button><button type="button" data-ok-mode-set="dark" aria-pressed="false">${esc(t.dark)}</button></div>
 <button type="button" class="ok-btn" data-ok-logout>${esc(t.logout)}</button>
 </div>
@@ -107,7 +107,7 @@ const VIEWS = [["mine", "?"], ["arrived", "?ver=llegado"]];
 export const homePage = ({ guide = INTERFACE_GUIDE, ...o }) => workDocument({ ...o, sheet: false, ground: "hero", current: "home", title: T.titles.home, script: "/_frame/v1/home.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/talk.css", "/_frame/v1/home.css", "/_frame/v1/proposals.css", "/_frame/v1/first-day.css"],
   views: VIEWS.map(([id, href]) => ({ id, label: T.home.views[id], href })), main: `<div class="ok-app-root" data-ok-home${guide && installation(o.site).newInterfaceUntil ? ` data-ok-new-interface="${installation(o.site).newInterfaceUntil}" data-ok-new-guide="${esc(guide)}"` : ""}></div>` });
 /** Clientes: the list, and beside it the open one (clients-view.js). */
-export const clientsPage = (o) => workDocument({ ...o, sheet: false, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/talk.css", "/_frame/v1/client.css", "/_frame/v1/proposed-texts.css", "/_frame/v1/clients-list.css", "/_frame/v1/office.css", "/_frame/v1/client-first.css"],
+export const clientsPage = (o) => workDocument({ ...o, sheet: false, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/talk.css", "/_frame/v1/client.css", "/_frame/v1/client-readers.css", "/_frame/v1/proposed-texts.css", "/_frame/v1/clients-list.css", "/_frame/v1/office.css", "/_frame/v1/client-first.css", "/_frame/v1/client-messages.css"],
   action: { id: "new-client", label: T.clients.new }, main: `<div class="ok-app-root" data-ok-clients data-company-logo="${esc(installation(o.site).logo || "")}"></div>` });
 /**
  * A tool of the team inside the frame: the build leaves the name of the tool and its box to be filled when somebody opens
@@ -119,8 +119,7 @@ export const toolPage = (o) => workDocument({ ...o, current: "tool:[[tool]]", ti
  * asks (aroundModule, src/frame-person.mjs), and public/_frame/v1/mount.js puts the page of the module in its place.
  */
 export const moduleFrame = (o) => workDocument({ ...o, current: "[[current]]", title: "[[title]]", script: "/_frame/v1/mount.js", fresh: false, main: "<!--ok:module-->" }).replace('<div class="ok-frame ', '<div class="ok-frame is-module ');
-/** Todo: everything this person may open. The server writes the list (src/frame-person.mjs), so it needs no reads. */
-export const allPage = (o) => workDocument({ ...o, current: "all", title: T.titles.all, script: "/_frame/v1/all.js", styles: ["/_frame/v1/applications.css"],
-  main: `<div class="ok-all"><p class="ok-all-filter"><label><span class="ok-sr">${esc(T.all.filter)}</span><input type="search" placeholder="${esc(T.all.filter)}" autocomplete="off" spellcheck="false" enterkeyhint="done" data-ok-all-filter></label></p>
-<!--ok:catalogue-->
-<p class="ok-none" role="status" data-ok-all-none hidden><b>${esc(T.all.none)}</b></p></div>` });
+/** Aplicaciones. The links still work if the script that brings today's work never arrives. */
+export const allPage = (o) => workDocument({ ...o, sheet: false, ground: "hero", current: "all", title: T.titles.all, script: "/_frame/v1/all.js",
+  styles: ["/_frame/v1/pieces.css", "/_frame/v1/home.css", "/_frame/v1/applications.css"],
+  main: `<div class="ok-all" data-ok-applications><!--ok:catalogue--></div>` });

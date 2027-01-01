@@ -192,6 +192,9 @@ and `dueno` as above, and:
   [can be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application).
   [Installed applications](oiksys-work-v1.md#installed-applications) says what the first two answer. The portal asks for them only with
   `"menu": true`, because a row opens the page, and for whoever has an action called `leer`. `cliente` also needs `por_cliente`.
+  For Buzón and Slack, [`mail.recent@1`](oiksys-mail-v1.md#the-last-messages-with-a-client) and
+  [`slack.recent@1`](oiksys-outside-mcp-v1.md#the-channel-on-a-client-card) declare the client scope on
+  the read and use that same endpoint for personal messages. The account permission remains personal.
   An update can add either address or both under those conditions. Existing addresses stay in place.
   With `leer` in `busqueda`, the search of the portal asks the application [what it finds](oiksys-work-v1.md#what-an-application-finds)
   at `/api/<path>/v1/buscar`. Any other action there is reserved: nothing reads it yet.

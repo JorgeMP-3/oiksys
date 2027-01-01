@@ -112,9 +112,24 @@ With the session of whoever administers (`can_manage_roles`; otherwise 403). The
 | Route | What it does |
 |---|---|
 | `GET /api/admin/client-registry` | The same answer as the read for services |
-| `POST /api/admin/client-registry` | A new client: `{name, plane_project_id?, reason?}`. 201 with the client |
+| `POST /api/admin/client-registry` | A new client: `{name, line?, plane_project_id?, reason?}`. 201 with the client |
 | `PATCH /api/admin/client-registry/{id}` | A change: `{version, name?, state?, plane_project_id?, reason?}`. `plane_project_id: null` unlinks. 200 with the client |
 | `GET /api/admin/client-registry/{id}/plane-links` | The history of the link, from the newest to the oldest |
+
+The optional `line` is the first line of the [card](oiksys-client-card-v1.md), with the same limits and permissions.
+Null and blank lines are omitted. All others are kept in the same transaction. An invalid line (400) or lack of access to write the
+new card (403) returns `client_line` and creates nothing. Registering a client still grants no permission.
+
+For administrators of the team, `GET /api/bff/v1/archived-clients` returns the archived entries and the corresponding
+last archive record in the audit log. A later rename does not change it.
+
+```json
+{"schema_version":"oiksys.archived-clients.v1","clients":[{"id":"cl_…","name":"Taberna del Puerto","state":"archived","version":2,
+ "archived":{"by":{"id":"<uuid>","display_name":"Marta Gil"},"at":"2026-12-30T12:00:00.000Z"}}]}
+```
+
+`archived` is null without a record and the display name can be empty. Private, never stored, no catalogue capability.
+400 with parameters, 401 without a session, 403 without administration access, 405 for other methods, 503 on read failure.
 
 The two writes answer with the client and `schema_version: "oiksys.client-registry.cliente.v1"`. `reason` is optional
 text, up to 500 characters, kept with the link. OikSys does not ask Plane whether the project exists.

@@ -1,6 +1,6 @@
 # One way of working
 
-**Since 30 December 2026 it begins with a single guide,** «how we make an offer», in 2 or 3 hours of [block 3](plan.md#next). The rest of this plan waits for what that guide shows.
+**Since 30 December 2026 it begins with a single guide,** «how we make an offer», in 2 or 3 hours of [block 3](plan.md#the-six-blocks). The rest of this plan waits for what that guide shows.
 
 - In the installed test agency, neither Marta's Claude Code nor Luis's Codex found the [guide](offer.txt) saved and confirmed in «La oficina» → «Lo que sabemos» when asked for a January offer for Cocinas Brizal.
 - With a [hint in the connector](contracts/oiksys-context-v1.md#what-the-agent-gets), both read the guide and the client's terms. In four trials they filled in the same four fields, asked for the missing end date or previous price and held back the ad.
@@ -15,7 +15,7 @@
 **Agents follow a way. Nobody knows whether people write one,** and a poor version of this exists already: a text in «Lo que sabemos» holds 2,000 characters, with author, versions and confirmation, and agents read it. The six steps of my trial take about 700.
 
 - **Now costs** about 16 hours of agents and test places, while [the opening](https://github.com/JorgeMP-3/oiksys/blob/JorgeMP-3/plan-going-live/docs/going-live.md) needs them too. If nobody writes, a permission, some tables and a page stay to be looked after.
-- **Waiting costs** two weeks in which a way has no draft. For jobs other than offers the person still has to name «La oficina» for their agent to find it.
+- **Waiting costs** two weeks in which a way has no draft. Since 31 December 2026 the agent finds there what they ask of the company [without anybody naming «La oficina»](contracts/oiksys-context-v1.md#what-the-agent-gets).
 
 **The test, in three lines:**
 

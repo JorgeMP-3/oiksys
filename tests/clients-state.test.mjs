@@ -5,12 +5,12 @@ import { createClients } from "../public/_frame/v1/clients-state.js";
 import { applicationRows } from "../public/_frame/v1/home-model.js";
 
 const ID = (n) => "cl_" + String(n).padStart(26, "0"), tick = () => new Promise((done) => setTimeout(done));
-function setup({ search = "", blocks = ["ads", "context"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, figures, manages, done } = {}) {
+function setup({ search = "", blocks = ["ads", "context"], block = {}, registry = [{ id: ID(1), name: "Uno", state: "active", version: 3 }], answers = [], send, work = {}, figures, manages, done, contacts, archived, drafts } = {}) {
   let query = search, list = [{ id: ID(1), name: "Uno", plane: "p1" }, { id: ID(2), name: "Dos", plane: null }];
   const asked = [], sent = [], history = [];
   const BLOCKS = { ads: { periodic: true, read: async (one, period) => { asked.push(["ads", one.id, period.key]); return block.ads ? block.ads(one, period) : { kind: "ready" }; } }, context: { read: async (one) => { asked.push(["context", one.id]); return { kind: "empty" }; } } };
-  const clients = createClients({ blocks: blocks.map((id) => ({ id })), figures: Boolean(figures), manages, done,
-    reads: { clients: async () => { if (typeof list === "function") return { clients: await list(), missing: null }; if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, registry: async () => { const now = typeof registry === "function" ? registry() : registry; if (now instanceof Error) throw now; return now; }, block: (id) => BLOCKS[id] ?? block[id] ?? null },
+  const clients = createClients({ blocks: blocks.map((id) => ({ id })), figures: Boolean(figures), manages, done, drafts,
+    reads: { contacts, archived, clients: async () => { if (typeof list === "function") return { clients: await list(), missing: null }; if (!Array.isArray(list)) throw list; return { clients: list, missing: null }; }, figures: figures ?? (async () => ({ of: new Map(), totals: null })), work, registry: async () => { const now = typeof registry === "function" ? registry() : registry; if (now instanceof Error) throw now; return now; }, block: (id) => BLOCKS[id] ?? block[id] ?? null },
     send: send ?? (async (url, body, method = "POST") => { sent.push([method, url, body]); const answer = answers.shift(); if (!answer) throw new Error("lost"); return answer; }),
     address: { search: () => query, push: (next) => { query = next === "?" ? "" : next; history.push(query); }, replace: (next) => { query = next; } } });
   return { clients, asked, sent, history, query: () => query, list: (next) => { list = next; } };
@@ -29,6 +29,28 @@ test("the open client, the filter and the period are in the address, and Back fi
   clients.open(null);
   assert.equal(history.length, 3);
   assert.equal(clients.state().focus.key, ID(1), "whoever closes a client goes back to it");
+});
+
+test("client readers stay off the directory and a late list never replaces a refusal on returning to that client", async () => {
+  const calls = [], colleagues = { current: true, read: async ({ id }) => { const read = Promise.withResolvers(); calls.push({ id, ...read }); return read.promise; } };
+  const { clients } = setup({ blocks: ["colleagues"], block: { colleagues } });
+  await clients.start();
+  assert.equal(calls.length, 0);
+  clients.open(ID(1));
+  calls[0].resolve({ kind: "ready", people: [], unnamed: 0 });
+  await tick();
+  assert.equal(clients.answer("colleagues").kind, "ready");
+  const early = clients.retry("colleagues");
+  assert.equal(clients.answer("colleagues").kind, "loading");
+  clients.open(ID(2));
+  clients.open(ID(1));
+  calls[3].reject({ status: 403 });
+  calls[2].resolve({ kind: "ready", people: [{ name: "Ana" }], unnamed: 0 });
+  await tick();
+  calls[1].resolve({ kind: "ready", people: [{ name: "Luis" }], unnamed: 0 });
+  await early;
+  assert.equal(clients.answer("colleagues").refused, true);
+  assert.equal(clients.answer("colleagues").people, undefined);
 });
 
 test("the position of a match stays out of the client's own link and the next client", async () => {
@@ -887,4 +909,58 @@ test("a part that is missing, or more than what is here, is said beside the name
   await clients.readWork();
   assert.deepEqual(said(), [true, false]);
   for (const [next, now] of [[{ more: [{ id: "tasks", href: null }] }, [false, true]], [{ next: "c" }, [false, true]], [{}, [false, false]]]) { more = next; await clients.fresh(); assert.deepEqual(said(), now); }
+});
+
+test("The preview does not bring back contacts from a previous list or a refused read", async () => {
+  const who = { of: new Map([[ID(1), [{ name: "Rosa" }]]]), writes: new Set([ID(1)]) };
+  let release, source = async () => who, calls = 0;
+  const { clients } = setup({ contacts: () => { calls++; return source(); } });
+  await clients.start();
+  assert.equal(calls, 1);
+  assert.deepEqual(clients.state().contacts.of.get(ID(1)), [{ name: "Rosa" }]);
+  source = () => new Promise(resolve => { release = resolve; });
+  const slow = clients.readDirectory();
+  source = async () => { throw failed(403); };
+  await clients.fresh(true);
+  release(who);
+  await slow;
+  assert.equal(clients.state().contacts.kind, "down");
+  assert.equal(clients.state().contacts.of.size, 0);
+});
+
+test("The archive press is about the name and version on screen, even if somebody renames it first", async () => {
+  const one = { id: ID(1), name: "Uno", state: "active", version: 3 };
+  for (const changed of [true, false]) {
+    const version = changed ? { ...one, version: 4, name: "Otra tienda" } : one;
+    const { clients, sent } = setup({ manages: true, registry: [version], answers: [{ status: 200, body: { ...one, version: 4, state: "archived" } }] });
+    await clients.start();
+    await Promise.all([clients.archive(one, Promise.resolve(version)), clients.archive(one, Promise.resolve(version))]);
+    if (changed) {
+      assert.equal(sent.length, 0);
+      assert.equal(clients.state().form.problem.kind, "renamed");
+    } else assert.deepEqual(sent, [["PATCH", "/api/admin/client-registry/" + ID(1), { version: 3, state: "archived" }]]);
+  }
+});
+
+test("A new client keeps its two fields until the registry accepts both", async () => {
+  const store = new Map(), drafts = { get: key => store.get(key), set: (key, value) => value ? store.set(key, value) : store.delete(key) };
+  const again = () => setup({ manages: true, drafts, archived: async () => [], answers: [
+    { status: 403, body: { error: { code: "client_line" } } }, { status: 201, body: { id: ID(2), name: "Dos" } },
+  ] });
+  const first = again();
+  await first.clients.start();
+  await first.clients.ask("create");
+  first.clients.type("Dos", "Una tienda");
+  const { clients, sent } = again();
+  await clients.start();
+  await clients.ask("create");
+  await clients.save();
+  assert.equal(clients.state().form.problem.kind, "deniedLine");
+  assert.deepEqual(sent[0][2], { name: "Dos", line: "Una tienda" });
+  assert.equal(store.size, 1);
+  clients.type("Dos", "");
+  await clients.save();
+  assert.deepEqual(sent[1][2], { name: "Dos" });
+  assert.equal(store.size, 0);
+  assert.equal(clients.client().id, ID(2));
 });

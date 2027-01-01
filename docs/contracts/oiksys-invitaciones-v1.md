@@ -20,7 +20,7 @@ they are 404. Everything here needs `can_manage_roles` and a sign-in with the se
 
 | `state` | Meaning |
 |---|---|
-| `prepared` | The person is there, with their role and clients, and nobody has written to them. Only [a list](oiksys-lists-v1.md) leaves one like this |
+| `prepared` | The person is there, with their role and clients, and nobody has written to them. Only [a list](oiksys-lists-v1.md) leaves one like this. Until they are invited nobody is offered them to answer a question, and an agent that names somebody to write to does not find them |
 | `pending` | Saved. The accounts service has not confirmed it yet |
 | `sent` | The accounts service has sent it |
 | `resend_pending`, `cancel_pending` | A resend or a cancellation is waiting for the accounts service |

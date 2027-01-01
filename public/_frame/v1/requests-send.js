@@ -37,7 +37,7 @@ export function createSending({ read, send, drafts, finished, left }) {
   async function look(sure = false) {
     const { id } = now, own = ++turn, late = () => own !== turn || !isOpen(id);
     try {
-      const body = await read(addressOf(id)), request = body?.schema_version === SCHEMA && body.request?.id ? body.request : unread();
+      const [body] = await Promise.all([read(addressOf(id)), drafts.load?.()]), request = body?.schema_version === SCHEMA && body.request?.id ? body.request : unread();
       if (late()) return;
       if (request.state !== "prepared") return gone(id);
       const again = now.kind === "gone" && now.form;
@@ -57,6 +57,8 @@ export function createSending({ read, send, drafts, finished, left }) {
 
   /** Asks it, with these words and to this area. Gives what went wrong, or null. */
   async function put(id, { client, about }, question, area) {
+    // With the words of the agent again, the portal has to know that nothing of theirs is over them.
+    await drafts.ready?.(key(id));
     const answer = await send(addressOf(id), { client_id: client.id, area, question, about }, "PUT").catch(() => null);
     if (!yes(answer)) return problemOf(answer);
     drafts.set(key(id), null);
@@ -64,15 +66,24 @@ export function createSending({ read, send, drafts, finished, left }) {
     finished(id, "sent", lineOf(question));
     return null;
   }
-  /** As it is. What was half changed is not what they have in front, and does not go. */
+  /** The words that they have in front: theirs, if they have changed the ones of their agent, in this page or in another one. `area`: also to whom, that is seen where it is chosen. */
+  function front() {
+    const { id, request } = now, kept = half(id), own = kept?.question.trim() ? kept : null, question = own?.question ?? request.question;
+    return { question, mine: Boolean(own) && clean(question) !== clean(visible(request.question)), area: Boolean(own) && own.area !== request.area.id };
+  }
+  /** What they have in front, as it is. */
   async function submitAsIs() {
     if (!now?.request || now.busy || now.form) return;
-    const { id, request } = now;
+    const { id, request } = now, { question, mine, area } = front(), words = mine ? clean(question) : request.question;
+    // What cannot go like that is said where it is written.
+    if (area || lacksOf(words, request.area.id)) return change();
     amend({ busy: "sending", problem: null });
-    const kind = await put(id, request, request.question, request.area.id);
+    const kind = await put(id, request, words, request.area.id);
     if (!kind || !isOpen(id)) return;
     // Other words with that identifier: it was sent from somewhere else.
     if (["gone", "different"].includes(kind)) return gone(id);
+    // They have written others in another page: they are read, and they are in front.
+    if (kind === "corrected") await drafts.load?.().catch(() => {});
     if (kind === "area") await look();
     if (isOpen(id) && now.kind === "ready") amend({ busy: null, problem: kind === "area" ? null : kind });
   }
@@ -88,6 +99,9 @@ export function createSending({ read, send, drafts, finished, left }) {
   }
 
   // ── Changing it before it goes ──
+  /** The words of the agent again. Theirs are at hand until they write others or leave it. */
+  function restore() { if (!now?.request || now.busy) return; const back = drafts.get(key(now.id)); drafts.set(key(now.id), null); amend({ problem: null, back }); }
+  function mineAgain() { if (!now?.back || now.busy) return; drafts.set(key(now.id), now.back); amend({ problem: null, back: null }); }
   const keep = () => { const { question, area } = now.form, { request } = now; drafts.set(key(now.id), request && question === visible(request.question) && area === request.area.id ? null : JSON.stringify({ question, area: area ?? "" })); };
   function change() {
     if (!now?.request || now.busy) return;
@@ -106,7 +120,7 @@ export function createSending({ read, send, drafts, finished, left }) {
   function type(changed) {
     if (!now?.form || now.form.busy) return;
     const { problem } = now.form, said = problem && !["unknown", "denied", "gone", "away"].includes(problem.kind);
-    now = { ...now, form: { ...now.form, ...changed, ...(said ? { problem: null } : {}) } };
+    now = { ...now, back: null, form: { ...now.form, ...changed, ...(said ? { problem: null } : {}) } };
     keep();
     if (said || "area" in changed) tell();
   }
@@ -121,15 +135,17 @@ export function createSending({ read, send, drafts, finished, left }) {
     if (!now?.form || !now.request || now.form.busy) return;
     const { id, request, form } = now, question = clean(form.question), lacks = lacksOf(question, form.area);
     if (lacks) return inForm({ problem: lacks });
+    keep();
     inForm({ busy: true, problem: null });
     const kind = await put(id, request, question, form.area);
     if (!kind || !isOpen(id) || !now.form) return;
     inForm({ busy: false, problem: { kind: kind === "different" ? "gone" : kind } });
+    if (kind === "corrected") return drafts.load?.().catch(() => {});
     // Whether it is that they do not see that client any more, only the question says.
     if (["gone", "denied"].includes(kind)) return look();
     if (kind === "area") { await areas(); if (isOpen(id) && now.form?.area === form.area) inForm({ area: null }); }
   }
 
-  return { open, leave, look, send: submitAsIs, discard, change, areas, type, close, submit, subscribe,
-    state: () => now, half: (id) => Boolean(half(id)), writing: (id) => isOpen(id) && Boolean(now.form) };
+  return { open, leave, look, send: submitAsIs, discard, change, areas, type, close, submit, restore, mineAgain, front, subscribe,
+    state: () => now, half: (id) => Boolean(half(id)), unkept: (id) => Boolean(drafts.failed?.(key(id))), keep: (id) => drafts.again?.(key(id)), writing: (id) => isOpen(id) && Boolean(now.form) };
 }

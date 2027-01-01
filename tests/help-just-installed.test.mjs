@@ -39,29 +39,31 @@ for (const { name, launch, context } of browsers()) {
       assert.equal(Object.keys(said)[0], "Tu primer día");
       assert.doesNotMatch(said["Tu primer día"], /Guía completa/);
       assert.match(said["Falta algo que deberías ver"], /puede que no tengas permiso para verlo\. Dátelo en Administración\./);
-      assert.match(said["Añadir una ficha en Clientes"], /Quien tiene permiso para ver todas las fichas también verá la nueva/);
-      assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregúntaselo|\{|null|undefined/);
+      assert.match(said["Añadir un cliente en Clientes"], /Quien tiene permiso para ver todos también lo verá/);
+      for (const title of ["Tu primer día", "Qué hay en cada sitio", "Falta algo que deberías ver"]) assert.doesNotMatch(said[title], /herramienta/);
+      assert.match(said["Instalarlo en tu ordenador"], /Chrome o Edge.*«Instalar».*Safari.*«Archivo».*«Añadir al Dock»/);
+      assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregunta a|\{|null|undefined/);
       assert.match(said["Contar un problema y seguirlo"], /Los que cuenta tu equipo están en Inicio hasta que alguien los contesta/);
       // Each one opens what it says, and what it names is there.
       const follow = async (title, link) => { await go(HELP); await page.locator(".ok-row-main", { hasText: title }).click(); await page.locator(".ok-panel").getByRole("link", { name: link }).click(); };
-      await follow("Añadir una ficha en Clientes", "Abrir Clientes");
+      await follow("Añadir un cliente en Clientes", "Abrir Clientes");
       await page.getByRole("button", { name: "Nuevo cliente" }).waitFor();
       await follow("Dejar entrar a otra persona", "Abrir Administración");
-      await page.getByRole("button", { name: "Invitar", exact: true }).waitFor();
+      await page.locator(".adp-put").getByRole("button", { name: "Invitar", exact: true }).waitFor();
       await page.locator(".adm-row", { hasText: "Lucía Roble" }).waitFor();
-      await follow("Ordenar tu menú", "Abrir Tu menú");
-      await page.locator(".ok-order li").first().waitFor();
+      await follow("Consultar tus permisos", "Abrir Mi perfil");
+      await page.locator("[data-part=permisos]").first().waitFor();
     });
 
     open("whoever does not administer is told whom to ask, by name", "empleado", async ({ page, go, answers }) => {
       await go(HELP);
-      await page.locator(".ok-help-end").getByText("Pregúntaselo a Lucía Roble.").waitFor();
+      await page.locator(".ok-help-end").getByText("Pregunta a Lucía Roble.").waitFor({ state: "attached" });
       const said = await answers();
       assert.match(said["Falta algo que deberías ver"], /Pídeselo a Lucía Roble\./);
       // Nobody shares a problem there: whoever tells it reads it, and what they are answered.
       assert.match(said["Contar un problema y seguirlo"], /Lo recibe quien administra\. Cuando te contesten, lo verás en Inicio, en «Avisos», y en «Problemas»\./);
       assert.doesNotMatch(Object.values(said).join(" "), /compart/);
-      assert.deepEqual(Object.keys(said).filter((title) => /Añadir una ficha|Dejar entrar/.test(title)), []);
+      assert.deepEqual(Object.keys(said).filter((title) => /Añadir un cliente|Dar o quitar|Dejar entrar/.test(title)), []);
       assert.doesNotMatch(Object.values(said).join(" "), /Dátelo/);
     });
 
@@ -74,8 +76,9 @@ for (const { name, launch, context } of browsers()) {
       await page.getByText("Nadie ha contado ningún problema").waitFor();
       assert.deepEqual([new URL(page.url()).pathname, new URL(page.url()).searchParams.get("ver")], [HELP, "problemas"]);
       await page.goto(new URL("/next/todo/", page.url()).href);
-      assert.match(await page.locator("main").getByRole("link", { name: /^Ayuda/ }).innerText(), /^Ayuda\s+Guías\.?$/, "Menú completo does not say that there are news");
-      const menu = await page.locator(".ok-topbar a, .ok-bar a").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
+      const catalogue = await page.locator("#ok-data").evaluate((node) => JSON.parse(node.textContent).catalogue);
+      assert.match(catalogue.flatMap(({ items }) => items).find(({ href }) => href === HELP).about, /^Guías\.?$/, "the entry for Ayuda does not promise news");
+      const menu = await page.locator("[data-ok-who] a, .ok-bar a").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
       assert.deepEqual([menu.includes(HELP), menu.filter((href) => /noticias|incidencias/.test(href))], [true, []]);
     });
   });

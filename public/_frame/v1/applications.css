@@ -1,1 +1,207 @@
-/* OikSys frame v1 · the page «Aplicaciones». */
+/* Aplicaciones. The same bar and three widths as Inicio. Without a script, keep the server's links. */
+.ok-work[data-ok-current="all"] {
+  --lead: var(--ok-hero); --on-lead: var(--ok-on-hero); --beside: 23.25rem;
+  --paper: var(--ok-surface); --pad: var(--ok-topbar-pad, 1.25rem); --late: var(--ok-bad); --on-late: var(--ok-surface);
+  --ok-topbar-ground: var(--lead); --ok-topbar-me-ground: var(--ok-surface);
+}
+[data-ok-mode="dark"] .ok-work[data-ok-current="all"] { --paper: var(--ok-hero); --late: oklch(from var(--ok-bad) 0.55 0.18 h); --on-late: var(--ok-fg); }
+.ok-all.is-live { padding: 0; min-width: 0; }
+.ok-applications { font: 400 1.0625rem / 1.42 var(--ok-font); background: var(--paper); color: var(--ok-fg); overflow-wrap: anywhere; }
+.ok-applications a:not(.ok-btn) { color: inherit; text-decoration: none; }
+.ok-applications :is(h2, h3) { color: inherit; text-wrap: balance; }
+.ok-applications h2:not(.ok-sr) { font: var(--ok-head-weight) 2rem / .99 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); margin-top: .75rem; }
+.ok-applications h3 { font: 740 1.25rem / 1.2 var(--ok-font-head); letter-spacing: -.018em; }
+.ok-applications small { display: block; color: var(--ok-fg-2); font-size: .9375rem; }
+.ok-applications .ok-btn { min-height: 2.875rem; white-space: normal; }
+.ok-applications .ok-app-failed button { min-height: 2.75rem; background: none; color: inherit; border: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+.ok-applications .ok-programs-sign { width: var(--sign, 2.75rem); height: var(--sign, 2.75rem); flex: none; }
+.ok-work .ok-applications .ok-programs-sign .ok-ic { width: 65%; height: 65%; }
+.ok-app-name { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem 1rem; }
+.ok-app-name a { display: flex; align-items: center; min-height: 2.75rem; gap: .8125rem; font-size: 1.1875rem; line-height: 1.2; }
+.ok-app-name b { font-weight: 680; text-decoration: underline; text-underline-offset: .3125rem; text-decoration-thickness: 1px; }
+[data-ok-mode="dark"] .ok-app-name b { text-decoration-color: var(--ok-accent); }
+.ok-app-name a:hover b { text-decoration-thickness: 2px; }
+.ok-applications :is(.ok-team, .ok-plan, .ok-app-left) a:not(.ok-btn, .ok-app-name a, .ok-app-task) { color: var(--ok-link); text-decoration: underline; text-underline-offset: .15em; }
+
+/* The answer belongs to the layer. The previews fit together at their own proportions. */
+.ok-campaign { display: grid; align-items: center; gap: 2.5rem; background: var(--lead); color: var(--on-lead); padding: .375rem var(--pad) 2.125rem; }
+.ok-campaign :is(a, button):focus-visible { outline-color: var(--on-lead); }
+:root:not([data-ok-mode="dark"]) .ok-campaign .ok-programs-sign { color: var(--lead); background: var(--on-lead); }
+.ok-campaign h2:not(.ok-sr) { margin-top: 1rem; font-size: 3.125rem; }
+.ok-needed { display: flex; align-items: center; gap: .875rem; font-size: 1.125rem; }
+.ok-campaign .ok-needed { margin-top: 1.5rem; }
+.ok-campaign .ok-lead-do { margin-top: 1.625rem; }
+.ok-campaign kbd { display: inline-grid; place-items: center; height: 1.375rem; padding: 0 .375rem; border: 1px solid currentColor; border-radius: var(--ok-r-ctl); font: 600 .75rem / 1 var(--ok-font-num); }
+.ok-previews { display: flex; align-items: start; gap: 1.125rem; min-width: 0; }
+.ok-previews a { flex: var(--r) 1 0; min-width: 0; max-width: calc(var(--r) * 46dvh); }
+.ok-previews .ok-shot { aspect-ratio: var(--r); box-shadow: var(--ok-shadow); }
+.ok-previews a > span:last-child { display: flex; align-items: center; gap: .625rem; margin-top: .875rem; font-size: 1rem; line-height: 1.2; }
+.ok-previews b { font-weight: 660; }
+.ok-previews a:has(small) > span:last-child { align-items: start; }
+.ok-previews a small { margin-top: .125rem; color: inherit; opacity: .9; font-size: .9375rem; line-height: 1.3; }
+.ok-work .ok-previews .ok-logo { flex: none; --s: 1.875rem; }
+.ok-applications :is(.ok-previews, .ok-other-apps, .ok-visits) a:hover b, .ok-app-task:hover b { text-decoration: underline; text-underline-offset: .2em; }
+@media (prefers-reduced-motion: no-preference) {
+  .ok-previews a { transition: transform .18s ease-out; }
+  .ok-previews a:hover { transform: translateY(-.25rem); }
+}
+
+/* The company's day, from top to bottom. */
+.ok-appointments { display: flex; flex-direction: column; min-width: 0; padding: .75rem 1.75rem 2.125rem; background: var(--ok-surface); }
+.ok-visits { --axis: 2.6875rem; --dot: 1.25rem; --offset: 2rem; position: relative; flex: 1; min-height: 26.25rem; margin: 2.125rem 0 .875rem; }
+.ok-visits i, .ok-visits i::before { position: absolute; width: 2px; height: 100%; left: calc(var(--axis) - 1px); background: var(--ok-line); }
+.ok-visits i::before { content: ""; left: -1px; width: 4px; height: var(--at); background: var(--ok-accent); }
+.ok-visits > span { position: absolute; top: var(--at); transform: translateY(-50%); font: 500 .875rem / 1 var(--ok-font-num); color: var(--ok-fg-3); }
+.ok-visits > time { position: absolute; top: var(--at); left: var(--axis); width: var(--dot); height: var(--dot); border-radius: 50%; background: var(--ok-accent); box-shadow: 0 0 0 4px var(--ok-surface); transform: translate(-50%, -50%); }
+.ok-visits > time b { position: absolute; top: 50%; left: var(--offset); transform: translateY(-50%); font: 700 1rem / 1 var(--ok-font-num); }
+.ok-visits a { position: absolute; left: var(--axis); right: 0; top: var(--at); margin-top: -.8125rem; display: flex; align-items: start; gap: .875rem; min-height: 2.75rem; padding-left: var(--offset); font-size: 1.03125rem; line-height: 1.28; }
+.ok-visits a::before { content: ""; position: absolute; left: calc(var(--dot) / -2); top: .6875rem; width: var(--dot); height: 4px; background: var(--ok-fg); }
+.ok-visits a b { display: block; font: 700 1.3125rem / 1.2 var(--ok-font-num); letter-spacing: -.04em; }
+.ok-work .ok-visits .ok-logo { --s: 3.25rem; flex: none; }
+.ok-visits small { margin-top: .125rem; }
+.ok-visits[data-list] { min-height: 0; }
+.ok-visits[data-list] a { position: relative; inset: auto; margin: 0 0 1.5rem; padding-left: 0; }
+.ok-visits[data-list] a::before { display: none; }
+
+/* Tasks, what the team has made, applications without news and finally the programs outside. */
+.ok-app-more-work { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-content: start; gap: 1.875rem 3.5rem; padding: 1.75rem var(--pad) 2.5rem; }
+.ok-plan { grid-row: span 2; }
+.ok-plan > p { margin-top: .75rem; max-width: 34ch; font-size: 1.125rem; line-height: 1.4; color: var(--ok-fg-2); }
+.ok-plan > .ok-btn { margin-top: 1.25rem; }
+.ok-app-tasks { display: grid; gap: .625rem; margin-top: 1rem; }
+.ok-app-task { display: flex; align-items: center; gap: 1rem; min-height: 2.75rem; line-height: 1.25; }
+.ok-app-task .ok-date { flex: none; }
+.ok-app-task .ok-date[data-late] strong { color: var(--ok-bad); }
+.ok-app-task b { display: block; font-weight: 680; }
+.ok-app-task small { margin-top: .125rem; }
+.ok-app-task small[data-late] { color: var(--ok-bad); font-weight: 650; }
+.ok-app-task .ok-for-client { display: none; }
+.ok-plan .ok-app-more, .ok-team-gallery, .ok-app-item { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.ok-app-links { display: flex; flex-wrap: wrap; gap: .375rem 1.75rem; }
+.ok-app-links .ok-ic { margin-left: .5rem; width: 1.125rem; height: 1.125rem; }
+.ok-team { display: grid; gap: 1.625rem; align-content: start; --ok-around: var(--paper); }
+.ok-team article { display: flex; align-items: start; gap: 1.25rem; }
+.ok-team article > .ok-programs-sign { --sign: 4.75rem; }
+.ok-work .ok-team article > .ok-agent { --s: 3.75rem; margin-right: 1rem; }
+.ok-work .ok-team .ok-agent > .ok-face { --s: 2rem; }
+.ok-team article p { color: var(--ok-fg-2); margin-top: .375rem; line-height: 1.35; }
+.ok-team .ok-app-name + h3 { margin-top: .5rem; }
+.ok-team-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .875rem; }
+.ok-other-apps { display: grid; gap: 1rem; align-content: start; }
+.ok-other-apps a:not(.ok-app-item) { display: flex; gap: .875rem; align-items: start; line-height: 1.3; }
+.ok-other-apps b { display: block; font-size: 1.1875rem; font-weight: 680; line-height: 1.2; }
+.ok-other-apps small { margin-top: .1875rem; text-wrap: balance; }
+.ok-other-apps .ok-app-item { display: flex; text-decoration: underline; margin-left: 3.625rem; }
+.ok-app-outside { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; align-content: start; }
+.ok-app-outside > small { flex: 1 1 100%; }
+.ok-app-left { grid-column: 1/-1; color: var(--ok-fg-2); text-wrap: balance; }
+
+@media (min-width: 60rem) {
+  .ok-work[data-ok-current="all"]:has(.ok-appointments) { --ok-topbar-cols: minmax(0, 1fr) var(--beside); }
+  .ok-applications { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .ok-applications:has(.ok-appointments) { grid-template-rows: max-content auto; grid-template-columns: minmax(0, 1fr) var(--beside); }
+  .ok-campaign:has(.ok-previews) { grid-template-columns: minmax(0, 18.75rem) minmax(0, 1fr); }
+  .ok-app-more-work { grid-column: 1; }
+  .ok-appointments { grid-area: 1/2/3/3; position: sticky; top: var(--ok-topbar-h); height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); overflow: auto; scrollbar-width: thin; }
+  .ok-applications[data-admin] .ok-team { order: -1; grid-row: span 2; }
+  .ok-applications[data-admin]:has(.ok-team) .ok-plan { grid-row: auto; }
+  .ok-applications[data-admin]:has(.ok-team) .ok-plan h2 { font-size: 1.25rem; letter-spacing: -.018em; font-weight: 740; font-stretch: normal; }
+}
+@media (max-width: 85rem) {
+  .ok-work[data-ok-current="all"] { --beside: 21rem; }
+  .ok-campaign:has(.ok-previews) { grid-template-columns: minmax(0, 15.625rem) minmax(0, 1fr); gap: 1.75rem; }
+  .ok-campaign h2:not(.ok-sr) { font-size: 2.625rem; }
+  .ok-appointments { padding-inline: 1.375rem; }
+}
+@media (min-width: 105rem) {
+  .ok-work[data-ok-current="all"] { --beside: 27.5rem; }
+  .ok-campaign:has(.ok-previews) { grid-template-columns: minmax(0, 26.25rem) minmax(0, 1fr); }
+  .ok-campaign h2:not(.ok-sr) { font-size: 4.25rem; }
+}
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-work[data-ok-current="all"]:has(.ok-campaign, .ok-appointments) { --beside: clamp(28.75rem, 15.2vw, 33.75rem); --third: 34.5vw; --ok-topbar-me-ground: var(--paper); }
+  .ok-work[data-ok-current="all"]:has(.ok-campaign):has(.ok-appointments) { --ok-topbar-cols: minmax(0, 1fr) var(--beside) var(--third); }
+  .ok-work[data-ok-current="all"]:has(.ok-campaign):has(.ok-appointments) .ok-topbar { background: var(--ok-surface); }
+  .ok-applications:has(.ok-campaign):has(.ok-appointments) { grid-template-rows: minmax(0, 1fr); grid-template-columns: var(--ok-topbar-cols); align-items: stretch; height: calc(100dvh - var(--ok-topbar-h) - var(--ok-strip, 0px)); }
+  .ok-applications:has(.ok-campaign) .ok-appointments { grid-area: 1/2; position: static; height: auto; }
+  .ok-applications:has(.ok-appointments) .ok-campaign { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 3.5rem; padding-block: 2.125rem 3.125rem; overflow: auto; scrollbar-width: thin; }
+  .ok-applications:has(.ok-campaign):has(.ok-appointments) .ok-app-more-work { grid-area: 1/3; overflow: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 2.75rem; padding-block: 2.125rem 3.5rem; }
+  .ok-applications { --sign: 3.5rem; font-size: 1.1875rem; }
+  .ok-app-name a { font-size: 1.5rem; gap: 1rem; }
+  .ok-applications small { font-size: 1.125rem; }
+  .ok-applications h2:not(.ok-sr) { font-size: 2.75rem; margin-top: 1.125rem; }
+  .ok-applications h3, .ok-applications[data-admin]:has(.ok-team) .ok-plan h2 { font-size: 1.6875rem; }
+  .ok-applications:has(.ok-appointments) .ok-campaign-words { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 0 3.5rem; }
+  .ok-campaign-words > :is(.ok-app-name, h2, .ok-app-failed) { grid-column: 1/-1; }
+  .ok-applications:has(.ok-appointments) .ok-campaign h2 { font-size: clamp(5rem, 3.35vw, 7.5rem); margin-top: 1.625rem; }
+  .ok-campaign .ok-needed { font-size: 1.5rem; margin-top: 1.875rem; gap: 1.125rem; }
+  .ok-work .ok-needed .ok-face { --s: 3.75rem; }
+  .ok-campaign .ok-lead-do { margin-top: 1.875rem; }
+  .ok-previews { gap: 1.75rem; }
+  .ok-previews a { max-width: calc(var(--r) * 51dvh); }
+  .ok-previews a > span:last-child { font-size: 1.3125rem; margin-top: 1.25rem; gap: .875rem; }
+  .ok-previews a small { font-size: 1.1875rem; margin-top: .25rem; }
+  .ok-work .ok-previews .ok-logo { --s: 2.5rem; }
+  .ok-appointments { padding: 2.125rem 2.125rem 3.5rem; }
+  .ok-visits { --axis: 3.3125rem; --dot: 1.625rem; --offset: 2.625rem; margin-top: 3.375rem; }
+  .ok-visits > span { font-size: 1.0625rem; }
+  .ok-visits > time b { font-size: 1.25rem; }
+  .ok-visits a { gap: 1.25rem; font-size: 1.25rem; }
+  .ok-work .ok-visits .ok-logo { --s: 4.75rem; }
+  .ok-visits a b { font-size: 1.875rem; margin-bottom: .25rem; }
+  .ok-app-tasks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.75rem; margin-top: 1.875rem; }
+  .ok-app-task { flex-direction: column; gap: 1.125rem; align-items: start; font-size: 1.3125rem; }
+  .ok-app-task .ok-date { width: min(13.125rem, 100%); height: 15.625rem; }
+  .ok-app-task .ok-date i { font-size: 2.5rem; padding-block: 1.25rem; }
+  .ok-app-task .ok-date strong { font-size: 7.25rem; }
+  .ok-app-task small { margin-top: .3125rem; }
+  .ok-app-task .ok-for-client { display: flex; gap: .625rem; align-items: center; margin-top: .625rem; }
+  .ok-plan > p { font-size: 1.5rem; margin-top: 1.25rem; }
+  .ok-plan > .ok-btn, .ok-team-actions .ok-btn { min-height: 3.875rem; padding-inline: 1.75rem; font-size: 1.25rem; }
+  .ok-team { gap: 3rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: auto; }
+  .ok-applications[data-admin] .ok-team { margin: 0 0 auto; grid-template-columns: minmax(0, 1fr); }
+  .ok-team article { gap: 1.75rem; font-size: 1.3125rem; }
+  .ok-team article > .ok-programs-sign { --sign: 8.25rem; }
+  .ok-work .ok-team article > .ok-agent { --s: 6.5rem; margin-right: 1.75rem; }
+  .ok-work .ok-team .ok-agent > .ok-face { --s: 3.375rem; }
+  .ok-other-apps { grid-template-columns: repeat(auto-fill, minmax(min(26.25rem, 100%), 1fr)); gap: 1.75rem 3rem; }
+  .ok-other-apps b { font-size: 1.5rem; }
+  .ok-other-apps a:not(.ok-app-item) { gap: 1.125rem; }
+  .ok-app-more-work > .ok-other-apps:first-child, .ok-app-more-work > .ok-plan + .ok-other-apps { margin-top: auto; }
+}
+@media (max-width: 59.99rem) {
+  .ok-campaign:has(.ok-previews) { grid-template-columns: minmax(0, 1fr); padding-bottom: 1.625rem; gap: 1.5rem; }
+  .ok-work[data-ok-current="all"] .ok-crown, .ok-work[data-ok-current="all"] .ok-crown::before { background: var(--lead); }
+  .ok-work[data-ok-current="all"] .ok-crown > .ok-brand { --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--on-lead); color: var(--on-lead); }
+  .ok-work[data-ok-current="all"] .ok-brand-company { color: inherit; }
+  .ok-work[data-ok-current="all"] .ok-band { position: absolute; width: 1px; min-height: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ok-campaign kbd { display: none; }
+  .ok-campaign .ok-lead-do > * { flex: none; max-width: 100%; }
+  .ok-previews { gap: .625rem; }
+  .ok-previews a > span:last-child { display: block; font-size: .875rem; hyphens: auto; }
+  .ok-previews a small { font-size: .8125rem; }
+  .ok-work .ok-previews .ok-logo { display: none; }
+  .ok-appointments { padding: 1.625rem var(--pad); }
+  .ok-visits { min-height: 28.75rem; }
+  .ok-app-more-work { grid-template-columns: minmax(0, 1fr); }
+  .ok-plan { grid-row: auto; }
+}
+
+/* A private page has no public preview. Its cover and the author's choice sit together. */
+.ok-my-pages { grid-column: 1/-1; display: grid; gap: 2rem; container-type: inline-size; }
+.ok-my-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1.5rem; }
+.ok-my-cover { display: grid; align-content: space-between; gap: 2rem; padding: 1.5rem; min-height: 13rem; background: var(--ok-surface-2); --ok-around: var(--ok-surface-2); }
+.ok-my-cover h3 { font: var(--ok-head-weight) 1.75rem / 1.04 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); }
+.ok-my-person { display: grid; gap: .75rem; }
+.ok-my-person .ok-btn { font-size: 1rem; }
+.ok-my-person b { font-size: 1.25rem; }
+.ok-my-person > div, .ok-my-cover > div { display: flex; gap: .5rem .875rem; align-items: center; }
+.ok-my-person > div { flex-wrap: wrap; }
+.ok-my-cover p, .ok-my-person > p { font-size: 1rem; line-height: 1.35; }
+.ok-my-cover small { margin-top: .25rem; }
+.ok-my-cover .ok-agent { flex: none; margin-right: .5rem; }
+.ok-my-person time { font-weight: 650; }
+@container (max-width: 35rem) {
+  .ok-my-page { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .ok-my-cover { min-height: 0; gap: 1rem; padding: 1rem; }
+}

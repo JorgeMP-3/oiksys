@@ -19,6 +19,7 @@ import re
 import secrets
 import time
 from functools import lru_cache
+from ipaddress import ip_address, ip_network
 from urllib.parse import unquote, urlencode, urlsplit, urlunsplit
 
 import httpx
@@ -44,7 +45,7 @@ from plane_mcp.installation import PORTAL_ORIGIN
 from plane_mcp.db import _engine, get_session
 from plane_mcp.models import AgentConnection, OAuthClient, OAuthCode, OAuthToken
 from plane_mcp.models import User
-from plane_mcp import oauth_storage
+from plane_mcp import oauth_storage, renewals
 from plane_mcp.models import PendingAuthorization
 from plane_mcp.config import encrypt
 from plane_mcp.pages import DOOR_FULL, REQUEST_TOO_LARGE, error_page, unknown_client_page
@@ -136,6 +137,22 @@ def _nexo_client_error():
 
 def _client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
+
+
+def _renewal_peer(request: Request) -> str:
+    # Private installations have a *.ts.net address (deploy/server/addresses.py).
+    # Never fall back to the shared address of Serve, including with an older proxy.
+    private = (urlsplit(get_settings().public_base_url).hostname or "").rstrip(".").endswith(".ts.net")
+    try:
+        if not private:
+            return str(ip_address(_client_ip(request)))
+        device, = request.headers.getlist("x-oiksys-device")
+        address = ip_address(device)
+        if "%" not in device and (address in ip_network("100.64.0.0/10") or address in ip_network("fd7a:115c:a1e0::/48")):
+            return str(address)
+    except ValueError:
+        pass
+    return "unknown"
 
 
 # Dynamic registration (RFC 7591) --------------------------------------------------------------------------------------
@@ -380,7 +397,7 @@ async def token(request: Request) -> JSONResponse:
             current = await person_profile(link[0])
             if not current or current.plane_user_id != link[1] or current.generation != link[2]:
                 return _oauth_error('invalid_grant', 'Plane link changed; reconnect')
-    response = await run_in_threadpool(_token, form, request.headers.get("authorization"))
+    response = await run_in_threadpool(_token, form, request.headers.get("authorization"), _renewal_peer(request))
     connection_id, affected = None, None
     if response.status_code == 200 and form.get('grant_type') == 'authorization_code':
         with Session(_engine) as session:
@@ -410,7 +427,7 @@ def _token_response(pair: tokens.TokenPair) -> JSONResponse:
     }, headers=NO_STORE)
 
 
-def _token(form: dict, authorization: str | None) -> JSONResponse:
+def _token(form: dict, authorization: str | None, peer: str) -> JSONResponse:
     client_id = _client_id_from(form, authorization)
     if not client_id:
         return _oauth_error("invalid_client", "Falta client_id", 401)
@@ -426,6 +443,10 @@ def _token(form: dict, authorization: str | None) -> JSONResponse:
         return _oauth_error("invalid_target", "El recurso no es este servidor MCP")
     grant_type = form.get("grant_type")
     with Session(_engine) as session:
+        # A concurrent request must see the committed rotation or cut, never a stale token
+        # in the session's identity map. The portal check above runs outside this lock.
+        if grant_type == "refresh_token":
+            session.connection().exec_driver_sql("BEGIN IMMEDIATE")
         # A program registered after the backup that was restored, or purged since. Only this answer makes it forget who it
         # was here and register again (RFC 6749, 5.2); with invalid_grant it comes back with the same client_id for ever.
         if profile is None and session.get(OAuthClient, client_id) is None:
@@ -433,7 +454,7 @@ def _token(form: dict, authorization: str | None) -> JSONResponse:
         if grant_type == "authorization_code":
             return _exchange_code(session, form, client_id)
         if grant_type == "refresh_token":
-            return _refresh(session, form, client_id)
+            return _refresh(session, form, client_id, peer)
     return _oauth_error("unsupported_grant_type", "Solo authorization_code y refresh_token")
 
 
@@ -480,18 +501,22 @@ def _exchange_code(session: Session, form: dict, client_id: str) -> JSONResponse
 
 
 def _reuse_detected(session: Session, connection_id: str) -> JSONResponse:
-    """A refresh token that was already rotated appears again: someone else has it. The whole connection is cut (RFC
-    9700 §4.14.2) and the legitimate client will have to authorize again, instead of leaving in whoever stole it."""
+    """Outside recovery of the last response, reuse cuts the whole connection (RFC 9700 §4.14.2)."""
     tokens.revoke_connection_tokens(session, connection_id, 'program')
     session.commit()
     return _oauth_error("invalid_grant", "El refresh token ya se había usado")
 
 
-def _refresh(session: Session, form: dict, client_id: str) -> JSONResponse:
-    presented = session.get(OAuthToken, tokens.digest(form.get("refresh_token", "")))
+def _refresh(session: Session, form: dict, client_id: str, peer: str) -> JSONResponse:
+    previous = form.get("refresh_token", "")
+    presented = session.get(OAuthToken, tokens.digest(previous))
     if presented is not None and presented.kind == "refresh" and presented.revoked and presented.client_id == client_id:
+        pair = renewals.repeat(session, presented, previous, peer)
+        if pair:
+            session.commit()
+            return _token_response(pair)
         return _reuse_detected(session, presented.connection_id)
-    current = tokens.live_token(session, form.get("refresh_token", ""), "refresh")
+    current = tokens.live_token(session, previous, "refresh")
     if current is None or current.client_id != client_id:
         return _oauth_error("invalid_grant", "El refresh token no es válido")
     profile = first_party.profile(client_id)
@@ -500,11 +525,11 @@ def _refresh(session: Session, form: dict, client_id: str) -> JSONResponse:
         return _oauth_error('invalid_scope', 'Nexo scope cannot be changed')
     rotated = session.exec(update(OAuthToken).where(OAuthToken.token_hash == current.token_hash,
                                                     OAuthToken.revoked.is_(False)).values(revoked=True))
-    if rotated.rowcount != 1:  # another refresh with the same token won the race
+    if rotated.rowcount != 1:
         return _reuse_detected(session, current.connection_id)
     pair = tokens.issue_tokens(session, user_id=current.user_id, connection_id=current.connection_id,
                                client_id=client_id, resource=current.resource, scope=current.scope,
-                               auth_version=current.auth_version)
+                               auth_version=current.auth_version, rotation=renewals.rotate(session, current, previous, peer))
     session.commit()
     return _token_response(pair)
 

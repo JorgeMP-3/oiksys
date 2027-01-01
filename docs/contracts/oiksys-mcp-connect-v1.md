@@ -141,32 +141,98 @@ Calling a retired tool on a current connection returns an error explaining its r
 to refresh its tools and use `list_app_reads` for tasks. The error grants no access and makes no lookup.
 The portal's separate first-party browser sign-in and Issues identity service keep their own exchanges.
 
+## A renewal whose answer was lost
+
+The connector rotates a renewal at every use. A local program can recover the last **answer** twice, strictly
+less than 60 seconds after the original rotation. This is only for a person's dynamically registered device
+client (loopback callback), the same client ID, connection, account version, source address seen by the connector,
+resource and grant. First-party and remote clients keep strict reuse detection. A wrong client gets nothing.
+
+On a public installation the address is the direct peer supplied by the deployment proxy. On a
+[private installation](../install.md#private-access-through-tailscale-serve) the shared address of Serve
+is never used for recovery. Caddy keeps the sign-in proxy's host-side check and copies the single
+Tailscale device address to `X-Oiksys-Device` after stripping inbound internal headers. The connector is
+private to the proxy and portal. On a configured `*.ts.net` origin it requires a single IPv4 or IPv6
+address in the Tailscale ranges. Missing, invalid or ambiguous addresses, including an old proxy without
+the field, leave strict rotation in place. A change of address between attempts ends recovery.
+Registration and authorization limits still use their original counters.
+
+The original response and a late copy contain the **same pair**. Both work until the next rotation. The expiry
+times stay fixed and `expires_in` gives the remaining seconds. If the access alone has already expired, this
+is zero and the recovered renewal still works. No chain forks. If a pair was shared this way,
+renewing it also retires its access token. **Two consecutive rotations can never both be recovered.** After a
+recovery the shared renewal can be used once. Any repeat of that next rotation ends the connection immediately,
+even five seconds later, and even if the previous recovery was months ago. One clean rotation restores eligibility
+for a later lost answer. Two consecutive lost answers therefore require a new consent. A previous generation
+can never recover a later one. Repeating outside the bound, from another address or after another rotation
+ends the connection as before. No recovery after a cut,
+loss of access, expiry or change of generation. An unavailable portal still means 503.
+
+This is a deliberate exception to strict reuse detection in [RFC 9700 §4.14](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14).
+**A stolen bearer presented under the same conditions during the minute is indistinguishable from a retry.**
+The address is an extra restriction, not proof of identity. Multiple devices can share an address. The connector
+reconstructs the pair using HMAC-SHA256 with separate labels, the server secret, the original presented value,
+connection ID, peer and a fresh random rotation ID. This public ID is replaced at the next rotation. Issuing
+again from a pre-rotation backup yields a different pair. Neither the old nor the new value is stored. The
+database only has token fingerprints. Both wall time and elapsed time must be within the minute. A clock
+moving before the rotation, a change of server secret or an unavailable device address can require reconnecting.
+The SQLite writer lock covers rotation, repeat limits and the audit. Rolling back leaves the new tables unused.
+
+For 30 days the connector records each such repeat on a live connection in `renewalaudit`. An installation
+operator can read the following in the connector's SQLite database. Match the connection ID with the agent in
+Administration. `repeated` recovered an answer and `ended` cut the connection. Attempt and delay are null when
+it was not the most recent rotation. No token, hash, address or contents of a call enter this record.
+
+```sql
+SELECT datetime(at, 'unixepoch') AS utc, connection_id, result, seconds_after, attempt
+FROM renewalaudit ORDER BY at DESC, attempt DESC;
+```
+
 ## Claude Desktop
 
 The [download](oiksys-agent-connections-v1.md#between-the-browser-and-the-portal) is a private, unsigned
 [MCP bundle](https://claude.com/docs/connectors/building/mcpb). The portal image builds the Node bridge once.
-The portal adds the current company name and the installation's HTTPS `mcpUrl`, never the request host or a person's
-identity. The file grants nothing. Its name as an extension and its local storage are scoped to that address.
+The portal adds the current company name, the installation's HTTPS `mcpUrl` and a random installation ID per
+download. The ID carries no identity or access, is never sent back and needs no write in the extension folder.
+The name of the extension and its local storage are scoped to the configured address, never the request host.
+
+On the same OS account and address, installing a new download first revokes the previous connection at
+`/oauth/revoke`, even when upgrading from a file without an installation ID. If this fails it stops and keeps
+the old data only for another attempt to revoke. Then it asks for new consent. Reopening the **same file**
+on that account can still use the same grant. Removing the extension alone does not run the bridge. Use a
+personal OS account and end the connection in Mi perfil before removing the extension or sharing the computer.
 
 The bridge uses the [SDK](https://github.com/modelcontextprotocol/typescript-sdk) for stdio. It exposes the connector's
 tools only, via stateless [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
-with JSON responses. While connecting, or on failure, `connection_status` only explains what to do. Once the person
-answers, `notifications/tools/list_changed` asks Desktop to read the tools again. No call is queued across consent.
+with JSON responses. While connecting, or on failure, `connection_status` explains what to do. Once the person
+answers, `notifications/tools/list_changed` asks Desktop to read the tools again. The bridge checks `whoami`
+before confirming a new connection and when asked for its local status. Both the browser confirmation and
+the status name the connected person. A tool advertised under this name by the connector takes precedence.
+No call is queued across consent.
 Each connection still needs its own [permission for Inicio](oiksys-agent-home-v1.md) and each application.
 
 The bridge registers a public client at `/oauth/register`, opens `/oauth/authorize` in the default browser and exchanges
 the code at `/oauth/token`, all at the configured origin. No redirects on service calls. It uses S256 PKCE, a random
-state, the exact issuer and a temporary `http://127.0.0.1:<port>/callback` (three minutes). It closes the listener
-when answered, timed out or stopped. HTTP requests time out after 20 seconds. Only an explicit MCP 401 can trigger
+state, the exact issuer and a temporary `http://127.0.0.1:<port>/callback` (three minutes). Only a local HTML
+file path appears in browser launcher arguments. The file redirects to the consent URL with no referrer.
+Before writing the URL the bridge removes inherited ACLs on Mac and sets a protected access list granting
+only the current account on Windows. The bridge removes the page on completion, timeout, normal exit or next
+start after a crash. It closes the listener when answered, timed out or stopped. HTTP requests time out after
+20 seconds. Only an explicit MCP 401 can trigger
 one renewal and retry. A lost answer to a tool call is never retried automatically.
 
-Only the client ID and rotating refresh token persist, at `~/.oiksys-<sha256 of mcpUrl>/connection`, replaced by
-rename. One running bridge per OS account and address. On Mac the directory is 0700 and file 0600. On Windows,
+Only the installation ID, client ID and rotating refresh token persist, at `~/.oiksys-<sha256 of mcpUrl>/connection`,
+replaced by rename. The bridge reserves a UDP port on loopback per OS home and address for exclusive use.
+It sends nothing and the OS releases it on exit. An occupied port prevents startup. No PID file is needed.
+Malformed data starts consent again. Failure to start the Windows helper preserves both a saved connection
+and any unfinished save. A failed save after issue triggers best-effort revocation.
+On Mac the directory is 0700 and file 0600. On Windows,
 [DPAPI CurrentUser](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.dataprotectionscope)
 protects the bytes through fixed Windows PowerShell code and private pipes. Only use a personal OS account.
 The portal cut is immediate. An offline computer cannot erase a file remotely. On the next call or launch,
 `invalid_grant` or `invalid_client` clears the local copy. Reopening after that starts a fresh consent.
-Temporary failures keep it. A refresh interrupted after rotation may require reconnecting.
+Temporary failures keep it. From version 1.0.2 the bridge retries a lost renewal response once. Outside the
+[recovery interval](#a-renewal-whose-answer-was-lost) the person may have to connect again.
 
 Rehearse on an isolated Linux test machine with Docker and the root frozen dependencies. Run `mcp/build.sh`, then
 `node --test test-support/claude-desktop.mjs`. The test uses loopback, a temporary certificate, the real connector

@@ -19,7 +19,8 @@ and never sends anything nor approves.
 ## What an area is
 
 An area is a role of the installation, except `client`. The people of an area are the active ones of the team whose role is
-that one now. Somebody without a role belongs to none: they may ask, and not answer.
+that one now. Somebody without a role belongs to none: they may ask, and not answer. Whoever is only
+[`prepared`](oiksys-invitaciones-v1.md#invitations) does not count: nobody has told them yet that they are here.
 
 **An area can answer** about a client if, without counting whoever asks, somebody in it may confirm for that client and
 somebody in it may write. It may be the same person, for as long as [the context](oiksys-context-v1.md#who-may) lets people
@@ -150,6 +151,7 @@ fields shown.
 | `PUT /api/bff/v1/requests/<id>/messages/<message>` | `{"text", "last"}` | Says something. `last` is the `id` of the last message that they had in front, or `null`. With the `<message>` of `prepared_message`, sends that one, with these words |
 | `DELETE /api/bff/v1/requests/<id>/messages/<message>` | `{}` | Throws away the one that their agent prepared. One that was sent stays |
 | `POST /api/bff/v1/requests/<id>/seen` | `{"last"}` | Says «Visto» of that message |
+| `POST /api/bff/v1/requests/<id>/opened` | `{}` | Whoever asked [has opened the answer](#that-it-was-answered). The same again changes nothing. 409 `not_answered` if there is none |
 | `DELETE /api/bff/v1/requests/<id>` | | Erases the question, the draft and the conversation. It cannot be undone. With `{"state": "prepared"}`, only if it has not been sent |
 
 `<id>` and `<message>` are UUIDs that the page makes, once for each question and each message, so one that is sent twice never makes two. One that
@@ -224,7 +226,7 @@ The source is independent of `about` (what the question concerns) and of `text_i
 |---|---|---|
 | `your_turn` | Whether this person can take it further now. In `mine`, when it is the turn of who asked. In `to_answer`, when it is the turn of the area, or the draft is newer than the last message, and they can write the answer, approve the draft there is, throw away a draft that cannot be approved, or say that a text already answers. In both, when there is a message of their agent to send. It does not say which of them: that is in the `may` of the request | They, from their own `may` in each request |
 | `last` | The last message, `{"by", "at", "text"}`, or `null` if nothing was said after the question | Whoever sees the request, from its `messages` |
-| `answered` | `null`, or `{"by", "at", "text_id"}`: who approved, when, and the text, `null` when it was deleted since | Whoever sees the request, from its `answer` |
+| `answered` | `null`, or `{"by", "at", "text_id", "read"}`: who approved, when, and the text, `null` when it was deleted since. `read`, whether whoever asked [has opened it](#that-it-was-answered) | Whoever sees the request, from its `answer` |
 | `can_answer` | Only in `mine` and with `client`: the `people` of that area, as when asking, or none when it [cannot be answered now](#what-an-area-is) | Whoever may ask about that client, from `request-areas`. Only one thing is new: when whoever wrote the draft is of another area since, the area may not be offered to ask, and who may approve it is still said |
 
 - **`?client=<client>`** leaves in the lists only what is about that one. A client that is not for this person gives the same as one that does
@@ -307,6 +309,8 @@ The other writes can be sent twice too, and the permission is asked first:
 | 409 `draft_changed`, `context_changed`, `already_answered` | As above |
 | 409 `already_sent` | It was to be thrown away only if it had not been sent, and it has. Nothing is erased |
 | 409 `conversation_changed` | Somebody wrote since what they had in front. Nothing is said, seen or approved |
+| 409 `corrected` | What would be sent is what their agent prepared, a question or a message, and that person has written other words over it, or an answer would be approved over another one that they have half written: [`oiksys-unsent-v1`](oiksys-unsent-v1.md). It may be from another page. Nothing is sent or approved, and the page shows them theirs. `still_right` is not refused |
+| 409 `not_answered` | Nobody has answered it, so there is nothing to have opened |
 | 409 `not_sent` | The question itself has not been sent, so there is nobody to talk to |
 | 409 `different_message`, `message_gone` | As above |
 | 409 `conversation_full` | It has 40 messages |
@@ -358,6 +362,10 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 
 - **It is asked from «Lo que sabemos»,** in the page of the client, by whoever reads it. They choose among people, with the name of
   their role under them. Their questions that wait stay there, with who can answer them, and can be withdrawn.
+  [A search with no results](oiksys-busqueda-v1.md#what-the-person-sees) can open the same form on the spot with the full query.
+  The draft for that person and client takes precedence. Selecting a client sends nothing. The same read of `request-areas`
+  and the same checks on sending apply. For the office, «Escribirlo yo» opens the office with that query only if the
+  [context](oiksys-context-v1.md) read grants `may_write`.
 - **Where nobody else can answer, it is said before they write.** The page reads `request-areas` with what is known of the client. When
   there is none, that takes the place of «Preguntar»: the owner reads which permission somebody else needs, with the link to
   Administración, and the others, whom to ask. What was already half written can still be opened. If it cannot be read, the button stays.
@@ -375,8 +383,8 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 - **The note that the answer comes from is not in that line.** [`draft.source`](#the-source-of-a-draft) is in sight with its words, as they are now, and with
   «Esto ya lo contesta», which answers with it as it is, `still_right`, so that the same is not written twice. If the words of the draft are the very
   words of that note, «Aprobar» sends `still_right` too, and the page says that nothing is written again. With any other words it does not decide that they say the same.
-- **A question that their agent prepared is sent from Inicio too,** in a panel of its own with «Enviar», «Cambiar» and «Descartar». What is half corrected stays in that tab, and what «Enviar» sends from the panel
-  is what the panel says. If it was sent or thrown away from another place, the page says that it does not wait any more.
+- **A question that their agent prepared is sent from Inicio too,** in a panel of its own with «Enviar», «Cambiar» and «Descartar». What they have corrected is there when they come back,
+  [in any page of theirs](oiksys-unsent-v1.md): the panel says that it is theirs, lets them go back to the one of their agent, and what «Enviar» sends from it is what it says. If it was sent or thrown away from another place, the page says that it does not wait any more.
 - **The conversation has no page of its own.** It is read and written where its question is: in that panel, for the two sides, and in the page of the client, before what is known, because what is agreed ends there. The
   area sees there also the ones that wait for who asked. The first one that waits for them is open, and of the others there is the last thing said.
 - **It says whose turn it is, in words:** «Te toca a ti» or «Le toca a …». People are called by their first name, unless two of that conversation have the same one.
@@ -384,10 +392,8 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 - **Whoever asked finds in Inicio what they are asked back,** under their own question, and it leaves when they write or press «Visto». The area has it again. «Visto» is the first button when nothing is asked of them.
 - **It ends from the reply that answers it.** Under the last thing that the area said is «Esto lo contesta: guardarlo y terminar», which opens the answer with those words, to be corrected and approved as always.
 - **What was said is folded under the text that was kept,** in the page of the client, for whoever asked and for seven days, which is when they are told of the answer. For whoever answered it is not there: no list says which text came from which question to them.
-- **Whoever asked is told in «Avisos»,** for seven days since it was answered. It counts as read when it has been in sight,
-  not when the page of the client opens with it further down. That it has been read is noted in that browser only, so
-  another one says it again. In the page of the client, the text says which question of theirs it answers, those same days.
-- **Nothing is sent again by itself.** What is half written stays in that tab, and when no answer came the page says that it is not known
+- **Whoever asked is told [first of all in Inicio](#that-it-was-answered), and in «Avisos»,** for seven days since it was answered. In the page of the client, the text says which question of theirs it answers, those same days.
+- **Nothing is sent again by itself.** What is half written over a question that is there, its answer or a message in it, is there [in any page of theirs](oiksys-unsent-v1.md), and a question that they are asking stays in that tab. When no answer came the page says that it is not known
   whether it was kept: pressing again repeats nothing. If a question that did arrive was withdrawn since, the page says so, and pressing again asks another one.
 - **Withdrawing reads the question before it deletes it.** If it has just been answered, nothing is withdrawn: the page says that it has an answer, and shows it. When it is not found,
   the page asks whether they still read that client before it says that it was withdrawn: if somebody took the client away from them, the question is still there, and nothing says the contrary.
@@ -401,9 +407,21 @@ something sent twice leaves nothing. What an agent read is [shown](oiksys-agent-
 - **A form that is open stays** until whoever writes closes it, with their words and with what became of the question, also when it no longer waits for them.
 - **When the question is out of their reach** (`403` or `404` on reading it), of what they had read nothing stays, also with something half written: not the client, who asked, the
   question, what was said or the words that the form began with. What they had touched stays, in the row, in the panel and in the form, until they
-  close it, and in that tab. If they can read it again, it goes on where it was. The same for a question that their agent prepared.
+  close it, and in that tab. The server does not give it to them meanwhile. If they can read it again, it goes on where it was. The same for a question that their agent prepared.
 - **Opening a question answers nothing.** On a phone it takes the place of the list, so the second of two quick presses in the same
   place does nothing when a question has just opened or closed.
+
+### That it was answered
+
+Whoever asked was waiting for it, so **the answer is the first thing in their Inicio until they open it,** over «Te esperan» and without counting there: «Nora te ha contestado», and the question. The last one is the
+first. Inicio goes on opening with what waits for them.
+
+- **Opening it there is reading it,** once its words are on the screen: who answered and when, the words, and where they stay written. It does not move until Inicio is opened again, and its notice in «Avisos» is read with it.
+  «Visto» in «Avisos» and seeing it on the page of the client count too. Looking at it in «Avisos» without pressing does not, nor does what an agent reads.
+- **What is between quotes was written by whoever answered.** A note that was there already («ya estaba escrito»), or one that somebody changed after, is there as it is now, without quotes and saying so.
+- **Seven days** after the answer it leaves by itself, opened or not, and stays in the client.
+- **The server keeps that it was opened,** so another device and [the agent of that person](oiksys-agent-home-v1.md) say the same as this page. Only whoever asked can say it, and it is told to nobody else, also not to whoever answered.
+  It is beside [what they have opened of the notices](oiksys-work-notices-v1.md): the person, the question and when, without any word, for seven days. What was read before this was only in that browser, and still counts there.
 
 ## For the agent of a person
 
@@ -522,6 +540,7 @@ Four tools of the connector. Each answer has a `result` and a `message` in Engli
 | `prepared` | It has not been sent, and nobody else knows of it. Only its person sends it, in «Inicio» of the portal. The agent says the exact words, the client and the area, does not say that it has asked, and does not prepare it again in other words |
 | `asked` | The person had sent it already with these same words, and it waits for that area. The answer does not come in this conversation: it will be in what is known of the client |
 | `which_area` | Nothing was prepared. `areas` has the ones that can answer about that client, and if there is only one it says that it is the one to ask. The same if the one it said cannot |
+| `names_a_client` | Nothing was prepared: the question is for [«La oficina»](oiksys-context-v1.md#what-the-agent-gets) and names another client that this person reads, in `clients`. What is answered there is read by people who may not have it. It is asked about that client, or without its name |
 | `nobody_can_answer` | Nothing was prepared, because no area can answer about that client now. Whoever administers gives those permissions |
 | `already_waiting` | Nothing was prepared. `requests` has the questions of this person to that area about that client that have no answer, and which of them they still have to send: if one is the same, say so; if not, `another_matter` |
 | `requests`, `no_requests` | The lists. What the agent prepared and is in none, its person threw away, and it is not prepared again unless they say so. The words of each question are read one at a time |
@@ -552,6 +571,8 @@ Four tools of the connector. Each answer has a `result` and a `message` in Engli
   by itself. To know it, the agent looks at `my_requests`, or calls again with the same words, which never makes a second one while the first has no answer.
 - **An agent that is off learns that something waits when its person uses it next.** `whoami` and `get_client_context` have `questions_waiting`, the number, only if it is not
   zero, with the consent and `mcp · editar`. If it does not come in two seconds, they say nothing about it and answer the rest.
+- **How the company itself does something is asked here too,** about the client «La oficina», with the same rules. Its person does not know who knows it, so there the agent chooses the area by itself and says which one:
+  before sending it they can choose another in Inicio. A name is seen whole, or as one of its words with its capital letter in the middle of a sentence. A name said in another way is left to the person, who reads the question before sending it.
 - When nothing is written about a client, `get_client_context` says that a question can be prepared for another area. The first sentences of the connector's instructions say it too,
   because Codex shows its model those, and not what each tool is for.
 

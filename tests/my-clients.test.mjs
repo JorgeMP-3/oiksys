@@ -252,3 +252,36 @@ test('my clients: private, no-store; schema_version; only id, name and plane_pro
   for (const client of body.clients) assert.deepEqual(Object.keys(client).sort(), ['id', 'name', 'plane_project_id']);
   assert.doesNotMatch(JSON.stringify(body), new RegExp(`${ANA}|${OWNER}|${P(6)}`));
 });
+
+test('client sharing separates the last known Plane project from the directory grant', async t => {
+  const f = await bff(t, { clientsPanel: '1' }), client = f.c.moved, path = '/api/bff/v1/clients/' + client + '/sharing';
+  const person = async () => {
+    const response = await f.as(OWNER, path);
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.ok(!JSON.stringify(body).includes(P(7)));
+    return body.people.find(row => row.id === ANA);
+  };
+  await f.grant(OWNER, 'clientes', [client]);
+  await f.grant(ANA, 'clientes', []);
+  await f.grant(ANA, 'crm', [P(6)]);
+  f.projects.set(ANA, [P(6)]);
+  await f.list(ANA);
+  assert.equal((await person()).in_plane_project, false, 'a previous project does not show the card');
+  f.projects.set(ANA, [P(7)]);
+  assert.ok((await f.list(ANA)).some(row => row.id === client));
+  const before = await person();
+  assert.equal(before.sees, false);
+  assert.equal(before.in_plane_project, true);
+  assert.deepEqual(before.opens.map(app => app.id), ['crm'], 'the permission bridge includes historical projects');
+  await f.grant(ANA, 'clientes', [client]);
+  assert.equal((await person()).sees, true);
+  await f.grant(ANA, 'clientes', []);
+  const after = await person();
+  assert.equal(after.sees, false);
+  assert.equal(after.in_plane_project, true);
+  assert.ok((await f.list(ANA)).some(row => row.id === client));
+  f.projects.set(ANA, []);
+  await f.list(ANA);
+  assert.equal((await person()).in_plane_project, false);
+});

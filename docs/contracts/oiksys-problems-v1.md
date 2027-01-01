@@ -187,7 +187,7 @@ The permission comes before anything else: whoever may not read a problem gets 4
 ## What the portal gives the page
 
 [`personMenu`](../../src/person-menu.mjs) puts `problems` in `can` for the team, in `sources` for those with Inicio, and «Contar
-un problema» in Menú completo, unless the installation has Incidencias (`issuesEnabled`). There is nothing to turn on.
+un problema» in the account menu, unless the installation has Incidencias (`issuesEnabled`). There is nothing to turn on.
 
 ## With Incidencias installed
 

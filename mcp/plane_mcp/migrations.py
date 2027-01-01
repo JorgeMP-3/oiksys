@@ -72,6 +72,13 @@ def connection_door_columns(engine):
         columns = {row[1] for row in connection.exec_driver_sql('PRAGMA table_info(connectconsent)')}
         if columns and 'agents_generation' not in columns:
             connection.exec_driver_sql('ALTER TABLE connectconsent ADD COLUMN agents_generation TEXT')
+        # A window from an earlier test build has no proof for recovery. Keep
+        # strict rotation until the next successful exchange replaces it.
+        columns = {row[1] for row in connection.exec_driver_sql('PRAGMA table_info(renewalwindow)')}
+        for name, kind in (('recoverable', 'BOOLEAN NOT NULL DEFAULT 0'), ('rotation_id', "TEXT NOT NULL DEFAULT ''"),
+                           ('started', 'REAL NOT NULL DEFAULT 0')):
+            if columns and name not in columns:
+                connection.exec_driver_sql(f'ALTER TABLE renewalwindow ADD COLUMN {name} {kind}')
         connection.commit()
 
 

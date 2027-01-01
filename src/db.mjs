@@ -5,7 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import postgres from "postgres";
 
-export const REQUIRED_SCHEMA = 67;
+export const REQUIRED_SCHEMA = 75;
 const MIGRATIONS = new URL("./migrations/", import.meta.url);
 
 // Both implementations give the same: query → rows, run → affected rows, tx → the same interface.

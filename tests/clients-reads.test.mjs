@@ -52,3 +52,35 @@ test("the block of an application is asked for by client, and is shown only when
   assert.equal(asked[0], "/api/visits/v1/client?client=a%26b");
   assert.equal(reads.block("app:none"), null);
 });
+
+test("One call for all the contacts, independent of how many clients there are, or a failure, never an empty answer by default", async () => {
+  for (const n of [4, 31, 200]) {
+    const contacts = Array.from({ length: n }, (_, i) => ({ client_id: "cl_" + i, name: "Rosa", role: null, phone: "600 000 000", email: null }));
+    const asked = [], own = clientReads({ read: async url => { asked.push(url); return { schema_version: "oiksys.my-contacts.v1", contacts, may_write: ["cl_0"] }; } });
+    const { of, writes } = await own.contacts();
+    assert.equal(of.size, n);
+    assert.deepEqual([...writes], ["cl_0"]);
+    assert.deepEqual(asked, ["/api/bff/v1/my-contacts"]);
+  }
+  for (const body of [null, {}, { contacts: [] }, { schema_version: "oiksys.my-contacts.v1", contacts: [{}], may_write: [] }])
+    await assert.rejects(clientReads({ read: async () => body }).contacts(), { status: 502 });
+});
+
+test("The calendar supplements today with the first future visit per client, only for a reader of Citas", async () => {
+  const block = { id: "app:appointments", href: "/citas/", label: "Citas", endpoint: "/api/citas/v1/cliente" };
+  const work = { sources: { [block.id]: () => [] } }, asked = [];
+  const visit = (client, id, date, time) => ({ client, id, date, time, reason: "Hablar del pedido" });
+  const read = async (url) => {
+    asked.push(url);
+    return { today: "2026-03-04", items: [
+      visit("cl_a", "1", "2026-03-04", "12:30"), visit("cl_b", "2", "2026-03-08", "11:30"),
+      visit("cl_b", "3", "2026-03-06", "10:00"), visit("cl_a", "4", "2026-03-05", "10:15"),
+    ] };
+  };
+  assert.equal(clientReads({ read, blocks: [block] }).coming, null);
+  assert.equal(clientReads({ read, work }).coming, null);
+  const of = await clientReads({ read, work, blocks: [block] }).coming();
+  assert.deepEqual(asked, ["/api/citas/v1/lista?dias=31"]);
+  assert.deepEqual([of.size, of.get("cl_b").due, of.get("cl_a").row.shows.hour, of.get("cl_b").row.href], [2, "2026-03-06", "10:15", "/citas/?item=3"]);
+  await assert.rejects(clientReads({ read: async () => ({}), work, blocks: [block] }).coming(), { status: 502 });
+});

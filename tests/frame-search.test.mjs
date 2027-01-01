@@ -10,12 +10,13 @@ import { build } from "../test-support/build.mjs";
 import { frameChrome } from "../src/render-frame.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { fakePage, settled, signIn } from "../test-support/frame-page.mjs";
+import { FakeElement } from "../test-support/fake-page.mjs";
 import ES from "../public/_frame/v1/es.js";
 import WORK from "../public/_frame/v1/es-work.js";
 import HELP from "../public/_frame/v1/es-help.js";
 import { VIEWS } from "../public/_frame/v1/help-model.js";
 import { personMenu } from "../src/person-menu.mjs";
-import { MIN, MOST, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, fold, inHelp, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, together, withoutPages } from "../public/_frame/v1/search-model.js";
+import { MIN, MOST, PAGES_GROUP, PAGES_MAX, RATE_PER_SECOND, RETRY_DEFAULT, RETRY_MAX, WAIT, clientsOf, fold, inHelp, noteOf, pagesFor, pagesOf, placesOf, queryOf, resultsOf, retryDelay, searchUrl, step, together, withoutPages } from "../public/_frame/v1/search-model.js";
 import { menuFor } from "../public/_frame/v1/menu-model.js";
 import PAGES from "../public/_frame/v1/pages.js";
 
@@ -155,6 +156,29 @@ test("each thing says what it is and of whom, with what it looks like: a client,
   const own = { groups: [{ id: "app:campaigns", items: [] }], failed: [], partial: [], more: [], pending: [] }, help = { found: [{ id: "falta", title: "Falta algo", about: "Una ficha" }], pending: false, failed: false };
   const whole = together(results(body), own, help, { page: PAGES.guias, t: T });
   assert.deepEqual([whole.groups.map(({ id }) => id), whole.groups.at(-1).items[0].url, whole.total], [["clientes", "contactos", "app:campaigns", "respuestas", "personas", "ayuda"], `${PAGES.guias}?abrir=falta`, 9]);
+});
+
+test("the office goes before clients by its exact name, and namesakes keep their references when asking", () => {
+  const body = { schema_version: "oiksys.bff-my-clients.v1", clients: [
+    { id: "cl_abc1234", name: "Río" }, { id: "cl_def1234", name: "Río" },
+    { id: "cl_other", name: "La Oficina" }, { id: "cl_work", name: "La oficina" },
+  ] };
+  const places = placesOf(body, PAGES.clients);
+  assert.deepEqual(places.map(({ office }) => office), [true, false, false, false]);
+  assert.deepEqual(places.slice(1, 3).map(({ ref }) => ref), ["c1234", "f1234"]);
+  assert.equal(placesOf(null, PAGES.clients), null);
+  assert.equal(placesOf({ ...body, clients: [{ id: "../bad", name: "La oficina" }] }, PAGES.clients), null);
+  assert.deepEqual(placesOf({ ...body, clients: [] }, PAGES.clients), []);
+  const found = results(answer(body.clients.map(({ id, name }) => client(id, name)), []));
+  for (const [first, other] of [clientsOf(body, PAGES.clients, T), found.groups[0].items]) {
+    assert.equal(first.context, "Es de la oficina");
+    assert.equal(other.context, "Cliente");
+  }
+  const all = { complete: true, office: true, count: 4, known: true, pieces: true, visits: true, apps: true };
+  assert.equal(T.noMatch.where(all), "Buscado en la oficina, en tus cuatro clientes, sus piezas, sus citas y lo que sabemos de ellos, y en las aplicaciones.");
+  assert.doesNotMatch(T.noMatch.where({ ...all, office: false, visits: false, known: false }), /oficina|citas|sabemos/);
+  assert.equal(T.noMatch.where({ ...all, count: 0 }), "Buscado en la oficina y en las aplicaciones. Aún no tienes clientes.");
+  assert.doesNotMatch(T.noMatch.where({ ...all, complete: false, count: 0 }), /no tienes/);
 });
 
 test("with nothing found, the same words are offered to Ayuda; never while somebody has not answered", () => {
@@ -515,7 +539,12 @@ test("the search box in a page: hidden without the signal, nothing asked until i
       ["false", "false", false, true, "", 0, ""]);
     // The mouse on the list does not take the focus; closing takes back what was being asked.
     page.key("/");
-    assert.equal(page.panel.fire("mousedown").prevented, true);
+    assert.equal(page.panel.fire("mousedown", { target: new FakeElement("a", page) }).prevented, true);
+    // Inside the form for a missing answer a click must be free to focus its field.
+    const empty = new FakeElement("div", page), question = new FakeElement("textarea", page);
+    empty.className = "ok-search-empty";
+    empty.append(question);
+    assert.equal(page.panel.fire("mousedown", { target: question }).prevented, false);
     page.type("moto");
     t.mock.timers.tick(200);
     assert.deepEqual([page.asked.length, page.asked[2].url], [3, "/api/bff/v1/buscar?q=moto"]);

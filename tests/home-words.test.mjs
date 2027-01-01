@@ -1,6 +1,7 @@
 // What each thing of Inicio says, for whoever looks at the page and for their agent (public/_frame/v1/home-words.js): that both say the same is in agent-home-page.test.mjs.
 import assert from "node:assert/strict";
 import test from "node:test";
+import I from "../public/_frame/v1/es-home.js";
 import { row } from "../public/_frame/v1/home-model.js";
 import { dayOf, homeWords, isGone, labelOf, nameOf } from "../public/_frame/v1/home-words.js";
 
@@ -9,6 +10,10 @@ const data = { person: ME, time_zone: "Europe/Madrid", catalogue: [{ id: "applic
 const words = homeWords({ data, timeZone: "Europe/Madrid", now: () => NOW }), at = "2027-01-03T17:40:00+01:00";
 const one = (own = {}, kind = "decision") => row("app:campaigns", "1", kind, { title: "Cartel de Reyes · versión 2", label: "Campañas", today: "2027-01-04", client: { id: "c", name: "Obrador Lumbre" }, context: "Obrador Lumbre · Por aprobar, versión 2", ...own });
 const said = own => words.lineOf(own).map(({ text }) => text).join("");
+
+test("the unread heading spells out the count through ten", () => {
+  assert.deepEqual([0, 1, 2, 10, 11].map(I.arrived), ["Avisos", "Un aviso sin leer", "Dos avisos sin leer", "Diez avisos sin leer", "11 avisos sin leer"]);
+});
 
 test("the name of a row is the one of the thing, and its day and its place are said as people say them", () => {
   assert.deepEqual([nameOf(one()), nameOf(one({ shows: { name: "Cartel de Reyes" } })), labelOf(one()), labelOf({ source: "tasks" }).length > 0, dayOf(one({ due: "2027-01-05" })), dayOf(one())], ["Cartel de Reyes · versión 2", "Cartel de Reyes", "Campañas", true, "para mañana", ""]);

@@ -1,92 +1,177 @@
-/* OikSys frame v1 · the page of the company (Administración, «Empresa»). The controls are those of work.css: here is only the
-   form, how it is left beside it, and the bar of what is not saved. */
-.is-company .ok-list-area { padding: 1rem var(--ok-gutter) 2rem; }
-.is-company .ok-fill { gap: 1.75rem; max-width: 34rem; }
-.is-company .ok-fill fieldset { gap: 0.625rem; min-width: 0; }
-.is-company .ok-fill fieldset:has(> .ok-pick) { gap: 0; }
-.is-company .ok-fill > :is(label, .ok-fill-pair) + :is(.ok-problem, .ok-fill-pair, fieldset:has(.ok-pick)) { margin-top: -1rem; }
-.is-company .ok-list-area > :is(.ok-problem, .ok-note, .co-history) { max-width: 34rem; margin: 0 0 1.25rem; }
-.co-history { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding-bottom: 0.875rem; border-bottom: 1px solid var(--ok-line); color: var(--ok-fg-2); font-size: var(--ok-t-small); }
-.co-history > p { flex: 1 1 14rem; }
+/* OikSys frame v1 · «Empresa». Only the editor scrolls between its heading and its actions. */
+.is-company .adm-rail { min-height: 0; padding-bottom: 0; }
+.is-company .ok-fill { flex: 1; display: block; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 0.875rem 1.25rem 1rem var(--pad); }
+.is-company .ok-fill fieldset { display: block; border: 0; min-width: 0; padding: 0; margin: 0; }
+.is-company .ok-fill .co-fields { display: grid; align-content: start; gap: 1.5rem; }
+.is-company .ok-fill :is(label > span, legend) { padding: 0; margin: 0; font-size: 0.9375rem; font-weight: 620; color: var(--ok-fg-2); }
+.is-company .ok-fill label { gap: 0.4375rem; }
+.ok-work .is-company .ok-fill input[type="text"] { height: 3.125rem; padding: 0 0.875rem; border: 0; box-shadow: inset 0 0 0 1.5px var(--ok-line-strong); background: var(--adm-ground); font-size: 1.125rem; font-weight: 620; }
+.ok-work .is-company .ok-fill input[type="text"]:focus { outline: none; box-shadow: inset 0 0 0 3px var(--ok-focus); }
+.ok-work .is-company .ok-fill input[aria-invalid] { box-shadow: inset 0 0 0 2px var(--ok-bad); }
+.is-company .ok-problem { margin-top: 0.5rem; }
+.co-fields .ok-problem { font-size: 0.9375rem; color: var(--ok-bad); }
 
-/* The logo, over the grounds it will have. */
-.co-grounds { display: flex; border: 1px solid var(--ok-line); }
-.co-grounds > span { flex: 1; display: grid; place-items: center; min-width: 0; height: 6rem; }
-.is-company [data-ground] img { display: block; max-width: 100%; }
-.is-company [data-ground="light"] { background: #ffffff; color: #0b0b0f; }
-.is-company [data-ground="dark"] { background: #141519; }
-.is-company [data-ground="dark"][data-seen="light"] img { box-sizing: content-box; padding: 0.375rem 0.5rem; background: #ffffff; }
-.is-company img[data-on="dark"] { box-sizing: content-box; padding: 0.5rem; border-radius: 0.5rem; background: #141519; }
-.ok-work .is-company .co-file { position: relative; display: inline-flex; justify-self: start; cursor: pointer; }
-.ok-work .is-company .co-file > span { color: inherit; font-size: inherit; font-weight: inherit; }
+/* Light and dark stay side by side, whatever mode the editor uses. The image keeps its aspect ratio. */
+.co-grounds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0.5rem 0 0.625rem; }
+.co-grounds > span { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; min-width: 0; height: 5.75rem; padding: 0 1.125rem; box-shadow: inset 0 0 0 1px var(--ok-line); }
+.is-company [data-ground="light"] { background: #ffffff; }
+.is-company [data-ground="dark"] { background: #0b0b0f; }
+.is-company :is(.co-grounds, .co-logo) img { display: block; width: auto; height: auto; max-height: var(--co-height, 3rem); max-width: 100%; object-fit: contain; }
+.is-company [data-ground="dark"][data-seen="light"] img, [data-ok-mode="dark"] .is-company .co-logo[data-seen="light"] img { background: #fff; outline: 0.5625rem solid #fff; }
+.is-company img[data-on="dark"] { background: #141519; outline: 0.5rem solid #141519; }
+.ok-work .is-company .co-file { position: relative; display: flex; width: 100%; cursor: pointer; }
+.ok-work .is-company .co-file > span { color: inherit; font: inherit; }
 .ok-work .is-company .co-file > input { position: absolute; inset: 0; width: 100%; min-height: 0; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
 .co-file:focus-within { outline: 2px solid var(--ok-focus); outline-offset: 1px; }
+.co-fields .co-file + small { margin-top: 0.5rem; line-height: 1.35; color: var(--ok-fg-2); }
+.co-choices { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.5625rem; }
+.is-company .co-choices button { min-height: 2.75rem; max-width: 100%; padding: 0.5rem 0.75rem; border: 0; font: 620 0.96875rem / 1.25 var(--ok-font); background: color-mix(in srgb, var(--rail), var(--ok-fg) 6%); color: var(--ok-fg); cursor: pointer; overflow-wrap: anywhere; }
+.is-company .co-choices button[aria-pressed="false"]:hover { background: color-mix(in srgb, var(--rail), var(--ok-fg) 12%); }
+.is-company .co-choices [aria-pressed="true"] { background: var(--ok-fg); color: var(--adm-ground); }
+.co-other { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+.co-other .co-choices { grid-column: 1 / -1; margin: 0; }
+.co-pending { flex: none; min-height: 7.625rem; display: flex; flex-direction: column; justify-content: center; gap: 0.625rem; padding: 0.875rem 1.25rem 0.875rem var(--pad); border-top: 1px solid var(--ok-line); }
+.co-pending > p { line-height: 1.35; }
+.co-pending > div { display: flex; align-items: center; gap: 0.5rem; }
+.co-pending .co-history { justify-content: space-between; }
+.is-company .co-history .adm-text { padding: 0; text-align: left; color: var(--ok-link); }
+.ok-work .is-company .ok-btn:not(.is-icon) { background: transparent; color: var(--ok-link); border: 2px solid currentColor; }
+[data-ok-mode="dark"] .is-company .co-history .adm-text { color: var(--ok-fg); }
+[data-ok-mode="dark"] .ok-work .is-company .ok-btn:not(.is-icon) { color: var(--ok-fg); border-color: var(--ok-line-strong); }
+.ok-work .is-company .co-pending .ok-btn.is-primary:not(.is-icon) { background: var(--ok-action); color: var(--ok-on-action); border-color: var(--ok-action); }
 
-/* The menu of a role: a row each, in the places it has on each device. */
-.ok-work .co-menus { gap: 1rem; }
-.co-places > h3, .co-look h3 { color: var(--ok-fg-3); font: 500 var(--ok-t-caption) / 1.3 var(--ok-font); }
-.co-places li { display: flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; border-bottom: 1px solid var(--ok-line); }
-.co-places li > .ok-ic { flex: none; width: 1.125rem; height: 1.125rem; margin-right: 0.5rem; color: var(--ok-fg-3); }
-.co-places li > b { min-width: 0; margin-right: auto; overflow-wrap: anywhere; font-weight: 500; }
-.co-places small { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
-
-/* How it is left. */
-.ok-work .co-look { align-content: start; gap: 1.5rem; }
-.co-look > section { display: grid; gap: 0.5rem; min-width: 0; }
-.co-look-title { font: var(--ok-strong) var(--ok-t-body) / 1.3 var(--ok-font); }
-.co-door { display: grid; justify-items: start; gap: 0.625rem; max-width: 22rem; padding: 1.25rem; border: 1px solid var(--ok-line); background: var(--ok-surface); }
-.co-door > b, .co-door > p, .co-door > small { max-width: 100%; overflow-wrap: anywhere; }
-.co-door > p { font: var(--ok-strong) var(--ok-t-title) / 1.25 var(--ok-font); }
-.co-door > small { color: var(--ok-fg-3); font-size: var(--ok-t-caption); }
-.co-enter { padding: 0.5rem 1rem; border-radius: var(--ok-r-ctl); background: var(--ok-accent); color: var(--ok-on-accent); font-weight: var(--ok-strong); }
-.co-devices { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1.25rem; }
-.co-devices figure { display: grid; gap: 0.375rem; min-width: 0; max-width: 100%; }
-.co-devices figcaption { color: var(--ok-fg-3); font-size: var(--ok-t-caption); }
-.co-top, .co-phone { border: 1px solid var(--ok-line); background: var(--ok-surface); }
-/* The bar with «Aplicaciones» open, which is where the order of a post is seen. */
-.co-top { width: 30rem; max-width: 100%; padding-bottom: 0.75rem; background: var(--ok-bg); }
-.co-top > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; padding: 0.625rem 1rem; }
-.co-top > div > ul { display: flex; flex-wrap: wrap; gap: 0 1rem; font-weight: 620; }
-.co-top > div li { padding: 0.25rem 0; border-bottom: 2px solid transparent; }
-.co-top > div li[data-here] { border-color: var(--ok-accent); }
-.co-top > ul { width: 14rem; max-width: calc(100% - 2rem); margin: 0 1rem 0 auto; padding: 0.25rem; border: 1px solid var(--ok-line); background: var(--ok-raised); }
-.co-top > ul > li { display: flex; align-items: center; gap: 0.6875rem; min-height: 2.125rem; padding: 0 0.625rem; }
-.co-top > ul > li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.co-top > ul > li:last-child:not(:only-child) { border-top: 1px solid var(--ok-line); }
-.is-company :is(.co-top, .co-phone) .ok-ic { flex: none; width: 1.125rem; height: 1.125rem; }
-.co-phone { display: flex; flex-direction: column; justify-content: space-between; width: 19rem; max-width: 100%; height: 13rem; border-radius: 0.75rem; overflow: hidden; }
-.co-phone > div { padding: 0.75rem; border-bottom: 1px solid var(--ok-line); }
-.co-phone > ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--ok-line); }
-.co-phone li { display: grid; justify-items: center; gap: 0.25rem; padding: 0.5rem 0.125rem; color: var(--ok-fg-3); font-size: 0.6875rem; font-weight: 500; }
-.co-phone li > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.co-phone li[data-here] { color: var(--ok-accent); }
-.co-reads, .co-mail { max-width: 24rem; border-top: 1px solid var(--ok-line); }
-.co-reads li, .co-mail { padding: 0.5rem 0; border-bottom: 1px solid var(--ok-line); overflow-wrap: anywhere; }
-
-/* What is not saved stays in sight, in the form and in how it is left. */
-.co-pending { position: sticky; z-index: 14; bottom: var(--ok-bar-h); grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.625rem var(--ok-gutter); border-top: 1px solid var(--ok-line); background: var(--ok-surface); font-size: var(--ok-t-small); }
-.co-pending > p { flex: 1 1 12rem; color: var(--ok-fg-2); }
-
-@media (max-width: 44.99rem) {
-  .is-company:not([data-looking]) > .co-look, .is-company[data-looking] > .ok-list-area { display: none; }
-  .co-pending > p { flex-basis: 100%; }
-  .co-pending > p:empty { display: none; }
-  .ok-work .is-company .co-pending .ok-btn { flex: 1 1 auto; min-height: 2.75rem; }
-  .ok-work .is-company :is(.co-history, .co-places, .co-menus) .ok-btn, .ok-work .is-company .co-file { min-height: 2.75rem; }
-  .ok-work .is-company .co-places .ok-btn.is-icon { width: 2.75rem; }
-  .co-places li { min-height: 3rem; }
-  /* The five views fit in most phones. */
-  .ok-work[data-ok-current="administration"] .ok-views { gap: 1.125rem; }
-  .ok-work .co-look { padding-top: 1rem; padding-bottom: 2rem; }
-  /* The keyboard leaves little to see: the field keeps it. */
-  [data-ok-keyboard] .co-pending { position: static; }
+/* What somebody invited to the company sees. */
+.is-company .co-look { scroll-margin-block-start: calc(var(--ok-head) + var(--ok-views-h)); }
+.is-company .co-look > :is(.ok-note, .ok-problem) { padding: 0.5rem 0.75rem; font-size: 1rem; }
+.ok-work .is-company .co-look > h2 { font-size: clamp(2.125rem, 5.9cqi, 7.25rem); }
+.ok-work .is-company .co-look[data-length="medium"] > h2 { font-size: clamp(2rem, 4.6cqi, 5.75rem); }
+.ok-work .is-company .co-look[data-length="long"] > h2 { font-size: clamp(1.75rem, 3.3cqi, 4.375rem); }
+.co-examples { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1.625rem 1.25rem; }
+.co-examples figure { display: flex; flex-direction: column; min-width: 0; margin: 0; grid-column: span 5; }
+.co-examples figcaption { margin-bottom: 0.625rem; font-weight: 700; }
+.co-examples .co-invitation, .co-examples .co-reads { grid-column: 1 / -1; }
+.co-door { container-type: inline-size; display: grid; grid-template-columns: minmax(0,1.45fr) minmax(0,1fr); min-height: 22.25rem; box-shadow: 0 0 0 1px var(--ok-line); }
+.co-welcome { display: flex; flex-direction: column; padding: 2.4cqi 3cqi 3cqi; background: var(--ok-hero); color: var(--ok-on-hero); --ok-piece-people: var(--ok-hero-piece-people); --ok-piece-agents: var(--ok-hero-piece-agents); --ok-piece-apps: var(--ok-hero-piece-apps); --ok-wordmark: var(--ok-on-hero); }
+[data-ok-mode="dark"] .co-welcome { box-shadow: inset -2px 0 var(--ok-accent); }
+.ok-work .co-welcome .ok-brand-company, .co-door .co-welcome small { color: inherit; }
+.ok-work .co-welcome .ok-brandset { align-self: flex-start; max-width: 100%; font-size: 1.125rem; }
+.co-welcome > p, .co-account > b { font: var(--ok-head-weight) 5cqi / 1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
+.co-door .co-welcome > p { margin-top: auto; padding-top: 1.5rem; }
+[data-length="medium"] .co-welcome > p { font-size: 4.2cqi; }
+[data-length="long"] .co-welcome > p { font-size: 3.1cqi; }
+.co-welcome > div { display: flex; align-items: center; gap: 0.75rem; margin-top: 2.2cqi; line-height: 1.25; }
+.co-welcome .ok-face.is-l { --s: 2.75rem; background: var(--ok-on-hero); color: var(--ok-hero); }
+.co-account { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0.75rem; padding: 3cqi 3.4cqi; background: var(--adm-ground); line-height: 1.35; }
+[data-ok-mode="dark"] .co-account { background: var(--ok-surface); }
+.co-account > b { max-width: 9em; font-size: 3cqi; }
+.co-logo { --co-height: clamp(2.75rem, 5cqi, 6rem); width: 30cqi; margin-bottom: 0.25rem; }
+.co-logo[data-seen="light"] { margin-bottom: 0.75rem; }
+.co-enter { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: 0.375rem; padding: 0.5rem 1rem; background: var(--ok-action); color: var(--ok-on-action); font-weight: 620; }
+/* Both modes of the same bar are visible together, even on the opposite ground. */
+.co-examples .co-bars { grid-column: span 7; }
+.co-examples:not(:has(.co-mail)) .co-bars { grid-column: 1 / -1; }
+@container adm-main (max-width: 46rem) {
+  .co-examples figure, .co-examples .co-bars { grid-column: 1 / -1; }
 }
-@media (min-width: 45rem) {
-  .is-company { grid-template-columns: minmax(20rem, 1fr) minmax(20rem, 1.1fr); grid-template-rows: minmax(0, 1fr) auto; }
-  .is-company > .ok-panel { background: var(--ok-surface-2); box-shadow: inset 1px 0 0 var(--ok-line); }
-  .is-company .co-pending > .ok-btn:first-of-type, .co-pending[data-idle] { display: none; }
+.co-top { display: flex; align-items: center; gap: 1.625rem; min-width: 0; height: 4.5rem; padding: 0 1.25rem; box-shadow: inset 0 0 0 1px var(--ok-line); color: var(--ok-wordmark); }
+.co-top + .co-top { margin-top: 0.5rem; }
+.co-top[data-ground="light"] { --ok-piece-people: #80a3ff; --ok-piece-agents: #4277ff; --ok-piece-apps: #0047ff; --ok-wordmark: #0b0b0f; --ok-line: #d9dce3; }
+.co-top[data-ground="dark"] { --ok-piece-people: #0e8f99; --ok-piece-agents: #14b9c4; --ok-piece-apps: #19e3f0; --ok-wordmark: #eef3f6; --ok-line: #2a2d35; }
+.ok-work .co-top .ok-brandset { flex: 0 1 auto; min-width: 6.875rem; }
+.ok-work .co-top .ok-brand-company, .co-top li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: inherit; }
+.co-examples .co-top ul { display: flex; flex: 0 0 auto; max-width: calc(100% - 8.5rem); gap: 1.25rem; min-width: 0; margin-left: auto; font-weight: 620; }
+.co-top li { padding-block: 0.5rem; }
+.co-top li:not(:nth-child(2)) { flex-shrink: 0; }
+.co-top li:first-child { box-shadow: inset 0 -3px var(--ok-piece-apps); }
+.co-mail { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.875rem; padding: 1rem 1.125rem; background: var(--ok-surface-2); line-height: 1.35; overflow-wrap: anywhere; }
+.co-mail .ok-ic { width: 1.75rem; height: 1.75rem; }
+.co-mail b { display: block; }
+.co-mail time { align-self: start; font: 600 0.875rem / 1.5 var(--ok-font-num); color: var(--ok-fg-2); }
+.co-reads ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.co-reads li { padding: 0.875rem 1rem; background: var(--ok-surface-2); color: var(--ok-fg-2); line-height: 1.3; overflow-wrap: anywhere; }
+.co-reads b { color: var(--ok-fg); font-weight: 720; }
+
+@media (min-width: 60rem) and (max-width: 85rem) {
+  .co-top { gap: 0.875rem; padding-inline: 0.875rem; }
+  .co-examples .co-top ul { gap: 0.8125rem; font-size: 0.9375rem; }
+  .co-pending { min-height: 7rem; }
+  .co-grounds > span { height: 4.75rem; }
+  .is-company .ok-fill .co-fields { gap: 1.125rem; }
+  .ok-work .is-company .co-pending .ok-btn:not(.is-icon) { padding-inline: 0.75rem; }
 }
-@media (min-width: 60rem) {
-  .ok-split.is-company { height: 100%; }
-  .is-company > .ok-list-area, .is-company > .ok-panel { overflow-y: auto; }
+@media (min-width: 60rem) and (max-height: 51.875rem) {
+  .co-door { min-height: 18.125rem; }
+  .ok-work .is-company .co-look > h2 { margin: 0.375rem 0 1rem; }
+  .is-company .ok-fill { padding-block: 0.375rem 0.5rem; }
+  .is-company .ok-fill .co-fields { gap: 0.8125rem; }
+  .ok-work .is-company .ok-fill input[type="text"] { height: 2.875rem; }
+  .co-grounds { margin-block: 0.375rem 0.5rem; }
+  .co-grounds > span { height: 3.625rem; --co-height: 2.125rem; }
+  .co-fields .co-file + small { margin-top: 0.3125rem; }
+  .co-choices { margin-top: 0.4375rem; gap: 0.3125rem; }
+  .is-company .co-choices button { min-height: 2.375rem; padding: 0.375rem 0.5625rem; font-size: 0.9375rem; }
+  .co-pending { min-height: 6.375rem; padding-block: 0.5625rem; gap: 0.4375rem; }
+}
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .is-company .ok-fill { padding: 1.375rem 2.125rem 1.25rem var(--pad); }
+  .is-company .ok-fill .co-fields { gap: 2.25rem; }
+  .is-company .ok-fill :is(label > span, legend) { font-size: 1.125rem; }
+  .ok-work .is-company .ok-fill input[type="text"] { height: 4rem; font-size: 1.5rem; padding-inline: 1.125rem; }
+  .co-grounds { margin-block: 0.75rem 0.875rem; }
+  .co-grounds > span { height: 9.375rem; --co-height: 5rem; }
+  .co-choices { gap: 0.5rem; margin-top: 0.8125rem; }
+  .is-company .co-choices button { min-height: 3.25rem; padding: 0.625rem 1.0625rem; font-size: 1.1875rem; }
+  .co-pending { min-height: 9.875rem; padding: 1.25rem 2.125rem 1.375rem var(--pad); }
+  .co-pending p { font-size: 1.25rem; }
+  .ok-work .is-company .ok-btn:not(.is-icon) { min-height: 3.625rem; font-size: 1.1875rem; }
+  .ok-work .is-company .co-pending .ok-btn:not(.is-icon) { padding-inline: 1.625rem; font-size: 1.25rem; }
+  .ok-work .is-company .co-look > h2 { margin: 0.875rem 0 2.5rem; }
+  .co-examples { flex: 1; grid-template-columns: minmax(0, 1.86fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 2.5rem 2.75rem; }
+  .co-examples figure, .co-examples .co-bars, .co-examples .co-reads, .co-examples:not(:has(.co-mail)) .co-bars { grid-column: 2; }
+  .co-examples:not(:has(.co-mail)) { grid-template-rows: auto 1fr; }
+  .co-examples .co-invitation { grid-column: 1; grid-row: 1 / -1; }
+  .co-examples figcaption { margin-bottom: 1rem; font-size: 1.375rem; }
+  .co-door { flex: 1; }
+  .ok-work .co-welcome .ok-brandset { font-size: 1.5625rem; }
+  .ok-work .co-welcome .ok-brand-mark { width: 2.75rem; height: 2.75rem; }
+  .co-welcome > div { font-size: 1.375rem; gap: 1.125rem; }
+  .ok-work .co-welcome .ok-brand-company, .co-door .co-welcome small { font-size: 1.125rem; }
+  .co-welcome .ok-face.is-l { --s: 4.25rem; }
+  .co-account { gap: 1.375rem; font-size: 1.375rem; }
+  .co-enter { min-height: 3.875rem; padding-inline: 1.75rem; font-size: 1.3125rem; margin-top: 0.875rem; }
+  .co-top { height: 6.25rem; padding: 0 2rem; }
+  .co-top + .co-top { margin-top: 0.75rem; }
+  .ok-work .co-top .ok-brandset { min-width: 9.5rem; font-size: 1.4375rem; }
+  .ok-work .co-top .ok-brand-mark { width: 2.625rem; height: 2.625rem; }
+  .ok-work .co-top .ok-brand-company { font-size: 1.0625rem; }
+  .co-examples .co-top ul { max-width: calc(100% - 11.125rem); gap: 2rem; font-size: 1.25rem; }
+  .co-mail { flex: none; padding: 1.625rem 1.875rem; gap: 1.375rem; font-size: 1.3125rem; }
+  .co-mail .ok-ic { width: 2.375rem; height: 2.375rem; }
+  .co-mail time { font-size: 1.125rem; }
+  .co-reads ul { flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; grid-auto-rows: 1fr; }
+  .co-reads li { display: grid; align-content: center; padding: 1.625rem 1.875rem; font-size: 1.6875rem; }
+}
+@media (max-width: 59.99rem) {
+  .is-company .adm-rail, .is-company .ok-fill { overflow: visible; }
+  .is-company .co-look { order: 1; }
+  .co-other, .is-company input { scroll-margin-bottom: calc(var(--ok-bar-h) + 9rem); }
+  .co-pending { padding-inline: 1.25rem; }
+  .co-pending .ok-btn:not(.is-icon) { flex: 1; }
+  .co-pending[data-changed] { position: fixed; inset: auto 0 var(--ok-bar-h); background: var(--rail); z-index: 12; }
+  .is-company:has(.co-pending[data-changed]) { padding-bottom: 9rem; }
+  [data-ok-keyboard] .co-pending[data-changed] { position: static; }
+  .co-examples { display: block; }
+  .co-examples figure + figure { margin-top: 1.625rem; }
+  .co-door { grid-template-columns: minmax(0,1fr); min-height: 0; }
+  .co-welcome { padding: 1.125rem 1.125rem 1.375rem; }
+  .co-welcome > p { font-size: 9cqi; }
+  [data-length="medium"] .co-welcome > p { font-size: 7.6cqi; }
+  [data-length="long"] .co-welcome > p { font-size: 6cqi; }
+  .co-welcome > div { margin-top: 1rem; }
+  .co-account { padding: 1.375rem 1.125rem 1.5rem; }
+  .co-account > b { max-width: none; font-size: 7cqi; }
+  .co-top { padding-inline: 1.125rem; }
+  .co-examples .co-top ul { display: none; }
+  .co-reads ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .is-company .co-history .ok-btn.is-icon { width: 2.75rem; min-height: 2.75rem; }
 }

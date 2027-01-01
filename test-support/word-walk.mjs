@@ -15,7 +15,7 @@ import { chromium, webkit } from "playwright-core";
 import W from "../public/_frame/v1/es-company.js";
 import { nounOf } from "../public/_frame/v1/company-model.js";
 import { CLIENT_NOUN, builtNoun } from "../src/installation.mjs";
-import { disagrees, standsAlone } from "./agreement.mjs";
+import { disagrees, knownOnPage, standsAlone } from "./agreement.mjs";
 import { tempDir } from "./tmp.mjs";
 import { apiOf } from "./work-browser.mjs";
 
@@ -52,6 +52,11 @@ const texts = () => {
   for (let node; (node = walk.nextNode());) {
     if (node.nodeType === Node.TEXT_NODE) {
       const own = node.parentElement, field = own.closest("select");
+      // Empresa offers the names as buttons now. Keep the question with each option, just like a select.
+      if (own.matches(".co-choices:not([role]) > button")) {
+        found.push(`${own.closest("fieldset").querySelector("legend").textContent}: ${node.data}`);
+        continue;
+      }
       // What can be chosen is read with the name of its field: «Obra: Todas». Inside what is folded, `innerText` is empty.
       if (!own.closest("script, style, template, noscript")) found.push(field ? `${(field.labels?.[0]?.innerText || field.labels?.[0]?.firstElementChild?.textContent || field.getAttribute("aria-label") || "").split("\n")[0]}: ${node.data}` : node.data);
       continue;
@@ -126,6 +131,17 @@ async function walk(browser, origin, role) {
     const look = async (name) => { const title = (await dialog.last().locator("h2").first().innerText({ timeout: 2_000 }).catch(() => dialog.last().getAttribute("aria-label"))).trim(); opened.add(title); await read(`${at} ${name}: ${title}`); await fits(page, `${at} ${title}`); };
     const shut = async () => { for (let left = 5; left && await dialog.count(); left--) await page.keyboard.press("Escape"); };
     await page.route("**/*", deny);
+    // Creating now opens its own form in the directory. Read it and return before following the links in the list.
+    const create = page.locator(".ok-directory-search button"), form = page.locator(".ok-directory-new");
+    if (await create.isVisible()) {
+      await create.click();
+      const title = await form.locator("h2").innerText();
+      opened.add(title);
+      await read(at + " " + title);
+      await fits(page, at + " " + title);
+      await page.keyboard.press("Escape");
+      await form.waitFor({ state: "detached" });
+    }
     for (let i = 0; i < await openers.count(); i++) {
       const own = openers.nth(i), name = ((await own.getAttribute("aria-label")) ?? await own.innerText()).trim().split(":")[0];
       // One of each: every row of a list has the same ones.
@@ -190,22 +206,25 @@ const noun = CLIENT_NOUN, before = built && builtNoun(built);
 // «Varios» are how many, and beside the right gender is the wrong one, «los aulas». Only there, and only those texts.
 const { label, common, other: another, one: single, many, m, f } = W.words, upper = (text) => text[0].toUpperCase() + text.slice(1);
 const CHOICE = new Set([label, single, many, ...[...common.map((one) => upper(nounOf(one).plural)), another].map((one) => `${label}: ${one}`), (noun.gender === "f" ? m : f)(noun.plural)]);
-const chosen = ({ where, text }) => where.startsWith("/equipo/?ver=empresa") && CHOICE.has(text);
+// Puestos abbreviates the name “Cliente invitado” to its first word. The agent record shows the exact operation ID.
+const literal = ({ where, text }) => (where.startsWith("/equipo/?ver=empresa") && CHOICE.has(text))
+  || (where.startsWith("/equipo/?abre&ver=puestos") && text === "Cliente. Sin puesto, cada uno ve solo lo suyo")
+  || (where.startsWith("/equipo/?abre&ver=agentes") && text === "clientes.listar@1");
 const running = await start(), browser = await chromium.launch(), phone = existsSync(webkit.executablePath()) ? await webkit.launch() : null, asked = PEOPLE[company];
 try {
   if (company === "new-company") await openAppointments(browser, running.address);
   const walks = await Promise.all(asked.map((role) => walk(browser, running.address, role)));
   if (phone) await Promise.all(walks.map((one) => onPhone(phone, running.address, one)));
-  const all = walks.flatMap((one) => one.said).filter((one) => !chosen(one)), forms = ({ singular, plural }) => `(?:${singular}|${plural})`;
+  const all = walks.flatMap((one) => one.said).filter((one) => !literal(one)), forms = ({ singular, plural }) => `(?:${singular}|${plural})`;
   const link = (text) => text.startsWith("→ "), word = new RegExp(`(?<!\\p{L})${forms(noun)}(?!\\p{L})`, "iu"), wrong = disagrees(noun);
   // An address is never told in our words, so the noun has no place in one.
   const changed = new RegExp(`${forms(noun)} azul|${forms(noun)}\\.example|^→ .*${forms(noun)}`, "iu"), old = before && new RegExp(forms(before), "iu");
   const unique = (which) => [...new Set(all.filter(({ text }) => which(text)).map(({ text }) => text))];
-  const list = (which, from = all) => { const found = new Map(); for (const { role, where, text } of from) if (which(text)) found.set(text, [...(found.get(text) ?? []), `${role} ${where}`]); return [...found].map(([text, where]) => ({ text, where: [...new Set(where)].slice(0, 4) })); };
+  const list = (which, from = all) => { const found = new Map(); for (const { role, where, text } of from) if (which(text, where)) found.set(text, [...(found.get(text) ?? []), `${role} ${where}`]); return [...found].map(([text, where]) => ({ text, where: [...new Set(where)].slice(0, 4) })); };
   console.log(JSON.stringify({ engines: phone ? 2 : 1, onPhone: walks.map((one) => one.worded.length), pages: Object.fromEntries(asked.map((role, i) => [role, walks[i].pages])), dialogs: [...new Set(walks.flatMap((one) => [...one.opened]))],
     said: unique((text) => word.test(text) && !link(text)), own: unique((text) => WRITTEN.test(text)), late: walks.flatMap((one) => one.late),
     left: list((text) => !link(text) && /\bclientes?\b/i.test(text.replace(OWN, "").replace(TOOL, ""))), odd: list((text) => !link(text) && wrong(text)), changed: list((text) => changed.test(text)),
-    narrow: list(() => true, walks.flatMap((one) => one.narrow)), alone: noun.gender === "f" ? list((text) => !link(text) && standsAlone(text)) : [],
+    narrow: list(() => true, walks.flatMap((one) => one.narrow)), alone: noun.gender === "f" ? list((text, where) => !link(text) && standsAlone(text) && !knownOnPage(where, text)) : [],
     other: old ? list((text) => old.test(text)) : [] }, null, process.env.PRETTY ? 1 : 0));
 } finally { await browser.close(); await phone?.close(); await running.close(); for (const close of closers) await close(); }
 process.exit(0);

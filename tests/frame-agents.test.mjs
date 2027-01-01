@@ -64,7 +64,10 @@ test("what an agent may do names only what its person allowed, and never more th
 test("one press gives what is not allowed yet in its group, and reading one's mail never goes among other things", () => {
   const line = (id, own = {}) => ({ id, purpose: id, allowed: false, ...own }), of = (...rows) => missing(rows).map((read) => read.id);
   const tasks = line("plane-tasks.mine@1"), next = line("appointments.next@1"), mail = line("mail.written-by@1");
+  assert.deepEqual(of(tasks, line("oiksys-pages.draft@1"), next), ["plane-tasks.mine@1", "appointments.next@1"]);
   assert.deepEqual(of(tasks, mail, next), ["plane-tasks.mine@1", "appointments.next@1"]);
+  assert.deepEqual(of(tasks, line("mail.recent@1"), line("slack.recent@1"), next), ["plane-tasks.mine@1", "appointments.next@1"]);
+  assert.deepEqual(of(tasks, line("plane-tasks.team@1"), next), ["plane-tasks.mine@1", "appointments.next@1"]);
   assert.deepEqual(of({ ...tasks, allowed: true }, mail, next), ["appointments.next@1"]);
   assert.deepEqual(of({ ...tasks, allowed: true }, mail, { ...next, allowed: true }), []);
   // Another version of that reading, or another one of the mail, goes apart too, and so does one that nobody can name.
@@ -73,7 +76,7 @@ test("one press gives what is not allowed yet in its group, and reading one's ma
   assert.deepEqual(of(line("mail.reply@1", { proposal: true }), line("mail.write@1", { proposal: true })), ["mail.reply@1", "mail.write@1"]);
   // With one thing in the group, its own button is already one press.
   assert.deepEqual([of(tasks), of(tasks, mail), of(mail), of()], [[], [], [], []]);
-  assert.deepEqual([1, 5].map(T.agent.door.allowAll), ["Permitir el que falta", "Permitir los 5 que faltan"]);
+  assert.deepEqual([1, 5].map(T.agent.door.allowAll), ["Permitir el que falta", "Permitir los cinco que faltan"]);
 });
 
 test("an answer to a letter is of no use until its person lets the agent read the mail, and its line says so", () => {
@@ -104,6 +107,6 @@ test("the page writes nothing of the agents, which the session says, and names n
   const about = JSON.parse(html.match(/data-ok-profile="([^"]*)"/)[1].replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&"));
   assert.deepEqual([about.company, about.guides, about.roles[0].menu], ["Taller Veta", null, ["Inicio", "clients", "CRM"]]);
   // What the page says of the agents names nothing that a company without applications does not have.
-  const words = JSON.stringify(T.agent.door, (_, value) => (typeof value === "function" ? value("Codex", "ayer") : value));
+  const words = JSON.stringify(T.agent.door, (_, value) => (typeof value === "function" ? value(value === T.agent.door.stopped ? ["Codex"] : "Codex", "ayer") : value));
   assert.doesNotMatch(words, /Plane|WhatsApp|Anuncios|CRM|Tableros|MCP|undefined/);
 });

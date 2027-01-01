@@ -103,7 +103,11 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     named: (box) => all("SELECT * FROM mailboxes WHERE address = ?", box)[0] ?? null,
     readers: (mailbox) => all("SELECT person, generation FROM readers WHERE mailbox = ? ORDER BY person", mailbox),
     allow: (mailbox, person, generation) => run("INSERT INTO readers VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET generation = excluded.generation", mailbox, person, generation),
-    forbid: (mailbox, person) => run("DELETE FROM readers WHERE mailbox = ? AND person = ?", mailbox, person),
+    /** What an agent left in Inicio from a shared mailbox goes with it too: the portal hears of whoever does not read it any more. */
+    forbid: (mailbox, person) => together(() => {
+      run("INSERT INTO gone (person, address, at) SELECT r.person, m.address, ? FROM readers r JOIN mailboxes m ON m.id = r.mailbox WHERE r.mailbox = ? AND r.person = ?", now(), mailbox, person);
+      run("DELETE FROM readers WHERE mailbox = ? AND person = ?", mailbox, person);
+    }),
 
     /** The key of a connection, or null: there is none, or it does not open. */
     keyOf(one) {
@@ -114,8 +118,11 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
     /** `{ client, secret, since }`, and what else that provider wants, how OikSys says who it is in a provider with a page of its own, or null: it is not registered, or it does not open. */
     registration(provider, what = "read") { try { return JSON.parse(unseal(...registeredIn(provider, what))); } catch { return null; } },
     register(provider, registration, what = "read") { const [name, tie] = registeredIn(provider, what); seal(name, tie, JSON.stringify({ ...registration, since: now() })); },
-    /** The secrets of the company in every provider, to be looked for in what comes from outside: somebody may have sent one by mail. */
-    secrets() { return providers.filter(({ page }) => page).flatMap((one) => ["read", "send"].map((what) => this.registration(one, what)?.secret)).filter(Boolean); },
+    /** What else opens something, to be looked for in what comes from outside, because somebody may have sent one by mail: the secrets of the company in every provider and, of the mailbox `one`, the key that sends. */
+    secrets(one = null) {
+      const sending = one?.person ? this.sending(one.person) : null;
+      return [sending && this.keyOf(sending), ...providers.filter(({ page }) => page).flatMap((provider) => ["read", "send"].map((what) => this.registration(provider, what)?.secret))].filter(Boolean);
+    },
     unregister(provider, what) { rmSync(join(folder, registeredIn(provider, what)[0]), { force: true }); settle(); },
     /** Connects a mailbox to be read. The file goes first: a cut before the row leaves one of nobody, which the round takes away. */
     connect({ address: box, provider, shared, person = null, generation = null, key, kind, signed = null }) {
@@ -160,7 +167,11 @@ export function openKeep({ folder, db, credential, providers, now = Date.now }) 
       if (!one.shared && one.does === "read") this.disable(one.person);
       rmSync(join(folder, one.id), { force: true });
       settle();
-      if (one.shared || one.does === "send") return run("DELETE FROM connections WHERE id = ?", one.id);
+      if (one.does === "send") return run("DELETE FROM connections WHERE id = ?", one.id);
+      if (one.shared) return together(() => {
+        run("DELETE FROM connections WHERE id = ?", one.id);
+        run("INSERT INTO gone (person, address, at) SELECT person, ?, ? FROM readers WHERE mailbox = ?", one.address, now(), one.mailbox);
+      });
       // What was prepared from it is in the portal, which hears of it afterwards (mail-out.mjs): both in one step, so that no cut leaves it there.
       return together(() => {
         run("DELETE FROM mailboxes WHERE id = ?", one.mailbox);

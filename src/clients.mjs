@@ -114,7 +114,22 @@ export class ClientRegistry {
       [at, actor, id, action, before === null ? null : JSON.stringify(before), after === null ? null : JSON.stringify(after)]);
   }
 
-  async create(actorId, body, authorized, newId = newClientId) {
+  /** Only the portal administrator who can already read the client audit sees who archived each client.
+   * A rename or a link may be newer than the last archive. The audit sequence, not the clock, orders changes. */
+  async archived(context) {
+    return this.db.tx(async tx => {
+      const rows = await tx.query(`SELECT DISTINCT ON (c.id) c.id, c.name, c.version, a.actor, a.at
+        FROM oiksys_clients c LEFT JOIN oiksys_client_audit a ON a.client_id = c.id AND a.action = 'client_archived'
+        WHERE c.state = 'archived' ORDER BY c.id, a.id DESC`);
+      const who = await context.people(tx, rows.map(row => row.actor));
+      return { schema_version: "oiksys.archived-clients.v1", clients: rows.map(row => ({
+        id: row.id, name: row.name, version: Number(row.version), state: "archived",
+        archived: row.at == null ? null : { by: who(row.actor), at: iso(row.at) },
+      })) };
+    });
+  }
+
+  async create(actorId, body, authorized, newId = newClientId, initialize) {
     onlyKeys(body, ["name", "plane_project_id", "reason"]);
     const name = checkName(body.name), project = body.plane_project_id === undefined ? null : checkProject(body.plane_project_id);
     const reason = checkReason(body.reason);
@@ -123,6 +138,7 @@ export class ClientRegistry {
       await tx.run("INSERT INTO oiksys_clients VALUES ($1, $2, 'active', 1, $3, $3)", [id, name, at]);
       await this.audit(tx, at, actorId, id, "client_created", null, name);
       if (project) await this.link(tx, id, null, project, actorId, reason, at);
+      if (initialize) await initialize(tx, id, at);
       const client = view((await tx.query(SELECT + " WHERE c.id=$1", [id]))[0]);
       if (this.outbox) await emitClientEvent(tx, client, ["client_created", ...(project ? ["plane_linked"] : [])], actorId, at);
       return client;

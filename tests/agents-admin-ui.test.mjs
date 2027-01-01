@@ -42,6 +42,17 @@ for (const { name, launch, context } of browsers()) {
       await part.getByText("Ahora no hay ningún agente conectado.").waitFor();
       assert.equal(await part.getByRole("button", { name: /^Desconectar/ }).count(), 0);
       await look("none");
+      assert.equal(await page.locator(".ok-split > .ok-list-area").count(), 0);
+      assert.equal(await page.locator(".ok-panel-close").count(), 0);
+      await part.getByRole("link", { name: "Volver", exact: true }).click();
+      const link = page.locator(".adm-connections a");
+      await link.waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("ver"), "agentes");
+      await link.click();
+      await part.getByText("Ahora no hay ningún agente conectado.").waitFor();
+      await page.keyboard.press("Escape");
+      await link.waitFor();
+      assert.ok(await link.evaluate(node => document.activeElement === node));
       await page.route("**/auth/session", async (route) => {
         const answer = await route.fetch(), body = await answer.json();
         delete body.capabilities.agents;
@@ -49,7 +60,7 @@ for (const { name, launch, context } of browsers()) {
       });
       wire.asked.length = 0;
       await page.goto(origin + "/equipo/?ver=ajustes");
-      await page.getByText("Quién administra").first().waitFor();
+      await page.locator(".adm-role-card").first().waitFor();
       // Only the page is told that the door is closed: the portal goes on having what turns the search off (agent-search-portal.test.mjs).
       assert.deepEqual([await page.locator("main").getByText(/agente/i).filter({ hasNotText: "Programas para agentes" }).count(), wire.asked], [0, []]);
     });
@@ -80,9 +91,9 @@ for (const { name, launch, context } of browsers()) {
       // They are sent to take the permission away, and it is there. With the door closed it is not: tools/start.test.mjs.
       await part.getByRole("link", { name: "Lucía Roble (tú)" }).click();
       await page.locator("#ok-admin-title", { hasText: "Lucía Roble" }).waitFor();
-      await part.getByText("Agentes").first().waitFor();
+      await page.locator('.adp-opens > li[data-key="mcp"]').getByText("Tu agente").waitFor();
       await page.goto(origin + "/equipo/#registro");
-      await page.getByText("Lucía Roble desconectó «Codex», el agente de Mateo Lino").first().waitFor();
+      await page.getByText("Desconectaste «Codex», el agente de Mateo Lino").first().waitFor();
     });
 
     open("when the connector does not answer it says that it cannot know, before and after ending one", async ({ page, go, end, look, part, done }) => {

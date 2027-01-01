@@ -25,10 +25,10 @@ const marks = (all) => all.map((mark) => html`<i data-mark=${mark}>${mark === "d
 
 /**
  * It draws `(reads, o)`, and keeps what is only of the screen: which logo is open, which days, and what is looked for.
- * @param {{ redraw: () => void, client: (one: { id: string, name: string }) => object, person: (one: { id?: string, name: string } | null) => object }} o
+ * @param {{ redraw: () => void, client: (one: { id: string, name: string }) => object, person: (one: { id?: string, name: string } | null) => object, details?: Function, collapse?: Function }} o
  *   client, person: with the logo and the photo, once they are known
  */
-export function recordView({ redraw, client, person }) {
+export function recordView({ redraw, client, person, details, collapse }) {
   let back = 0, picked = null, tone = "all", text = "", wholeAgents = false, wholeChanges = false;
   const set = (change) => () => { change(); redraw(); };
 
@@ -71,17 +71,18 @@ export function recordView({ redraw, client, person }) {
     const words = (one) => [whatOf(one), one.app.name, whose(one), one.person?.name, one.agent.program, ...one.clients.map(({ name }) => name)].join(" ");
     function row(one) {
       const { yes, result } = told(one), said = saidOf(one, longMoment, who(one)), all = marksOf(counted(one)), names = one.clients.map(({ name }) => name), answered = ["yes", "no"].includes(yes.what);
-      return html`<li data-tone=${result.tone} data-state=${one.state}>${agentFace(faceOf(one), "l")}
-        <div class="ok-rec-what"><b>${one.href ? html`<a href=${one.href}>${said.what}</a>` : said.what}</b><small><time datetime=${one.prepared}>${first(longMoment(one.prepared))}</time>${apart.has(one.agent.id) ? html` · ${called(one.agent)}` : nothing}</small></div>
-        <div class="ok-rec-of">${one.clients.slice(0, 4).map((each) => placeOf(each, client))}<span>${names.length ? D.list(names) : D.own.lost}${one.personal ? html`<small>${D.own.alone}</small>` : nothing}</span></div>
+      const when = first(longMoment(one.prepared)), more = own && details?.(one, said.what, when);
+      return html`<li data-tone=${result.tone} data-state=${one.state} ?data-can-open=${!!more?.click} ?data-open=${more?.open} @click=${more?.click ?? nothing}>${agentFace(faceOf(one), "l")}
+        <div class="ok-rec-what"><b>${one.href ? html`<a href=${one.href}>${said.what}</a>` : said.what}</b><small><time datetime=${one.prepared}>${said.changed ?? when}</time>${apart.has(one.agent.id) ? html` · ${called(one.agent)}` : nothing}</small>${more?.note ? html`<small>${more.note}</small>` : nothing}</div>
+        <div class="ok-rec-of">${one.clients.slice(0, 4).map((each) => placeOf(each, client))}<span>${own && one.personal && one.app.id === "mail" ? html`<b>${D.own.mail}</b>` : names.length ? D.list(names) : D.own.lost}${one.personal ? html`<small>${D.own.alone}</small>` : nothing}</span></div>
         <div class="ok-rec-yes" data-answered=${String(answered)}>${answered ? face(faceOf(one), "l") : html`<span class="ok-rec-nobody" aria-hidden="true"></span>`}<span><b>${said.yes}</b><small>${said.when}</small></span></div>
-        <div class="ok-rec-end"><span class="ok-rec-marks" ?data-one=${all.length === 1} aria-hidden="true">${all.length <= MARKS ? marks(all) : nothing}</span><b>${said.result}</b></div></li>`;
+        <div class="ok-rec-end"><span class="ok-rec-marks" ?data-one=${all.length === 1} aria-hidden="true">${all.length <= MARKS ? marks(all) : nothing}</span><b>${said.result}</b></div>${more?.content ?? nothing}</li>`;
     }
     function asked() {
       const found = chosenOf(changes, { tone, text }, words), shown = wholeChanges || text ? found : found.slice(0, CHANGES);
-      return html`<section class="ok-rec-asked"><header>${title(t.asked)}<div class="ok-rec-tones" role="group" aria-label=${D.which}>${Object.entries(D.tones).map(([id, label]) => html`<button type="button" aria-pressed=${String(tone === id)} @click=${set(() => { tone = id; })}>${label}</button>`)}</div></header>
+      return html`<section class="ok-rec-asked"><header>${title(t.asked)}<div class="ok-rec-tones" role="group" aria-label=${D.which}>${Object.entries(D.tones).map(([id, label]) => html`<button type="button" aria-pressed=${String(tone === id)} @click=${set(() => { tone = id; collapse?.(); })}>${label}</button>`)}</div></header>
         ${read.rows.length ? nothing : html`<p class="ok-rec-more">${own && changes.some((one) => one.personal) ? D.own.apart : t.note}</p>`}
-        <label class="ok-rec-search">${icon("search")}<input type="search" autocomplete="off" aria-label=${D.searchName} placeholder=${D.search} .value=${text} @input=${(event) => { text = event.target.value; redraw(); }}></label>
+        <label class="ok-rec-search">${icon("search")}<input type="search" autocomplete="off" aria-label=${D.searchName} placeholder=${D.search} .value=${text} @input=${(event) => { text = event.target.value; collapse?.(); redraw(); }}></label>
         ${shown.length ? html`<ul>${repeat(shown, (one) => one.id, row)}</ul>` : html`<p class="ok-rec-more" role="status">${D.noMatch}</p>`}
         ${found.length > shown.length ? html`<p class="ok-rec-turn"><button type="button" class="ok-btn" @click=${set(() => { wholeChanges = true; })}>${D.all(found.length)}</button></p>` : nothing}
         ${reads.changes.total > changes.length ? html`<p class="ok-rec-more">${t.older}</p>` : nothing}</section>`;

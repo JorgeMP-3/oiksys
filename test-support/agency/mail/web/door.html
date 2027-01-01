@@ -17,17 +17,20 @@ dl { display: grid; grid-template-columns: 9.5rem 1fr; gap: .5rem 1rem; align-it
 dd { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; }
 code { padding: .375rem .5rem; background: var(--soft); font-size: .9375rem; overflow-wrap: anywhere; }
 button, .open { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--line); border-radius: 2px; background: none; color: inherit; font: 600 .875rem/1 system-ui, sans-serif; cursor: pointer; }
+p a:not(.open) { color: inherit; font-weight: 600; }
 .open { display: inline-flex; align-items: center; margin-top: .75rem; border-color: var(--act); background: var(--act); color: var(--on); text-decoration: none; }
 @media (max-width: 44rem) { li, dl { grid-template-columns: 1fr; } dl { gap: .25rem; } dt { margin-top: .5rem; } }
 </style>
 <main>
 <h1>Correo de Agencia Tejado</h1>
 <p>Es un correo inventado, para probar. Abre el de cualquiera.</p>
-<p>Para conectar el tuyo en OikSys, entra en <b>Buzón</b> y pega allí tu dirección y tu clave.</p>
+<p>Para conectar el tuyo en OikSys: copia tu clave, abre <a data-portal="/buzon/">Buzón</a>, elige «correo.tejado.test» y pégala allí.</p>
 <ul>{{rows}}</ul>
 {{out}}
 </main>
 <script>
+// The portal of the agency answers six ports further, in the real one and in its copies.
+for (const link of document.querySelectorAll("[data-portal]")) link.href = `https://${location.hostname}:${Number(location.port) + 6}${link.dataset.portal}`;
 for (const button of document.querySelectorAll("[data-copy]")) button.addEventListener("click", async () => {
   const done = await navigator.clipboard.writeText(button.dataset.copy).then(() => true, () => false);
   if (!done) getSelection().selectAllChildren(button.previousElementSibling);

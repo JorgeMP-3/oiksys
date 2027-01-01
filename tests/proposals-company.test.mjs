@@ -10,10 +10,10 @@ const start = await companyWithTasks({ after: (fn) => test.after(fn) });
 
 test("eight tasks are read whole, one yes creates each of them once, and nobody else learns of it", { timeout: 90_000 }, async (t) => {
   const { company, member, owner, a, b, c, agent, lists, decide, made, until } = await agency(t, start);
-  assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id, app, input }) => [id, app, Object.keys(input)]), [[COPY, "Tareas", ["item", "copies"]], [GIVE, "Tareas", ["client", "to", "title", "due", "text", "same_title"]], [FINISH, "Tareas", ["tasks"]], [HAND, "Tareas", ["tasks"]]]);
+  assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id, app, input }) => [id, app, Object.keys(input)]), [[COPY, "Tareas", ["item", "copies"]], [GIVE, "Tareas", ["client", "to", "title", "due", "text", "same_title"]], [FINISH, "Tareas", ["tasks"]], [HAND, "Tareas", ["tasks"]], ["plane-tasks.reschedule@1", "Tareas", ["tasks"]]]);
   const asked = await company.prepare(agent, { item: PIECE, copies: [{ client: "BENÍMAR" }, { client: "Canalones Cierzo", due: "2027-02-01", replace: [{ text: "39 €", with: "45 €" }] }] });
   assert.equal(asked.status, 200, JSON.stringify(asked.body));
-  assert.deepEqual({ ...asked.body, until: null }, { result: "prepared", operation: COPY, subject: "Cartel de otoño", things: 8, until: null, clients: [{ name: "Cubiertas Benimar", things: 4, without: true }, { name: "Canalones Cierzo", things: 4, without: true }] });
+  assert.deepEqual({ ...asked.body, until: null }, { result: "prepared", id: asked.body.id, operation: COPY, subject: "Cartel de otoño", things: 8, until: null, clients: [{ name: "Cubiertas Benimar", things: 4, without: true }, { name: "Canalones Cierzo", things: 4, without: true }] });
   assert.equal(company.plane.asked.some(({ method }) => method !== "GET"), false, "preparing changes nothing");
   const [one] = await lists();
   // Who each one is here is known only of whoever has connected their account.
@@ -202,7 +202,7 @@ test("while the company has the program off for agents nothing is prepared, appr
   const [ready] = await lists();
   await turn(false);
   assert.deepEqual((await company.listReads(agent)).body, { operations: [], changes: [], disabled: ["Plane"],
-    not_allowed: [{ app: "Inicio", purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó" }, { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }] });
+    not_allowed: [{ app: "Inicio", purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó" }, { app: "Inicio", purpose: "Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta" }, { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }] });
   // That it is off is only for whoever could do it.
   assert.deepEqual([await prepare([{ client: b }]), await prepare([{ client: "Nadie" }])], [off, [404, "not_found"]]);
   const [seen] = await lists();

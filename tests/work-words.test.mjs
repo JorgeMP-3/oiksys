@@ -17,8 +17,8 @@ const patient = { singular: "paciente", plural: "pacientes", gender: "m" }, site
 const classroom = { singular: "aula", plural: "aulas", gender: "f" }, tenant = { singular: "inquilino", plural: "inquilinos", gender: "m" };
 // What each company writes itself has the word in it too: its name, and where it lives.
 const OWN = { name: "El Cliente Azul", origin: "https://portal.cliente.example" };
-// The dialogs where somebody writes its name, and the one that asks before putting it away.
-const ASKS = { create: ({ singular, gender }) => new RegExp(`^Nuev${gender === "f" ? "a" : "o"} ${singular}$`), rename: () => /^Cambiar nombre$/, archive: () => /^¿Archivar .+\?$/ };
+// The forms where somebody writes its name, and the one that asks before putting it away.
+const ASKS = { create: ({ singular, gender }) => new RegExp(`^Un ${singular} nuev${gender === "f" ? "a" : "o"}$`), rename: () => /^Cambiar nombre$/, archive: () => /^¿Archivar .+\?$/ };
 // The numbers are floors, so that a walk that reads nothing does not pass: how many texts have the word, and how many something of the company.
 const COMPANIES = [["agency", "deploy/example", classroom, 60, 8], ["workshop", "deploy/workshop", tenant, 20, 3, site], ["new-company", null, patient, 15, 3]];
 

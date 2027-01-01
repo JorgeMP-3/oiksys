@@ -1,11 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { device, openBrowser } from "./device.mjs";
+import { device, opaque } from "./device.mjs";
 import { es } from "./es.mjs";
 
 const random = () => randomBytes(32).toString("base64url");
-const opaque = value => typeof value === "string" && /^[A-Za-z0-9_-]{16,256}$/.test(value);
 
 // Use only the connector's known endpoints. In particular a 401 cannot supply an OAuth server or a redirect.
 async function post(url, body, headers = {}) {
@@ -21,7 +20,7 @@ async function post(url, body, headers = {}) {
   } catch (error) { throw typeof error === "string" ? error : es.network; }
 }
 
-async function consent(origin, resource, exchange) {
+async function consent(origin, resource, store, finish) {
   const registered = await post(origin + "/oauth/register", { client_name: "Claude Desktop",
     redirect_uris: ["http://127.0.0.1/callback"], grant_types: ["authorization_code", "refresh_token"], token_endpoint_auth_method: "none" });
   if (!registered.ok) throw es.failed;
@@ -40,6 +39,7 @@ async function consent(origin, resource, exchange) {
       timer = setTimeout(() => reject(es.cancelled), 180000);
       listener.on("request", async (req, res) => {
         res.setHeader("content-type", "text/plain; charset=utf-8");
+        res.setHeader("x-content-type-options", "nosniff");
         res.setHeader("cache-control", "no-store");
         res.setHeader("referrer-policy", "no-referrer");
         res.setHeader("connection", "close");
@@ -51,31 +51,56 @@ async function consent(origin, resource, exchange) {
         try {
           const code = query.get("code");
           if (query.has("error") || !opaque(code)) throw es.cancelled;
-          await exchange({ client_id, grant_type: "authorization_code", code, code_verifier, redirect_uri });
-          res.end(es.connected);
+          const confirmation = await finish({ client_id, grant_type: "authorization_code", code, code_verifier, redirect_uri });
+          res.end(confirmation);
           resolve();
         } catch (error) {
           res.end(typeof error === "string" ? error : es.failed);
           reject(error);
         }
       });
-      openBrowser(url);
+      store.openBrowser(url);
     });
   } finally {
     clearTimeout(timer);
     listener.close();
     listener.closeIdleConnections();
+    store.closePage();
   }
 }
 
-export async function connect(resource) {
+export async function connect(resource, installation, initialize) {
   const { origin, protocol, username, password, search, hash } = new URL(resource);
-  if (protocol !== "https:" || username || password || search || hash) throw es.failed;
-  const store = device(resource);
-  let refresh = store.saved, access, renewing;
+  if (protocol !== "https:" || username || password || search || hash || !opaque(installation)) throw es.failed;
+  const { saved, ...store } = await device(resource, installation);
+  let refresh, access, renewing;
+  async function revoke(client_id, token) {
+    const response = await post(origin + "/oauth/revoke", new URLSearchParams({ client_id, token }));
+    if (!response.ok) throw es.failed;
+    store.remove();
+  }
+  if (saved) {
+    const { client_id, refresh_token } = saved;
+    if (saved.installation === installation) refresh = { client_id, refresh_token };
+    // Another download replaced the extension, including a version without a marker.
+    // Never use the previous person's grant. Keep it only to retry a failed revocation.
+    else await revoke(client_id, refresh_token);
+  }
   async function exchange(fields) {
-    const response = await post(origin + "/oauth/token", new URLSearchParams({ ...fields, resource }));
-    const result = await response.json();
+    // A refresh may have committed even if the answer never arrived. Only that exchange
+    // can recover the same pair. Never repeat the one-use code or a tool call on transport loss.
+    const request = async () => {
+      const response = await post(origin + "/oauth/token", new URLSearchParams({ ...fields, resource }));
+      const result = await response.json().catch(error => {
+        if (response.ok && !(error instanceof SyntaxError)) throw es.network;
+        throw es.failed;
+      });
+      return { response, result };
+    };
+    const { response, result } = await request().catch(error => {
+      if (fields.grant_type !== "refresh_token" || error !== es.network) throw error;
+      return request();
+    });
     if (!response.ok) {
       if (result.error === "invalid_grant" || result.error === "invalid_client") {
         refresh = access = null;
@@ -86,7 +111,12 @@ export async function connect(resource) {
     }
     const { access_token, refresh_token, token_type } = result;
     if (!opaque(access_token) || !opaque(refresh_token) || token_type !== "Bearer") throw es.failed;
-    store.save(fields.client_id, refresh_token);
+    try { store.save(fields.client_id, refresh_token); }
+    catch {
+      refresh = access = null;
+      await revoke(fields.client_id, refresh_token).catch(() => {});
+      throw es.local;
+    }
     refresh = { client_id: fields.client_id, refresh_token };
     access = access_token;
   }
@@ -95,12 +125,9 @@ export async function connect(resource) {
     renewing ??= exchange({ grant_type: "refresh_token", ...refresh }).finally(() => { renewing = null; });
     await renewing;
   }
-  if (refresh) await renew();
-  else await consent(origin, resource, exchange);
-
   // The door is stateless Streamable HTTP with JSON responses. Only retry an explicit
   // authentication refusal, once, never a request whose outcome is unknown.
-  return async (message, version) => {
+  async function request(message, version) {
     const send = () => post(resource, message, { authorization: "Bearer " + access, accept: "application/json, text/event-stream",
       ...(version && { "mcp-protocol-version": version }) });
     if (!access) throw es.ended;
@@ -117,5 +144,14 @@ export async function connect(resource) {
     const reply = await response.json();
     if (reply.jsonrpc !== "2.0" || reply.id !== message.id || !reply.result) throw es.failed;
     return reply.result;
-  };
+  }
+  if (refresh) {
+    await renew();
+    await initialize(request, false);
+  } else {
+    await consent(origin, resource, store, async fields => {
+      await exchange(fields);
+      return initialize(request, true);
+    });
+  }
 }

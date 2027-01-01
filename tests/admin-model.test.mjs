@@ -1,7 +1,7 @@
 // Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
+import { actionsForClient, addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
 import A from "../public/_frame/v1/es-admin.js";
 import { sentenceOf } from "../public/_frame/v1/admin-record.js";
 import { ACTIONS, departureOf, perform, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
@@ -228,6 +228,14 @@ test("what somebody without access will have is changed before they come back", 
   assert.deepEqual([may.role, may.permit, may.on, may.off], [true, true, true, false]);
 });
 
+test("role totals leave out the office by its exact name, while it remains available to grant", () => {
+  const clients = clientsOf({ clients: [NORTH, SOUTH, client("c")].map((id, i) => ({ id, name: ["La oficina", "La Oficina", "La oficina del barrio"][i], state: "active" })) });
+  assert.equal(clients.length, 3);
+  assert.equal(clientCount(clients, "*"), 2);
+  assert.equal(clientCount(clients, [NORTH, SOUTH]), 1);
+  assert.equal(clientCount(clients, [NORTH]), 0);
+});
+
 test("a client of a permission has its name, says it is archived, and is never invented", () => {
   const body = { clients: [{ id: NORTH, name: "Norte", state: "active" }, { id: SOUTH, name: "Sur", state: "archived" }] }, other = client("c");
   const read = { clients: clientsOf(body), archived: archivedOf(body), has: { clients: "ready" } };
@@ -330,8 +338,8 @@ test("a list that is too long says how long it may be", () => {
 
 test("the record says what the update wrote and what was done with the agents", () => {
   const read = { permits: listed(), who: (one, nobody) => one?.display_name || nobody, roleName: (role) => role, scope: (thing, value) => (value.length ? "de Norte" : ""), verb: (thing, action) => action };
-  assert.equal(sentenceOf({ kind: "permiso", action: "permission_changed", actor: { id: "bff:clients-list", display_name: null }, target: null, scope: "rol", role: "studio", app: "clientes", operation: "leer", before: null, after: [NORTH] }, read), "La actualización del portal cambió Clientes (leer) del puesto studio: antes, nada; ahora, Norte");
-  assert.equal(sentenceOf({ kind: "agente", action: "agent_ended", program: "Codex", actor: { id: ME, display_name: "Olga" }, target: { id: ANA, display_name: "Ana" } }, read), "Olga desconectó «Codex», el agente de Ana");
+  assert.deepEqual(sentenceOf({ kind: "permiso", action: "permission_changed", actor: { id: "bff:clients-list", display_name: null }, target: null, scope: "rol", role: "studio", app: "clientes", operation: "leer", before: null, after: [NORTH] }, read), { text: "La actualización del portal cambió lo que el puesto studio puede leer en Clientes", detail: "Antes, nada. Ahora, de Norte" });
+  assert.equal(sentenceOf({ kind: "agente", action: "agent_ended", program: "Codex", actor: { id: ME, display_name: "Olga" }, target: { id: ANA, display_name: "Ana" } }, read).text, "Olga desconectó «Codex», el agente de Ana");
 });
 
 test("the program and agent tabs have their own addresses and keep old settings links", () => {
@@ -340,4 +348,48 @@ test("the program and agent tabs have their own addresses and keep old settings 
     assert.deepEqual(placeOf(url), { view, open });
     assert.equal(addressOf({ view, open }), url);
   }
+});
+
+test("the clients that only somebody who leaves can see, and to whom of the team they can be given", () => {
+  const list = (which) => ({ clientes: { leer: which } }), person = (n, more = {}) => ({ kind: "person", id: id(n), name: "P" + n, role: "studio", status: "in", departures: [], ...more });
+  const from = (exceptions, invalid = []) => permitsOf({ schema_version: "oiksys.permisos.v1", version: 4, actions: ["leer"], apps: [{ id: "clientes", label: "Clientes", por_cliente: true }], templates: { studio: list([]), admin: list("*") }, exceptions, invalid });
+  const people = [person(1, { role: "admin" }), person(2), person(4), person(5, { status: "out" }), person(6, { guest: true })], clients = [{ id: NORTH }, { id: SOUTH }], all = { people, clients, admins: ["admin"], ready: true };
+  const found = (exceptions, more = {}, who = people[1], invalid) => { const one = onlyTheirs(from(exceptions, invalid), who, { ...all, ...more }); return one && { clients: one.clients.map((each) => each.id), people: one.people.map((each) => each.id), admins: one.admins.length }; };
+  // Neither whoever administers, nor whoever has already left, counts as somebody who has them.
+  assert.deepEqual(found({ [id(2)]: list([NORTH, SOUTH]), [id(4)]: list([SOUTH]), [id(5)]: list("*") }), { clients: [NORTH], people: [id(4)], admins: 1 });
+  assert.deepEqual(found({ [id(2)]: list([NORTH]), [id(4)]: list("*") }).clients, []);
+  // A list that cannot be read gives nothing, and is not written over.
+  assert.deepEqual(found({ [id(2)]: list([NORTH]), [id(4)]: list("*") }, {}, people[1], [{ user_id: id(4), app: "clientes", action: "leer" }]), { clients: [NORTH], people: [], admins: 1 });
+  // Whoever administers leaves nobody without them, and without knowing who does, nothing is said.
+  assert.deepEqual(found({}, {}, people[0]).clients, []);
+  assert.equal(found({ [id(2)]: list([NORTH]) }, { admins: null }), null);
+  assert.equal(found({ [id(2)]: list([NORTH]) }, { ready: false }), null);
+});
+
+test("a handover exposes only the actions that apply to that client and recipient", () => {
+  const app = (id, roles) => ({ id, label: id, roles, por_cliente: true });
+  const permits = permitsOf({
+    schema_version: "oiksys.permisos.v1", version: 4, actions: ["leer", "editar", "aprobar"],
+    apps: [app("clientes"), app("campaigns"), app("visits"), app("other", ["admin"]), { id: "global", label: "Global" }],
+    templates: { studio: { campaigns: { leer: "*", editar: "*" }, visits: { leer: [SOUTH] }, other: { leer: "*" }, global: { leer: "*" } } },
+    exceptions: { [ANA]: { clientes: { leer: [] }, campaigns: { editar: [], aprobar: [NORTH] } } },
+  });
+  const actions = (client) => actionsForClient(permits, ana, client).map(({ app, actions }) => [app.id, actions]);
+  assert.deepEqual(actions(NORTH), [["campaigns", ["leer", "aprobar"]]]);
+  assert.deepEqual(actions(SOUTH), [["campaigns", ["leer"]], ["visits", ["leer"]]]);
+  permits.invalid.add([ANA, "campaigns", "leer"].join("|"));
+  assert.deepEqual(actions(client("c")), []);
+});
+
+test("whoever leaves loses the access first, and giving their clients never holds it back", async () => {
+  const lending = { version: 4, changes: [{ kind: "persona", user_id: ANA, app: "clientes", action: "leer", clients: [NORTH] }] }, sent = [];
+  const does = (off, put) => { sent.length = 0; return perform(async (url, body, method) => { sent.push([url, method ?? "POST"]); const answer = method === "PUT" ? put : off; if (!answer) throw new Error("cut"); return answer; }, "off", { person: ana, lending }, {}); };
+  const yes = { status: 200, body: { resultado: true } };
+  assert.equal((await does(yes, { status: 200, body: {} })).note, "given");
+  assert.deepEqual(sent, [["/api/admin/identities", "POST"], ["/api/admin/permisos", "PUT"]]);
+  // It was not given: the access has been taken away all the same. Of an answer that was lost, nothing is said.
+  assert.deepEqual([(await does(yes, { status: 409, body: {} })).ok, (await does(yes, { status: 409, body: {} })).note], [true, "notGiven"]);
+  assert.deepEqual([(await does(yes, null)).ok, (await does(yes, null)).note], [true, null]);
+  // Without the access taken away, nothing is given.
+  for (const off of [{ status: 503, body: {} }, { status: 200, body: { resultado: false } }]) { assert.equal((await does(off, { status: 200, body: {} })).ok, false); assert.equal(sent.length, 1); }
 });

@@ -26,8 +26,9 @@ test("phoneRows: each cell carries its column's name, the short one where there 
 });
 
 test("frame.css: the phone form is drawn only under 30rem, keeps held rows held and the headings for screen readers", () => {
-  const phone = /@media \(max-width: 30rem\) \{([\s\S]*?)\n\}/.exec(css)[1];
-  const outside = css.replace(phone, "");
+  const phoneRule = /@media \(max-width: 30rem\) \{([\s\S]*?\n)\}/g;
+  const phone = Array.from(css.matchAll(phoneRule), ([, body]) => body).join("\n");
+  const outside = css.replace(phoneRule, "");
   assert.doesNotMatch(outside, /\.is-rows/, "a rule of the phone form outside the phone block");
   // A row becomes a block with a rule that weighs less than the ones that hide a row (hidden, held behind «Ver N más»).
   assert.match(phone, /\.ok :where\(\.ok-table\.is-rows tbody\) tr[^{]*\{ display: block; \}/);

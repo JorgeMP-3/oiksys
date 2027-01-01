@@ -60,7 +60,28 @@ addEventListener("click", (event) => {
 // What is on its way: whoever loads the page again after a question lets it arrive (`wait`).
 const going = new Set();
 const noted = (doing) => { const over = () => going.delete(doing); going.add(doing); doing.then(over, over); return doing; };
-export const read = (...asked) => noted(get(...asked)).catch(async (error) => {
+// Mi perfil and the first Inicio already ask for the connections. An empty activity log alone would tell us nothing.
+let connections = 0;
+async function markAgent(answer) {
+  const turn = ++connections;
+  const body = await answer.catch(() => null);
+  if (!body || turn !== connections) return;
+  const model = await import("./agents-model.js").catch(() => null);
+  if (!model) return;
+  const view = model.agentsView({ status: 200, body });
+  if (turn !== connections || view.kind !== "ready") return;
+  for (const menu of $$(".ok-agent-menu")) {
+    menu.toggleAttribute("data-ok-unconnected", !view.connected.length);
+    const link = $(".ok-who-menu a", menu);
+    if (link) link.textContent = !view.connected.length && view.may ? T.frame.agentConnect : T.frame.agentMore;
+  }
+}
+function reading(...asked) {
+  const answer = noted(get(...asked));
+  if (asked[0] === "/api/bff/v1/agents") markAgent(answer);
+  return answer;
+}
+export const read = (...asked) => reading(...asked).catch(async (error) => {
   if (error.status === 401 && await ended()) return closed;
   const wait = left + LEAVING - performance.now();
   if (error.status || wait <= 0) throw error;
@@ -122,6 +143,16 @@ function person() {
     const open = event.key === "Escape" && menus().find((menu) => menu.open);
     if (open) { open.open = false; $("summary", open).focus(); }
   });
+  // An application may replace the whole bar. Each opening gets its own list, so a late answer cannot reach another one.
+  document.addEventListener("toggle", async ({ target }) => {
+    if (!target.matches?.(".ok-agent-menu")) return;
+    const list = $("ul", target);
+    if (!list) return;
+    if (!target.open) { list.replaceWith(list.cloneNode(false)); return; }
+    // It may be on its way when the page is left. Below it there is always the way to the whole record.
+    const menu = await import("./agent-menu.js").catch(() => null);
+    if (menu && list.isConnected && target.open) await menu.showLatest(list, read);
+  }, true);
   document.addEventListener("oiksys:theme", mark);
   mark();
 }
@@ -131,7 +162,7 @@ function search() {
   const box = $("[data-ok-search]");
   if (!box || data.search === false) return box?.remove();
   // Keep the same input, results and keyboard shortcuts when the window changes size.
-  const phone = matchMedia("(max-width: 59.99rem)"), band = box.parentElement;
+  const phone = matchMedia("(max-width: 59.99rem)"), band = box.parentElement, layer = $("[data-ok-search-layer]", box);
   const place = () => {
     if (!box.isConnected) return; // A new frame may have replaced it while a draft is open.
     const foot = $("[data-ok-find]");
@@ -140,7 +171,9 @@ function search() {
   };
   place();
   phone.addEventListener("change", place);
-  addEventListener("keydown", opensSearch(box, () => ({ work: { data, read, session, returned }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups })));
+  addEventListener("keydown", opensSearch(box, () => ({ layer, work: { data, read, send, drafts, session, returned }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups })));
+  // Moving an open dialog out of the document takes it out of the top layer. Only the button changes bars.
+  document.body.append(layer);
 }
 
 /**
@@ -292,7 +325,9 @@ export function said(say) {
 const shown = (view) => { if (!view) return; const strip = view.parentElement, { left, right } = view.getBoundingClientRect(), box = strip.getBoundingClientRect(); if (right > box.right || left < box.left) strip.scrollLeft += right > box.right ? right - box.right + 16 : left - box.left - 16; };
 /** The band of the page: the number beside the title, the numbers of the views, the main action and the way back. */
 export function band({ onAction, onView, onBack } = {}) {
-  const views = $$("[data-ok-view]"), action = $("[data-ok-action]"), back = $("[data-ok-back]"), number = $("[data-ok-count]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
+  // The bell leads to Inicio. In other pages it is not a tab of that page.
+  const views = $("[data-ok-home]") ? $$("[data-ok-view]") : $$(".ok-views [data-ok-view]");
+  const action = $("[data-ok-action]"), back = $("[data-ok-back]"), number = $("[data-ok-count]"), plain = (event) => !(event.metaKey || event.ctrlKey || event.shiftKey || event.button);
   for (const view of views) view.addEventListener("click", (event) => { if (plain(event) && onView) { event.preventDefault(); onView(view.dataset.okView); } });
   action?.addEventListener("click", () => onAction?.(action.dataset.okAction));
   back?.addEventListener("click", (event) => { if (plain(event) && onBack) { event.preventDefault(); onBack(); } });
@@ -301,6 +336,7 @@ export function band({ onAction, onView, onBack } = {}) {
     count: (n) => { if (number) number.textContent = n == null ? "" : n; },
     view: (id, counts = {}) => {
       for (const badge of $$("[data-ok-arrived]")) badge.textContent = counts.arrived || "";
+      for (const note of $$("[data-ok-notices]")) note.textContent = counts.arrived ? T.frame.notices(counts.arrived) : "";
       for (const note of $$("[data-ok-problem-update]")) note.textContent = counts.problemUpdate || "";
       for (const view of views) { view.dataset.okView === id ? view.setAttribute("aria-current", "true") : view.removeAttribute("aria-current"); $("[data-ok-view-count]", view).textContent = counts[view.dataset.okView] || ""; } shown($(".ok-views [aria-current]")); },
     offer: (on) => { if (action) action.hidden = !on; },
@@ -341,7 +377,7 @@ function keyboard(signal) {
     // Brought closer with two fingers, less is seen as well: there the browser moves the page by itself.
     const open = seen.scale < 1.05 && root.clientHeight - seen.height > KEYBOARD, field = document.activeElement === document.body ? null : document.activeElement;
     // What is searched for has its own place, with the results under it.
-    const low = open && seen.height < LOW && !field?.closest(".ok-search-box");
+    const low = open && seen.height < LOW && !field?.closest("[data-ok-search-layer]");
     open ? root.setAttribute("data-ok-keyboard", low ? "low" : "") : root.removeAttribute("data-ok-keyboard");
     for (const [name, value] of [["--ok-seen", seen.height], ["--ok-seen-top", Math.max(0, seen.offsetTop)]]) open ? root.style.setProperty(name, `${value}px`) : root.style.removeProperty(name);
     const changes = open && seen.height !== height, opens = open && (!height || side), was = side;
@@ -356,9 +392,9 @@ function keyboard(signal) {
   };
   for (const change of ["resize", "scroll"]) seen.addEventListener(change, tell, { signal });
   addEventListener("focusin", ({ target }) => { if (!root.hasAttribute("data-ok-keyboard")) return; tell(); if (isSide()) bring(target); }, { signal });
-  // A button that is pressed takes the focus from the field before it is told so: the keyboard closes, on its side the
+  // A button that is pressed takes the focus from the field before it is told so: the keyboard closes, the
   // whole form moves, and the press falls outside the button. So the field keeps the focus until the press has arrived.
-  const pressed = ({ target }) => isSide() && target.closest?.(":is(.ok-writes, .ok-writes-in) button");
+  const pressed = ({ target }) => root.hasAttribute("data-ok-keyboard") && target.closest?.(isSide() ? ":is(.ok-writes, .ok-writes-in) button" : ".ok-ask.ok-writes button");
   addEventListener("mousedown", (event) => { if (pressed(event)) event.preventDefault(); }, { signal });
   addEventListener("click", (event) => { if (pressed(event)) document.activeElement?.blur(); }, { signal, capture: true });
   // The filter of a list has already filtered: there its key only puts the keyboard away.

@@ -128,6 +128,8 @@ test("a piece that comes back says what was asked for in the version before, and
   const app = store({ now: () => now }), home = (person = approver, reads = all) => app.home({ reads, can: both, person });
   first(app);
   say(app, 1, 201, "changes", "El precio, a 18 €.\nY el roscón, más grande.");
+  assert.deepEqual(home().latest, [], "a change request is never an approval");
+  assert.equal(home(uploader).latest, undefined, "someone who must make a change has their own work instead");
   assert.deepEqual([home(uploader).items[0].text, home(uploader).items[0].before, home(uploader).items[0].answers], ["El precio, a 18 €.\nY el roscón, más grande.", undefined, undefined], "whoever uploaded it reads it in its own row");
   // Two versions come without anybody having decided on the second one: what they answer is still what was asked for in the first.
   for (const n of [2, 3]) { waiting(app, 100 + n); app.add({ id: id(1), after: n - 1, picture: id(100 + n), file: `v${n}.psd` }, uploader); }
@@ -137,6 +139,7 @@ test("a piece that comes back says what was asked for in the version before, and
   say(app, 3, 203);
   assert.deepEqual([home().items, home().recent.map(({ picture: { src }, ...one }) => [src.slice(-36), one])], [[], [[id(103), { id: id(1), title: "Cartel de Reyes", client: { id: "cl_bakery" }, person: { id: approver }, state: "Aprobada", at: "2026-12-28T12:00:00.000Z" }]]]);
   assert.deepEqual(home(outsider, new Set(["cl_choir"])).recent, [], "nor what was approved is told to whoever does not see the client");
+  assert.deepEqual(home(outsider, new Set(["cl_choir"])).latest, []);
   // Another one comes of what was approved: it waits again, it is not told as approved, and nobody asked for anything.
   waiting(app, 104);
   app.add({ id: id(1), after: 3, picture: id(104), file: "v4.psd" }, uploader);
@@ -148,6 +151,7 @@ test("a piece that comes back says what was asked for in the version before, and
   now = Date.parse("2026-12-29T12:00:00Z");
   for (let n = 10; n < 35; n++) { now += 1000; first(app, { id: id(n), picture: id(100 + n), name: "Pieza " + n }); app.decide({ id: id(n), n: 1, key: id(300 + n), decision: "approve" }, approver); }
   assert.deepEqual([home().recent.length, home().recent[0].title, home().recent[19].title], [20, "Pieza 34", "Pieza 15"]);
+  assert.deepEqual(home().latest.map(({ title }) => title), ["Pieza 34", "Pieza 33", "Pieza 32"]);
 });
 
 test("one decision for each version: not a second one, nor of one that is no longer the last, nor of whoever uploaded it", () => {

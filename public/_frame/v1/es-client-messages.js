@@ -1,0 +1,20 @@
+// What was last said with a client, from this person's own accounts.
+export default {
+  title: "Tus últimos mensajes con ellos",
+  source: { mail: "De tu correo", channel: "De tus canales", both: "De tu correo y de tus canales" },
+  more: "Los cinco últimos",
+  waiting: { mail: "Mirando en tu correo…", channel: "Mirando en Slack…", both: "Mirando en tu correo y en Slack…" },
+  empty: names => `No tienes mensajes con ${names} en las últimas cuatro semanas.`,
+  failed: { mail: "No se ha podido leer tu correo.", channel: "No se ha podido leer Slack.", both: "No se han podido leer tu correo ni Slack." },
+  again: "Probar otra vez",
+  sent: names => `Escribiste a ${names}`,
+  unchecked: "sin comprobar",
+  wrote: "Escribiste",
+  said: names => `${names} escribió`,
+  slack: "Abrir en Slack",
+  open: "Abrir este correo",
+  mailbox: "Abrir tu correo",
+  date: (day, time) => `${day}, ${time}`,
+  list: names => new Intl.ListFormat("es").format(names),
+  none: names => names.length > 3 ? "sus contactos" : names.join(" ni con "),
+};

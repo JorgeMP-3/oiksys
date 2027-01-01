@@ -10,7 +10,17 @@ const operations = doc => new Set(Object.entries(doc.paths).flatMap(([path, item
 // Recognized service declarations and exceptions: shell by session or role, module identity, signed webhook, retired
 // routes and perimeter guards.
 const ROUTER_LINES = {
+  "drafts": {
+    "routes: path => path === \"/internal/app-reads/v1/pages\" && (body => store ? store.ask(connected(body, \"action\", \"input\")) : hidden()) });": "Private pages, extracted by bffRoutes.",
+  },
+  "preview": {
+    "const API = \"/api/bff/v1/private-pages\", NAME = \"mi-herramienta\";": "Private pages, extracted by bffRoutes.",
+    "const [, id, version, alias, capability] = /^\\/api\\/bff\\/v1\\/private-pages\\/([a-f0-9-]+)(?:\\/([a-f0-9-]+)\\/(vera|leo|mine)\\/([a-z0-9._@-]+))?$/.exec(path) ?? [];": "Private pages, extracted by bffRoutes.",
+  },
   "server": {
+    'if (drafts && path === "/api/bff/v1/private-pages") {': "The author's list, checked by bffRoutes.",
+    'const [, id, revision] = /^([a-f0-9-]+)\\/([a-f0-9-]+)$/.exec(path.slice("/api/bff/v1/private-pages/".length)) ?? [];': "The exact draft and revision for erasure, checked by bffRoutes.",
+    'if (drafts && path.startsWith("/api/bff/v1/private-pages/")) {': "The author's draft and its declared reads: checked by bffRoutes.",
     'if (/^\\/api\\/herramientas\\/v1\\/[^/]+\\/acciones\\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: \'not_found\' } });': "Disabled actions flag guard; not a route.",
     'const actionRoute = /^\\/api\\/herramientas\\/v1\\/([^/]+)\\/acciones\\/(vista-previa|confirmar)$/.exec(path);': "Team action broker: session and tool authorization; pending OpenAPI representation.",
     'if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");': "Views flag guard; shell presentation, not a capability.",
@@ -62,13 +72,16 @@ const ROUTER_LINES = {
     'if (url.pathname !== "/internal/eventos/v1/salida/oiksys") return false;': "Internal outbox: extracted by bffRoutes."
   },
   "changes": {
+    'const CARD = "/api/bff/v1/proposal-card", WITHDRAW = "/internal/proposals/v1/withdraw";': "Private proposal card, and what an agent takes back: extracted by bffRoutes.",
     'const PREPARE = "/internal/proposals/v1/prepare", MAIL_GONE = "/internal/proposals/v1/mail-gone", OWN = "/api/bff/v1/proposals";': "Lists of changes with one yes, extracted by bffRoutes."
   },
   "appReads": {
     'const LIST = "/internal/app-reads/v1/list";': "Permitted application reads: extracted by bffRoutes.",
     'const READ = "/internal/app-reads/v1/read";': "Application read by a person’s agent: extracted by bffRoutes.",
     'const FIND = "/internal/app-reads/v1/search";': "The search of a person’s agent: extracted by bffRoutes.",
+    'const GUIDES = "/internal/app-reads/v1/guides";': "The guides of a person for their agent: extracted by bffRoutes.",
     'const LOOK = "/internal/app-reads/v1/home";': "What a person’s agent reads of Inicio: extracted by bffRoutes.",
+    'const LEAVE = "/internal/app-reads/v1/leave";': "What a person’s agent leaves in Inicio: extracted by bffRoutes.",
     'const APP = "plane-tasks", MINE = "plane-tasks.mine@1", HOME = "/api/tareas/v1/inicio";': "The installed application is the upstream."
   },
   "agents": {
@@ -83,7 +96,7 @@ const ROUTER_LINES = {
     'const READ = "/internal/context/v1/read";': "What is known of a client, for an agent: extracted by bffRoutes."
   },
   "clientCard": {
-    'const ROUTE = /^\\/api\\/bff\\/v1\\/clients\\/([^/]+)\\/(?:card|contacts\\/([^/]+)|logo\\/([^/]+)\\.png)$/;': "The card of a client, its contacts and its logo: extracted by bffRoutes."
+    'const ROUTE = /^\\/api\\/bff\\/v1\\/clients\\/([^/]+)\\/(?:card|sharing|contacts\\/([^/]+)|logo\\/([^/]+)\\.png)$/;': "The card of a client, its sharing, contacts and logo: extracted by bffRoutes."
   },
   "myClients": {
     'logo: row?.logo_id ? { src: `/api/bff/v1/clients/${client}/logo/${row.logo_id}.png`, width: row.logo_width, height: row.logo_height, on: row.logo_on } : null,': "The address of the logo, for whoever asks for the clients."
@@ -96,7 +109,7 @@ const ROUTER_LINES = {
     'const OWN = "/api/bff/v1/agent-reads", EVERYBODY = "/api/admin/agent-reads";': "What the agents have read: extracted by bffRoutes."
   },
   "requests": {
-    'const ROUTE = /^\\/api\\/bff\\/v1\\/(?:clients\\/([^/]+)\\/request-areas|requests(?:\\/([^/]+)(?:\\/(draft|approve|seen)|\\/(messages)\\/([^/]+))?)?)$/;': "One request: extracted by bffRoutes."
+    'const ROUTE = /^\\/api\\/bff\\/v1\\/(?:clients\\/([^/]+)\\/(request-areas|colleagues)|requests(?:\\/([^/]+)(?:\\/(draft|approve|seen|opened)|\\/(messages)\\/([^/]+))?)?)$/;': "One request: extracted by bffRoutes."
   },
   "handedIn": {
     'const ROUTE = /^\\/api\\/admin\\/handed-in(?:\\/(look|publish|return|withdraw|[0-9a-f]{64}))?$/, METHODS = { list: "GET", look: "POST", publish: "POST", return: "POST", withdraw: "POST", trial: "GET" };': "The tools handed in: checked by bffRoutes.",
@@ -113,6 +126,12 @@ const ROUTER_LINES = {
   "proposedTexts": {
     'const ALL = "/api/bff/v1/proposed-texts", ROUTE = /^\\/api\\/bff\\/v1\\/clients\\/([^/]+)\\/proposed-texts(?:\\/([^/]+)(\\/keep)?)?$/;': "What an agent proposed to be known of a client: extracted by bffRoutes.",
     'const PLACE = /^\\/internal\\/proposed-texts\\/v1\\/([a-z]+)$/;': "The same, for the agent: extracted by bffRoutes."
+  },
+  "leftWaiting": {
+    'export const LEFT_SCHEMA = "oiksys.left-waiting.v1", LEAVE = HOME + ".leave@1", LEFT = "/api/bff/v1/left-waiting";': "What an agent left in Inicio: extracted by bffRoutes."
+  },
+  "unsent": {
+    'const OWN = "/api/bff/v1/unsent", KINDS = ["change", "send", "request", "say"], MOST = 16_000;': "What a person has written in Inicio and not sent: extracted by bffRoutes."
   },
   "requestsAgent": {
     'const ROUTE = /^\\/internal\\/requests\\/v1\\/([a-z]+)$/;': "One request, for the agent of a person: extracted by bffRoutes."
@@ -148,7 +167,7 @@ function bffRoutes(routers) {
     if (line.startsWith('//') || !['/api', '/internal', '\\/api', '\\/internal'].some(prefix => line.includes(prefix))) continue;
     if (Object.hasOwn(ROUTER_LINES[file] ?? {}, line)) continue;
     if (file === 'permisos' && line.includes('\\/agentes\\/')) continue;
-    if (file === 'server' && ['if (path === "/api/bff/v1/buscar") {', 'if (path === "/api/bff/v1/clientes") {', 'if (path === "/api/bff/v1/administrators") {', 'if (path === "/api/bff/v1/people") {', 'if (path === "/api/bff/v1/my-tools") {', 'if (path === "/api/bff/v1/my-name") {', 'if (path === "/api/bff/v1/my-team") {', 'if (path === "/api/bff/v1/my-pieces") {', 'if (path === "/api/bff/v1/my-permissions") {', 'if (path === "/api/bff/v1/my-clients") {', 'if (path === "/api/bff/v1/csp-informes") {'].includes(line)) continue;
+    if (file === 'server' && ['if (path === "/api/bff/v1/buscar") {', 'if (path === "/api/bff/v1/clientes") {', 'if (path === "/api/bff/v1/administrators") {', 'if (path === "/api/bff/v1/people") {', 'if (path === "/api/bff/v1/my-tools") {', 'if (path === "/api/bff/v1/my-name") {', 'if (path === "/api/bff/v1/my-team") {', 'if (path === "/api/bff/v1/my-pieces") {', 'if (path === "/api/bff/v1/my-permissions") {', 'if (path === "/api/bff/v1/profile-permissions") {', 'if (path === "/api/bff/v1/my-clients") {', 'if (path === "/api/bff/v1/my-arrival") {', 'if (path === "/api/bff/v1/my-contacts") {', 'if (path === "/api/bff/v1/archived-clients") {', 'if (path === "/api/bff/v1/csp-informes") {'].includes(line)) continue;
     if (file === 'server' && /^const (registryPath|invitationPath|adoptedResendPath) = path\.match\(\/.*\/\);$/.test(line)) continue;
     if (file === 'server') {
       const remainder = line.replace(/\bpath\s*===\s*(["'])\/api\/admin\/[^"']+\1/g, '');
@@ -175,14 +194,21 @@ function bffRoutes(routers) {
   assert.ok(prepareRoute.test('/api/bff/v1/agents/{id}/proposals/{stamp}'));
   for (const method of ['PUT', 'DELETE']) add(method, '/api/bff/v1/agents/{id}/proposals/{stamp}');
   assert.ok(server.includes('if (listRoute(path))') && routers.changes.includes('path === PREPARE &&'));
+  assert.ok(routers.changes.includes('path === CARD') && routers.changes.includes('if (method !== "GET")'));
+  add('GET', capture(routers.changes, /const CARD = "([^"]+)"/, 'one proposal as seen by its person'));
   add('POST', capture(routers.changes, /const PREPARE = "([^"]+)"/, 'prepare a list of changes'));
+  assert.ok(routers.changes.includes('path === WITHDRAW &&'));
+  add('POST', capture(routers.changes, /, WITHDRAW = "([^"]+)"/, 'what an agent takes back'));
   assert.ok(routers.changes.includes('path === MAIL_GONE &&'));
   add('POST', capture(routers.changes, /, MAIL_GONE = "([^"]+)"/, 'a mailbox that was disconnected'));
   for (const [,method] of routers.changes.matchAll(/if \(method === "([A-Z]+)"\)/g)) add(method, capture(routers.changes, /, OWN = "([^"]+)"/, 'lists of changes'));
   add('POST', capture(routers.appReads, /const LIST = "([^"]+)"/, 'application reads available to an agent'));
   add('POST', capture(routers.appReads, /const READ = "([^"]+)"/, 'application read for an agent'));
   add('POST', capture(routers.appReads, /const FIND = "([^"]+)"/, 'search for an agent'));
+  add('POST', capture(routers.appReads, /const GUIDES = "([^"]+)"/, 'the guides for an agent'));
   add('POST', capture(routers.appReads, /const LOOK = "([^"]+)"/, 'Inicio for an agent'));
+  add('POST', capture(routers.appReads, /const LEAVE = "([^"]+)"/, 'what an agent leaves in Inicio'));
+  for (const m of capture(routers.leftWaiting, /if \(!\[([^\]]+)\]\.includes\(method\)\)/, 'methods of what was left').matchAll(/"([A-Z]+)"/g)) add(m[1], capture(routers.leftWaiting, / LEFT = "([^"]+)"/, 'what was left in Inicio'));
   // The agents of each person: two addresses, a list in each and one that is ended.
   assert.match(server, /if \(agentsRoute\(path\)\) \{/);
   assert.match(routers.agents, /const OWN = "\/api\/bff\/v1\/agents", ADMIN = "\/api\/admin\/agents";/);
@@ -202,20 +228,29 @@ function bffRoutes(routers) {
   assert.match(server, /if \(path === TURN\) \{[\s\S]{0,260}req\.method !== "GET"/);
   add('GET', capture(routers.handedIn, /TURN = "([^"]+)"/, 'handed-in tools in Inicio'));
   assert.match(server, /const invented = inventedRoute\(path\);[\s\S]{0,360}req\.method !== "GET"/);
+  const draft = capture(routers.preview, /const API = "([^"]+)"/, 'private draft');
+  const draftRoute = server.split('if (drafts && path.startsWith("' + draft + '/")) {')[1];
+  assert.match(server.split('if (drafts && path === "' + draft + '") {')[1], /^\s*if \(req\.method !== "GET"\)/);
+  assert.match(draftRoute, /^\s*if \(req\.method === "DELETE"\)[\s\S]{1,460}drafts\.erase\(session, id, revision\)[\s\S]{1,200}req\.method !== "GET"/);
+  add('GET', draft);
+  add('DELETE', draft + '/{id}/{revision}');
+  add('POST', capture(routers.drafts, /path === "([^"]+)"/, 'private pages for an agent'));
+  add('GET', draft + '/{id}');
+  add('GET', draft + '/{id}/{version}/{person}/{capability}');
   add('GET', capture(routers.invented, /BASE = "([^"]+)"/, 'invented reads of a trial') + '/{digest}/{person}/{capability}');
   // What is known of a client: the methods of its three addresses, and the read for an agent.
   assert.match(server, /if \(cardRoute\(path\) \|\| photoRoute\(path\)\) \{/);
   const { clientCard, photos } = routers, card = clientCard.match(/contact \? \[([^\]]+)\] : logo \? \[([^\]]+)\] : \[([^\]]+)\]/); assert.ok(card);
   const cardParts = new RegExp(capture(clientCard, /const ROUTE = \/(.*)\/;/, 'card routes'));
-  ['/contacts/{id}', '/logo/{id}.png', '/card'].forEach((rest, i) => {
+  for (const [rest, methods] of [['/contacts/{id}', card[1]], ['/logo/{id}.png', card[2]], ['/card', card[3]], ['/sharing', card[3]]]) {
     assert.ok(cardParts.test('/api/bff/v1/clients/{client}' + rest));
-    for (const m of card[i + 1].matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/clients/{client}' + rest);
-  });
+    for (const m of methods.matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/clients/{client}' + rest);
+  }
   const onePhoto = '/api/bff/v1/people/{person}/photo/{id}.png';
   assert.ok(new RegExp(capture(photos, /ONE = \/(.*)\/;/, 'a photo')).test(onePhoto));
   add(capture(photos, /if \(path !== MINE\) \{\s+if \(method !== "([A-Z]+)"\)/, 'method of a photo'), onePhoto);
   for (const m of capture(photos, /if \(!\[([^\]]+)\]\.includes\(method\)\)/, 'methods of my photo').matchAll(/"([A-Z]+)"/g)) add(m[1], capture(photos, /const MINE = "([^"]+)"/, 'my photo'));
-  assert.match(server, /if \(contextRoute\(path\) \|\| requestsRoute\(path\) \|\| proposedTextsRoute\(path\)\) \{/);
+  assert.match(server, /if \(contextRoute\(path\) \|\| requestsRoute\(path\) \|\| proposedTextsRoute\(path\) \|\| unsentRoute\(path\) \|\| leftRoute\(path\)\) \{/);
   const known = routers.context.match(/text === undefined \? \[([^\]]+)\] : confirming \? \[([^\]]+)\] : \[([^\]]+)\]/); assert.ok(known);
   ['', '/{id}/confirm', '/{id}'].forEach((rest, i) => { for (const m of known[i + 1].matchAll(/"([A-Z]+)"/g)) add(m[1], '/api/bff/v1/clients/{client}/context' + rest); });
   for (const name of ['CHANGES', 'UNCONFIRMED']) add(capture(routers.context, /if \(path === CHANGES \|\| path === UNCONFIRMED\) return method !== "([A-Z]+)"/, 'method of ' + name), capture(routers.context, new RegExp(`${name} = "([^"]+)"`), name));
@@ -224,9 +259,11 @@ function bffRoutes(routers) {
   assert.match(server, /if \(agentReadsRoute\(path\)\) \{/);
   for (const name of ['OWN', 'EVERYBODY']) add(capture(routers.agentReads, /if \(method !== "([A-Z]+)"\) fail\(405/, 'method of the reads'), capture(routers.agentReads, new RegExp(`${name} = "([^"]+)"`), name));
   // One request: the areas and the lists are read, and the rest is of one of them.
-  const does = routers.requests.match(/const DOES = \{ draft: \{([^}]+)\}, messages: \{([^}]+)\}, seen: \{([^}]+)\}, approve: \{([^}]+)\}, request: \{([^}]+)\}, list: \{([^}]+)\} \};/); assert.ok(does);
-  ['requests/{id}/draft', 'requests/{id}/messages/{message}', 'requests/{id}/seen', 'requests/{id}/approve', 'requests/{id}', 'requests'].forEach((route, i) => { for (const m of does[i + 1].matchAll(/([A-Z]+):/g)) add(m[1], '/api/bff/v1/' + route); });
-  add('GET', '/api/bff/v1/clients/{client}/request-areas');
+  const does = routers.requests.match(/const DOES = \{ draft: \{([^}]+)\}, messages: \{([^}]+)\}, seen: \{([^}]+)\}, opened: \{([^}]+)\}, approve: \{([^}]+)\}, request: \{([^}]+)\}, list: \{([^}]+)\} \};/); assert.ok(does);
+  ['requests/{id}/draft', 'requests/{id}/messages/{message}', 'requests/{id}/seen', 'requests/{id}/opened', 'requests/{id}/approve', 'requests/{id}', 'requests'].forEach((route, i) => { for (const m of does[i + 1].matchAll(/([A-Z]+):/g)) add(m[1], '/api/bff/v1/' + route); });
+  for (const what of ['request-areas', 'colleagues']) add('GET', '/api/bff/v1/clients/{client}/' + what);
+  // Written in Inicio and not sent.
+  for (const m of capture(routers.unsent, /if \(!\[([^\]]+)\]\.includes\(method\)\) fail\(405/, 'methods of what was not sent').matchAll(/"([A-Z]+)"/g)) add(m[1], capture(routers.unsent, /const OWN = "([^"]+)"/, 'what was not sent'));
   // The same, for an agent: one address for each action, all of them with the method of the read of the context.
   const actions = routers.requestsAgent.match(/const ACTIONS = \{\n([\s\S]+?)\n\};/); assert.ok(actions);
   for (const [, name] of actions[1].matchAll(/^ {2}([a-z]+): \[/gm)) add('POST', '/internal/requests/v1/' + name);
@@ -274,7 +311,7 @@ function bffRoutes(routers) {
   const bffStart = code.indexOf(`if (path === "${bffClients}") {`), bffEnd = code.indexOf('\n        }', bffStart);
   add(capture(code.slice(bffStart, bffEnd), /req\.method !== "([A-Z]+)"/, 'method of the clients'), bffClients);
   // Self-reads.
-  for (const own of ['my-tools', 'my-name', 'my-team', 'my-permissions', 'my-clients', 'my-pieces', 'administrators', 'people']) {
+  for (const own of ['my-tools', 'my-name', 'my-team', 'my-permissions', 'profile-permissions', 'my-clients', 'my-contacts', 'archived-clients', 'my-pieces', 'my-arrival', 'administrators', 'people']) {
     const ownPath = capture(code, new RegExp(`if \\(path === "(\\/api\\/bff\\/v1\\/${own})"\\) \\{`), own);
     const ownStart = code.indexOf(`if (path === "${ownPath}") {`), ownEnd = code.indexOf('\n        }', ownStart);
     add(capture(code.slice(ownStart, ownEnd), /req\.method !== "([A-Z]+)"/, `${own} method`), ownPath);
@@ -353,7 +390,8 @@ function bffRoutes(routers) {
   return found;
 }
 const readRouters = async () => Object.fromEntries(await Promise.all([
-  ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['appReads', 'src/app-reads.mjs'], ['changes', 'src/proposals.mjs'], ['handedIn', 'src/handed-in.mjs'], ['toolConnection', 'src/tool-connection.mjs'], ['invented', 'src/invented.mjs'], ['context', 'src/context.mjs'], ['clientCard', 'src/client-card.mjs'], ['myClients', 'src/my-clients.mjs'], ['photos', 'src/photos.mjs'], ['agentReads', 'src/agent-reads.mjs'], ['requests', 'src/requests.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['proposedTexts', 'src/proposed-texts.mjs'], ['directorio', 'src/directory.mjs'],
+  ['drafts', 'src/private-pages.mjs'], ['preview', 'src/private-preview.mjs'],
+  ['server', 'src/server.mjs'], ['problems', 'src/problems.mjs'], ['profile', 'src/profile.mjs'], ['permisos', 'src/permissions.mjs'], ['agents', 'src/agents.mjs'], ['appReads', 'src/app-reads.mjs'], ['changes', 'src/proposals.mjs'], ['handedIn', 'src/handed-in.mjs'], ['toolConnection', 'src/tool-connection.mjs'], ['invented', 'src/invented.mjs'], ['context', 'src/context.mjs'], ['clientCard', 'src/client-card.mjs'], ['myClients', 'src/my-clients.mjs'], ['photos', 'src/photos.mjs'], ['agentReads', 'src/agent-reads.mjs'], ['requests', 'src/requests.mjs'], ['unsent', 'src/unsent.mjs'], ['requestsAgent', 'src/requests-agent.mjs'], ['proposedTexts', 'src/proposed-texts.mjs'], ['leftWaiting', 'src/left-waiting.mjs'], ['directorio', 'src/directory.mjs'],
   ['identity', 'src/identity/resolve-plane.mjs'], ['jev', 'src/jev.mjs'],
   ['identityRoutes', 'src/identity/routes.mjs'], ['eventos', 'src/events.mjs'], ['eventsOutbox', 'src/events-outbox.mjs'],
 ].map(async ([name, file]) => [name, await read(file)])));
@@ -378,6 +416,7 @@ test('mutations of routes, methods and unknown routing are detected', async () =
   const original = await readRouters();
   const expected = [...bffRoutes(original)].sort().join('\n');
   const mutations = [
+    ['a different invented viewer', r => r.preview = r.preview.replace('(vera|leo|mine)', '(vera|other)')],
     ['a card without its write', r => r.clientCard = r.clientCard.replace('["GET", "PUT"]', '["GET"]')],
     ['another address of the photos', r => r.photos = r.photos.replace('\\/people\\/', '\\/persons\\/')],
     ['consent route', r => r.agents = r.agents.replace('\\/reads\\/', '\\/other\\/')],
@@ -527,7 +566,7 @@ test('OpenAPI shows the example catalogue without restricting installations to i
 
 test('the contracts include the errors and the bodies of the existing writes', async () => {
   const spec = JSON.parse(await read('openapi/bff.v1.json'));
-  const excluded = new Set(['bff.people', 'company.read', 'company.save', 'company.restore', 'context.read', 'context.changes', 'context.unconfirmed', 'handed-in.turn', 'handed-in.invented', 'agent.mailGone', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.discard', 'request.approve', 'request.say', 'request.unsay', 'request.seen', 'request.delete', 'requestAgent.areas', 'requestAgent.ask', 'requestAgent.list', 'requestAgent.read', 'requestAgent.draft', 'requestAgent.message', 'requestAgent.waiting', 'agent.allowRead', 'agent.stopRead', 'agent.allowProposal', 'agent.stopProposal', 'agent.myProposals', 'agent.decideProposal', 'agent.prepareFinish', 'agent.prepareHandover', 'agent.myLists', 'agent.decideList', 'agent.prepareList', 'agent.listReads', 'agent.readApp', 'agent.search', 'agent.home', 'agent.listOwn', 'agent.ownReads', 'agent.allReads', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
+  const excluded = new Set(['profile.permissions', 'bff.people', 'company.read', 'company.save', 'company.restore', 'context.read', 'context.changes', 'context.unconfirmed', 'handed-in.turn', 'handed-in.invented', 'agent.mailGone', 'context.write', 'context.confirm', 'context.delete', 'context.readForAgent', 'request.areas', 'request.list', 'request.read', 'request.ask', 'request.draft', 'request.discard', 'request.approve', 'request.say', 'request.unsay', 'request.seen', 'request.opened', 'request.delete', 'requestAgent.areas', 'requestAgent.ask', 'requestAgent.list', 'requestAgent.read', 'requestAgent.draft', 'requestAgent.message', 'requestAgent.waiting', 'agent.allowRead', 'agent.stopRead', 'agent.allowProposal', 'agent.stopProposal', 'agent.myProposals', 'agent.decideProposal', 'agent.prepareFinish', 'agent.prepareHandover', 'agent.myLists', 'agent.decideList', 'agent.prepareList', 'agent.listReads', 'agent.readApp', 'agent.search', 'agent.guides', 'agent.home', 'agent.listOwn', 'agent.ownReads', 'agent.allReads', 'agent.endOwn', 'agent.listAll', 'agent.endAny', 'personalToken.read', 'personalToken.listOwn', 'personalToken.create', 'personalToken.revokeOwn', 'personalToken.listAll', 'personalToken.revokeAny', 'agent-subject.read', 'agent-subject.write', 'bff.administrators', 'membership.list', 'membership.update', 'identidades.administrar', 'mfa.persona_editar', 'roles.persona_editar', 'invitaciones.crear', 'invitaciones.resend', 'invitaciones.cancel', 'invitaciones.retry', 'capacidades.disponibles', 'herramientas.menu', 'herramientas.acceso', 'csp.recibir', 'csp.consultar', 'readBffEventOutbox', 'search.find', 'adoptedEnrollments.list', 'adoptedEnrollments.resend', 'whatsapp.admin_list', 'whatsapp.admin_update', 'whatsapp.self_read', 'whatsapp.self_update', 'profile.patch_proposal']);
   const requiredBodies = {
     'problems.create': ['request_id', 'kind', 'title'], 'problems.reply': ['request_id', 'revision'],
     'problems.seen': ['last'], 'problems.delete': ['revision'],
@@ -537,14 +576,19 @@ test('the contracts include the errors and the bodies of the existing writes', a
     'clientes.crear': ['name'], 'clientes.editar': ['version'],
     'jev.estado': ['schema_version', 'generado_en', 'pasada', 'ajustes', 'presupuestos', 'experimentos', 'resultado'],
   };
+  for (const id of ['agent.privatePages', 'privatePage.version', 'privatePage.invented', 'privatePage.list', 'privatePage.erase']) excluded.add(id);
+  excluded.add('context.colleagues');
   excluded.add('handed-in.edit');
+  excluded.add('unsent.list'); excluded.add('unsent.keep');
   excluded.add('agent.downloadClaude');
+  excluded.add('agent.proposalCard'); excluded.add('agent.withdrawList');
   excluded.add('workNotices.read'); excluded.add('workNotices.choose');
   excluded.add('departures.list'); excluded.add('departures.update');
-  for (const operation of ['clientCard.read', 'clientCard.write', 'clientCard.writeContact', 'clientCard.removeContact', 'clientCard.logo', 'photos.mine', 'photos.put', 'photos.remove', 'photos.picture']) excluded.add(operation);
-  for (const operation of ['proposedText.list', 'proposedText.read', 'proposedText.keep', 'proposedText.discard', 'proposedTextAgent.look', 'proposedTextAgent.propose']) excluded.add(operation);
+  for (const operation of ['clientCard.directory', 'clientRegistry.archived', 'clientCard.read', 'clientCard.write', 'clientCard.sharing', 'clientCard.share', 'clientCard.writeContact', 'clientCard.removeContact', 'clientCard.logo', 'photos.mine', 'photos.put', 'photos.remove', 'photos.picture']) excluded.add(operation);
+  for (const operation of ['proposedText.list', 'proposedText.read', 'proposedText.keep', 'proposedText.discard', 'proposedTextAgent.look', 'proposedTextAgent.propose', 'leftWaiting.list', 'leftWaiting.done', 'agent.leave']) excluded.add(operation);
   for (const operation of ['list', 'home', 'read', 'picture', 'create', 'reply', 'seen', 'delete']) excluded.add('problems.' + operation);
   for (const operation of ['connection', 'connect', 'connected', 'disconnect']) excluded.add('handed-in.' + operation);
+  excluded.add('bff.my-arrival');
   function resolve(schema) {
     return schema.$ref ? schema.$ref.slice(2).split('/').reduce((value, key) => value[key], spec) : schema;
   }

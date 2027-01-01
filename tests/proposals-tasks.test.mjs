@@ -2,7 +2,7 @@
 // each one in Inicio and says yes once. The portal, Tareas, its way out and an invented Plane are the real ones of an installation.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agency, APP, at, COPY, FINISH, GIVE, grant, HAND, people, PIECE, work } from "../test-support/agency.mjs";
+import { agency, APP, at, colleagues, COPY, FINISH, GIVE, grant, HAND, MOVE, people, PIECE, work } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks, memberThere, ownerThere } from "../test-support/company-with-tasks.mjs";
 import { stateId, uuid } from "../test-support/invented-plane.mjs";
 
@@ -13,14 +13,14 @@ const found = (plane, item) => { const [project, id] = item.split("."); return p
 const changes = (plane) => plane.asked.filter(({ method }) => method !== "GET");
 
 test("three tasks of two clients are finished with one yes, each one once, and the one that has changed stops alone", { timeout: 120_000 }, async (t) => {
-  const { company, member, owner, a, b, agent, lists, decide, until } = await agency(t, start, { projects: work() }), { plane } = company;
-  assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id }) => id).slice(1), [GIVE, FINISH, HAND]);
+  const { company, member, owner, a, b, agent, lists, decide, until, set } = await agency(t, start, { projects: work() }), { plane } = company;
+  assert.deepEqual((await company.listReads(agent)).body.changes.map(({ id }) => id).slice(1), [GIVE, FINISH, HAND, MOVE]);
   const items = [at(bookshop, 70), at(cafe, 80), at(bookshop, 71)], asked = await company.prepare(agent, { tasks: items.map((item) => ({ item })) }, FINISH);
   assert.equal(asked.status, 200, JSON.stringify(asked.body));
-  assert.deepEqual({ ...asked.body, until: null }, { result: "prepared", operation: FINISH, subject: "Medir el alero", things: 3, until: null, clients: [["Tejados Alameda", 1], ["Tejados Alameda", 1], ["Cubiertas Benimar", 1]].map(([name, things]) => ({ name, things, without: false })) });
+  assert.deepEqual({ ...asked.body, until: null }, { result: "prepared", id: asked.body.id, operation: FINISH, subject: "Medir el alero", things: 3, until: null, clients: [["Tejados Alameda", 1], ["Tejados Alameda", 1], ["Cubiertas Benimar", 1]].map(([name, things]) => ({ name, things, without: false })) });
   assert.equal(changes(plane).length, 0, "preparing changes nothing");
   const [one] = await lists();
-  assert.deepEqual(one.parts.map(({ client, items: [item] }) => [client.id, item]), [[a, "Medir el alero", "2027-01-08"], [a, "Pedir la chapa", null], [b, "Llamar al perito", null]].map(([client, title, due]) => [client, { title, who: [], due, labels: [] }]));
+  assert.deepEqual(one.parts.map(({ client, items: [item] }) => [client.id, item]), [[a, "Medir el alero", "2027-01-08", "P301-70"], [a, "Pedir la chapa", null, "P301-71"], [b, "Llamar al perito", null, "P302-80"]].map(([client, title, due, number]) => [client, { title, who: [], due, labels: [], notes: [number + " en Plane"] }]));
   assert.deepEqual([one.undo, one.yes_at, one.begins_at], [false, undefined, undefined]);
   assert.deepEqual([await lists(owner), (await decide(owner, one, "approve")).status], [[], 404]);
   // Somebody writes in one of them after he has read the list.
@@ -29,6 +29,20 @@ test("three tasks of two clients are finished with one yes, each one once, and t
   assert.deepEqual(both.map(({ status }) => status).sort(), [200, 404]);
   const over = await until(ended);
   assert.deepEqual(outcomes(over), [["done", null, ["done"]], ["stopped", "changed", ["none"]], ["done", null, ["done"]]]);
+  const cards = "/api/bff/v1/proposal-card", path = cards + "?id=" + one.id;
+  const opened = await member.api(path);
+  assert.equal(opened.body.decision, "yes");
+  assert.deepEqual(opened.body.parts.map(({ client, items: [item] }) => [client.id, item.title, item.result]),
+    [[a, "Medir el alero", "done"], [a, "Pedir la chapa", "none"], [b, "Llamar al perito", "done"]]);
+  assert.equal((await owner.api(path)).status, 404, "even an administrator with both clients");
+  assert.doesNotMatch(JSON.stringify((await owner.api("/api/admin/agent-reads")).body), /alero|chapa|perito/);
+  await set([grant(member.id, [a])]);
+  assert.deepEqual((await member.api(cards)).body.available, []);
+  assert.equal((await member.api(path)).status, 404, "losing even one client closes the whole card");
+  await set([grant(member.id, "*")]);
+  assert.deepEqual((await member.api(path)).body, opened.body);
+  await company.db.run("UPDATE oiksys_proposals SET ended=0 WHERE id=$1", [one.id]);
+  assert.equal((await member.api(path)).status, 404, "one week, even before the next cleanup");
   assert.ok(Date.parse(over.yes_at) <= Date.parse(over.begins_at));
   assert.deepEqual(items.map((item) => found(plane, item).state), ["Hecha", "Hecha", "En curso"]);
   assert.deepEqual(changes(plane).map(({ method, key, text }) => [method, key, JSON.parse(text)]), Array(2).fill(["PATCH", "plane_api_mateo", { state: done }]));
@@ -65,6 +79,7 @@ test("two tasks go to the person who was named, with their face, and stop if tha
   assert.equal(JSON.stringify(asked.body).includes("Roble"), false);
   const [one] = await lists();
   assert.deepEqual(one.parts.map(({ client, items: [{ title, who }] }) => [client.id, title, who]), [[a, "Medir el alero"], [b, "Llamar al perito"]].map(([client, title]) => [client, title, [{ name: "Lucía Roble", id: owner.id, photo: null }]]));
+  assert.deepEqual(one.parts.map(({ items: [item] }) => item.notes), [["P301-70 en Plane"], ["P302-80 en Plane"]]);
   // She loses the second client after the yes and before it leaves.
   wire.gateway = async (url, options) => { if (url.endsWith("/aprobada") && JSON.parse(options.body).do.item === at(cafe, 80)) await set([grant(owner.id, [a])]); return fetch(url, options); };
   assert.equal((await decide(member, one, "approve")).status, 200);
@@ -120,6 +135,21 @@ test("what is refused of a task, or because there is no room, is the same for an
   assert.equal(await counted(), 1);
 });
 
+test("whom he can hand them over to is said of each client where somebody cannot have one, and of no other", { timeout: 90_000 }, async (t) => {
+  const [free] = colleagues("Nora Campos"), { company, owner, member, a, b, agent, connect, set, join } = await agency(t, start, { projects: work(), people: [...people, free.plane] });
+  await connect(owner, people[0]);
+  await set([owner, member].map(({ id }) => grant(id, "*", "leer", "context")));
+  // Lucía has only the first one, and Nora only the second.
+  await set(["clientes", APP].map((app) => grant(owner.id, [a], "leer", app)));
+  await join(free, (id) => ["clientes", "context", APP].map((app) => grant(id, [b], "leer", app)), cafe);
+  const said = async (...tasks) => { const { body } = await company.prepare(agent, { tasks: tasks.map(([item, to]) => ({ item, to })) }, HAND); return [body.reason ?? body.result, body.instead]; };
+  const first = { client: "Tejados Alameda", names: ["Lucía Roble"], administer: [], more: 0 }, second = { client: "Cubiertas Benimar", names: ["Nora Campos"], administer: [], more: 0 };
+  assert.deepEqual(await said([at(bookshop, 70), "Lucía"], [at(cafe, 80), "Lucía"]), ["no_person", [second]]);
+  const [reason, instead] = await said([at(bookshop, 70), "Nora"], [at(bookshop, 71), "Rosa"], [at(cafe, 80), "Lucía"]);
+  assert.deepEqual([reason, instead.toSorted((one, other) => other.client.localeCompare(one.client))], ["no_person", [first, second]]);
+  assert.deepEqual(await said([at(bookshop, 70), "Lucía"], [at(cafe, 80), "Nora"]), ["prepared", undefined]);
+});
+
 test("each name of nobody counts, also several in one call, and a right one never does", { timeout: 90_000 }, async (t) => {
   const { company, owner, member, agent, connect, set, a, b } = await agency(t, start, { projects: work() });
   const said = async (...tasks) => { const { status, body } = await company.prepare(agent, { tasks: tasks.map(([item, to]) => ({ item, to })) }, HAND); return [status, body.error?.code, body.reason ?? ""].join(" ").trim(); };
@@ -148,8 +178,8 @@ test("before finishing, its person reads that a task is of several people and wh
   const asked = await company.prepare(agent, { tasks: [PIECE, at(bookshop, 72), at(bookshop, 51), at(bookshop, 71), at(cafe, 80)].map((item) => ({ item })) }, FINISH);
   assert.equal(asked.status, 200, JSON.stringify(asked.body));
   assert.doesNotMatch(JSON.stringify(asked.body), /Revisión|varias|notes/);
-  assert.deepEqual((await lists())[0].parts.map(({ items: [{ title, notes }] }) => [title, notes]), [["Cartel de otoño", ["Pasos sin terminar: Guion y Revisión"]], ["Fotos de la obra", ["Es de varias personas"]],
-    ["Guion · Cartel de otoño", undefined], ["Pedir la chapa", ["Pasos sin terminar: Foto 1, Foto 2, Foto 3, Foto 4, Foto 5 y 3 más"]], ["Llamar al perito", undefined]]);
+  assert.deepEqual((await lists())[0].parts.map(({ items: [{ title, notes }] }) => [title, notes]), [["Cartel de otoño", ["P301-50 en Plane", "Pasos sin terminar: Guion y Revisión"]], ["Fotos de la obra", ["P301-72 en Plane", "Es de varias personas"]],
+    ["Guion · Cartel de otoño", ["P301-51 en Plane"]], ["Pedir la chapa", ["P301-71 en Plane", "Pasos sin terminar: Foto 1, Foto 2, Foto 3, Foto 4, Foto 5 y 3 más"]], ["Llamar al perito", ["P302-80 en Plane"]]]);
   // What cannot be read is not taken for nothing.
   company.plane.fault = ({ path }) => (path.endsWith("/work-items/") ? 500 : null);
   assert.equal((await company.prepare(agent, { tasks: [{ item: at(bookshop, 70) }] }, FINISH)).status, 503);

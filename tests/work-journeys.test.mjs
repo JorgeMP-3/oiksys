@@ -40,7 +40,7 @@ for (const { name, wide, launch, context } of browsers()) {
     });
 
     open("a client says which figures are invented", "/next/clientes/?rol=admin", ".ok-client", async ({ page }) => {
-      await page.locator(".ok-client", { hasText: "Hotel Cala Surna" }).getByRole("link").click();
+      await page.locator(".ok-client", { hasText: "Hotel Cala Surna" }).getByRole("link").press("Enter");
       for (const block of ["ads", "crm"]) {
         await page.locator(`[data-block="${block}"]`).locator(".ok-figures, table").first().waitFor();
         assert.match(await page.locator(`[data-block="${block}"]`).innerText(), /Datos de ejemplo/, block);

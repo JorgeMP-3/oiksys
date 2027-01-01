@@ -17,6 +17,8 @@ import H from "../public/_frame/v1/es-help.js";
 import { NOW } from "../public/_frame/v1/help-model.js";
 import { PARTS } from "../public/_frame/v1/profile-rows.js";
 import P from "../public/_frame/v1/es-profile.js";
+import F from "../public/_frame/v1/es-profile-photo.js";
+import N from "../public/_frame/v1/es-notices.js";
 import D from "../public/_frame/v1/es-agent-record.js";
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
@@ -25,9 +27,9 @@ const root = new URL("..", import.meta.url).pathname;
 const matrix = JSON.parse(await readFile(join(root, "content/roles.json"), "utf8"));
 const site = { ...JSON.parse(await readFile(join(root, "deploy/example/site.json"), "utf8")), issuesEnabled: true };
 // The name of each part of Mi perfil that opens.
-const PART_OF = { menu: P.menu.title, puesto: P.post.title, permisos: P.can.title, plane: P.plane.title, claves: P.keys.title, agente: P.agent.title, registro: D.own.title, puestos: P.posts.title, guardado: P.stored.title };
+const PART_OF = { puesto: P.post.title, permisos: P.can.detail, plane: P.plane.title, claves: P.keys.title, agente: P.agent.title, registro: D.own.title, puestos: P.posts.title, guardado: P.stored.previous };
 const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
-// Everything the server can write in «Menú completo» and at the foot of the menu, for somebody who sees it all. What leads to
+// Everything the server can write in «Aplicaciones» and at the foot of the menu, for somebody who sees it all. What leads to
 // Ayuda is apart: the guide says in which part of it each of the pages of before is.
 function menuEntries(plane = true) {
   const { data, foot } = personMenu({ matrix, user: { id: "1", is_guest: false, role: "admin", can_manage_roles: true }, see: () => true, readable: new Set(["anuncios", "crm", "tableros"]), connected: plane, workspace: "demo", tools: [] });
@@ -76,16 +78,16 @@ test("the table «Antes → Ahora» has every entry of the menu of the frame, wi
   const rows = interfaceRows({ matrix, site });
   assert.deepEqual(rows.map((row) => row.id).sort(), [...entries.map((item) => item.id), ...help.map(([id]) => id)].sort());
   const row = (id) => rows.find((r) => r.id === id);
-  assert.deepEqual(row("clients"), { id: "clients", before: ["No existía"], place: "Menú completo", label: "Clientes", href: "/next/clientes/" });
+  assert.deepEqual(row("clients"), { id: "clients", before: ["No existía"], place: "En la barra", label: "Clientes", href: "/next/clientes/" });
   assert.deepEqual(rows.map((r) => r.id).slice(0, 2), ["home", "clients"]);
-  // Each role has its own menu: what is true for everybody is that the rest is in «Menú completo».
-  assert.equal(row("home").place, "Tu menú");
-  assert.deepEqual(row("crm"), { id: "crm", before: ["General", "CRM"], place: "Menú completo", label: "CRM", href: "/crm/" });
+  // Inicio and Clientes are in the bar. Programs open from Aplicaciones.
+  assert.equal(row("home").place, "En la barra");
+  assert.deepEqual(row("crm"), { id: "crm", before: ["General", "CRM"], place: "Aplicaciones", label: "CRM", href: "/crm/" });
   assert.deepEqual(row("administration"), { id: "administration", before: ["Departamentos", "Administración"], place: "En tu cuenta, arriba a la derecha", label: "Administración", href: "/equipo/" });
   for (const [id, label, href] of help) assert.deepEqual(row(id), { id, before: ["Portal", T.frame.help[id]], place: "Ayuda", label, href });
   // The blocks of the Inicio of before, each in the page that has it now.
   const now = Object.fromEntries([...html.matchAll(/<tr><td>Inicio › ([^<]+)<\/td><td><a class="ok-link" href="([^"]+)">([^<]+)<\/a>([^<]*)<\/td>/g)].map((m) => [m[1], [m[2], m[3] + m[4]]]));
-  assert.deepEqual(now, { "Avisos": ["/next/", "Inicio › «Te toca»"], "Accesos rápidos": ["/next/todo/", "Menú completo: lo primero, en tu menú"], "Te toca hoy": ["/next/", "Inicio › «Te toca»"], "Notificaciones": ["/next/", "Inicio › «Avisos»"],
+  assert.deepEqual(now, { "Avisos": ["/next/", "Inicio › «Te toca»"], "Accesos rápidos": ["/next/todo/", "Aplicaciones"], "Te toca hoy": ["/next/", "Inicio › «Te toca»"], "Notificaciones": ["/next/", "Inicio › «Avisos»"],
     "Tus clientes": ["/next/clientes/", "Clientes"], "Por clasificar": ["/next/", "Inicio › «Te toca»"] });
   // A section «en preparación» is not in the menu, so it is not in the guide.
   assert.ok(matrix.sections.some((s) => s.status === "soon"));
@@ -94,7 +96,7 @@ test("the table «Antes → Ahora» has every entry of the menu of the frame, wi
   assert.match(html, /<div class="ok-table-wrap" tabindex="0" role="group" aria-labelledby="ok-s-where">\n<table class="ok-table" aria-labelledby="ok-s-where">\n<thead><tr><th scope="col">Antes<\/th><th scope="col">Ahora<\/th><\/tr><\/thead>/);
   // Mi perfil, the look and signing out: not entries of the menu, three more rows that lead to Mi perfil.
   assert.equal(html.split(`<a class="ok-link" href="${PAGES.perfil}">Mi perfil</a>`).length - 1, 3);
-  assert.ok(html.includes("› «Aspecto», y en tu cuenta</td>") && html.includes("› «Salir», y en tu cuenta</td>"));
+  assert.ok(html.includes("› «Claro u oscuro», y en tu cuenta</td>") && html.includes("› «Salir», y en tu cuenta</td>"));
 });
 
 test("the guide says what there is: sections, names of the menu and of Mi perfil, the search box and who to tell", async () => {
@@ -104,35 +106,44 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
   const all = [...T.interfaceGuide.changes, ...T.interfaceGuide.profile, ...T.interfaceGuide.keys];
   assert.equal((html.match(/<li class="ok-item"[ >]/g) ?? []).length, all.length);
   // A row that is true only for some sessions comes hidden, with the mark shell.js shows it by: the search box and
-  // its key only where the session has the search, Tu menú only where Views are on. The rest is always there.
+  // its key only where the session has the search. The rest is always there.
   const marked = (mark) => [...html.matchAll(new RegExp(`<li class="ok-item"${mark} hidden><div><b class="ok-item-title">([^<]+)</b>`, "g"))].map((m) => m[1]);
   assert.deepEqual(marked(' data-ok-if="search"'), ["Hay un buscador arriba", "/"]);
-  assert.deepEqual(marked(' data-ok-if="views"'), ["Tu menú"]);
-  assert.equal((html.match(/<li class="ok-item">/g) ?? []).length, all.length - 3);
-  assert.deepEqual(all.filter((row) => row[2]).map((row) => row[2]), ["search", "views", "search"]);
+  assert.deepEqual(marked(' data-ok-if="views"'), []);
+  assert.equal((html.match(/<li class="ok-item">/g) ?? []).length, all.length - 2);
+  assert.deepEqual(all.filter((row) => row[2]).map((row) => row[2]), ["search", "search"]);
   // Nothing outside those rows names the search box as if it were there.
   const always = html.replace(/<li class="ok-item" data-ok-[^>]* hidden>[\s\S]*?<\/li>/g, "").replace(/<[^>]+>/g, "");
   assert.doesNotMatch(always, /buscador|lupa/);
   // The menu, by the names the frame itself shows, and how many entries it shows of it (src/frame-person.mjs).
-  assert.ok(text.includes(`está en «${W.frame.all}», por grupos y con un filtro`) && text.includes("con las cuatro páginas que más usa tu puesto"));
-  assert.match(await readFile(join(root, "src/frame-person.mjs"), "utf8"), /IN_TABS = 4/);
-  // What people chose before and is kept without being drawn is said by name: the areas of the menu and the blocks of Inicio.
+  assert.ok(text.includes(`En «${W.frame.all}» ves qué pasa hoy`) && text.includes("en el móvil, abajo"));
+  assert.ok(text.includes(`Pulsa tu foto o tus iniciales para abrir ${W.frame.profile} o ${W.frame.help}.`));
+  // The retired areas and blocks are named, without offering the old menu editor.
   assert.ok(text.includes("El menú ya no se agrupa por áreas") && text.includes("En Inicio ya no se eligen los bloques"));
-  assert.ok(text.includes("En «Menú completo» solo sale lo que tú puedes abrir."));
-  assert.ok(html.includes("Anuncios, CRM, Tableros y Administración conservan por ahora su menú de antes."));
+  assert.ok(text.includes("En «Aplicaciones» solo sale lo que tú puedes abrir."));
+  assert.ok(html.includes("Anuncios, CRM y Tableros conservan por ahora su menú de antes."));
   assert.doesNotMatch(html, /\{(?!marca\})[a-z]+\}/, "no name left without a value ({marca} is put by the build)");
 
-  // Mi perfil: the guide names its parts as the page does, and in the page's order.
-  const view = await readFile(join(root, "public/_frame/v1/profile-view.js"), "utf8"), page = view.slice(view.indexOf("function area(state)"), view.indexOf("// ── What is open"));
-  const at = ['key: "puesto"', "data-ok-logout", "T.look.title", "title: m.title", "title: c.title", "title: T.posts.title", "title: T.plane.title", "title: g.title", "title: D.own.title", "title: k.title", "title: T.second.title", "title: T.stored.title"].map((mark) => page.indexOf(mark));
-  assert.ok(at.every((where, i) => where > 0 && (i === 0 || where > at[i - 1])), "the order of the parts of Mi perfil");
+  // Mi perfil: account, agent and access, in the order in which the frame draws them.
+  const view = await readFile(join(root, "public/_frame/v1/profile-view.js"), "utf8");
+  function inOrder(from, ...marks) {
+    let at = view.indexOf(from);
+    assert.ok(at >= 0, from);
+    for (const mark of marks) {
+      at = view.indexOf(mark, at + 1);
+      assert.ok(at >= 0, `${mark} in ${from}`);
+    }
+  }
+  inOrder("function draw()", "identity(state)", "agentPart(state)", "access(state)");
+  inOrder("function identity(state)", 'link("puesto"', "ok-my-photo", "T.look.mode", "notices(session, set)", "T.second.title", "data-ok-logout");
+  inOrder("function lead(state)", 'link("registro"', "d.seeAll");
+  inOrder("function access(state)", 'link("permisos", c.detail)', 'link("puestos"', 'link("plane"', 'link("claves"', "T.stored.title", 'link("guardado"');
   const section = html.slice(html.indexOf('id="ok-s-profile"'), html.indexOf('id="ok-s-where"')), titles = [...section.matchAll(/<b class="ok-item-title">([^<]+)<\/b>/g)].map((m) => m[1]);
-  assert.deepEqual(titles, [P.post.title, P.out, P.look.title, P.menu.title, P.can.title, P.posts.title, P.plane.title, P.agent.title, D.own.title, P.keys.title, P.second.title, P.stored.title]);
-  assert.deepEqual(titles, ["Tu puesto", "Salir", "Aspecto", "Tu menú", "Qué puedes ver", "Qué ve cada puesto", "Plane", "Tu agente", "Lo que ha hecho tu agente", "Claves de acceso", "Segundo factor", "Lo que se guarda de ti"]);
-  // Every part of the page is in the guide: a new one there fails here.
+  assert.deepEqual(titles, [P.post.title, F.stored, P.look.mode, N.name, P.second.title, P.out, P.agent.title, D.own.title, P.can.detail, P.posts.title, P.plane.title, P.keys.title, P.stored.title, P.stored.previous]);
   assert.deepEqual(PARTS.filter((part) => !titles.includes(PART_OF[part])), []);
-  // Tu menú is said only where Views are on (OIKSYS_BFF_VIEWS), by the signal of the session.
-  assert.match(section, /<li class="ok-item" data-ok-if="views" hidden><div><b class="ok-item-title">Tu menú<\/b><p>Lo pones en orden\. No da ni quita acceso: lo que no pongas en él sigue en «Menú completo»\.<\/p>/);
+  assert.doesNotMatch(text, /Tu menú|colores de tu empresa/);
+  assert.ok(section.includes("solo en este navegador") && section.includes(N.telegram));
+  assert.ok(section.includes(P.agent.door.seeAll) && section.includes("Si administras, está en «Administración», en «Puestos»"));
   // The assistant: the guides, what is installed for the post, and WhatsApp for whoever has it.
   assert.ok(section.includes("lo que se instala para tu puesto") && section.includes("si lo tienes, el permiso de WhatsApp"));
   // What it says of the permissions is what that part lists.
@@ -167,7 +178,7 @@ test("the guide says what there is: sections, names of the menu and of Mi perfil
 
   // Without access: who gives it, as the page of «sin acceso» says, and where to see what one has.
   assert.ok(T.standIn.denied.text.startsWith("Los permisos los da quien administra {marca}.") && text.includes("los permisos los da quien administra {marca}."));
-  assert.ok(text.includes(`está en Mi perfil, en «${P.can.title}».`));
+  assert.ok(text.includes(`está en Mi perfil, en «${P.can.detail}».`));
 
   // The mobile app: a link to the written guide of Guías, by the title Guías gives it and at its address in the frame.
   const [, title] = WRITTEN_GUIDES.find(([id]) => id === "movil");
@@ -215,5 +226,5 @@ test("every «ahora» of the table exists: it is a page of the menu or of pages.
 test("a new section comes out in the guide by itself", () => {
   const extra = { ...matrix, sections: [...matrix.sections, { id: "nueva", label: "Nueva", group: "equipo", status: "module", href: "/nueva/" }] };
   const row = interfaceRows({ matrix: extra, site }).find((r) => r.id === "nueva");
-  assert.deepEqual(row && [row.place, row.label, row.href], ["Menú completo", "Nueva", "/nueva/"]);
+  assert.deepEqual(row && [row.place, row.label, row.href], ["Aplicaciones", "Nueva", "/nueva/"]);
 });

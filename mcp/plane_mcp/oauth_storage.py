@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 
 from plane_mcp.db import _engine, take_limit
 from plane_mcp.models import AgentConnection, ConnectAssertion, ConnectConsent, OAuthClient, PendingAuthorization
+from plane_mcp.models import RenewalAudit
 
 MAX_CLIENTS = 512
 MAX_REQUESTS = 1024
@@ -101,6 +102,7 @@ def sweep():
             clients += make_room(session, budget=BATCH - clients)
         session.exec(delete(ConnectConsent).where(ConnectConsent.expires_at <= now))
         session.exec(delete(ConnectAssertion).where(ConnectAssertion.expires_at <= now))
+        session.exec(delete(RenewalAudit).where(RenewalAudit.at < now - 30 * 86400))
         session.exec(text("DELETE FROM ratebucket WHERE expires_at <= :now").bindparams(now=now))
         session.commit()
         return max(pending, clients) >= BATCH

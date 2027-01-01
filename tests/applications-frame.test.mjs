@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { companyWithApplications, firstWeek, PAGES } from "../test-support/company-with-applications.mjs";
 import { apiOf, browsers, keyboard, leavesLate, openOn } from "../test-support/work-browser.mjs";
+import ICONS from "../src/work-icons.mjs";
 
 // Closed at the end of all, and not when the hook that started a company ends.
 const closers = [];
@@ -24,12 +25,16 @@ test("the server writes the frame of a module for each person, and for nobody el
   assert.match(html, /<p class="ok-band-title" aria-hidden="true">Citas<\/p>/);
   assert.match(html, /<a href="\/citas\/"[^>]*aria-current="page"/);
   assert.doesNotMatch(html, /\[\[|<!--ok:(?!module)|\sstyle=/);
-  // Each one with its own drawing, the same wherever it is named.
+  // The frame carries the person's catalogue. Its drawings are now on Aplicaciones.
+  assert.match(html, /<a href="\/next\/todo\/">Aplicaciones<\/a>/);
+  const data = JSON.parse(html.match(/<script type="application\/json" id="ok-data">([^<]+)<\/script>/)[1]);
+  assert.ok(!data.sources.includes("left"), "this company has no agent service to leave anything in Inicio");
+  const apps = data.catalogue.find(group => group.id === "applications").items;
   const drawings = (text) => Object.values(PAGES).map(([path]) => [...new Set(Array.from(text.matchAll(new RegExp(`<a href="${path}"[^>]*>\\s*<svg[^>]*>(.*?)</svg>`, "g")), (found) => found[1]))]);
   const whole = await (await fetch(company.address + "/next/todo/", { headers: { cookie: await cookieOf(company, "dueno") } })).text();
-  assert.deepEqual(drawings(html).map((of) => of.length), [1, 1, 1, 1]);
-  assert.equal(new Set(drawings(html).flat()).size, 4);
-  assert.deepEqual(drawings(whole), drawings(html));
+  assert.deepEqual(drawings(whole).map((of) => of.length), [1, 1, 1, 1]);
+  assert.equal(new Set(drawings(whole).flat()).size, 4);
+  assert.deepEqual(drawings(whole).flat(), Object.values(PAGES).map(([path]) => ICONS[apps.find(one => one.href === path).icon]));
   // By its address, as pre.js asks before the page has said which entry is its own.
   assert.match(await (await ask("dueno", "?at=/campanas/")).text(), /data-ok-current="campaigns"[\s\S]*aria-hidden="true">Campañas</);
   // An entry that this person does not have has no name, and what comes in the address is only text.
@@ -57,6 +62,26 @@ for (const { name, wide, launch, context } of browsers()) {
     /** What the frame is made of on this size, as it is on the screen. */
     const shape = (page) => page.evaluate((places) => places.map((place) => { const { x, y, width, height } = document.querySelector(place).getBoundingClientRect(); return [place, ...[x, y, width, height].map(Math.round)].join(" "); }),
       wide ? [".ok-topbar", ".ok-topbar .ok-brand", ".ok-topnav li", ".ok-who.is-bar"] : [".ok-crown", ".ok-crown > .ok-brand", ".ok-band", ".ok-bar", ".ok-who.is-top"]);
+
+    open("the agent menu explains a closed connection and the office does not count as a client", async ({ page, to }) => {
+      await to("/next/todo/");
+      const menu = page.locator(".ok-agent-menu:visible");
+      await menu.locator("summary").click();
+      const tools = [];
+      page.on("request", one => { if (one.url().endsWith("/api/bff/v1/my-tools")) tools.push(one.url()); });
+      await page.route("**/api/bff/v1/my-clients", route => route.fulfill({ json: { clients: [{ id: "cl_office", name: "La oficina" }] } }));
+      await page.route("**/api/bff/v1/profile-permissions", route => route.fulfill({ json: { schema_version: "oiksys.bff-my-permissions.v1", apps: [
+        { id: "appointments", label: "Citas", per_client: true, actions: { leer: { all: false, clients: ["cl_office"] } }, action_labels: { leer: "Ver citas" } },
+      ] } }));
+      await menu.locator('a[href="/next/perfil/?ver=agente"]').click();
+      await page.locator(".ok-profile-agent").getByText("Ahora no se pueden conectar agentes desde aquí.").waitFor();
+      const access = page.locator(".ok-profile-access");
+      await access.getByText("Todavía no te han dado ningún cliente").waitFor();
+      await access.getByText("Ves citas en La oficina", { exact: true }).waitFor();
+      assert.equal(await access.getByRole("link", { name: "La oficina", exact: true }).getAttribute("href"), "/next/clientes/?cliente=cl_office");
+      assert.equal(await access.locator(".ok-profile-clients a").count(), 0);
+      assert.deepEqual(tools, []);
+    });
 
     open("from Inicio to each application and back, the frame is the same and in the same place", async ({ page }) => {
       // Nobody presses «Ver» here: the list of Inicio is not what is looked at.
@@ -157,9 +182,14 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.goto(own.address + "/campanas/");
       await framed(page).waitFor();
       await framed(page).evaluate((host) => { host.dataset.same = "1"; });
-      assert.equal(await menu(page).locator('a[href="/citas/"]').count(), 1);
+      const applications = menu(page).getByRole("link", { name: "Aplicaciones" });
+      assert.equal(await applications.getAttribute("href"), "/next/todo/");
+      const hasAppointments = (expected) => page.waitForFunction((wanted) =>
+        JSON.parse(document.querySelector("#ok-data").textContent).catalogue.some(group => group.items.some(item => item.href === "/citas/")) === wanted, expected);
+      await hasAppointments(true);
       await take("appointments", ["leer", "editar", "llegada"]);
-      await menu(page).locator('a[href="/citas/"]').waitFor({ state: "detached" });
+      await hasAppointments(false);
+      assert.equal(await applications.getAttribute("href"), "/next/todo/");
       assert.equal(await framed(page).getAttribute("data-same"), "1", "the content is the one that was there");
       await take("campaigns", ["leer", "editar"]);
       await framed(page).waitFor({ state: "detached" });

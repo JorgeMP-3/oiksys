@@ -21,6 +21,7 @@ import tempfile
 import time
 import unicodedata
 import uuid
+import warnings
 from xml.etree import ElementTree
 
 SERVER = Path(__file__).resolve().parent
@@ -388,9 +389,17 @@ def build(release=None):
     build_image("oiksys-local", "deploy/server/Dockerfile", "build", release or RELEASE)
 
 
+def drafts(release, config):
+    return config.get("PAGE_DRAFTS") == "1" and (release / "deploy/server/drafts.yaml").is_file()
+
+
+def build_rebuilder(release):
+    build_image(tools.BUILDER, "deploy/server/Dockerfile", tools.TEXT["build"], release, "--target", "rebuilder")
+
+
 def build_tools(release):
     tools.require_support(release)
-    build_image(tools.BUILDER, "deploy/server/Dockerfile", tools.TEXT["build"], release, "--target", "rebuilder")
+    build_rebuilder(release)
     build_image(tools.IMAGE, "deploy/server/Dockerfile", tools.TEXT["build"], release, "--target", "tools")
 
 
@@ -428,6 +437,13 @@ def compose(*args, initializing=False, connector=False, **options):
         if ports and agent:
             files.extend(["-f", manifests[1]])
     tools.compose(STATE, RELEASE, config, files, lab)
+    config["PAGE_DRAFTS"] = "1" if drafts(RELEASE, config) else "0"
+    config["DRAFT_CLIENTS"] = "1" if config.get("DRAFT_CLIENTS") == "1" else "0"
+    if config["PAGE_DRAFTS"] == "1":
+        files.extend(["-f", "drafts.yaml"])
+        if not tools.enabled(STATE):
+            config.setdefault("TOOLS_ADDRESS", "")  # Compose expands the shared rebuilder manifest.
+            files.extend(["-f", "drafts-builder.yaml"])
     overlay = STATE / applications.OVERLAY
     if overlay.is_file():
         files.extend(["-f", str(overlay)])
@@ -522,6 +538,8 @@ def serve(timeout, mailbox):
             print(tools.TEXT["failed"], file=sys.stderr)
             if (STATE / "maintenance").is_file() and (STATE / "maintenance").read_text() == "tools":
                 raise
+    elif drafts(RELEASE, json.loads(SETTINGS.read_text())):
+        compose("up", "-d", "rebuilder")
     waiting = trying()
     open_applications(name for name in applications.installed(STATE) if name not in waiting)
     if door():
@@ -576,6 +594,8 @@ def start():
         if (STATE / "maintenance").is_file() and (STATE / "maintenance").read_text() == "tools":
             # A replaced secret is a new inode. Do not reuse the previous container's mount.
             compose("rm", "-sf", "collector")
+    elif drafts(RELEASE, config):
+        build_rebuilder(RELEASE)
     routes = applications.configure(STATE, revision(), door())
     if (STATE / "caddy/updating").exists() and says_so(RELEASE):
         # The door comes first, to say so. If it cannot, the step that opens the portal tells why.
@@ -672,6 +692,29 @@ def place_tools(target):
     if tools.place(STATE) not in (None, target):
         compose("rm", "-sf", *tools.services(STATE, json.loads(SETTINGS.read_text())["LAB"] == "1"))
         tools.move(STATE, target)
+
+
+def change_drafts(enabled):
+    if not (RELEASE / "deploy/server/drafts.yaml").is_file():
+        sys.exit(agents.TEXT["updateFirst"])
+    detach()
+    if enabled:
+        build_rebuilder(RELEASE)
+    elif not tools.enabled(STATE) and drafts(RELEASE, json.loads(SETTINGS.read_text())):
+        compose("rm", "-sf", "rebuilder")
+    agents.change(SETTINGS, "1" if enabled else "0", "PAGE_DRAFTS")
+    start()
+
+
+def change_draft_clients(enabled):
+    """Choose whether authors can use their clients. Never enable the draft compiler here."""
+    config = json.loads(SETTINGS.read_text())
+    if not (RELEASE / "deploy/server/drafts.yaml").is_file():
+        sys.exit(agents.TEXT["updateFirst"])
+    detach()
+    agents.change(SETTINGS, "1" if enabled else "0", "DRAFT_CLIENTS")
+    if drafts(RELEASE, config):
+        start()
 
 
 def change_door(name):
@@ -863,10 +906,18 @@ def list_from_plane(address, path, lock):
         plane_list.workspace(address)
         if path.exists():
             raise FileExistsError
-        rows = plane_list.projects(address, getpass.getpass(TEXT["planeKey"]).strip())
+        with warnings.catch_warnings():
+            # Where it cannot be hidden, Python warns before it asks, and would go on.
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            key = getpass.getpass(TEXT["planeKey"]).strip()
+        rows = plane_list.projects(address, key)
         if not rows:
             raise plane_list.Failed("planeNone")
         plane_list.write(path, rows, TEXT["planeColumns"])
+    except getpass.GetPassWarning:
+        raise OperatorError(TEXT["planeHidden"]) from None
+    except (EOFError, KeyboardInterrupt):
+        raise OperatorError("\n" + TEXT["planeCut"]) from None
     except plane_list.Failed as error:
         raise OperatorError(TEXT[str(error)]) from None
     except FileExistsError:
@@ -1052,6 +1103,8 @@ def switch(rollback, with_applications=False):
             if subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL).returncode:
                 run("docker", "pull", "-q", image, stdout=subprocess.DEVNULL)
+        if drafts(candidate, config):
+            build_rebuilder(candidate)
         if door(candidate) and not rollback:
             build_connector(candidate)
         # A failed Compose invocation or interruption must leave a durable recovery tree.
@@ -1274,6 +1327,10 @@ def main():
         "email", nargs="?", help="only to this one")
     commands.add_parser("recover").add_argument("email")
     commands.add_parser("open-agents", help="let people connect their agents at a name of its own").add_argument("name")
+    commands.add_parser("open-draft-clients", help="let authors choose their own clients in private drafts")
+    commands.add_parser("close-draft-clients", help="return private drafts to invented people only")
+    commands.add_parser("open-drafts", help="allow private page drafts with invented people")
+    commands.add_parser("close-drafts", help="stop serving and compiling private drafts")
     commands.add_parser("close-agents", help="close that door and end every connection")
     review = commands.add_parser("review-app", help="record a package digest during review, without running it")
     review.add_argument("directory", type=Path)
@@ -1391,6 +1448,10 @@ def main():
         if args.action != "update-app":
             detach()
         change_application(args)
+    elif args.action in ("open-draft-clients", "close-draft-clients"):
+        change_draft_clients(args.action == "open-draft-clients")
+    elif args.action in ("open-drafts", "close-drafts"):
+        change_drafts(args.action == "open-drafts")
     elif args.action in ("open-agents", "close-agents"):
         change_door(getattr(args, "name", None))
     elif args.action == "backup":
@@ -1436,6 +1497,10 @@ def main():
         applications.status(STATE)
         tools.status(STATE)
         print(agents.TEXT["open"].format(name=door()) if door() else agents.TEXT["closed"])
+        settings = json.loads(SETTINGS.read_text())
+        print(agents.TEXT["draftsOn" if drafts(RELEASE, settings) else "draftsOff"])
+        if drafts(RELEASE, settings):
+            print(agents.TEXT["draftClientsOn" if settings.get("DRAFT_CLIENTS") == "1" else "draftClientsOff"])
         if args.action == "status" and subprocess.check_output(
                 ["docker", "ps", "-q", "--filter", "name=^/oiksys-portal-1$"]).strip():
             compose("exec", "-T", "portal", "node", "bootstrap.mjs", "status")

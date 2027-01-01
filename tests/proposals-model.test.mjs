@@ -1,8 +1,9 @@
 // A list of changes with one yes, in Inicio: what its row says, what is sent, and what is said when an answer does not come.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { listsOf } from "../public/_frame/v1/home-model.js";
-import { apartIn, callsIn, changeRows, createChanges, PROPOSALS, toldOf, whyOf } from "../public/_frame/v1/proposals-model.js";
+import T, { kindOf } from "../public/_frame/v1/es-proposals.js";
+import { byClient, listsOf } from "../public/_frame/v1/home-model.js";
+import { apartIn, callsIn, changeRows, createChanges, dayOf, PROPOSALS, toldOf, whyOf } from "../public/_frame/v1/proposals-model.js";
 
 const person = (name, id = null, photo = null) => ({ name, id, photo });
 const item = (title, who = [person("Mateo")]) => ({ title, who, due: null, labels: [] });
@@ -37,7 +38,35 @@ test("a list waits in «Te toca» while there is something to say or to do, and 
   const each = (operation) => said(waiting({ operation, subject: "Medir el alero", parts: ["Medir el alero", "Pedir la chapa"].map((title) => part("a", "Benimar", { things: 1, items: [item(title)], without: [] })) }))[1].slice(0, 3);
   assert.deepEqual(each("plane-tasks.finish@2"), ["Tareas para terminar", "Terminar dos tareas", "2 tareas · Benimar"]);
   assert.deepEqual(each("plane-tasks.handover@2"), ["Tareas para pasar", "Pasar dos tareas a Mateo", "2 tareas · Benimar"]);
+  assert.deepEqual(each("plane-tasks.reschedule@1"), ["Tareas para cambiar de día", "Cambiar de día dos tareas", "2 tareas · Benimar"]);
   assert.deepEqual(said(waiting({ operation: "otra.cosa@1", parts: [part("a", "Benimar")] }))[1].slice(0, 3), ["Cambios preparados", "Cartel, en Benimar", "2 cambios · Benimar"]);
+});
+
+test("another day is read with the one before, also when there was none, and an answer without it is not believed to have said so", () => {
+  const moves = (was, due) => { const [{ list }] = rowsOf(waiting({ operation: "plane-tasks.reschedule@1", subject: "Cartel", parts: [part("a", "Benimar", { things: 1, items: [{ ...item("Cartel", []), due, was }], without: [] })] })), [one] = list.parts[0].items; return T.moves(one.was && dayOf(one.was), dayOf(one.due)); };
+  assert.equal(moves("2030-01-04", "2030-01-07"), "Del viernes 4 de enero de 2030 al lunes 7 de enero de 2030");
+  assert.equal(moves(null, "2030-01-07"), "Sin fecha. Pasa al lunes 7 de enero de 2030");
+  assert.equal(T.moves("hoy, viernes 1 de enero", "mañana, sábado 2 de enero"), "De hoy, viernes 1 de enero, a mañana, sábado 2 de enero");
+  assert.throws(() => moves(7, "2030-01-07"), { status: 502 });
+  assert.equal("was" in rowsOf(waiting())[0].list.parts[0].items[0], false);
+  // Which one was left, and why, in words of its own.
+  for (const reason of ["not_theirs", "is_over", "other_day"]) assert.notEqual(whyOf("plane-tasks.reschedule@1", reason), whyOf("plane-tasks.reschedule@1", "anything"), reason);
+});
+
+test("«Inicio» and the client name the appointment change while the date still lies ahead", () => {
+  const name = "Librería Papel de Río";
+  for (const [operation, label, subject, prefix] of [
+    ["appointments.make@1", "Cita apuntada", "el lunes 4 de enero de 2027 a las 10:00", "Cita "],
+    ["appointments.move@1", "Cita movida", "del lunes 4 a las 10:00 al martes 5 de enero de 2027 a las 11:00", "Mover la cita "],
+  ]) {
+    const title = prefix + subject;
+    const visit = part("a", name, { things: 1, items: [item("Escaparate de rebajas", [])], without: [] });
+    const ended = (result) => waiting({ operation, subject, leaves: null, ...begun, state: "ended", parts: [{ ...visit, ...result }] });
+    const lists = listsOf(rowsOf(ended({ ...done, made: 1, outcome: ["done"] })));
+    const [home] = lists.arrived, [client] = byClient(lists, [{ id: "a", name }]).get("a");
+    assert.deepEqual([home.title, home.label, client.title, client.label], [title, label, title, label]);
+    assert.equal(rowsOf(ended({ state: "stopped", made: 0, outcome: ["unknown"], reason: null }))[0].label, "Sin terminar");
+  }
 });
 
 test("nothing is believed of an answer that is not one, and a character that is not seen does not reach the page", () => {
@@ -72,7 +101,7 @@ test("a message for a program of outside says where it goes, and what others wro
 function page(answer, after, first = waiting()) {
   let rows = rowsOf(first), fresh = 0;
   const sent = [], left = [], waits = [];
-  const home = { find: (key) => rows.find((row) => row.key === key) ?? null, load: async () => { rows = after ? rowsOf(after) : rows; }, finished: (key, what) => { left.push([key, what]); rows = []; }, fresh: () => { fresh++; }, state: () => ({ sources: { changes: { rows } } }) };
+  const home = { find: (key) => rows.find((row) => row.key === key) ?? null, rename: (key, words) => { rows = rows.map((row) => (row.key === key ? { ...row, ...words } : row)); }, load: async () => { rows = after ? rowsOf(after) : rows; }, finished: (key, what) => { left.push([key, what]); rows = []; }, fresh: () => { fresh++; }, state: () => ({ sources: { changes: { rows } } }) };
   const changes = createChanges({ home, send: async (url, body) => { sent.push([url, body]); if (!answer) throw new Error("down"); return answer; }, wait: (run, ms) => { waits.push([run, ms]); return waits.length; }, now: () => 5 });
   return { changes, sent, left, waits, row: () => rows[0], turn: (next) => { after = next; }, fresh: () => fresh };
 }
@@ -142,6 +171,17 @@ test("a task for somebody says for whom, what and by when, and how it ended with
   for (const wrong of [given({}, { words: null }), given({}, { words: { title: 255 } }), given({}, { words: { title: 255, text: 0 } }), given({}, { subject: null }), given({ things: 2, items: [item("a"), item("b")] }), { ...ends("done").list, words }]) assert.throws(() => rowsOf(wrong), { message: "proposals_invalid" });
 });
 
+test("a task for oneself says so before the yes and after it, and never names them as somebody else", () => {
+  const own = { for_you: true }, { words, ...sealed } = given({}, own), ends = (outcome) => rowsOf({ ...sealed, ...begun, state: "ended", seen: undefined, parts: [{ ...given().parts[0], state: outcome === "done" ? "done" : "stopped", made: outcome === "done" ? 1 : 0, outcome: [outcome], reason: null }] })[0];
+  const [row] = rowsOf(given({}, own)), [other] = rowsOf(given());
+  assert.deepEqual([row.label, row.title, row.context, row.list.for_you, row.list.words], ["Tarea para ti", "Una tarea para ti: «Enviar el presupuesto»", other.context, true, words]);
+  assert.deepEqual([ends("done").title, ends("done").context.split(" · ")[0], ends("unknown").kind], ["Una tarea para ti: «Enviar el presupuesto»", "Tarea apuntada", "decision"]);
+  // Without the words of a client that they do not see any more, it is still theirs.
+  assert.equal(rowsOf({ ...sealed, ...begun, state: "approved", seen: undefined, subject: null, parts: [{ ...given().parts[0], client: null, items: null, text: null, without: null, state: "waiting", made: 0, outcome: null, reason: null }] })[0].title, "Una tarea para ti");
+  // A change that has no words of its own for that is called as always.
+  assert.deepEqual([kindOf("plane-tasks.copy@1", true), kindOf("other.thing@1", true)], [kindOf("plane-tasks.copy@1"), kindOf("other.thing@1")]);
+});
+
 test("emojis joined in one stay one in a title, nobody has corrected it for that, and what turns the line round goes out", async () => {
   const FAMILY = "👨\u200d👩\u200d👧 y el perro", of = (title) => given({ items: [item(title, [person("Luis")])] }, { subject: title }), one = page({ status: 400, body: {} }, null, of(FAMILY)), { changes, row, sent } = one, { list, title } = row();
   assert.deepEqual([changes.subject(list), list.parts[0].items[0].title, title], [FAMILY, FAMILY, `Una tarea para Luis: «${FAMILY}»`]);
@@ -165,7 +205,7 @@ test("the title and the text of a task go with the yes as its person left them, 
   changes.edit(list, "Con el IVA aparte.\nY a su correo.");
   await changes.decide(row(), "approve");
   await changes.decide(row(), "discard");
-  assert.deepEqual(sent, [["", {}], ["Con el IVA aparte.\nY a su correo.", {}]].map(([text]) => [PROPOSALS, { id: "l1", decision: "approve", seen: "s1", text, subject: "Enviar el presupuesto y las medidas" }]).concat([[PROPOSALS, { id: "l1", decision: "discard" }]]));
+  assert.deepEqual(sent, [["", {}], ["Con el IVA aparte.\nY a su correo.", {}]].map(([text]) => [PROPOSALS, { id: "l1", decision: "approve", seen: "s1", text, subject: "Enviar el presupuesto y las medidas" }]).concat([[PROPOSALS, { id: "l1", decision: "discard", at: list.at }]]));
   assert.equal(changes.draft(list), "Con el IVA aparte.\nY a su correo.");
 });
 
@@ -185,6 +225,10 @@ test("the yes is for what was on the screen, and whatever is answered, what is s
     await one.changes.decide(one.row(), decision);
     assert.deepEqual([one.left, "seen" in one.sent[0][1]], [[[key, what]], false]);
   }
+  // A no is for the one that was on the screen: of another, what there is now is shown, and nothing leaves.
+  const another = page({ status: 409, body: {} }, waiting({ seen: "s2", changed: true }));
+  await another.changes.decide(another.row(), "discard");
+  assert.deepEqual([another.left, another.changes.problem(key), another.row().list.seen, another.sent[0][1].at], [[], "changed", "s2", waiting().at]);
   const down = page({ status: 503, body: {} });
   await down.changes.decide(down.row(), "discard");
   assert.deepEqual([down.left, down.changes.problem(key)], [[], "unsent"]);

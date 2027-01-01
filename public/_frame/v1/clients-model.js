@@ -2,6 +2,9 @@
 // alone. No DOM here, so tests/ can run it. The figures of Anuncios are summed by those of Inicio
 // (/inicio-anuncios.js).
 import { summarizePaidMedia } from "../../inicio-anuncios.js";
+import { digitsOf, numberIn, sameNumber } from "./client-card-model.js";
+import { seen } from "./search-words.js";
+import { isCompany } from "./known-topics.js";
 import { CLIENT_ID, clientPageOf } from "./client-id.js";
 export { CLIENT_ID, clientPageOf };
 
@@ -28,7 +31,7 @@ export function chosenOf(search) {
 export function myClientsOf(body) {
   if (body?.schema_version !== "oiksys.bff-my-clients.v1" || !Array.isArray(body.clients)) throw Object.assign(new Error("my_clients_invalid"), { status: 502 });
   return body.clients.filter((client) => typeof client?.id === "string" && CLIENT_ID.test(client.id) && typeof client.name === "string" && client.name.trim())
-    .map((client) => ({ id: client.id, name: client.name.trim(), ...(client.directory_only === true ? { directoryOnly: true } : {}), ...(client.logo?.src ? { logo: client.logo } : {}), ...(client.colour?.value ? { colour: client.colour } : {}),
+    .map((client) => ({ id: client.id, name: client.name.trim(), ...(client.line ? { line: client.line } : {}), ...(client.directory_only === true ? { directoryOnly: true } : {}), ...(client.logo?.src ? { logo: client.logo } : {}), ...(client.colour?.value ? { colour: client.colour } : {}),
       plane: typeof client.plane_project_id === "string" && UUID.test(client.plane_project_id) ? client.plane_project_id : null }))
     .sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }) || (a.id < b.id ? -1 : 1));
 }
@@ -295,4 +298,59 @@ export function crmCostsOf(body, totals) {
 }
 
 /** Whether a block says something also of a client that this person only has in the list: what is written of it, and the applications. */
-export const ofAnyClient = (id) => ["context", "reads", "card"].includes(id) || id.startsWith("app:");
+export const ofAnyClient = (id) => ["context", "reads", "card", "colleagues"].includes(id) || id.startsWith("app:");
+
+/** Keep the first picture. Fit others at the same height while their combined width stays under 1.95 times that height. */
+export function besideFirst(pictures) {
+  let width = 0;
+  return pictures.filter(({ width: w, height: h }, index) => {
+    const ratio = w / h;
+    if (index && !(width + ratio < 1.95)) return false;
+    width += ratio;
+    return true;
+  });
+}
+
+// What looks like a telephone is one number, as in the portal search. Words must match the same contact.
+export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()) {
+  const text = seen(query.trim()), words = text.split(/\s+/).filter(Boolean), number = numberIn(text);
+  const matches = (line) => words.every((word) => line.includes(word));
+  const groups = { waiting: [], active: [], others: [] }, results = [];
+  for (const client of clients) {
+    if (isCompany(client.name)) continue;
+    const people = contacts.get(client.id) ?? [], name = text ? seen(client.name) : "", description = text ? name + " " + seen(client.line ?? "") : "";
+    const named = !text || matches(description);
+    const contact = text && people.find((one) => (number && one.phone && sameNumber(number, digitsOf(one.phone))) ||
+      matches([description, one.name, one.role, one.email, ...(number ? [] : [one.phone, one.phone?.replace(/\D/g, "")])].map((s) => seen(s ?? "")).join(" ")));
+    if (text && !contact && !named) continue;
+    const rows = rowsOf(client.id), latest = recent.get(client.id) ?? [];
+    const waits = rows.filter((one) => one.pending);
+    const group = waits.length ? "waiting" : rows.length || latest.length ? "active" : "others";
+    const entry = { client, rows, latest, waits, group, people, contact: named ? null : contact, rank: !text || name.startsWith(words[0]) ? 0 : named ? 1 : 2 };
+    groups[group].push(entry);
+    results.push(entry);
+  }
+  const hour = (one) => one.rows.find((w) => w.row.shows?.hour && w.due === w.today)?.row.shows.hour ?? "99";
+  if (text) results.sort((a, b) => a.rank - b.rank || b.waits.length - a.waits.length);
+  else {
+    groups.waiting.sort((a, b) => hour(a).localeCompare(hour(b)) || b.waits.length - a.waits.length);
+    // The directory arrives in name order. Keep it for ties and for everyone without a date.
+    const next = ({ rows }) => rows[0]?.due ? rows[0].due + (rows[0].row.shows?.hour || "") : "9";
+    groups.active.sort((a, b) => next(a).localeCompare(next(b)));
+  }
+  // Only the full directory, without the office, can give its waiting cards more room on a wide screen.
+  const count = groups.waiting.length, waitingColumns = text || results.length > 6 || !count ? null : [1, 2, 4].includes(count) ? 2 : 3;
+  return { ...groups, results, waitingColumns };
+}
+
+const comparable = (name) => seen(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** Closest first, including archived or hidden clients that an administrator sees in the registry. */
+export function similarClients(name, rows) {
+  const parts = comparable(name), whole = parts.join("");
+  if (!whole) return [];
+  return rows.map((one) => {
+    const words = comparable(one.name), exact = whole === words.join("");
+    const score = exact ? Infinity : parts.filter((part) => part.length >= 4 && words.some((word) => word.startsWith(part))).length;
+    return { one, score };
+  }).filter(({ score }) => score).sort((a, b) => b.score - a.score).slice(0, 3).map(({ one }) => one);
+}

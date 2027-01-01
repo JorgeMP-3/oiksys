@@ -107,6 +107,33 @@ def test_asking_says_first_who_can_answer_and_then_that_the_person_sends_it(use,
     assert (sent['result'], sent['request']['state']) == ('asked', 'waiting') and 'was sent before' in sent['message'] and 'does not come in this conversation' in sent['message']
 
 
+def test_what_nobody_wrote_of_the_company_itself_is_asked_there_without_choosing_for_its_person_who_knows_it(use, desk):
+    desk.clients[HIDDEN] = ('La oficina', [])
+    there, theirs = (use('get_client_context', client=client)['message'] for client in ('la oficina', 'la panadería'))
+    assert all('prepare the question for another area with ask_area' in message for message in (there, theirs))
+    assert 'the next one who asks finds it' in there and 'the next one who asks' not in theirs
+    mine, areas = '¿Cómo pedimos las vacaciones?', [PAID, {'id': 'accounts', 'name': 'Administración'}]
+    desk.says['areas'] = ok(areas=areas)
+    for client in (HIDDEN, 'La oficina'):
+        which = use('ask_area', client=client, question=mine)
+        assert (which['result'], which['areas']) == ('which_area', areas) and 'Choose by yourself' in which['message'] and 'Do not ask the person' in which['message']
+    desk.says['ask'] = ok(request=request('prepared', client={'id': HIDDEN, 'name': 'La oficina'}, question=mine))
+    left = use('ask_area', client=HIDDEN, question=mine, area='accounts')
+    assert (left['result'], left['request']['client'], desk.did('ask')) == ('prepared', 'La oficina', [{'client_id': HIDDEN, 'area': 'accounts', 'question': mine, 'about': None, 'another': False}])
+    assert 'has NOT been sent' in left['message'] and 'the answer will stay in «La oficina»' in left['message']
+    # What is answered there is read by who may not have that client: the question does not leave with its name, and goes to its client.
+    sent = len(desk.sent)
+    for area in (None, 'accounts'):
+        named = use('ask_area', client=HIDDEN, question='¿Cómo paga la Panadería Calamiga?', **({'area': area} if area else {}))
+        assert (named['result'], named['clients']) == ('names_a_client', [{'id': BAKERY, 'name': 'Panadería Calamiga'}]) and 'Nothing was prepared' in named['message']
+    assert desk.sent[sent:] == []
+    # A question about a client is what it was, also with that name in it.
+    desk.says['ask'] = ok(request=request('prepared'))
+    theirs = asks(use, question='¿La Panadería Calamiga paga a 45 días?')
+    assert (theirs['result'], 'oficina' in theirs['message'].lower()) == ('prepared', False)
+    assert 'ask the person' in use('ask_area', client=BAKERY, question=QUESTION)['message']
+
+
 def test_what_stops_a_question_is_said_and_nothing_else_is_sent(use, desk):
     waits = {'id': FIRST, 'question': 'Otra', 'asked_at': '2026-12-28T17:40:00Z', 'state': 'waiting'}
     desk.says['ask'] = no(409, 'already_waiting', requests=[waits, {**waits, 'id': SECOND, 'state': 'prepared'}], more_requests=0)
@@ -297,9 +324,9 @@ def test_what_waits_is_said_with_another_answer_and_never_delays_or_breaks_it(us
 
 def test_no_tool_approves_and_the_ones_that_write_do_not_say_that_they_read(client, use):
     listed = {tool['name']: tool for tool in rpc(client, use.pair).json()['result']['tools']}
-    assert sorted(listed) == ['ask_area', 'draft_answer', 'get_client_context', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
+    assert sorted(listed) == ['ask_area', 'draft_answer', 'get_client_context', 'how_to_in_oiksys', 'leave_in_home', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
     assert {name: tool['annotations']['readOnlyHint'] for name, tool in listed.items() if name != 'whoami'} == {
-        'ask_area': False, 'draft_answer': False, 'get_client_context': True, 'list_app_reads': True, 'my_home': True, 'my_requests': True, 'prepare_message': False, 'propose_client_facts': False, 'read_app': True, 'search_oiksys': True}
+        'ask_area': False, 'draft_answer': False, 'get_client_context': True, 'how_to_in_oiksys': True, 'leave_in_home': False, 'list_app_reads': True, 'my_home': True, 'my_requests': True, 'prepare_message': False, 'propose_client_facts': False, 'read_app': True, 'search_oiksys': True}
     assert 'It sends nothing. Only the person sends it' in listed['ask_area']['description'] and 'approves nothing' in listed['draft_answer']['description']
     assert all(word in listed['draft_answer']['description'] for word in ('get_client_context', '`source`', '`version`', 'Never invent a source'))
 

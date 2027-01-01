@@ -18,10 +18,10 @@ opened again for the last two. [Creating a piece and copying it](#creating) came
 | Field of the manifest | Value |
 |---|---|
 | `nombre`, `ruta`, `titulo` | `plane-tasks`, `/tareas/`, «Tareas» |
-| `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona»; `crear`, «Crear y copiar tareas» |
+| `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas y cambiar su día», that until 1.17.0 was «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona»; `crear`, «Crear y copiar tareas» |
 | `interfaz` | A page, `inicio` and [`busqueda`](#looking-for-one). No block on the page of a client |
 | `servidor.timeout_s` | 12. A reading ends in 8, and Inicio waits 15 |
-| `datos_propios` | SQLite: who created, copied, finished or handed over each task from OikSys, and when. 730 days. Apart, without any person and as long as the application lasts, [what each thing created is](#which-one-it-comes-from-and-what-each-part-is). And [the kinds of piece](#the-kinds-of-piece) of the company, a file that whoever installs writes |
+| `datos_propios` | SQLite: who created, copied, finished, handed over or moved to another day each task from OikSys, and when. 730 days. Apart, without any person and as long as the application lasts, [what each thing created is](#which-one-it-comes-from-and-what-each-part-is). And [the kinds of piece](#the-kinds-of-piece) of the company, a file that whoever installs writes |
 | `capacidades` | None. [The read by an agent](oiksys-app-reads-v1.md) is separate. For changes, [what one will need](#how-to-ask-for-it) is in the server |
 
 Whoever installs gives the address of Plane with its workspace. [The way out](oiksys-way-out-v1.md#1-what-an-application-declares) has these routes, under `/api/v1/workspaces/{espacio}/projects/{proyecto}/`:
@@ -31,7 +31,7 @@ Whoever installs gives the address of Plane with its workspace. [The way out](oi
 | `GET work-items/` and `GET work-items/*/` | The tasks | `leer` | 1 |
 | `GET states/` | Which state is «done» | `terminar` | 2 |
 | `GET project-members-lite/` | Who can receive a task, or do a step | `leer`. **The application asks the portal about `pasar` or `crear` before it looks for anybody,** because a GET has only one action | 3, and creating |
-| `PATCH work-items/*/`, only `state` and `assignees` | Finishing and handing over | `terminar` for `state`, `pasar` for `assignees` | 2 and 3 |
+| `PATCH work-items/*/`, only `state`, `assignees` and `target_date` | Finishing, handing over and, only for [what an agent prepared](oiksys-proposals-v1.md#another-day), another day | `terminar` for `state` and `target_date`, `pasar` for `assignees` | 2 and 3 |
 | `GET labels/` | Which labels a piece can have | `crear` | Creating |
 | `POST work-items/`, only `name`, `description_html`, `target_date`, `labels`, `assignees`, `parent`, `external_source` and `external_id` | Creating a piece and each step | `crear`, for all of them | Creating |
 
@@ -58,6 +58,8 @@ GET /internal/permisos/v1/clientes?persona=<user_id>&app=plane-tasks&accion=leer
 ```
 
 Only clients that are in `clientes` appear, and one without a project does not. Without `con` the answer is the one of today.
+From Tareas 1.19.1 the optional `office` in that [permission response](oiksys-permisos-v1.md) is excluded from `unlinked`.
+An office that has a project is read with the same checks as any other project.
 
 **OikSys and Plane both have to say yes.** OikSys says which clients. Plane, with the key of the person, says in which projects they are. *Proved:* (T) two people and two
 clients, with each of the four combinations; (P) the same, and somebody without permission sees nothing of the project.
@@ -90,7 +92,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 
 ### What every request does first
 
-1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent read of Inicio](oiksys-app-reads-v1.md), [its search](#looking-for-one) and [a list of copies](#prepared-by-an-agent).
+1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent reads of tasks](oiksys-app-reads-v1.md#open-tasks), [its search](#looking-for-one), Inicio and [a list of changes](#prepared-by-an-agent).
 2. At the same time, it asks the portal `/me`, for the session and the team, and `clientes` with `con=proyectos`, for the clients and their projects; and the way out `_account`, for the account and its key.
 3. A client or a project that is not in that answer does not exist: 404.
 
@@ -152,6 +154,30 @@ This applies to the list, detail, renewal notice and the dates in the text of a 
 compact wording sent to Inicio. Date-only values stay on the same calendar day. The agent's ISO dates
 and the sorting order stay the same.
 
+#### Team tasks
+
+From 1.19.0, `GET /api/tareas/v1/equipo` reads the open tasks of the linked projects of this person,
+including tasks assigned to others and tasks with no assignee. It accepts no query. Only the person's own
+key goes to Plane. The [agent read](oiksys-app-reads-v1.md#team-tasks) and the page read the same list,
+up to six requests at a time with one eight-second deadline. Neither uses or fills the personal cache.
+The expanded task carries its project, short name and assignees. A project ID mismatch, an unreadable
+date or a missing assignee name makes the project incomplete. A refusal on a later page discards earlier pages of that project.
+From 1.19.1 only a first page with the [way out's confirmation](oiksys-way-out-v1.md#team-projects) can establish
+that a project is complete. A restricted guest may see only tasks they created. Keep visible tasks and name that
+project as incomplete even if Plane's list and count are both empty.
+
+With a connected key and a linked project, `lista` supplies `team`, the address of the workspace view of all tasks in Plane.
+The page draws the personal list first and requests `equipo` separately, including on a refresh where the personal list did not change.
+The application checks the account and client links again before returning the line. A complete answer gives the page
+`{status: "complete", late, assignees, unassigned}`. `late` counts tasks due before today, once each, `assignees`
+lists the distinct names on those tasks and `unassigned` says whether any lack an assignee.
+`{status: "incomplete", unread: [client_id, …]}` names the affected projects by client, including missing links.
+From 1.19.1, if there is visible late work, even an incomplete answer includes `late`, `assignees` and `unassigned`.
+The line gives this count first, followed by the missing clients. Otherwise an incomplete answer gives the warning alone.
+With a disconnected key the page gets 409. It never interprets a failed request as zero.
+Plane 1.5.1 ignores date filters in the workspace view URL. The link opens all tasks visible **in Plane**, under
+its own session and permissions. No view is created or changed.
+
 #### Looking for one
 
 `GET /api/tareas/v1/buscar?word=…` is [what the search of the portal asks](oiksys-work-v1.md#what-an-application-finds). It finds the open tasks of this person that have every word in the
@@ -202,6 +228,15 @@ The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits 
 ### Finishing (step 2)
 
 What an agent leaves prepared and its person approves in Inicio [follows its own contract](oiksys-proposals-v1.md#finishing-tasks-and-handing-them-over), with `/api/tareas/v1/propuesta`, `aprobada` and `hecha`. The checks below are the same, and the project needs to have only one state for it.
+
+From 1.19.2, before finishing, handing over or changing the day, the first of the item's `notes` shows
+the Plane number, e.g. «OBRA-12 en Plane». Two tasks can have the
+same title, person and day. Finding namesakes would need another read, so every such card includes the number.
+The same preparation GET also asks for the expanded project and `sequence_id`. Without a usable number,
+preparation fails with 503. The three declarations changed, so each previously enabled action
+[needs consent again](oiksys-proposals-v1.md#when-a-permission-has-new-words). The permissions and operations are the same.
+The task ID in the seal still identifies the only task that can change (T, `tests/move-the-day.test.mjs`,
+`tests/proposals-tasks.test.mjs`, B, `tests/proposals-browser.test.mjs`).
 
 `POST /api/tareas/v1/inicio`, `{"id", "revision", "done": true}`: [the address and the body of any application that lets a row be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application), which also says what the page answers to each case.
 Each task of a client where this person has `terminar` carries `completion`: «Terminar», «Terminada» and «Queda terminada en Plane para todo el equipo, con tu nombre.» The rows that are not a task never do. After the three things above:
@@ -347,8 +382,13 @@ From a task of theirs that is not a step, a person copies it to another client. 
 
 #### Given to somebody by an agent
 
-[`plane-tasks.give@1`](oiksys-proposals-v1.md#giving-somebody-a-task), from 1.16.0: one task that is no piece, for another person. It is the same way of creating as a copy, `propuesta`, `aprobada` and `hecha`, with one task and without the file of the kinds, that it does not need.
-It has no button in Tareas, because Plane already does that by hand. Its text has no format: each line is a paragraph, and nothing in it is read as HTML, a link or a mention. Whoever has the task is whoever was named, and not whoever creates it.
+[`plane-tasks.give@1`](oiksys-proposals-v1.md#giving-somebody-a-task), from 1.16.0: one task that is no piece, for another person or, from 1.17.0, [for whoever asks](oiksys-proposals-v1.md#for-oneself). It is the same way of creating as a copy, `propuesta`, `aprobada` and `hecha`, with one task and without the file of the kinds, that it does not need.
+It has no button in Tareas, because Plane already does that by hand. Its text has no format: each line is a paragraph, and nothing in it is read as HTML, a link or a mention. Whoever has the task is whoever was named, and only if nobody was, whoever creates it.
+
+#### Another day, prepared by an agent
+
+[`plane-tasks.reschedule@1`](oiksys-proposals-v1.md#another-day), from 1.18.0: tasks that are already of whoever asks, each one to the day that they said. It has no button in Tareas, because Plane already does that by hand. What is written down of it has the action `mover`.
+For a shared task the card says «OBRA-12 · Nuevo día para todos» before the yes.
 
 #### The text
 
@@ -437,6 +477,7 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 | The list of tasks leaves out archived ones, drafts and what waits for triage. 1,000 for each page at most. It has no filter by person | `db/models/issue.py:92`, `utils/paginator.py:125`, `api/views/issue.py:390` |
 | `project-members-lite` also gives those who are no longer active, and the e-mails | `api/serializers/member.py` |
 | Reading a task needs to be an active member of the project, and changing it, role 15 or 20. A guest only gets what they created, unless the project says otherwise, so their list here is as short as there | `app/permissions/project.py:135`, `api/views/issue.py:199` |
+| The project list supplies the caller's active `member_role` and the project setting `guest_view_all_features`. The project embedded in a task lacks those fields | `api/views/project.py:142,216`, `api/serializers/project.py:210,301`, `db/models/project.py:102` |
 | A change has no condition, and `assignees` replaces the whole list. Whoever receives has to be an active member with role 15 or more | `api/views/issue.py:838`, `api/serializers/issue.py:267`, `:131` |
 | Taking somebody out of the workspace closes its projects to them and does not touch their keys | `app/views/workspace/member.py:173` |
 | What is created: `external_source` and `external_id` are looked for before saving, and 409 gives the first one. Labels, people and the parent have to be of the project, or it is 400. Without people it gets the default one of the project, if there is one | `api/views/issue.py:538`, `api/serializers/issue.py:120`, `:226` |
@@ -502,4 +543,4 @@ printf %s "$KEY" | node deploy/plane-tasks/check-plane.mjs https://plane.example
 
 ## 7. Not in this
 
-An agent changing a task; tasks of several people; other fields; comments and files; changing a piece that was created, or its steps; several projects for one client; a single sign-in with Plane; other versions of Plane; ClickUp.
+An agent changing a task without approval, other fields, comments and files, changing a piece that was created or its steps, several projects for one client, a single sign-in with Plane, other versions of Plane and ClickUp.

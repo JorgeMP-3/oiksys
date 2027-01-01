@@ -4,16 +4,33 @@ import assert from "node:assert/strict";
 
 const CLIENTS = "/next/clientes/", said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
 
-/** Gives a permission to whoever is open in Administración, for all the clients or for the ones that are named. `actions`: besides the first one, which is already chosen. */
+/** Gives a permission to whoever is open in Administración, for all the clients or for the ones that are named. `actions`: besides the first one, which goes always. */
 export async function givePermission(page, thing, clients = null, actions = []) {
-  const asked = page.locator("dialog[open]");
-  await page.locator(".ok-panel").getByRole("button", { name: "Dar un permiso" }).click();
-  await asked.getByRole("combobox", { name: "Qué" }).selectOption({ label: thing });
-  for (const name of actions) await asked.getByRole("checkbox", { name, exact: true }).check();
-  await asked.getByRole("radio", { name: clients ? /^Solo est/ : /^Tod[oa]s/ }).check();
-  for (const name of clients ?? []) await asked.getByRole("checkbox", { name }).check();
-  await asked.getByRole("button", { name: "Dar un permiso" }).click();
-  await page.locator(".ok-done").waitFor();
+  const asked = page.locator("dialog[open]"), done = page.locator(".ok-done"), said = async () => { await done.waitFor(); await page.locator(".adp-switch[aria-busy=true]").first().waitFor({ state: "detached" }); };
+  const some = async () => {
+    await asked.getByRole("radio", { name: clients ? /^Solo est/ : /^Tod[oa]s/ }).check();
+    for (const ticked = asked.locator(".adm-clients input:checked"); await ticked.count();) await ticked.first().uncheck();
+    for (const name of clients ?? []) await asked.getByRole("checkbox", { name }).check();
+    await asked.getByRole("button", { name: "Guardar" }).click();
+    await asked.waitFor({ state: "detached" });
+    await done.waitFor();
+  };
+  if (thing === "Clientes") { await page.getByRole("button", { name: "Cambiar la lista" }).click(); return some(); }
+  const line = page.locator(".adp-opens > li").filter({ hasText: thing }), rest = page.locator(".adp-rest > summary").first();
+  if (!await line.getByRole("button", { name: /^Cambiar/ }).isVisible()) await rest.click();
+  if (await line.getAttribute("data-open") === null) await line.getByRole("button", { name: /^Cambiar/ }).click();
+  // No action brings another with it: to see it goes first, and then each one that was asked for.
+  for (const name of [await line.getByRole("switch").first().innerText(), ...actions]) {
+    const own = line.getByRole("switch", { name, exact: true });
+    if (await own.getAttribute("aria-checked") === "false") {
+      const choose = await own.getAttribute("aria-haspopup") === "dialog";
+      await own.click();
+      if (choose) await some(); else await said();
+      await line.locator(`.adp-switch[aria-checked=true]`, { hasText: name }).waitFor();
+      continue;
+    }
+    if (clients) { await line.locator(".adp-switches > div", { has: page.locator(".adp-switch", { hasText: name }) }).getByRole("button", { name: "Elegir clientes" }).click(); await some(); }
+  }
 }
 
 /**
@@ -43,16 +60,19 @@ export async function firstClient(page, { origin, name, step = () => {}, capture
   await capture?.(page, "first-home");
   await seen.click();
   step("write and confirm the first thing known of the client");
-  const block = page.locator('[data-block="context"]'), fresh = block.locator(".ok-known-new");
-  await fresh.locator("textarea").fill("A 30 días.");
-  await fresh.locator("input").fill("Cómo paga");
-  await fresh.getByRole("button", { name: "Guardar y confirmar", exact: true }).click();
-  await fresh.locator("input").waitFor({ state: "detached" });
-  const confirmed = block.getByText("Lo confirmaste hoy", { exact: true });
+  const block = page.locator('[data-block="context"]'), title = "Cómo pagan", words = "A 30 días.";
+  await block.getByRole("button", { name: title, exact: true }).click();
+  assert.equal(await block.getByLabel("Título", { exact: true }).inputValue(), title);
+  await block.getByLabel("Apunta algo que haya que saber").fill(words);
+  await block.getByRole("button", { name: "Guardar", exact: true }).click();
+  const note = block.getByRole("listitem", { name: title, exact: true });
+  await note.getByText(words, { exact: true }).waitFor();
+  await note.getByRole("button", { name: "Confirmar: " + title, exact: true }).click();
+  const confirmed = note.getByText("Lo confirmaste hoy", { exact: true });
   await confirmed.waitFor();
   await page.reload();
   await confirmed.waitFor();
-  assert.match(await said(block), /Cómo paga.*A 30 días\./);
+  assert.equal(await note.getByText(words, { exact: true }).count(), 1);
   // The owner cannot answer their own question. Nobody else has been given this client yet.
   await block.locator(".ok-known-alone").waitFor();
   assert.equal(await block.getByRole("button", { name: "Preguntar", exact: true }).count(), 0);

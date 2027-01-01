@@ -167,9 +167,11 @@ for (const { name, wide, launch, context } of browsers()) {
       const own = page.locator(row(AGENT)), others = await page.locator(".ok-turn").count();
       let answer; const held = new Promise((done) => { answer = done; });
       await page.route("**/notices/*/read", async (route) => { await held; await route.continue(); }, { times: 1 });
+      assert.equal(await own.locator(".ok-turn-see .ok-agent").count(), 1);
       // Two quick presses on its row open it, and are not its «Visto».
       if (wide) { await own.locator(".ok-row-main").dblclick(); await act(page, "Visto").waitFor(); await page.waitForTimeout(300); assert.equal(await own.getAttribute("data-busy"), null); }
       await choose(page, AGENT);
+      await page.locator(".ok-lead-kind .ok-agent").waitFor();
       await act(page, "Visto").click();
       await page.waitForSelector(`${row(AGENT)}[data-busy]`, { state: "attached" });
       answer();
@@ -421,6 +423,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.route("**/api/agentes/v2/notices*", async (route) => { await slow; await route.continue(); });
       await page.goto(new URL("/next/?ver=llegado", page.url()).href);
       await page.waitForSelector(".ok-row");
+      // The newest notice opens above the list on a phone. Read the first row before the late answer arrives.
+      if (!wide) await page.locator(".ok-row b").first().evaluate(title => title.scrollIntoView({ block: "center", behavior: "instant" }));
       const places = () => page.locator(".ok-row").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().top)), before = await places();
       arrive();
       const line = page.locator(".is-late");
@@ -515,7 +519,10 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.match(await page.locator(".ok-theirs a").first().getAttribute("href"), /clientes\/\?cliente=cl_/);
       await none();
       await page.locator('[data-ok-view="arrived"]:visible').click();
-      assert.match(await page.locator(".ok-none").innerText(), /No ha llegado nada nuevo/);
+      const lead = "No ha llegado nada nuevo", explanation = "Aquí verás lo que te digan otras personas y tus agentes.";
+      await title(page, lead).waitFor();
+      assert.equal(await page.locator(".ok-turns .ok-none").innerText(), explanation);
+      for (const text of [lead, explanation]) assert.equal(await page.getByText(text, { exact: true }).count(), 1);
       await none();
     });
 

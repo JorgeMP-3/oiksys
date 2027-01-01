@@ -9,6 +9,8 @@ the portal: no agent and no service gets them.
 
 Nothing is written for this. Each answer to an agent already leaves its line in the same transaction, or is not given.
 
+In Mi perfil only, [a separate read](oiksys-proposal-card-v1.md) can open a retained proposal for the person whose agent prepared it. Neither record includes its words.
+
 ## What it read of a client
 
 | What it is | Where it is kept | In the answer |
@@ -50,12 +52,14 @@ One line for each change, that is [a list with one yes](oiksys-proposals-v1.md).
 | `doing` | There is a yes, and it is being done. Of a task, for one minute at most |
 | `discarded` | Its person said no |
 | `expired` | Nobody decided in 24 hours |
-| `withdrawn` | It stopped being valid before that: its permission was taken away, or another change took its place |
+| `withdrawn` | It stopped being valid before that: its permission was taken away or, with `taken`, its own agent took it back |
 | `done` | It is done, or it already was as the change wanted it |
 | `partly` | Of a list: some things are done, and the rest are not or nobody knows |
 | `refused` | There was a yes, and nothing was done |
 | `unknown` | There was a yes, and **nobody knows whether it was done.** Also a task whose result is not written down one minute after the yes, and an event that this version does not know |
 
+- **`changed: true`:** [the agent changed it](oiksys-proposals-v1.md#changing-it-and-taking-it-back) while it waited. It is one line, of what there is now, and `prepared_at` is when that was prepared: «Lo cambió tu agente hoy, a las 12:30». **`taken: true`,** with `withdrawn`: the agent took it back,
+  and it is said so, «Lo retiró tu agente». It is never a no of its person. Without it, an agent of before or a permission that went is «Nadie contestó», as always.
 - **`closed: true`,** only in what each person has of their own: it waits, and they cannot answer it now, because it is not in Inicio any more. They have lost a client of it, or the permission to do it there.
   It does not say which of the two, nor the name of the client. With the permission back within the day, it waits for them again. When nobody can know it, it is not said.
 - **`changes.lost`,** only in what each person has of their own: what waits of a client that they do not see any more. It is not among the `lines`, and nothing says of whom it was: only what kind of change, how many `things`, which agent and when.
@@ -64,7 +68,7 @@ One line for each change, that is [a list with one yes](oiksys-proposals-v1.md).
 - `change` is the identifier with its version, and `purpose`, what the card of the program calls it, for a page without words of its own. `null` when it has no card any more.
 - **`href` leads to where it can be looked for in its program,** because no name is kept: the task, or, of a list of which nobody knows something, the tasks of
   the client where it is. A list where all is known has none, nor one with more than one client to look in.
-- `to`: to whom a task was going to be handed over. Only that change has it and, of a list, when everything in sight is for the same person.
+- `to`: to whom a task was going to be handed over, or who was going to have a new one. Only those changes have it and, of a list, when everything in sight is for the same person. A new task [for oneself](oiksys-proposals-v1.md#for-oneself) has `for_you: true`. With neither, nobody knows any more for whom it was: it was discarded or expired.
 - The reason of a refusal is in the logs, and not here. Nor is a change that its program did not prepare: nobody was asked anything.
 
 ## What is only of its person
@@ -176,7 +180,8 @@ the hour of an agent is the one of what is of a client, and an agent that only d
 - **The page of a client, under «Lo que sabemos»:** the last time that an agent of whoever looks read it, with the first route and `?client=`,
   and a link to all of it. It says «lo que había aquí», because the text may have changed since, and «miró aquí» when there is none now.
   With nothing read, or for whoever may not read the texts, it says nothing. When it cannot be read, it says so.
-- **Administración → «Registro» → «Lo que hacen los agentes»:** apart from what people change. Whose agent it is leads to that one alone, with
+- **Administración → «Registro» → «Qué ha hecho cada agente»** opens `?ver=registro&abre=agentes`. The Registro tab returns to
+  [changes by people](oiksys-team-v1.md#the-log-get-apiadminaudit-oiksysauditv1). The agent's name opens `abre=agentes:<id>`, with
   what the [connector](oiksys-agent-connections-v1.md) knows of it: what it may do, since when, when it came in last and how it is disconnected. It is asked for with `?agent=`, so more of its own fits. With the door for the agents closed, it is there while there is something to show.
 
 **Time deletes nothing** of these tables. The thirty days are only what is shown.

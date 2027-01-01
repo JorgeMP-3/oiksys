@@ -35,14 +35,12 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
       const read = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
       const arrived = async () => { await page.goto(company.address + HOME + "?ver=llegado"); await homeReady(page); };
       const opens = async () => { await line.locator(".ok-row-main").click(); await panel.locator(".ok-kept-text").waitFor(); return read(panel); };
-      // On a phone what opens takes the place of the list, and the page goes back. On a computer the list is beside it, and nothing leads until one is chosen.
-      const shut = async () => { await (wide ? views : page.locator("[data-ok-back]")).click(); await panel.waitFor({ state: "detached" }); };
       const writer = await whoIs(api);
       await may(writer, [client]);
       await ok(api(`${at}/${id}`, "PUT", { version: 0, title: TITLE, text: OLD }));
       await ok(api(`${at}/${id}/confirm`, "POST", { version: 1 }));
       await arrived();
-      await list.getByText("No ha llegado nada nuevo").waitFor();
+      await page.getByRole("heading", { name: "No ha llegado nada nuevo" }).waitFor();
 
       // Lucía changes it twice, and has not confirmed it yet.
       await change(1, "En un papel."); await change(2, NEW);
@@ -54,8 +52,10 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
       const said = await opens();
       assert.match(said, /Cómo se piden las vacaciones.*La oficina.*En la hoja de la entrada\. Contesta el mismo día\. Lo cambió Lucía Roble, hoy a las [\d:]+\. Falta confirmarlo\. Lo último confirmado Por correo, a Lucía\. Lo confirmó Mateo Lino, hoy a las/);
       if (!wide) assert.equal(await page.evaluate(() => document.activeElement?.textContent), TITLE);
-      await shut();
-      await list.getByText("No ha llegado nada nuevo").waitFor();
+      assert.equal(await line.count(), 1, "showing a change leaves it unread");
+      await page.locator(".ok-lead-do").getByRole("button", { name: /^Visto/ }).click();
+      await panel.waitFor({ state: "detached" });
+      await page.getByRole("heading", { name: "No ha llegado nada nuevo" }).waitFor();
       await arrived();
       assert.equal(await line.count(), 0, "nor after loading the page again");
 

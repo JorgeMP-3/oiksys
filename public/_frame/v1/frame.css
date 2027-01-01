@@ -176,7 +176,7 @@
 .ok .ok-btn.is-sm { min-height: var(--ok-h-sm); padding: 0 var(--ok-sp-3); }
 .ok .ok-btn.is-lg { min-height: var(--ok-h-lg); padding: 0 var(--ok-sp-5); font-size: var(--ok-t-lead); }
 .ok .ok-btn.is-icon { width: var(--ok-h); padding: 0; }
-.ok .ok-btn:disabled, .ok .ok-btn[aria-disabled="true"] { border-color: var(--ok-line); background: var(--ok-surface-2); color: var(--ok-fg-3); box-shadow: none; cursor: not-allowed; transform: none; }
+.ok .ok-btn:disabled, .ok .ok-btn[aria-disabled="true"], .ok .ok-btn.is-primary[aria-disabled="true"]:hover { border-color: var(--ok-line); background: var(--ok-surface-2); color: var(--ok-fg-3); box-shadow: none; cursor: not-allowed; transform: none; }
 .ok .ok-link { color: var(--ok-link); font-weight: 500; text-decoration: underline; text-decoration-color: var(--ok-link-line); text-decoration-thickness: 1px; text-underline-offset: 3px; transition: text-decoration-color var(--ok-dur) var(--ok-ease); }
 .ok .ok-link:hover { text-decoration-color: currentColor; }
 /* The page of a module whose frame could not be put (mount.js): the link to Inicio it leaves is the only way out, so
@@ -227,7 +227,7 @@
 .ok .ok-field-error { display: flex; align-items: center; gap: 0.375rem; color: var(--ok-bad); font-size: var(--ok-t-small); font-weight: 500; }
 /* The search box of the top bar: the input with its lens and shortcut, and the list of results under it. */
 .ok .ok-search-box { flex: 0 1 20.625rem; min-width: 0; }
-.ok .ok-search-box kbd { flex: none; min-width: 1.375rem; padding: 0.1875rem 0.375rem; border: 1.5px solid currentColor; border-radius: var(--ok-r-ctl); font: 600 0.78125rem/1 var(--ok-font-num); text-align: center; white-space: nowrap; }
+.ok .ok-search-box kbd, .ok .ok-search kbd { flex: none; min-width: 1.375rem; padding: 0.1875rem 0.375rem; border: 1.5px solid currentColor; border-radius: var(--ok-r-ctl); font: 600 0.78125rem/1 var(--ok-font-num); text-align: center; white-space: nowrap; }
 .ok .ok-search-open { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: var(--ok-h-lg); padding: 0 0.75rem; border: 0; border-radius: var(--ok-r-ctl); background: var(--ok-surface-2); color: var(--ok-fg-2); font: inherit; font-size: 1rem; text-align: left; cursor: pointer; }
 .ok .ok-search-open:hover { background: var(--ok-line); }
 .ok .ok-search-open > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -265,6 +265,41 @@
 .ok .ok-search-face { display: grid; place-items: center; border-radius: 50%; object-fit: cover; background: var(--ok-surface-2); color: var(--ok-fg); font-size: 1.25rem; font-weight: 700; }
 .ok .ok-search-tile { display: grid; place-items: center; background: var(--ok-hero); color: var(--ok-hero-piece-apps); }
 .ok .ok-search-tile .ok-ic { width: 1.75rem; height: 1.75rem; }
+
+/* These are places to ask, above the offer to look in Ayuda. */
+.ok .ok-search-empty { padding: 1.75rem 1.75rem 0.75rem; color: var(--ok-fg); font: 400 1.0625rem / 1.4 var(--ok-font); overflow-wrap: anywhere; }
+.ok .ok-search-empty > b { display: block; font-size: 1.625rem; line-height: 1.12; font-stretch: 112%; font-weight: 820; letter-spacing: -0.03em; }
+.ok .ok-search-empty > p { margin: 0.5rem 0 0; color: var(--ok-fg-2); }
+.ok .ok-search-ask { margin-top: 1.625rem; }
+.ok .ok-search-ask > p { margin: 0 0 0.625rem; font-weight: 680; }
+.ok .ok-search-ask > [role="status"]:empty, .ok .ok-search-admin:empty, .ok .ok-search-question + .ok-search-admin { display: none; }
+.ok .ok-search-ask > [role="status"] { margin-top: 0.625rem; }
+.ok .ok-search-ask > [role="status"] a { display: inline; color: var(--ok-link); text-decoration: underline; font-size: 1.0625rem; }
+.ok .ok-search-empty + .ok-search-list .ok-search-option { text-align: left; justify-items: start; height: auto; }
+.ok .ok-search-empty + .ok-search-list .ok-search-option > span { white-space: normal; }
+.ok .ok-search-places { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem; margin-inline: -0.75rem; }
+.ok .ok-search-places button { display: flex; align-items: center; gap: 0.875rem; padding: 0.625rem 0.75rem; border: 0; background: none; color: inherit; font: inherit; font-weight: 620; line-height: 1.2; text-align: left; cursor: pointer; }
+.ok .ok-search-places button:hover, .ok .ok-search-places .is-office { background: var(--ok-surface-2); }
+.ok .ok-search-places .is-office { grid-column: 1 / -1; margin-bottom: 0.375rem; }
+.ok .ok-search-places .is-office:hover { background: var(--ok-accent-soft); }
+.ok .ok-search-places small { display: block; margin-top: 0.125rem; color: var(--ok-fg-2); font-size: 0.9375rem; font-weight: 400; }
+.ok .ok-search-empty .ok-search-look, .ok .ok-search-empty .ok-search-look > * { flex: none; width: 2.75rem; height: 2.75rem; }
+.ok .ok-search-admin { display: flex; align-items: center; gap: 0.875rem; margin-top: 0.875rem; padding-top: 1rem; border-top: 1px solid var(--ok-line); color: var(--ok-fg-2); line-height: 1.35; }
+.ok .ok-search-admin .ok-search-look, .ok .ok-search-admin .ok-search-face { width: 2.25rem; height: 2.25rem; font-size: 0.9375rem; }
+.ok .ok-search-question { padding-block: 1.375rem 0.5rem; }
+.ok .ok-search-question > div { display: flex; align-items: center; gap: 0.875rem; line-height: 1.25; }
+.ok .ok-search-question b { display: block; font-size: 1.1875rem; font-weight: 720; letter-spacing: -0.014em; }
+.ok .ok-search-question small { display: block; margin-top: 0.125rem; color: var(--ok-fg-2); font-size: 0.9375rem; }
+.ok .ok-search-question .ok-fill { margin-top: 1rem; gap: 0.875rem; }
+.ok .ok-search-question .ok-fill textarea { display: block; width: 100%; padding: 0.8125rem 1rem; border: 0; background: var(--ok-surface-2); font: inherit; font-size: 1.0625rem; line-height: 1.4; }
+.ok .ok-search-question .ok-fill textarea:focus { outline: 2px solid var(--ok-focus); outline-offset: -2px; }
+.ok .ok-search-actions { display: flex; flex-wrap: wrap; gap: 0.625rem; }
+.ok .ok-search-actions .ok-btn { width: auto; height: auto; min-height: 3.125rem; padding-inline: 1.25rem; font-size: 1.0625rem; font-weight: 620; }
+.ok .ok-search-actions a.ok-btn:not(.is-primary) { color: var(--ok-action); border-color: light-dark(currentColor, var(--ok-line-strong)); }
+@media (max-width: 30rem) {
+  .ok .ok-search-places { grid-template-columns: minmax(0, 1fr); }
+  .ok .ok-search-actions .ok-btn { padding-inline: 0.75rem; font-size: 1rem; }
+}
 @media (min-width: 137.5rem) and (min-height: 56rem) {
   .ok .ok-search-layer { width: 56.25rem; }
   .ok .ok-search-option b { font-size: 1.1875rem; }

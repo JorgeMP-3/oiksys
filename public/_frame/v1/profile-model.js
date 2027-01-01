@@ -73,7 +73,7 @@ export function roleNotice(user, profile) {
   return roleState(user, profile).role ? "pending" : "propose";
 }
 
-// ── «Qué puedes ver»: the person's own grants (GET /api/bff/v1/my-permissions,
+// ── «Qué puedes ver»: the person's own grants (GET /api/bff/v1/profile-permissions, or /my-permissions on an earlier portal,
 // oiksys.bff-my-permissions.v1) and usable tools (GET /api/bff/v1/my-tools, oiksys.bff-my-tools.v1), with the client
 // names of GET /api/bff/v1/my-clients (oiksys.bff-my-clients.v1). Each read arrives as { status, body }; status 0 is
 // no answer. Nothing here guesses: what could not be read is "down", never «No».
@@ -86,6 +86,11 @@ const okRead = (read) => read?.status >= 200 && read.status < 300;
  * "none". Without client scope: "yes" or "no". A grant that is not as the contract says is null.
  */
 export function permissionScope(perClient, grant, clients) {
+  const scope = scopeOf(perClient, grant, clients);
+  return scope && grant.origin && !["none", "no"].includes(scope.scope) ? { ...scope, origin: grant.origin } : scope;
+}
+
+function scopeOf(perClient, grant, clients) {
   if (typeof grant?.all !== "boolean" || !Array.isArray(grant.clients)) return null;
   if (!perClient) return { scope: grant.all ? "yes" : "no" };
   if (grant.all) return { scope: "all" };
@@ -132,7 +137,7 @@ export function permissionRows(body, clients = null, { alone = false, agents = t
 
 /** The tools block: null (the tools flag is off: no block), "down" or the tools, each with a path inside this site. */
 export function toolsBlock(read) {
-  if (read?.status === 404) return null;
+  if (read === null || read?.status === 404) return null;
   if (!okRead(read) || read.body?.schema_version !== "oiksys.bff-my-tools.v1" || !Array.isArray(read.body.tools)) return { kind: "down" };
   const items = read.body.tools.filter((tool) => typeof tool?.path === "string" && /^\/(?![/\\])/.test(tool.path))
     .map((tool) => ({ title: String(tool.title || tool.name || tool.path), description: typeof tool.description === "string" ? tool.description : "", path: tool.path }));

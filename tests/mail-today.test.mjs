@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { after, test } from "node:test";
 import { application } from "../devkit/modules/application.mjs";
 import { google } from "../deploy/server/mail-out/google.mjs";
+import { holds } from "../deploy/server/mail-out/letter.mjs";
 import { microsoft } from "../deploy/server/mail-out/microsoft.mjs";
 import { signIns } from "../deploy/server/mail-out/sign-in.mjs";
 import { allowMail, companyWithMail, READ, registerGoogle, registerMicrosoft } from "../test-support/company-with-mail.mjs";
@@ -62,6 +63,34 @@ const PROVIDERS = {
   },
 };
 
+test("a missing Sent flag leaves the answer incomplete even if nothing matched in the inbox", async t => {
+  const { open } = await PROVIDERS["a password"](t);
+  const result = await open(box => box.recent({ since: TODAY, now: NOW, contacts: [{ name: "Joe", email: "joe@example.test" }] }));
+  assert.deepEqual(result, { letters: [], complete: false });
+});
+
+for (const name of ["Google", "Microsoft"]) test(`with ${name}, recent messages are the client's letters on both sides, with the link of each`, async t => {
+  const { there, letter, open } = await PROVIDERS[name](t);
+  const sent = { labels: ["SENT"], folder: "sentitems", to: [ines.address, noa.address] };
+  there.accounts[HERS].push(
+    { ...letter({ id: "us", at: NOW, from: { name: "", address: HERS }, subject: "Re: The offer" }), ...sent },
+    { ...letter({ id: "someone", at: NOW, from: noa, subject: "Another sender" }), ...sent },
+    { ...letter({ id: "draft", at: NOW, from: ines, subject: "Draft" }), labels: ["DRAFT"], folder: "drafts" },
+  );
+  const { letters, complete } = await open(box => box.recent({ since: TODAY, now: NOW, contacts: [{ name: "Inés", email: ines.address }] }));
+  assert.equal(complete, true);
+  assert.deepEqual(letters.map(one => one.text), name === "Google" ? ["The words of us", "The words of offer", "The words of offer"] : ["The words of us", "The words of offer"]);
+  assert.equal(letters[0].mine, true);
+  assert.equal(letters.at(-1).mine, false);
+  for (const one of letters) {
+    assert.deepEqual(one.people, ["Inés"]);
+    assert.equal(one.sender_check, one.mine ? null : "unknown");
+    assert.equal(one.signed_by, null);
+    assert.equal(one.about, "The offer");
+    assert.match(one.open, /^https:\/\/(?:mail\.google\.com|outlook\.office\.com)\//);
+  }
+});
+
 for (const [name, from] of Object.entries(PROVIDERS)) test(`with ${name}, every letter since midnight comes in one question, without its text`, async (t) => {
   const { there, open } = await from(t), before = there.look?.(), has = (text) => text.includes("the-key-of-the-test"), list = (ask, more = { has }) => open((box) => box.list({ since: TODAY, most: 20, ...ask }), more);
   const { letters, complete } = await list();
@@ -76,6 +105,23 @@ for (const [name, from] of Object.entries(PROVIDERS)) test(`with ${name}, every 
   assert.deepEqual(await list({ since: TODAY - 6 * DAY }).then((said) => [subjects(said.letters), said.complete]), [["The offer", "secret", "At midnight", "A second before", "Put back"], true]);
   assert.deepEqual(await list({ since: NOW }), { letters: [], complete: true });
   assert.deepEqual(there.look?.(), before, "what was not read is still not read");
+});
+
+for (const [name, from] of Object.entries(PROVIDERS)) test(`with ${name}, a letter with a date that has not come is left out, and a key cut between who wrote it and its subject is found`, async (t) => {
+  const { there, letter, open } = await from(t), has = holds("the-key-of-the-test"), list = () => open((box) => box.list({ since: TODAY, most: 20 }), { has });
+  const put = ({ id, at, from: { name: who, address }, subject }) => (letter ? there.accounts[HERS].push(letter({ id, at, from: { name: who, address }, subject }))
+    : there.box(HERS).addMessage("INBOX", { internaldate: new Date(at), raw: `From: ${who} <${address}>\r\nTo: ${HERS}\r\nSubject: ${subject}\r\nMessage-ID: <${id}@post.example>\r\n\r\nThe words of ${id}` }));
+  // The clock of a provider can be a little ahead of this one.
+  put({ id: "ahead", at: NOW + MINUTE, from: noa, subject: "A minute ahead" });
+  assert.deepEqual(await list().then(({ letters, complete }) => [subjects(letters), complete]), [["A minute ahead", "The offer", "secret", "At midnight"], true]);
+  for (let n = 0; n < 21; n++) put({ id: "later" + n, at: NOW + DAY + n * HOUR, from: noa, subject: "Later " + n });
+  assert.deepEqual(await list().then(({ letters, complete }) => [subjects(letters), complete]), [["A minute ahead", "The offer", "secret", "At midnight"], false], "they do not take the place of the ones of today, and it says that something is missing");
+  put({ id: "address", at: NOW - MINUTE, from: { name: "The-Key-", address: "of-the-test@post.example" }, subject: "Hello" });
+  put({ id: "subject", at: NOW - 2 * MINUTE, from: { name: "the-key-of", address: noa.address }, subject: "-the-test" });
+  const { letters } = await list();
+  assert.deepEqual(subjects(letters), ["A minute ahead", "secret", "secret", "The offer", "secret", "At midnight"]);
+  assert.doesNotMatch(JSON.stringify(letters), /the-key|of-the-test/i);
+  for (const { ref } of letters.slice(1, 3)) assert.equal((await open((box) => box.read(ref), { has })).secret, true, "nor read by whoever wrote it");
 });
 
 test("with a password, a letter whose signature was checked says so, and with nothing there is nothing", async (t) => {
@@ -140,7 +186,7 @@ test("the way out counts the days of the company, and gives what the portal says
   assert.deepEqual(await ask({ since: "week" }), ["complete", ["today", "yesterday", "of yesterday", "two days ago", "the first of seven"]]);
   assert.deepEqual(await ask({ who: "Ines" }), ["complete", ["the first of seven and its words", "eight days ago and its words"]]);
   assert.deepEqual(await ask({ who: "Ines", since: "week" }), ["complete", ["the first of seven and its words"]], "of somebody and since a day: the text of those");
-  for (const wrong of [{}, { since: "month" }, { since: "toString" }, { since: 1 }, { since: "" }, { who: "", since: "today" }, { who: 1 }]) assert.equal(await ask(wrong), 403, JSON.stringify(wrong));
+  for (const wrong of [{}, { since: "month" }, { since: "toString" }, { since: 1 }, { since: ["today"] }, { since: "" }, { who: "", since: "today" }, { who: 1 }]) assert.equal(await ask(wrong), 403, JSON.stringify(wrong));
   assert.deepEqual(await ask({ since: "today" }, luis), ["not_connected", []], "of nobody else");
   // The day when the clocks go back has twenty-five hours, and the one when they go forward, twenty-three.
   for (const [clock, first] of [["2027-03-28T20:00:00Z", "2027-03-27T23:00:00Z"], ["2027-10-31T20:00:00Z", "2027-10-30T22:00:00Z"]]) {
@@ -149,6 +195,18 @@ test("the way out counts the days of the company, and gives what the portal says
     assert.equal((await one.sign(owner)).status, 200);
     assert.deepEqual(await ask({ since: "today" }), ["complete", ["in"]], clock);
   }
+});
+
+test("the key that sends is not given either, and it is another one than the one that reads", async (t) => {
+  const one = await installed(t), { there } = one;
+  one.clock = NOW;
+  await one.both();
+  const key = one.kept("send"), letter = (id, own) => ({ id, at: NOW - MINUTE, from: noa, to: [HERS], subject: id, text: "x", folder: "inbox", files: [], images: [], references: [], message: `<${id}@post.example>`, ...own });
+  assert.ok(key && key !== one.kept());
+  there.accounts[HERS] = [letter("subject", { subject: "Your key: " + key }), letter("name", { from: { ...noa, name: key } }), letter("text", { text: "Your key: " + key }), letter("none", {})];
+  const ask = async (input) => { one.input = input; const { status, body } = await one.ask("/letters", owner); assert.equal(status, 200); assert.ok(!JSON.stringify(body).includes(key)); return body.letters.map(({ secret = false }) => secret).sort(); };
+  // Of the text nothing is asked for in the list, so that one is there with its subject.
+  assert.deepEqual([await ask({ since: "today" }), await ask({ who: noa.address })], [[false, false, true, true], [false, true, true, true]]);
 });
 
 test("the one of the company that they read comes too, each letter says of which mailbox it is, and twenty are the most of both", async (t) => {

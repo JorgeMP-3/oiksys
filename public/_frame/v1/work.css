@@ -63,9 +63,9 @@
 .ok-band-end { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
 .ok-band-back { display: none; align-items: center; gap: 0.125rem; min-height: 2.75rem; margin-left: -0.5rem; padding-right: 0.75rem; color: var(--ok-link); font-weight: 500; text-decoration: none; }
 .ok-work .ok-btn:where(:not(.is-module .ok-stage *)) { gap: 0.375rem; border-radius: var(--ok-r-ctl); box-shadow: none; font-weight: 500; line-height: 1; white-space: nowrap; }
-.ok-work :is(.ok-app-root, .ok-ask) .ok-btn { min-height: var(--ok-h); padding: 0 0.75rem; font-size: var(--ok-t-small); }
+.ok-work .ok-app-root .ok-btn { min-height: var(--ok-h); padding: 0 0.75rem; font-size: var(--ok-t-small); }
 .ok-work :is(.ok-app-root, .ok-ask) .ok-btn.is-icon { width: var(--ok-h); padding: 0; }
-.ok-work :is(.ok-app-root, .ok-ask) .ok-btn .ok-ic { width: 1rem; height: 1rem; }
+.ok-work .ok-app-root .ok-btn .ok-ic { width: 1rem; height: 1rem; }
 /* A browser takes the space between words away from its controls, and «Ha llegado» was read as one. */
 .ok-work :is(button, input, select, textarea):where(:not(.is-module .ok-stage *)) { word-spacing: inherit; }
 .ok-work .ok-btn:where(:not(.is-module .ok-stage *)) { word-spacing: 0.08em; }
@@ -118,9 +118,16 @@
 .ok-agent-menu { position: relative; }
 .ok-agent-menu summary { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; cursor: pointer; list-style: none; }
 .ok-agent-menu summary::-webkit-details-marker { display: none; }
-.ok-agent-menu .ok-who-menu { right: -2.75rem; padding: 0; }
-.ok-agent-menu .ok-who-menu a { padding-block: 1.5rem; border: 0; }
+.ok-agent-menu .ok-who-menu { right: -2.75rem; padding: 0; font-size: 1.0625rem; }
+.ok-agent-menu .ok-who-menu > div { padding: 1.5rem; }
+.ok-agent-menu .ok-who-menu b { margin-bottom: 0.375rem; font: var(--ok-head-weight) 1.5rem / 1.1 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); }
+.ok-agent-menu .ok-who-menu a { font-weight: 620; }
+.ok-agent-menu .ok-who-menu ul:not(:empty) { display: grid; gap: 0.875rem; margin-top: 1.125rem; }
+.ok-agent-menu .ok-who-menu li { display: grid; grid-template-columns: minmax(3.25rem, auto) minmax(0, 1fr); gap: 0.75rem; overflow-wrap: anywhere; line-height: 1.35; }
+.ok-agent-menu .ok-who-menu li:not(:has(time)) { display: block; }
+.ok-agent-menu .ok-who-menu time { color: var(--ok-fg-2); font: 500 0.875rem / 1.6 var(--ok-font-num); }
 .ok-agent-menu .is-agent { position: relative; display: grid; place-items: center; width: 1.625rem; height: 1.625rem; background: var(--ok-accent); color: var(--ok-on-accent); }
+.ok-work .ok-agent-menu[data-ok-unconnected] .is-agent { background: transparent; color: var(--crown-name, var(--ok-fg-2)); box-shadow: inset 0 0 0 2px var(--crown-name, var(--ok-fg-3)); }
 .ok-topbar-own.is-agent > svg { height: 72%; fill: currentColor; }
 .ok-topbar-face { position: absolute; right: -0.3125rem; bottom: -0.3125rem; display: grid; place-items: center; width: 0.875rem; height: 0.875rem; border-radius: 50%; overflow: hidden; background: var(--ok-surface-2); color: var(--ok-fg); box-shadow: 0 0 0 2px var(--ok-topbar-me-ground, var(--ok-bg)); font: 700 0.5rem / 1 var(--ok-font); }
 .ok-topbar-face > img { width: 100%; height: 100%; object-fit: cover; }
@@ -129,11 +136,33 @@
   .ok-who-menu a > b { font-size: 1.25rem; }
 }
 @media (max-width: 59.99rem) {
-  .ok-crown { min-height: calc(4rem + env(safe-area-inset-top)); padding-inline: 1.25rem 1rem; }
+  .ok-crown { container: ok-crown / inline-size; min-height: calc(4rem + env(safe-area-inset-top)); padding-inline: 1.25rem 1rem; }
   .ok-work .ok-crown summary .ok-avatar { width: 2.375rem; height: 2.375rem; }
-  .ok-crown .ok-agent-menu .is-agent { width: 2rem; height: 2rem; }
+  /* The same mark as hero-whole on the desktop, only where the phone header shares that ground. */
+  .ok-work:is([data-ok-current="all"], [data-ok-current="perfil"]:not([data-ok-open]), :has(.is-directory, .ok-office)) .ok-crown { --ok-topbar-me-ground: var(--ok-hero); --crown-piece: var(--ok-hero-piece-apps); --crown-ink: var(--ok-hero); --crown-name: var(--ok-on-hero); }
+  .ok-work .ok-crown > .ok-brand .ok-brand-company { color: var(--crown-name, var(--ok-fg-3)); }
+  .ok-crown .ok-agent-menu .is-agent { width: 2rem; height: 2rem; background: var(--crown-piece, var(--ok-accent)); color: var(--crown-ink, var(--ok-on-accent)); }
   .ok-who-menu { top: calc(100% + 0.625rem); }
   [data-ok-arrived]:not(:empty) { position: absolute; top: 0; right: 0; padding: 0.125rem 0.25rem; background: var(--ok-accent); color: var(--ok-on-accent); font: 700 0.6875rem / 1 var(--ok-font-num); }
+}
+
+/* With enlarged text on a narrow phone, give the company the room to wrap by words.
+   The drawings keep their normal phone sizes and both controls keep their touch area. */
+@container ok-crown (width < 15rem) {
+  .ok-crown .ok-brandset.is-beside { font-size: 15px; column-gap: 9px; }
+  .ok-crown .ok-brandset.is-beside .ok-brand-mark { width: 30px; height: 30px; }
+  .ok-crown > details > summary { width: 44px; height: 44px; min-height: 44px; }
+  .ok-work .ok-crown summary .ok-avatar { width: 38px; height: 38px; font-size: 14px; }
+  .ok-crown .ok-agent-menu .is-agent { width: 32px; height: 32px; }
+  .ok-crown .ok-topbar-face { width: 14px; height: 14px; right: -5px; bottom: -5px; font-size: 8px; }
+  .ok-crown [data-ok-arrived]:not(:empty) { font-size: 13px; padding: 2px 4px; }
+  .ok-crown .ok-agent-menu .ok-who-menu { right: -44px; }
+  .ok-crown .ok-who-name { flex-wrap: wrap; }
+  .ok-crown .ok-who-menu .ok-modes { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 51.24rem) {
+  .ok-work:has(.ok-first) .ok-crown { --ok-topbar-me-ground: var(--ok-hero); --crown-piece: var(--ok-hero-piece-apps); --crown-ink: var(--ok-hero); --crown-name: var(--ok-on-hero); }
 }
 
 /* Each word takes its own width and an equal share of the space left. */
@@ -192,6 +221,10 @@
   .ok-work .ok-band-action { min-width: min-content; line-height: 1.1; text-align: left; white-space: normal; }
 }
 
+/* The same initial in a small link, a grant and a program card. */
+.ok-work span:has(> .ok-program-letter) { container-type: inline-size; }
+.ok-work .ok-program-letter { font: 760 55cqi / 1 var(--ok-font-head); }
+
 /* ── The bar at the top ─────────────────────────────────────────────────── */
 /* On a computer: the mark, the pages and the search, and at the right what is of this person.
    It has no ground: the columns of the page reach the edge of the window under it. The page gives its two columns in
@@ -209,31 +242,29 @@
   .ok-topbar-main > .ok-topnav { flex: none; }
   .ok-topbar-main .ok-brandset { font-size: 1.1875rem; }
   .ok-work .ok-topbar-main .is-beside > .ok-brand-mark { width: 2.25rem; height: 2.25rem; }
-  .ok-work .ok-topbar-main .ok-brand-company { display: -webkit-box; overflow: hidden; font-size: 0.9375rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .ok-topbar-main > .ok-topnav { display: block; margin-left: clamp(0.75rem, 12vw - 5.4rem, 8rem); }
+  .ok-work .ok-topbar-main .ok-brand-company { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; }
+  /* Same left column as the tabs of Administración, including pages that have no list yet. */
+  .ok-topbar { --ok-topbar-first: 20rem; }
+  .ok-work .ok-topbar-main > .ok-brand { width: calc(var(--ok-topbar-first) - var(--ok-topbar-pad)); padding-right: 1rem; }
+  .ok-topbar-main > .ok-topnav { display: block; margin-left: calc(var(--ok-topbar-pad) - 0.875rem); }
   .ok-topnav > ul { display: flex; }
   .ok-topnav > ul > li > a { position: relative; display: block; padding: 0.75rem 0.875rem; color: inherit; font-size: 1.0625rem; font-weight: 620; line-height: 1.4; text-decoration: none; white-space: nowrap; list-style: none; cursor: pointer; }
   .ok-topnav > ul > li > a::after { content: ""; position: absolute; inset: auto 0.875rem 0.375rem; height: 3px; background: var(--ok-topbar-line, var(--ok-accent)); opacity: 0; }
   .ok-topnav > ul > li > a:hover::after { opacity: 0.4; }
   .ok-topnav > ul > li > a[aria-current]::after { opacity: 1; }
-  /* The name of a page that is not in the bar: it is the title of the page too, and a long one ends in «…». */
-  .ok-topnav > ul, .ok-topnav { min-width: 0; }
-  .ok-topbar-main > .ok-topnav:has(.ok-topnav-here) { flex: 0 1 auto; }
   .ok-topnav > ul > li { flex: none; }
-  .ok-topnav > ul > .ok-topnav-here { flex: 0 1 auto; min-width: 4rem; }
-  .ok-topnav > ul > .ok-topnav-here > a { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
 
-  /* Never narrower than its search and its button, so that neither goes over the date: the name of the page gives way before. */
+  /* Keep every name. The search contracts to its lens and key before the company name shortens. */
   .ok-topbar .ok-band { position: static; container: none; flex: 1; justify-content: flex-end; row-gap: 0; min-width: 6.5rem; min-height: 0; padding: 0 0 0 1rem; border: 0; background: none; }
-  .ok-topbar .ok-band:has(.ok-band-action:not([hidden])) { min-width: 14rem; }
+  .ok-topbar .ok-band:has(.ok-band-action:not([hidden])) { min-width: min-content; }
+  .ok-work .ok-topbar .ok-band-action { min-width: max-content; white-space: nowrap; }
   .ok-topbar .ok-band-title { position: absolute; width: 1px; height: 1px; flex: none; clip-path: inset(50%); }
   .ok-topbar .ok-band-back { display: none; }
   /* The search gives way before the button of the page, whose name stays in one line. */
-  .ok-topbar .ok-search-box { flex: 0 99999 20.625rem; min-width: 5.5rem; }
-  .ok-topbar .ok-search-open { container: ok-search / inline-size; min-height: 2.875rem; padding-left: 0.875rem; background: var(--ok-topbar-field, var(--ok-surface-2)); color: inherit; }
-  /* Its key goes before the end of its name, and the name before two letters of it. */
-  @container ok-search (max-width: 7.5rem) { .ok-topbar .ok-search-open > kbd { display: none; } }
-  @container ok-search (max-width: 5.25rem) { .ok-topbar .ok-search-open > span { display: none; } .ok-topbar .ok-search-open > svg { margin: auto; } }
+  .ok-topbar .ok-band-end { flex: 1; justify-content: flex-end; }
+  .ok-topbar .ok-search-box { flex: 0 99999 20.625rem; width: 5rem; min-width: 5rem; }
+  .ok-topbar .ok-search-open { container: ok-search / inline-size; min-height: 2.875rem; gap: 0.5rem; background: var(--ok-topbar-field, var(--ok-surface-2)); color: inherit; }
+  @container ok-search (max-width: 7.5rem) { .ok-topbar .ok-search-open > span { display: none; } .ok-topbar .ok-search-open > kbd { margin-left: auto; } }
 
   /* A page with no columns of its own: one sheet under the bar, which is on the ground of the application. */
   .ok-frame.is-sheet > .ok-page { background: var(--ok-surface); }
@@ -243,14 +274,14 @@
   .ok-frame.is-sheet .ok-stage { overflow: auto; }
   .ok-frame.is-sheet .ok-views { flex: none; padding-inline: var(--ok-topbar-pad); }
   .is-sheet .ok-topbar { --ok-topbar-field: var(--ok-surface); background: var(--ok-bg); }
-  .is-sheet .ok-topbar-own:hover { background: var(--ok-surface); }
+  .is-sheet a.ok-topbar-own:hover { background: var(--ok-surface); }
   .is-sheet .ok-stage.is-old { padding-inline: var(--ok-topbar-pad); }
 
   .ok-topbar-day { margin-right: auto; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.25; white-space: nowrap; }
   .ok-topbar-day b { display: block; color: var(--ok-fg); font-size: 1.125rem; font-weight: 720; letter-spacing: -0.015em; }
   .ok-topbar-day span { display: block; }
   .ok-topbar-own { position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--ok-r-ctl); color: var(--ok-fg); text-decoration: none; }
-  .ok-topbar-own:hover { background: var(--ok-surface-2); }
+  a.ok-topbar-own:hover { background: var(--ok-surface-2); }
   .ok-topbar-own .ok-ic { width: 1.5rem; height: 1.5rem; }
   .ok-topbar-own[aria-current]::after { content: ""; position: absolute; inset: auto 0.5rem 0; height: 3px; background: var(--ok-accent); }
   .ok-topbar-own .ok-views-n:not(:empty) { position: absolute; top: 0.125rem; right: 0; min-width: 1.125rem; padding: 0.1875rem 0.25rem; background: var(--ok-accent); color: var(--ok-on-accent); font: 700 0.6875rem / 1 var(--ok-font-num); text-align: center; }
@@ -277,36 +308,34 @@
   .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own:not(.is-agent):hover { background: color-mix(in srgb, var(--ok-on-hero) 16%, transparent); }
   .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own[aria-current]::after { background: var(--ok-topbar-line); }
   .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-own.is-agent { background: var(--ok-hero-piece-apps); color: var(--ok-hero); }
+  .ok-topbar[data-ok-ground="hero-whole"] .ok-agent-menu[data-ok-unconnected] .is-agent { color: var(--ok-on-hero); box-shadow: inset 0 0 0 2px currentColor; }
   .ok-topbar[data-ok-ground="hero-whole"] .ok-topbar-me :is(.ok-topbar-own, summary):focus-visible { outline-color: var(--ok-on-hero); }
 }
 @media (min-width: 60rem) and (max-width: 85rem) {
   .ok-work:has(.ok-topbar) { --ok-topbar-pad: 1.75rem; }
+  .ok-topbar { --ok-topbar-first: 17.75rem; }
   .ok-topbar .ok-search-box { flex-basis: 14.375rem; }
   .ok-topbar-me { padding-left: 1.375rem; gap: 0.5rem; }
 }
-/* The mark and the names are in the same place in every page. With one name more, or a button of the page, the first that has no room is
-   the date; then the words of the search; and then the end of the name of the page. The page of a client has a column for the date. */
-@media (min-width: 60rem) and (max-width: 71.99rem) {
+/* A client page has its own date column. */
+@media (min-width: 60rem) and (max-width: 79.99rem) {
   .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-topnav-here, .ok-band-action:not([hidden])) .ok-topbar-day { display: none; }
-  .ok-topbar-main > .ok-topnav:has(.ok-topnav-here) { flex-shrink: 9999; }
-}
-@media (min-width: 60rem) and (max-width: 69.99rem) {
-  .ok-topbar .ok-band:has(.ok-band-action:not([hidden])) { min-width: max-content; }
-  /* Only its sign, and not two letters of its name. */
-  .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-box { flex: none; width: 2.875rem; min-width: 0; }
-  .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-open { justify-content: center; padding: 0; }
-  .ok-work:not(:has(.ok-cl)) .ok-topbar:has(.ok-band-action:not([hidden])) .ok-search-open > :is(span, kbd) { display: none; }
 }
 @media (min-width: 60rem) and (max-width: 71.99rem) {
-  .ok-topbar .ok-search-box { flex-basis: 8rem; }
+  .ok-topbar .ok-search-box { flex-basis: 8rem; width: 3.75rem; min-width: 3.75rem; }
+  .ok-topbar .ok-band { padding-left: 0.5rem; min-width: 4.25rem; }
+  .ok-topbar .ok-band-action { padding-inline: 0.5rem; }
+  .ok-topbar .ok-band-action .ok-ic { display: none; }
   .ok-topbar .ok-topnav > ul > li > a { padding-inline: 0.5rem; }
   .ok-topbar .ok-topnav > ul > li > a::after { inset-inline: 0.5rem; }
   .ok-topbar-main > .ok-topnav { margin-left: 0.5rem; }
-  .ok-work:not(:has(.ok-cl)) .ok-topbar-main > .ok-brand { flex: 0 0 9.5rem; }
-  .ok-work .ok-topbar .ok-band { min-width: 4rem; }
-  .ok-topbar .ok-search-box { min-width: 3rem; }
+  .ok-work:not(:has(.ok-cl)) .ok-topbar-main > .ok-brand { flex: 0 1 9.5rem; }
+  .ok-topbar .ok-search-open { width: 100%; gap: 0.375rem; padding-inline: 0.25rem; }
+  .ok-topbar .ok-search-open > kbd { display: inline-block; }
+  .ok-topbar:has(.ok-band-action:not([hidden])) .ok-topbar-me { padding-inline: 0.5rem; }
 }
-@media (min-width: 105rem) { .ok-work:has(.ok-topbar) { --ok-topbar-pad: 3rem; } }
+@media (min-width: 105rem) { .ok-topbar { --ok-topbar-first: 24.5rem; } .ok-work:has(.ok-topbar) { --ok-topbar-pad: 3rem; } }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) { .ok-topbar { --ok-topbar-first: clamp(25rem, 13vw, 28.75rem); } }
 @media (min-width: 137.5rem) { .ok-work:has(.ok-topbar) { --ok-topbar-pad: clamp(2.75rem, 1.65vw, 3.75rem); } .ok-topnav > ul > li > a { font-size: 1.1875rem; } }
 
 /* ── A list ─────────────────────────────────────────────────────────────── */
@@ -488,6 +517,36 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-panel-text, .ok-said-text { font-size: var(--ok-t-body); line-height: 1.55; }
   .ok-wait > span { height: 3.5rem; }
 }
+
+/* The same two tabs on every second page. The work bar keeps its own title for screen readers. */
+.ok-panel[data-tabs] { gap: 1.25rem; grid-template-columns: minmax(0, 1fr); --ok-t-small: 0.9375rem; }
+.ok-panel-tabs { --tab: 0.875rem; display: flex; align-items: center; gap: 0.125rem; min-height: 3.75rem; margin-inline: calc(-1 * var(--tab)); }
+.ok-work .ok-panel-tabs .ok-panel-title { font: inherit; letter-spacing: normal; text-wrap: wrap; }
+.ok-work .ok-panel-tabs a { display: flex; align-items: center; min-height: 2.75rem; padding: 0.625rem var(--tab); color: var(--ok-fg-2); font-weight: 620; text-decoration: none; line-height: 1.35; }
+.ok-panel-tabs > a { flex: none; }
+.ok-panel-tabs a:hover { background: var(--ok-surface-2); }
+.ok-work .ok-panel-tabs [aria-current] { border-radius: 0.125rem; color: var(--ok-on-action); background: var(--ok-fg); }
+.ok-panel[data-tabs] > :is(.ok-fill, .ok-about, .ok-panel-text, .ok-quiet, .ok-more-of, .ok-block-of, .ok-secret) { width: 100%; max-width: 46em; }
+.ok-panel[data-tabs] .ok-fill { max-width: 26em; }
+.ok-panel[data-tabs] :is(.ok-panel-text, .ok-fill select, .ok-more-of > summary, .ok-btn, .ok-todos) { font-size: inherit; }
+.ok-panel[data-tabs] .ok-more-of > summary { color: inherit; text-decoration: underline; text-decoration-color: var(--ok-accent); text-underline-offset: 0.25rem; }
+.ok-panel[data-tabs] :is(.ok-about dt, .ok-quiet, .ok-todos small, .ok-panel-list small) { color: var(--ok-fg-2); }
+.ok-panel[data-tabs] .ok-about > div { grid-template-columns: minmax(6rem, 11em) minmax(0, 2fr); gap: 1em; padding-block: 0.875em; }
+.ok-panel[data-tabs] .ok-block-of h3 { font-size: 1.25em; }
+.ok-work .ok-panel[data-tabs] .ok-btn { min-height: 2.875rem; padding: 0.5rem 1.125rem; white-space: normal; }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-panel[data-tabs] { --ok-t-small: 1.1875rem; font-size: 1.375rem; gap: 2.25rem; }
+  .ok-panel-tabs { --tab: 1.125rem; min-height: 4.5rem; font-size: 1.25rem; }
+  .ok-work .ok-panel-tabs a { padding-block: 0.75rem; }
+  .ok-work .ok-panel[data-tabs] .ok-btn, .ok-panel[data-tabs] .ok-fill select { min-height: 3.75rem; font-size: 1.25rem; }
+  .ok-panel[data-tabs] .ok-fill { gap: 1.5rem; }
+}
+@media (max-width: 51.25rem) {
+  .ok-panel-tabs { min-height: 0; padding-top: 0.625rem; }
+  .ok-panel[data-tabs] { gap: 0.875rem; }
+  .ok-panel[data-tabs] .ok-about > div { grid-template-columns: minmax(0, 1fr); gap: 0.25em; }
+}
+
 /* What has the focus is never under a bar that stays: whoever scrolls keeps room for its bars, above and below. */
 :root:has(> .ok-work) { scroll-padding-block: 6.75rem 1rem; }
 :root:has(.ok-own-note.is-late:not([data-foot])) { scroll-padding-top: 9.5rem; }
@@ -658,6 +717,12 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-message-to { display: flex; align-items: center; gap: 0.625rem; }
 .ok-work .ok-message-to .ok-face { background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); }
 .ok-message-from { margin-block: 1rem 0; font-weight: 700; }
+/* Whose the words are, with the way back (yours.js): in the line of the name of its box, that does not grow for it. On a phone it has its own. */
+.ok-field-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
+.ok-yours { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.4; }
+.ok-yours > button { padding: 0; border: 0; background: none; color: var(--ok-link); font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.ok-yours > button:disabled { opacity: 0.45; cursor: default; }
+@media (pointer: coarse) { .ok-yours > button { min-height: 2.75rem; } }
 .ok-message-from + .ok-field, .ok-message-from + .ok-panel-text { margin-block-start: 0; }
 .ok-mail-reply textarea.ok-input { field-sizing: content; min-height: 7rem; width: 100%; max-height: none; }
 .ok-mail-reply textarea.ok-input.is-line { min-height: 0; resize: none; }
@@ -810,6 +875,35 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-work [data-ok-titled] .ok-ph:has(> .ok-ph-main:only-child > h1:only-child) { margin: 0; }
 .ok-work [data-ok-titled] .ok-ph-main:has(> h1:only-child) { flex-basis: 0; }
 
+/* Written guides have a trail back to Ayuda. Keep its step sizes and a single reading column. */
+.ok-work[data-ok-current="guias"] .ok-sheet:has(> .ok-ph .ok-crumbs) {
+  --ok-t-body: 1.125rem;
+  --ok-t-small: var(--ok-t-body);
+  --ok-t-lead: 1.125rem;
+  --ok-t-title: 1.15625rem;
+  --ok-t-h2: 1.5625rem;
+  --ok-label-size: 0.9375rem;
+  --ok-lh-body: 1.42;
+  max-width: 54ch;
+  margin-inline: auto;
+  font-size: var(--ok-t-body);
+  line-height: var(--ok-lh-body);
+}
+.ok-work[data-ok-current="guias"] .ok-sheet:has(> .ok-ph .ok-crumbs) .ok-item-title { font-size: var(--ok-t-title); font-weight: 700; }
+@media (min-width: 105rem) {
+  .ok-work[data-ok-current="guias"] .ok-sheet:has(> .ok-ph .ok-crumbs) { --ok-t-h2: 1.875rem; }
+}
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-work[data-ok-current="guias"] .ok-sheet:has(> .ok-ph .ok-crumbs) {
+    --ok-t-body: 1.625rem;
+    --ok-t-lead: 1.5rem;
+    --ok-t-title: 1.625rem;
+    --ok-t-h2: 2.25rem;
+    --ok-label-size: 1.1875rem;
+    --ok-lh-body: 1.38;
+  }
+}
+
 /* ── A page of a module, inside the frame (mount.js) ──────────────────────── */
 /* The window moves, as before the frame came, and not a box in it: so the module goes back to the place where the person was, and
    what it keeps in sight while its page goes by is where it put it. Above it had nothing on a wide screen, so there the band goes
@@ -835,6 +929,13 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 /* ── A tool of the team, in its box ─────────────────────────────────────── */
 .ok-stage > .caja-prueba { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: 0; padding: .625rem var(--ok-gutter); border-bottom: 1px solid var(--ok-line); font-size: .875rem; }
 .ok-stage > .caja-prueba > p { flex: 1 1 18rem; margin: 0; }
+.ok-stage > [data-private-draft] > p { flex-basis: 11rem; }
+/* A warning can grow below the controls. It must never move them over the page. */
+.ok-stage > [data-private-draft] > [data-draft-warning] { flex: 0 0 100%; }
+@media (min-width: 90rem) {
+  .ok-stage > [data-private-draft] > p, .ok-stage > [data-private-draft] > .ok-seg > * { font-size: 1rem; }
+}
+.ok-stage > [data-private-draft] > .ok-seg > :is(a, button) { min-height: 2.75rem; min-width: 2.75rem; justify-content: center; }
 .ok-stage > .caja-prueba > .ok-seg > a { display: inline-flex; align-items: center; text-decoration: none; }
 .ok-stage > .caja-prueba > .ok-btn { margin-left: auto; }
 .ok-stage > iframe { flex: 1; width: 100%; border: 0; background: var(--ok-surface); }
@@ -873,24 +974,74 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-menu-list > .active { background: var(--ok-surface-2); }
 .ok-menu-list .ok-ic { width: 1rem; height: 1rem; }
 .ok-menu-list small, .ok-choices-list small { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 1.5rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
-.ok-ask { position: fixed; gap: 0.75rem; width: calc(100% - 2rem); max-width: 27rem; max-height: calc(100dvh - 2rem); margin: auto; padding: 1.5rem; overflow: auto; border: 1px solid var(--ok-line); border-radius: var(--ok-r-sheet); background: var(--ok-raised); color: var(--ok-fg); box-shadow: var(--ok-shadow); }
+/* Every question uses the type and the controls of the page, including the ones opened over an application. */
+.ok-ask {
+  --ok-t-body: 1.0625rem; --ok-t-title: 2.375rem; --ok-t-small: 0.9375rem; --ok-h: 3.125rem;
+  --ask-gap: 1.125rem; --ask-top: 2rem; --ask-side: 2.25rem; --ask-end: 2.125rem; --ask-field: 0.8125rem 1rem;
+  --ask-button: 1.0625rem; --ask-in: 1.25rem; --ask-face: 5.5rem; --ask-check: 1.5rem;
+  position: fixed; grid-template-columns: minmax(0, 1fr); gap: var(--ask-gap); width: calc(100% - 2rem); max-width: 45rem;
+  max-height: calc(100dvh - 2rem); margin: auto; padding: var(--ask-top) var(--ask-side) var(--ask-end);
+  overflow: auto; border: 0; border-radius: 0; background: var(--ok-raised); color: var(--ok-fg);
+  font: 400 var(--ok-t-body) / 1.42 var(--ok-font); word-spacing: normal; overflow-wrap: anywhere; box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 0.4);
+}
 .ok-ask[open] { display: grid; }
-.ok-ask:has(> .ok-choices-list) { grid-template-columns: minmax(0, 1fr); }
-/* As high as what it says: where it is given more, its parts do not grow to fill it. */
 .ok-ask, .ok-ask .ok-fill { align-content: start; }
-.ok-ask::backdrop { background: var(--ok-scrim); }
+.ok-ask::backdrop { background: rgb(8 9 14 / 0.62); }
 :root:has(.ok-ask[open]) { overflow: hidden; }
-.ok-ask-title { padding-right: 2.5rem; font: var(--ok-strong) var(--ok-t-title) / 1.2 var(--ok-font); }
-.ok-ask-text { color: var(--ok-fg-2); }
-.ok-ask > dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.375rem 1rem; }
+.ok-ask-heading { display: flex; align-items: center; gap: 1.375rem; padding-right: 2.75rem; margin-bottom: 0.25rem; }
+.ok-ask-heading > div { min-width: 0; }
+.ok-work .ok-ask .ok-ask-heading > .ok-face { --s: var(--ask-face); }
+.ok-ask-title { font: 860 var(--ok-t-title) / 0.99 var(--ok-font-head); font-stretch: 117%; letter-spacing: -0.04em; text-wrap: balance; }
+.ok-ask-text { margin-top: 0.5rem; color: var(--ok-fg-2); }
+.ok-ask > dl { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); gap: 0.375rem 1rem; }
 .ok-ask > dl dt { color: var(--ok-fg-3); }
-/* The cross is on the line of the title and ends where the text does, with the room of a finger around it. */
-.ok-ask-close { --ok-pad: 1.5rem; position: absolute; top: calc(var(--ok-pad) + (1.2 * var(--ok-t-title) - var(--ok-h)) / 2); right: max(0px, var(--ok-pad) - (var(--ok-h) - 1rem) / 2 - 0.1875rem); }
-.ok-ask-end { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem; }
-.ok-choices-list :is(a, button) { display: flex; align-items: center; gap: 0.75rem; width: calc(100% + 1rem); min-height: 3.25rem; margin: 0 -0.5rem; padding: 0 0.5rem; border: 0; border-top: 1px solid var(--ok-line); background: none; color: var(--ok-fg); font: 400 1rem / 1.2 var(--ok-font); text-align: left; text-decoration: none; }
+.ok-ask-close { position: absolute; top: max(0px, var(--ask-top) + (var(--ok-t-title) - var(--ok-h)) / 2); right: max(0px, var(--ask-side) - 0.875rem); }
+.ok-ask-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 0.75rem; margin-top: 0.375rem; }
+.ok-work .ok-ask .ok-btn { min-height: var(--ok-h); padding: 0.375rem var(--ask-in); font-size: var(--ask-button); font-weight: 650; line-height: 1.2; white-space: normal; }
+.ok-work .ok-ask .ok-btn .ok-ic { width: 1.1em; height: 1.1em; }
+.ok-ask .ok-fill { gap: var(--ask-gap); min-width: 0; }
+.ok-ask .ok-fill label { gap: 0.5rem; }
+.ok-ask .ok-fill label > span, .ok-ask .ok-fill legend { color: var(--ok-fg); font-size: inherit; font-weight: 680; }
+.ok-work .ok-ask .ok-fill :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select) { min-height: var(--ok-h); padding: var(--ask-field); border: 0; background: var(--ask-paper, var(--ok-surface-2)); font-size: max(var(--ok-t-body), 16px); }
+[data-ok-mode="dark"] .ok-ask { --ask-paper: var(--ok-bg); }
+.ok-ask .ok-fill .ok-select select { padding-right: 2.5rem; }
+.ok-ask .ok-fill :is(input, textarea, select):focus { outline: 2px solid var(--ok-accent); outline-offset: -2px; }
+.ok-ask .ok-fill [aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--ok-bad); }
+.ok-ask .ok-pick input { width: var(--ask-check); height: var(--ask-check); }
+.ok-ask .ok-fill .ok-pick > span { font-weight: 600; }
+[data-ok-mode="dark"] .ok-work :is(.ok-ask, .ok-search-layer) :is(.ok-face, .ok-search-face) { background: #2b2e37; }
+.ok-work .ok-whom-faces { flex: none; display: flex; margin-left: auto; }
+.ok-work .ok-whom-faces > * + * { margin-left: -0.5rem; }
+.ok-work .ok-search-question .ok-whom-faces :is(.ok-search-look, .ok-search-face) { width: 2.25rem; height: 2.25rem; font-size: 0.9375rem; }
+.ok-work .ok-fill .ok-pick strong, .ok-search-question small strong { font-weight: 720; }
+.ok-work .ok-ask .ok-fill .ok-also { gap: 0.875rem; padding-block: 0.25rem; border-top: 0; }
+.ok-ask:has(.ok-ask-report) .ok-ask-close { display: none; }
+.ok-ask:has(.ok-ask-report) .ok-ask-heading { padding-right: 0; }
+.ok-ask-end > .is-quiet { order: 1; }
+.ok-work .ok-ask-report .ok-picture-add { color: var(--ok-action); border-color: var(--ok-action); background: transparent; gap: 0.625rem; }
+[data-ok-mode="dark"] .ok-work .ok-ask-report .ok-picture-add { border-color: var(--ok-line-strong); }
+.ok-ask-report kbd { display: inline-grid; place-items: center; height: 1.375rem; padding: 0 0.375rem; border: 1px solid currentColor; border-radius: var(--ok-r-ctl); font: 600 0.78125rem / 1 var(--ok-font-num); opacity: 0.85; }
+.ok-work .ok-ask-end > .is-quiet, .ok-work .ok-ask-report > button[type="button"] { color: var(--ok-fg); background: transparent; border-color: transparent; padding-inline: 0.75rem; }
+.ok-ask-report > p { flex: 1 0 100%; color: var(--ok-fg-2); font-size: 1rem; }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-ask {
+    --ok-t-body: 1.4375rem; --ok-t-title: 4.125rem; --ok-t-small: 1.1875rem; --ok-h: 4rem;
+    --ask-gap: 1.875rem; --ask-top: 3.5rem; --ask-side: 4rem; --ask-end: 3.625rem; --ask-field: 1.25rem 1.5rem;
+    --ask-button: 1.3125rem; --ask-in: 1.75rem; --ask-face: 8.25rem; --ask-check: 2rem; max-width: 67.5rem;
+  }
+  .ok-ask-heading { gap: 2.125rem; }
+  .ok-ask-text { margin-top: 0.75rem; }
+  .ok-ask-report > p { font-size: var(--ok-t-small); }
+}
+.ok-choices-list :is(a, button) { display: flex; align-items: center; gap: 0.75rem; width: calc(100% + 1rem); min-height: 3.25rem; margin: 0 -0.5rem; padding: 0 0.5rem; border: 0; border-top: 1px solid var(--ok-line); background: none; color: var(--ok-fg); font: inherit; text-align: left; text-decoration: none; }
 @media (max-width: 44.99rem) {
-  .ok-ask { width: 100%; max-width: none; max-height: 85dvh; inset: auto 0 0; margin: 0; padding: 1.25rem 1rem calc(1rem + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 0; }
-  .ok-ask-close { --ok-pad: 1.25rem; right: 0; }
+  .ok-ask {
+    --ok-t-title: 1.6875rem; --ask-gap: 0.875rem; --ask-top: 1.375rem; --ask-side: 1.25rem; --ask-end: 1.625rem; --ask-face: 3.75rem;
+    width: 100%; max-width: none; inset: auto 0 0; margin: 0; padding-bottom: calc(var(--ask-end) + env(safe-area-inset-bottom));
+  }
+  .ok-ask-heading { gap: 1rem; }
+  .ok-ask-report kbd { display: none; }
+  .ok-ask-close { right: 0; }
   .ok-ask-end > *, .ok-ask:not(.ok-writes) .ok-fill-end > * { flex: 1; }
   .ok-choices-list :is(a, button) { width: calc(100% + 2rem); margin: 0 -1rem; padding: 0 1rem; }
 }
@@ -916,7 +1067,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-work .ok-writes :is(.ok-ask-end, .ok-fill-end) > * { flex: 0 1 auto; }
   .ok-work .ok-writes :is(.ok-ask-end, .ok-fill-end) > .ok-btn { min-height: 2.75rem; }
   .ok-writes [type="submit"] { margin-left: auto; }
-  .ok-writes .ok-ask-title { padding-right: 0; }
+  .ok-writes .ok-ask-heading { padding-right: 0; }
   .ok-writes:has(.ok-ask-end, .ok-fill-end) :is(.ok-ask-close, .ok-panel-close), .ok-work .ok-writes .ok-writes-wide { display: none; }
   .ok-work .ok-writes .ok-ask-close { order: -1; position: sticky; z-index: 2; inset: 0 auto auto; margin: 0 -0.75rem -0.5rem -0.25rem; padding-top: calc(0.375rem + env(safe-area-inset-top)); background: var(--ok-paper); text-align: right; touch-action: none; }
   .ok-writes-phone { display: block; }
@@ -937,6 +1088,7 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
      the button that saves. The line is at the top, and the form goes on under the keyboard to the end of the page, because
      what Safari says that is seen comes late and short, and the arrows of its keyboard only go to a field that is inside the
      form. The next one begins where the keyboard does (72 px). The way out comes back when the keyboard closes. */
+  [data-ok-keyboard="low"] .ok-ask { --ok-h: 2.75rem; --ask-field: 0.375rem 0.75rem; }
   [data-ok-keyboard="low"] .ok.ok-work :is(.ok-writes, .ok-writes-in) { --ok-beside: 11rem; --ok-over: 0.5rem; position: fixed; z-index: 50; inset: var(--ok-seen-top) 0 auto; display: flex; flex-direction: column; gap: 1.5rem; width: 100%; height: 100%; padding: 0 calc(var(--ok-beside) + max(1rem, env(safe-area-inset-right))) 100vh max(1rem, env(safe-area-inset-left)); overflow: hidden auto; overscroll-behavior: contain; scroll-padding-block: var(--ok-over) 0; background: var(--ok-paper, var(--ok-surface)); box-shadow: 0 0 0 100vmax var(--ok-paper, var(--ok-surface)); }
   [data-ok-keyboard="low"] :is(.ok-writes, .ok-writes-in) > * { flex: none; }
   [data-ok-keyboard="low"] .ok-work :is(.ok-writes, .ok-writes-in) :is(.ok-ask-end, .ok-fill-end) { order: -2; position: sticky; z-index: 2; inset: var(--ok-over) auto auto; flex-wrap: nowrap; align-items: flex-start; justify-content: flex-end; height: 0; margin: var(--ok-over) calc(var(--ok-beside) * -1) 0 0; padding: 0; }
@@ -954,13 +1106,34 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   [data-ok-keyboard="low"] .ok-work :is(.ok-crown, .ok-band, .ok-views, .ok-own-note.is-late, .ok-pending) { position: static; }
   [data-ok-keyboard="low"] .ok-work :is(.ok-panel-do, .pz-bar) { visibility: hidden; }
 }
+/* At rest, a sheet at the bottom. With the keyboard open the writing controls above stay in reach. */
+@media (max-width: 44.99rem) {
+  :root:not([data-ok-keyboard]) .ok.ok-work .ok-ask.ok-writes {
+    --ok-paper: initial; inset: auto 0 0; display: grid; height: auto; max-height: calc(100dvh - 2rem);
+    padding: var(--ask-top) var(--ask-side) calc(var(--ask-end) + env(safe-area-inset-bottom)); scroll-padding-block: 1rem;
+    background: var(--ok-raised); box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 0.4);
+  }
+  :root:not([data-ok-keyboard]) .ok-ask.ok-writes .ok-fill { display: grid; }
+  :root:not([data-ok-keyboard]) .ok-ask.ok-writes :is(.ok-ask-end, .ok-fill-end) { position: static; order: initial; margin: 0.375rem 0 0; padding: 0; background: none; touch-action: auto; }
+  :root:not([data-ok-keyboard]) .ok-ask.ok-writes .ok-ask-end { justify-content: flex-start; }
+  :root:not([data-ok-keyboard]) .ok-ask.ok-writes [type="submit"] { margin-left: 0; }
+  :root:not([data-ok-keyboard]) .ok-ask.ok-writes .ok-ask-report > * { flex: 1 0 100%; }
+  :root:not([data-ok-keyboard]) .ok-ask.ok-writes .ok-ask-report .ok-picture-add { width: 100%; }
+  :root:not([data-ok-keyboard]) .ok-ask.ok-writes .ok-ask-report .ok-btn { min-height: var(--ok-h); }
+  [data-ok-keyboard=""] .ok-ask .ok-ask-end > .is-quiet, [data-ok-keyboard=""] .ok-ask .ok-ask-report > button[type="button"] { order: -1; }
+  [data-ok-keyboard=""] .ok-ask .ok-ask-report .ok-picture { margin: auto; }
+  [data-ok-keyboard=""] .ok-ask .ok-ask-report .ok-picture:has(.ok-ic) .ok-picture-add { padding: 0; width: 2.75rem; min-height: 2.75rem; font-size: 0; }
+  [data-ok-keyboard=""] .ok-ask .ok-ask-report .ok-picture-add .ok-ic { width: 1.25rem; height: 1.25rem; }
+  [data-ok-keyboard=""] .ok-ask .ok-ask-report .ok-picture img { max-height: 2.75rem; }
+}
+
 
 /* ── What has just been done ────────────────────────────────────────────── */
 .ok-done-place { position: fixed; z-index: 30; inset: auto 0 var(--ok-bar-h); container: ok-done / inline-size; }
 .ok-done { --ink: #0b0b0f; --paper: #ffffff; --press: 2.75rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0.25rem 1rem; padding: 0.5rem 0.5rem 0.5rem 1rem; background: var(--ink); color: var(--paper); font-size: var(--ok-t-small); }
 [data-ok-mode="dark"] .ok-done { --ink: #262932; box-shadow: 0 -1px 0 var(--ok-line-strong); }
 /* It stays until it is closed, so the end of what is under it, a list or what is open, can be brought out from there: its subject may take several lines. */
-.ok-split:has(.ok-done) > :is(.ok-list-area, .ok-panel) { padding-bottom: 11rem; }
+.ok-work .ok-split:has(> .ok-done-place > .ok-done) > :is(.ok-list-area, .ok-panel) { padding-bottom: 11rem; }
 /* What it is about goes under what has been done where there is no room left for a few letters of it. The first line is level with its buttons, however many lines there are. */
 .ok-done > p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.5rem; min-width: 0; padding-block: calc((var(--press) - 1lh) / 2); overflow-wrap: anywhere; }
 /* Whole, however long it is: which one of several it was is what somebody looks for in it. */
@@ -982,12 +1155,12 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
   .ok-done > p:first-child { padding-bottom: 0; }
   .ok-done > p:first-child > span { flex: 1 0 100%; }
 }
-/* With something open the menu leaves the foot of a phone: it goes there, or over the buttons of what is open. */
+/* On a phone the confirmation stays above the bar and any buttons at the foot of the open item. */
 @media (max-width: 44.99rem) {
   .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-done { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
   .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-panel:has(.ok-panel-do) ~ .ok-done-place { bottom: calc(4rem + var(--ok-bar-h)); }
   .ok-work[data-ok-open]:not([data-ok-current="clients"]) .ok-panel:has(.ok-panel-do) ~ .ok-done-place > .ok-done { padding-bottom: 0.5rem; }
-  .ok-split:has(.ok-done) > .ok-panel:has(.ok-panel-do) { padding-bottom: 15rem; }
+  .ok-work .ok-split:has(> .ok-done-place > .ok-done) > .ok-panel:has(.ok-panel-do) { padding-bottom: 15rem; }
 }
 /* On a computer, one box in the middle, near the bottom edge and as wide as its words: a line from side to side would leave «Deshacer» in a
    corner of a wide window, and there are six seconds to find it. Beside the box, what is under it can still be pressed. */

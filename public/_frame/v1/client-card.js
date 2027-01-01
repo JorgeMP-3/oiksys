@@ -13,7 +13,7 @@ const yes = (answer) => answer?.status >= 200 && answer.status < 300;
 /** The card as its block has it. An answer of another shape could not be read: it is not an empty card. */
 export function cardOf(body, client) {
   if (body?.schema_version !== SCHEMA || body.client?.id !== client || !body.card || !Array.isArray(body.contacts)) throw Object.assign(new Error("card_invalid"), { status: 502, code: "card_invalid" });
-  return { kind: "ready", card: body.card, contacts: body.contacts, writes: body.may_write === true };
+  return { kind: "ready", card: body.card, contacts: body.contacts, writes: body.may_write === true, ...(body.blocks ? { blocks: body.blocks } : {}) };
 }
 export const readCard = async (read, client) => cardOf(await read(`${base(client)}/card`), client);
 
@@ -52,12 +52,13 @@ export function createCard({ read, send, drafts, block, tell, ready, first = () 
     try { const { was, ...kept } = JSON.parse(drafts.get(keyOf({ client, kind, id: id ?? NEW })) ?? "{}"); return kept.fields ? { ...kept, fields: was ? changedIn(kept.fields, was) : kept.fields } : null; } catch { return null; }
   }
   /** Opens the form of the card, of a contact or, without `id`, of a new one. What was left half written goes before what there is. */
-  function open(client, kind, id = null) {
+  function open(client, kind, id = null, inline = false) {
+    if (form?.saving) return;
     const answer = block.get(client);
     if (answer?.kind !== "ready") return;
     const now = kind === "card" ? answer.card : answer.contacts.find((one) => one.id === id), was = written(kind, now), kept = half(client, kind, id);
     if (id && !now) return;
-    form = { client, kind, id: id ?? kept?.id ?? uuid(), version: now?.version ?? 0, fields: { ...was, ...kept?.fields }, was, logo: kind === "card" ? now.logo ?? null : null, ...(kept?.newLogo === undefined ? {} : { newLogo: kept.newLogo }), problem: null, saving: false };
+    form = { client, kind, ...(inline ? { inline } : {}), id: id ?? kept?.id ?? uuid(), version: now?.version ?? 0, fields: { ...was, ...kept?.fields }, was, logo: kind === "card" ? now.logo ?? null : null, ...(kept?.newLogo === undefined ? {} : { newLogo: kept.newLogo }), problem: null, saving: false };
     // It was begun over another version: before it is saved over, they are told.
     if (kept && now && kept.version !== now.version) form.problem = { kind: "changed", who: now.changed?.by?.display_name ?? "" };
     set();
@@ -70,7 +71,7 @@ export function createCard({ read, send, drafts, block, tell, ready, first = () 
   }
   /** `logo`: what readLogo() gives, or null for none. */
   function choose(logo) { if (!form || form.saving) return; form = { ...form, newLogo: logo, problem: null }; keep(form); set(); }
-  const say = (problem) => { if (form) { form = { ...form, problem, saving: false }; set(); } };
+  const say = (problem) => { if (form) { form = { ...form, ...(form.inline ? { inline: false } : {}), problem, saving: false }; set(); } };
   function close() { if (!form) return; if (!form.saving) keep(form); form = null; set(); }
 
   /** What is wrong before it is sent: the same that the server would say, beside its field. */
@@ -145,7 +146,7 @@ export function createCard({ read, send, drafts, block, tell, ready, first = () 
     set();
   }
   return { open, type, choose, close, save, remove, undo, say, can,
-    form: () => form,
+    form: () => form, draft: (client, kind) => half(client, kind),
     /** Whoever leaves the page does not change their mind: what was removed goes. It ends when the server has said so. */
     flush: () => Promise.all([...leaving.values()].map(({ sent, timer, go }) => (sent ? null : (clearTimeout(timer), go())))),
     /** Their session has ended: nothing of it is sent any more. */

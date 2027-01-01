@@ -1,9 +1,9 @@
 # What the application receives: `oiksys-work.v1`
 
-> **State: in force.** It is what the frame, Inicio, Clientes and Menú completo read and write. Every address in it exists today.
+> **State: in force.** It is what the frame, Inicio, Clientes and Aplicaciones read and write. Every address in it exists today.
 > The actions that are still to come are in the [plan](../interface-plan.md#6-the-construction), and no page offers them.
 
-The pages of the application (the frame, Inicio, Clientes and Menú completo) decide nothing about permissions. The server says who
+The pages of the application (the frame, Inicio, Clientes and Aplicaciones) decide nothing about permissions. The server says who
 the person is, what they may open and what they may do with each row, and the page draws it. This contract has three parts:
 
 1. [the page the server writes](#1-the-page-the-server-writes): menu, name and what the scripts read;
@@ -29,13 +29,13 @@ writeFrame(html, { person, menu, foot, search, data })
 | Field | What it is |
 |---|---|
 | `person` | `{ name, role }`: the visible name, and the name of the role or `""` |
-| `menu` | The entries of this person **in their order**, already filtered. The order applies within the catalogue, never to the navigation ([the bar](oiksys-frame-v1.md#the-bar-at-the-top)). Everything is in Menú completo |
-| `foot` | `all` (Menú completo), `help` (Ayuda) and, only for who administers (`can_manage_roles`), `administration` |
+| `menu` | The entries of this person **in their order**, already filtered. The order applies within the catalogue, never to the navigation ([the bar](oiksys-frame-v1.md#the-bar-at-the-top)). The whole list is in `catalogue` |
+| `foot` | `all` (Aplicaciones), `help` (Ayuda) and, only for who administers (`can_manage_roles`), `administration` |
 | `search` | Whether the installation has the search box |
 | `data` | What the scripts read, below |
 
 An **entry** is `{ id, label, href, icon, out, about, health }`. `id` is that of the section (`home`, `clients`, `ads`…) or
-`tool:<name>`. `label` follows the installation (`menuLabels`). `out` is `true` only if it leaves the portal. `about` is the line Menú completo has
+`tool:<name>`. `label` follows the installation (`menuLabels`). `out` is `true` only if it leaves the portal. `about` is the line Aplicaciones has
 under it, or `""`. `health`, only where the installation gives it, is the address that says whether the module answers.
 
 **How the list is made.** For each request, everything this person may open **now**: the levels of their role as
@@ -54,7 +54,7 @@ a current Plane project. With `1`, it takes the effective read grant for all cli
 A personal decision prevails over a role grant, including when the role's section level is `none`. People without
 a role can also receive personal grants. The foot and the full catalogue are independent of the order.
 
-In Menú completo, each group has first what is in the menu of the person, in their order, then the rest, and last Administración
+In the catalogue, each group has first what is in the menu of the person, in their order, then the rest, and last Administración
 and Mi perfil.
 
 The optional reads (tools, active view, team links, the photo) have a time limit of 1 second between them. Without them the menu comes out with the rest,
@@ -84,19 +84,20 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `role` | Display name of the role or an empty string, while the profile loads | Mi perfil |
 | `time_zone` | The one of the company, `installation.timeZone` of its [site.json](../../deploy/example/README.md#sitejson). **Today is the day it is there**, and not where the browser is: by it a row of Inicio with a day goes in its group and says «hoy» or «mañana», also beside its client in the list of Clientes. A source that says its own day, as the plan of Plane does, keeps it. The hour at which something arrived is the one of the browser | Inicio, Clientes |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
-| `can` | What this person may do that does not depend on a row: `clients` (the registry: create, rename, archive), `tools` (creating a tool), `own_permissions` (changing the exceptions of their own: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
+| `can` | What this person may do that does not depend on a row: `clients` (the registry: create, rename, archive), `tools` (creating a tool), `pieces` (uploading one in Campañas, of a client or more: its page asks again for each one), `own_permissions` (changing the exceptions of their own: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
 | `blocks` | The blocks of a client's page: `context`, `ads`, `crm`, in this order, and one `app:<nombre>` for each [installed application](#installed-applications) that gives one. `href` is where it is opened whole. `endpoint`, only in those of an application, is where it is read. `context` has no `href`: it is there for everybody of the team, and [its own read](oiksys-context-v1.md) says for each client whether this person may see it. Without the permission the page has no such part, and whoever registers clients is told where it is given | Clientes, Ayuda |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
+| `private_pages` | `true` for signed-in team members where private drafts are on. A hint to read the author's list, with no client choice or access decision | Aplicaciones |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
-| `partial` | Only when something of this page did not arrive in time: `tools`, `order`, `links`, `photo`. Coming back to the tab does not compare it with a page that lacks something else. Menú completo says it of the tools and team links, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
-| `catalogue` | **The whole list, not only their menu**, in three groups: `pages`, `applications` and `tools`. Menú completo and the search box use it | All |
+| `partial` | Only when something of this page did not arrive in time: `tools`, `order`, `links`, `photo`. Coming back to the tab does not compare it with a page that lacks something else. Aplicaciones says it of the tools and team links, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
+| `catalogue` | **The whole list, not only their menu**, in three groups: `pages`, `applications` and `tools`. Aplicaciones and the search box use it | All |
 
 The id is `ok-data` and the type, `application/json`: the browser never runs it.
 
 ### Who controls access
 
-Each item in the `applications` group has a `kind`. Menú completo and Administración use the same meanings.
+Each item in the `applications` group has a `kind`. Administración uses these labels. Aplicaciones only mentions a separate account where one is needed.
 
 | Value | Label | Who controls personal access |
 |---|---|---|
@@ -109,6 +110,35 @@ in the team's full menu as `link:<id>`, with the public label and HTTPS destinat
 They have `out:true` and open beside the portal. A link gives no permission, menu position or module pass.
 Management addresses, responsibility and departure history stay out of this catalogue. A failed list read leaves
 the rest of the menu available and sets `partial` with `links`.
+
+### Aplicaciones
+
+`PAGES.all` stays at `/next/todo/`. The former full menu has no separate page. The bar and the account menu
+keep Inicio, Clientes, Mi perfil, Ayuda, Contar un problema and, where allowed, Administración. The page keeps
+all permitted applications and tools, the creation guide where available and the administrator's Herramientas link.
+The search still finds the page by «Menú completo». The server writes the catalogue links even without scripts.
+
+An author with `private_pages` also gets [their own pages](oiksys-private-pages-v1.md#finding-and-erasing-a-draft)
+from a separate authenticated read. This section shows the request and title without starting page code.
+The expiry date appears only in the final week. It offers **Abrirla** for a ready preview and **Borrar la mía** with confirmation for all copies.
+Nothing is added to the shared catalogue or search.
+
+Each application with `home` in the catalogue uses its own Inicio read below, except the adverts panel, which
+keeps just its link. A failure or partial answer is local to that application and can be retried on its own.
+Campañas opens the waiting pieces in the shared layer, Citas shows the company's day, and Tareas uses the same
+personal rows and `aviso.*` connection notices as Inicio. The fragment `#sin-conectar` points to that section
+without changing the real state of the account. If only the legacy Plane integration is present, the
+page uses its existing personal plan or its session's connection state. Other installed applications show their
+mark, name and description in catalogue order before the separate programs, even when they send no work.
+
+Optional fields on catalogue entries come from the already authorised installation or tool:
+- `responsible` is the [displayable name claimed in the file](oiksys-handed-in-v1.md#the-names-that-are-claimed)
+  (`dueno.nombre`) of the installed application or active version of the tool. A missing or unsuitable name
+  and the built-in OikSys publisher are omitted. No address, verified person, photo or authorship is inferred.
+- `program` on a readable `plane-tasks` entry with Inicio gives the public HTTPS address of its configured
+  Plane workspace, never a private route. It opens separately. The entry's own `href` still opens Tareas here.
+- `teamProjects` is the projects address under that workspace, only for the all-client read grant
+  (`plane-tasks.leer` is `"*"`). It is a link for Aplicaciones. The portal does not ask Plane about the team.
 
 ### Installed applications
 
@@ -155,6 +185,20 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
   application with the same `?client=`, and there the application shows what the block says of that client. Beside `items` it can
   bring [the pieces themselves](#the-pieces-of-a-client).
+- **Personal messages** use `interfaz.cliente` on the [card](oiksys-client-card-v1.md) of a single client.
+  `blocks: [{"id":"messages","sources":[{"id":"mail","name":"Buzón","kind":"mail","endpoint":"/api/buzon/v1/mensajes"}]}]`
+  is absent without a source. The page reserves the space, then asks each source independently with its session and
+  `?client=cl_…`. In up to 12 seconds it expects `{schema_version:"oiksys-work.v1", client_id, messages}` for this same client.
+  A message is `{at, mine, people, about, text, opens}` with an ISO timestamp, direction, names from the card, subject,
+  beginning and a link or null. [Mail](oiksys-mail-v1.md#the-last-messages-with-a-client) defines the limits.
+  Buzón 1.9 adds `signature` (`passed`, `failed` or `unknown`) and the words `sender_check` on received mail.
+  Both are null on sent mail. Show the verdict beside the sender, with a failure visible even in the collapsed
+  preview. A missing verdict from an older Buzón means «sin comprobar». Channel rows have no mail check.
+  A second possible source is [Slack](oiksys-outside-mcp-v1.md#the-channel-on-a-client-card),
+  `{"id":"slack","name":"Slack","kind":"channel","endpoint":"/api/slack/v1/mensajes"}`. Its `about` is the channel.
+  Merge by descending `at` and keep five across all sources. A retry asks only the sources that failed.
+  A 403 or 404 withdraws that source. On failure, timeout or `incomplete:true`, name the unreadable source and offer a retry.
+  Only a successful empty answer means there are no messages. Nothing enters search, client facts or history.
 - **`interfaz.busqueda`** with `leer` becomes `search` on the entry of the application in the catalogue: `/api/<path>/v1/buscar`, where the search of
   the portal asks [what it finds](#what-an-application-finds). It does not need Inicio.
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without
@@ -254,6 +298,13 @@ If nothing was asked for in the last version that was decided, there is none: wh
   left. A portal of before does not read it: the application never puts it in `items`.
 - A piece that waits again, because another version has come, is in `items` and not here.
 
+##### The latest pieces on Aplicaciones
+
+When nothing waits for this person, Campañas can send `latest` beside `items`. It has the shape and picture
+checks of `recent` above, but covers the three most recently approved pieces that this person may read, regardless
+of date. Only pieces whose current version was approved qualify. No draft, answer text or action travels here.
+It opens the piece in Campañas. Inicio still uses only `recent` for what was approved since yesterday.
+
 ##### What was withdrawn today
 
 `withdrawn`, beside `items`, is what waited for this person and whoever uploaded it took back **today, where the company is**. Without it, the row
@@ -349,7 +400,7 @@ A document of the build has marks (`<!--ok:pages-->`, `foot`, `tabs`, `agent`, `
 
 - **It is of one person.** The answer is always the whole document, `Cache-Control: private, no-store`, also to a
   conditional or a range request. A guest never gets it.
-- **Nothing of it is asked again.** The menu, the name and Menú completo are on screen before any script. The scripts start what is
+- **Nothing of it is asked again.** The menu, the name and the links of Aplicaciones are on screen before any script. The scripts start what is
   pressed (`work-frame.js`), and a page that has not changed yet goes on calling `startFrame()` of `shell.js`, which on a
   written page draws neither the menu nor the person.
 - **The end of the session** is the rule of [`oiksys-frame.v1`](oiksys-frame-v1.md#the-end-of-the-session), and `session.js` is the
@@ -446,6 +497,14 @@ confirmed, and it is said there. With six, the six are shown.
 **A client is its identifier.** Two with the same name are two, and each says the end of its reference («ref. 2081») in Inicio, in the list of Clientes and on its
 page. What a source sends with only that name is of neither, and says that nobody knows of which. Inicio reads [their clients](oiksys-bff-my-clients-v1.md) for its
 logos and for «Tus clientes», after the rows are in sight.
+
+**Somebody's first days are another Inicio** (`first-day.js`, `first-day-view.js`). For seven days since whoever was invited first came in ([who says it](oiksys-bff-my-arrival-v1.md)), and only while nothing
+waits for them and they see a client, four clients lead by their last work, and beside them are who works there, what was last confirmed of those clients, and their photo and their agent if those are missing.
+As soon as something waits, it is the Inicio of always; what comes late, with the page in their hand, waits behind its line here too, and is never «nothing». What an application asks to connect (`aviso.…` in `id`) does not count as waiting: it stays beside them, without a day, and of `aviso.nombrar` it says who administers.
+It has no rule of its own about who sees what: each sentence comes from a read that this person already had. An appointment that somebody noted for today comes first,
+and otherwise the last thing that each person did, by the `person`, `state` and `since` of [the work of a client](#what-an-item-can-show), or what they wrote or confirmed. «Subió», «aprobó» and «pidió un cambio en» are said by
+the `state`: «Aprobada…» and «Cambio…», and any other one that is not `done` is who uploaded it. Of a state that says none of them, nothing is said of a person. Whoever may have left is not named: only who can be
+asked about those clients, or has a photo, is there. A browser that has been told that somebody is not new does not ask again (`localStorage`, `ok-settled:<person>`).
 
 **A row is its picture, its face or its day, its name and one line**, and the whole row opens: the one that is open leads the page. On a phone it takes the place of the list.
 
@@ -636,7 +695,11 @@ that is not right; the picture that has not loaded, or is another one.
 | What | Read or write |
 |---|---|
 | The list | `GET /api/bff/v1/my-clients` |
+| The people to call | One parallel `GET /api/bff/v1/my-contacts`, [as on their cards](oiksys-client-card-v1.md) |
+| The office | The client named exactly `La oficina`, outside the count. Its readable context gives the latest text, more titles and matches in search |
+| Archived clients and the last archive of each one | `GET /api/bff/v1/archived-clients`, administrators only |
 | What waits for this person, beside each client | The same `sources` as Inicio |
+| The next visit after today, only when this person has Citas in both Inicio and Clientes | One `GET /api/citas/v1/lista?dias=31` of the calendar. Show the earliest future visit per client in these 31 days, unchanged permissions. |
 | The version of a client, and how many there are when the list comes empty, only with `clients` in `can` | `GET /api/admin/client-registry` |
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` |
 | The figures and each block | Anuncios, CRM, and the `endpoint` of each installed application, also of a client that is only in the registry. |
@@ -644,10 +707,11 @@ that is not right; the picture that has not loaded, or is another one.
 **Invented figures say so.** Anuncios marks each group of its figures with `data_origin`, and the answer of the CRM may carry the
 same field. With `synthetic`, the list and the block say «Datos de ejemplo». Without the field nothing is said.
 
-**The list says what Inicio says.** Each client carries the first thing Inicio has for this person about it, of any source, in
-the order of Inicio, and how many more there are: what is theirs to do and, last, what has arrived. A client with nothing says nothing.
-Of an appointment it says «Cita», and not «Te toca», and whose it is when somebody else noted it.
-A source that fails, whole or in part, is said once above the list, with «Reintentar»; one that has more than what is here, with a link to Inicio.
+**The list says what Inicio says.** It groups the same rows by client. Those with something to do or a visit today come
+first, then ongoing work and future visits by date (undated work last by name), then the rest by name. A visit today precedes the other rows in the preview.
+The selected client shows its first rows, contacts and pictures, with a link to the whole page. Only the selection asks
+Campañas for further pictures. A source that fails, whole or in part, is said once with «Reintentar». One that has more
+than what is here has a link to Inicio.
 While one has not answered, a line at the foot says that something may be missing beside a name; it moves none of them.
 Both pages read through `home-reads.js`, so a new source is in the two. Clientes asks for it two sources at a time, so that the
 next page does not wait for them, also with a client open. The figures of the list are not
@@ -658,6 +722,7 @@ more than a minute away it is not: it starts empty.
 
 | Part | What is in it |
 |---|---|
+| Who else sees it | [The other current readers](oiksys-context-v1.md#on-a-client-page), between contacts and visits. The most recent activity already visible here comes first, then names in alphabetical order. A face or the compact line opens the full list and the last known action of each. If the read fails the group is absent |
 | Who they are | The logo or the initial, the name, the line and the contacts, with their telephone and their mail, of the [card](oiksys-client-card-v1.md); and the next three visits, or the last one. What can be done with the client is in its menu, `···` |
 | What waits | The first row that Inicio has for this person about it with a picture, or the first of all, in words. «Verlo en grande» opens the piece over the page, with the answers that its application takes ([`oiksys-frame-v1`](oiksys-frame-v1.md)). The other ones that wait are first in the work or, without a picture, in a line |
 | El trabajo | The pieces of [`work`](#the-pieces-of-a-client), 24 and «Ver más», in what is going on and what is finished |
@@ -676,10 +741,9 @@ more than a minute away it is not: it starts empty.
 answered, and over the work «Falta por leer: tus tareas y CRM», with one «Reintentar» for all of it,
 when something could not be read, whole or in part, and each block says it in its place. **The page never says that nothing
 is left to do.** Without the link with Plane it says that what is there is missing, with «Conectar con Plane», or whom to ask, instead of «Reintentar».
-**What the list leaves out is said above it:** that Anuncios did not answer, with «Reintentar»; that, because the account
+**What the list leaves out is said with it:** that Anuncios did not answer, with «Reintentar»; that, because the account
 has no link with Plane, what waits there is not beside the names and some client may be missing, with «Conectar con Plane» for whoever can do it (`plane_connectable` in the session);
-and which clients also have figures in another currency or counted in another way, which are on their page. The filter is there
-with more than four clients, and with any number while the address has `buscar`.
+and which clients also have figures in another currency or counted in another way, which are on their page. The filter is always there, by name, line, contact or telephone. It keeps what is typed in `#q=`, and still reads `?buscar=`.
 
 **Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, when they see no client, and, in the page of one, when what is known and every
 application answer 403 or 404: «De este cliente solo puedes ver quién es». A client with nothing yet is another thing, and says that.
@@ -687,13 +751,13 @@ Whoever has Tareas never reads it, because Tareas gives rows and no block that c
 The names are the ones of [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), without the person who is looking;
 until they come, and without them, «quien administra», or «un propietario» for whoever administers too. A role without the block of Anuncios is told nothing.
 
-**What the adverts add up to is the first row**, with more than one client and nothing filtered: spend, leads and cost per lead of the
+**What the adverts add up to is the first row of «Cifras de Anuncios»**, with more than one client and nothing filtered: spend, leads and cost per lead of the
 last 30 days, each with its change, and of how many clients, with how many did not answer. It is what the adverts count, and not what
 enters the CRM. Each currency has its own total and two are never added; when one currency is counted in different ways there is no
 total and the page says so.
 
 **Nothing moves under a finger.** A row grows when what waits for its client arrives. What arrives while something is pressed is drawn
-once it is released, or a second after the last press began: a press that begins on a client opens that client.
+once it is released, or a second after the last press began: a press that begins on a client selects it, or opens it on a phone. Intro, a double click or «Abrir su página» opens the selection on a computer.
 
 **Still to be built:** one read of the server, «what waits for this person, by client», in place of one for each source. It
 gives for each client the first thing, its place and how many more, with the permissions and the order of Inicio.
@@ -707,6 +771,11 @@ permission to see it: whoever creates one they may not see is told so until a li
 **A change whose answer was lost is not somebody else's.** While the page is open it remembers what this person sent about each client
 and got no answer to. When a `409` comes, or a form is opened, the page reads the registry: if the name or the state it has now is one
 of those, it was their own change and it takes it as saved, or puts the new one over it. Otherwise it was another person, and it says so.
+
+**The directory holds each write for six seconds with «Deshacer».** This includes creating, archiving, restoring and asking
+for clients. The name and line of a new client and the message asking for access are drafts of this person in this tab.
+With no clients and no registry access, a person can ask the administrators through the existing problems channel,
+or copy the message when it is off. Sending uses the same request identifier on retry.
 
 **An empty list is not a company without clients.** `my-clients` says which clients this person sees; whether there is any that they do
 not, only the registry, and only to whoever registers them. It is asked apart, and its answer, or its failure, changes nothing else:

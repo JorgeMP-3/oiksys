@@ -5,13 +5,14 @@ import G from "./es-admin-github.js";
 import { agree, catalogue, clientText, phrase } from "./client-words.js";
 
 const plural = (n, one, many) => `${n} ${clientText(n === 1 ? one : many)}`;
-const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
+const and = new Intl.ListFormat("es");
+const list = (names) => and.format(names);
 /** Who can: an owner of the portal, with the names of the ones there are. */
 const owners = (names) => ["un propietario", ...(names.length ? [new Intl.ListFormat("es", { type: "disjunction" }).format(names)] : [])].join(": ");
-const first = (names, max) => (names.length > max ? `${names.slice(0, max).join(", ")} y ${names.length - max} más` : list(names));
+const first = (names, max, one = 1) => (names.length > max ? `${names.slice(0, max).join(", ")} y ${names.length - max === 1 ? one : names.length - max} más` : list(names));
 
 export default catalogue({
-  title: "Administración", invite: "Invitar", views: { people: "Personas", programs: "Aplicaciones", agents: "Agentes", roles: "Puestos", record: "Registro", settings: "Ajustes", company: "Empresa" }, list, first,
+  title: "Administración", back: "Volver", invite: "Invitar", views: { people: "Personas", programs: "Aplicaciones", agents: "Agentes", roles: "Puestos", record: "Registro", settings: "Ajustes", company: "Empresa" }, list, first,
   unavailable: { programs: "No hay aplicaciones que configurar aquí.", agents: "No hay agentes que administrar aquí." },
   denied: ["Esta página es de quien administra", "Tu cuenta no administra el portal. Si necesitas algo de aquí, pídeselo a quien administra."], down: ["No se ha podido cargar Administración", "Prueba otra vez en unos minutos."],
   missing: (names) => `No ${names.length > 1 || /^(los|las) /.test(names[0]) ? "responden" : "responde"} ${first(names, 4)}. Lo demás está al día.`,
@@ -54,7 +55,7 @@ export default catalogue({
     title: "Lo que puede ver", none: "Todavía nada. Dale un puesto o un permiso.", noneRole: "Este puesto no da ninguna aplicación.", noneAgent: "Este agente no puede consultar nada.",
     given: (n) => (n === 1 ? "Un permiso solo suyo" : "Permisos solo suyos"), role: (role) => `Por su puesto, ${role}`, taken: "Su puesto lo da, pero se le ha quitado",
     idle: (role) => (role ? `Guardado, pero no le sirve: no es para su puesto, ${role}` : "Guardado, pero no le sirve mientras no tenga un puesto"), idleRole: "Guardado, pero no sirve: no es para este puesto", takeIdle: "Hoy no le da nada: esa aplicación no es para su puesto.", takeIdleRole: "Hoy no da nada: esa aplicación no es para este puesto.", pages: "Páginas de OikSys", noPages: "Ninguna",
-    all: "de todos los clientes", some: (names) => `de ${first(names, 3)}`, count: (n) => `de ${plural(n, "cliente", "clientes")}`, yes: "", named: { known: (name) => name, archived: (name) => `${name}, ${clientText("cliente archivado")}`, other: (id) => `${clientText("cliente")} ${id}`, unread: (id) => `${clientText("cliente")} ${id}` }, registry: "No se ha podido leer la lista de clientes: ahora no se puede elegir.", noClients: "Todavía no hay clientes: se crean en su página.", instead: (what) => `Su puesto da ${what}`, invalid: "No se entiende lo que hay guardado, y mientras tanto no da nada. Cámbialo o quítalo.", gone: { unpublished: "La herramienta no está publicada", retired: "La herramienta se ha retirado", orphan: "La herramienta ya no existe" },
+    all: "de todos los clientes", some: (names) => `de ${first(names, 3, agree("uno", "una"))}`, count: (n) => `de ${plural(n, "cliente", "clientes")}`, yes: "", named: { known: (name) => name, archived: (name) => `${name}, ${clientText("cliente archivado")}`, other: (id) => `${clientText("cliente")} ${id}`, unread: (id) => `${clientText("cliente")} ${id}` }, registry: "No se ha podido leer la lista de clientes: ahora no se puede elegir.", noClients: "Todavía no hay clientes: se crean en su página.", instead: (what) => `Su puesto da ${what}`, invalid: "No se entiende lo que hay guardado, y mientras tanto no da nada. Cámbialo o quítalo.", gone: { unpublished: "La herramienta no está publicada", retired: "La herramienta se ha retirado", orphan: "La herramienta ya no existe" },
     actions: { leer: "Ver", editar: "Editar", borrar: "Borrar", usar: "Usar", contexto: "Dar contexto", crear: "Crear", administrar: "Administrar" },
     giveBack: (thing, name) => `¿Devolver ${thing} a ${name}?`, gives: (role, what) => `Volverá a tener lo que da su puesto, ${role}: ${what}.`, give: "Dar un permiso", change: "Cambiar", take: "Quitar", back: "Devolver", save: "Guardar", start: "Con lo que empieza todo el equipo",
     giveTo: (name) => `Dar un permiso a ${name}`, changeFor: (thing, name) => `${thing}, para ${name}`, thing: "Qué", pickThing: "Elige una aplicación", notFor: (names) => `Las que no son para su puesto no salen: ${first(names, 4)}. Eso se decide al instalar cada una.`, noRoleYet: (names) => `Para estas necesita antes un puesto: ${first(names, 4)}.`, notForRole: (names) => `Las que no son para este puesto no salen: ${first(names, 4)}. Eso se decide al instalar cada una.`, apps: "Aplicaciones", tools: "Herramientas del equipo", what: "Qué puede hacer",
@@ -66,7 +67,6 @@ export default catalogue({
     all: (label, n) => (n === 1 ? phrase`solo del cliente de «${label}»` : phrase`solo de ${agree("los", "las")} ${n} clientes de «${label}»`), empty: (label) => phrase`No da ningún cliente: la lista «${label}» está vacía.`, outside: (label, names) => `Aquí no vale para ${first(names, 3)}: no ${names.length === 1 ? "está" : "están"} en «${label}».`,
     later: clientText(agree("Los clientes que se creen después y los archivados que se recuperen no entran solos: hay que marcarlos.", "Los clientes que se creen después y las archivadas que se recuperen no entran solas: hay que marcarlas.")),
     own: (names) => `No cambia para ${list(names)}: ${names.length === 1 ? "tiene su propia lista y se queda como está. Si también es para esa persona, cambia la suya" : "tienen su propia lista y se quedan como están. Si también es para esas personas, cambia la de cada una"}.`,
-    see: (roles, people) => `${[roles && (roles === 1 ? "1 puesto" : `${roles} puestos`), people && (people === 1 ? "1 persona" : `${people} personas`)].filter(Boolean).join(" y ")} con permisos fuera de su lista`,
     given: (label) => phrase`Tienen en una aplicación algún cliente que no está en su lista «${label}», y ahí ` + agree("no lo ven. Si se les quitó a propósito, está bien así. Si deben verlo, márcalo en su lista.", "no la ven. Si se les quitó a propósito, está bien así. Si deben verla, márcala en su lista."),
     none: clientText("Y ninguna otra aplicación dará clientes."), every: clientText("todos los clientes"),
     where: (clients, apps) => `${first(clients, 2)}, en ${first(apps, 2)}`,
@@ -117,7 +117,11 @@ export default catalogue({
   enterAgain: "Entrar otra vez", check: "Comprobar",
   did: {
     invite: (f) => ["Invitación enviada", f.name], send: (f) => ["Invitación enviada", f.person.name], resend: (f) => ["Invitación reenviada", f.person.name], retry: (f) => ["Invitación enviada", f.person.name], cancelInvite: (f) => [f.person.invite?.state === "prepared" ? "Fuera de la lista" : "Invitación anulada", f.person.name], role: (f, name) => ["Puesto cambiado", `${f.person.name}: ${name(f.role)}`], permit: (f, name, thing) => [f.taking ? "Permiso quitado" : f.giving ? "Permiso devuelto" : f.give ? "Permiso dado" : "Permiso cambiado", `${thing}, ${f.target.name}`],
-    level: (f, name) => ["Página cambiada", `${f.label}, ${name(f.role)}`], config: () => ["Ajuste guardado", ""], factor: (f) => [f.required ? "Segundo factor exigido" : "Segundo factor según su puesto", f.person.name], type: (f) => ["Guardado", f.person.name], off: (f) => ["Acceso quitado", f.person.name], on: (f) => ["Acceso devuelto", f.person.name], departure: (f) => ["Comprobado con Plane", f.person.name], link: (f) => ["Cuenta unida", f.person.name], unlink: (f) => ["Cuenta separada", f.person.name],
+    level: (f, name) => ["Página cambiada", `${f.label}, ${name(f.role)}`],
+    config: ({ values = {} }) => Object.keys(values).length === 1 && typeof values["personas.incluir_clientes"] === "boolean"
+      ? [values["personas.incluir_clientes"] ? "Desde ahora salen en las listas de las aplicaciones." : "Ya no salen en las listas de las aplicaciones.", ""]
+      : ["Ajuste guardado", ""],
+    factor: (f) => [f.required ? "Segundo factor exigido" : "Segundo factor según su puesto", f.person.name], type: (f) => ["Guardado", f.person.name], off: (f) => ["Acceso quitado", f.person.name], on: (f) => ["Acceso devuelto", f.person.name], departure: (f) => ["Comprobado con Plane", f.person.name], link: (f) => ["Cuenta unida", f.person.name], unlink: (f) => ["Cuenta separada", f.person.name],
     whatsapp: (f) => ["WhatsApp vinculado", f.person.name], whatsappOk: (f) => ["WhatsApp confirmado", f.person.name], whatsappOff: (f) => ["WhatsApp quitado", f.person.name], adopted: (f) => ["Reenvío pedido", f.person.name], token: (f) => ["Clave retirada", f.name], githubOff: (f) => [G.did, f.organisation], disconnect: (f) => ["Agente desconectado", `${f.agent.program}, de ${f.name}`],
   },
   // How it has ended, when it is not only «done». The states that stay open are said with the words of `departures`.
@@ -133,7 +137,7 @@ export default catalogue({
     guests: ["Personas de fuera del equipo", "Lo que pueden hacer las personas invitadas de fuera del equipo."], guestsPlane: "Con Plane, el cambio vale cuando Plane dice quién es cada persona.", entry: ["Página de entrada", "Qué botones ve quien va a entrar."], jev: ["Análisis de anuncios", "Qué se mira cada mañana y cada tarde, y cuánto lleva gastado."],
     tokens: ["Claves de acceso", "Las que crea cada persona en Mi perfil para sus programas. Duran unas horas y puedes retirarlas.", "Las de los programas de cada persona"], github: ["GitHub", "De la organización que conectes aquí llegan las herramientas que hace el equipo.", "De dónde llegan las herramientas del equipo"], teamTools: ["Herramientas del equipo", "No llega ninguna nueva y no se puede publicar ninguna. No se ha borrado nada."], connected: ["Agentes conectados", "Los programas, como Claude Code o Codex, que cada persona ha conectado para que trabajen por ella. Ninguno puede hacer más de lo que puede su persona.", "Los de cada persona: qué pueden hacer y cómo se desconectan"], agents: ["Agentes", "Crear, pausar y configurar los agentes de la empresa."], adoption: ["Unir cuentas de Plane", "Para la mudanza: une de una vez las cuentas de Plane con las de OikSys, con el plan que prepara quien la hace.", "De una vez, para la mudanza"],
   },
-  settingNames: { "herramientas.github": ["GitHub", ""], "administran.roles": ["Quién administra", ""], "mfa.roles": ["Segundo factor", ""], "clientes.pueden_entrar": ["Pueden entrar", "Si lo quitas, su cuenta sigue ahí y ven que su acceso no está activo."], "personas.incluir_clientes": ["Salen en el directorio del equipo", ""], "entrada.un_boton": ["Un solo botón, «Entrar»", "Con la cuenta de OikSys. Entrar con Plane queda solo para una emergencia."], "jev.imagenes": ["Las imágenes de los anuncios", "Además de sus cifras."], "jev.fotogramas": ["Los fotogramas de los vídeos", "Necesita las imágenes y tiene su propio tope de gasto."] },
+  settingNames: { "herramientas.github": ["GitHub", ""], "administran.roles": ["Quién administra", ""], "mfa.roles": ["Segundo factor", ""], "clientes.pueden_entrar": ["Pueden entrar", "Si lo quitas, su cuenta sigue ahí y ven que su acceso no está activo."], "personas.incluir_clientes": ["Salen en las aplicaciones", "En sus listas de personas, y solo para quien administra"], "entrada.un_boton": ["Un solo botón, «Entrar»", "Con la cuenta de OikSys. Entrar con Plane queda solo para una emergencia."], "jev.imagenes": ["Las imágenes de los anuncios", "Además de sus cifras."], "jev.fotogramas": ["Los fotogramas de los vídeos", "Necesita las imágenes y tiene su propio tope de gasto."] },
   settingNow: { guests: ["No pueden entrar", "Pueden entrar"], entry: ["Con dos botones, «Entrar» y «Entrar con Plane»", "Con un solo botón, «Entrar»"], jev: ["Mira las cifras de los anuncios", "Mira las cifras y las imágenes de los anuncios", "Mira las cifras, las imágenes y los fotogramas de los vídeos"] },
   yes: "Sí", no: "No", noneRoles: "Solo quien administra", save: "Guardar",
   jev: { rows: { mensual: "Todo el mes", visual_mensual: "Imágenes, este mes", visual_diario: "Imágenes, hoy", fotogramas: "Fotogramas, en total" }, spent: "Gastado", cols: ["Presupuesto", "Gastado", "Tope", "Queda"], over: "agotado", near: "casi agotado", none0: "sin presupuesto", most: (sum) => `como mucho, ${sum}`, ceiling: "Los topes se fijan en el servidor. Desde aquí no se suben.", none: "Todavía no ha llegado ningún análisis.", stale: (when) => `El último análisis es de ${when}: hace demasiado para enseñar sus cifras.`, down: "No se ha podido leer el gasto.", at: (when) => `Análisis de ${when}.`,
@@ -166,22 +170,82 @@ export default catalogue({
   // ── Log ──
   record: {
     // What the agents of the people have done is apart from what people change, and its words are in es-agent-record.js.
-    which: "Qué se ve del registro", modes: { changes: "Cambios" },
-    install: "La instalación del portal",
-    none: ["Todavía no hay nada", "Aquí queda quién cambia qué, y no se puede borrar."], down: "No se ha podido leer el registro.", more: "Ver más antiguas", someone: "Alguien", system: "El servidor", host: "Quien lleva el servidor", update: "La actualización del portal", agents: { agent_ended: (who, program, name) => `${who} desconectó ${program}, el agente de ${name}`, agent_end_requested: (who, program, name) => `${who} pidió desconectar ${program}, el agente de ${name}, y no hubo respuesta` }, github: { connect_requested: (who, name) => `${who} pidió conectar GitHub con ${name}, y no consta que terminara`, disconnect_requested: (who, name) => `${who} pidió desconectar ${name} de GitHub, y no consta que terminara` }, nothing: "nada", noRole: "sin puesto", noRoles: "ningún puesto", asRole: "lo de su puesto",
-    role: (who, whom, before, after) => `${who} cambió el puesto de ${whom}: de ${before} a ${after}`, firstRole: (who, whom, after) => `${who} dio a ${whom} el puesto ${after}`,
-    setting: (who, what, before, after) => `${who} cambió «${what}»: antes, ${before}; ahora, ${after}`, level: (who, role, section, before, after) => `${who} cambió la página ${section} para ${role}: antes, ${before}; ahora, ${after}`,
-    permit: (who, whom, thing, action, before, after) => `${who} cambió ${thing} (${action}) ${whom}: antes, ${before}; ahora, ${after}`, personOf: (name) => `de ${name}`, roleOf: (role) => `del puesto ${role}`, agentOf: (name) => `del agente ${name}`,
-    type: (who, whom, before, after) => `${who} dijo que ${whom} es ${after}${before ? `; antes, ${before}` : ""}`, types: { team: "del equipo", client: "de fuera del equipo" }, client: (who, verb, name) => `${who} ${verb} ${name}`, list: (who, clients, people) => `${who} cargó una lista: ${plural(clients, "cliente nuevo", "clientes nuevos")} y ${plural(people, "persona nueva", "personas nuevas")}`, renamed: (who, verb, before, after) => `${who} ${verb} ${before}: ahora es ${after}`,
-    clientVerbs: { client_created: "creó el cliente", client_renamed: "cambió el nombre del cliente", client_archived: "archivó el cliente", client_restored: "recuperó el cliente", plane_linked: "unió a Plane el cliente", plane_unlinked: "separó de Plane el cliente" },
+    which: "Qué se ve del registro",
+    filters: { all: "Todo", people: "Personas", clients: "Clientes", agents: "Agentes" },
+    search: "Busca en el registro", hint: "Hugo, archivado, Citas…", narrow: "Una persona, un cliente", noMatch: "Nada de eso.",
+    intro: "Aquí queda quién cambió qué, y no se puede borrar.", byAgent: "Qué ha hecho cada agente",
+    latest: (day, hour) => `Lo último, ${day} a las ${hour}`,
+    gave: (who, name, client) => `${who ? `${who} dio` : "Diste"} ${client} a ${name}`,
+    took: (who, name, client) => `${who ? `${who} quitó` : "Quitaste"} ${client} a ${name}`,
+    changed: (who, what) => `${who ? `${who} cambió` : "Cambiaste"} ${what}`,
+    what: (app, action, whose) => `lo que ${whose} puede ${action} en ${app}`,
+    permission: (app, action, whose) => `el permiso ${action} en ${app} para ${whose}`,
+    section: (section, role) => `la página ${section} para ${role}`,
+    values: (before, after) => `Antes, ${before}. Ahora, ${after}`,
+    install: "La instalación del portal", update: "La actualización del portal", host: "Quien lleva el servidor", system: "El servidor", someone: "Alguien",
+    none: ["Todavía no hay nada", "Aquí queda quién cambia qué, y no se puede borrar."], down: "No se ha podido leer el registro.", more: "Ver más antiguas",
+    nothing: "nada", noRoles: "ningún puesto", asRole: "lo de su puesto",
+    agents: {
+      agent_ended: (who, program, name) => `${who ? `${who} desconectó` : "Desconectaste"} ${program}, el agente de ${name}`,
+      agent_end_requested: (who, program, name) => `${who ? `${who} pidió` : "Pediste"} desconectar ${program}, el agente de ${name}, y no hubo respuesta`,
+    },
+    applications: {
+      link_added: (who, name) => `${who ? `${who} añadió` : "Añadiste"} ${name ?? "un enlace"} a las aplicaciones del equipo`,
+      link_removed: (who, name) => `${who ? `${who} quitó` : "Quitaste"} ${name ?? "un enlace"} de las aplicaciones del equipo`,
+      application_saved: (who) => `${who ? `${who} guardó` : "Guardaste"} los datos de una aplicación`,
+    },
+    github: {
+      connect_requested: (who, name) => `${who ? `${who} pidió` : "Pediste"} conectar GitHub con ${name}, y no consta que terminara`,
+      disconnect_requested: (who, name) => `${who ? `${who} pidió` : "Pediste"} desconectar ${name} de GitHub, y no consta que terminara`,
+    },
+    role: (whom) => `el puesto de ${whom}`, firstRole: (who, whom, after) => `${who ? `${who} dio` : "Diste"} a ${whom} el puesto ${after}`,
+    roleOf: (role) => `el puesto ${role}`, agentOf: (name) => `el agente ${name}`,
+    type: (who, whom, after) => `${who ? `${who} dijo` : "Dijiste"} que ${whom} es ${after}`, types: { team: "del equipo", client: "de fuera del equipo" },
+    list: (who, clients, people) => `${who ? `${who} cargó` : "Cargaste"} una lista: ${plural(clients, "cliente nuevo", "clientes nuevos")} y ${plural(people, "persona nueva", "personas nuevas")}`,
+    said: (who, [other, own], name) => `${who ? `${who} ${other}` : own} ${name}`, renamed: (what, after) => `${what} a ${after}`,
+    deleted: (who) => who ? `${who} borró un problema que contó` : "Borraste un problema que contaste",
+    clientVerbs: {
+      client_created: ["creó el cliente", "Creaste el cliente"],
+      client_renamed: ["cambió el nombre del cliente", "Cambiaste el nombre del cliente"],
+      client_archived: ["archivó el cliente", "Archivaste el cliente"],
+      client_restored: ["recuperó el cliente", "Recuperaste el cliente"],
+      plane_linked: ["unió a Plane el cliente", "Uniste a Plane el cliente"],
+      plane_unlinked: ["separó de Plane el cliente", "Separaste de Plane el cliente"],
+    },
     verbs: {
-      user_disabled: "quitó el acceso a", user_active: "devolvió el acceso a", identity_linked: "unió la cuenta de", identity_unlinked: "separó la cuenta de", user_created: "creó la cuenta de", user_created_from_plane: "creó desde Plane la cuenta de", user_adopted: "unió con Plane la cuenta de", plane_linked: "unió con Plane a",
-      prepared: "dio de alta, sin invitar todavía, a", created: "invitó a", enrollment_factor_optional_by_role: "no exigió segundo factor al invitar, por su puesto, a", sent: "envió la invitación a", resend_requested: "pidió reenviar la invitación de", resent: "reenvió la invitación a", cancel_requested: "pidió anular la invitación de", cancelled: "anuló la invitación de", rejected: "no pudo invitar a", retry_scheduled: "dejó para luego la invitación de", retry_requested: "volvió a intentar la invitación de",
-      adopted_resend_requested: "pidió reenviar el correo de entrada de", adopted_resent: "reenvió el correo de entrada de", adopted_resend_rejected: "no pudo reenviar el correo de entrada de", adopted_resend_retry_scheduled: "dejó para luego el correo de entrada de", mfa_required: "exigió segundo factor a", mfa_by_role: "dejó el segundo factor según el puesto a", emergency_issued: "abrió una entrada de emergencia para", emergency_login: "usó una entrada de emergencia para",
-      recovery_requested: "pidió recuperar la cuenta de", recovery_sent: "envió un enlace de recuperación a", problem_deleted: "borró un problema que contó",
+      user_disabled: ["quitó el acceso a", "Quitaste el acceso a"],
+      user_active: ["devolvió el acceso a", "Devolviste el acceso a"],
+      identity_linked: ["unió la cuenta de", "Uniste la cuenta de"],
+      identity_unlinked: ["separó la cuenta de", "Separaste la cuenta de"],
+      user_created: ["creó la cuenta de", "Creaste la cuenta de"],
+      user_created_from_plane: ["creó desde Plane la cuenta de", "Creaste desde Plane la cuenta de"],
+      user_adopted: ["unió con Plane la cuenta de", "Uniste con Plane la cuenta de"],
+      plane_linked: ["unió con Plane a", "Uniste con Plane a"],
+      prepared: ["dio de alta, sin invitar todavía, a", "Diste de alta, sin invitar todavía, a"],
+      created: ["invitó a", "Invitaste a"],
+      enrollment_factor_optional_by_role: ["no exigió segundo factor al invitar, por su puesto, a", "No exigiste segundo factor al invitar, por su puesto, a"],
+      sent: ["envió la invitación a", "Enviaste la invitación a"],
+      resend_requested: ["pidió reenviar la invitación de", "Pediste reenviar la invitación de"],
+      resent: ["reenvió la invitación a", "Reenviaste la invitación a"],
+      cancel_requested: ["pidió anular la invitación de", "Pediste anular la invitación de"],
+      cancelled: ["anuló la invitación de", "Anulaste la invitación de"],
+      rejected: ["no pudo invitar a", "No pudiste invitar a"],
+      retry_scheduled: ["dejó para luego la invitación de", "Dejaste para luego la invitación de"],
+      retry_requested: ["volvió a intentar la invitación de", "Volviste a intentar la invitación de"],
+      adopted_resend_requested: ["pidió reenviar el correo de entrada de", "Pediste reenviar el correo de entrada de"],
+      adopted_resent: ["reenvió el correo de entrada de", "Reenviaste el correo de entrada de"],
+      adopted_resend_rejected: ["no pudo reenviar el correo de entrada de", "No pudiste reenviar el correo de entrada de"],
+      adopted_resend_retry_scheduled: ["dejó para luego el correo de entrada de", "Dejaste para luego el correo de entrada de"],
+      mfa_required: ["exigió segundo factor a", "Exigiste segundo factor a"],
+      mfa_by_role: ["dejó el segundo factor según el puesto a", "Dejaste el segundo factor según el puesto a"],
+      emergency_issued: ["abrió una entrada de emergencia para", "Abriste una entrada de emergencia para"],
+      emergency_login: ["usó una entrada de emergencia para", "Usaste una entrada de emergencia para"],
+      recovery_requested: ["pidió recuperar la cuenta de", "Pediste recuperar la cuenta de"],
+      recovery_sent: ["envió un enlace de recuperación a", "Enviaste un enlace de recuperación a"],
+      problem_deleted: ["borró un problema que contó", "Borraste un problema que contó"],
     },
     emailSet: (whom) => `Se actualizó el correo de ${whom} al entrar`, emailCleared: (whom) => `Se quitó el correo de ${whom} al entrar`,
     probe: { probe_created: "Se abrió una sesión de prueba de un módulo", probe_expired: "Caducó una sesión de prueba de un módulo", probe_revoked: "Se cerró una sesión de prueba de un módulo" },
-    other: (who, action, whom) => `${who}: ${action}${whom ? ` (${whom})` : ""}`,
+    other: (who, action, whom) => `${who || "Tú"}: ${action}${whom ? ` (${whom})` : ""}`,
   },
 });

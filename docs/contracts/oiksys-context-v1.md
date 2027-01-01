@@ -147,7 +147,8 @@ thing confirmed. `GET /api/bff/v1/context-changes` gives what the line needs:
 - `at` is when the change took the place of the other. For an approved request that is its approval, and not `written_at`.
 - Those of the last 30 days, and 50 at most.
 - **Nothing is kept for this.** Which ones a person has seen is in their browser, each one with its version: a later change of that
-  text is new again. In another browser they have not been seen.
+  text is new again. In another browser they have not been seen. In «Avisos» the newest unread notice leads
+  automatically. Showing or opening a change leaves it unread until the person presses «Visto» on that version.
 - The agent of a person is not told: the route is only of the portal.
 
 It answers 400 to parameters, 401, 403 to a guest, 405 and 503, as the others.
@@ -190,7 +191,7 @@ The first four are those of [the connection](oiksys-agent-connections-v1.md), ne
 needs what the table above says to read, and also `mcp · leer`.
 
 - With `client_id`, it answers `schema_version`, `client` and `texts` as in the portal, without `may`, and `card`: the `line` of
-  [the client](oiksys-client-card-v1.md) and its `contacts`, without who changed them.
+  [the client](oiksys-client-card-v1.md) and its `contacts`, without who changed them. And `seen_by`: [who else sees it](#who-else-sees-a-client).
 - With `client_id: null`, it answers `{"schema_version", "clients": [{"id", "name", "texts": 2}]}`: the clients whose texts that
   person may read, and how many each one has.
 - **No record, no answer.** The permission, the texts and the record are read and written in one transaction. The record keeps
@@ -208,6 +209,39 @@ needs what the table above says to read, and also `mcp · leer`.
 | 404 `not_found` | As in the portal, without saying which; or it is not the internal listener |
 | 405, 413 | Not a `POST`, or a body of more than 4 KiB |
 | 503 `unavailable` | It cannot be read or recorded. It never means that nothing is written |
+
+### Who else sees a client
+
+`"seen_by": {"names": ["Bea Soto"], "administer": ["Jorge Lino", "Marta Roble"], "more": 0}`
+
+- **The active people of the team with `clientes · leer` and `context · leer` on that client,** without whoever asks: the same ones that the portal counts in «Lo leerán las 4
+  personas que llevan este cliente». Whoever is only [`prepared`](oiksys-invitaciones-v1.md#invitations) counts from the moment that they are invited. **It is told only
+  to one of them.** For anybody else the client is not there, and neither is this.
+- **It is who sees it, not who is in charge of it.** OikSys does not know that, so nothing that comes out of here says «lo lleva»: a text of the client may.
+- `administer` has whoever sees it only because they administer and see every client. Somebody who administers and was given this client by its name is in `names`.
+- Only names, in the order of the alphabet, and 20 at most. `more` is how many there are besides, with whoever has no name that can be shown. Never an identifier, an address or a role.
+- It is of this moment, from the same snapshot as the texts. Who had it before is not kept for this, and nobody is told when it changes. The record of the read is the one of the client,
+  and does not say which colleagues were named.
+- [The refusal of a task](oiksys-proposals-v1.md#whom-they-can-name-instead) takes the names from the same place, `colleagues()` of `src/requests.mjs`.
+  [`my-team`](oiksys-bff-my-team-v1.md) goes on being what a tool gets.
+- To know it, the permissions of everybody are read. What each one may do is kept until a permission, a role, a person or a client changes, or somebody prepared is invited, and that is looked at in the same snapshot as
+  the texts, so the answer is always the one of that moment. Three of these reads go at once, with [the questions](oiksys-requests-v1.md), and the rest wait for their turn.
+
+(T, `tests/context.test.mjs`.)
+
+#### On a client page
+
+`GET /api/bff/v1/clients/{client}/colleagues` returns the complete list from the same `colleagues()` rule, in its own snapshot.
+It takes a portal team session and both reads above. It has no parameters. A hidden, archived or unknown client gives 404,
+a guest or someone who sees the client without its texts gets 403, and a failed read gives no list.
+
+```json
+{ "schema_version": "oiksys.client-colleagues.v1", "client_id": "cl_…", "people": [{ "id": "<uuid>", "name": "Bea Soto" }], "unnamed": 1 }
+```
+
+The identifier is for [the photograph](oiksys-bff-people-v1.md) and for matching work already on the page. No address, role or
+administration flag. The people without a name that can be shown are counted only in `unnamed`. Only a successful read with
+an empty `people` and zero `unnamed` means the person is the sole reader. No change to the response with the texts.
 
 ### What the agent gets
 
@@ -240,16 +274,21 @@ Every answer has a `result` and a `message` in English that tells the agent what
   It also says to give the whole name of the client, so that the person notices when it is not the one they meant.
 - `line`, what the client is, and `contacts`, who to talk to there (`name`, `role`, `phone` and `email`), go with those three. `message` says
   that they are data of people, and to give only what the person asks for. A portal from before gives neither.
+- `seen_by` goes with those three too: `names`, `administrators` and, only if there are, `more`. `message` says that it is the answer to «¿quién lleva este cliente?», to say it only
+  when that is asked, «lo ven» and never «lo lleva», with whoever administers apart, and that it does not say who can be given a task. With nobody it says so. A portal from before does
+  not give it, and then nothing is said: it is not nobody.
 - `questions_waiting` goes with any of them when [questions wait](oiksys-requests-v1.md#what-the-agent-gets) for this person.
 - The connection needs the [area `context`](oiksys-mcp-connect-v1.md#areas), with `read` or `write`. Whoever connected before it existed connects the
   agent again to allow it. Until then nothing else changes for that agent.
 - Nothing is remembered between two questions: each one is asked to the portal, which decides and records it.
 - The connector's instructions tell agents when to call it. Codex 0.180.0 shows its model only their first 247 characters, and no tool descriptions.
-  For a client's promotional offer the instructions also suggest listing the
-  clients and reading «La oficina» by id if that exact name appears. Its confirmed [«Cómo hacemos una oferta»](../offer.txt)
-  is a reference for the draft, subject to the client's terms. It grants no permission to act. «La oficina» is an ordinary
-  client, so the same permissions and read record apply, and the agent gets all its texts. Only the first 100 names are listed.
-  The one difference is that [nothing is missing of it](oiksys-proposed-texts-v1.md#what-is-missing).
+- **How the company itself works is in «La oficina»,** a client with that exact name. It is an ordinary
+  client, so the same permissions and read record apply, and the agent gets all its texts. [Nothing is missing of it](oiksys-proposed-texts-v1.md#what-is-missing), and:
+  - **Its person does not have to name it.** [The search](oiksys-agent-search-v1.md#where-the-company-writes-how-it-works) and the list of `clients` or `no_such_client` say its `id`, what is asked there and that,
+    if it is not written, [the question can be left ready](oiksys-requests-v1.md#what-the-agent-gets). What it answers says to give who wrote it and when.
+  - **Only whoever may read it hears that there is one.** The instructions do not give its name: on 31 December 2026 an agent told somebody who may not read it that it might exist. With two of that name, nothing is said of either.
+  - For a client's promotional offer the instructions send the agent there too. Its confirmed [«Cómo hacemos una oferta»](../offer.txt)
+    is a reference for the draft, subject to the client's terms. It grants no permission to act.
 
 ## What deleting does not reach
 

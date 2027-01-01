@@ -8,7 +8,7 @@ import { after, before, describe, test } from "node:test";
 import { startExample } from "../deploy/example/server.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { OWNER } from "../test-support/tools.mjs";
-import { apiOf, browsers, openOn } from "../test-support/work-browser.mjs";
+import { apiOf, browsers, homeReady, openOn, PATIENCE, patient, showsLate } from "../test-support/work-browser.mjs";
 
 const LIST = "/next/clientes/", HOME = "/next/", ENGINES = browsers().filter(({ name }) => ["webkit, phone", "chromium, computer"].includes(name));
 // When to give up, and not how long it should take: the whole suite runs several of these at once.
@@ -24,6 +24,12 @@ const presses = async (page, touch, between, ...where) => { for (const [n, at] o
 const quickly = (page, ...steps) => page.evaluate(async (all) => {
   for (const [x, y, ms] of all) { if (ms) await new Promise((done) => setTimeout(done, ms)); document.elementFromPoint(x, y)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, detail: 1, clientX: x, clientY: y })); }
 }, steps);
+/** Whoever goes on pressing in the same place once the notice of a change has come, with so many milliseconds before each press. From inside too: with a second between two of them, which a busy machine takes by itself, they are new ones, and press what is there now. */
+const pressesOn = (page, [x, y], gaps) => page.evaluate(async ([x, y, gaps]) => {
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  while (!document.querySelector(".ok-changed")) await wait(10);
+  for (const ms of gaps) { await wait(ms); document.elementFromPoint(x, y)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, detail: 1, clientX: x, clientY: y })); }
+}, [x, y, gaps]);
 // Nobody fills a form in half a second. A press in the same place as the one that opened it would be taken for its second one (twice.js).
 const calm = (page) => page.waitForTimeout(600);
 // What has changed has to be read: in the same place, a press waits longer.
@@ -44,15 +50,16 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
   async function as(t, role) {
     const own = await browser.newContext(context), page = await own.newPage();
     t.after(() => own.close());
-    page.setDefaultTimeout(20_000);
-    await page.addLocatorHandler(page.locator(".is-late button"), (late) => late.click());
+    page.setDefaultTimeout(PATIENCE);
+    await showsLate(page);
+    await patient(page);
     await page.goto(`${demo.address}${LIST}?rol=${role}`);
     await page.locator(".ok-client").first().waitFor();
     return { page, api: apiOf(page) };
   }
   async function client(page, called) {
     if (!page.url().includes(LIST)) await page.goto(demo.address + LIST);
-    if (!page.url().includes("cliente=")) await page.locator(".ok-client a", { hasText: called }).click();
+    if (!page.url().includes("cliente=")) await page.locator(".ok-client a", { hasText: called }).press("Enter");
     await page.waitForURL(/cliente=/);
     return new URL(page.url()).searchParams.get("cliente");
   }
@@ -72,7 +79,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
   async function opens(page, question) {
     await page.goto(demo.address + HOME);
     // The rows of each application come at their own time, and on a busy machine the list still grows under the press.
-    await page.locator('.ok-turns[aria-busy="false"]').waitFor();
+    await homeReady(page);
     await row(page, question).locator(".ok-row-main").click();
     await panel(page).getByRole("heading", { level: 2, name: question }).waitFor();
     // Until it has been read there is nothing to do with it.
@@ -150,8 +157,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await told.locator(".ok-row-main").click();
     await panel(page).getByText(/^Contestó Olga Ejemplo, hoy a las /).waitFor();
     assert.equal(await panel(page).locator(".ok-known-text").innerText(), ANSWER);
-    // On a computer the list has not gone anywhere: its own way closes what is open.
-    await (wide ? page.getByRole("link", { name: /^Avisos/ }).click() : page.goBack());
+    assert.equal(await told.count(), 1, "opening a reply leaves it unread");
+    await page.locator(".ok-lead-do").getByRole("button", { name: /^Visto/ }).click();
     await panel(page).waitFor({ state: "detached" });
     await page.locator(".ok-list-area[aria-busy=false]").waitFor();
     // Read, it goes with the ones that were seen, once the list has been read again.
@@ -310,7 +317,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const twice = async (at, one) => { await one.scrollIntoViewIfNeeded(); const where = await middle(one); await quickly(at, [...where, 0], [...where, 180]); await calm(at); };
     const id = await client(page, QUICK);
     assert.equal((await olga.api(`/api/bff/v1/clients/${id}/context/${crypto.randomUUID()}`, "PUT", { version: 0, title: TEXT, text: "De siete a tres." })).status, 200);
-    for (const one of [page, desk]) one.on("request", (own) => own.method() !== "GET" && own.url().includes("/requests/") && sent.push(own.method() + own.url().replace(/.*\/requests\/[^/]+/, "")));
+    // That Bea has had in sight an answer from before is told by itself (oiksys-requests-v1.md, «That it was answered»): no press sends it.
+    for (const one of [page, desk]) one.on("request", (own) => own.method() !== "GET" && own.url().includes("/requests/") && !own.url().endsWith("/opened") && sent.push(own.method() + own.url().replace(/.*\/requests\/[^/]+/, "")));
 
     await block(page).getByText(TEXT, { exact: true }).or(button(block(page), "Preguntar")).first().waitFor();
     await twice(page, button(block(page), "Preguntar"));
@@ -333,7 +341,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
       await desk.goto(demo.address + HOME);
       await row(desk, QUESTION).waitFor();
       // Whoever has not touched anything sees each thing go to its place while it is read.
-      await desk.locator(".ok-list-area[aria-busy=false]").waitFor();
+      await homeReady(desk);
       let at = await middle(row(desk, QUESTION));
       if (touch) { await desk.evaluate((by) => scrollBy(0, by), at[1] - y); at = [x, (await middle(row(desk, QUESTION)))[1]]; assert.ok(Math.abs(at[1] - y) < 8, `the row is ${at[1] - y} from the button`); }
       await desk.evaluate(() => { globalThis.pressed = []; addEventListener("pointerdown", ({ timeStamp }) => globalThis.pressed.push(timeStamp), { capture: true }); });
@@ -348,7 +356,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await desk.unroute("**/approve");
 
     await twice(desk, button(panel(desk), "Escribir la respuesta"));
-    // Long enough for «Aprobar» to be where the bar of the phone comes back.
+    // Long enough to bring «Aprobar» to the bottom of the usable page, just above the phone bar.
     await form(desk).locator("textarea").fill(Array.from({ length: 24 }, (_, n) => `Día ${n + 1}: lo recoge la encargada.`).join("\n"));
     await twice(desk, button(form(desk), "Ver cómo queda"));
     await closed(desk);
@@ -365,9 +373,13 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const approve = button(panel(desk), "Aprobar"), where = panel(desk).getByRole("radio", { name: "Como un texto más" });
     await approve.waitFor();
     await calm(desk);
-    if (touch) await desk.evaluate((by) => scrollBy(0, by), (await middle(approve))[1] - (context.viewport.height - 36)); else await where.evaluate((it) => it.scrollIntoView({ block: "center" }));
+    if (touch) {
+      const { y: foot } = await desk.locator(".ok-bar").boundingBox(), { y, height } = await approve.boundingBox();
+      await desk.evaluate((by) => scrollBy(0, by), y + height - foot + 8);
+      const bottom = await approve.evaluate((it) => it.getBoundingClientRect().bottom);
+      assert.ok(bottom <= foot && foot - bottom < 16, `«Aprobar» ends at ${bottom}, the bar starts at ${foot}`);
+    } else await where.evaluate((it) => it.scrollIntoView({ block: "center" }));
     const last = await middle(approve);
-    if (touch) assert.ok(Math.abs(last[1] - (context.viewport.height - 36)) < 8, `«Aprobar» is at ${last[1]}`);
     await desk.evaluate(() => { globalThis.samePage = true; });
     // Where it goes, and at once the button, twice.
     await quickly(desk, [...await middle(where), 0], [...last, 0], [...last, 180]);
@@ -382,11 +394,14 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await opens(desk, QUESTION);
     await writes(desk, "La encargada.");
     const one = "/api/bff/v1/requests/" + new URL(desk.url()).searchParams.get("abre").split(":")[1], kept = panel(desk).locator(".ok-kept-text p"), read = button(panel(desk), "He leído el cambio"), approve = button(panel(desk), "Aprobar");
-    desk.on("request", (own) => own.method() !== "GET" && sent.push(own.method()));
+    // What she has half written is kept for her as she writes (docs/contracts/oiksys-unsent-v1.md): that is not sending it.
+    desk.on("request", (own) => own.method() !== "GET" && !own.url().endsWith("/api/bff/v1/unsent") && sent.push(own.method()));
     // From another place, while this page looks at it; and the page reads again by itself, as on coming back to its tab. It ends when the page has
     // what came: a finger that is lifted before that approves what was in front, and it is the server that refuses it.
-    const change = async (text) => { const { draft } = (await other.api(one)).body.request; assert.equal((await other.api(one + "/draft", "PUT", { draft_id: draft.id, title: "Pedidos", text })).status, 200); };
-    const back = async () => { const again = desk.waitForResponse((answer) => answer.url().endsWith(one)); await desk.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await (await again).finished(); await desk.evaluate(() => new Promise((done) => setTimeout(done, 100))); };
+    let wrote = "";
+    const change = async (text) => { wrote = text; const { draft } = (await other.api(one)).body.request; assert.equal((await other.api(one + "/draft", "PUT", { draft_id: draft.id, title: "Pedidos", text })).status, 200); };
+    // The reading that brings it, or that says that the question is gone, and not one that was already on its way.
+    const back = async () => { const again = desk.waitForResponse(async (answer) => answer.url().endsWith(one) && (answer.status() === 404 || (await answer.text().catch(() => "")).includes(wrote))); await desk.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await (await again).finished(); await desk.evaluate(() => new Promise((done) => setTimeout(done, 100))); };
     // Who wrote it: another device of hers, somebody else, or her agent.
     let by = {};
     await desk.route("**" + one, async (route) => { const response = await route.fetch(), body = await response.json(); await route.fulfill({ response, json: { ...body, request: { ...body.request, ...by } } }); });
@@ -454,9 +469,10 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     // The answer takes more than a second, and somebody changes the text before it is approved.
     await desk.route("**/approve", async (route) => { await write(await one(), "A 120 días."); const response = await route.fetch(); await new Promise((done) => setTimeout(done, 1200)); await route.fulfill({ response }); });
     const where = await middle(button(panel(desk), "Esto ya lo contesta: Cómo paga"));
+    const on = pressesOn(desk, where, [400, 700]);
     await presses(desk, touch, 0, where);
     await panel(desk).getByText(/^Mientras lo mirabas ha cambiado/).waitFor();
-    for (const ms of [400, 700]) { await desk.waitForTimeout(ms); await presses(desk, touch, 0, where); }
+    await on;
     await reads(desk);
     const { text, confirmed } = await one(), asked = new URL(desk.url()).searchParams.get("abre").split(":")[1];
     assert.deepEqual([sent, text, confirmed, (await other.api("/api/bff/v1/requests/" + asked)).body.request.state], [["POST"], "A 120 días.", null, "waiting"]);
@@ -486,9 +502,10 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
       await calm(desk);
       const where = await middle(approve);
       await put(lines(to, "Ahora"));
+      const on = pressesOn(desk, where, [600, 600]);
       await presses(desk, touch, 0, where);
       await read.waitFor();
-      for (let n = 0; n < 2; n++) { await desk.waitForTimeout(800); await presses(desk, touch, 0, where); }
+      await on;
       await calm(desk);
       assert.deepEqual([await state(), await read.count(), await approve.count()], ["drafted", 1, 0], `${from} → ${to}`);
       // It is read from its beginning, and the notice and its button are in sight above it.
@@ -514,6 +531,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await button(form(page), "Retirar").click();
     await page.locator(".ok-done", { hasText: "Ya tiene respuesta" }).waitFor();
     await block(page).getByText(`Contesta a tu pregunta: «${QUESTION}»`).waitFor();
+    // What is known and what they had asked are two answers, and the second one may come later.
+    await block(page).locator(".ok-asked").waitFor({ state: "detached" });
     assert.deepEqual([await block(page).getByText("La encargada.").count(), await block(page).locator(".ok-asked").count(), (await olga.api(one)).body.request.state], [1, 0, "answered"]);
   });
 
@@ -530,10 +549,10 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const waits = async () => (await other.api("/api/bff/v1/requests")).body.to_answer.filter(({ question }) => ASKED.includes(question));
     for (const { id, question } of await waits()) assert.equal((await other.api(`/api/bff/v1/requests/${id}/draft`, "PUT", { draft_id: null, title: question.slice(1, -1), text: "El lunes." })).status, 200);
     // Only these questions wait for her, so that when one goes the other one leads, and after that one nothing does: a text that another walk has left without confirming would.
-    await desk.route((url) => !/^\/(api\/bff\/v1\/requests|auth)\//.test(url.pathname), (route) => (route.request().resourceType() === "fetch" ? route.abort() : route.continue()));
+    await desk.route((url) => !/^\/(api\/bff\/v1\/(requests\/|unsent$)|auth\/)/.test(url.pathname), (route) => (route.request().resourceType() === "fetch" ? route.abort() : route.continue()));
     await desk.route((url) => url.pathname === "/api/bff/v1/requests", async (route) => { const response = await route.fetch(), body = await response.json(); await route.fulfill({ response, json: { ...body, to_answer: body.to_answer.filter(({ question }) => ASKED.includes(question)) } }); });
     await desk.goto(demo.address + HOME);
-    await desk.locator(".ok-list-area[aria-busy=false]").waitFor();
+    await homeReady(desk);
     const title = desk.locator("#ok-lead-title"), led = async () => (await title.innerText()).replace(/\s+/g, " ");
     if (touch) await desk.locator(".ok-list-area .ok-row-main").first().click();
     await title.waitFor();
@@ -545,19 +564,19 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await approve.scrollIntoViewIfNeeded();
     await calm(desk);
     const at = await middle(approve);
-    // The second press comes as soon as there is something else to press there, or a second after the page has changed.
-    const again = desk.evaluate(([x, y]) => new Promise((done) => {
+    // The second press comes as soon as there is something else to press there. On a phone the list comes back instead, and it is a second after.
+    const again = desk.evaluate(([x, y, most]) => new Promise((done) => {
       const now = () => document.querySelector("#ok-lead-title, #ok-panel-title")?.textContent, before = now();
       let since = null;
       const timer = setInterval(() => {
         const one = document.elementFromPoint(x, y), key = one?.closest("a, button, label")?.textContent.trim() ?? "";
         if (now() !== before) since ??= performance.now();
-        if (since === null || (!key && performance.now() - since < 1000)) return;
+        if (since === null || (!key && performance.now() - since < most)) return;
         clearInterval(timer);
         one?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window, detail: 1, clientX: x, clientY: y }));
         done([key, Math.round(performance.now() - since)]);
       }, 20);
-    }), at);
+    }), [...at, touch ? 1_000 : 30_000]);
     await presses(desk, touch, 0, at);
     const [key, ms] = await again;
     await calm(desk);

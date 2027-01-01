@@ -79,6 +79,8 @@
   "fillFailed": "No se ha podido leer cómo está la empresa, y no se ha cambiado nada. El portal tiene que estar abierto: mira oiksys status.",
   "fillUnknown": "No se sabe si se ha hecho. Repite la orden: lo que ya esté hecho no se hace otra vez, y lo dirá.",
   "planeKey": "Clave personal de Plane (no se ve ni se guarda): ",
+  "planeHidden": "Aquí no se puede esconder la clave mientras se escribe, y no se ha pedido. Da la orden en un terminal, sin redirigir nada.",
+  "planeCut": "Cortado. No se ha escrito ninguna lista.",
   "planeAddress": "Esa no es la dirección de un espacio de Plane. Es la que muestra el navegador, como https://plane.example.test/demo",
   "planeKeyWrong": "Plane no acepta esa clave, o quien la hizo no está en ese espacio.",
   "planeSlow": "Plane pide esperar: esa clave ha preguntado demasiado. Repite la orden dentro de un minuto.",

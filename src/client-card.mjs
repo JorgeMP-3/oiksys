@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { exactly, fail, invalid, iso, written } from "./context.mjs";
 import { LOOK, lookOf, seenClients } from "./my-clients.mjs";
 import { drawInTurn, pixelPng } from "./pixel-png.mjs";
+import { sharing } from "./client-sharing.mjs";
 import { UUID } from "./roles.mjs";
 import { MOST, colourOf, goodEmail, goodPhone } from "../public/_frame/v1/client-card-model.js";
 import { groundOf } from "../public/_frame/v1/company-logo.js";
@@ -54,6 +55,27 @@ export class ClientCards {
     const rows = await tx.query(`SELECT * FROM oiksys_client_contacts WHERE client_id = $1${id ? " AND id = $2" : ""} ORDER BY created_at, id`, id ? [clientId, id] : [clientId]);
     const who = await this.context.people(tx, rows.map(row => row.person));
     return rows.map(row => ({ id: row.id, version: row.version, ...Object.fromEntries(CONTACT.map(key => [key, row[key]])), changed: { by: who(row.person), at: iso(row.at) } }));
+  }
+
+  /** The portal directory only. Keep contacts out of the catalogue capability that tools and agents can call. */
+  async directory(identity, planeKnown) {
+    return this.permissions.snapshot(async tx => {
+      const clients = await seenClients(this.permissions, identity, planeKnown, tx);
+      const contacts = await tx.query(`SELECT client_id, name, role, phone, email FROM oiksys_client_contacts
+        WHERE client_id = ANY($1) ORDER BY client_id, created_at, id`, [clients.map(one => one.id)]);
+      const [person] = await this.permissions.amongAll([identity.id], tx);
+      const may_write = clients.filter(({ id }) => person?.may("context", "leer", id) && person.may("context", "editar", id)).map(one => one.id);
+      return { schema_version: "oiksys.my-contacts.v1", contacts, may_write };
+    });
+  }
+
+  /** In the registry's transaction. Without the same access as a card edit, neither the client nor its line is kept. */
+  async firstLine(tx, viewer, id, at, given) {
+    const text = line(given, "line");
+    if (!text) return;
+    await this.seen(tx, viewer, id);
+    if (!await this.mayWrite(tx, viewer.identity.id, id)) fail(403, "forbidden");
+    await this.keepCard(tx, viewer.identity.id, at, id, { version: 0, line: text, colour: null, logo: { id: null } });
   }
 
   async page(viewer, clientId) {
@@ -127,7 +149,7 @@ export class ClientCards {
   }
 }
 
-const ROUTE = /^\/api\/bff\/v1\/clients\/([^/]+)\/(?:card|contacts\/([^/]+)|logo\/([^/]+)\.png)$/;
+const ROUTE = /^\/api\/bff\/v1\/clients\/([^/]+)\/(?:card|sharing|contacts\/([^/]+)|logo\/([^/]+)\.png)$/;
 export const cardRoute = path => ROUTE.test(path);
 /** What the body of a write may weigh: the largest logo in base64, and the words. */
 export const CARD_BODY = Math.ceil(LOGO.bytes / 3) * 4 + 4096;
@@ -138,6 +160,7 @@ export async function handleCard(cards, { path, search, method, body, identity, 
   if (identity.is_guest !== false) fail(403, "forbidden");
   if (search) invalid();
   if (!(contact ? ["PUT", "DELETE"] : logo ? ["GET"] : ["GET", "PUT"]).includes(method)) fail(405, "method_not_allowed");
+  if (!contact && path.endsWith("/sharing")) return sharing(cards, viewer, clientId, method === "GET" ? undefined : await body() ?? invalid(), authorized);
   if (logo) return { image: await cards.logo(viewer, clientId, logo) };
   if (method === "GET") return cards.page(viewer, clientId);
   if (contact && !UUID.test(contact)) invalid();

@@ -1,6 +1,10 @@
 const any = names => new Intl.ListFormat("es", { type: "disjunction" }).format(names);
 const who = names => names.length ? ` Puede hacerlo ${any(names)}.` : " Ahora no lo tiene nadie que administre.";
 export default {
+  summary: (shared, cards) => [
+    shared.length ? `De ${new Intl.ListFormat("es").format(shared)} hay que quitarlo allí.` : "",
+    cards.length ? `Si tiene cuenta en ${any(cards)}, hay que cerrarla allí.` : "",
+  ].filter(Boolean).join(" "),
   needsTasks: names => "Puede que siga en su proyecto de Plane. Para comprobarlo hay que tener este cliente en Tareas." + who(names), hidden: "Un cliente que no tienes",
   notYours: (name, names) => `Puede que siga en el proyecto de ${name} en Plane. Tú no puedes comprobarlo: hay que tener ese cliente en Tareas.` + who(names),
   ownKey: "No se ha podido mirar con tu clave de Plane. Prueba otra vez en un minuto. Si sigue igual, revísala en Tareas.", key: "Tu clave de Plane",
@@ -13,7 +17,7 @@ export default {
   title: "Bajas pendientes", outside: "Accesos fuera de OikSys", pending: "Falta quitar el acceso", clear: "Todos los accesos revisados",
   out: (names) => "Fuera de " + names + ".", own: "Sus agentes personales ya no pueden entrar.",
   company: "Los agentes de empresa conservan sus propios permisos. Revisa cuáles estaban a su cargo.",
-  applications: "Aplicaciones y responsables de las bajas", detail: "El equipo verá los enlaces en Menú completo. Los cambios de responsables se aplican a las próximas bajas.",
+  applications: "Aplicaciones y responsables de las bajas", detail: "El equipo verá los enlaces en Aplicaciones. Los cambios de responsables se aplican a las próximas bajas.",
   remover: name => "Lo quita " + name,
   responsible: "Quién quita el acceso", admin: "Administración", account: "Contraseñas", mail: "Correo",
   name: "Nombre del programa", url: "Enlace para el equipo", manage: "Enlace para quitar el acceso",

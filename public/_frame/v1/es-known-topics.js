@@ -1,7 +1,7 @@
 // OikSys frame v1 · what is worth knowing of any client, in Spanish: how each thing is called when nobody has written it, and the words that say
 // that somebody has (known-topics.js). They are looked for in lower case, with their accents: «de tú» is not «de tu parte».
 
-/** The client in which the company keeps how it works, by its exact name: the same one that the connector tells the agents to look for (mcp_server.py). */
+/** The client in which the company keeps how it works, by its exact name: the same one that the connector looks for (mcp/plane_mcp/tools/client_context.py). */
 export const COMPANY = "La oficina";
 
 export default [

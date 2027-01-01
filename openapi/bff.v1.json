@@ -6251,6 +6251,7 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "line": { "type": ["string", "null"], "maxLength": 100 },
                   "plane_project_id": {
                     "type": [
                       "string",
@@ -7077,6 +7078,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "about",
+            "in": "query",
+            "required": false,
+            "description": "Only the entries whose target is that person",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ]
       }
@@ -7216,6 +7227,25 @@
             "sesion": []
           }
         ],
+        "parameters": [
+          {
+            "name": "catalogue",
+            "in": "query",
+            "required": false,
+            "description": "Only the shared program names and possible personal reminders. Cannot be combined with leaving.",
+            "schema": { "type": "string", "const": "1" }
+          },
+          {
+            "name": "leaving",
+            "in": "query",
+            "required": false,
+            "description": "Instead of the list: only what taking that person out would leave of the outside programs they use with a key of their own",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success",
@@ -7226,6 +7256,43 @@
                   "properties": {
                     "schema_version": {
                       "const": "oiksys.departures.v1"
+                    },
+                    "catalogue": {
+                      "type": "array",
+                      "description": "Shared programs without assignments or addresses. Only with catalogue=1.",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "kind"],
+                        "properties": {
+                          "id": { "type": "string" },
+                          "kind": { "enum": ["integrated", "connected", "link"] },
+                          "name": { "type": "string" }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "cards": {
+                      "type": "array",
+                      "description": "Possible reminders for installed outside programs, without any person's permissions or account data.",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "kind", "name", "personalKey"],
+                        "properties": {
+                          "id": { "type": "string" },
+                          "kind": { "const": "link" },
+                          "name": { "type": "string" },
+                          "personalKey": { "const": true }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "leaving": {
+                      "type": "array",
+                      "description": "Only with `leaving`",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "kind", "name", "personalKey"]
+                      }
                     },
                     "version": {
                       "type": "integer"
@@ -7333,13 +7400,16 @@
                       }
                     }
                   },
-                  "required": [
-                    "schema_version",
-                    "version",
-                    "programs",
-                    "departures",
-                    "projects",
-                    "confirmedProjects"
+                  "oneOf": [
+                    {
+                      "required": ["schema_version", "version", "programs", "cards", "departures", "projects", "confirmedProjects"]
+                    },
+                    {
+                      "required": ["schema_version", "catalogue", "cards"]
+                    },
+                    {
+                      "required": ["schema_version", "leaving"]
+                    }
                   ]
                 }
               }
@@ -9675,6 +9745,171 @@
         ]
       }
     },
+    "/api/bff/v1/my-arrival": {
+      "get": {
+        "operationId": "bff.my-arrival",
+        "summary": "Who invited the caller and who gave them their clients",
+        "description": "Only in the first seven days since the caller first signed in, and only of the caller.",
+        "x-oiksys-sin-capacidad": "Personal data of the caller for the home page only; not published as a catalogue capability.",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The arrival of the caller, or null when they are not new.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schema_version",
+                    "arrival"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.bff-my-arrival.v1"
+                    },
+                    "arrival": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "additionalProperties": false,
+                      "required": [
+                        "invited",
+                        "ask",
+                        "given"
+                      ],
+                      "properties": {
+                        "invited": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "by",
+                            "at"
+                          ],
+                          "properties": {
+                            "by": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          }
+                        },
+                        "ask": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "additionalProperties": false,
+                          "required": [
+                            "name"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "given": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "client",
+                              "by",
+                              "at"
+                            ],
+                            "properties": {
+                              "client": {
+                                "type": "string"
+                              },
+                              "by": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "at": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Session required"
+          },
+          "403": {
+            "description": "Team session required"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "It cannot be read"
+          }
+        }
+      }
+    },
     "/api/bff/v1/administrators": {
       "get": {
         "operationId": "bff.administrators",
@@ -10027,6 +10262,49 @@
             "sesion": []
           }
         ]
+      }
+    },
+    "/api/bff/v1/profile-permissions": {
+      "get": {
+        "operationId": "profile.permissions",
+        "summary": "The signed-in team member's current grants and where each comes from",
+        "x-oiksys-sin-capacidad": "The profile alone reads who assigned personal exceptions. Tools use bff.my-permissions without those names.",
+        "security": [{ "sesion": [] }],
+        "responses": {
+          "200": {
+            "description": "As my-permissions, with origin on granted actions. No names of roles, email addresses, other people's permissions or past scopes.",
+            "content": { "application/json": { "schema": {
+              "type": "object", "required": ["schema_version", "apps"],
+              "properties": {
+                "schema_version": { "const": "oiksys.bff-my-permissions.v1" },
+                "apps": { "type": "array", "items": {
+                  "type": "object", "required": ["id", "per_client", "actions"],
+                  "properties": {
+                    "id": { "type": "string" }, "per_client": { "type": "boolean" },
+                    "label": { "type": "string" }, "action_labels": { "type": "object", "additionalProperties": { "type": "string" } },
+                    "actions": { "type": "object", "additionalProperties": {
+                      "type": "object", "additionalProperties": false, "required": ["all", "clients"],
+                      "properties": {
+                        "all": { "type": "boolean" }, "clients": { "type": "array", "items": { "type": "string" } },
+                        "origin": { "oneOf": [
+                          { "type": "object", "additionalProperties": false, "required": ["kind"], "properties": { "kind": { "enum": ["role", "team"] } } },
+                          { "type": "object", "additionalProperties": false, "required": ["kind", "at", "by"], "properties": {
+                            "kind": { "const": "personal" }, "at": { "type": "integer", "description": "Last change in Unix milliseconds" }, "by": { "type": ["string", "null"] }
+                          } }
+                        ] }
+                      }
+                    } }
+                  }
+                } }
+              }
+            } } }
+          },
+          "400": { "description": "No parameters allowed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "401": { "description": "No session", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "403": { "description": "Guest or probe", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "405": { "description": "Not a GET", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "503": { "description": "Unavailable permissions, person or client list", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
       }
     },
     "/api/bff/v1/my-name": {
@@ -12604,6 +12882,8 @@
                               "purpose": { "type": ["string", "null"] },
                               "things": { "type": "integer", "minimum": 1, "description": "How many it was going to change" },
                               "closed": { "const": true },
+                              "changed": { "const": true, "description": "The agent changed it while it waited: prepared_at is when it prepared what there is now" },
+                              "taken": { "const": true, "description": "With withdrawn: the agent itself took it back" },
                               "prepared_at": { "type": "string", "format": "date-time" },
                               "yes_at": { "type": ["string", "null"], "format": "date-time" },
                               "state": { "const": "waiting" },
@@ -12737,6 +13017,7 @@
                                 ],
                                 "description": "Where it can be looked for in the program outside: the task, or the tasks of the client of a list where nobody knows something"
                               },
+                              "for_you": { "const": true, "description": "Instead of `to`: a new task that was for that same person" },
                               "to": {
                                 "type": "object",
                                 "additionalProperties": false,
@@ -12754,6 +13035,8 @@
                                   }
                                 }
                               },
+                              "changed": { "const": true, "description": "The agent changed it while it waited: prepared_at is when it prepared what there is now" },
+                              "taken": { "const": true, "description": "With withdrawn: the agent itself took it back" },
                               "prepared_at": {
                                 "type": "string",
                                 "format": "date-time"
@@ -12983,6 +13266,8 @@
                                     ],
                                     "description": "What the card of the program calls it now, or null when it no longer has it"
                                   },
+                                  "changed": { "const": true, "description": "The agent changed it while it waited: prepared_at is when it prepared what there is now" },
+                                  "taken": { "const": true, "description": "With withdrawn: the agent itself took it back" },
                                   "prepared_at": {
                                     "type": "string",
                                     "format": "date-time"
@@ -13119,16 +13404,18 @@
                         ],
                         "properties": {
                           "reads": { "type": "array", "items": {
-                            "type": "object", "required": ["id", "purpose", "stamp", "allowed"], "additionalProperties": false,
+                            "type": "object", "required": ["id", "app", "purpose", "stamp", "allowed"], "additionalProperties": false,
                             "properties": {
+                              "app": { "type": "string", "minLength": 1, "description": "Name of the program" },
                               "disabled": { "type": "string", "minLength": 1, "description": "Program disabled for agents by the company" },
                               "id": { "type": "string" }, "purpose": { "type": "string" },
                               "stamp": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "allowed": { "type": "boolean" }
                             }
                           } },
                           "proposals": { "type": "array", "items": {
-                            "type": "object", "required": ["id", "purpose", "stamp", "allowed", "proposal"], "additionalProperties": false,
+                            "type": "object", "required": ["id", "app", "purpose", "stamp", "allowed", "proposal"], "additionalProperties": false,
                             "properties": {
+                              "app": { "type": "string", "minLength": 1, "description": "Name of the program" },
                               "disabled": { "type": "string", "minLength": 1, "description": "Program disabled for agents by the company" },
                               "id": { "type": "string" }, "purpose": { "type": "string" },
                               "stamp": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "allowed": { "type": "boolean" }, "proposal": { "const": true }
@@ -13301,6 +13588,58 @@
         }
       }
     },
+    "/api/bff/v1/proposal-card": {
+      "get": {
+        "operationId": "agent.proposalCard",
+        "summary": "What I could read before deciding on a proposal of my own agent",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "Only the person whose agent proposed it and only while every client is still visible. No administrative or service access.",
+        "parameters": [{ "name": "id", "in": "query", "description": "Absent for the identifiers alone", "schema": { "type": "string", "format": "uuid" } }],
+        "responses": {
+          "200": { "description": "Identifiers only, or one retained card. Private, no-store.", "content": { "application/json": { "schema": {
+            "type": "object", "additionalProperties": false, "required": ["schema_version"],
+            "oneOf": [{ "required": ["available"], "maxProperties": 2 }, { "required": ["id", "operation", "subject", "decision", "parts"], "maxProperties": 6 }],
+            "properties": {
+              "schema_version": { "const": "oiksys.proposal-card.v1" },
+              "available": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+              "id": { "type": "string", "format": "uuid" }, "operation": { "type": "string" }, "subject": { "type": "string" },
+              "decision": { "enum": ["yes", "no", "unanswered"] },
+              "parts": { "type": "array", "minItems": 1, "items": {
+                "type": "object", "additionalProperties": false, "required": ["text"],
+                "oneOf": [{ "required": ["to", "result"] }, { "required": ["message", "result"] }, { "required": ["client", "items", "without"] }],
+                "properties": {
+                  "text": { "type": ["string", "null"] }, "to": { "type": "string" }, "name": { "type": "string", "description": "The contact name as shown for a new letter" },
+                  "result": { "enum": ["done", "differs", "none", "unknown", null] },
+                  "message": { "type": "object", "additionalProperties": false, "required": ["place", "where", "account"], "properties": {
+                    "place": { "type": "string" }, "where": { "type": "string" }, "account": { "type": ["string", "null"] },
+                    "from": { "type": "string" }, "adds": { "type": "string" }
+                  } },
+                  "client": { "type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+                  "items": { "type": "array", "minItems": 1, "items": {
+                    "type": "object", "additionalProperties": false, "required": ["title", "who", "labels", "due", "result"],
+                    "properties": {
+                      "title": { "type": "string" }, "due": { "type": ["string", "null"], "format": "date" }, "was": { "type": ["string", "null"], "format": "date" },
+                      "who": { "type": "array", "items": { "type": "string" } }, "labels": { "type": "array", "items": { "type": "string" } },
+                      "notes": { "type": "array", "items": { "type": "string" } }, "result": { "enum": ["done", "differs", "none", "unknown", null] }
+                    }
+                  } },
+                  "without": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["kind"], "properties": {
+                    "kind": { "enum": ["person", "label", "pictures", "mentions", "links"] }, "name": { "type": "string" },
+                    "count": { "type": "integer" }, "item": { "type": "integer" }
+                  } } }
+                }
+              } }
+            }
+          } } } },
+          "400": { "description": "Invalid query" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Not a team session" },
+          "404": { "description": "Unknown, not mine, no longer kept or no longer accessible" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
     "/api/bff/v1/proposals": {
       "get": {
         "operationId": "agent.myLists",
@@ -13335,7 +13674,9 @@
           { "type": "object", "additionalProperties": false, "required": ["id", "decision", "seen", "choice"],
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "answer" }, "seen": { "type": "string", "description": "The one of the list that was on the screen" }, "choice": { "type": "string", "maxLength": 40, "description": "One of the choices of the question that is in the part" } } },
           { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
-            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["undo", "discard", "read"] } } }
+            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "discard" }, "at": { "type": "string", "format": "date-time", "description": "The one of the list that was on the screen. Without it, only one that the agent never changed can be discarded" } } },
+          { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
+            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["undo", "read"] } } }
         ] } } } },
         "responses": {
           "200": { "description": "It was written down. After a yes, the list says how it goes", "content": { "application/json": { "schema": {
@@ -13346,7 +13687,57 @@
           "403": { "description": "Forbidden" },
           "404": { "description": "Not of this person, already decided, or of something they no longer have" },
           "405": { "description": "Method not allowed" },
-          "409": { "description": "changed: it is no longer what was on the screen. program_off: the company has the program turned off for agents. Nothing was done. begun: it is too late to take the yes back" },
+          "409": { "description": "changed: it is no longer what was on the screen, or its person has written other words over the ones of this yes and has not sent them (oiksys-unsent-v1.md). Of a no, the agent has changed it since. program_off: the company has the program turned off for agents. Nothing was done. begun: it is too late to take the yes back" },
+          "413": { "description": "Body too large" },
+          "415": { "description": "JSON required" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
+    "/api/bff/v1/unsent": {
+      "get": {
+        "operationId": "unsent.list",
+        "summary": "What I have written in Inicio over something that waits for me, and have not sent",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "Only the person reads what they have not sent. No agent hears of it, nor whoever administers (oiksys-unsent-v1.md).",
+        "responses": {
+          "200": { "description": "Only what they can still send, the oldest first", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["unsent"], "additionalProperties": false, "properties": {
+              "unsent": { "type": "array", "items": { "type": "object", "required": ["thing", "words", "mark", "at"], "additionalProperties": false, "properties": {
+                "thing": { "type": "string", "pattern": "^(change|send|request|say):[0-9a-f-]{36}$" },
+                "words": { "type": "object", "description": "As the page wrote them" },
+                "mark": { "type": "string", "format": "uuid" }, "at": { "type": "string", "format": "date-time" } } } }
+            }
+          } } } },
+          "400": { "description": "Invalid query" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden: also for a guest, and without Origin and CSRF in a write" },
+          "405": { "description": "Method not allowed" },
+          "503": { "description": "Unavailable" }
+        }
+      },
+      "put": {
+        "operationId": "unsent.keep",
+        "summary": "Keep what I have written over something that waits for me, or leave nothing",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "Only the person with their session and CSRF protection. It sends nothing and decides nothing.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "additionalProperties": false, "required": ["thing", "mark", "words"], "properties": {
+            "thing": { "type": "string", "pattern": "^(change|send|request|say):[0-9a-fA-F-]{36}$", "description": "What it is written over" },
+            "mark": { "type": "string", "format": "uuid", "description": "The name of this writing, so that the page knows its own" },
+            "words": { "type": ["object", "null"], "description": "16,000 characters of JSON at most. null: nothing is kept" }
+          }
+        } } } },
+        "responses": {
+          "200": { "description": "The last one written is the one that counts", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["kept"], "additionalProperties": false, "properties": { "kept": { "type": "boolean", "description": "false once nothing is kept" },
+              "over": { "const": true, "description": "The agent had taken that change back. The words are in what stays of it in Inicio, until it is read" } }
+          } } } },
+          "400": { "description": "Another thing, another field, or words that are too long" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden: also for a guest, and without Origin and CSRF in a write" },
+          "404": { "description": "It does not wait for this person. It never says why" },
+          "405": { "description": "Method not allowed" },
           "413": { "description": "Body too large" },
           "415": { "description": "JSON required" },
           "503": { "description": "Unavailable" }
@@ -13365,13 +13756,15 @@
           "properties": {
             "person_id": { "type": "string", "format": "uuid" }, "agents_generation": { "type": "string", "format": "uuid" },
             "connection_id": { "type": "string", "format": "uuid" }, "program": { "type": "string", "minLength": 1, "maxLength": 300 },
-            "operation": { "type": "string", "maxLength": 100 }, "input": { "type": "object", "description": "What the card of that change asks for (oiksys-proposals-v1.md)" }
+            "operation": { "type": "string", "maxLength": 100 }, "input": { "type": "object", "description": "What the card of that change asks for (oiksys-proposals-v1.md)" },
+            "replaces": { "type": "string", "format": "uuid", "description": "The one that this same connection prepared, still waits and this one takes the place of" }
           }
         } } } },
         "responses": {
           "200": { "description": "Waiting for its person in Inicio", "content": { "application/json": { "schema": {
-            "type": "object", "required": ["result", "operation", "subject", "things", "until", "clients"], "properties": {
-              "result": { "const": "prepared" }, "operation": { "type": "string" }, "subject": { "type": "string" }, "things": { "type": "integer", "minimum": 1 }, "until": { "type": "string", "format": "date-time" },
+            "type": "object", "required": ["result", "id", "operation", "subject", "things", "until", "clients"], "properties": {
+              "result": { "const": "prepared" }, "id": { "type": "string", "format": "uuid", "description": "With it the same connection changes it or takes it back while it waits. The one of before, when this one took its place" }, "operation": { "type": "string" }, "subject": { "type": "string" }, "things": { "type": "integer", "minimum": 1 }, "until": { "type": "string", "format": "date-time" },
+              "for_you": { "const": true, "description": "The change could be for somebody and nobody was named: it is for the person who asks" },
               "answered": { "const": true, "description": "Only mail.reply: that letter had already been answered" }, "repeated": { "const": true, "description": "Only mail.write: a letter with the same words already went to that address, or may have" },
               "clients": { "type": "array", "items": { "type": "object", "required": ["name", "things", "without"], "properties": {
                 "name": { "type": "string" }, "things": { "type": "integer" }, "without": { "type": "boolean", "description": "Whether something does not go. What it is, only its person reads" } } } }
@@ -13380,11 +13773,39 @@
           "400": { "description": "Invalid request. field says which part of the input" },
           "401": { "description": "Authentication required" },
           "403": { "description": "Forbidden" },
-          "404": { "description": "No such change, client or task for this person and connection. It never says which" },
+          "404": { "description": "No such change, client or task for this person and connection. It never says which, except no_change, about replaces" },
           "405": { "description": "Method not allowed" },
-          "409": { "description": "already_proposed, program_off, or refused with its reason" },
+          "409": { "description": "already_proposed, program_off, refused with its reason, or decided: what it was going to take the place of does not wait any more, and became says what there was" },
           "413": { "description": "Body too large" },
           "429": { "description": "proposal_limit, too_many_names, or try_later when the program outside is busy" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
+    "/internal/proposals/v1/withdraw": {
+      "post": {
+        "operationId": "agent.withdrawList",
+        "summary": "Take back what this same connection prepared and nobody has said yes to",
+        "security": [{ "servicioBearer": [] }],
+        "x-oiksys-sin-capacidad": "Only the connector with apps:propose, for the connection that prepared it.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "additionalProperties": false, "required": ["person_id", "agents_generation", "connection_id", "program", "change"], "properties": {
+            "person_id": { "type": "string", "format": "uuid" }, "agents_generation": { "type": "string", "format": "uuid" },
+            "connection_id": { "type": "string", "format": "uuid" }, "program": { "type": "string", "minLength": 1, "maxLength": 300 },
+            "change": { "type": "string", "format": "uuid", "description": "The id that preparing it gave" }
+          }
+        } } } },
+        "responses": {
+          "200": { "description": "It does not wait any more, and nothing was done", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["result", "operation"], "properties": { "result": { "const": "withdrawn" }, "operation": { "type": "string" } }
+          } } } },
+          "400": { "description": "Invalid request" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden" },
+          "404": { "description": "no_change: this connection has prepared nothing with that id" },
+          "405": { "description": "Method not allowed" },
+          "409": { "description": "decided: it does not wait any more, and became says what there was" },
+          "413": { "description": "Body too large" },
           "503": { "description": "Unavailable" }
         }
       }
@@ -13963,6 +14384,7 @@
                                 ],
                                 "description": "Where it can be looked for in the program outside: the task, or the tasks of the client of a list where nobody knows something"
                               },
+                              "for_you": { "const": true, "description": "Instead of `to`: a new task that was for that same person" },
                               "to": {
                                 "type": "object",
                                 "additionalProperties": false,
@@ -13980,6 +14402,8 @@
                                   }
                                 }
                               },
+                              "changed": { "const": true, "description": "The agent changed it while it waited: prepared_at is when it prepared what there is now" },
+                              "taken": { "const": true, "description": "With withdrawn: the agent itself took it back" },
                               "prepared_at": {
                                 "type": "string",
                                 "format": "date-time"
@@ -15163,6 +15587,507 @@
           }
         }
       },
+      "/api/bff/v1/my-contacts": {
+        "get": {
+          "operationId": "clientCard.directory",
+          "summary": "All contacts of the active clients this person can see",
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Private portal read containing personal data, unavailable to agents or tools.",
+          "responses": {
+            "200": {
+              "description": "All contacts of the active clients this person can see",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "contacts",
+                      "may_write"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.my-contacts.v1"
+                      },
+                      "contacts": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "client_id",
+                            "name",
+                            "role",
+                            "phone",
+                            "email"
+                          ],
+                          "properties": {
+                            "client_id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "role": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "phone": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "email": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "may_write": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Parameters are not accepted"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "Not permitted"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "The list could not be read"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/archived-clients": {
+        "get": {
+          "operationId": "clientRegistry.archived",
+          "summary": "Archived clients with their last archive entry, for administrators",
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Private portal read containing personal data, unavailable to agents or tools.",
+          "responses": {
+            "200": {
+              "description": "Archived clients with their last archive entry, for administrators",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "clients"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.archived-clients.v1"
+                      },
+                      "clients": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "name",
+                            "state",
+                            "version",
+                            "archived"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "const": "archived"
+                            },
+                            "version": {
+                              "type": "integer"
+                            },
+                            "archived": {
+                              "oneOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "by",
+                                    "at"
+                                  ],
+                                  "properties": {
+                                    "by": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": [
+                                        "id",
+                                        "display_name"
+                                      ],
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "display_name": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    },
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Parameters are not accepted"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "Not permitted"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "The list could not be read"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/clients/{client}/sharing": {
+        "get": {
+          "operationId": "clientCard.sharing",
+          "summary": "Who can see this entry and whose access this administrator can change",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Administrators who see the client only. The permission store checks the actor and target again on every change.",
+          "responses": {
+            "200": {
+              "description": "Who can see this entry and whose access this administrator can change",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "client",
+                      "created_by_me_at",
+                      "version",
+                      "people"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.client-sharing.v1"
+                      },
+                      "client": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "created_by_me_at": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date-time"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "people": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "display_name",
+                            "role",
+                            "inherited",
+                            "sees",
+                            "all",
+                            "editable",
+                            "in_plane_project",
+                            "opens"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "display_name": {
+                              "type": "string"
+                            },
+                            "role": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "inherited": {
+                              "type": "boolean"
+                            },
+                            "sees": {
+                              "type": "boolean"
+                            },
+                            "all": {
+                              "type": "boolean"
+                            },
+                            "editable": {
+                              "type": "boolean"
+                            },
+                            "in_plane_project": {
+                              "type": "boolean",
+                              "description": "The last stored projects include this client's current project. Not a live check."
+                            },
+                            "opens": {
+                              "type": "array",
+                              "description": "For an editable person, which actions the directory assignment lets through for this client.",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": ["id", "label", "actions"],
+                                "properties": {
+                                  "id": { "type": "string" },
+                                  "label": { "type": "string" },
+                                  "actions": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["id", "label"],
+                                      "properties": {
+                                        "id": { "type": "string" },
+                                        "label": { "type": ["string", "null"] }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "Administrator or assignment not allowed"
+            },
+            "404": {
+              "description": "The client, the contact or the picture does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        },
+        "put": {
+          "operationId": "clientCard.share",
+          "summary": "Give or take just this client, leaving all-client assignments alone",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "version",
+                    "client_name",
+                    "user_id",
+                    "display_name",
+                    "role",
+                    "give",
+                    "inherit"
+                  ],
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "client_name": {
+                      "type": "string"
+                    },
+                    "user_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "display_name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "give": {
+                      "type": "boolean"
+                    },
+                    "inherit": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Administrators who see the client only. The permission store checks the actor and target again on every change.",
+          "responses": {
+            "200": {
+              "description": "Give or take just this client, leaving all-client assignments alone",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "version"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.client-sharing.v1"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "Administrator or assignment not allowed"
+            },
+            "404": {
+              "description": "The client, the contact or the picture does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "The name, role, access or permission version changed"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
       "/api/bff/v1/clients/{client}/card": {
         "get": {
           "operationId": "clientCard.read",
@@ -15225,6 +16150,52 @@
                       },
                       "card": {
                         "$ref": "#/components/schemas/ClientCard"
+                      },
+                      "blocks": {
+                        "type": "array",
+                        "maxItems": 1,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "sources"
+                          ],
+                          "properties": {
+                            "id": {
+                              "const": "messages"
+                            },
+                            "sources": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 2,
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "id",
+                                  "name",
+                                  "kind",
+                                  "endpoint"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "enum": ["mail", "slack"]
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "kind": {
+                                    "enum": ["mail", "channel"]
+                                  },
+                                  "endpoint": {
+                                    "enum": ["/api/buzon/v1/mensajes", "/api/slack/v1/mensajes"]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
                       },
                       "contacts": {
                         "type": "array",
@@ -15912,6 +16883,100 @@
           }
         }
       },
+      "/api/bff/v1/clients/{client}/colleagues": {
+        "get": {
+          "operationId": "context.colleagues",
+          "summary": "Who else can read this client and its texts",
+          "parameters": [
+            {
+              "name": "client",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+              }
+            }
+          ],
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "For the portal. The team member must be able to read both the active client and its texts.",
+          "responses": {
+            "200": {
+              "description": "All the other current readers, counted when their names cannot be shown",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "client_id",
+                      "people",
+                      "unnamed"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.client-colleagues.v1"
+                      },
+                      "client_id": {
+                        "type": "string",
+                        "pattern": "^cl_[0-9a-hjkmnp-tv-z]{26}$"
+                      },
+                      "people": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      },
+                      "unnamed": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "Unknown, archived or hidden client"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
       "/api/bff/v1/clients/{client}/request-areas": {
         "get": {
           "operationId": "request.areas",
@@ -16340,7 +17405,7 @@
               "description": "Method not allowed"
             },
             "409": {
-              "description": "That area cannot answer, or the identifier is already another question"
+              "description": "That area cannot answer, or the identifier is already another question. corrected: it is the question of their agent, and they have written other words over it and not sent them (oiksys-unsent-v1.md)"
             },
             "413": {
               "description": "The body is too large"
@@ -16767,7 +17832,7 @@
               "description": "Method not allowed"
             },
             "409": {
-              "description": "The draft or what is known of the client changed, or it is already answered"
+              "description": "The draft or what is known of the client changed, or it is already answered. corrected: they have half written another answer (oiksys-unsent-v1.md)"
             },
             "413": {
               "description": "The body is too large"
@@ -16885,7 +17950,7 @@
               "description": "Method not allowed"
             },
             "409": {
-              "description": "Something was said since, it is answered or not sent, the conversation is full, or that identifier has other words"
+              "description": "Something was said since, it is answered or not sent, the conversation is full, or that identifier has other words. corrected: it is the message of their agent, and they have written other words over it (oiksys-unsent-v1.md)"
             },
             "413": {
               "description": "The body is too large"
@@ -17074,6 +18139,93 @@
             },
             "409": {
               "description": "Something was said since, or it is answered"
+            },
+            "413": {
+              "description": "The body is too large"
+            },
+            "415": {
+              "description": "The body is not JSON"
+            },
+            "503": {
+              "description": "It cannot be read or kept: never an empty answer"
+            }
+          }
+        }
+      },
+      "/api/bff/v1/requests/{id}/opened": {
+        "post": {
+          "operationId": "request.opened",
+          "summary": "Say that whoever asked has opened the answer",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "security": [
+            {
+              "sesion": []
+            }
+          ],
+          "x-oiksys-sin-capacidad": "Each request is decided by the permission of the person on that client and by their area; it is for the pages of the portal, not a catalogue capability.",
+          "responses": {
+            "200": {
+              "description": "The request as it is now",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "schema_version",
+                      "request"
+                    ],
+                    "properties": {
+                      "schema_version": {
+                        "const": "oiksys.requests.v1"
+                      },
+                      "request": {
+                        "$ref": "#/components/schemas/Request"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid request"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "A guest, or without the permission for it"
+            },
+            "404": {
+              "description": "The request or the client does not exist or is not for this person, without saying which"
+            },
+            "405": {
+              "description": "Method not allowed"
+            },
+            "409": {
+              "description": "not_answered: nobody has answered it"
             },
             "413": {
               "description": "The body is too large"
@@ -18180,6 +19332,481 @@
         }
       }
     },
+    "/internal/app-reads/v1/guides": {
+      "post": {
+        "operationId": "agent.guides",
+        "summary": "Give an agent the guides of Ayuda that its person can open",
+        "security": [
+          { "servicioBearer": [] }
+        ],
+        "x-oiksys-sin-capacidad": "Only the connector with apps:read. Nothing in it is of a person nor of a client.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["person_id", "agents_generation", "connection_id", "program", "words"],
+                "properties": {
+                  "person_id": { "type": "string", "format": "uuid" },
+                  "agents_generation": { "type": "string", "format": "uuid" },
+                  "connection_id": { "type": "string", "format": "uuid" },
+                  "program": { "type": "string", "minLength": 1, "maxLength": 300 },
+                  "words": { "type": "string", "minLength": 2, "maxLength": 100, "description": "Words of what is done, or the title of a guide. No control or format characters." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Up to three guides with their steps, and the titles of all the ones of this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["schema_version", "found", "guides"],
+                  "properties": {
+                    "schema_version": { "const": "oiksys.agent-guides.v1" },
+                    "found": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["title", "about", "steps", "url"],
+                        "properties": {
+                          "title": { "type": "string" },
+                          "about": { "type": "string" },
+                          "steps": { "type": "array", "items": { "type": "string" } },
+                          "opens": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["name", "url"],
+                            "properties": {
+                              "name": { "type": "string" },
+                              "url": { "type": "string", "description": "The place, in the portal, or the https address of the kit" }
+                            }
+                          },
+                          "whole": { "type": "string", "description": "A longer guide with a page of its own" },
+                          "url": { "type": "string", "description": "The guide, in Ayuda" }
+                        }
+                      }
+                    },
+                    "guides": { "type": "array", "items": { "type": "string" } },
+                    "client_noun": {
+                      "type": "object",
+                      "required": ["singular", "plural", "gender"],
+                      "additionalProperties": false,
+                      "properties": {
+                        "singular": { "type": "string", "maxLength": 40 },
+                        "plural": { "type": "string", "maxLength": 40 },
+                        "gender": { "enum": ["m", "f"] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid request" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Forbidden" },
+          "404": { "description": "Not found" },
+          "405": { "description": "Method not allowed" },
+          "413": { "description": "Body too large" },
+          "429": { "description": "try_later, ten at once and then one every two seconds for each person" },
+          "503": { "description": "Unavailable, or a permission changed while it was read: ask again" }
+        }
+      }
+    },
+    "/internal/app-reads/v1/leave": {
+      "post": {
+        "operationId": "agent.leave",
+        "summary": "An agent leaves in the Inicio of its person what waits there for an answer of theirs, and says what it has seen answered",
+        "security": [
+          {
+            "servicioBearer": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Only the connector with apps:read and the consent of this person.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "person_id",
+                  "agents_generation",
+                  "connection_id",
+                  "program",
+                  "waiting",
+                  "answered"
+                ],
+                "properties": {
+                  "person_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agents_generation": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "connection_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "program": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "waiting": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "item",
+                        "about",
+                        "due"
+                      ],
+                      "properties": {
+                        "item": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{12}$",
+                          "description": "The mark that came with it when it was read"
+                        },
+                        "about": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "description": "What it is about, on one line and without any address"
+                        },
+                        "due": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date",
+                          "description": "Until when, if whoever wrote said so. Not before the day when they wrote"
+                        }
+                      }
+                    }
+                  },
+                  "answered": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{12}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What became of each one, first the ones of `answered`, and the ones that wait there now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schema_version",
+                    "items",
+                    "waiting",
+                    "limit"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.left-waiting.v1"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "item",
+                          "state"
+                        ],
+                        "properties": {
+                          "item": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{12}$"
+                          },
+                          "state": {
+                            "enum": [
+                              "left",
+                              "waiting",
+                              "done",
+                              "full",
+                              "answered",
+                              "not_there",
+                              "unknown"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "waiting": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "item",
+                          "about"
+                        ],
+                        "properties": {
+                          "item": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{12}$"
+                          },
+                          "about": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "limit": {
+                      "const": 5
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the body is wrong. `place` says which one of `waiting`, from 0, and `reason`, `address` or `day`. Nothing was left"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "409": {
+            "description": "program_off, the company turned Inicio off for agents"
+          },
+          "413": {
+            "description": "Body too large"
+          },
+          "429": {
+            "description": "try_later, ten at once and then one every five seconds for each person"
+          },
+          "503": {
+            "description": "Unavailable, or something changed while it was read: ask again"
+          }
+        }
+      }
+    },
+    "/internal/app-reads/v1/pages": {
+      "post": {
+        "operationId": "agent.privatePages",
+        "summary": "Find visible pages or read and change one private working copy",
+        "security": [{ "servicioBearer": [] }],
+        "x-oiksys-sin-capacidad": "Only the connector with apps:read, the private pages switch and this connection's grant.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object", "additionalProperties": false,
+                "required": ["person_id", "agents_generation", "connection_id", "program", "action", "input"],
+                "properties": {
+                  "person_id": { "type": "string", "format": "uuid" },
+                  "agents_generation": { "type": "string", "format": "uuid" },
+                  "connection_id": { "type": "string", "format": "uuid" },
+                  "program": { "type": "string", "minLength": 1, "maxLength": 300 },
+                  "action": { "enum": ["list", "read", "write"] },
+                  "input": {
+                    "type": "object", "additionalProperties": false,
+                    "description": "Empty for list, id for read, title, purpose and files to create, id and base to change.",
+                    "properties": {
+                      "id": { "type": "string", "format": "uuid" },
+                      "base": { "type": "string", "format": "uuid" },
+                      "title": { "type": "string", "maxLength": 75 },
+                      "purpose": { "type": "string", "maxLength": 240 },
+                      "files": { "type": "object", "propertyNames": { "enum": ["App.tsx", "es.ts", "logic.ts", "data.ts"] }, "additionalProperties": { "type": "string" } },
+                      "edits": { "type": "array", "maxItems": 30, "items": {
+                        "type": "object", "required": ["file", "find", "replace"], "additionalProperties": false,
+                        "properties": { "file": { "type": "string" }, "find": { "type": "string", "minLength": 1 }, "replace": { "type": "string" } }
+                      } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Visible catalogue and drafts, or an author's current working copy as defined in oiksys.private-pages.v1",
+            "content": { "application/json": { "schema": {
+              "type": "object",
+              "properties": {
+                "available": { "type": "array", "items": { "type": "object" } },
+                "drafts": { "type": "array", "maxItems": 6, "items": { "type": "object" } },
+                "id": { "type": "string", "format": "uuid" },
+                "revision": { "type": "string", "format": "uuid" },
+                "displayed": { "type": "string", "format": "uuid" },
+                "url": { "type": "string", "format": "uri" },
+                "state": { "enum": ["waiting", "building", "busy", "invalid", "ready"] },
+                "diagnostic": { "type": "string" },
+                "browser": {
+                  "description": "First opening of the ready revision by its author, recorded by the portal. No frame feedback.",
+                  "oneOf": [
+                    { "type": "object", "additionalProperties": false, "required": ["status"], "properties": { "status": { "const": "unopened" } } },
+                    { "type": "object", "additionalProperties": false, "required": ["status", "at"], "properties": {
+                      "status": { "const": "opened" }, "at": { "type": "string", "format": "date-time" }
+                    } }
+                  ]
+                },
+                "files": { "type": "object", "additionalProperties": { "type": "string" } }
+              }
+            } } }
+          },
+          "400": { "description": "Invalid request, limits reached or stale revision" },
+          "401": { "description": "Missing service authentication" },
+          "403": { "description": "Access refused" },
+          "404": { "description": "Operation unavailable" },
+          "405": { "description": "POST only" },
+          "413": { "description": "Too large" },
+          "503": { "description": "Catalogue unavailable" }
+        }
+      }
+    },
+    "/api/bff/v1/private-pages": {
+      "get": {
+        "operationId": "privatePage.list",
+        "summary": "Find my private pages in Applications",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "The signed-in author alone may find their private previews.",
+        "responses": {
+          "200": {
+            "description": "Unexpired pages, most recently opened first",
+            "content": { "application/json": { "schema": {
+              "type": "object", "required": ["pages"],
+              "properties": { "pages": { "type": "array", "items": {
+                "type": "object", "required": ["id", "revision", "title", "purpose", "expires", "state"],
+                "properties": {
+                  "id": { "type": "string", "format": "uuid" },
+                  "revision": { "type": "string", "format": "uuid" },
+                  "title": { "type": "string" },
+                  "purpose": { "type": "string" },
+                  "href": { "type": "string" },
+                  "expires": { "type": "integer", "description": "Unix milliseconds" },
+                  "state": { "enum": ["building", "busy", "invalid", "ready"] }
+                }
+              } } }
+            } } }
+          },
+          "400": { "description": "No query parameters" },
+          "401": { "description": "Sign in first" },
+          "403": { "description": "Access refused" },
+          "404": { "description": "Unavailable to this person" },
+          "405": { "description": "GET only" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
+    "/api/bff/v1/private-pages/{id}/{revision}": {
+      "delete": {
+        "operationId": "privatePage.erase",
+        "summary": "Remove my own draft and its preview at the confirmed revision",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "The author alone, with origin and CSRF checks. No agent or page may delete.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "revision", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "X-CSRF-Token", "in": "header", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The draft no longer occupies a place",
+            "content": { "application/json": { "schema": {
+              "type": "object", "required": ["deleted"], "properties": { "deleted": { "const": true } }
+            } } }
+          },
+          "401": { "description": "Sign in first" },
+          "403": { "description": "Access refused" },
+          "404": { "description": "Absent or changed" },
+          "405": { "description": "DELETE only" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
+    "/api/bff/v1/private-pages/{id}": {
+      "get": {
+        "operationId": "privatePage.version",
+        "summary": "Check the version displayed to its author",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "The signed-in author alone may open the private preview.",
+        "parameters": [
+          { "name": "X-Private-Draft-View", "in": "header", "description": "Required for personal reads", "schema": { "type": "string" } },
+          { "name": "X-Private-Draft-Offer", "in": "header", "description": "Recheck the personal choice", "schema": { "type": "string" } },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The displayed version, including during an edit",
+            "content": { "application/json": { "schema": {
+              "type": "object", "required": ["id", "nombre", "version"],
+              "properties": { "expiry_notice": { "type": "string", "description": "Expiry notice for the author during the final week only" }, "offered": { "type": "boolean" }, "id": { "type": "string", "format": "uuid" }, "nombre": { "type": "string" }, "version": { "type": "string", "format": "uuid" } }
+            } } }
+          },
+          "401": { "description": "Sign in first" },
+          "403": { "description": "Access refused" },
+          "404": { "description": "Unavailable to this person" },
+          "405": { "description": "GET only" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
+    "/api/bff/v1/private-pages/{id}/{version}/{person}/{capability}": {
+      "get": {
+        "operationId": "privatePage.invented",
+        "summary": "Read an invented answer or a restricted answer after an author press",
+        "security": [{ "sesion": [] }],
+        "x-oiksys-sin-capacidad": "The author alone may read. Personal answers also require the original live connection and a document-bound view.",
+        "parameters": [
+          { "name": "X-Private-Draft-View", "in": "header", "description": "Required for personal reads", "schema": { "type": "string" } },
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "version", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "person", "in": "path", "required": true, "schema": { "enum": ["vera", "leo", "mine"] } },
+          { "name": "capability", "in": "path", "required": true, "schema": { "enum": ["bff.my-name", "bff.my-clients", "bff.my-team", "appointments.next@1", "plane-tasks.mine@1", "get_client_context"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "The selected response according to oiksys.private-pages.v1. Additional reads return items, message and unavailable.",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "schema_version": { "type": "string" } } } } }
+          },
+          "400": { "description": "Unrecognised input" },
+          "401": { "description": "Sign in first" },
+          "403": { "description": "Access refused" },
+          "404": { "description": "Unavailable to this person" },
+          "405": { "description": "GET only" },
+          "503": { "description": "Unavailable" }
+        }
+      }
+    },
     "/internal/app-reads/v1/home": {
       "post": {
         "operationId": "agent.home",
@@ -18239,7 +19866,7 @@
                           "wrote": { "type": "array", "description": "What somebody wrote, in their very words", "items": { "type": "object", "additionalProperties": false, "required": ["text"], "properties": { "by": { "type": "string" }, "text": { "type": "string" }, "when": { "type": "string" } } } },
                           "text": { "type": "string" },
                           "since": { "type": "string" },
-                          "by_agent": { "type": "string" },
+                          "by_agent": { "type": "string" }, "change": { "type": "string", "format": "uuid", "description": "Only of what this same agent prepared and nobody has said yes to: with it, it is changed or taken back (oiksys-proposals-v1.md)" }, "checked": { "type": "string", "description": "How the signature of the letter was, only of one that an agent left there" },
                           "result": { "type": "string", "description": "How a change ended, as its page says it" },
                           "why": { "type": "string", "description": "What stopped what was not done. Of what nobody knows there is none" },
                           "url": { "type": "string", "description": "Where it opens, in the portal" }
@@ -18285,6 +19912,24 @@
                         }
                       }
                     },
+                    "answers": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "description": "What this person asked and has been answered, until they open it. They are over what waits and are not in `count`, nor in `notices`. Not there if none",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["title", "says", "from", "url"],
+                        "properties": {
+                          "title": { "type": "string", "description": "Who answered" },
+                          "says": { "type": "string", "description": "The first line of the question" },
+                          "from": { "type": "string" },
+                          "client": { "type": "object", "additionalProperties": false, "required": ["name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+                          "since": { "type": "string" },
+                          "url": { "type": "string" }
+                        }
+                      }
+                    },
                     "notices": {
                       "type": "array",
                       "description": "News that ask for nothing",
@@ -18305,7 +19950,7 @@
                           "wrote": { "type": "array", "description": "What somebody wrote, in their very words", "items": { "type": "object", "additionalProperties": false, "required": ["text"], "properties": { "by": { "type": "string" }, "text": { "type": "string" }, "when": { "type": "string" } } } },
                           "text": { "type": "string" },
                           "since": { "type": "string" },
-                          "by_agent": { "type": "string" },
+                          "by_agent": { "type": "string" }, "change": { "type": "string", "format": "uuid", "description": "Only of what this same agent prepared and nobody has said yes to: with it, it is changed or taken back (oiksys-proposals-v1.md)" }, "checked": { "type": "string", "description": "How the signature of the letter was, only of one that an agent left there" },
                           "result": { "type": "string", "description": "How a change ended, as its page says it" },
                           "why": { "type": "string", "description": "What stopped what was not done. Of what nobody knows there is none" },
                           "url": { "type": "string", "description": "Where it opens, in the portal" }
@@ -18326,6 +19971,7 @@
                           "by": { "type": "string" },
                           "by_you": { "const": true },
                           "waiting": { "const": true, "description": "Only these still wait for a yes" },
+                          "change": { "type": "string", "format": "uuid", "description": "Only of what this same agent prepared and still waits: with it, it is changed or taken back" },
                           "answer": { "type": "string" },
                           "result": { "type": "string" },
                           "why": { "type": "string" },
@@ -18353,6 +19999,7 @@
                       "type": "array",
                       "items": { "type": "string" }
                     },
+                    "outside": { "type": "array", "items": { "type": "string" }, "description": "Where somebody may be waiting that is not in Inicio, that this agent may read and leave there. Not there if none" },
                     "not_offered": {
                       "type": "array",
                       "description": "What has something in the page that no agent can read yet",
@@ -18385,7 +20032,261 @@
         }
       }
     },
-      "/api/bff/v1/proposed-texts": {
+      "/api/bff/v1/left-waiting": {
+      "get": {
+        "operationId": "leftWaiting.list",
+        "summary": "What waits for the answer of this person outside, that their agent left in their Inicio",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Only its person sees what their agent left there, and nobody gives that to somebody else; it is a page of the portal, not a catalogue capability.",
+        "responses": {
+          "200": {
+            "description": "What was written first goes first. At most five wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "schema_version",
+                    "waiting"
+                  ],
+                  "properties": {
+                    "schema_version": {
+                      "const": "oiksys.left-waiting.v1"
+                    },
+                    "waiting": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "app",
+                          "who",
+                          "address",
+                          "checked",
+                          "subject",
+                          "place",
+                          "words",
+                          "written_at",
+                          "about",
+                          "due",
+                          "program",
+                          "left_at",
+                          "answered"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "app": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "id",
+                              "name",
+                              "opens",
+                              "href"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "opens": {
+                                "type": "string"
+                              },
+                              "href": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "who": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 80,
+                            "description": "The name that whoever wrote gave, as the portal read it. Null when there is none, or when it could pass for something of ours"
+                          },
+                          "address": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 254
+                          },
+                          "checked": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 300
+                          },
+                          "subject": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 300
+                          },
+                          "place": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 200
+                          },
+                          "words": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "maxLength": 240,
+                            "description": "How what they wrote begins, in whole words"
+                          },
+                          "written_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "about": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "description": "What it is about, in the words of the agent"
+                          },
+                          "due": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date",
+                            "description": "Until when, if whoever wrote said so"
+                          },
+                          "program": {
+                            "type": "string"
+                          },
+                          "left_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "answered": {
+                            "type": "boolean",
+                            "description": "Their agent has seen that they answered it already"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "A guest"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "503": {
+            "description": "It cannot be read or kept: never an empty answer"
+          }
+        }
+      },
+      "post": {
+        "operationId": "leftWaiting.done",
+        "summary": "«Hecho»: takes one of them away, and erases its words",
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "x-oiksys-sin-capacidad": "Only its person sees what their agent left there, and nobody gives that to somebody else; it is a page of the portal, not a catalogue capability.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "done"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "done": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It is not there any more. Said twice, it is once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "done"
+                  ],
+                  "properties": {
+                    "done": {
+                      "const": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "It is not in the Inicio of this person"
+          },
+          "405": {
+            "description": "Method not allowed"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "415": {
+            "description": "Unsupported media type"
+          },
+          "503": {
+            "description": "It cannot be read or kept: never an empty answer"
+          }
+        }
+      }
+    },
+    "/api/bff/v1/proposed-texts": {
         "get": {
           "operationId": "proposedText.list",
           "summary": "Of which clients something that an agent proposed waits for this person",
@@ -20571,6 +22472,8 @@
           "yes_at": { "type": "string", "format": "date-time", "description": "After the yes: when it was. What is missing is tried until 24 hours later" },
           "begins_at": { "type": "string", "format": "date-time", "description": "After the yes: until then nothing has been asked for, and undo takes the yes back" },
           "disabled": { "const": true, "description": "Only while it waits for a yes and the company has its program turned off for agents" },
+          "changed": { "const": true, "description": "Only while it waits for a yes: the agent changed it, and at is when it prepared what there is now" },
+          "for_you": { "const": true, "description": "Of a change that can be for somebody: nobody was named, so it is for the person themselves" },
           "words": { "type": "object", "additionalProperties": false, "required": ["title", "text"], "description": "Only while it waits for a yes, of a change whose title and text its person can correct: the most characters of each one", "properties": { "title": { "type": "integer", "minimum": 1 }, "text": { "type": "integer", "minimum": 1 } } },
           "parts": { "type": "array", "minItems": 1, "items": {
             "type": "object", "required": ["client", "things", "items", "text", "without"], "properties": {
@@ -20603,7 +22506,7 @@
                 "title": { "type": "string" }, "who": { "type": "array", "items": { "type": "object", "required": ["name", "id", "photo"], "properties": {
                   "name": { "type": "string", "description": "As the program calls them" }, "id": { "type": ["string", "null"], "format": "uuid", "description": "Who they are here, if they are of the team" },
                   "photo": { "type": ["object", "null"], "properties": { "src": { "type": "string" }, "width": { "type": "integer" }, "height": { "type": "integer" } } } } } },
-                "due": { "type": ["string", "null"], "format": "date" }, "labels": { "type": "array", "items": { "type": "string" } },
+                "due": { "type": ["string", "null"], "format": "date" }, "was": { "type": ["string", "null"], "format": "date", "description": "Only when the day is what changes: the one that it has, or null, beside the new one in `due`" }, "labels": { "type": "array", "items": { "type": "string" } },
                 "notes": { "type": "array", "maxItems": 3, "items": { "type": "string" }, "description": "What the program says that its person should know of this thing before the yes, in its own words. The agent does not get it" } } } },
               "text": { "type": ["string", "null"] },
               "without": { "type": ["array", "null"], "items": { "type": "object", "required": ["kind"], "properties": {
@@ -22600,7 +24503,8 @@
                   "required": [
                     "by",
                     "at",
-                    "text_id"
+                    "text_id",
+                    "read"
                   ],
                   "properties": {
                     "by": {
@@ -22623,6 +24527,10 @@
                     "at": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "read": {
+                      "type": "boolean",
+                      "description": "Whether whoever asked has opened the answer"
                     },
                     "text_id": {
                       "oneOf": [

@@ -7,6 +7,7 @@ import { join, posix } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { DRAFT_CHECK } from "../devkit/modules/box.mjs";
 import { build } from "../test-support/build.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
@@ -19,8 +20,8 @@ const files = async (folder, end) => (await readdir(folder)).filter((name) => na
 
 /** Every script the pages of a build load, by itself or through another one. One that is not there is a failure. */
 async function loaded(dist, pages) {
-  // The other doors: the menu inside the page of an application, the service worker and the shell of before.
-  const wait = [FRAME + "mount.js", FRAME + "bridge.js", "/sw.js", ...(await files(join(dist, "_shell/v1"), ".js")).map((name) => "/_shell/v1/" + name)], reached = new Set();
+  // The private preview is served on demand. private-pages.test.mjs checks its script tag in the author's document.
+  const wait = [DRAFT_CHECK, FRAME + "mount.js", FRAME + "bridge.js", "/sw.js", ...(await files(join(dist, "_shell/v1"), ".js")).map((name) => "/_shell/v1/" + name)], reached = new Set();
   for (const file of pages) {
     const html = await readFile(join(dist, file), "utf8");
     wait.push(...scripts(html));
@@ -42,8 +43,8 @@ test("the pages of the build: what each one promises is in the file that is serv
     `const { build } = await import("./src/build.mjs"); console.log(JSON.stringify((await build(process.argv[1])).pages));`, workshop], { cwd: root, env: { ...process.env, OIKSYS_INSTALLATION_DIR: join(root, "deploy/workshop") } })]);
   const served = [[dist, pages], [workshop, JSON.parse(stdout)]], page = (address, from = dist) => readFile(join(from, address, "index.html"), "utf8");
 
-  await t.test("Inicio, Clientes and Menú completo are the ones of the new interface, with Plane and without it", async () => {
-    for (const [from] of served) for (const [address, script, place] of [[PAGES.home, "home.js", "data-ok-home"], [PAGES.clients, "clients.js", "data-ok-clients"], [PAGES.all, "all.js", "data-ok-all-filter"]]) {
+  await t.test("Inicio, Clientes and Aplicaciones are the ones of the new interface, with Plane and without it", async () => {
+    for (const [from] of served) for (const [address, script, place] of [[PAGES.home, "home.js", "data-ok-home"], [PAGES.clients, "clients.js", "data-ok-clients"], [PAGES.all, "all.js", "data-ok-applications"]]) {
       const html = await page(address, from);
       assert.deepEqual(scripts(html), [FRAME + "pre.js", FRAME + script], address);
       for (const mark of [place, "<!--ok:pages-->", "<!--ok:foot-->", "<!--ok:tabs-->", "<!--ok:data-->", "data-ok-search", 'href="#ok-main"']) assert.ok(html.includes(mark), `${address}: ${mark}`);

@@ -6,24 +6,30 @@ const letters = (n) => (n === 1 ? "sobra 1 letra" : `sobran ${n} letras`);
 const people = (n) => (n === 1 ? "1 persona" : `${n} personas`);
 const someone = "alguien del equipo";
 // Whoever has never signed in may have no name, and two people may have the same one: each name is said once and the rest are counted.
+export const shownNames = (all) => {
+  const known = [...new Set(all.filter(Boolean))];
+  return known.length === all.length && all.length <= 3 ? known : known.slice(0, 2);
+};
 const names = (all, nobody = someone) => {
-  const known = [...new Set(all.filter(Boolean))], shown = known.length === all.length && all.length <= 3 ? known : known.slice(0, 2), rest = all.length - shown.length;
+  const shown = shownNames(all), rest = all.length - shown.length;
   return !shown.length ? nobody : rest ? `${shown.join(", ")} y ${rest} más` : new Intl.ListFormat("es", { type: "disjunction" }).format(shown);
 };
 
 export default catalogue({
   someone, agent: "tu agente",
   // The rows of Inicio. The title is the question.
-  row: { prepared: "Pregunta sin enviar", toSend: "La preparó tu agente", question: "Pregunta", answered: "Respuesta", asks: (who) => `Pregunta ${who}`, waits: "Hay una respuesta sin aprobar", answers: (who) => `Contesta ${who}` },
+  row: { prepared: "Pregunta sin enviar", toSend: "La preparó tu agente", question: "Pregunta", answered: "Respuesta", asks: (who) => `Pregunta ${who}`, waits: "Hay una respuesta sin aprobar", answers: (who) => `Contesta ${who}`, reply: (who) => `${who} te ha contestado` },
   asked: (who, when, program) => `${who}${program ? `, con su agente (${program})` : ""}, ${when}`, by: "Pregunta",
   down: "No se ha podido leer la pregunta.", gone: "Esto ya no está en tu lista.",
   // What is already written, before answering.
-  known: { name: "Ya está escrito", none: phrase`No hay nada escrito todavía.`, answers: "Esto ya lo contesta", only: "Si nada de esto lo contesta, lo escribirá otra persona." },
+  known: { name: "Ya está escrito", none: phrase`De este cliente no hay nada escrito todavía.`, office: "No hay nada escrito todavía.", answers: "Esto ya lo contesta", only: "Si nada de esto lo contesta, lo escribirá otra persona." },
   write: "Escribir la respuesta", resume: "Seguir escribiendo",
   form: {
     title: (who) => `Contestar a ${who}`, yours: "Lo que has escrito", name: "Título", text: "Respuesta", example: "Por ejemplo: a 30 días, por transferencia.", look: "Ver cómo queda", looking: "Guardando…",
-    about: "Todavía no lo lee nadie: antes se aprueba.", keeps: "Si cierras, se queda a medias en esta pestaña. No escribas contraseñas.",
+    about: "Todavía no lo lee nadie: antes se aprueba.", keeps: "Si cierras, se queda a medias y solo lo ves tú. No escribas contraseñas.",
   },
+  // Another answer that they have half written, under the one that there is.
+  mine: { name: "Tienes otra respuesta a medio escribir", drop: "Dejar la mía" },
   // What is approved, word by word.
   kept: {
     name: "Esto es lo que se guardará", wrote: (who, when, program) => `Lo escribió ${program ? `el agente de ${who} (${program})` : who}, ${when}.`, yours: (when, program) => (program ? `Lo escribió tu agente (${program}), ${when}.` : `Lo escribiste tú, ${when}.`),
@@ -38,6 +44,8 @@ export default catalogue({
     read: "He leído el cambio", above: "Para seguir, pulsa arriba «He leído el cambio».", approve: "Aprobar", approving: "Aprobando…", change: "Cambiar", discard: "Descartar", discarding: "Descartando…",
   },
   discard: { title: "¿Descartar esta respuesta?", text: "La pregunta vuelve a esperar.", yes: "Descartar" },
+  // Under the words of an answer to a question of oneself.
+  reply: { asked: "Lo preguntaste tú", kept: (client) => `Queda escrito en lo que sabemos de ${client}`, was: (client) => `Dice que ya estaba escrito en lo que sabemos de ${client}`, changed: (client) => `Alguien lo ha cambiado después. Así está ahora en lo que sabemos de ${client}` },
   answer: { new: (who, when) => `Contestó ${who}, ${when}.`, still_right: (who, when) => `${who} dice que ya estaba escrito, ${when}.`, deleted: (who, when) => `${who} borró después lo que contestaba, ${when}.`, open: (client) => `Abrir ${client}` },
   problems: {
     noTitle: "Escribe un título.", noText: "Escribe la respuesta.", longTitle: (n) => `El título es muy largo: ${letters(n)}.`, longText: (n) => `La respuesta es muy larga: ${letters(n)}.`,
@@ -50,7 +58,7 @@ export default catalogue({
   },
   // What was asked of an answer and was not done.
   acted: {
-    choice: "Elige dónde va.", unknown: "No se sabe si se ha guardado. Puedes pulsar otra vez: no saldrá repetido.", down: "No se ha guardado.", invalid: "No se ha guardado.", denied: "Ya no tienes permiso para esto.",
+    choice: "Elige dónde va.", corrected: "No se ha guardado: tienes otra respuesta a medio escribir.", unknown: "No se sabe si se ha guardado. Puedes pulsar otra vez: no saldrá repetido.", down: "No se ha guardado.", invalid: "No se ha guardado.", denied: "Ya no tienes permiso para esto.",
     draft: (who = "Alguien") => `${who} ha cambiado la respuesta mientras la mirabas. Esto es lo que hay ahora.`, written: (who = "Alguien") => `${who} ha escrito una respuesta mientras mirabas la pregunta.`,
     agent: "Tu agente", own: "Has escrito una respuesta en otro sitio. Esto es lo que hay ahora.", dropped: "La respuesta que mirabas se ha descartado.", context: phrase`Mientras lo mirabas ha cambiado lo que está escrito aquí. Míralo otra vez antes de aprobar.`,
   },
@@ -74,9 +82,11 @@ export default catalogue({
     note: "Todavía no la ha visto nadie. Si la envías, sale en tu nombre, con estas palabras.", send: "Enviar", sending: "Enviando…", change: "Cambiar", discard: "Descartar", discarding: "Descartando…",
     nobody: (area) => `Ahora no puede contestar nadie${area ? ` de ${area}` : ""}. Pulsa «Cambiar» para elegir a quién va.`, title: "Cambiar la pregunta",
     throwing: { title: "¿Descartar esta pregunta?", text: "No la ha visto nadie. Se borra y no se puede recuperar.", yes: "Descartar" },
-    acted: { unknown: "No se sabe si se ha enviado. Puedes pulsar otra vez: no saldrá repetida.", down: "No se ha enviado.",
+    elsewhere: "También has cambiado a quién va. Todavía no la ha visto nadie.",
+    acted: { corrected: "No se ha enviado: en otra página habías escrito otra cosa. Es lo que ves ahora.", unknown: "No se sabe si se ha enviado. Puedes pulsar otra vez: no saldrá repetida.", down: "No se ha enviado.",
       invalid: "No se ha enviado: lleva caracteres que no se ven. Pulsa «Cambiar» para quitarlos y lee la pregunta antes de enviarla.", denied: "Ya no tienes permiso para esto.", notThrown: "No se ha descartado.", unsure: "No se sabe si se ha descartado. Puedes pulsar otra vez." },
     problems: {
+      corrected: "No se ha enviado: en otra página habías escrito otra cosa. Si pulsas «Enviar» otra vez, sale lo que ves aquí.",
       unknown: "No ha llegado la respuesta y no se sabe si se ha enviado. Lo que has escrito sigue aquí. Pulsa «Enviar» otra vez: no saldrá repetida.",
       gone: "Esta pregunta ya se envió o se descartó. Lo que has escrito sigue aquí: cópialo antes de cerrar.",
       away: "Esta pregunta ya no está, o ya no la ves. Lo que has escrito sigue aquí: cópialo antes de cerrar.",

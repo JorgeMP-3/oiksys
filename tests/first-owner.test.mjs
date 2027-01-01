@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { justInstalled } from "../test-support/just-installed.mjs";
 import { testDb } from "../test-support/pg.mjs";
-import { auditLog } from "../src/audit-log.mjs";
 
 const start = await justInstalled({ after });
 const { OWNER, ANA } = await import("../test-support/tools.mjs");
@@ -16,6 +15,7 @@ const { PermissionsStore } = await import("../src/permissions.mjs");
 const { ClientRegistry } = await import("../src/clients.mjs");
 const { IdentityMap } = await import("../src/auth-oidc/identity-map.mjs");
 const { installOwner } = await import("../src/auth-oidc/first-owner.mjs");
+const { auditLog } = await import("../src/audit-log.mjs");
 const owner = { id: OWNER, can_manage_roles: true, is_owner: true };
 const initial = { clientes: { leer: "*" }, context: { leer: "*", editar: "*", confirmar: "*" } };
 

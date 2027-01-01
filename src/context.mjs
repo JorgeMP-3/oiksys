@@ -248,8 +248,9 @@ export class ContextStore {
     await tx.run(`INSERT INTO oiksys_context_reads (person_id, connection_id, program, client_id, versions, at) VALUES ($1, $2, $3, $4, $5, $6)`,
       [person, connection, program, clientId, JSON.stringify(versions), this.now()]);
   }
-  /** For the agent of a person: the connection says who it is, and nothing is answered that is not written down. `cards`: the ClientCards. */
-  async forAgent(given, cards) {
+  /** For the agent of a person: the connection says who it is, and nothing is answered that is not written down. `cards`: the ClientCards.
+   * `seenBy(tx, person, client)`: who else sees that client. It is asked once this person is known to see it, in the same snapshot. */
+  async forAgent(given, cards, seenBy = null) {
     const clientId = given.client_id;
     return this.db.tx(async tx => {
       await tx.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
@@ -258,7 +259,7 @@ export class ContextStore {
       if (clientId === null) answer = { schema_version: CONTEXT_SCHEMA, clients: await this.readable(tx, person) };
       else {
         const { client, texts } = await this.read(tx, person, clientId);
-        answer = { schema_version: CONTEXT_SCHEMA, client, card: await cards.forAgent(tx, clientId), texts: texts.map(one => one.view) };
+        answer = { schema_version: CONTEXT_SCHEMA, client, card: await cards.forAgent(tx, clientId), texts: texts.map(one => one.view), ...(seenBy ? { seen_by: await seenBy(tx, person, clientId) } : {}) };
       }
       await this.record(tx, person, given, clientId, [...answer.texts ?? [], ...answer.card?.contacts ?? []]);
       return answer;
@@ -336,8 +337,10 @@ export function agentDoor({ services, isProxy, scope, allows = service => servic
 }
 
 const READ = "/internal/context/v1/read";
-export const createContextService = ({ store, cards, ...door }) => agentDoor({ ...door, scope: "context:read", most: 4096, routes: path => path === READ && (body => {
+/** `requests`: the AgentRequests, that say who else sees a client. For that the permissions of everybody may have to be read, so only a few do it at once. */
+export const createContextService = ({ store, cards, requests, ...door }) => agentDoor({ ...door, scope: "context:read", most: 4096, routes: path => path === READ && (body => {
   const given = connected(body, "client_id");
   if (!(given.client_id === null || typeof given.client_id === "string" && given.client_id.length <= 64)) invalid();
-  return store.forAgent(given, cards);
+  if (given.client_id === null) return store.forAgent(given, cards);
+  return requests.few(() => store.forAgent(given, cards, requests.seenBy));
 }) });

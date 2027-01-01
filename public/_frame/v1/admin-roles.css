@@ -6,3 +6,132 @@
   .adm-people a { display: inline-flex; align-items: center; min-height: 2.75rem; }
   .adm-people { margin-block: -0.75rem; }
 }
+
+/* Each role has the same decisions. */
+.adm-board.adm-roles { display: block; }
+.adm-roles .adm-main { height: 100%; }
+.ok-work .adm-roles .adm-main > h2 { font-size: clamp(2.125rem, 4.6cqi, 7.25rem); }
+.adm-roles .adm-settings { margin-top: 3rem; padding-bottom: 0; }
+.adm-settings > h3 { margin-bottom: 1.25rem; font-size: 1.625rem; }
+.adm-role-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0.875rem; align-items: stretch; }
+.adm-role-card { padding: 1.75rem 1.875rem 1.875rem; background: var(--ok-surface-2); min-width: 0; display: flex; flex-direction: column; }
+.adm-role-card h3 { font-size: 2.125rem; }
+.adm-role-card .adm-faces { margin-block: 1.125rem 1.625rem; }
+.adm-role-card .adm-faces small { margin-left: 0.5rem; }
+.adm-role-card .adm-faces .ok-face.is-l { --s: 4rem; }
+.adm-role-card h4 { font: 720 1.1875rem / 1.35 var(--ok-font); letter-spacing: normal; }
+.adm-role-apps { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.125rem; margin-top: 0.875rem; }
+.adm-role-apps > span { width: 4.875rem; }
+.adm-role-apps .adm-mark { width: 4rem; }
+.adm-role-apps small { margin-top: 0.375rem; }
+.adm-role-decisions { margin-top: 1.625rem; }
+:is(.adm-board.adm-roles, .adm-program-settings) .adm-role-toggle { background: transparent; cursor: pointer; color: inherit; font: inherit; border: 0; display: flex; align-items: center; justify-content: space-between; gap: 1.125rem; text-align: left; width: 100%; min-height: 4.375rem; padding: 0.625rem 0; border-top: 1px solid var(--ok-line); }
+.adm-roles .adm-role-toggle:disabled { opacity: 1; }
+.adm-roles .adm-role-toggle:disabled i { opacity: 0.45; }
+.adm-role-toggle i { background: var(--ok-fg-3); width: 3.5rem; height: 2rem; padding: 0.25rem; border-radius: 2rem; flex: none; }
+.adm-role-toggle i::before { content: ""; display: block; width: 1.5rem; height: 1.5rem; background: var(--adm-ground); border-radius: 50%; }
+.adm-role-toggle:is([aria-checked="true"], :has(input:checked)) i { background: var(--ok-accent); }
+.adm-role-toggle:is([aria-checked="true"], :has(input:checked)) i::before { margin-left: auto; background: var(--ok-on-accent); }
+.adm-base { margin-block: 0.75rem; }
+.adm-base summary { color: var(--ok-link); cursor: pointer; min-height: 2.75rem; padding-block: 0.5rem; }
+.adm-base .ok-about { display: block; }
+.adm-base .ok-about div { display: block; margin-block: 0.75rem; }
+[data-ok-mode="dark"] .adm-role-card .adm-history a { color: var(--ok-fg); border-color: var(--ok-line-strong); }
+.adm-role-card .adm-history { margin-top: auto; padding: 0; align-self: flex-start; }
+@media (min-width: 60rem) {
+  .adm-roles .adm-main { padding-left: calc(var(--adm-left) + var(--pad)); }
+}
+@media (min-width: 60rem) and (max-width: 82rem) {
+  .adm-role-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .adm-role-card { padding: 1rem; }
+  .adm-role-card h3 { font-size: 1.625rem; }
+  .adm-role-card .adm-faces .ok-face.is-l { --s: 3.25rem; }
+}
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .adm-role-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1.25rem; }
+  .adm-role-card { padding: 3.5rem 3.75rem; }
+  .adm-role-card h3 { font-size: 4rem; }
+  .adm-role-card .adm-faces { margin-block: 1.875rem 3.25rem; gap: 0.875rem; }
+  .adm-role-card .adm-faces .ok-face.is-l { --s: 7rem; }
+  .adm-role-card small { font-size: 1.1875rem; }
+  .adm-role-card .adm-faces small { font-size: 1.3125rem; }
+  .adm-role-card h4 { font-size: 1.625rem; }
+  .adm-role-apps { gap: 2.125rem; margin-top: 1.375rem; }
+  .adm-role-apps > span, .adm-role-apps .adm-mark { width: 7.5rem; }
+  .adm-role-decisions { margin-top: 3.25rem; }
+  .adm-role-toggle b { font-size: 1.375rem; }
+  :is(.adm-board.adm-roles, .adm-program-settings) .adm-role-toggle { min-height: 6rem; }
+  .adm-role-card .adm-history a { min-height: 3.75rem; padding-inline: 1.75rem; font-size: 1.25rem; }
+}
+.adm-roles .adm-settings .adm-row .ok-row-main { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 60rem) {
+  .adm-roles .adm-settings .adm-row .ok-row-main { grid-template-columns: minmax(12rem, 1fr) minmax(0, 2.5fr); }
+  .adm-roles .adm-settings .adm-row .ok-row-main > .ok-client-next { grid-column: 2; text-align: left; }
+}
+.adm-roles .adm-settings .adm-row .ok-row-main { padding-block: 1rem; }
+.adm-roles .adm-settings .ok-row-main > :is(b, .ok-client-next) { font-size: 1rem; white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 137.5rem) {
+  .adm-roles .adm-settings .ok-row-main > :is(b, .ok-client-next) { font-size: 1.25rem; }
+}
+
+/* One role. Its navigation is the same width as the left column on the other tabs. */
+.adm-role-card .adm-history .ok-row-main { position: relative; display: block; }
+.ok-split.is-admin[data-side]:has(.adm-role-page) { grid-template-columns: minmax(0, 1fr); }
+.adm-role-page .adm-rail { padding-bottom: 0; }
+.adm-role-page .adm-links { margin-top: 0.875rem; }
+.adm-role-page .adm-links > a { display: flex; flex-direction: column; position: relative; justify-content: center; min-height: 4.25rem; gap: 0; padding: 0.5rem 1.25rem 0.5rem var(--pad); }
+.adm-role-page .adm-links > a b { display: block; font-size: 1em; font-weight: 680; }
+.adm-role-page .adm-links > a[aria-current] { color: var(--ok-on-accent); background: var(--ok-accent); box-shadow: inset 4px 0 currentColor; }
+.adm-role-page .adm-links > a[aria-current] small { color: inherit; }
+[data-ok-mode="dark"] .adm-role-page .adm-links > a[aria-current] { color: var(--ok-fg); background: var(--adm-ground); box-shadow: inset 4px 0 var(--ok-accent); }
+.adm-role-page .adm-history { padding-bottom: 1.25rem; }
+.adm-role-page .adm-history a { font-size: 1rem; padding-inline: 0.25rem; }
+.adm-role-page .adm-main { display: block; padding-bottom: 7rem; }
+.ok-work .adm-role-page .adm-main > h2 { font-size: clamp(2.125rem, 6.5cqi, 5.5rem); margin-bottom: 1rem; text-wrap: balance; }
+.adm-affected { display: flex; align-items: center; gap: 1.125rem; margin-bottom: 1.875rem; }
+.adm-affected .adm-faces { flex: none; margin: 0; }
+.adm-affected .adm-faces:empty { display: none; }
+.adm-affected .adm-faces .ok-face.is-l { --s: 2.75rem; }
+.adm-grants { border-top: 1px solid var(--ok-line); }
+.adm-grants > li { display: grid; grid-template-columns: 3.5rem minmax(0,1fr) auto; gap: 0.25rem 1rem; align-items: center; padding: 0.9375rem 0; border-bottom: 1px solid var(--ok-line); }
+.adm-grants .adm-mark { width: 100%; }
+.adm-grants > li > span > b { font-size: 1.0625rem; font-weight: 680; }
+.adm-grants small > span { display: block; }
+.adm-role-names, .adm-role-names summary { display: inline; }
+.adm-role-names summary { cursor: pointer; color: var(--ok-link); text-decoration: underline; }
+.adm-role-names[open] { display: block; }
+@media (max-width: 59.99rem), (pointer: coarse) {
+  .adm-role-names summary { display: inline-block; padding-block: 0.75rem; min-height: 2.75rem; }
+}
+.adm-role-change { display: flex; gap: 1.375rem; align-items: center; justify-content: flex-end; color: var(--ok-fg-2); font-size: 0.9375rem; }
+.adm-role-change > span { max-width: 20rem; text-align: right; }
+.adm-role-page .adm-role-change .adm-text { min-width: 2.75rem; padding: 0; font-weight: 560; color: var(--ok-link); }
+[data-ok-mode="dark"] .adm-role-page .adm-role-change .adm-text { color: var(--ok-fg); }
+.adm-role-scope { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 0 0.375rem; font-weight: 660; }
+.adm-role-scope > div { display: flex; gap: 0.25rem; }
+.adm-role-page .adm-role-scope button { background: transparent; padding: 0.5rem 0.875rem; color: var(--ok-fg-2); border: 0; min-height: 2.75rem; font: inherit; font-weight: 620; cursor: pointer; }
+.adm-role-page .adm-role-scope button[aria-pressed="true"] { background: var(--ok-fg); color: var(--adm-ground); }
+.adm-role-page .adm-role-scope button:hover { text-decoration: underline; }
+.adm-role-add { margin-top: 1.625rem; }
+.adm-role-page .adm-role-add .ok-btn { color: var(--ok-link); background: transparent; border: 2px solid currentColor; }
+[data-ok-mode="dark"] .adm-role-page .adm-role-add .ok-btn { color: var(--ok-fg); border-color: var(--ok-line-strong); }
+@media (min-width: 137.5rem) {
+  .adm-grants { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 5rem; align-items: start; }
+}
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .adm-role-page .adm-links > a { min-height: 5.5rem; }
+  .ok-work .adm-role-page .adm-main > h2 { font-size: min(4.2cqi, 7.25rem); margin-bottom: 2.125rem; }
+  .adm-affected { gap: 1.75rem; margin-bottom: 2.75rem; font-size: 1.375rem; }
+  .adm-affected .adm-faces .ok-face.is-l { --s: 4.5rem; }
+  .adm-grants > li { grid-template-columns: 6rem minmax(0,1fr) auto; gap: 0.25rem 1.875rem; padding: 1.625rem 0; }
+  .adm-grants > li > span > b { font-size: 1.6875rem; }
+  .adm-board .adm-grants small { font-size: 1.25rem; }
+  .adm-role-change { font-size: 1.125rem; }
+}
+@media (max-width: 51.25rem) {
+  .adm-affected { display: grid; gap: 0.75rem; margin-bottom: 1.25rem; }
+  .adm-grants > li { grid-template-columns: 3.5rem minmax(0,1fr); }
+  .adm-role-change { grid-column: 2 / -1; justify-content: space-between; gap: 0.75rem; }
+  .adm-role-change > span { text-align: left; }
+  .adm-role-change > button:only-child { margin-left: auto; }
+}

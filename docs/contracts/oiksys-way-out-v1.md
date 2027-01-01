@@ -35,7 +35,7 @@ The mail of a person goes out by [another program](oiksys-mail-v1.md), in the sa
   "rutas": [
     { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/", "accion": "leer" },
     { "metodo": "PATCH", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/",
-      "campos": { "state": "terminar", "assignees": "pasar" } }
+      "campos": { "state": "terminar", "assignees": "pasar", "target_date": "terminar" } }
   ],
   "clave": {
     "de": "persona", "cabecera": "X-Api-Key",
@@ -102,8 +102,8 @@ It has the private network of the application and one of its own with exit. The 
 | No guest or pass with `canal` opens a key. The exceptions are the [agent's bounded task list](oiksys-app-reads-v1.md#the-way-out), that its search reads too, with its own lifetime, per-person budget and checks, and the five rows below | (T) each kind of `canal`, and a guest |
 | While an agent prepares [a list of changes](oiksys-proposals-v1.md), only the GETs that its card has in `prepare`, with their whole query: 40 for each pass, and the same budget as its list | (T) `tests/proposals-company.test.mjs`: nothing but GETs before the yes |
 | Of a part that its person approved, only what the card has in `do`, 120 for each pass. **Each change is compared with what was seen just before it leaves:** the title, the text, the day and the labels by their digest, the same people or nobody yet, the identifier that OikSys gives to that thing of that part, and a step only inside its piece. Then only the people of a step that this part created, and only the ones that were seen. The portal is asked before each one | (T) twenty-one changes that were not seen, and passes of another list, another part, an agent and one that the portal no longer knows: nothing leaves |
-| Of a task that was already there, that part changes only the field that was seen, to the value that was seen: its state, or who has it. This part has to have read the task before, and its `updated_at`, its state and its people have to be the ones of `seal`, with the account of the pass among them. It is handed over only by whoever is the only one that has it, to the person that `people` of `/me` still has, with the account that they have connected now | (T) another state, field, task, person and method; words, state and people that change in the middle; a receiver that is gone, or with another account; a shared task: nothing leaves |
-| Of [a new task for somebody](oiksys-proposals-v1.md#giving-somebody-a-task), whose `seal` has its words and not their digest: the same title, the text with each line in a paragraph and no other mark, the same day or none, no label and no other task around it. It leaves only with the account that was there when it was prepared, and for one person who is not whoever asks, that `people` of `/me` still has, with the account that they have connected now | (T) `tests/way-out.test.mjs`: another title, text, day, person, account, label and identifier, one inside another task, two, and a receiver who is no longer connected: nothing leaves |
+| Of a task that was already there, that part changes only the field that was seen, to the value that was seen: its state, its day, that is never taken away, or who has it. This part has to have read the task before, and its `updated_at`, its state and its people have to be the ones of `seal`, with the account of the pass among them. It is handed over only by whoever is the only one that has it, to the person that `people` of `/me` still has, with the account that they have connected now | (T) another state, day, field, task, person and method; no day; words, state and people that change in the middle; a receiver that is gone, or with another account; a shared task: nothing leaves |
+| Of [a new task for somebody](oiksys-proposals-v1.md#giving-somebody-a-task), whose `seal` has its words and not their digest: the same title, the text with each line in a paragraph and no other mark, the same day or none, no label and no other task around it. It leaves only with the account that was there when it was prepared, and for one person, with the account that they have connected now: who `people` of `/me` still has or, if `/me` has no `people`, [whoever asks](oiksys-proposals-v1.md#for-oneself) | (T) `tests/way-out.test.mjs`: another title, text, day, person, account, label and identifier, one inside another task, two, and a receiver who is no longer connected: nothing leaves |
 | In [a list](oiksys-proposals-v1.md), `/_accounts` says which account each connected person has, to prepare a part and to do it, so that the program can say who each one is. The agent does not receive it | (T) `tests/proposals-tasks.test.mjs` |
 | **It asks the portal whether this person may do this action on this project,** with the credential of the application: `personas/<person>`, for the team and the [generation](#6-how-a-key-ends), and `clientes` with the `accion` of the route, or of each field, and `con=proyectos`. The project of the address has to be in that answer | (T) a PATCH with only `leer`; `assignees` with only `terminar`; a GET of a project of another client, of no client and of an archived one, also with `"*"`. The five get 403, and the invented Plane receives nothing |
 | It asks once for each pass **and action** in a reading, so that a yes to `leer` does not serve for a route that asks for `terminar`, **and again before each change.** If the portal does not answer, no | (T) the permission is taken away between two requests of one pass: the change does not leave. At worst, somebody reads for 15 seconds what they could read just before |
@@ -131,6 +131,20 @@ For the key page and its static files, a correctly signed team pass for `clave:<
 | The key is read again after the wait for a place and, in a change, after the question to the portal: just before it goes out | (T) somebody cut while sixteen others are outside: 409 `no_key`, and it does not go out |
 | A change is sent once and never repeated by the way out | (T) a program that closes the connection after receiving |
 | Neither a key, an address, a body nor an error of the outside is written in a log | (S) a marked key is searched for in every log and every file of the server |
+
+### Team projects
+
+For the first pages of the installed [team list](oiksys-app-reads-v1.md#team-tasks), the way out checks coverage
+once per read, with the same personal key, within the same request and rate limits. An agent's `jti` identifies its
+read. On the page Tareas supplies a new `X-Oiksys-Team-Read` UUID for each list, since the portal can reuse the same
+pass. It grants no access. Each work-item route still requires the live project and the usual permission checks.
+
+Only the way out can issue `GET /api/v1/workspaces/{workspace}/projects/?per_page=1000&fields=id,member_role,guest_view_all_features`.
+It uses at most three seconds of the remaining budget. It keeps only the IDs of permitted projects with confirmed
+visibility for that read. No project list, role or guest setting passes to the application. On a successful first page
+the way out sets `X-Oiksys-Whole-Project: yes` only for a member (15), an administrator (20), or a guest (5) with
+`guest_view_all_features` set to the boolean `true`. Unknown, absent or repeated entries and failed checks never
+confirm full visibility. Tareas treats a missing header as an incomplete project, including with an older way out.
 
 ### What it answers
 

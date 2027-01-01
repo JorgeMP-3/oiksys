@@ -1,7 +1,9 @@
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { companyWithApplications, firstWeek, HUGO, hugoThere } from "../test-support/company-with-applications.mjs";
 
+// The installation is loaded once per process. Each test still starts its own company and database.
+const start = await companyWithApplications({ after });
 const path = "/api/admin/departures", identities = "/api/admin/identities";
 async function as(company, who) {
   const cookie = (await fetch(company.address + "/__entrar?quien=" + who, { redirect: "manual" })).headers.getSetCookie().map(line => line.split(";")[0]).join("; ");
@@ -13,8 +15,40 @@ async function as(company, who) {
   };
 }
 
+test("the record follows a shared link across pages without disclosing program settings", async t => {
+  const company = await start();
+  t.after(company.close);
+  await firstWeek(company);
+  const owner = await as(company, "dueno"), member = await as(company, "empleado"), audit = "/api/admin/audit";
+  assert.equal((await member(audit)).status, 403);
+  const { version } = await owner(), link = { action: "save", name: "Library", version, url: "https://library.example.test/",
+    manage: "https://library.example.test/people", responsible: "Private contact" };
+  assert.equal((await owner(path, link)).status, 200);
+  assert.equal((await owner(path, link)).status, 409);
+  const now = await owner(), id = now.programs.find(one => one.name === link.name).id;
+  assert.equal((await owner(path, { ...link, id, version: now.version, name: "Archive" })).status, 200);
+  assert.equal((await owner(path, { action: "remove", version: (await owner()).version, id })).status, 200);
+  const events = [];
+  let next;
+  do {
+    const page = await owner(audit + "?limit=1" + (next ? "&before=" + encodeURIComponent(next) : ""));
+    assert.equal(page.status, 200);
+    if (page.entries[0]?.kind === "aplicacion") events.push(page.entries[0]);
+    next = page.next;
+  } while (next && events.length < 3);
+  assert.deepEqual(events.map(one => [one.action, one.program]), [
+    ["link_removed", "Archive"], ["application_saved", undefined], ["link_added", "Library"],
+  ]);
+  assert.ok(events.every(one => one.actor?.id && one.target === null));
+  assert.doesNotMatch(JSON.stringify(events), /library\.example|Private contact|responsible|manage|https:/);
+  assert.equal((await owner(path, { ...link, version: (await owner()).version, name: "Private＠example.test" })).status, 200);
+  const [last] = (await owner(audit)).entries.filter(entry => entry.kind === "aplicacion");
+  assert.equal(last.action, "link_added");
+  assert.equal(last.program, "");
+});
+
 test("an exit survives a lost answer, a changed list and an unavailable Plane, never a new lifetime", async t => {
-  const company = await (await companyWithApplications(t))();
+  const company = await start();
   t.after(company.close);
   const { db, plane } = company, { ANA, OWNER } = await import("../test-support/tools.mjs");
   await firstWeek(company);
@@ -99,7 +133,7 @@ test("an exit survives a lost answer, a changed list and an unavailable Plane, n
 });
 
 test("the person responsible is chosen by active team ID, for future departures only", async t => {
-  const company = await (await companyWithApplications(t))();
+  const company = await start();
   t.after(company.close);
   const { db } = company, { ANA, OWNER } = await import("../test-support/tools.mjs");
   const { teamLinks } = await import("../src/departures.mjs");

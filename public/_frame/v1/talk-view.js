@@ -11,6 +11,9 @@ import { agentFace, face } from "./faces.js";
 import { together } from "./together.js";
 import { callOf, drawnOf, whereOf } from "./talk.js";
 import { wholeBox } from "./whole-box.js";
+import { visible } from "./typed.js";
+import { unkept } from "./yours.js";
+import Y from "./es-unsent.js";
 
 const quiet = (text) => html`<p class="ok-quiet">${text}</p>`, wordsOf = (words, over) => (typeof words === "function" ? words(over) : words);
 // The ones before these are folded: what is read first is where it stopped.
@@ -84,11 +87,11 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
       return full || more !== nothing ? html`<section class="ok-talk-paper">${full ? quiet(L.full) : nothing}${more}</section>` : nothing;
     }
     const { ready, beside, edit, text, problem } = own, drawn = drawnOf(state), doing = Boolean(busy), prepared = Boolean(ready && !beside), { asks, mine, other, theirs, last } = whereOf(request, me), who = other && call(other, request), reply = theirs || (!last && !asks);
-    const send = prepared && who ? L.sendTo(who) : prepared ? L.sendIt : L.send, told = problem ? problemLine(wordsOf(L.problems[problem.kind] ?? L.problems.down, problem.over), nothing, "ok-talk-problem") : nothing;
+    const send = prepared && who ? L.sendTo(who) : prepared ? L.sendIt : L.send, own_ = prepared && own.typed && text !== visible(ready.text), told = problem ? problemLine(wordsOf(L.problems[problem.kind] ?? L.problems.down, problem.over), nothing, "ok-talk-problem") : nothing;
     const drop = ready && button({ label: busy === "dropping" ? L.dropping : L.drop, variant: "quiet", disabled: doing, click: () => talk.drop(drawn) });
     // «Visto» ends it when nothing is asked of them. When something is, what they answer is first.
     const first = request.may.seen && !prepared && !asksBack(last), saw = (variant) => request.may.seen ? button({ label: busy === "seeing" ? L.seeing : L.saw, variant, disabled: doing, click: () => talk.seen(drawn) }) : nothing;
-    const by = prepared ? html`<p class="ok-talk-agent">${agentOf(myself)}<span><b>${reply ? L.ready.reply : L.ready.message}</b> ${reply ? L.ready.only : L.ready.onlyIt}${ready.behind ? html`<em>${L.ready.behind}</em>` : nothing}</span></p>` : nothing;
+    const by = prepared ? html`<p class="ok-talk-agent">${agentOf(myself)}<span><b>${own_ ? L.ready.mine : reply ? L.ready.reply : L.ready.message}</b> ${reply ? L.ready.only : L.ready.onlyIt}${ready.behind ? html`<em>${L.ready.behind}</em>` : nothing}</span></p>` : nothing;
     // As it will go, large, and its button under it.
     if (prepared && !edit) return html`<section class="ok-talk-paper is-ready" aria-label=${reply ? L.ready.reply : L.ready.message}>${by}<p class="ok-talk-answer">${together(text)}</p>${told}
       <div class="ok-talk-do">${button({ label: busy === "saying" ? L.sending : send, variant: "primary", disabled: doing, click: () => talk.say(drawn) })}${button({ label: reply ? L.change : L.changeIt, disabled: doing, click: () => { wants = true; talk.edit(); } })}${saw()}</div>${more}</section>`;
@@ -96,8 +99,8 @@ export function talkView({ answers, me, name, timeZone, people, end }) {
     return html`<form class="ok-talk-paper ok-talk-box" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); talk.say(drawn); }}>${by}
       <div class="ok-talk-line"><textarea rows="1" aria-label=${label} placeholder=${label} ?readonly=${doing} .value=${text} aria-invalid=${["noMessage", "longMessage", "invalid"].includes(problem?.kind) ? "true" : nothing} aria-describedby=${problem ? "ok-talk-problem" : nothing}
         @keydown=${(event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing && matchMedia("(pointer: fine)").matches) { event.preventDefault(); event.target.form.requestSubmit(); } }} @input=${(event) => talk.type(event.target.value)} ${wholeBox()}></textarea>${button({ label: busy === "saying" ? L.sending : send, type: "submit", variant: prepared || (mine && !first) ? "primary" : undefined, disabled: doing })}</div>
-      ${told}
-      ${request.may.seen || prepared ? html`<div class="ok-talk-do">${saw(first ? "primary" : undefined)}${prepared ? drop : nothing}</div>` : nothing}
+      ${told}${unkept(talk.unkept(), () => talk.again())}
+      ${request.may.seen || prepared ? html`<div class="ok-talk-do">${saw(first ? "primary" : undefined)}${own_ ? button({ label: Y.restore, variant: "quiet", disabled: doing, click: () => talk.use() }) : nothing}${prepared ? drop : nothing}</div>` : nothing}
       ${beside ? html`<div class="ok-known-before"><span class="ok-quiet">${L.beside}</span><span class="ok-known-text">${ready.text}</span><span class="ok-known-do">${button({ label: L.use, disabled: doing, click: () => talk.use() })}${drop}</span></div>` : nothing}
       ${more}<p class="ok-talk-note">${L.readers}</p>
     </form>`;

@@ -1,6 +1,6 @@
 // The written guide «La interfaz nueva» (/next/guias/interfaz/): for the team.
 // What changes, where each thing is now, and what to do if something is missing. The table «Antes → Ahora» is
-// not written by hand: its rows are what «Menú completo» can have (the sections of the role matrix, the frame's own pages and those of Ayuda)
+// not written by hand: its rows are what «Aplicaciones» can have (the sections of the role matrix, the frame's own pages and those of Ayuda)
 // with the names the menu shows, beside where the menu of the previous interface had them (BEFORE and the role matrix).
 // A new section is a new row. After them, the blocks of the Inicio of before (es.js: interfaceGuide.blocks) and the addresses of
 // before that lead to a page of the frame without being one of the menu (src/frame-pages.mjs: ALIASES).
@@ -8,6 +8,8 @@
 import T from "../public/_frame/v1/es.js";
 import W from "../public/_frame/v1/es-work.js";
 import P from "../public/_frame/v1/es-profile.js";
+import F from "../public/_frame/v1/es-profile-photo.js";
+import N from "../public/_frame/v1/es-notices.js";
 import D from "../public/_frame/v1/es-agent-record.js";
 import PAGES, { currentSection } from "../public/_frame/v1/pages.js";
 import { guideMenu, inHelp, PROBLEMS } from "./render-frame-menu.mjs";
@@ -25,7 +27,7 @@ const BEFORE = { general: "General", departments: "Departamentos", applications:
 /**
  * The rows of «Antes → Ahora»: Inicio, the frame's own pages, the sections in the order of the matrix, Plane, the pages of
  * Ayuda and what is at the foot of the menu. Which ones each person has in their menu depends on their role, so they are said to
- * be in «Menú completo», where everybody finds what they may open.
+ * be in «Aplicaciones», where everybody finds what they may open.
  * @returns {{ id: string, before: string[], place: string, label: string, href: string, out?: boolean }[]}
  *   `before` is the steps of a path («General», «CRM»); `label` is the linked name.
  */
@@ -34,7 +36,7 @@ export function interfaceRows({ matrix, site }) {
   const tools = [["correo", INSTALLATION.correo], ["vault", INSTALLATION.vault]].filter(([, address]) => address);
   const sections = (matrix?.sections ?? []).filter(currentSection);
   const entry = (place) => (s) => ({ id: s.id, before: [BEFORE[s.group], s.label].filter(Boolean), place, label: sectionName(matrix, s), href: s.status === "module" ? s.href : PAGES[s.id] });
-  const own = (id) => ({ id, before: [t.fresh], place: all, label: f.entries[id], href: PAGES[id] }), of = (id) => sections.filter((s) => s.id === id);
+  const own = (id) => ({ id, before: [t.fresh], place: t.own, label: f.entries[id], href: PAGES[id] }), of = (id) => sections.filter((s) => s.id === id);
   return [...of("home").map(entry(t.own)), own("clients"),
     ...sections.filter(({ id }) => id !== "home" && !FOOT.includes(id)).map(entry(all)),
     ...(plane ? [{ id: "plane", before: [t.plane], place: all, label: f.entries.plane, href: plane, out: true }] : []),
@@ -61,10 +63,10 @@ export function aliasRows({ matrix }) {
 export function interfaceGuidePage({ site, lockup, matrix }) {
   const t = T.interfaceGuide, f = T.frame, g = T.guides, i = T.inicio;
   // The names the texts mention are the menu's own, and those of the blocks, the ones they had.
-  const names = { ...guideMenu(matrix), look: P.look.title,
+  const names = { ...guideMenu(matrix), look: P.look.mode, photo: F.stored, myNotices: N.name,
     notices: i.notices.title, quick: i.quick.title, work: i.work.title, notifications: i.notifications.title, ownClients: i.clients, inbox: i.inbox.title,
-    role: P.post.title, permissions: P.can.title, agent: P.agent.title, record: D.own.title, session: P.out, skip: f.skip, issues: PROBLEMS,
-    views: P.menu.title, posts: P.posts.title, plane: P.plane.title, keys: P.keys.title, stored: P.stored.title, secondFactor: P.second.title,
+    role: P.post.title, permissions: P.can.detail, agent: P.agent.title, record: D.own.title, seeAll: P.agent.door.seeAll, session: P.out, skip: f.skip, issues: PROBLEMS,
+    posts: P.posts.title, plane: P.plane.title, keys: P.keys.title, stored: P.stored.title, previous: P.stored.previous, secondFactor: P.second.title,
     // What the search finds is what its own box says («Buscar clientes y herramientas»): if that grows, so does this.
     found: T.search.hint.replace(/^Buscar /, "") };
   if (names.found === T.search.hint) throw new Error("interface guide: the hint of the search box no longer starts with «Buscar »");
@@ -82,9 +84,8 @@ export function interfaceGuidePage({ site, lockup, matrix }) {
   // The guide of the mobile app is the written guide of Guías, with the title Guías gives it.
   const [mobileBefore, mobileLink, mobileAfter] = t.mobile, mobileGuide = WRITTEN_GUIDES.find(([id]) => id === "movil");
   if (mobileGuide?.[1] !== mobileLink) throw new Error("interface guide: the title of the mobile guide is not the one Guías shows");
-  // A row that is true only for some sessions (es.js: "search", "views") comes hidden: shell.js shows a
-  // [data-ok-if] row when the session has that on.
-  const WHEN = { search: ' data-ok-if="search" hidden', views: ' data-ok-if="views" hidden' };
+  // Only a session with search shows the two rows about it.
+  const WHEN = { search: ' data-ok-if="search" hidden' };
   const mark = (when) => { if (when !== undefined && !WHEN[when]) throw new Error(`interface guide: no such condition «${when}»`); return WHEN[when] ?? ""; };
   const items = (list) => `<ul class="ok-list is-plain">\n${list.map(([title, text, when]) => `<li class="ok-item"${mark(when)}><div><b class="ok-item-title">${say(title)}</b><p>${say(text)}</p></div></li>`).join("\n")}\n</ul>`;
   return frameDocument({ site, lockup, title: t.pageTitle, current: "guias", script: "/_frame/v1/page.js", main: `<header class="ok-ph">

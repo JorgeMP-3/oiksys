@@ -10,7 +10,7 @@ import { meantBy as helpOf, placeOf as helpPlace } from "../public/_frame/v1/hel
 import { meantBy, PARTS } from "../public/_frame/v1/profile-rows.js";
 import { frameRoute } from "../src/frame-entry.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf } from "../public/_frame/v1/clients-model.js";
+import { besideFirst, directoryOf, similarClients, totalsOf, FILTER_MAX, ADS_SHOWN, CLIENT_PERIODS, attentionOf, commonPeriodOf, coverageOf, clientPeriodOf, clientsAddress, listFilterOf, adsDatesOf, crmCostsOf, figureColumns, periodOf, adsBlockOf, adsOf, blockFailure, chosenOf, clientOf, clientPageOf, crmBlockOf, everyDenied, listFailure, listFigures, matching, membershipNotice, myClientsOf } from "../public/_frame/v1/clients-model.js";
 
 const T = ES.clients, API = "/api/anuncios/v1", MINE = "/api/bff/v1/my-clients", BATCH = `${API}/clients/totals?period=last_30_days`;
 const P1 = "11111111-1111-4111-8111-111111111111", P2 = "22222222-2222-4222-8222-222222222222", OTHER = "33333333-3333-4333-8333-333333333333";
@@ -90,6 +90,7 @@ test("the addresses the contract lets a module link are pages of the portal, and
   const linked = [...contract.matchAll(/^\| `(\/next\/[^?#`]+)([?#][^`]+)` \|/gm)].map(([, page, rest]) => [page, rest]);
   assert.deepEqual(linked, [
     [PAGES.clients, "?cliente=<cl_…>"], [PAGES.clients, "?cliente=<cl_…>&texto=<uuid>&version=<n>"], [PAGES.clients, "?cliente=<cl_…>&contacto=<uuid>"], [PAGES.clients, "?buscar=<text>"],
+    [PAGES.clients, "#q=<text>"], [PAGES.clients, "#nuevo=<name>"], [PAGES.clients, "#archivados"],
     [PAGES.incidencias, "#ver=<owner>/<repository>/<number>"],
     [PAGES.noticias, "?tipo=<application>"], [PAGES.guias, "?tipo=<application>"], [PAGES.conexiones, "#app-<application>"], [PAGES.perfil, "?ver=<part>"],
   ]);
@@ -223,4 +224,42 @@ test("the address of Clientes: the period of a client and the filter of the list
   assert.equal(clientsAddress("?buscar=x", { otro: "1" }), "?buscar=x");
   // One value, short; a repeated one is none.
   assert.deepEqual([listFilterOf(""), listFilterOf("?buscar=a&buscar=b"), listFilterOf("?buscar=" + "a".repeat(200)).length], ["", "", 80]);
+});
+
+test("Only a small directory gives more room to waiting clients, irrespective of how few match a search", () => {
+  const clients = Array.from({ length: 6 }, (_, id) => ({ id, name: "Taller " + id }));
+  clients.push({ id: 6, name: "La oficina" });
+  const columns = (count, query = "") => directoryOf(clients, query, id => id < count ? [{ pending: true, row: {} }] : [], new Map()).waitingColumns;
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(count => columns(count)), [null, 2, 2, 3, 2, 3, 3]);
+  assert.equal(columns(5, "Taller 1"), null);
+  clients.push({ id: 7, name: "La oficina del barrio" });
+  assert.equal(columns(2), null);
+  const pictures = [75, 120, 100, 50].map(width => ({ width, height: 100 }));
+  assert.deepEqual(besideFirst(pictures), [pictures[0], pictures[2]]);
+  assert.deepEqual(besideFirst([{ width: 200, height: 100 }, ...pictures]), [{ width: 200, height: 100 }]);
+});
+
+test("The directory groups today's work, ongoing work and the rest, keeping only the exact name of the office apart", () => {
+  const list = ["Alba", "Bulevar", "Colina", "Duna", "La oficina", "La oficina del barrio"].map(name => ({ name, id: name }));
+  const rows = new Map([
+    ["Alba", [{ place: "mine", pending: true, row: {} }, { place: "arrived", row: {} }]], ["Bulevar", [{ place: "mine", row: { shows: { hour: "12:00" } }, due: "2026-03-10", today: "2026-03-10" }]],
+    ["Colina", [{ place: "mine", row: { shows: { hour: "12:00" } }, due: "2026-03-11", today: "2026-03-10" }]],
+  ]);
+  const contacts = new Map([["Duna", [{ name: "Leo", phone: "600 000 995" }, { name: "Inés", role: "Pedidos", phone: "600 000 996" }]], ["La oficina", [{ name: "Inés" }]]]);
+  const filter = text => directoryOf(list, text, id => rows.get(id) ?? [], contacts);
+  const names = items => items.map(item => item.client.name);
+  assert.deepEqual(names(filter("").waiting), ["Alba"]);
+  assert.equal(filter("").waiting[0].waits.length, 1);
+  assert.deepEqual(names(filter("").active), ["Bulevar", "Colina"]);
+  assert.deepEqual(names(filter("").others), ["Duna", "La oficina del barrio"]);
+  for (const query of ["ines", "pedidos", "Duna Ines", "+34 (600) 000-996", "0034600000996", "000 996"]) {
+    assert.deepEqual(filter(query).results.map(item => [item.client.name, item.contact.name]), [["Duna", "Inés"]], query);
+  }
+  rows.set("La oficina del barrio", [{ place: "coming", row: { shows: { hour: "08:00" } }, due: "2026-03-11" }]);
+  rows.set("Duna", [{ place: "arrived", row: {} }]);
+  assert.deepEqual(names(filter("").active), ["Bulevar", "La oficina del barrio", "Colina", "Duna"]);
+  assert.deepEqual(filter("ines leo").results, []);
+  assert.deepEqual(filter("600 000 991").results, []);
+  const archived = { name: "Mesón Las Migas", state: "archived" }, exact = { name: "Mesón Migas" };
+  assert.deepEqual(similarClients("meson migas", [archived, exact, ...list]), [exact, archived]);
 });

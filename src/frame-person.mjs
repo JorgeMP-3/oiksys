@@ -17,9 +17,8 @@ export const initialsOf = (name) => String(name).split(/\s+/).filter(Boolean).sl
 // One sentence goes without its full stop, as the second line of every other list.
 const line = (about) => (/^[^.]*\.$/.test(about) ? about.slice(0, -1) : about);
 // `note`: why the tools are not there, that a list without them would not say.
-const kindOf = kind => T.all.kinds[kind] ? ` <span class="ok-app-kind" title="${esc(T.all.access[kind])}">${esc(T.all.kinds[kind])}</span>` : "";
 const groupOf = (make, notes) => ({ id, items }) => `<section class="ok-all-group" aria-labelledby="ok-all-${esc(id)}" data-ok-all-group><h2 class="ok-group" id="ok-all-${esc(id)}">${esc(T.all.groups[id] ?? id)}</h2>
-${notes[id] ?? ""}<ul>${items.map(({ label, href, icon, kind, about = "", out = false, health = "" }) => `<li><a href="${esc(href)}"${health ? ` data-ok-health="${esc(health)}"` : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span><b>${esc(label)}</b>${kindOf(kind)}${about ? `<small>${esc(line(about))}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
+${notes[id] ?? ""}<ul>${items.map(({ label, href, icon, about = "", out = false, health = "" }) => `<li><a href="${esc(href)}"${health ? ` data-ok-health="${esc(health)}"` : ""}${out ? ' target="_blank" rel="noopener"' : ""}>${glyph(icon)}<span><b>${esc(label)}</b>${about ? `<small>${esc(line(about))}</small>` : ""}</span>${out ? glyph("out") : ""}</a></li>`).join("")}${id === "tools" && make ? `<li><a href="${esc(make)}">${glyph("plus")}<span><b>${esc(T.all.tool)}</b></span></a></li>` : ""}</ul></section>`;
 
 // Only destinations of this person. A saved order changes the catalogue, never the navigation.
 function navigation(catalogue, foot, here, current, search) {
@@ -29,8 +28,8 @@ function navigation(catalogue, foot, here, current, search) {
   const main = [find("home"), find("clients"), all && { ...all, label: t.applications, icon: "apps" }].filter(Boolean);
   const link = ({ id, href, label }) => `<li><a href="${esc(href)}"${id === here.id ? ' aria-current="page"' : ""}>${esc(label)}</a></li>`;
   const bar = admin ? [...main, admin] : main;
-  const own = bar.some(item => item.id === here.id) ? "" : `<li class="ok-topnav-here"><a${here.href ? ` href="${esc(here.href)}"` : ""} aria-current="page">${here.title}</a></li>`;
-  const tab = main.some(item => item.id === current) ? current : "all";
+  const own = current === "help" || here.id === "perfil" || bar.some(item => item.id === here.id) ? "" : `<li class="ok-topnav-here"><a${here.href ? ` href="${esc(here.href)}"` : ""} aria-current="page">${here.title}</a></li>`;
+  const tab = ["home", "clients", "administration", "perfil", "help", "incidencias"].includes(current) ? current : "all";
   const tabs = main.map(({ id, href, icon, label }) => `<li><a href="${esc(href)}"${id === tab ? ' aria-current="page"' : ""}>${glyph(icon)}<span>${esc(label)}</span></a></li>`);
   const face = [find("incidencias"), foot.find(item => item.id === "help"), admin].filter(Boolean);
   return {
@@ -43,7 +42,7 @@ function navigation(catalogue, foot, here, current, search) {
 const PIECE = '<svg viewBox="22 -3 72 106" aria-hidden="true"><path d="M63.14,3.82c9.59,2.72 17.95,8.35 24.08,15.87c-1,0.18 -2,0.37 -3,0.56c-5.59,1.08 -11.04,0.84 -15.83,4.52c-6.26,4.82 -8.61,13.98 -9.99,21.38c-1.76,9.4 -1.95,19.14 -4.65,28.35c-1.17,3.97 -3.16,7.53 -5.07,11.17c-1.95,3.74 -4.35,7.48 -8.24,9.45c-1.01,0.51 -2.14,0.87 -3.32,1.13c-9.7,-2.69 -18.16,-8.36 -24.35,-15.95c1,-0.18 2,-0.36 3,-0.56c5.4,-1.05 10.52,-0.86 15.28,-4.12c5.16,-3.54 7.69,-10.34 9.26,-16.14c3.5,-12.9 2.04,-27.62 8.15,-39.74c2.71,-5.37 5.42,-12 11.09,-14.87c1.06,-0.54 2.35,-0.82 3.58,-1.06z"/></svg>';
 function agentOf(face) {
   return `<details class="ok-agent-menu" data-ok-drop><summary aria-label="${esc(t.agent)}"><span class="ok-topbar-own is-agent">${PIECE}<span class="ok-topbar-face" aria-hidden="true">${face}</span></span></summary>
-<div class="ok-who-menu"><a href="${PAGES.perfil}?ver=agente"><b>${esc(t.agent)}</b><small>${esc(t.agentAbout)}</small></a></div></details>`;
+<div class="ok-who-menu"><div><b>${esc(t.agent)}</b><p>${esc(t.agentAbout)}</p><ul aria-live="polite"></ul></div><a href="${PAGES.perfil}?ver=agente">${esc(t.agentMore)}</a></div></details>`;
 }
 
 /**
@@ -76,10 +75,12 @@ export function writeFrame(html, { person, foot, search = false, data = {}, now 
     ? paragraph(`${esc(T.all.linksDown)} <a href="${esc(all?.href ?? "")}">${esc(T.all.toolsAgain)}</a>`) : "" };
   const { date, name: weekday, day } = todayParts(now, data.time_zone);
   const face = person.photo ? `<img src="${esc(person.photo.src)}" width="${Number(person.photo.width)}" height="${Number(person.photo.height)}" alt="">` : esc(initialsOf(person.name));
+  const home = catalogue.some(group => group.items.some(item => item.id === "home"));
   const marks = {
     ...navigation(catalogue, foot, here, current, search),
     agent: agentOf(face),
-    own: catalogue.some(group => group.items.some(item => item.id === "home")) ? `<a class="ok-topbar-own" href="${PAGES.home}?ver=llegado" data-ok-view="arrived" title="${esc(T.home.views.arrived)}">${glyph("notice")}<span class="ok-sr">${esc(T.home.views.arrived)}</span><span class="ok-views-n" data-ok-view-count></span></a>` : "",
+    notices: home ? `<a href="${PAGES.home}?ver=llegado"><b>${esc(T.home.views.arrived)}</b><small data-ok-notices></small></a>` : "",
+    own: home ? `<a class="ok-topbar-own" href="${PAGES.home}?ver=llegado" data-ok-view="arrived" title="${esc(T.home.views.arrived)}">${glyph("notice")}<span class="ok-sr">${esc(T.home.views.arrived)}</span><span class="ok-views-n" data-ok-view-count></span></a>` : "",
     day: `<time class="ok-topbar-day" datetime="${date}" data-ok-day><b>${esc(weekday)}</b> <span>${esc(day)}</span></time>`,
     catalogue: catalogue.filter((group) => group.items.length || notes[group.id] || (group.id === "tools" && make)).map(groupOf(make, notes)).join(""),
     name: esc(person.name), role: esc(person.role), initials: face,

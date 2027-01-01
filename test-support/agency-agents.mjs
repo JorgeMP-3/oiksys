@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { firstWeek } from "./company-with-applications.mjs";
 import { connector } from "./connected-agents.mjs";
 
-export const LINES = { home: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", tasks: "Ver mis tareas abiertas con cliente, estado y fecha", next: "Ver la fecha y hora de la próxima cita de un cliente" };
+export const LINES = { home: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", tasks: "Ver mis tareas abiertas con cliente, estado y fecha", next: "Ver el día, la hora y el cliente de cada cita que veo en Citas" };
 export const MOVE = "appointments.move@1";
 const ok = ({ status, body }) => { assert.ok(status < 300, status + JSON.stringify(body)); return body; };
 

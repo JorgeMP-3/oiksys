@@ -10,7 +10,7 @@ function page({ search = "", down = [], fail = null, more = {}, pages, local = t
   const answers = {
     "/roles.json": () => ({ roles: [{ id: "admin", label: "Administrador" }, { id: "studio", label: "Estudio" }], sections: [] }),
     "/api/admin/roles": () => ({ users: [{ id: ME, display_name: "Olga", role: "admin", is_owner: true, is_guest: false }, { id: ANA, display_name: "Ana", role: "studio", is_owner: false, is_guest: false }, ...server.invitations.map((one) => ({ id: one.user_id, display_name: "Nora", role: "studio", is_owner: false, is_guest: false }))] }),
-    "/api/admin/permisos": () => ({ schema_version: "oiksys.permisos.v1", version: server.version, actions: ["leer", "editar", "borrar"], apps: [{ id: "crm", label: "CRM", por_cliente: true }], templates: {}, exceptions: structuredClone(server.exceptions) }),
+    "/api/admin/permisos": () => ({ schema_version: "oiksys.permisos.v1", version: server.version, actions: ["leer", "editar", "borrar"], apps: [{ id: "crm", label: "CRM", por_cliente: true }], templates: structuredClone(server.templates ?? {}), exceptions: structuredClone(server.exceptions) }),
     "/api/admin/client-registry": () => ({ clients: [{ id: NORTH, name: "Norte", state: "active" }, { id: SOUTH, name: "Sur", state: "active" }] }),
     "/api/admin/identities": () => ({ identities: [] }), "/api/admin/invitations": () => ({ invitations: server.invitations }), ...more,
   };
@@ -67,6 +67,22 @@ test("a permission is given, it can be taken back, and only what was ticked is s
   await admin.undo();
   assert.deepEqual(server.exceptions[ANA], {});
   assert.equal(admin.state().done, null);
+});
+
+test("undo cannot restore a role that now gives more clients than the ones taken away", async () => {
+  const { admin, server } = page();
+  server.templates = { studio: { crm: { leer: [NORTH] } } };
+  await admin.start();
+  admin.pick("crm", { target: ana(admin), give: false });
+  admin.change({ scope: "none" });
+  await admin.save();
+  assert.deepEqual(server.exceptions[ANA].crm.leer, []);
+  server.templates.studio.crm.leer = "*";
+  server.version++;
+  await admin.undo();
+  assert.equal(admin.state().done.problem.kind, "undoMoved");
+  assert.equal(server.writes.length, 1);
+  assert.deepEqual(server.exceptions[ANA].crm.leer, []);
 });
 
 test("opening the form ticks nothing by itself, also for somebody who has something", async () => {
@@ -134,7 +150,7 @@ test("each view says what it lacks, and reading again brings it back", async () 
   assert.deepEqual(admin.lacks().down, ["access", "accounts", "guests"]);
   admin.go({ view: "roles", open: null });
   assert.deepEqual(admin.lacks().down, ["access"]);
-  admin.go({ view: "settings", open: null });
+  admin.go({ view: "settings", open: "guests" });
   assert.deepEqual(admin.lacks().down, ["guests"]);
   down.length = 0;
   await admin.start();
@@ -309,10 +325,23 @@ test("the two new tabs only show their own topics and settings keeps both", asyn
   } });
   await admin.start();
   for (const [view, ids] of [["programs", ["programs"]], ["agents", ["connected"]], ["settings", ["factor", "programs", "connected"]]]) {
-    admin.go({ view, open: null });
+    admin.go({ view, open: view === "settings" ? "factor" : null });
     assert.deepEqual(admin.topics().map(topic => topic.id), ids);
     assert.equal(admin.one("factor")?.id, view === "settings" ? "factor" : undefined);
   }
+});
+
+test("the agent cards and settings use the installed page names, without renaming outside services", async () => {
+  const settings = [{ key: "agent_program.mail", label: "Correo" }, { key: "agent_program.plane-tasks", label: "Plane" },
+    { key: "agent_program.oiksys", label: "Búsqueda" }].map(one => ({ ...one, group: "agent_programs" }));
+  const { admin } = page({ more: {
+    "/api/admin/config": () => ({ settings }),
+    "/roles.json": () => ({ roles: [], sections: [{ id: "mail", label: "Buzón" }, { id: "plane-tasks", label: "Tareas" }] }),
+  } });
+  await admin.start();
+  assert.deepEqual(admin.state().config.settings.map(one => one.label), ["Buzón", "Tareas", "Búsqueda"]);
+  assert.deepEqual(admin.state().topics.find(topic => topic.id === "programs").settings, admin.state().config.settings);
+  assert.equal(settings[0].label, "Correo");
 });
 
 test("a double press only asks once to stop the selected program, and the answer decides", async () => {
@@ -332,4 +361,108 @@ test("a double press only asks once to stop the selected program, and the answer
   assert.equal(admin.state().config.settings[0].value, false);
   await admin.switchSetting("programs", key, false, 3);
   assert.deepEqual(server.writes, [["PUT", "/api/admin/config", { version: 3, values: { [key]: false } }]]);
+});
+
+test("the old settings address leads to roles and a detail closes on its own tab", async () => {
+  const { admin, query, paste } = page({ search: "?ver=ajustes&rol=admin" });
+  await admin.start();
+  assert.equal(admin.state().view, "roles");
+  assert.equal(query(), "?ver=puestos&rol=admin");
+  for (const [open, parent] of [["admins", "roles"], ["guests", "roles"], ["connected", "agents"], ["tokens", "agents"], ["github", "programs"]]) {
+    admin.go({ view: "settings", open });
+    admin.go({ view: "settings", open: null });
+    assert.equal(admin.state().view, parent);
+  }
+  paste("#ajustes");
+  admin.turned();
+  assert.equal(query(), "?ver=puestos");
+});
+
+test("an uncertain change of role is checked from the server with no second write", async () => {
+  const key = "administran.roles", setting = { key, type: "roles", value: ["admin"] };
+  const { admin, server } = page({ fail: "lost", more: { "/api/admin/config": () => ({ version: 3, can_edit: true, settings: [structuredClone(setting)] }) } });
+  await admin.start();
+  const next = ["admin", "studio"];
+  await admin.switchSetting("admins", key, next, 3, "studio");
+  assert.equal(admin.state().form.subject, "studio");
+  assert.equal(admin.state().form.problem.kind, "unknown");
+  assert.deepEqual(admin.state().admins, ["admin"]);
+  assert.equal(admin.state().done, null);
+  await admin.switchSetting("admins", key, next, 3, "studio");
+  setting.value = next;
+  await admin.check();
+  assert.deepEqual(admin.state().admins, next);
+  assert.equal(admin.state().done.action, "config");
+  assert.deepEqual(server.writes, [["PUT", "/api/admin/config", { version: 3, values: { [key]: next } }]]);
+});
+
+function rolePage(grants, more = {}) {
+  const snapshot = { schema_version: "oiksys.permisos.v1", version: 5, actions: ["leer", "editar", "borrar"],
+    apps: [{ id: "crm", label: "CRM", por_cliente: true }], templates: { studio: { crm: grants } }, exceptions: { [ANA]: { crm: { editar: [SOUTH] } } } };
+  return { snapshot, ...page({ search: "?ver=puestos&abre=studio", more: { "/api/admin/permisos": () => structuredClone(snapshot) }, ...more }) };
+}
+const roleWrite = (action, clients) => ({ kind: "rol", role: "studio", app: "crm", action, clients });
+
+test("one role switch follows the visible scope, and a double press or an obsolete version never gives more", async () => {
+  const { admin, server, snapshot } = rolePage({ leer: [NORTH] });
+  await admin.start();
+  let finish;
+  server.wait = new Promise(resolve => { finish = resolve; });
+  const start = () => admin.switchRole("studio", 5, "crm", "editar"), first = start();
+  await start();
+  assert.equal(admin.state().done, null);
+  assert.deepEqual(admin.state().permits.templates.studio.crm, { leer: [NORTH] });
+  snapshot.templates.studio.crm.editar = [NORTH];
+  snapshot.version++;
+  finish();
+  await first;
+  assert.deepEqual(admin.state().permits.templates.studio.crm, { leer: [NORTH], editar: [NORTH] });
+  assert.deepEqual(admin.state().permits.exceptions[ANA].crm, { editar: [SOUTH] });
+  await start();
+  admin.go({ view: "roles", open: "admin" });
+  await admin.switchRole("studio", 6, "crm", "editar");
+  assert.deepEqual(server.writes, [["PUT", "/api/admin/permisos", { version: 5, changes: [roleWrite("editar", [NORTH])] }]]);
+});
+
+test("one role switch closes the active actions together, checks a lost answer without resending and can restore each scope", async () => {
+  const { admin, server, snapshot } = rolePage({ leer: "*", editar: [NORTH] }, { fail: "lost" });
+  await admin.start();
+  await admin.switchRole("studio", 5, "crm", "leer");
+  assert.equal(admin.state().form.problem.kind, "unknown");
+  assert.equal(admin.state().done, null);
+  await admin.switchRole("studio", 5, "crm", "editar");
+  snapshot.templates.studio.crm = {};
+  snapshot.version++;
+  await admin.check();
+  assert.deepEqual(server.writes, [["PUT", "/api/admin/permisos", { version: 5, changes: [roleWrite("leer", null), roleWrite("editar", null)] }]]);
+  await admin.undo();
+  assert.deepEqual(server.writes.at(-1), ["PUT", "/api/admin/permisos", { version: 6, changes: [roleWrite("leer", "*"), roleWrite("editar", [NORTH])] }]);
+});
+
+test("one role switch without a single scope asks for clients, after a refusal the picker never reuses the failed write", async () => {
+  for (const grants of [{}, { leer: [NORTH], editar: [SOUTH] }]) {
+    const { admin, server } = rolePage(grants);
+    await admin.start();
+    await admin.switchRole("studio", 5, "crm", "borrar");
+    const { actions, scope, clients } = admin.state().form;
+    assert.deepEqual([actions, scope, clients, server.writes], [["borrar"], "some", [], []]);
+  }
+  const { admin, server } = rolePage({ editar: "*" }, { fail: 403 });
+  await admin.start();
+  await admin.switchRole("studio", 5, "crm", "editar");
+  assert.equal(admin.state().form.quiet, true);
+  admin.pick("crm", { target: admin.one(), give: false, actions: ["editar"] });
+  admin.change({ scope: "some", clients: [SOUTH] });
+  await admin.save();
+  assert.deepEqual(server.writes[1][2].changes, [roleWrite("editar", [SOUTH])]);
+});
+
+test("one role switch cannot change the role of the administrator or a role whose administrators are unknown", async () => {
+  for (const role of ["studio", "admin"]) {
+    const { admin, server } = rolePage({ leer: "*" }, { me: { id: ME, role: "studio", owner: false } });
+    await admin.start();
+    admin.go({ view: "roles", open: role });
+    await admin.switchRole(role, 5, "crm", "leer");
+    assert.deepEqual(server.writes, []);
+  }
 });

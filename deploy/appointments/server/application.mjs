@@ -68,6 +68,17 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     if (me.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
     // The search of the portal and Inicio, for an agent (docs/contracts/oiksys-agent-search-v1.md, oiksys-agent-home-v1.md): only the clients for which the portal has let it ask.
     if (search || home) return { person: pass.sub, reads: new Set(me.clientes.map(({ id }) => id).filter((id) => clientes.includes(id))), waiting: null };
+    if (next && me.input !== undefined) {
+      // A missing client would make a complete list untrue. The portal checks the same set again before delivery.
+      if (!Array.isArray(clientes) || !Array.isArray(me.clientes) || !me.input || typeof me.input !== "object" || Array.isArray(me.input))
+        throw new Refused(403, "forbidden");
+      const visible = new Set(clientes);
+      if (me.clientes.some(one => one?.nivel !== "read" || !visible.has(one.id))) throw new Refused(403, "forbidden");
+      const clients = me.clientes.map(one => one.id);
+      // Only a private page asks for one next slot per client. Its input cannot also select a range.
+      if (isDeepStrictEqual(me.input, { by_client: true }) && clients.length) return { nextFor: clients };
+      return { clients, range: me.input };
+    }
     if (agent || approved) {
       const client = me.clientes?.[0];
       if (!Array.isArray(me.clientes) || me.clientes.length !== 1 || client?.nivel !== "read"
@@ -187,6 +198,8 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
         visits[operation === MAKE ? "approvedMake" : "approvedMove"](part, who.person, client, seal[0]);
         return json(200, { done: true, items: ["done"] });
       }
+      if (who.nextFor) return json(200, { operation: NEXT, status: "complete", items: visits.nextFor(who.nextFor) });
+      if (who.range) return json(200, { operation: NEXT, ...visits.times(who.clients, who.range) });
       if (who.next) {
         const next = visits.next(who.next);
         return json(200, { operation: NEXT, status: "complete", items: next ? [{ ...next, client: { id: who.next } }] : [] });

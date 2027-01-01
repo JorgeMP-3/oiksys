@@ -7,6 +7,7 @@ import { photosOf } from './photos.mjs';
 import { UNSEEN } from './characters.mjs';
 import { clientPageOf } from '../public/_frame/v1/client-id.js';
 import PAGES from '../public/_frame/v1/pages.js';
+import { digitsOf, numberIn, sameNumber } from '../public/_frame/v1/client-card-model.js';
 import { fold, formsOf, has, orderOf, shareOf, wordsOf, writtenOf } from '../public/_frame/v1/search-words.js';
 
 export const SEARCH_LIMIT = 10;
@@ -14,11 +15,6 @@ export const SEARCH_TIMEOUT_MS = 1000;
 export const SEARCH_SOURCES = ['clientes', 'contactos', 'herramientas', 'respuestas', 'personas'];
 
 const read = query => query.replace(UNSEEN, '');
-const digitsOf = text => text.replace(/[^0-9]/g, '').replace(/^00(?=[1-9])/, '');
-/** The digits of what is written only with digits and the signs of a telephone, or null. All together: `600 000 000` is one number, not three. */
-const numberIn = query => /^[\d\s+().\/\p{Pd}\p{Cf}]+$/u.test(query) && digitsOf(query).length > 1 ? digitsOf(query) : null;
-/** The same telephone, or a part of it, with the prefix of the country (three digits at most) in one of the two, in both or in none. */
-const sameNumber = (asked, kept) => kept.includes(asked) || (kept.length > 6 && asked.length - kept.length <= 3 && asked.endsWith(kept));
 const matches = (words, text) => words.length > 0 && words.every(word => has(text, word));
 // What is called so goes before what only says it, and with the whole `question`, what has more of it: of many, those are the ones that are left. `said`: all that is looked at of each one.
 const inOrder = ({query, question}, all, said) => { const order = question ? shareOf(read(question)) : orderOf(read(query)); return all.map(one => ({one, by:order(fold(one.name), fold(said(one)))})).sort((a, b) => b.by - a.by).map(({one}) => one); };

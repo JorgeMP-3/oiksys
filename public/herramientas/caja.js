@@ -13,6 +13,26 @@ import { createNotices } from "./notices.js";
 import { createPrinter } from "./print.js";
 import es from "./es.js";
 
+// Only the surrounding portal holds this document's personal view. Neither the port
+// nor the address carries it. A changed scope closes the old page, including its sheet.
+export function draftReader(config) {
+  if (!config.draftView) return ask;
+  return async (url, options = {}) => {
+    try {
+      const response = await ask(url, { ...options, redirect: "error", cache: "no-store",
+        headers: { ...options.headers, "x-private-draft-view": config.draftView } });
+      if (response.ok || options.signal?.aborted) return response;
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+    }
+    document.querySelector("iframe[data-caja]")?.remove();
+    document.querySelector(".caja-papel")?.remove();
+    // A changed scope must land on invented data, even for a remembered version.
+    location.replace(location.pathname + "?como=vera");
+    throw new Error("draft_view_ended");
+  };
+}
+
 const placed = document.querySelector("iframe[data-caja]"), data = document.querySelector("[data-caja-config]");
 if (placed && data) {
   // The look of the new frame (oiksys-frame.v1, «The bridge»): this page knows it from its first paint (pre.js wrote
@@ -25,6 +45,7 @@ if (placed && data) {
   // attribute, `sandbox` too) that is born with the name and its address: one load, as always.
   const frame = look ? Object.assign(placed.cloneNode(false), { name: look }) : placed;
   const config = JSON.parse(data.textContent);
+  const read = draftReader(config);
   let loads = 0, port = null, relay = null, leaving = null;
   // Safari says `load` also when a page goes to a «#…» of its own. The document that got the port knows this mark, and another
   // one does not. It only decides whether the box stays: a new document gets no port, whatever it says.
@@ -46,7 +67,7 @@ if (placed && data) {
   frame.addEventListener("load", () => {
     if (++loads > 1) return askIfHere();
     const channel = new MessageChannel();
-    port = channel.port1; relay = createRelay(config, { origin: location.origin, fetchImpl: ask, onRevoke: close, confirm });
+    port = channel.port1; relay = createRelay(config, { origin: location.origin, fetchImpl: read, onRevoke: close, confirm });
     port.onmessage = async event => {
       const current = port, answer = await relay?.attend(event.data);
       // The answer goes out through the port that asked for it, also the one that denies because of a revocation just
@@ -58,7 +79,8 @@ if (placed && data) {
   });
   frame.src = frame.dataset.src;
   if (frame !== placed) placed.replaceWith(frame);
-  const notices = createNotices(document, frame), print = createPrinter(document, frame, notices);
+  const notices = createNotices(document, frame), print = createPrinter(document, frame, notices,
+    config.draftView ? () => read(config.acceso).then(r => r.ok, () => false) : null);
   window.addEventListener("message", hear);
   // Firefox refuses to go to another address and leaves the page as it was, with nothing to see.
   document.addEventListener("securitypolicyviolation", ({ effectiveDirective }) => { if (effectiveDirective === "frame-src") notices.say("link"); });

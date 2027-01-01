@@ -32,6 +32,7 @@ export async function forgetPerson(tx, ids) {
   for (const id of new Set(ids.filter(Boolean))) {
     await tx.run("DELETE FROM view_choices WHERE person_id=$1", [id]);
     await tx.run("DELETE FROM oiksys_photos WHERE user_id=$1", [id]);
+    await tx.run("DELETE FROM oiksys_left_waiting WHERE person=$1", [id]);
     await tx.run("DELETE FROM views WHERE author_id=$1 AND NOT shared", [id]);
     await tx.run("UPDATE views SET author_id=NULL WHERE author_id=$1 AND shared", [id]);
   }

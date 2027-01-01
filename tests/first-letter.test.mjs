@@ -44,6 +44,9 @@ test("the agent writes to a contact by name, its person reads the address and wh
   assert.doesNotMatch(letter.headers, /In-Reply-To|References|Cc:|Bcc:|Reply-To|undefined/i);
   const sent = (await list()).find(({ id }) => id === one.id);
   assert.deepEqual([sent.state, sent.subject, sent.parts[0].text, sent.parts[0].letter.to], ["ended", words.subject, words.text, "ines@obrador-lumbre.example"]);
+  const card = (await member.api("/api/bff/v1/proposal-card?id=" + one.id)).body;
+  assert.deepEqual(card, { schema_version: "oiksys.proposal-card.v1", id: one.id, operation: WRITE, subject: words.subject, decision: "yes",
+    parts: [{ to: sent.parts[0].letter.to, name: part.letter.contact.name, text: words.text, result: "done" }] });
   const [{ id }] = await db.query("SELECT id FROM oiksys_proposal_parts WHERE proposal_id=$1", [one.id]);
   assert.deepEqual([keep.outcome(id, member.id), keep.claim(id, member.id, "again", null)], ["accepted", false]);
 });
@@ -231,10 +234,14 @@ test("a contact that changes and a client that is lost stop the letter, before t
   assert.equal((await member.api(LIST, "POST", { id: one.id, decision: "discard" })).status, 200);
   await change(EMAIL);
 
+  const cards = "/api/bff/v1/proposal-card", open = () => member.api(cards + "?id=" + one.id);
+  assert.equal((await open()).status, 404, "a no erases the words");
   await write({ subject: "Al perder el cliente" });
   await sees([OTHER]);
   one = await waiting();
   assert.deepEqual([one.subject, one.parts[0].text, one.parts[0].items], [null, null, null]);
+  assert.deepEqual((await member.api(cards)).body.available, []);
+  assert.equal((await open()).status, 404);
   assert.deepEqual(one.parts[0].letter, { from: "marta@tejado.test", to: null, contact: null, wrote: null, ready: false, why: "client" });
   assert.doesNotMatch(JSON.stringify(one), /Lumbre|lumbre|fotos/i);
   assert.deepEqual(refused(await yes(one)), [409, "changed", undefined]);
@@ -244,6 +251,7 @@ test("a contact that changes and a client that is lost stop the letter, before t
   assert.equal((await yes(one)).status, 200);
   await sees([OTHER]);
   assert.deepEqual(await ended(one), [["none"], "client"]);
+  assert.equal((await open()).status, 404);
   assert.doesNotMatch(JSON.stringify((await list()).find(({ id }) => id === one.id)), /Lumbre|lumbre|fotos/i);
   await sees([BAKERY, OTHER]);
 
@@ -343,13 +351,14 @@ test("of what waits in Inicio the agent is told a letter to a contact as the pag
   await letHome(other);
   assert.doesNotMatch(JSON.stringify(await look(other)), /Inés|Lumbre|cartel|Fotos/);
 
-  // Corrected and taken back, it waits with the words of its person, and those are only theirs.
+  // Corrected and taken back, it waits with the words of the agent again, and the ones of its person are over them and only theirs (oiksys.unsent.v1).
   const { id: taken } = page.find(({ list }) => list.subject === "El cartel de Reyes"), of = async () => (await member.api(LIST)).body.proposals.find(({ id }) => id === taken);
   assert.equal((await yes(await of(), { subject: "Solo mío", text: "Lo he cambiado antes." })).status, 200);
   assert.equal((await member.api(LIST, "POST", { id: taken, decision: "undo" })).status, 200);
-  assert.deepEqual([(await of()).state, (await of()).subject], ["prepared", "Solo mío"]);
+  assert.deepEqual([(await of()).state, (await of()).subject], ["prepared", "El cartel de Reyes"]);
+  assert.deepEqual((await member.api("/api/bff/v1/unsent")).body.unsent.map(({ thing, words }) => [thing, words]), [["change:" + taken, { subject: "Solo mío", text: "Lo he cambiado antes.", at: (await of()).at }]]);
   const back = await look(), waits = by(back, taken);
-  assert.deepEqual([waits.title, waits.says], ["Correo para Inés Lumbre, de Obrador Lumbre", undefined]);
+  assert.deepEqual([waits.title, waits.says], ["Correo para Inés Lumbre, de Obrador Lumbre", "El cartel de Reyes · «El cartel está listo.»"]);
   assert.doesNotMatch(JSON.stringify(back), /Solo mío|cambiado antes/);
 
   // What its person corrects is theirs, also when it is not known whether it left.

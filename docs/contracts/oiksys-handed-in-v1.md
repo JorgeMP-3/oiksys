@@ -235,7 +235,13 @@ their Inicio, its card says so with the reason, and it can still be published.
 
 ## Withdrawing it
 
-Whoever administers takes a tool in use away from everybody, in **Herramientas**, which is in their Menú completo in a company with a collector. It leaves every menu, its address does not open, and a page that was
+In a company with a collector, whoever administers can open **Herramientas** from **Aplicaciones**.
+Aplicaciones also shows new deliveries with their trial, declared readers, warnings and first publication,
+and offers withdrawal beside a published tool the administrator can use. Both pages use the same endpoints,
+digest, reader checks and permissions. In Aplicaciones there are six seconds to undo before sending.
+The tool's mark accompanies the name claimed in the file. The name alone never identifies a person in the directory.
+
+Withdrawing takes the tool away from everybody. It leaves every menu, its address does not open, and a page that was
 open reads nothing more: [the box](oiksys-caja-v1.md) asks before each read, and closes. **Nothing is deleted.**
 
 - **Its registration becomes `retired`**, with `withdrawn_at` and `withdrawn_by`. Its files, its versions, the link to the last one and
@@ -330,6 +336,9 @@ without activating its page. A successful comparison establishes reproducibility
 itself can still be harmful. Use invented data only and [review what it does](oiksys-caja-v1.md#known-limit).
 
 ### What the compiler can do
+
+[Private page drafts](oiksys-private-pages-v1.md#what-runs) can use this same isolated rebuilder through a separate request for a fixed light template. They do not use the collector or publisher.
+
 
 **Assume arbitrary code execution.** For example, a Tailwind `@plugin` directive in CSS can load JavaScript from
 the repository. Every job runs as UID and GID 65534 without capabilities or permission to gain privileges. The

@@ -1,6 +1,6 @@
 # Agents read installed applications
 
-Proposal of 29 December 2026, built by the 30th, with invented data only. [The switchboard](plan.md#next), block 3 of the plan, goes on from here
+Proposal of 29 December 2026, built by the 30th, with invented data only. [The switchboard](plan.md#the-six-blocks), block 3 of the plan, goes on from here
 
 ## Day one · first 8 of 32 agent hours
 
@@ -9,9 +9,9 @@ Proposal of 29 December 2026, built by the 30th, with invented data only. [The s
 1. **4 hours.** Marta allows this connection ten minutes of task reads in «Mi perfil». Keep consent in memory. Give `read_app` one fixed operation, `plane-tasks.mine@1`. Reuse [the portal's checks and record pattern](../src/context.mjs).
 2. **4 hours.** Apply the pass and key restrictions below to `GET /api/tareas/v1/inicio`. Return task rows without buttons. Compare with Inicio, revoke the client within ten minutes and repeat. Stop here if the lists differ or the next call reveals even a count.
 
-## Version 1 · add Citas without changing the connector
+## Version 1 · add Citas through the same two tools
 
-Install Citas. Marta allows «Ver la fecha y hora de la próxima cita de un cliente» on the same connection. «¿Cuándo viene la panadería?» gets the date and time on the bakery's page. Luis asks Codex. Without this client he learns nothing, even by ID. Remove the bakery from Marta in «Clientes» and her next call gets the same refusal. Her program can remember earlier answers.
+Install Citas. Marta allows «Ver el día, la hora y el cliente de cada cita que veo en Citas» on the same connection. «¿Cuándo viene la panadería?» gets the date and time on the bakery's page. Luis asks Codex. Without this client he learns nothing, even by ID. Remove the bakery from Marta in «Clientes» and her next call gets the same refusal. Her program can remember earlier answers.
 
 ### Two tools for any number of applications
 
@@ -33,11 +33,13 @@ Add optional `agent_operations` to the manifest. Reuse the catalogue's versioned
 
 ### What each application adds
 
-**`appointments.next@1`** uses [the client page's selection](../deploy/appointments/server/book.mjs) for one client. Return the date and time in the company zone or explicit absence. Omit the private reason.
+**`appointments.next@1`** uses [the client page's selection](../deploy/appointments/server/book.mjs) for the next appointment of one client. For «¿Qué citas tengo esta semana?» it reads the [whole period](contracts/oiksys-app-reads-v1.md#next-appointment) once across the person's clients. Return the client, date and time in the company zone or explicit absence. Omit the private reason.
 
 **`plane-tasks.mine@1`** uses [the Tareas reader](../deploy/plane-tasks/server/plane.mjs) across allowed clients, bypassing its 30-second cache. Plane checks project membership. Tareas filters by assignee and open state, preserving IDs and revisions. Distinguish incomplete lists, unavailable service and missing keys from no tasks.
 
-**Only the [way out](../deploy/server/way-out/way-out.mjs) uses Marta's key.** Both it and [Tareas](../deploy/plane-tasks/server/application.mjs) reject every `canal` today. Allow the agent pass only for this read. Tareas declares the permitted subset of `salida`, just the `work-items/` list GET with fixed fields and bounded paging. Allow local `_account` only for the caller. Recheck live pass, account, permission and client-project link after queuing. Keep other channels, key management and agent writes blocked.
+**[`plane-tasks.team@1`](contracts/oiksys-app-reads-v1.md#team-tasks)** needs a separate yes. It includes open tasks of other people and unassigned tasks in the caller's projects. Say whose work it is, the client, the due date and the link. Name projects that could not be read. Never rank people.
+
+**Only the [way out](../deploy/server/way-out/way-out.mjs) uses Marta's key.** For these two reads it and [Tareas](../deploy/plane-tasks/server/application.mjs) accept a pass for that operation alone. Tareas declares a separate GET on the `work-items/` list for each read, with fixed fields and bounded paging. Allow local `_account` only for the caller. Recheck live pass, account, permission and client-project link after queuing. Keep other channels, key management and agent writes blocked.
 
 **Retire the modified Plane V2 path.** The old credentials, step and audiovisual routes required a modified server. Drop direct Plane tools and their [credential flow](contracts/oiksys-mcp-connect-v1.md#2-connector-and-portal-what-was-accepted), already off [on the standalone server](../deploy/server/connector.yaml). Keep person sign-in, consent, disconnection, records, `whoami`, context, requests and both tools. Only Tareas talks to unmodified Plane through the way out.
 

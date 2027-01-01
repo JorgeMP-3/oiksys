@@ -13,10 +13,16 @@ for (const { name, launch, context } of browsers().filter((one) => one.name.star
     const change = async (words) => { chat.tools[2].description = words; assert.equal(await why(), "action_closed"); };
     await change("Send a message <img src=x onerror=alert(1)> and a copy to everybody");
     await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=dueno", ready: "body" }, async ({ page }) => {
-      await page.goto(address + "/equipo/?ver=ajustes");
-      const topic = page.locator('[data-key="programs"] a, [data-key="programs"] .ok-row-main').first(), panel = page.locator(".ok-panel.is-admin"), row = panel.locator('[data-action="slack_send_message"]'), button = (label) => row.getByRole("button", { name: `${label}: Escribir un mensaje en un canal` });
-      await page.getByText("Hay acciones que han cambiado en Canales").waitFor();
-      await topic.press("Enter");
+      await page.goto(address + "/equipo/?ver=agentes");
+      const fold = page.locator('[data-switch="canales"] .adm-fold');
+      await fold.locator("summary").first().getByText("Hay acciones que han cambiado en Canales").waitFor();
+      assert.equal(await fold.evaluate(node => node.open), false);
+      await fold.locator("summary").first().click();
+      await fold.locator('[data-action="slack_send_message"]').waitFor();
+      await page.goto(address + "/equipo/?ver=ajustes&abre=programs");
+      const panel = page.locator(".ok-panel.is-admin"), row = panel.locator('[data-action="slack_send_message"]'), button = (label) => row.getByRole("button", { name: `${label}: Escribir un mensaje en un canal` });
+      await panel.locator("#ok-admin-title").waitFor();
+      assert.equal(await panel.locator(".ok-panel-kind").count(), 0);
       await panel.getByText("Canales ha cambiado la acción «Escribir un mensaje en un canal». Está cerrada para todo el mundo hasta que decidas.").waitFor();
       assert.deepEqual((await row.locator(".adm-sides p").allTextContents()).map((one) => one.trim()), ["Send a message", chat.tools[2].description]);
       assert.equal(await row.locator("img").count(), 0);
@@ -48,6 +54,20 @@ for (const { name, launch, context } of browsers().filter((one) => one.name.star
       await button("Activar").waitFor();
       assert.deepEqual([(await actions())[2].state, await why()], ["off", "action_closed"]);
       assert.equal((await read(mine, "Obrador Lumbre")).body.status, "complete", "the others go on");
+      // The settings address still saves a group together. Before saving, the card says what remains live.
+      const card = panel.locator('[data-switch="canales"]'), save = panel.getByRole("button", { name: "Guardar", exact: true });
+      const requests = [];
+      page.on("request", r => { if (r.method() === "PUT" && r.url().endsWith("/api/admin/config")) requests.push(r.postDataJSON().values); });
+      await card.locator("label").click();
+      await panel.getByText("Sin guardar", { exact: true }).waitFor();
+      assert.equal(await card.getAttribute("data-off"), null);
+      assert.deepEqual(requests, []);
+      await save.click();
+      await card.getByText("Parado para los agentes").waitFor();
+      assert.deepEqual(requests, [{ "agent_program.canales": false }]);
+      await page.locator(".ok-done").getByRole("button", { name: "Deshacer" }).click();
+      await page.locator('[data-switch="canales"]:not([data-off])').waitFor();
+      assert.deepEqual(requests.at(-1), { "agent_program.canales": true });
       // Whoever administers and may not use that program is told so, and not that it does not answer.
       await permit([owner.id, "canales", "leer", []]);
       await page.reload();

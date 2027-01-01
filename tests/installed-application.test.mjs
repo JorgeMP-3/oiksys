@@ -114,6 +114,8 @@ test("a change that an agent prepares is declared whole, as the contract prints 
     "the name of a read": op => { op.id = "plane-tasks.mine"; }, "somebody else's name": op => { op.id = "crm.copy"; } };
   for (const [why, change] of Object.entries(refused)) assert.throws(() => read(op => { change(op); }), /agent_operations/, why);
   assert.equal(read(op => { list(op).fields.to = { type: "person", help: "Who receives it" }; }).manifest.agent_operations.length, 2);
+  // Outside of a list, without it the change is for whoever asks.
+  assert.equal(read(op => { op.input.to = { type: "person", optional: true }; }).manifest.agent_operations.length, 2);
   // One that changes something of its own does not leave.
   const own = { ...card, id: "cita.move", dueno: "cita", permisos: ["cita:confirmar"], prepare: "/api/citas/v1/propuesta", do: "/api/citas/v1/mover", check: "/api/citas/v1/movida", leaves: false, input: { client: { type: "client", action: "confirmar" } } };
   delete own.salida;
@@ -282,11 +284,14 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
   for (const [cookie, visible] of [[owner, true], [ana, true], [bea, false]]) {
     const page = await browser.newPage();
     await page.context().addCookies([{ name: "__Host-nexo", value: cookie, domain: "127.0.0.1", path: "/", secure: true, httpOnly: true }]);
-    // Todo: whatever this person may open, written by the server.
+    // The application is offered only to the person with a grant.
     await page.goto(f.base + "/next/todo/");
     const entry = page.locator('[data-ok-all-group] a[href="/citas/"]');
-    assert.equal(await page.locator('[data-ok-all-group] a[href="/next/"]').isVisible(), true);
+    assert.equal(await page.locator('.ok-topnav a[href="/next/"]').isVisible(), true);
+    await page.locator(".ok-applications").waitFor();
     assert.equal(await entry.count() === 1 && await entry.isVisible(), visible);
+    assert.equal((await page.locator(".ok-applications").innerText()).includes("Según su archivo, responde «Persona»"), visible);
+    assert.doesNotMatch(await page.content(), /persona@example.invalid/);
     await page.close();
   }
   // A pass lasts 15 s and the browser may have taken them: the one that has to stop being of use is given just before.

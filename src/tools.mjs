@@ -9,6 +9,7 @@
 import { RESERVED_NAMES, CLIENT_LIST, CLIENT_MODULES, ACTION_OWNERS } from "./modules.mjs";
 import { readDocument } from "../devkit/modules/document.mjs";
 import { boxOf, esc, readBoxCatalogue as readCatalogue } from "../devkit/modules/box.mjs";
+import { claimed } from "./characters.mjs";
 import es from "./es.mjs";
 import { lstat, readdir, readFile, readlink, realpath } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
@@ -72,7 +73,7 @@ export function validateManifest(m, { b2 = false } = {}) {
   if (!isObject(p) || !["personal", "grupo", "general"].includes(p.nivel)) return null;
   if (p.nivel === "grupo" ? !exactKeys(p, ["nivel", "roles"]) || !Array.isArray(p.roles) || !p.roles.length
     || p.roles.some(r => typeof r !== "string" || !ROLE.test(r)) : !exactKeys(p, ["nivel"])) return null;
-  return { nombre: m.nombre, titulo: m.titulo, descripcion: m.descripcion, version: m.version, ruta: m.ruta,
+  return { responsible: claimed(m.dueno.nombre), nombre: m.nombre, titulo: m.titulo, descripcion: m.descripcion, version: m.version, ruta: m.ruta,
     capacidades: m.capacidades.map(c => ({ id: c.id, version: c.version })), permisos: [...m.permisos],
     publicacion: p.nivel === "grupo" ? { nivel: "grupo", roles: [...p.roles] } : { nivel: p.nivel },
     ...(m.area ? { area: { ...m.area } } : {}), ...(m.bloques ? { bloques: m.bloques.map(b => ({ ...b })) } : {}),
@@ -200,7 +201,7 @@ export const readBoxCatalogue = snapshot => readCatalogue(snapshot, { teamAction
 export const admissibleDocument = bytes => readDocument(bytes).text ?? null;
 
 /** The page the build left for tools (toolPage, src/render-layout.mjs), with this one. The menu is written afterwards. */
-export const toolInFrame = (html, manifest, config, before = "") => html.replaceAll("[[title]]", () => esc(manifest.titulo)).replace("[[tool]]", () => esc(manifest.nombre)).replace("<!--ok:box-->", () => before + boxOf(manifest, config));
+export const toolInFrame = (html, manifest, config, before = "") => html.replace(/\[\[(title|tool)\]\]/g, (_, key) => esc(key === "title" ? manifest.titulo : manifest.nombre)).replace("<!--ok:box-->", () => before + boxOf(manifest, config));
 /** What goes above the box while a version is being tried (handed-in.mjs): which one it is, as whom, and the way back. `people`: the
  * invented ones (invented.mjs). `as`: the one of them who is looking, or null. `missing`: what it reads and has no invented answer. */
 export function trialNotice({ version, address, turn = null, people, as = null, missing = [] }) {

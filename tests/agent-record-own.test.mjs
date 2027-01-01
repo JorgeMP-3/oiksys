@@ -46,6 +46,15 @@ test("each one has what their agent did with what is only theirs, and nobody els
   assert.deepEqual([body.total, body.asked.total, body.changes.total, personal.asked.total, personal.changes.total], [1, 0, 0, 1, 5], "it is apart from what is of a client");
   // Neither where, nor what anybody wrote.
   assert.doesNotMatch(JSON.stringify(body), /Obrador|N[óo]minas|cartel|marta|C01/i);
+  const cards = "/api/bff/v1/proposal-card", [waiting, unknown, discarded] = personal.changes.lines;
+  const index = await f.ask(member, cards), path = cards + "?id=" + unknown.id, message = await f.ask(member, path);
+  assert.deepEqual(validate(index, schemaOf(cards)), []);
+  assert.deepEqual(validate(message, schemaOf(cards)), []);
+  assert.deepEqual(new Set(index.available), new Set(personal.changes.lines.filter(one => one !== discarded).map(one => one.id)));
+  assert.deepEqual([message.decision, message.parts[0].result, message.parts[0].text], ["yes", "unknown", WORDS + " 4"]);
+  assert.doesNotMatch(JSON.stringify(message), /C01|seal|target|before|seen/);
+  assert.equal((await f.ask(member, cards + "?id=" + waiting.id)).decision, "unanswered");
+  assert.equal((await owner.api(path)).status, 404);
 
   // Whoever administers has what is of the client, with the moment of that, and nothing that says that there is more.
   const everybody = await f.all(), seen = new Date(f.before).toISOString();
@@ -109,6 +118,25 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
       assert.deepEqual(await textsOf(rows.locator(".ok-rec-of > span:last-child")), Array(5).fill("Canales Solo lo ves tú"));
       assert.deepEqual(await textsOf(rows.locator(".ok-rec-yes b")), ["Falta tu sí", "Dijiste que sí", "Dijiste que no", "Dijiste que sí", "Dijiste que sí"]);
       assert.deepEqual(await textsOf(rows.locator(".ok-rec-end > b")), ["Aún no ha salido", "No se sabe si salió", "No enviado", "No enviado", "Enviado"]);
+      const arrow = i => rows.nth(i).locator(".ok-rec-arrow"), card = part.locator(".ok-rec-card");
+      await arrow(0).waitFor();
+      assert.equal(await arrow(2).count(), 0);
+      assert.match(await rows.nth(2).innerText(), /Ya no se guarda lo que decía/);
+      await arrow(0).press("Enter");
+      await card.getByText("Esto proponía, y nadie lo contestó").waitFor();
+      assert.equal(await card.locator(".ok-rec-words").textContent(), WORDS + " 5");
+      await rows.nth(1).locator(".ok-rec-what b").click();
+      await card.getByText("Esto leíste antes de decir que sí").waitFor();
+      assert.equal(await card.locator(".ok-rec-words").textContent(), WORDS + " 4");
+      assert.equal(await arrow(0).getAttribute("aria-expanded"), "false");
+      assert.equal(await card.locator("button, textarea, input").count(), 0);
+      await arrow(1).press("Escape");
+      assert.equal(await card.count(), 0);
+      // Chromium can count a tap on a different row or page as the previous press. Only a repeat on this row is ignored.
+      await arrow(0).dispatchEvent("click", { detail: 2 });
+      await arrow(0).dispatchEvent("click", { detail: 3 });
+      await card.getByText("Esto proponía, y nadie lo contestó").waitFor();
+      await arrow(0).press("Escape");
       const read = part.locator(".ok-rec-read"), said = read.getByRole("status");
       assert.match(flat(await read.locator("header").innerText()), /Cada logo es un cliente, y quien administra también lo ve\. Cada icono es algo solo tuyo, y quien administra no lo ve\.$/);
       await read.getByRole("button", { name: /^Panadería Sol, / }).click();
@@ -122,7 +150,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => ["webki
     await openOn(t, { browser, context, origin: f.address, path: "/__entrar?quien=dueno", ready: "[data-ok-home]" }, async ({ page, origin }) => {
       await page.goto(origin + "/equipo/?ver=registro");
       const list = page.locator(".ok-list-area");
-      await list.getByRole("button", { name: "Lo que hacen los agentes" }).click();
+      await list.getByRole("button", { name: "Qué ha hecho cada agente" }).click();
       await list.getByRole("button", { name: /^Panadería Sol, / }).waitFor();
       assert.equal(await list.locator(".ok-rec td button").count(), 1);
       assert.doesNotMatch(await list.innerText(), /Canales|mensaje|Solo lo ves tú/);

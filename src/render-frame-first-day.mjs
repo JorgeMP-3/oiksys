@@ -1,5 +1,5 @@
 // The written guide «Tu primer día» (/next/guias/primer-dia/): for the office team on their first
-// day. How to enter, the menu, Inicio and «Tu menú», Clientes, what each application is for, what to do
+// day. How to enter, the menu, Inicio, Clientes, what each application is for, what to do
 // with «Sin acceso», how to report a problem and how to connect their own agent.
 // No name of a screen is written by hand: they are the menu's and the pages' own (es.js), the applications are the
 // modules of the role matrix of the installation in its order, plus Plane where there is one. A new module of the matrix is a new row.
@@ -28,21 +28,18 @@ export function firstDayApps({ matrix, site }) {
 }
 
 export function firstDayGuidePage({ site, lockup, matrix }) {
-  const t = T.firstDay, f = T.frame;
+  const t = T.firstDay;
   const mcpGuide = WRITTEN_GUIDES.find(([id]) => id === "mcp");
   if (!mcpGuide) throw new Error("first-day guide: Guías has no written guide «mcp»");
   // Ayuda opens its guides: these are the other things it has.
   const help = HELP.filter(([id]) => id !== "guias" && (id !== "incidencias" || site?.issuesEnabled)).map(([id]) => inHelp(id).label);
   // The names the texts mention are the menu's and the pages' own.
   const names = { ...guideMenu(matrix), helpList: listed(help),
-    views: P.menu.title, login: T.entry.login, permissions: P.can.title, role: P.post.title, agentPage: P.agent.title,
+    login: T.entry.login, permissions: P.can.detail, role: P.post.title, agentPage: P.agent.title,
     planeTitle: T.planeLink.title, planeConnect: T.planeLink.connect, issues: PROBLEMS, mcpGuide: mcpGuide[1], interface: T.interfaceGuide.title };
   const fill = (text) => text.replace(/\{([a-zA-Z]+)\}/g, (mark, name) => names[name] ?? mark);
   const say = (text) => esc(fill(text));
-  // A row that is true only for some sessions comes hidden: shell.js shows a [data-ok-if] row when the session has it.
-  const WHEN = { views: ' data-ok-if="views" hidden' };
-  const mark = (when) => { if (when !== undefined && !WHEN[when]) throw new Error(`first-day guide: no such condition «${when}»`); return WHEN[when] ?? ""; };
-  const items = (list) => `<ul class="ok-list is-plain">\n${list.map(([title, text, when]) => `<li class="ok-item"${mark(when)}><div><b class="ok-item-title">${say(title)}</b><p>${say(text)}</p></div></li>`).join("\n")}\n</ul>`;
+  const items = (list) => `<ul class="ok-list is-plain">\n${list.map(([title, text]) => `<li class="ok-item"><div><b class="ok-item-title">${say(title)}</b><p>${say(text)}</p></div></li>`).join("\n")}\n</ul>`;
   const app = ({ label: name, href, text, out }) => `<li class="ok-item"><div><a class="ok-item-title" href="${esc(href)}"${out ? ' target="_blank" rel="noopener"' : ""}>${esc(name)}</a>`
     + `${out ? `<p class="ok-meta">${esc(t.outside)}</p>` : ""}<p>${say(text)}</p></div></li>`;
   const link = ([before, name, after], href) => `${say(before)}<a class="ok-link" href="${esc(href)}">${say(name)}</a>${say(after)}`;

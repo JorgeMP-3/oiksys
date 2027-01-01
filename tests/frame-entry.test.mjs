@@ -183,7 +183,7 @@ test("the session only ends with a 401 of the BFF; signing out is only taken as 
   // The frame uses those two decisions and does not treat a failure of Anuncios or roles.json as the end of the
   // session.
   const frame = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8");
-  assert.match(frame, /sessionProblem\(error\) === "ended" \? sessionEnded\(\) : unavailable\(\)/);
+  assert.match(frame, /sessionProblem\(error\) === "ended" \? sessionEnded\(\) : unavailable\(t\.down\[1\]\)/);
   assert.match(frame, /if \(!signedOut\(response\)\) return/);
   // Later it ends where every script asks (session.js, tests/frame-session.test.mjs), and nowhere else.
   assert.equal(frame.match(/sessionEnded\(\)/g).length, 2, "sessionEnded is only called after /auth/session");
@@ -373,7 +373,7 @@ test("Mi perfil: the theme and the mode are chosen in Aspecto, not in the bar of
   const page = await f.request("/next/perfil/", await f.signIn(ANA));
   assert.equal(page.status, 200);
   const served = await page.text();
-  assert.match(served, /data-ok-profile="[^"]*&quot;themes&quot;:\[&quot;oiksys&quot;,&quot;company&quot;\]/);
+  assert.doesNotMatch(served, /data-ok-profile="[^"]*&quot;themes&quot;/);
   assert.doesNotMatch(served.slice(served.indexOf('<aside class="ok-rail"'), served.indexOf("</aside>")), /data-ok-(theme|mode)-set/);
   // Its script is versioned, with each import fixed to what it loads; every change it sends goes through send() of
   // work-frame.js, which adds the CSRF header.

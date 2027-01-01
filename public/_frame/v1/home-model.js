@@ -267,7 +267,8 @@ const time = (value) => { const at = Date.parse(value ?? ""); return Number.isFi
  * @param {{ now?: Date, timeZone?: string }} [o]  `timeZone`, the company's: today is its day, wherever this browser is. A row with a `today` of its own keeps it
  * What has an hour waits for nobody. Until it is past, today or another day, it is what the day brings (`coming`), by its hour; and
  * after it, what can still be marked as done (`past`), the last one first. Neither is counted, and nor is what was withdrawn (`withdrawn`), until its day ends.
- * @returns {{ mine: { id: string, rows: object[] }[], coming: object[], past: object[], withdrawn: object[], arrived: object[], seen: object[] }}
+ * The answers to their own questions (`replies`) go over all of it until they open them, and are not counted either: nobody waits for them there. They are in «Avisos» too.
+ * @returns {{ mine: { id: string, rows: object[] }[], replies: object[], coming: object[], past: object[], withdrawn: object[], arrived: object[], seen: object[] }}
  */
 export function listsOf(all, { now = new Date(), timeZone } = {}) {
   // What the plan brings from the offers or from the conversations is said by their own source when it has it too, which
@@ -283,6 +284,7 @@ export function listsOf(all, { now = new Date(), timeZone } = {}) {
   return {
     // The oldest of what is late is the first of all.
     mine: [{ id: "first", rows: days.flatMap(({ rows }) => rows.filter(cannotWait)) }, ...days.map(({ id, rows }) => ({ id, rows: rows.filter((one) => !cannotWait(one)) }))].filter((group) => group.rows.length),
+    replies: newest(rows.filter((one) => one.reply)),
     coming: dates.filter(ahead), past: dates.filter((one) => !ahead(one)).map((one) => ({ ...one, urgency: "past" })).reverse(),
     withdrawn: all_.filter((one) => isGone(one) && localDay(new Date(one.at), timeZone) === companyDay),
     arrived: newest(rows.filter((one) => one.kind === "notice" && one.unread)), seen: newest(rows.filter((one) => one.kind === "notice" && !one.unread)),
@@ -332,16 +334,18 @@ const ownersOf = (row) => (row.client ? [row.client] : (row.ads ?? []).map((ad) 
  * knows the name counts when it is of one client alone.
  * @param {ReturnType<typeof listsOf>} lists
  * @param {{ id: string, name: string, plane?: string | null }[]} clients  the ones of this person
- * @returns {Map<string, { key: string, title: string, label: string, due: string | null, today?: string, late: boolean, urgent: boolean, place: "mine" | "arrived", href: string | null }[]>}  `href`: where it is in the page of the client itself
+ * @returns {Map<string, { key: string, title: string, label: string, due: string | null, today?: string, late: boolean, urgent: boolean, pending: boolean, place: "mine" | "arrived", href: string | null }[]>}  `href`: where it is in the page of the client itself
  */
 export function byClient(lists, clients) {
   const out = new Map(), called = (name) => { const same = clients.filter((one) => one.name === name); return same.length === 1 ? same[0].id : null; };
   const idOf = (client) => (!client ? null : client.id ? clients.find((one) => one.id === client.id || one.plane === client.id)?.id : called(client.name));
-  const say = (row, place) => {
+  const say = (row, place, pending = false) => {
     const each = row.client ? [idOf(row.client)] : (row.ads ?? []).map((ad) => idOf(ad.client));
-    for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), label: row.label ?? t.sources[row.source], due: row.due, today: row.today, late: row.urgency === "late", urgent: row.urgent, place, href: row.inClient ?? null }]);
+    for (const id of new Set(each)) if (id) out.set(id, [...(out.get(id) ?? []), { key: row.key, title: row.client ? row.title : t[row.source](each.filter((one) => one === id).length, row.short), label: row.label ?? t.sources[row.source], due: row.due, today: row.today, late: row.urgency === "late", urgent: row.urgent, pending, place, href: row.inClient ?? null }]);
   };
-  for (const row of [...flat(lists, "mine"), ...lists.coming ?? []]) say(row, "mine");
+  // An appointment opens in «Te toca», but it is outside its count.
+  for (const row of flat(lists, "mine")) say(row, "mine", true);
+  for (const row of lists.coming ?? []) say(row, "mine");
   for (const row of lists.arrived) say(row, "arrived");
   return out;
 }
