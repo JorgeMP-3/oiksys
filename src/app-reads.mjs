@@ -11,6 +11,7 @@ const READ = "/internal/app-reads/v1/read";
 const FIND = "/internal/app-reads/v1/search";
 const LOOK = "/internal/app-reads/v1/home";
 const LEAVE = "/internal/app-reads/v1/leave";
+const GUIDES = "/internal/app-reads/v1/guides";
 const CHANNEL = "slack.recent@1";
 const hidden = () => fail(404, "not_found");
 export const version = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -76,6 +77,7 @@ export class AppReads {
   #calls = new Map();
   search = null; // The search of the portal for an agent (agent-search.mjs), where it is on.
   home = null; // Inicio, for an agent (agent-home.mjs).
+  guides = null; // The guides of Ayuda, for an agent (agent-guides.mjs).
   left = null; // What an agent leaves there for its person (left-waiting.mjs).
   granting = new Set(); // Pending PUTs in this portal, registered before even looking up the session.
   rewording = async () => {}; // What waits because of the words that a line had before (proposals.mjs), where agents prepare changes.
@@ -369,6 +371,7 @@ export class AppReads {
 export const createAppReadService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 4096,
   routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [], changes: [] }
     : path === FIND ? body => store?.search ? store.search.find(connected(body, "words")) : hidden()
+    : path === GUIDES ? body => store?.guides ? store.guides.find(connected(body, "words")) : hidden()
     : path === LOOK ? body => store?.home ? store.home.look(connected(body)) : hidden()
     : path === LEAVE ? body => store?.left ? store.left.leave(connected(body, "waiting", "answered")) : hidden()
     : path === READ && (body => store ? store.read(connected(body, "operation", ...INPUTS.filter(name => Object.hasOwn(body ?? {}, name)))) : hidden()) });

@@ -2903,14 +2903,14 @@ class Installation(unittest.TestCase):
                          "item, copies (client, title, due, replace (text, with))", card["input"]["copies"]["fields"]["replace"]["fields"]["text"]["help"], "título, de quién, para cuándo, etiquetas, texto. Como máximo, 40",
                          "Sale a Plane", "no lo puede deshacer", "/api/tareas/v1/hecha", "description_html, target_date", "autorizar en Mi perfil que su agente prepare",
                          "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ assignees",
-                         "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1", "tasks (item, to)", "The name of who receives it", "plane-tasks.give@1", "client, to, title, due, text, same_title", "Leave it out if it is for the person themselves", "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ state"):
+                         "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.reschedule@1", "tasks (item, due)", "plane-tasks.search@1", "tasks (item, to)", "The name of who receives it", "plane-tasks.give@1", "client, to, title, due, text, same_title", "Leave it out if it is for the person themselves", "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ state"):
             self.assertIn(expected, said)
         prepared, done = said.split("Con el sí, lee y escribe:")[:2]
         self.assertNotIn("POST", prepared[prepared.index("Al prepararlo solo lee:"):])
         self.assertIn("POST", done)
         policies = {"read_instances": {"plane-tasks.mine@1": "a" * 32}}
         changed = module.prepare_reads(policies, manifest, previous)
-        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.give@1", "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1", "plane-tasks.home@1", "plane-tasks.team@1"])
+        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.give@1", "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.reschedule@1", "plane-tasks.search@1", "plane-tasks.home@1", "plane-tasks.team@1"])
         self.assertEqual(policies["read_instances"]["plane-tasks.mine@1"], "a" * 32)
         first = policies["read_instances"]["plane-tasks.copy@1"]
         # A card that asks for something else starts again without anybody's consent, and the old one is read beside it.
@@ -3884,7 +3884,7 @@ class Installation(unittest.TestCase):
         with redirect_stdout(StringIO()) as output:
             self.way_out.describe(module.read(args.directory / module.MANIFEST))
             module.prepare(state, "test", args)
-        for text in ("https://plane.example.test/demo", "GET /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/ (leer)", "(state: terminar, assignees: pasar)", "su propia clave de Plane"):
+        for text in ("https://plane.example.test/demo", "GET /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/ (leer)", "(state: terminar, assignees: pasar, target_date: terminar)", "su propia clave de Plane"):
             self.assertIn(text, unwrapped(output.getvalue()))
         module.apply(state, lambda *cmd: calls.append(cmd))
         identity = state / "identity"

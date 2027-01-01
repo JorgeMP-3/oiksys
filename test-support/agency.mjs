@@ -5,7 +5,7 @@ import { cafe, bookshop, memberThere, ownerThere } from "./company-with-tasks.mj
 import { connector } from "./connected-agents.mjs";
 import { task, uuid } from "./invented-plane.mjs";
 
-export const APP = "plane-tasks", COPY = "plane-tasks.copy@1", GIVE = "plane-tasks.give@1", FINISH = "plane-tasks.finish@2", HAND = "plane-tasks.handover@2", workshop = uuid(3, 3), stranger = uuid(2, 9);
+export const APP = "plane-tasks", COPY = "plane-tasks.copy@1", GIVE = "plane-tasks.give@1", FINISH = "plane-tasks.finish@2", HAND = "plane-tasks.handover@2", MOVE = "plane-tasks.reschedule@1", workshop = uuid(3, 3), stranger = uuid(2, 9);
 export const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_mateo" }, { id: stranger, name: "Iria", email: "iria@example.test", key: "plane_api_iria" }];
 export const PIECE = `${bookshop}.${uuid(7, 50)}`;
 const labels = (kind) => ({ "Sale en: web": uuid(kind, 2), "Sale en: escaparate": uuid(kind, 3) });

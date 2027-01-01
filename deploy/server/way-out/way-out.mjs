@@ -355,6 +355,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       const { change, revision, state, people, to } = approval.seal[there], now_ = pass.looked?.get(task), [field, ...more] = Object.keys(body);
       if (more.length || Object.keys(change).join() !== field || !now_ || now_.revision !== revision || now_.state !== state || !same_(now_.people, people) || !people.includes(pass.account)) wrong();
       if (field === "state") { if (!UUID.test(body.state) || body.state !== change.state) wrong(); return there; }
+      // Another day, and never none: taking it away is not something that anybody can have read.
+      if (field === "target_date") { if (!/^\d{4}-\d{2}-\d{2}$/.test(body.target_date) || body.target_date !== change.target_date) wrong(); return there; }
       // It leaves only for the account that the person chosen by its owner has connected now, and nobody else can lose it.
       const receiver = field === "assignees" && to !== sub && approval.people?.includes(to) ? keep.row(to) : null;
       if (people.length !== 1 || receiver?.state !== "connected" || receiver.until <= now() || !same_(body.assignees, change.assignees) || !same_(body.assignees, [receiver.account])) wrong();

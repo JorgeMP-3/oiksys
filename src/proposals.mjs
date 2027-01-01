@@ -111,8 +111,9 @@ function resolve(fields, given, clients, named, asked, { at = "", own = null } =
 /** What the program would do, exactly as the contract says, or nothing at all. */
 function preparedOf(body, op, named, people) {
   const who = one => exact(one, ["name", "person"]) && text(one.name, 200) && (one.person === null || typeof one.person === "string" && UUID.test(one.person));
-  const notes = one => (Object.hasOwn(one ?? {}, "notes") ? ["notes"] : []);
-  const item = one => exact(one, ["title", "who", "due", "labels", "seal", ...notes(one)]) && list(one.notes ?? [], 3, note => text(note, 1200)) && text(one.title, 600) && list(one.who, 20, who)
+  const more = one => ["notes", "was"].filter(key => Object.hasOwn(one ?? {}, key));
+  // `was`: the day that it has now, when the day is what changes. Null, when it has none.
+  const item = one => exact(one, ["title", "who", "due", "labels", "seal", ...more(one)]) && (!Object.hasOwn(one, "was") || one.due !== null && (one.was === null || realDay(one.was))) && list(one.notes ?? [], 3, note => text(note, 1200)) && text(one.title, 600) && list(one.who, 20, who)
     && (one.due === null || realDay(one.due)) && list(one.labels, 50, label => text(label, 300)) && object(one.seal, 4096);
   const left = (one, items) => one !== null && typeof one === "object" && KINDS.includes(one.kind) && Object.entries(one).every(([key, value]) =>
     key === "kind" || key === "name" && text(value, 300) || key === "count" && Number.isInteger(value) && value > 0 || key === "item" && Number.isInteger(value) && value >= 0 && value < items);

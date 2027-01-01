@@ -21,7 +21,7 @@ from test_agent_connections import FIRST, LEVELS, MARTA, connected, portal, row,
 
 pytestmark = pytest.mark.oiksys_guard
 BAKERY, SHOP, CAR, HIDDEN = ('cl_' + str(n).zfill(26) for n in range(1, 5))
-TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'leave_in_home', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
+TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'how_to_in_oiksys', 'leave_in_home', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
 WHO = {'id': MARTA, 'display_name': 'Luis Pardo'}
 
 
@@ -343,7 +343,8 @@ def test_the_instructions_begin_with_when_to_call_it():
         assert all(name in said[:247] for name in ('my_home', 'list_app_reads', 'read_app', 'search_oiksys', 'propose_client_facts', 'tareas', 'new task', 'make/move appointments', 'Telegram', 'prepare_change.')), said[:247]
         # Claude Code shows them to its model, that only then looks among the tools.
         assert 'to write or answer a mail (asking you to prepare one is that' in said
-        assert 'to send a message by Telegram or in a channel of another program' in said and 'nor in list_app_reads, say that it is not available' in said
+        assert 'to send a message by Telegram or in a channel of another program' in said and 'nor in list_app_reads they do themselves: call how_to_in_oiksys, and say where in that same answer' in said
+        assert '«¿y dónde lo hago yo?»): how_to_in_oiksys' in said[:1400] and 'with that `client`, and never a Telegram' in said
         assert re.search(r'call get_client_context with that name as `client` before you answer', said[:640]), said[:600]
         assert 'whoami mismatch once per user per chat' in said[:1200] and 'another name there is normal: a short note, never a warning' in said
         assert all(name in said[:1600] for name in ('ask_area', 'my_requests', 'prepare_message', 'draft_answer')), said[:1600]
@@ -545,7 +546,7 @@ def test_a_program_where_a_person_has_their_account_is_not_the_mail_and_what_was
 def test_what_sends_a_message_is_found_by_the_words_of_who_asks():
     # Claude Code gives its model the names of the tools and lets it search the rest: what a person asks for has to be said in what does it, and in what only sounds like it.
     says = {tool.name: tool.description for tool in asyncio.run(MCPServer.list_tools(mcp.server))}
-    assert says['prepare_change'].startswith('Send a message by Telegram or in a channel of another program, answer a letter or write a new mail, finish or hand over tasks, give somebody a new task, note one for me («apúntame que…», «recuérdame…»), make or move an appointment, copy a piece')
+    assert says['prepare_change'].startswith('Send a message by Telegram or in a channel of another program, answer a letter or write a new mail, finish or hand over tasks, change the day of my tasks («pásame la más urgente al lunes»), give somebody a new task, note one for me («apúntame que…», «recuérdame…»), make or move an appointment, copy a piece')
     assert 'only what `list_app_reads` gives now' in says['prepare_change'] and 'send by Telegram' in says['list_app_reads']
     assert 'by Telegram, by mail or in another program: that is prepare_change' in says['prepare_message']
     # «Dile a Luis y a Nora»: with all of it in one call, nobody is called «Luis y Nora».
@@ -765,6 +766,23 @@ def test_the_list_says_what_can_be_prepared_and_with_what(client, ask, monkeypat
     assert found['changes'] == [{key: value for key, value in copy.items() if key != 'stamp'}, hand] and 'Use only these' in found['message']
     assert listed()['isError']
     assert 'Not available' in listed()['structuredContent']['message']
+
+
+def test_another_day_says_which_tasks_it_took_and_where_the_day_of_the_rest_is_changed(client, ask, monkeypatch):
+    allow(ask.connection, mcp='write')
+    operation, given = 'plane-tasks.reschedule@1', {'tasks': [{'item': FIRST + '.' + FIRST, 'due': '2027-01-04'}]}
+    answers = [httpx.Response(200, json={'result': 'prepared', 'operation': operation, 'subject': 'Cartel', 'things': 1, 'until': None, 'clients': [{'name': 'Óptica Faro', 'things': 1, 'without': False}]}),
+               *(httpx.Response(409, json={'error': {'code': 'refused'}, 'reason': reason}) for reason in ('not_theirs', 'same_day')),
+               httpx.Response(400, json={'error': {'code': 'invalid_request'}, 'field': 'tasks.0.item'}), httpx.Response(400, json={'error': {'code': 'invalid_request'}, 'field': 'tasks.0.due'})]
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _: answers.pop(0))))
+    said = [rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments={'operation': operation, 'input': given}).json()['result'] for _ in range(5)]
+    done, *refused = said
+    assert all(one['isError'] for one in refused)
+    theirs, same, piece, due = (one['content'][0]['text'] for one in refused)
+    assert 'NOTHING has changed yet' in done['structuredContent']['message'] and 'the day that it has now and the new one' in done['structuredContent']['message']
+    # Somebody else's task and a piece of Campañas: where that is changed, and nothing else taken instead.
+    assert all('in Plane, where whoever has it' in one and '«Campañas»' in one for one in (theirs, piece))
+    assert 'already has that day' in same and 'tasks.0.due' in due and 'Campañas' not in due
 
 
 def test_agent_can_only_leave_a_list_of_changes_for_its_person(client, ask, monkeypatch):

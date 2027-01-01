@@ -213,6 +213,7 @@ test("a change that this page has no words for has those of its program", () => 
   const [one] = answer().changes.lines, what = (own) => D.what({ ...one, app: one.app.name, things: 1, ...own }), clients = ["La oficina", "Isla Norte"], doubt = (change, count) => D.doubt({ change, clients, count });
   assert.deepEqual([what({}), what({ purpose: null }), what({ change: "appointments.move@1" }), what({ change: "plane-tasks.handover@1", to: "" }), what({ change: "plane-tasks.copy@1", things: 3 }), what({ change: "appointments.make@1" })], ["Mover una cita", "Un cambio en Citas", "Mover una cita", "Pasar una tarea a otra persona", "Crear 3 tareas", "Apuntar una cita"]);
   assert.deepEqual([what({ change: "plane-tasks.finish@2", things: 2 }), what({ change: "plane-tasks.handover@2", to: "Lucía", things: 3 }), doubt("plane-tasks.finish@2", 2)], ["Terminar 2 tareas", "Pasar 3 tareas a Lucía", "De 2 tareas de La oficina e Isla Norte no se sabe si se han terminado"]);
+  assert.deepEqual([what({ change: "plane-tasks.reschedule@1" }), what({ change: "plane-tasks.reschedule@1", things: 3 }), doubt("plane-tasks.reschedule@1", 1)], ["Cambiar de día una tarea", "Cambiar de día 3 tareas", "De una tarea de La oficina e Isla Norte no se sabe si ha cambiado de día"]);
   assert.equal(doubt("x.move@1", 1), "De un cambio de La oficina e Isla Norte no se sabe si se ha hecho");
   assert.equal(doubt("plane-tasks.copy@1", 2), "De 2 tareas de La oficina e Isla Norte no se sabe si están en Plane");
 });

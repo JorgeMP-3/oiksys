@@ -18,10 +18,10 @@ opened again for the last two. [Creating a piece and copying it](#creating) came
 | Field of the manifest | Value |
 |---|---|
 | `nombre`, `ruta`, `titulo` | `plane-tasks`, `/tareas/`, «Tareas» |
-| `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona»; `crear`, «Crear y copiar tareas» |
+| `acceso` | By client. `leer`, «Ver mis tareas»; `terminar`, «Terminar mis tareas y cambiar su día», that until 1.17.0 was «Terminar mis tareas»; `pasar`, «Pasar mis tareas a otra persona»; `crear`, «Crear y copiar tareas» |
 | `interfaz` | A page, `inicio` and [`busqueda`](#looking-for-one). No block on the page of a client |
 | `servidor.timeout_s` | 12. A reading ends in 8, and Inicio waits 15 |
-| `datos_propios` | SQLite: who created, copied, finished or handed over each task from OikSys, and when. 730 days. Apart, without any person and as long as the application lasts, [what each thing created is](#which-one-it-comes-from-and-what-each-part-is). And [the kinds of piece](#the-kinds-of-piece) of the company, a file that whoever installs writes |
+| `datos_propios` | SQLite: who created, copied, finished, handed over or moved to another day each task from OikSys, and when. 730 days. Apart, without any person and as long as the application lasts, [what each thing created is](#which-one-it-comes-from-and-what-each-part-is). And [the kinds of piece](#the-kinds-of-piece) of the company, a file that whoever installs writes |
 | `capacidades` | None. [The read by an agent](oiksys-app-reads-v1.md) is separate. For changes, [what one will need](#how-to-ask-for-it) is in the server |
 
 Whoever installs gives the address of Plane with its workspace. [The way out](oiksys-way-out-v1.md#1-what-an-application-declares) has these routes, under `/api/v1/workspaces/{espacio}/projects/{proyecto}/`:
@@ -31,7 +31,7 @@ Whoever installs gives the address of Plane with its workspace. [The way out](oi
 | `GET work-items/` and `GET work-items/*/` | The tasks | `leer` | 1 |
 | `GET states/` | Which state is «done» | `terminar` | 2 |
 | `GET project-members-lite/` | Who can receive a task, or do a step | `leer`. **The application asks the portal about `pasar` or `crear` before it looks for anybody,** because a GET has only one action | 3, and creating |
-| `PATCH work-items/*/`, only `state` and `assignees` | Finishing and handing over | `terminar` for `state`, `pasar` for `assignees` | 2 and 3 |
+| `PATCH work-items/*/`, only `state`, `assignees` and `target_date` | Finishing, handing over and, only for [what an agent prepared](oiksys-proposals-v1.md#another-day), another day | `terminar` for `state` and `target_date`, `pasar` for `assignees` | 2 and 3 |
 | `GET labels/` | Which labels a piece can have | `crear` | Creating |
 | `POST work-items/`, only `name`, `description_html`, `target_date`, `labels`, `assignees`, `parent`, `external_source` and `external_id` | Creating a piece and each step | `crear`, for all of them | Creating |
 
@@ -154,7 +154,7 @@ and the sorting order stay the same.
 
 #### Team tasks
 
-From 1.18.0, `GET /api/tareas/v1/equipo` reads the open tasks of the linked projects of this person,
+From 1.19.0, `GET /api/tareas/v1/equipo` reads the open tasks of the linked projects of this person,
 including tasks assigned to others and tasks with no assignee. It accepts no query. Only the person's own
 key goes to Plane. The [agent read](oiksys-app-reads-v1.md#team-tasks) and the page read the same list,
 up to six requests at a time with one eight-second deadline. Neither uses or fills the personal cache.
@@ -368,6 +368,10 @@ From a task of theirs that is not a step, a person copies it to another client. 
 
 [`plane-tasks.give@1`](oiksys-proposals-v1.md#giving-somebody-a-task), from 1.16.0: one task that is no piece, for another person or, from 1.17.0, [for whoever asks](oiksys-proposals-v1.md#for-oneself). It is the same way of creating as a copy, `propuesta`, `aprobada` and `hecha`, with one task and without the file of the kinds, that it does not need.
 It has no button in Tareas, because Plane already does that by hand. Its text has no format: each line is a paragraph, and nothing in it is read as HTML, a link or a mention. Whoever has the task is whoever was named, and only if nobody was, whoever creates it.
+
+#### Another day, prepared by an agent
+
+[`plane-tasks.reschedule@1`](oiksys-proposals-v1.md#another-day), from 1.18.0: tasks that are already of whoever asks, each one to the day that they said. It has no button in Tareas, because Plane already does that by hand. What is written down of it has the action `mover`.
 
 #### The text
 

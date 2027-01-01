@@ -192,7 +192,7 @@ read has the operation of the change, because the agent did not get it. Its pers
 
 ### Team tasks
 
-`plane-tasks.team@1` has its own consent from Tareas 1.18.0. It takes no inputs. Only its pass can read
+`plane-tasks.team@1` has its own consent from Tareas 1.19.0. It takes no inputs. Only its pass can read
 `GET /api/tareas/v1/equipo` as an agent. The same client, key, delivery and record checks as for `plane-tasks.mine@1` apply.
 The [team list](oiksys-plane-tasks-v1.md#team-tasks) covers open tasks regardless of assignee. Each item has
 `client`, `id`, `title`, `due` (null if undated), `assignees` (names, empty if unassigned) and `url`, the link in Plane.

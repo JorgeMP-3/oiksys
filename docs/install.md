@@ -579,7 +579,7 @@ closes. Repair the named route and repeat the missed backup.
 Then, in this order:
 
 1. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
-   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
+   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas y cambiar su día** as well, they finish theirs from Inicio, and their agent can prepare both things.
    With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
    With **Crear y copiar tareas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
 2. In **Tareas**, whoever administers links each client to its project of Plane, with **Enlazar con Plane** in the notice that says how many have none. It asks for the address of the project, as the browser shows it in Plane.
@@ -1099,6 +1099,9 @@ connection. Ask «¿Está aprobado ya el cartel de Reyes?» or «¿Qué cliente 
 [only finds what that person may see](contracts/oiksys-agent-search-v1.md) at that moment. It works without any application. What is in Citas and in Campañas is found
 from 1.6.0 of each on, and the open tasks of the person from Tareas 1.14.0. Until you update one of them, the agent does not look there, and says so. Citas and Tareas need one of their own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
 
+**Where something is done.** Nothing to allow: once the portal, the connector and the `Caddyfile` of this version are in place, ask «¿Cómo doy de alta un cliente?». It answers with the steps and the link of
+[the guides that this person has in Ayuda](contracts/oiksys-agent-guides-v1.md). Whoever may not add one hears who does.
+
 **What waits in Inicio.** In **Mi perfil → Tu agente** choose «Permitir» beside «Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó», on each connection.
 Ask «¿Qué tengo hoy?», «¿Qué citas tengo hoy?» or «¿Qué ha pasado con lo que me preparaste?». It answers with [what that person has in Inicio](contracts/oiksys-agent-home-v1.md), in the same order and words, and changes nothing there.
 The rows of Citas and Campañas are read from 1.8.0 of each on, and those of Tareas from 1.15.0: until you update one of them, the agent says that it cannot read it. Citas and Tareas need one of their own lines allowed too.
@@ -1125,6 +1128,10 @@ where the title and the text can be corrected. Only «Poner la tarea» there [cr
 
 **Noting a task for oneself.** From Tareas 1.17.0 the same line does it. Update OikSys first: a portal of before does not take that package. Its words are new, so **whoever had allowed it has to allow it again,** and what was waiting because of it says so in **Inicio**. Ask «Apúntame que llame a Cocinas Brizal el jueves». **Inicio**
 says «Una tarea para ti», and «Apuntar la tarea» there creates it in Plane. It is [in their tasks and in Inicio](contracts/oiksys-proposals-v1.md#for-oneself), by its day. There is no other reminder, and a thing of no client has no place here.
+
+**Another day for their tasks.** Update OikSys first, and then Tareas to 1.18.0 or later: a portal of before does not take that package. The permission that finishes their tasks is called «Terminar mis tareas y cambiar su día» from then on, and whoever had it has both things.
+Their agent still does nothing new by itself: «Preparar un cambio de día de tareas mías» is a line of its own in **Mi perfil**, and starts off. Ask «Pásame la más urgente al lunes» or «Todo lo de hoy, a mañana». **Inicio** has each task with the day that it has and the new one,
+and only the yes there [changes it in Plane](contracts/oiksys-proposals-v1.md#another-day), under that person's name. A task of somebody else or a piece of Campañas is not moved like this.
 
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that

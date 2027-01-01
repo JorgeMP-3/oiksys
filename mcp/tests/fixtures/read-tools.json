@@ -3758,7 +3758,7 @@
   },
   {
     "name": "list_app_reads",
-    "description": "Find what I allow now: `operations` to read, and `changes` to prepare for my approval, also a message to send by Telegram or in another program, or a task for me or for somebody («apúntame…»). One with `allowed` false is off for you, not for me: its `purpose` says how I allow it, and you tell me that. Call again for each live question.",
+    "description": "Find what I allow now: `operations` to read, and `changes` to prepare for my approval, also a message to send by Telegram or in another program, a task for me or for somebody («apúntame…»), or another day for mine. One with `allowed` false is off for you, not for me: its `purpose` says how I allow it, and you tell me that. Call again for each live question.",
     "inputSchema": {
       "properties": {},
       "title": "list_app_readsArguments",
@@ -3997,6 +3997,35 @@
     "outputSchema": {
       "additionalProperties": true,
       "title": "list_my_changesDictOutput",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "how_to_in_oiksys",
+    "description": "How and where the person does something themselves in OikSys: the steps of its Ayuda, with the names of the buttons and the link that opens the place. Use it for «¿dónde lo hago?» and «¿cómo se hace?», and whenever they ask for something that you cannot do or prepare, such as adding a client, changing who sees one or uploading a piece: then tell them where in that same answer. `words`: two or three key words of what is done, without names of people or clients («cliente nuevo», «quitar cliente»), or the title of one of its `guides`. It only reads, and says what this person can do.",
+    "inputSchema": {
+      "properties": {
+        "words": {
+          "maxLength": 200,
+          "title": "Words",
+          "type": "string"
+        }
+      },
+      "required": [
+        "words"
+      ],
+      "title": "how_to_in_oiksysArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "how_to_in_oiksysDictOutput",
       "type": "object"
     },
     "annotations": {
