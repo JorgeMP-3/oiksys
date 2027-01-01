@@ -205,7 +205,7 @@ test("the title and the text of a task go with the yes as its person left them, 
   changes.edit(list, "Con el IVA aparte.\nY a su correo.");
   await changes.decide(row(), "approve");
   await changes.decide(row(), "discard");
-  assert.deepEqual(sent, [["", {}], ["Con el IVA aparte.\nY a su correo.", {}]].map(([text]) => [PROPOSALS, { id: "l1", decision: "approve", seen: "s1", text, subject: "Enviar el presupuesto y las medidas" }]).concat([[PROPOSALS, { id: "l1", decision: "discard" }]]));
+  assert.deepEqual(sent, [["", {}], ["Con el IVA aparte.\nY a su correo.", {}]].map(([text]) => [PROPOSALS, { id: "l1", decision: "approve", seen: "s1", text, subject: "Enviar el presupuesto y las medidas" }]).concat([[PROPOSALS, { id: "l1", decision: "discard", at: list.at }]]));
   assert.equal(changes.draft(list), "Con el IVA aparte.\nY a su correo.");
 });
 
@@ -225,6 +225,10 @@ test("the yes is for what was on the screen, and whatever is answered, what is s
     await one.changes.decide(one.row(), decision);
     assert.deepEqual([one.left, "seen" in one.sent[0][1]], [[[key, what]], false]);
   }
+  // A no is for the one that was on the screen: of another, what there is now is shown, and nothing leaves.
+  const another = page({ status: 409, body: {} }, waiting({ seen: "s2", changed: true }));
+  await another.changes.decide(another.row(), "discard");
+  assert.deepEqual([another.left, another.changes.problem(key), another.row().list.seen, another.sent[0][1].at], [[], "changed", "s2", waiting().at]);
   const down = page({ status: 503, body: {} });
   await down.changes.decide(down.row(), "discard");
   assert.deepEqual([down.left, down.changes.problem(key)], [[], "unsent"]);

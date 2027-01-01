@@ -308,7 +308,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
       ${hasRecord(state) ? link("registro", html`<span><b>${d.seeAll}</b><small>${d.record}</small></span>`) : nothing}
       ${count > 3 || proposals.more ? html`<a href=${pages.home}>${d.seeMore}</a>` : nothing}
       ${proposals.failed ? problemLine(d.proposalsDown, retry(profile.readPending)) : nothing}
-      ${wrong(state, ["discard"], { unknown: d.uncertain }, retry(profile.readPending))}
+      ${wrong(state, ["discard"], { unknown: d.uncertain, changed: d.rewritten }, retry(profile.readPending))}
     </header>`;
   }
   function doorPart(state) {

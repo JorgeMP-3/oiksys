@@ -152,9 +152,9 @@ export function createProfile({ read, send, session, address, about, data = {} }
     if (run === pendingRun) set({ pending });
   }
   const discard = (row) => act("discard", async () => {
-    const answer = await send(PROPOSALS, { id: row.id, decision: "discard" }).catch(() => null);
+    const answer = await send(PROPOSALS, { id: row.id, decision: "discard", ...(row.list?.at ? { at: row.list.at } : {}) }).catch(() => null);
     await Promise.all([readPending(), readAgentReads()]);
-    return good(answer) ? null : "unknown";
+    return good(answer) ? null : answer?.status === 409 ? "changed" : "unknown";
   }, { title: row.title });
 
   // Whether agents are spoken of is known with the session: what a person may do waits for it.

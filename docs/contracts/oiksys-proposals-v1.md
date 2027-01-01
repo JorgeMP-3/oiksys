@@ -175,6 +175,7 @@ Nobody corrects a letter only once. **While nobody has said yes, the agent that 
   is 409 `changed` and shows the new one; and its day begins again. **A press meant for the old one is not a yes to the new one either:** when what is in front changes by itself, because an agent changed it or because what was there is gone and the next one comes up, the card says so
   over its buttons, and for three seconds they take no press, of mouse, finger or key. Each one that comes in that time asks for a little more, and it is counted only while the page is in sight (T, `tests/press-after-a-change.test.mjs`). While it waits it has `changed: true`. It is not one more that waits, and it is one more of the day.
 - **Taking it back** is `withdraw_change(change)`. The connector posts `change`, the `id`, to `/internal/proposals/v1/withdraw`, with the same service and the four fields of the connection, and gets `{"result": "withdrawn", "operation"}`. Nothing is done and none of its words is kept.
+  Of one whose words its person can correct, who it was for stays until its day is over, seen by nobody, for [what they were writing at that moment](oiksys-unsent-v1.md#when-the-agent-changes-it-or-takes-it-back).
 - **Only the same connection,** and only if it may still write. What another agent of that person prepared is 404 `not_found` with `reason: "no_change"`, as if it was not there.
 - **After a yes nothing is touched,** also in its six seconds and while [a program asks its person](#when-the-program-asks-its-person). It is 409 `decided`, and `became` says what there was: `yes`, `asked`, `no`, `withdrawn`, by the agent itself, or `over`, it expired or its permission was taken away.
   Of a change that this agent may not prepare any more, 404. A yes that is taken back leaves it waiting, and then it can be changed again.
@@ -195,7 +196,9 @@ If the person loses a client of the list, the permission or the agent, the list 
 While the company has the program turned off for agents, the list is shown with `disabled: true`, a yes is 409 `program_off` and it can be discarded (T).
 
 `GET` gives the lists that wait, the ones that are being done and the ones whose result has not been read. `POST` takes
-`{"id", "decision": "approve", "seen"}`, and `undo`, `discard` or `read` without `seen`. Whoever administers is nobody here: the list of another
+`{"id", "decision": "approve", "seen"}`, `{"id", "decision": "discard", "at"}`, and `undo` or `read` with the `id` only. **A no is for what was on the screen too:** `at` is the one of the list, when that was prepared, and if the agent has changed it since
+it is 409 `changed`, nothing is thrown away and the new one is shown. It needs no connection, so what an agent that is cut left can still be thrown away. Without `at`, as from a page that was open before this, the no is good for one that never changed, and 409 `changed` for the others.
+`undo` only stops, and `read` is of what is over, that nobody changes: neither says more (T, `tests/words-after-a-change.test.mjs`). Whoever administers is nobody here: the list of another
 person is 404 (T). In Inicio everything comes before the button, that is always in sight:
 a list has one yes. Each client has its sheet, with one row for each thing and what does not go under them. When the same is done for several clients,
 what is not the same for all of them is marked. A double click or a key held down says yes once, and a press of Intro
@@ -469,7 +472,7 @@ the ones that are of nobody. If a colleague is called the same, it is of nobody,
 
 ## 5. What is kept
 
-The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. If the yes had other words, the ones that there were go with it, for whoever takes it back. After that, only who, with which connection, which change, in which
+The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. If the yes had other words, the ones that there were go with it, for whoever takes it back. Of one that its agent took back, who it was for, until its day is over. After that, only who, with which connection, which change, in which
 clients, how many things, who received it and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T). Of its words there is only a digest, that says whether [a new letter](oiksys-mail-v1.md#writing-first) is the same as one that left, and cannot be read back. There is also each one that a program refused to prepare, with its reason.
 When the agent itself changed what waited, the log has `prepared` once more with `changed` as its reason, and when it took it back, `expired` with `withdrawn`. They are events that the version before knows: it reads one that waits, or one that stopped being valid.
 Its person and whoever administers [read it](oiksys-agent-reads-v1.md#the-changes-that-it-proposed), of the clients that they see. A personal change, only its person.

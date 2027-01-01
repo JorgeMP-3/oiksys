@@ -44,7 +44,9 @@ test("«Escríbele a Inés», «más corto», «mejor no lo mandes»: one letter
   const end = good(await home(mine));
   assert.deepEqual([end.waits, end.prepared.map(({ change, waiting, answer, result }) => [change, waiting, answer.split(".")[0], result])], [[], [[undefined, undefined, "Lo retiró tu agente", "No enviado"]]]);
   const [row] = await db.query("SELECT l.subject, p.shown, p.body, p.seals FROM oiksys_proposals l JOIN oiksys_proposal_parts p ON p.proposal_id=l.id WHERE l.id=$1", [id]);
-  assert.deepEqual(row, { subject: null, shown: null, body: null, seals: null }, "no word of it is kept");
+  // Only who it was for, until its day is over, for what its person may be writing at that moment (tests/words-after-a-change.test.mjs).
+  const { shown, ...rest } = row;
+  assert.deepEqual([rest, [PHOTOS.subject, PHOTOS.text, SHORT].filter(word => shown.includes(word))], [{ subject: null, body: null, seals: null }, []], "no word of it is kept");
 
   // The same with words of his own over it (oiksys.unsent.v1): they stay for him, and the agent reads what it read without them, in Inicio and in the record.
   const second = good(await write()).id, before = good(await home(mine)), [waits] = await list(), HIS = "Inés, mejor te llamo yo.";
