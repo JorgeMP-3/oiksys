@@ -33,19 +33,23 @@ export class Unsent {
       return { unsent };
     });
   }
-  /** Keeps them, or leaves none with `words: null`. Of what does not wait for them any more nothing is kept. */
+  /**
+   * Keeps them, or leaves none with `words: null`. Of what does not wait for them any more nothing is kept, except over a change that its agent took back while they wrote: those go to what stays of it
+   * in Inicio, and `over` says it, so that the page does not let them go on writing over nothing.
+   */
   async put(me, { thing, mark, words }, authorized) {
     const [kind, id] = thing.split(":"), person = kind === "change" ? me.person : me.id;
     if (!person) fail(404, "not_found");
-    await this.db.tx(async tx => {
+    const over = await this.db.tx(async tx => {
       await this.permissions.share(tx);
       if (!await authorized(tx)) fail(403, "forbidden");
       // The row waits here for a yes that is being given, and that yes for this: what it erases is never written after it.
-      const [row] = await (kind === "change" ? tx.query("SELECT 1 FROM oiksys_proposals WHERE id=$1 AND person_id=$2 AND result='prepared' FOR SHARE", [id, person]) : tx.query("SELECT 1 FROM oiksys_requests WHERE id=$1 FOR SHARE", [id]));
-      if (!row || kind !== "change" && !await this.requests.waits(tx, me, id, kind)) fail(404, "not_found");
+      const [row] = await (kind === "change" ? tx.query("SELECT * FROM oiksys_proposals WHERE id=$1 AND person_id=$2 FOR UPDATE", [id, person]) : tx.query("SELECT 1 FROM oiksys_requests WHERE id=$1 FOR SHARE", [id]));
+      if (kind === "change" && row && row.result !== "prepared" && await this.changes?.late(tx, row, words)) return true;
+      if (!row || kind === "change" && row.result !== "prepared" || kind !== "change" && !await this.requests.waits(tx, me, id, kind)) fail(404, "not_found");
       if (words) await keepUnsent(tx, person, thing, { words, mark, at: this.now() }); else await tx.run("DELETE FROM oiksys_unsent WHERE person=$1 AND thing=$2", [person, thing]);
     });
-    return { kept: words !== null };
+    return { kept: words !== null, ...(over ? { over } : {}) };
   }
 }
 

@@ -93,6 +93,7 @@ export default {
   // `leaves`: what it leaves there for its person alone (left-waiting.mjs).
   agentHome: { purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", leaves: "Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta", program: "Inicio", became: "qué ha pasado con lo que prepararon tus agentes" },
   // What is left of a letter that had the key of the mailbox inside.
+  leftBlank: { subject: "Sin asunto", title: "Sin título", text: "Sin texto." },
   erasedLetter: { subject: "Asunto borrado", text: "Texto borrado." },
   notFound: "No encontrado",
   previewGone: "Esta vista previa se ha retirado. Pide un nuevo enlace a quien te la envió.",

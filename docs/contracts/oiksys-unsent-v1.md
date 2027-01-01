@@ -23,14 +23,15 @@ There is one for each person and each thing. **The last one written is the one t
 Only in the browser, with the session, and `Origin` and CSRF in a write. A guest gets 403.
 
 - **`GET /api/bff/v1/unsent`** gives `{"unsent": [{"thing", "words", "mark", "at"}]}`, only what this person can still send, the oldest first.
-- **`PUT /api/bff/v1/unsent`** takes `{"thing", "mark", "words"}` and answers `{"kept": true}`. With `words: null` nothing is left and it is `{"kept": false}`. `mark` is an identifier that the
+- **`PUT /api/bff/v1/unsent`** takes `{"thing", "mark", "words"}` and answers `{"kept": true}`. With `words: null` nothing is left and it is `{"kept": false}`. `"over": true` beside it says that
+  [its agent had taken that change back](#when-the-agent-changes-it-or-takes-it-back), and that the words are in what stays of it in Inicio, or that nothing stays. `mark` is an identifier that the
   page gives to each writing, so that it knows its own when it reads it.
 
 | It answers | When |
 |---|---|
 | 400 `invalid_request` | Another `thing`, another field, or words that are too long |
 | 413 `body_too_large` | The whole request is over 16 KB |
-| 404 `not_found` | It does not wait for this person: it was sent, thrown away or answered, it expired, it is of somebody else, or they no longer have the client. It never says which |
+| 404 `not_found` | It does not wait for this person: it was sent, thrown away or answered, it expired, it is of somebody else, or they no longer have the client. It never says which. Of one that their agent took back, only once they have read it or the day that it had is over |
 
 Asking again for the same leaves the same. A yes and a writing that come together wait for each other, so nothing is written over what has just gone (T, `tests/unsent.test.mjs`).
 
@@ -47,12 +48,17 @@ The very words that the agent has now are no others, also when it was the agent 
 
 [An agent can change what it prepared](oiksys-proposals-v1.md#changing-it-and-taking-it-back) while nobody has said yes. **The words of its person stay over the new one,** because it is the same change: the card says that the agent changed it and that the ones of the agent are in
 «Volver a las de tu agente», and their yes sends theirs only after they have seen what there is now. When the agent takes it back, **they stay in Inicio until they have read it,** in the change, that is over (`ended`) with the reason `withdrawn`: «Tu agente lo ha retirado. Esto es lo que habías escrito tú».
-They go with «Entendido», or in a week. Without words of theirs, nothing stays. The agent gets the same answer, and reads the same in Inicio and in the record, whether there were any or not (T, `tests/proposals-changed.test.mjs`, `tests/mail-changed.test.mjs`).
+They go with «Entendido», or in a week.
+
+**What they were writing at that moment arrives after it, and it is theirs too.** The first words or the last, and all that is written until the page shows it, go to the same place, and the last ones count. The answer has `over`, so the page reads the list again at once and nobody goes on writing over nothing;
+for the three seconds of [a press meant for what was there](oiksys-proposals-v1.md#changing-it-and-taking-it-back), «Entendido» takes none. What they left blank is blank: «Sin texto», «Sin asunto» or «Sin título», and never the words of the agent under theirs. With nothing of theirs there is no card.
+For this, who it was for and the facts of the change, without its title nor its text, are kept until the day that it had is over. Nobody is shown them, and nothing says that they are there (T, `tests/words-after-a-change.test.mjs`, and a task in `tests/proposals-changed.test.mjs`). The agent gets the same answer, and reads the same in Inicio and in the record, whether there were any or not (T, `tests/proposals-changed.test.mjs`, `tests/mail-changed.test.mjs`).
 
 ## In the page
 
 - **It is there when they come back, and it says whose it is:** «Son tus palabras, no las de tu agente», beside the box and before the button, with «Volver a las de tu agente». Then it says «Son las palabras de tu agente»,
   with «Volver a las mías», for as long as that page is open. The title and the row of the list say the words that would go, also in the page of the client.
+- **When what they write over does not wait any more,** the answer says it, and the list is read again at once.
 - **It is kept while they write,** half a second after the last letter, and at once when they leave the page or it is out of sight. The yes is of the words that are on the screen. If those are the ones of the agent again, it waits until
   nothing is kept over them.
 - **If it cannot be kept, the card says so** over the button: «Lo que has escrito no se ha podido guardar. Si sales de aquí, se puede perder», with «Guardar otra vez». It is also tried again by itself. Meanwhile

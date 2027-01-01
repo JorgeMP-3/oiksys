@@ -92,7 +92,7 @@ export default catalogue({
       stopped: (apps, several) => `${several ? "Tus agentes no entran" : "Tu agente no entra"} en ${list(apps)}`,
       byCompany: "La empresa lo ha parado para los agentes de todos. Lo que le dejabas se guarda y vuelve solo cuando lo active.",
       paused: "Parado por la empresa. Lo que elijas se guarda.", notNow: (name, until) => `Está en ${name}. Ahora no puedes aceptarla. Caduca ${until}.`,
-      discard: "Descartarla", discarding: "Vas a descartar esta propuesta", discarded: "Descartada", uncertain: "No se ha podido confirmar si se ha descartado.",
+      discard: "Descartarla", discarding: "Vas a descartar esta propuesta", discarded: "Descartada", uncertain: "No se ha podido confirmar si se ha descartado.", rewritten: "Tu agente la ha cambiado y no se ha descartado. Mírala antes de decidir.",
       yes: "Espera tu sí", seeAll: "Todo lo que ha hecho", seeMore: "Más propuestas en Inicio",
       record: "Qué clientes ha consultado, qué ha pedido cambiar y qué contestaste tú", proposalsDown: "No se han podido leer todas las propuestas.",
       heading: "Lo que le dejas", choose: "Ábrelo para elegir", soFar: "Nada todavía", count: (n, total) => `${n} de ${total}`,

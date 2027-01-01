@@ -267,7 +267,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   if (appReads) permissions.changed = tx => appReads.left.lost(tx);
   // What each read of Inicio is answered to an agent: the same as to the page, for the same person. Nothing of a session is here, and nothing that writes.
   if (appReads) appReads.activity = new AgentActivity(appReads, { did: agentReads, requests, membership, timeZone: TIME_ZONE });
-  if (appReads) appReads.home = new AgentHome(appReads, { now, timeZone: TIME_ZONE, did: agentReads,
+  if (appReads) appReads.home = new AgentHome(appReads, { now, timeZone: TIME_ZONE, did: agentReads, requests,
     page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }),
     portal: homePortal({ db, membership, permissions, context, requests, proposedTexts, problems, changes: () => changes, left: () => appReads.left, handedIn: () => handedIn }) });
   if (appReads && config.pageDrafts) appReads.pages = new PrivatePages(appReads, { origin: PUBLIC_ORIGIN,

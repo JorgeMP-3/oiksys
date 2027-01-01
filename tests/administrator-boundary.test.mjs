@@ -7,6 +7,64 @@ process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/
 const { company } = await import("../test-support/context-company.mjs");
 const { MATRIX } = await import("../src/installation-roles.mjs");
 
+test("the office goes with an explicit invitation choice, in the same transaction, for team members only", async t => {
+  const [owner, admin] = [randomUUID(), randomUUID()], sent = [];
+  const f = await company(t, { names: { [owner]: "Sol", [admin]: "Luz" }, roles: { [admin]: "admin" },
+    accountsGateway: { async send(order, body) { sent.push(body.correo); return { subject: randomUUID() }; } } });
+  const office = await f.client("La oficina"), shop = await f.client("Tienda"), hotel = await f.client("Hotel");
+  await f.give(owner, [office, shop, hotel], "clientes.leer", "context.leer", "context.editar");
+  await f.give(admin, [office, shop], "clientes.leer");
+  await f.write(owner, office, randomUUID(), 0, { title: "Vacaciones", text: "Pídelas con dos semanas." });
+  const version = async () => (await f.as(owner, "GET", "/api/admin/permisos")).body.version;
+  const choose = async read => ({ id: office, read, version: await version(), revision: (await f.as(owner, "GET", "/api/admin/client-registry")).body.revision });
+  const invite = (name, choice, role = "carpentry", who = owner) => f.as(who, "POST", "/api/admin/invitations",
+    { nombre: name, correo: name + "@example.test", role, ...(choice !== undefined ? { office: choice } : {}) });
+  const grant = async clients => {
+    const changes = ["clientes", "context"].map(app => ({ kind: "rol", role: "carpentry", app, action: "leer", clients }));
+    assert.equal((await f.as(owner, "PUT", "/api/admin/permisos", { changes, version: await version() })).status, 200);
+  };
+  const initial = await choose(true);
+  assert.equal((await invite("ana", initial, "client")).status, 400);
+  assert.equal((await invite("ana", { ...initial, read: "false" })).status, 400);
+  assert.equal((await invite("ana", { ...initial, id: shop })).status, 409);
+  assert.equal((await invite("ana", initial, "carpentry", admin)).status, 403, "the inviter cannot read the office");
+  await grant([shop]);
+  assert.equal((await invite("ana", initial)).status, 409, "the role changed");
+  assert.deepEqual(sent, []);
+  const exceptions = async id => (await f.as(owner, "GET", "/api/admin/permisos")).body.exceptions[id];
+  const first = await choose(true);
+  // A cut after writing the lists, before the invitation is saved. No email, person, grant or audit row survives.
+  await f.db.run("ALTER TABLE invitations ADD CONSTRAINT stop_here CHECK (name <> 'ana')");
+  assert.ok((await invite("ana", first)).status >= 500);
+  assert.deepEqual([sent, await version(), await f.db.query("SELECT name FROM identities WHERE name='ana'")], [[], first.version, []]);
+  await f.db.run("ALTER TABLE invitations DROP CONSTRAINT stop_here");
+  const result = await invite("ana", first), id = result.body.user_id, list = [office, shop].sort();
+  assert.equal(result.status, 202);
+  assert.deepEqual(await exceptions(id), { clientes: { leer: list }, context: { leer: list } });
+  assert.deepEqual((await f.db.query("SELECT actor_id FROM permisos_audit WHERE target_id=$1", [id])).map(row => row.actor_id), [owner, owner]);
+  assert.equal((await f.agent(id, office)).body.texts[0].title, "Vacaciones");
+  assert.equal((await f.agent(id, hotel)).status, 404);
+  assert.equal((await invite("ana", first)).status, 409, "a lost answer does not send twice");
+  assert.deepEqual(sent, ["ana@example.test"]);
+  for (const [name, choice, role] of [["ida", undefined], ["rosa", await choose(false)], ["luna", undefined, "client"]]) {
+    const other = await invite(name, choice, role);
+    assert.equal(other.status, 202);
+    assert.equal(await exceptions(other.body.user_id), undefined);
+    assert.ok([403, 404].includes((await f.agent(other.body.user_id, office)).status));
+  }
+  await grant("*");
+  const same = await invite("nora", await choose(true)), minus = await invite("leo", await choose(false));
+  assert.equal(await exceptions(same.body.user_id), undefined, "no exception when the role already gives it");
+  assert.deepEqual(await exceptions(minus.body.user_id), { clientes: { leer: [shop, hotel].sort() } });
+  assert.equal((await f.agent(minus.body.user_id, office)).status, 404);
+  assert.equal((await f.agent(minus.body.user_id, shop)).status, 200);
+  assert.deepEqual(await exceptions(id), { clientes: { leer: list }, context: { leer: list } }, "other invitations leave this one alone");
+  const before = await choose(true);
+  await f.client("La oficina");
+  assert.equal((await invite("ines", before)).status, 409);
+  assert.equal((await invite("ines", await choose(true))).status, 409, "two offices with the same name");
+});
+
 test("invitations, changes of role and removal check the current assignment and the original invitation", async t => {
   const [owner, admin] = [randomUUID(), randomUUID()], calls = [];
   const f = await company(t, {

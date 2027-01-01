@@ -10,13 +10,14 @@ const tick = () => new Promise((done) => setImmediate(done)), KEY = "change:one"
 
 /** The portal, with what it keeps. `down`: what it answers instead, or "lost", that it did it and nobody heard. `held`: an answer that waits. */
 function portal() {
-  const it = { kept: new Map(), over: new Set(), down: null, writes: [], reads: 0, held: null };
+  const it = { kept: new Map(), over: new Set(), taken: new Map(), down: null, writes: [], reads: 0, held: null };
   it.send = async (url, body, method, options) => {
     assert.deepEqual([url, method, options], [UNSENT, "PUT", { keepalive: true }], "it ends also when the page goes");
     it.writes.push([body.thing, body.words]);
     if (it.held) await it.held;
     if (it.down === "away") throw new Error("no answer");
     if (typeof it.down === "number") return { status: it.down };
+    if (it.taken.has(body.thing)) { it.taken.set(body.thing, body.words?.text ?? null); return { status: 200, body: { kept: true, over: true } }; }
     if (it.over.has(body.thing)) return { status: 404 };
     if (body.words) it.kept.set(body.thing, { thing: body.thing, words: body.words, mark: body.mark }); else it.kept.delete(body.thing);
     if (it.down === "lost") throw new Error("no answer");
@@ -27,13 +28,13 @@ function portal() {
 }
 /** A window. `tab`: what its browser keeps of it, that a new page of the same tab finds. */
 function open(server, tab = new Map()) {
-  const waits = new Map();
+  const waits = new Map(), over = [];
   let n = 0;
   const unsent = createUnsent({ read: server.read, send: server.send, drafts: { get: (key) => tab.get(key) ?? null, set: (key, value) => (value ? tab.set(key, value) : tab.delete(key)) },
-    wait: (run, ms) => { waits.set(++n, [run, ms]); return n; }, stop: (id) => waits.delete(id) });
+    over: (key) => over.push(key), wait: (run, ms) => { waits.set(++n, [run, ms]); return n; }, stop: (id) => waits.delete(id) });
   /** Lets the time go by: everything that waited is done. */
   const later = async () => { const all = [...waits.values()]; waits.clear(); for (const [run] of all) run(); await tick(); await tick(); return all.map(([, ms]) => ms); };
-  return { unsent, tab, later, waits };
+  return { unsent, tab, later, waits, over };
 }
 const words = (text) => JSON.stringify({ text });
 
@@ -267,4 +268,26 @@ test("what changed while they were away is said over their words, and what could
   // Without knowing whether there is something of theirs, the letter is not shown: it is as if it could not be read.
   server.down = "unread";
   await assert.rejects(back.load(), { status: 503 });
+});
+
+test("what they write over a change that is over goes on until the last word, and whoever shows it reads it again each time", async () => {
+  const server = portal(), { unsent, later, over, tab } = open(server);
+  server.taken.set(KEY, null);
+  let go;
+  server.held = new Promise((done) => { go = done; });
+  unsent.set(KEY, words("Nos"));
+  await later();
+  // It is on its way, and they go on.
+  unsent.set(KEY, words(SEVEN));
+  go(); server.held = null;
+  await tick(); await tick(); await later();
+  assert.deepEqual([server.taken.get(KEY), over, tab.size, unsent.failed(KEY)], [SEVEN, [KEY, KEY], 0, false]);
+  // It is read again, and the list of what waits has nothing of it.
+  await unsent.load();
+  assert.equal(unsent.get(KEY), null);
+  // One that is over for any other reason is read again too, and nothing is asked for it once more.
+  server.taken.clear(); server.over.add(KEY);
+  unsent.set(KEY, words(SIX));
+  await later();
+  assert.deepEqual([over.length, (await later()).length], [3, 0]);
 });

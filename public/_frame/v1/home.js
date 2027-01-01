@@ -36,7 +36,7 @@ startFrame();
 if (matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => { /* it opens without it */ });
 const may = (what) => (data.can ?? []).includes(what);
 // What they write over something that waits for them is there in any page of theirs, until they send it.
-const unsent = createUnsent({ read, send, drafts });
+const unsent = createUnsent({ read, send, drafts, over: (key) => { if (key.startsWith("change:")) home.load("changes").catch(() => {}); } });
 // The answers to their questions that they have opened since this page is: they stay where they were until Inicio is opened again.
 const openedHere = new Set();
 const { sources } = homeReads({ data, read, pages: PAGES, held: () => answers?.held() ?? null, kept: (id) => openedHere.has(id), unsent });

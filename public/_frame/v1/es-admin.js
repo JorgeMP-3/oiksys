@@ -79,9 +79,10 @@ export default catalogue({
 
   // ── Questions and forms. Each one says to whom and what ──
   forms: {
-    invite: { title: "Invitar a alguien", text: "Le llega un correo para crear su cuenta.", yes: "Enviar invitación", name: "Nombre", email: "Correo", role: "Puesto", pick: "Elige un puesto", guest: "De fuera del equipo. Solo ve lo suyo." },
+    invite: { title: "Invitar a alguien", text: "Le llega un correo para crear su cuenta.", yes: "Enviar invitación", name: "Nombre", email: "Correo", role: "Puesto", pick: "Elige un puesto", guest: "De fuera del equipo. Solo ve lo suyo.",
+      office: "Dar acceso a La oficina", about: "Podrá leer lo que el equipo ha escrito sobre cómo trabajamos.", ownList: "Se quedará con una lista propia, sin La oficina. No verá automáticamente a quien se añada después." },
     denied: "sin acceso",
-    opens: (sees, pages) => (sees.length || pages.length ? `Con este puesto ve ${list([...new Set([...pages, ...sees])])}.` : "Este puesto todavía no da nada."),
+    opens: (sees, pages, invitation) => (sees.length || pages.length ? `${invitation ? "Con esta invitación" : "Con este puesto"} ve ${list([...new Set([...pages, ...sees])])}.` : "Este puesto todavía no da nada."),
     role: { title: (name) => `Puesto de ${name}`, text: "Verá lo que dé su nuevo puesto. Sus permisos propios se quedan como están.", yes: "Cambiar puesto", proposed: "es el que ha pedido" },
     take: { title: (thing, name) => `¿Quitar ${thing} a ${name}?`, own: (verbs, thing, which) => `Dejará de poder ${verbs} ${thing}${which ? `, ${which}` : ""}.`, role: (role, what) => `Se quedará con lo que da su puesto, ${role}: ${what}.`, of: (names) => (names.length ? `Dejan de tenerlo ${first(names, 4)}.` : "Hoy nadie tiene este puesto."), yes: "Quitar" },
     off: { title: (name) => `¿Quitar el acceso a ${name}?`, text: "Se cierran sus sesiones y no podrá volver a entrar. Sus permisos se guardan por si vuelve.", plane: " El acceso a Plane se quita por separado.", yes: "Quitar el acceso" },

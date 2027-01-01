@@ -5,6 +5,7 @@
 import I from "./es-home.js";
 import T from "./es-first-day.js";
 import { firstClients } from "./home-around.js";
+import { asksToRepair, flat, notedBy } from "./home-model.js";
 import { isCompany } from "./known-topics.js";
 import { agoMoment, forDay } from "./work-dates.js";
 
@@ -31,6 +32,10 @@ export function arrivalOf(body) {
 
 /** What the company knows of itself is in the same list, and nobody was given it as a client. */
 export const givenOf = (clients) => (clients ?? []).filter(({ name }) => !isCompany(name));
+/** The welcome leads only while nothing waits for this person. Connecting an application can wait beside it. */
+export function calmFor(lists, person, beyond, later = []) {
+  return flat(lists, "mine").every(asksToRepair) && !lists.withdrawn.length && !later.length && !beyond && [...lists.coming, ...lists.past].every((row) => notedBy(row, person));
+}
 /** The ones in large: whoever has something today goes first. */
 export const inFront = (clients, rows) => firstClients(clients, rows, CLIENTS);
 /** «Marta te ha dado cuatro clientes», when it was one person who gave all of them. */

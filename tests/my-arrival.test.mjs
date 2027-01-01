@@ -3,13 +3,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { connector } from "../test-support/connected-agents.mjs";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
 const { company, DAY } = await import("../test-support/context-company.mjs");
 const U = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`, [OWNER, ADMIN, NEW, OTHER, GUEST] = [1, 2, 3, 4, 5].map(U), PATH = "/api/bff/v1/my-arrival";
 
-async function start(t) {
-  const c = await company(t, { names: { [OWNER]: "Olga", [ADMIN]: "Marta", [NEW]: "Nuria", [OTHER]: "Luis", [GUEST]: "Visita" }, guests: [GUEST], roles: { [ADMIN]: "admin" } });
+async function start(t, wire) {
+  const c = await company(t, { wire, names: { [OWNER]: "Olga", [ADMIN]: "Marta", [NEW]: "Nuria", [OTHER]: "Luis", [GUEST]: "Visita" }, guests: [GUEST], roles: { [ADMIN]: "admin" } });
   const sent = new Map();
   /** What sending the mail of an invitation writes, and sending it again. */
   const invited = async (id, by, at) => {
@@ -22,6 +23,47 @@ async function start(t) {
   const read = async (id) => { const { status, body, stored } = await c.as(id, "GET", PATH); assert.deepEqual([status, stored, body.schema_version], [200, "private, no-store", "oiksys.bff-my-arrival.v1"]); return body.arrival; };
   return { ...c, invited, read };
 }
+
+test("the first morning in my_home belongs to this connection's person, until the same seventh day", async t => {
+  const wire = connector(), f = await start(t, wire), { as, db, clock } = f, bakery = await f.client("Panadería"), hotel = await f.client("Hotel"), office = await f.client("La oficina");
+  await f.invited(NEW, ADMIN, clock.now - 10 * DAY);
+  for (const id of [OWNER, ADMIN]) await f.give(id, bakery, "clientes.leer", "context.leer", "context.editar", "context.confirmar");
+  await f.give(NEW, [bakery, office], "clientes.leer", "context.leer");
+  await f.give(OTHER, hotel, "clientes.leer", "context.leer");
+  const own = await wire.connect(db, NEW), path = "/internal/app-reads/v1/home";
+  const home = (person, agent) => f.agent(person, undefined, { path, connection: agent.id });
+  const permit = async (person, agent, method = "PUT") => {
+    const mine = (await as(person, "GET", "/api/bff/v1/agents")).body.agents.find(one => one.id === agent.id);
+    const line = mine.reads.find(one => one.purpose.includes("Inicio"));
+    assert.equal((await as(person, method, `/api/bff/v1/agents/${agent.id}/reads/${line.stamp}`, {})).status, 200);
+  };
+  assert.equal((await home(NEW, own)).status, 404);
+  await permit(NEW, own);
+  const answer = async () => { const { status, body } = await home(NEW, own); assert.equal(status, 200, JSON.stringify(body)); return body.arrival; };
+  const first = await answer();
+  assert.deepEqual(first, { invited_by: "Marta", clients: [{ id: bakery, name: "Panadería", by: "Olga", url: "/next/clientes/?cliente=" + bakery }], more: 0,
+    team: [{ name: "Olga", line: "Puedes preguntarle por tus clientes" }, { name: "Marta", line: "Administra. Si te falta algo, pídeselo" }], guide: { title: "Tu primer día", url: "/next/guias/?abrir=primer-dia" } });
+  assert.deepEqual((await db.query("SELECT clients FROM oiksys_app_reads WHERE operation='oiksys-home.read@1'")).map(row => JSON.parse(row.clients)), [[bakery]]);
+  const other = await wire.connect(db, OTHER);
+  await permit(OTHER, other);
+  assert.equal((await home(OTHER, own)).status, 404);
+  assert.equal((await home(OTHER, other)).body.arrival, undefined);
+  const text = U(700);
+  await f.write(OWNER, bakery, text, 0, { title: "El horno", text: "Lo encienden a las cuatro." });
+  await f.confirm(ADMIN, bakery, text, 1);
+  assert.match((await answer()).team[0].line, /«El horno»/);
+  assert.deepEqual(JSON.parse((await f.records()).at(-1).versions), [[text, 1]]);
+  own.areas.context = "none";
+  assert.deepEqual(await answer(), first, "no facts without the corresponding read");
+  await f.give(NEW, office, "clientes.leer", "context.leer");
+  assert.equal(await answer(), undefined, "the company itself is never an assigned client");
+  await f.give(NEW, [hotel, office], "clientes.leer");
+  assert.deepEqual((await answer()).clients.map(one => one.name), ["Hotel"]);
+  await db.run("UPDATE oiksys_identities SET first_seen=$2 WHERE user_id=$1", [NEW, clock.now - 7 * DAY]);
+  assert.equal(await answer(), undefined);
+  await permit(NEW, own, "DELETE");
+  assert.equal((await home(NEW, own)).status, 404);
+});
 
 test("each one reads their own arrival, for seven days since they came in", async (t) => {
   const { db, clock, as, give, client, invited, read } = await start(t), bakery = await client("Panadería"), hotel = await client("Hotel"), sent = clock.now - 12 * DAY;

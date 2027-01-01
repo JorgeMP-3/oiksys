@@ -7,8 +7,8 @@ import { AGENTS, agentsView } from "./agents-model.js";
 import { namePeople, worksOf } from "./application-work.js";
 import { clientPageOf } from "./client-id.js";
 import { agentFace, face, logo } from "./faces.js";
-import { asksToRepair, flat, notedBy, ofDay } from "./home-model.js";
-import { arrivalOf, confirmedOf, factsOf, firstName, givenOf, inFront, lastPiece, lineOf, onDay, teamOf, titleOf } from "./first-day.js";
+import { asksToRepair, flat, ofDay } from "./home-model.js";
+import { arrivalOf, calmFor, confirmedOf, factsOf, firstName, givenOf, inFront, lastPiece, lineOf, onDay, teamOf, titleOf } from "./first-day.js";
 import { shot } from "./wall.js";
 import { vars } from "./set-vars.js";
 import { agoMoment } from "./work-dates.js";
@@ -77,11 +77,7 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
   }
   /** What an application asks to connect before it can work, that is nobody's work. */
   const repairs = () => flat(home.lists(), "mine").filter(asksToRepair);
-  /** Nothing waits for them, by what is known now: what is theirs, what they noted, what was withdrawn or left for later. */
-  function calm() {
-    const lists = home.lists();
-    return flat(lists, "mine").every(asksToRepair) && !lists.withdrawn.length && !home.later().length && !home.beyond().mine && [...lists.coming, ...lists.past].every((row) => notedBy(row, data.person));
-  }
+  const calm = () => calmFor(home.lists(), data.person, home.beyond().mine, home.later());
 
   /** The clients that lead. */
   function lead() {

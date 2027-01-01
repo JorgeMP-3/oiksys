@@ -13674,7 +13674,9 @@
           { "type": "object", "additionalProperties": false, "required": ["id", "decision", "seen", "choice"],
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "answer" }, "seen": { "type": "string", "description": "The one of the list that was on the screen" }, "choice": { "type": "string", "maxLength": 40, "description": "One of the choices of the question that is in the part" } } },
           { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
-            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["undo", "discard", "read"] } } }
+            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "discard" }, "at": { "type": "string", "format": "date-time", "description": "The one of the list that was on the screen. Without it, only one that the agent never changed can be discarded" } } },
+          { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
+            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["undo", "read"] } } }
         ] } } } },
         "responses": {
           "200": { "description": "It was written down. After a yes, the list says how it goes", "content": { "application/json": { "schema": {
@@ -13685,7 +13687,7 @@
           "403": { "description": "Forbidden" },
           "404": { "description": "Not of this person, already decided, or of something they no longer have" },
           "405": { "description": "Method not allowed" },
-          "409": { "description": "changed: it is no longer what was on the screen, or its person has written other words over the ones of this yes and has not sent them (oiksys-unsent-v1.md). program_off: the company has the program turned off for agents. Nothing was done. begun: it is too late to take the yes back" },
+          "409": { "description": "changed: it is no longer what was on the screen, or its person has written other words over the ones of this yes and has not sent them (oiksys-unsent-v1.md). Of a no, the agent has changed it since. program_off: the company has the program turned off for agents. Nothing was done. begun: it is too late to take the yes back" },
           "413": { "description": "Body too large" },
           "415": { "description": "JSON required" },
           "503": { "description": "Unavailable" }
@@ -13728,7 +13730,8 @@
         } } } },
         "responses": {
           "200": { "description": "The last one written is the one that counts", "content": { "application/json": { "schema": {
-            "type": "object", "required": ["kept"], "additionalProperties": false, "properties": { "kept": { "type": "boolean", "description": "false once nothing is kept" } }
+            "type": "object", "required": ["kept"], "additionalProperties": false, "properties": { "kept": { "type": "boolean", "description": "false once nothing is kept" },
+              "over": { "const": true, "description": "The agent had taken that change back. The words are in what stays of it in Inicio, until it is read" } }
           } } } },
           "400": { "description": "Another thing, another field, or words that are too long" },
           "401": { "description": "Authentication required" },
