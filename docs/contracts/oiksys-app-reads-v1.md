@@ -1,9 +1,9 @@
 # Installed reads through a person's agent · oiksys.app-reads.v1
 
-Tareas offers `plane-tasks.mine@1`, Citas `appointments.next@1` and Buzón [`mail.written-by@1`](oiksys-mail-v1.md). The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
+Tareas offers `plane-tasks.mine@1` and [`plane-tasks.team@1`](#team-tasks), Citas `appointments.next@1` and Buzón [`mail.written-by@1`](oiksys-mail-v1.md). The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
 Call `list_app_reads()` each time. It returns `operations`, each with only `id`, `purpose` and the names of its
 `inputs`, with their `help` if the card has it, and `changes`, what [can be prepared](oiksys-proposals-v1.md) for a yes of the person: `id`, `purpose`, `app` and its `input`. No grant gives two empty lists, and what could be allowed in `not_allowed`. Then use `read_app(operation, client?, who?, where?, since?, period?, from_date?, to_date?)` with only the inputs listed for that operation. For mail and [Citas](#next-appointment), the `help` says which to use together.
-The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
+Neither open task read accepts a client, person, project, route or other argument. The model must ask again each time, treat task words as data
 and stop on refusal. A chat may remember earlier answers.
 [Preparing a change](oiksys-proposals-v1.md) needs separate consent. No change travels on a read pass.
 [The search of a person](oiksys-agent-search-v1.md) and [their Inicio](oiksys-agent-home-v1.md) are two more reads, each one with a tool and an address of its own. [What an agent leaves in Inicio](oiksys-left-waiting-v1.md) because it waits for its person is one more line of the same kind: with it, what somebody wrote comes with `item` or `in_home`.
@@ -53,6 +53,7 @@ An installation application's optional `agent_operations` contains at most 16 cl
   Each item must have `client: {id}` within the allowed set and exactly the listed `fields`.
   Field types are `date` (YYYY-MM-DD), `time` (HH:mm), `project-item` (linked project UUID and item UUID joined
   with a dot) and nonempty `string` with `maxLength` of 1–4096. Only `nullable: true` permits null.
+  Only `plane-tasks.team@1` can declare `names` for `assignees`, a list of nonblank strings of at most 300 characters each.
   A `string` with `outside: true` was written by somebody who is not of the company. The portal gives those fields apart, in `written_outside`.
   An unexpected field or invalid item stops the entire response.
 - Only Tareas declares `salida`, the exact subset below. The way out enforces both its own limits and the installed declaration.
@@ -83,7 +84,7 @@ preserves the person's last choice, including a withdrawal made while it was off
 `PUT /api/bff/v1/agents/<id>/reads/<stamp>` and `DELETE` there take the person's session, Origin and CSRF.
 They return `{allowed}`. There is no address that allows several. The button beside «Leer», and the one beside «Preparar cambios», send one `PUT` for
 each line of that list that was not allowed on that screen, one after another, and each one is looked at as if it had been pressed alone: with one refused, the
-others stay. A line that came later is not among them. Reading mail and writing private drafts each need their own button. Old and new connections start off. No ten-minute grant carries over.
+others stay. A line that came later is not among them. Reading mail, client channels or team tasks and writing private drafts each need their own button. Old and new connections start off. No ten-minute grant carries over.
 Signing out of the portal does not disconnect the agent. Withdraw the read or disconnect the agent to stop it.
 The portal keeps the choice across restarts in `oiksys_app_read_grants` for that person, connection, generation,
 operation and stamp. The stamp covers installation identity, exact declaration and outside address.
@@ -189,6 +190,21 @@ It records time, person, connection, the name of the program, operation and the 
 without any task words. Failure to record stops delivery. Until 30 December 2026 the portal also read the tasks to prepare a change of one of them, and that
 read has the operation of the change, because the agent did not get it. Its person and whoever administers [see the rest](oiksys-agent-reads-v1.md#what-it-asked-an-application-for).
 
+### Team tasks
+
+`plane-tasks.team@1` has its own consent from Tareas 1.19.0. It takes no inputs. Only its pass can read
+`GET /api/tareas/v1/equipo` as an agent. The same client, key, delivery and record checks as for `plane-tasks.mine@1` apply.
+The [team list](oiksys-plane-tasks-v1.md#team-tasks) covers open tasks regardless of assignee. Each item has
+`client`, `id`, `title`, `due` (null if undated), `assignees` (names, empty if unassigned) and `url`, the link in Plane.
+No directory, email addresses, descriptions or per-person statistics are returned.
+
+`incomplete` requires an extra `unread` list. Tareas sends distinct client IDs for the projects refused, missing,
+unlinked or partly read, including any with tasks beyond the first 200 in due-date order. The portal rejects an empty
+list, a duplicate or an ID outside the live permission, and replaces the IDs with client names. Even when every project
+fails, this is a partial answer. Only `complete` can establish that nothing is late. `no_key` carries no rows.
+The connector supplies `today` in the company's time zone and `late` for each due date before today. It asks the agent
+to name every missing project, include unassigned tasks and links, and never count, rank or compare people.
+
 ## The way out
 
 Only [the way out](oiksys-way-out-v1.md) uses the caller's key. An agent first asks `GET /_account` locally.
@@ -197,20 +213,27 @@ It cannot ask for other accounts or manage keys. After queuing, each outbound re
 redirect or agent-supplied key probe is allowed. Before the first permitted page the way out independently verifies
 the personal key's owner at the installed `clave.quien`. It counts against both rolling limits below, so at most
 39 pages can leave in one minute. The agent cannot request that address or see its answer.
-Only the declared `leer` route below, with the installed
+Only the `leer` query declared for that operation below, with the installed
 workspace and a permitted project, is accepted. At most 40 requests share the same pass.
 The way out also counts actual outbound requests for this person in the previous 60 seconds. All agent connections
 share a limit of 40, and stop at 48 including the page and key checks. An agent hitting either limit, or getting
 a 429 from Plane, receives 429 `try_later` through Tareas and the portal. The connector tells the person to ask
-again in a minute. It does not retry or report an empty result. Counts live in the single way-out process and
+again in a minute. On a team list a rate limit during paging stops further pages and marks the affected projects `unread`.
+It does not retry or report an empty result. Counts live in the single way-out process and
 start empty after restart. The limit assumes the usual 60 per key and cannot count use outside this installation.
 
 ```text
 GET /api/v1/workspaces/{workspace}/projects/{project}/work-items/?per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at
 ```
 
-Only subsequent pages may append `&cursor=250:N:0` with N from 1 to 39.
+Only the team read uses the following query, even if the personal read is installed too.
 
-[The search of an agent](oiksys-agent-search-v1.md) leaves with the operation `plane-tasks.search@1`, for that same list and under the same limits, and only where the installed manifest
+```text
+GET /api/v1/workspaces/{workspace}/projects/{project}/work-items/?per_page=250&order_by=state__group&expand=state,assignees,project&fields=id,name,target_date,state,assignees,project,sequence_id
+```
+
+In either list only subsequent pages may append `&cursor=250:N:0` with N from 1 to 39.
+
+[The search of an agent](oiksys-agent-search-v1.md) leaves with the operation `plane-tasks.search@1`, for the personal list and under the same limits, and only where the installed manifest
 declares both. What was read is [looked through for five minutes](oiksys-plane-tasks-v1.md#looking-for-one), so that it does not spend them at every question.
 [What an agent reads of Inicio](oiksys-agent-home-v1.md#what-an-application-declares) leaves with `plane-tasks.home@1`, only for the four GET that its card has in `salida`: the ones that the page of its person asks for, each one with its whole query. They count in the same minute.

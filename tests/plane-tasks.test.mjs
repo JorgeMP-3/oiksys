@@ -40,7 +40,7 @@ async function company(t, { projects, recordPath, can = { [olga]: ["cl_a"] }, li
     world.portalAsked.push(req.url);
     if (world.portalDown && url.pathname.includes(world.portalDown)) return res.writeHead(503).end();
     if (world.ended && url.pathname.includes(world.ended)) return res.writeHead(401).end();
-    if (url.pathname === "/identity/v1/me") { const { sub } = JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")); return say({ user: { id: sub, member_type: "team" }, authorization_version: "v1", ...(world.agentSees ? { clientes: world.agentSees.map((id) => ({ id, nivel: "read" })) } : {}) }); }
+    if (url.pathname === "/identity/v1/me") { const { sub } = JSON.parse(Buffer.from(req.headers["x-oiksys-identity"].split(".")[1], "base64url")); return say({ user: { id: sub, member_type: "team" }, authorization_version: "v1", ...(world.agentSees ? { clientes: world.agentSees.map((id) => ({ id, nivel: "read" })), proyectos: world.agentProjects } : {}) }); }
     if (url.pathname.startsWith("/permisos/v1/personas/")) return say({ permisos: world.granted ? { "plane-tasks": { leer: world.granted } } : {} });
     const action = url.searchParams.get("accion");
     assert.deepEqual([url.pathname, url.searchParams.get("app"), url.searchParams.get("con"), req.headers.authorization], ["/permisos/v1/clientes", "plane-tasks", "proyectos", "Bearer service"]);
@@ -602,6 +602,31 @@ test("one task is not finished and handed over at the same time", async (t) => {
   world.plane.before = () => new Promise((next) => setTimeout(next, 20));
   const [finished, handed] = await Promise.all([world.finish(1), world.hand(1)]);
   assert.deepEqual([finished, handed, world.sent().length, world.of(1)], [[200, true], [409, "changed"], 1, [olgaThere]]);
+});
+
+test("team tasks read all projects concurrently, with one deadline and no partial count", async t => {
+  const path = "/api/tareas/v1/equipo", pass = { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.team@1" };
+  const linked = Object.fromEntries(Array.from({ length: 12 }, (_, i) => ["cl_" + i, uuid(3, i)]));
+  const projects = Object.fromEntries(Object.values(linked).map((id, i) => [id, project([task(i + 1, { target_date: "2026-12-27" })])]));
+  const world = await company(t, { can: { [olga]: Object.keys(linked) }, linked, projects, reader: { time: 900 } });
+  world.agentSees = Object.keys(linked);
+  world.agentProjects = linked;
+  for (const url of ["/api/tareas/v1/inicio", "/api/tareas/v1/lista", path + "?client=cl_1"]) assert.equal((await world.ask(url, { pass })).status, 403);
+  for (const operation of ["plane-tasks.mine@1", "plane-tasks.home@1", "plane-tasks.search@1"]) assert.equal((await world.ask(path, { pass: { ...pass, operation } })).status, 403);
+  assert.equal(world.plane.asked.length, 0);
+  world.plane.fault = () => "hang";
+  assert.deepEqual((await world.ask(path)).body, { status: "incomplete", unread: Object.keys(linked) });
+  assert.equal(world.plane.most, 6);
+  world.plane.fault = () => null;
+  projects[linked.cl_0].tasks = largeProject(251);
+  projects[linked.cl_0].tasks[0].target_date = "2026-12-27";
+  const team = (await world.ask(path, { pass })).body;
+  assert.deepEqual([team.status, team.items.length, team.unread], ["incomplete", 200, ["cl_0"]]);
+  assert.ok(team.items.slice(0, 12).every(row => row.due === "2026-12-27"), "the oldest due dates, including page two, come first");
+  assert.deepEqual((await world.ask(path)).body, { status: "complete", late: 12, assignees: [], unassigned: true });
+  world.plane.fault = ({ page }) => page === 1 ? 403 : null;
+  const revoked = (await world.ask(path, { pass })).body;
+  assert.deepEqual([revoked.status, revoked.items.length, revoked.unread], ["incomplete", 11, ["cl_0"]], "a revoked project loses even its first page");
 });
 
 test("the agent can never use a task pass for details, a page or a change", async t => {

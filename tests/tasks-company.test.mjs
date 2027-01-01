@@ -14,6 +14,7 @@ import { tempDir } from "../test-support/tmp.mjs";
 const BESIDE = "appointments", start = await companyWithTasks({ after }, { beside: BESIDE }), APP = "plane-tasks", KEY = "clave:plane-tasks";
 // What only lacks «Permitir», and a name of no client of theirs, once the read is allowed.
 const LOOKS = [{ app: "Inicio", purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó" }, { app: "Inicio", purpose: "Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta" }, { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }], OPEN = { app: "Plane", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", id: "plane-tasks.mine@1", kind: "read" };
+const TEAM = { app: "Plane", purpose: "Ver las tareas abiertas del equipo en mis clientes, quién las lleva y para cuándo son", id: "plane-tasks.team@1", kind: "read" };
 const nobody = { status: 404, body: { error: { code: "not_found" }, reason: "no_client" } };
 const people = [{ id: ownerThere, name: "Lucía", email: "lucia@example.test", key: "plane_api_lucia" }, { id: memberThere, name: "Mateo", email: "mateo@example.test", key: "plane_api_marked" }];
 const grant = (user_id, clients, action = "leer") => ({ kind: "persona", user_id, app: APP, action, clients });
@@ -147,9 +148,9 @@ test("the portal signs the pass of the key only for an application that goes out
   assert.equal(ROUTES.find(({ id }) => id === APP).outside, "https://plane.example.test/demo");
 });
 
-async function taskConsent(member, mine, allowed = false) {
+async function taskConsent(member, mine, allowed = false, operation = "plane-tasks.mine@1") {
   const agent = (await member.api("/api/bff/v1/agents")).body.agents.find(one => one.id === mine.id);
-  const read = agent.reads.find(one => one.id === "plane-tasks.mine@1");
+  const read = agent.reads.find(one => one.id === operation);
   assert.equal(read.allowed, allowed);
   return "/api/bff/v1/agents/" + mine.id + "/reads/" + read.stamp;
 }
@@ -198,7 +199,7 @@ test("the first start keeps earlier Citas and Tareas consent through reordered d
     for (const [name, app] of before) {
       const op = app.manifest.agent_operations[0], fields = reverse(op.output.fields);
       const changed = reverse({ ...op, output: reverse({ ...op.output, fields }) });
-      INSTALLED.set(name, { ...app, manifest: { ...app.manifest, agent_operations: [changed] } });
+      INSTALLED.set(name, { ...app, manifest: { ...app.manifest, agent_operations: [changed, ...app.manifest.agent_operations.slice(1)] } });
     }
     const next = await start();
     for (const [id, op] of first.reads) assert.equal(next.reads.get(id).stamp, op.stamp);
@@ -221,7 +222,7 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
   const path = await taskConsent(member, mine);
   const hidden = { status: 404, body: { error: { code: "not_found" } } };
   assert.deepEqual(await readApp(mine), hidden);
-  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [], changes: [], not_allowed: [...LOOKS, OPEN] } });
+  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [], changes: [], not_allowed: [...LOOKS, OPEN, TEAM] } });
   assert.equal((await owner.api(path, "PUT")).status, 404);
   assert.equal((await member.api(path, "PUT", undefined, { "x-csrf-token": "bad" })).status, 403);
   assert.equal((await member.api(path.slice(0, -2) + "xx", "PUT")).status, 404);
@@ -246,7 +247,7 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
     assert.equal((await afterRestart()).allowed, false);
   } finally { INSTALLED.set(APP, app); }
   const { missing_permissions, not_allowed, ...listed } = (await listReads(mine)).body;
-  assert.deepEqual(not_allowed, LOOKS);
+  assert.deepEqual(not_allowed, [...LOOKS, TEAM]);
   assert.deepEqual(listed, { operations: [
     { id: "plane-tasks.mine@1", purpose: "Ver mis tareas abiertas con cliente, estado y fecha", inputs: [] }], changes: [] });
   assert.ok(missing_permissions.some(row => row.permission === "Crear y copiar tareas"));
@@ -281,7 +282,68 @@ test("persistent task reads for one connection: the same open rows as Inicio, wi
   await db.run("ALTER TABLE oiksys_app_reads DROP CONSTRAINT full_disk");
   assert.equal((await member.api(path, "DELETE")).status, 200);
   assert.deepEqual(await readApp(mine), hidden);
-  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [], changes: [], not_allowed: [...LOOKS, OPEN] } });
+  assert.deepEqual(await listReads(mine), { status: 200, body: { operations: [], changes: [], not_allowed: [...LOOKS, OPEN, TEAM] } });
+});
+
+test("team tasks require a separate yes, this person's clients and their own view in Plane", async t => {
+  const wire = connector(), { owner, member, company: { db, plane, readApp, listReads }, set } = await opened(t, wire);
+  const [a, b] = await firstTasks(owner.api, () => [grant(owner.id, "*"), grant(member.id, "*")]);
+  const all = await wire.connect(db, owner.id), one = await wire.connect(db, member.id), other = await wire.connect(db, member.id);
+  const team = connection => readApp(connection, { operation: TEAM.id }), page = who => who.api("/api/tareas/v1/equipo");
+  const yes = await taskConsent(member, one, false, TEAM.id);
+  await member.api(await taskConsent(member, one), "PUT");
+  assert.equal((await team(one)).status, 404);
+  assert.ok((await listReads(one)).body.not_allowed.some(op => op.id === TEAM.id));
+  assert.equal((await member.api(yes, "PUT")).status, 200);
+  assert.equal((await team(other)).status, 404);
+  assert.equal((await team(one)).body.status, "no_key");
+  assert.equal((await readApp(one, { operation: TEAM.id, client: a })).status, 400);
+  await owner.api(await taskConsent(owner, all, false, TEAM.id), "PUT");
+  for (const [i, person] of [owner, member].entries()) {
+    await named(owner, person, people[i].email);
+    assert.equal((await person.api("/api/tareas/_key/me", "PUT", { key: people[i].key })).status, 200);
+  }
+  const books = plane.projects[bookshop], coffee = plane.projects[cafe];
+  books.tasks.push(task(6, { name: "Sin dueño", target_date: "2020-03-01", created_by: memberThere }));
+  coffee.tasks[0].target_date = "2020-02-01";
+  const seen = (await team(all)).body;
+  assert.equal(seen.status, "complete");
+  assert.deepEqual(seen.items[0].assignees, ["Lucía", "Mateo"]);
+  assert.deepEqual(seen.items[1].assignees, []);
+  assert.equal(seen.items[0].client.name, "Café de la Plazuela");
+  assert.equal(seen.items[1].client.name, "Librería Papel de Río");
+  assert.ok(seen.items.every(row => row.url.startsWith(plane.address + "/demo/browse/") && !row.title.includes("Ya está hecha")));
+  assert.ok(!JSON.stringify(seen).includes("@example.test"));
+  assert.deepEqual((await page(owner)).body, { status: "complete", late: 3, assignees: ["Lucía", "Mateo"], unassigned: true });
+
+  // Still in both projects in Plane. Only one in the portal, and even there a guest can see only what they created.
+  await set([{ ...grant(member.id, [a]), app: "clientes" }]);
+  books.members = { ...books.members, [memberThere]: 5 };
+  const at = plane.asked.length;
+  assert.deepEqual((await team(one)).body.items, [seen.items[1]]);
+  assert.deepEqual((await page(member)).body, { status: "complete", late: 1, assignees: [], unassigned: true });
+  assert.ok(plane.asked.slice(at).every(req => req.key === people[1].key && req.project !== cafe));
+  assert.deepEqual((await readApp(one)).body.items, [], "the team list did not populate the personal one");
+  const [record] = await db.query("SELECT * FROM oiksys_app_reads WHERE operation=$1 AND person_id=$2 ORDER BY id DESC LIMIT 1", [TEAM.id, member.id]);
+  assert.deepEqual(JSON.parse(record.clients), [a]);
+  assert.ok(!JSON.stringify(record).includes("Sin dueño"));
+
+  // An owner of the portal cannot see a project Plane refuses. No partial total even when the remaining list is empty.
+  delete coffee.members[ownerThere];
+  books.tasks.length = 0;
+  assert.deepEqual((await team(all)).body, { operation: TEAM.id, status: "incomplete", items: [], unread: ["Café de la Plazuela"] });
+  assert.deepEqual((await page(owner)).body, { status: "incomplete", unread: [b] });
+  assert.deepEqual((await page(member)).body, { status: "complete", late: 0, assignees: [], unassigned: false });
+  assert.equal((await team(one)).body.status, "complete");
+  books.tasks.push(task(7, { name: "No entregar", created_by: memberThere }));
+  plane.after = async ({ project }) => {
+    if (project !== bookshop) return;
+    await member.api(yes, "DELETE");
+    await member.api(yes, "PUT");
+  };
+  assert.deepEqual(await team(one), { status: 404, body: { error: { code: "not_found" } } });
+  plane.after = async ({ project }) => { if (project === bookshop) await set([{ ...grant(member.id, [b]), app: "clientes" }]); };
+  assert.equal((await page(member)).status, 403, "losing the client mid-read withholds the entire line");
 });
 
 test("a withdrawal while waiting for Plane stops the whole answer, even its size", async t => {
@@ -411,10 +473,11 @@ const missing = { status: 404, body: { error: { code: "not_found" } } };
 async function allowBoth(person, agent) {
   // Inicio and the search of the portal have a line of their own, the first ones (agent-home.test.mjs, agent-search.test.mjs).
   const [home, leave, search, ...reads] = (await person.api("/api/bff/v1/agents")).body.agents.find(one => one.id === agent.id).reads;
-  assert.deepEqual([home, leave, search, ...reads].map(r => [r.id, r.allowed]), [[HOME, false], [LEAVE, false], [SEARCH, false], [MINE, false], [NEXT, false]]);
-  assert.deepEqual(reads.map(row => row.app), ["Plane", "Citas"]);
+  assert.deepEqual([home, leave, search, ...reads].map(r => [r.id, r.allowed]), [[HOME, false], [LEAVE, false], [SEARCH, false], [MINE, false], [TEAM.id, false], [NEXT, false]]);
+  assert.deepEqual(reads.map(row => row.app), ["Plane", "Plane", "Citas"]);
   const paths = {};
   for (const { id, stamp } of reads) {
+    if (id === TEAM.id) continue;
     paths[id] = "/api/bff/v1/agents/" + agent.id + "/reads/" + stamp;
     assert.equal((await person.api(paths[id], "PUT")).status, 200);
   }
@@ -565,7 +628,7 @@ test("an update keeps the unchanged read alone, and a restored copy grants neith
   assert.deepEqual(await next(mine), missing);
   assert.equal((await allow(mine, update[NEXT])).status, 404);
   const replacement = await wire.connect(db, member.id), restored = await choices(replacement);
-  assert.deepEqual(Object.values(restored).map(row => row.allowed), [false, false, false, false, false, false]);
+  assert.deepEqual(Object.values(restored).map(row => row.allowed), [false, false, false, false, false, false, false]);
   assert.deepEqual(await list(replacement), []);
   assert.deepEqual(await readApp(replacement), missing);
   assert.deepEqual(await next(replacement), missing);
@@ -607,7 +670,7 @@ test("the agent can explain a missing permission only for a program this person 
   const theirs = await wire.connect(db, owner.id);
   const path = await taskConsent(member, mine);
   const list = async agent => (await listReads(agent)).body;
-  const empty = { operations: [], changes: [], not_allowed: [...LOOKS, OPEN] };
+  const empty = { operations: [], changes: [], not_allowed: [...LOOKS, OPEN, TEAM] };
   assert.deepEqual(await list(mine), empty);
   await member.api(path, "PUT");
   await set([grant(member.id, "*", "terminar"), grant(member.id, "*", "pasar")]);
@@ -640,7 +703,7 @@ test("the agent can explain a missing permission only for a program this person 
   await set([grant(member.id, [], "crear")]);
   // They may prepare changes by now, and these three they have not allowed.
   const waits = [["plane-tasks.finish@2", "Preparar tareas mías para darlas por terminadas"], ["plane-tasks.handover@2", "Preparar tareas mías para pasarlas a otra persona"], ["plane-tasks.reschedule@1", "Preparar un cambio de día de tareas mías"]].map(([id, purpose]) => ({ app: "Plane", purpose, id, kind: "change" }));
-  assert.deepEqual(await list(mine), { ...known, not_allowed: [...LOOKS, ...waits] });
+  assert.deepEqual(await list(mine), { ...known, not_allowed: [...LOOKS, TEAM, ...waits] });
   assert.equal((await prepare(mine, { item: bookshop + "." + randomUUID(), copies: [{ client: b }] })).status, 404);
   await switchProgram(owner, false);
   // The saved consent is still shown under Plane until the person withdraws it, even if they can only read now.
@@ -673,7 +736,7 @@ test("company switches apply to every connection, spare the portal and never rev
   assert.equal(stopped.stopped.by, owner.id);
   assert.ok(Number.isSafeInteger(stopped.stopped.at));
   assert.equal(stopped.proposals, true);
-  assert.deepEqual(await choices(), original.map(row => row.id === MINE ? { ...row, disabled: "Plane" } : row));
+  assert.deepEqual(await choices(), original.map(row => [MINE, TEAM.id].includes(row.id) ? { ...row, disabled: "Plane" } : row));
   assert.equal((await owner.api(settingsPath, "PUT", body)).status, 409);
   const before = (await db.query("SELECT count(*) AS n FROM oiksys_app_reads"))[0].n;
   for (const agent of [mine, other]) {
@@ -694,7 +757,7 @@ test("company switches apply to every connection, spare the portal and never rev
   assert.equal((await member.api(paths[MINE], "DELETE")).status, 200);
   assert.deepEqual((await readApp(mine, null)).body, { operations: [], changes: [], disabled: ["Citas"], not_allowed: LOOKS });
   await switchProgram(owner, true);
-  assert.deepEqual(await choices(), original.map(row => row.id === MINE ? { ...row, allowed: false } : [HOME, LEAVE, SEARCH].includes(row.id) ? row : { ...row, disabled: "Citas" }));
+  assert.deepEqual(await choices(), original.map(row => row.id === MINE ? { ...row, allowed: false } : [HOME, LEAVE, SEARCH, TEAM.id].includes(row.id) ? row : { ...row, disabled: "Citas" }));
   assert.deepEqual(await readApp(mine), missing);
   assert.equal((await readApp(other)).status, 200);
   const audit = (await owner.api("/api/admin/audit")).body.entries.filter(e => e.key === "agent_program." + APP);
