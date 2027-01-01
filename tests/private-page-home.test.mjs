@@ -49,8 +49,8 @@ test("a daily sheet has Inicio's rows, in order, and loses them with the writer'
   const home = f.ok(await f.look(writer));
   assert.ok(home.day.length && shown.length && home.waits.some(one => one.from === "Tareas"));
   await page.goto(path + "?como=leo");
-  const other = await read();
-  assert.deepEqual([other.items, other.day, other.message], [[], [], ""]);
+  const empty = await read();
+  assert.deepEqual([empty.items, empty.day, empty.message], [[], [], ""]);
   await page.goto(path);
   const vera = await read();
   assert.ok(vera.items.length && vera.day.length && !vera.message);
