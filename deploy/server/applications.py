@@ -325,7 +325,8 @@ def describe_read(key, op):
     text = way_out.TEXT
     fields = op["output"]["fields"]
     count = op["output"]["maxItems"]
-    scope = text["ofPerson"] if not op["por_cliente"] else text["oneClient"] if "client" in op["input"] else text["allClients"]
+    one = "client" in op["input"] and not op["input"]["client"].get("optional")
+    scope = text["ofPerson"] if not op["por_cliente"] else text["oneClient"] if one else text["allClients"]
     rows = text["oneRow"] if count == 1 else text["rows"].format(count=count)
     limits = [text["fieldLength"].format(field=name, limit=spec["maxLength"])
               for name, spec in fields.items() if spec["type"] == "string"]

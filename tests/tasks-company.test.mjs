@@ -341,7 +341,7 @@ test("Citas and Tareas share one connection but no consent and no hidden client"
   }
   await allow(owner, mine);
   await allow(member, other);
-  assert.deepEqual((await listReads(other)).body.operations.map(r => [r.id, r.inputs]), [[operation, ["client"]]]);
+  assert.deepEqual((await listReads(other)).body.operations.map(r => [r.id, r.inputs]), [[operation, ["client", "period", "from_date", "to_date"]]]);
   assert.equal((await listReads(mine)).body.operations.length, 2);
   assert.deepEqual(await readApp(other), hidden);
   assert.equal((await next(mine)).status, 400);
@@ -509,6 +509,9 @@ test("a prepared reply cannot pass a withdrawal, a lost client or a disconnectio
     assert.equal((await member.api(paths[NEXT], "DELETE")).status, 200);
     assert.equal((await member.api(paths[NEXT], "PUT")).status, 200);
   });
+  const week = agent => readApp(agent, { operation: NEXT, period: "week" });
+  await during(week, () => set([{ ...grant(member.id, [a]), app: BESIDE }]));
+  await set([{ ...grant(member.id, "*"), app: BESIDE }]);
   await during(next, () => set([{ ...grant(member.id, [a]), app: "clientes" }]), nobody);
   assert.deepEqual(await next(mine), nobody);
   await during(readApp, async () => {
@@ -676,7 +679,7 @@ test("company switches apply to every connection, spare the portal and never rev
     assert.ok(!listed.operations.some(op => op.id === MINE));
   }
   assert.deepEqual(await readApp(pending), missing);
-  assert.deepEqual((await readApp(pending, null)).body, { operations: [], changes: [], not_allowed: [...LOOKS, { app: "Citas", purpose: "Ver la fecha y hora de la próxima cita de un cliente", id: "appointments.next@1", kind: "read" }] });
+  assert.deepEqual((await readApp(pending, null)).body, { operations: [], changes: [], not_allowed: [...LOOKS, { app: "Citas", purpose: "Ver el día, la hora y el cliente de cada cita que veo en Citas", id: "appointments.next@1", kind: "read" }] });
   assert.equal((await db.query("SELECT count(*) AS n FROM oiksys_app_reads"))[0].n, before);
   assert.equal((await next(mine)).body.items.length, 1);
   assert.ok((await member.api("/api/tareas/v1/inicio")).body.items.length);

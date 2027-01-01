@@ -10,7 +10,7 @@ import { ended, heldOpen } from "../test-support/held-open.mjs";
 
 const start = await companyWithApplications({ after });
 const { ANA: MEMBER, OWNER } = await import("../test-support/tools.mjs"), { INSTALLED } = await import("../src/modules.mjs");
-const TODAY = "2026-12-31", FIND = "app-reads/v1/search", LINE = "Buscar en OikSys lo mismo que encuentro yo", NEXT = "Ver la fecha y hora de la próxima cita de un cliente", TASKS = "Ver mis tareas abiertas con cliente, estado y fecha", HIDDEN = { status: 404, body: { error: { code: "not_found" } } };
+const TODAY = "2026-12-31", FIND = "app-reads/v1/search", LINE = "Buscar en OikSys lo mismo que encuentro yo", NEXT = "Ver el día, la hora y el cliente de cada cita que veo en Citas", TASKS = "Ver mis tareas abiertas con cliente, estado y fecha", HIDDEN = { status: 404, body: { error: { code: "not_found" } } };
 const POSTER = "¿está aprobado ya el cartel de Reyes?", ORDER = "¿qué cliente pide el número de pedido en la factura?";
 
 async function agency(t, { areas = {}, allow = [LINE] } = {}) {

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { appointments } from "../deploy/appointments/server/application.mjs";
+import { application } from "../devkit/modules/application.mjs";
 import { addDays, book, FOUND, localDay, Refused } from "../deploy/appointments/server/book.mjs";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { tempDir } from "../test-support/tmp.mjs";
@@ -441,12 +442,56 @@ test("the client page and the agent skip unmarked past appointments even when ar
   assert.deepEqual(drawn(), [[id(4), "Última sin marcar", true], [id(2), "Última cita", true]]);
 });
 
-test("a Citas agent can only read the next time for the one client in both live lists", async t => {
+test("the old next appointment card is still accepted and only the new one offers dates", async () => {
+  const card = JSON.parse(await readFile(new URL("../deploy/appointments/oiksys-modulo.json", import.meta.url)));
+  application(card);
+  for (const change of [op => delete op.input.to_date, op => op.input.period.values.push("all"),
+    op => op.input.client.optional = false, op => op.input.to_date.type = "time", op => op.id = "appointments.other"]) {
+    const bad = structuredClone(card);
+    change(bad.agent_operations[0]);
+    assert.throws(() => application(bad));
+  }
+  const [op] = card.agent_operations;
+  op.input = { client: { type: "string", maxLength: 200 } };
+  Object.assign(op.output, { maxItems: 1, statuses: ["complete"] });
+  application(card);
+});
+
+test("the week belongs to the company even at midnight on a Sunday when the clocks change", t => {
+  const before = process.env.TZ;
+  t.after(() => { if (before === undefined) delete process.env.TZ; else process.env.TZ = before; });
+  process.env.TZ = "Europe/Madrid";
+  const app = book(new DatabaseSync(":memory:"), { retention: 30, now: () => Date.parse("2027-03-27T23:15Z") });
+  for (const [n, date] of ["2027-03-21", "2027-03-22", "2027-03-28", "2027-03-29", "2027-03-30"].entries())
+    app.make({ id: id(n), client: "cl_a", date, time: "09:00", reason: "Solo en la cita" }, ana);
+  const days = period => app.times(["cl_a"], { period }).items.map(item => item.date);
+  assert.deepEqual(days("week"), ["2027-03-22", "2027-03-28"]);
+  assert.deepEqual(days("today"), ["2027-03-28"]);
+  assert.deepEqual(days("sunday"), days("today"));
+  assert.deepEqual(days("tomorrow"), ["2027-03-29"]);
+  assert.deepEqual(days("tuesday"), ["2027-03-30"]);
+});
+
+test("only permitted appointments fill the list or tell the agent there are more", () => {
+  const app = visits(), list = () => app.times(["cl_a"], { period: "today" });
+  const add = (n, client, time) => app.make({ id: id(n), date: TODAY, time, client, reason: "Privada" }, ana);
+  add(0, "cl_b", "08:00");
+  assert.deepEqual(list(), { status: "complete", items: [] });
+  for (let n = 1; n <= 200; n++) add(n, "cl_a", "10:00");
+  const full = list();
+  assert.deepEqual([full.status, full.items.length], ["complete", 200]);
+  add(201, "cl_b", "11:00");
+  assert.deepEqual(list(), full);
+  add(202, "cl_a", "10:00");
+  assert.deepEqual(list(), { ...full, status: "incomplete" });
+});
+
+test("a Citas agent needs both live lists and cannot give the day or clients in the URL", async t => {
   const app = visits();
-  let selected = ["cl_a"];
+  let selected = ["cl_a"], input, nivel = "read";
   const portal = await listen(t, (req, res) => {
     const path = req.url.split("?")[0];
-    res.end(JSON.stringify(path === "/identity/v1/me" ? { ...answers[path], clientes: selected.map(id => ({ id, nivel: "read" })) } : answers[path]));
+    res.end(JSON.stringify(path === "/identity/v1/me" ? { ...answers[path], input, clientes: selected.map(id => ({ id, nivel })) } : answers[path]));
   });
   const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" }));
   const next = "/api/citas/v1/proxima";
@@ -460,4 +505,13 @@ test("a Citas agent can only read the next time for the one client in both live 
   for (const wrong of [{ operation: "other" }, { connection_id: null }, { canal: "token_personal" }, { herramienta: id(2) }])
     assert.equal((await ask(next, "GET", wrong)).status, 403);
   for (selected of [[], ["cl_b"], ["cl_a", "cl_b"]]) assert.equal((await ask(next)).status, 403);
+  input = { period: "week" };
+  assert.equal((await ask(next)).status, 403);
+  selected = ["cl_a"];
+  assert.equal((await ask(next)).status, 200);
+  assert.equal((await ask(next + "?period=week")).status, 403);
+  nivel = "write";
+  assert.equal((await ask(next)).status, 403);
+  nivel = "read";
+  for (input of [{}, { period: "all" }, { from_date: TODAY }, { period: "today", client: "cl_b" }]) assert.equal((await ask(next)).status, 422);
 });

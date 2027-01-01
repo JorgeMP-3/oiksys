@@ -11,7 +11,7 @@ Proposal of 29 December 2026, built by the 30th, with invented data only. [The s
 
 ## Version 1 · add Citas without changing the connector
 
-Install Citas. Marta allows «Ver la fecha y hora de la próxima cita de un cliente» on the same connection. «¿Cuándo viene la panadería?» gets the date and time on the bakery's page. Luis asks Codex. Without this client he learns nothing, even by ID. Remove the bakery from Marta in «Clientes» and her next call gets the same refusal. Her program can remember earlier answers.
+Install Citas. Marta allows «Ver el día, la hora y el cliente de cada cita que veo en Citas» on the same connection. «¿Cuándo viene la panadería?» gets the date and time on the bakery's page. Luis asks Codex. Without this client he learns nothing, even by ID. Remove the bakery from Marta in «Clientes» and her next call gets the same refusal. Her program can remember earlier answers.
 
 ### Two tools for any number of applications
 
