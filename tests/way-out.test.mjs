@@ -1094,6 +1094,28 @@ test("a new task for somebody else leaves only with the words of its person, for
   assert.equal(await send(one), 201);
 });
 
+test("a new task for oneself leaves only for their own account, and with nobody named", async (t) => {
+  const world = await installed(t, JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))).servidor);
+  world.may.crear = { cl_bakery: bakery };
+  await world.ready(); await world.ready(hugo, "hugo@example.test", "key-hugo");
+  const [approval, part, connection_id] = [randomUUID(), randomUUID(), randomUUID()], operation = "plane-tasks.give@1", external = createHash("sha256").update(`${olga} ${part}`).digest("hex").slice(0, 32);
+  const own = { title: "Llamar al molino", text: null, due: null, to: olga, by: olgaThere, people: [olgaThere], same: [] };
+  let given = own, people;
+  world.portal = (url) => (url.pathname === "/identity/v1/me" ? { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1), clientes: [{ id: "cl_bakery" }], proyectos: { cl_bakery: bakery },
+    approval: { id: approval, part, operation, client: "cl_bakery", project: bakery, seal: [given], ...(people ? { people } : {}) } } : null);
+  const pass = passFor(olga, world.clock, { canal: "approved", operation, approval, approved_part: part, connection_id });
+  assert.equal((await world.ask("/_account", { pass })).body.account, olgaThere);
+  const one = { name: own.title, assignees: [olgaThere], external_source: "oiksys", external_id: external + ":0" }, send = (body) => world.ask("/out" + LIST(bakery), { pass, method: "POST", body }).then(({ status }) => status);
+  // For somebody else, or for both, whatever the seal says of it: nobody was named.
+  for (const [what, body, seal, those] of [["for him", { ...one, assignees: [hugoThere] }, own], ["for both", { ...one, assignees: [olgaThere, hugoThere] }, own], ["for him in the seal", { ...one, assignees: [hugoThere] }, { ...own, people: [hugoThere] }], ["he, and nobody named", { ...one, assignees: [hugoThere] }, { ...own, to: hugo, people: [hugoThere] }], ["somebody named", one, own, [hugo]], ["with another account", one, { ...own, by: hugoThere }]]) {
+    [given, people] = [seal, those];
+    assert.equal(await send(body), 403, what);
+  }
+  assert.equal(went(world).filter(({ method }) => method !== "GET").length, 0);
+  [given, people] = [own, undefined];
+  assert.equal(await send(one), 201);
+});
+
 test("a task that was already there changes only in what its person saw, and only while it is as they saw it", async (t) => {
   const world = await installed(t, JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))).servidor);
   world.may.terminar = world.may.pasar = { cl_mill: mill };

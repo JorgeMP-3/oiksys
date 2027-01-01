@@ -424,7 +424,8 @@ function actionInput(given, own, at, { bot = false, depth = 0 } = {}) {
     if ("action" in spec) check(["leer", own].includes(spec.action) && spec.optional === undefined, at);
     if (spec.type === "list") check(whole(spec.maxItems, 40), at);
     // Whoever is named has to reach the client that is named beside them, so there has to be one. By a bot they are written to, and there is none.
-    if (spec.type === "person") check(spec.optional === undefined && (bot || Object.values(given).some(one => object(one) && "action" in one)), at);
+    // Where there is no name it is for whoever asks. Of a list, or of somebody who is written to, that would say nothing.
+    if (spec.type === "person") check((spec.optional === undefined || !bot && !depth) && (bot || Object.values(given).some(one => object(one) && "action" in one)), at);
     // What may be missing is no answer to «in which client».
     const inside = spec.type === "list" ? actionInput(spec.fields, own, at, { bot, depth: depth + 1 }) : "action" in spec ? 1 : 0;
     named += spec.optional ? 0 : inside;
