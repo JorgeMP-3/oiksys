@@ -98,8 +98,9 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
       .catch((error) => ({ clients: [403, 404].includes(error?.status) ? [] : null, failed: true }));
     if (late()) return;
     if (first.awaiting() && givenOf(found.clients).length) {
+      // A new client can bring today's appointments and work that was absent from the first read.
       first.again(true);
-      await first.start();
+      await Promise.all([first.start(), home.fresh(true)]);
       if (late()) return;
     }
     const asks = !found.failed && !found.clients.length && data.can?.includes("clients");
