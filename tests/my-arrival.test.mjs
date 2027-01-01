@@ -97,6 +97,23 @@ test("each one reads their own arrival, for seven days since they came in", asyn
   assert.equal(await read(NEW), null);
 });
 
+test("narrowing every client to one keeps the giver and date of that client", async t => {
+  const { db, clock, as, client, invited, read } = await start(t), kitchen = await client("Cocinas");
+  await client("Taller");
+  await db.run("INSERT INTO role_assignments VALUES ($1,'admin',$2,0)", [OTHER, OWNER]);
+  await invited(NEW, ADMIN, clock.now);
+  const write = async (by, clients) => {
+    const url = "/api/admin/permisos", { version } = (await as(by, "GET", url)).body;
+    const changes = [{ kind: "persona", user_id: NEW, app: "clientes", action: "leer", clients }];
+    assert.equal((await as(by, "PUT", url, { version, changes })).status, 200);
+  };
+  const at = new Date(clock.now).toISOString();
+  await write(ADMIN, "*");
+  clock.now += 1000;
+  await write(OTHER, [kitchen]);
+  assert.deepEqual((await read(NEW)).given, [{ client: kitchen, by: { id: ADMIN, name: "Marta" }, at }]);
+});
+
 test("what was not given by a person who can be named has nobody", async (t) => {
   const { db, clock, as, give, client, invited, read } = await start(t), bakery = await client("Panadería"), hotel = await client("Hotel");
   await invited(NEW, ADMIN, clock.now);
