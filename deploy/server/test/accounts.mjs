@@ -242,13 +242,23 @@ async function signIn(page, email, password, seed) {
     assert.ok(!(await username.inputValue()) && !(await passwords.first().inputValue()));
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: pictures + "/login.png" });
-    const style = await page.locator('button[type="submit"]:visible').last().evaluate(button => {
-      const css = getComputedStyle(button);
-      return [css.backgroundColor, css.borderRadius, css.fontFamily];
+    const appearance = button => button.evaluate(element => {
+      const css = getComputedStyle(element);
+      return { fill: css.backgroundColor, ink: css.color, corners: css.borderRadius,
+        label: getComputedStyle(element, "::before").content, font: css.fontFamily };
     });
-    assert.equal(style[0], "rgb(0, 71, 255)");
-    assert.equal(style[1], "0px");
-    assert.match(style[2], /Archivo/);
+    const face = await appearance(page.locator('a[data-ouia-component-id="passwordless"]:visible'));
+    const next = await appearance(page.locator('button[type="submit"]:visible').last());
+    assert.equal(face.fill, "rgb(0, 71, 255)");
+    assert.equal(face.ink, "rgb(255, 255, 255)");
+    assert.equal(face.label, JSON.stringify(copy.faceLogin));
+    assert.equal(next.fill, "rgba(0, 0, 0, 0)");
+    assert.equal(next.ink, face.fill);
+    assert.equal(next.label, JSON.stringify(copy.continueLogin));
+    for (const button of [face, next]) {
+      assert.equal(button.corners, "2px");
+      assert.match(button.font, /Archivo/);
+    }
   }
   await username.fill(email);
   await passwords.first().fill(password);
@@ -257,7 +267,8 @@ async function signIn(page, email, password, seed) {
   // request is pending. Wait for the actual verification form.
   const verification = page.locator("#validation-code-input");
   assert.equal(await verification.count(), 0);
-  await submit(page);
+  // The face comes first visually, but Enter in a field still submits the password.
+  await passwords.first().press("Enter");
   step = "verify factor";
   await verification.waitFor();
   await verification.fill(await nextCode(seed));
@@ -332,6 +343,8 @@ async function checkPasswordPolicy() {
   }
   await page.goto(origin + "/auth/oidc/login");
   const known = await submitForm(settings.FIRST_ADMIN);
+  const refusal = page.locator("ak-stage-identification #error-message-0");
+  assert.equal(await refusal.evaluate(el => getComputedStyle(el, "::before").content), JSON.stringify(copy.checkLogin));
   const unknown = await submitForm("unused@workshop.test");
   assert.ok(known.response_errors && isDeepStrictEqual(known, unknown));
   assert.equal(counters(`SELECT score FROM ${table} WHERE identifier=' company-login'`), "2");

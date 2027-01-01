@@ -499,6 +499,7 @@ def rename(name):
     Application.objects.filter(slug=CLIENT).update(name=name)
     brand = Brand.objects.select_for_update().get(default=True)
     brand.branding_title = brand.attributes["company"] = name
+    brand.branding_custom_css = theme(name)
     brand.save()
 
 
@@ -551,7 +552,7 @@ def prompt(name, key, order, kind="static", label="", text="", expression=False)
         initial_value=text, initial_value_expression=expression))[0]
 
 
-def theme():
+def theme(name):
     # The gateway has no public files of its own. Pack only the drawings beside the
     # stylesheet, leaving the installation's logo and fonts at their normal addresses.
     folder = Path("/app")
@@ -563,7 +564,10 @@ def theme():
         return f'url("data:{media_type},{quote(svg)}")'
 
     css = re.sub(r'url\("([a-z]+\.svg)"\)', drawing, css)
-    return re.sub(r"\{(\w+)\}", lambda word: TEXT[word[1]], css)
+    # The label below the mark is installation text. Escape every character for
+    # a CSS string, including quotes and anything that could end the style tag.
+    labels = dict(TEXT, companyLabel="".join(f"\\{ord(c):x} " for c in name))
+    return re.sub(r"\{(\w+)\}", lambda word: labels[word[1]], css)
 
 
 @transaction.atomic
@@ -635,7 +639,7 @@ def apply():
     brand.branding_title = name
     brand.branding_logo = brand.branding_favicon = "/static/brand/logo.svg"
     brand.branding_default_flow_background = ""
-    brand.branding_custom_css = theme()
+    brand.branding_custom_css = theme(name)
     # Its own pages are light whatever the device says: the stylesheet only draws the ones of an invitation for both.
     brand.attributes = {"settings": {"locale": "es", "theme": {"base": "light"}}, "company": name}
     brand.save()
