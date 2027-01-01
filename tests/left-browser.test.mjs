@@ -5,12 +5,18 @@ import { companyWithMail, READ } from "../test-support/company-with-mail.mjs";
 import { mailAgency } from "../test-support/mail-agency.mjs";
 import { browsers, homeReady, openOn } from "../test-support/work-browser.mjs";
 
+// The installer gives Buzón the company’s time zone. Here they run in the same process.
+process.env.TZ = "Europe/Madrid";
 const start = await companyWithMail({ after }), ABOUT = "Invitaciones para 60 personas", shots = process.env.OIKSYS_SHOTS;
 for (const { name, launch, context, wide } of browsers().filter((one) => one.name.startsWith("chromium")))
   test("what waits outside is read, opened and said to be done on " + name, { skip: !launch, timeout: 100_000 }, async (t) => {
     const agency = await mailAgency(t, start), { address, member, mine, mail, ask, leave, home, letHome } = agency, { reads } = (await member.api("/api/bff/v1/agents")).body.agents.find((one) => one.id === mine.id);
     assert.equal((await member.api(`/api/bff/v1/agents/${mine.id}/reads/${reads.find((one) => one.id === "oiksys-home.leave@1").stamp}`, "PUT")).status, 200);
-    mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: new Date(Date.now() - 86_400_000), raw: ["From: Julia Brizal <julia@brizal.example>", "To: " + mail.mail.marta, "Subject: <b>Invitaciones</b>", "Message-ID: <j@brizal.example>", "Content-Type: text/plain; charset=UTF-8", "",
+    // Yesterday in Madrid, still the previous day in UTC, including when a clock changes.
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    yesterday.setHours(0, 30, 0, 0);
+    mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: yesterday, raw: ["From: Julia Brizal <julia@brizal.example>", "To: " + mail.mail.marta, "Subject: <b>Invitaciones</b>", "Message-ID: <j@brizal.example>", "Content-Type: text/plain; charset=UTF-8", "",
       "Hola, Mateo:\r\n\r\nSomos 60. ¿Llegan? Míralo en https://malo.example <img src=x onerror=alert(1)>"].join("\r\n") });
     const read = async () => (await ask(mine, { operation: READ, who: "Julia" })).body.items[0], letter = await read();
     assert.equal((await leave(mine, [{ item: letter.item, about: ABOUT, due: null }])).body.items[0].state, "left");
@@ -27,7 +33,7 @@ for (const { name, launch, context, wide } of browsers().filter((one) => one.nam
       assert.equal(await row.locator(".ok-row-context").innerText(), told.says);
       await open();
       const paper = await lead.innerText();
-      for (const text of ["Te escribió ayer a las", "<b>Invitaciones</b>", "«Somos 60. ¿Llegan? Míralo en https://malo.example <img src=x onerror=alert(1)>»", "De julia@brizal.example · sin comprobar", "Tu correo, marta@tejado.test", "Te lo ha dejado aquí tu agente", "Solo lo ves tú"]) assert.ok(paper.replace(/\s+/g, " ").includes(text) || text.startsWith("«"), text + "\n" + paper);
+      for (const text of ["Te escribió ayer a las 0:30", "<b>Invitaciones</b>", "«Somos 60. ¿Llegan? Míralo en https://malo.example <img src=x onerror=alert(1)>»", "De julia@brizal.example · sin comprobar", "Tu correo, marta@tejado.test", "Te lo ha dejado aquí tu agente", "Solo lo ves tú"]) assert.ok(paper.replace(/\s+/g, " ").includes(text) || text.startsWith("«"), text + "\n" + paper);
       assert.equal(await lead.locator("q").textContent(), "Somos 60. ¿Llegan? Míralo en https://malo.example <img src=x onerror=alert(1)>");
       // What somebody wrote is text: neither a link nor a picture. The only way out is the page of the mail here.
       assert.deepEqual(await lead.locator("a").evaluateAll((all) => all.map((one) => one.getAttribute("href"))), ["/buzon/_key/open"]);
