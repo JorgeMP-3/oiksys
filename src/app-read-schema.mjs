@@ -35,6 +35,7 @@ export function clientCalled(rows, given, { part = false } = {}) {
 
 function valid(spec, value, project) {
   if (value === null) return spec.nullable === true;
+  if (spec.type === "names") return Array.isArray(value) && value.every(name => typeof name === "string" && name.trim() && name.length <= 300);
   if (typeof value !== "string" || !value) return false;
   switch (spec.type) {
     case "string": return value.length <= spec.maxLength;
@@ -68,7 +69,8 @@ export async function answerOf(response, also = []) {
 // What somebody from outside wrote goes apart, so that whoever reads it cannot take it for ours.
 export async function resultOf(response, { id, output, por_cliente }, clients) {
   const body = await answerOf(response);
-  if (!exact(body, ["operation", "status", "items"]) || body.operation !== id || !output.statuses.includes(body.status)
+  const partial = id === "plane-tasks.team@1" && body?.status === "incomplete";
+  if (!exact(body, ["operation", "status", "items", ...partial ? ["unread"] : []]) || body.operation !== id || !output.statuses.includes(body.status)
       || !Array.isArray(body.items) || body.items.length > output.maxItems || !["complete", "incomplete"].includes(body.status) && body.items.length) unavailable();
   const byId = new Map(clients.map(one => [one.id, one]));
   const names = Object.keys(output.fields), outside = names.filter(name => output.fields[name].outside), keys = [...por_cliente ? ["client"] : [], ...names];
@@ -81,5 +83,12 @@ export async function resultOf(response, { id, output, por_cliente }, clients) {
       || !Object.entries(output.fields).every(([key, spec]) => valid(spec, row[key], known.project))) unavailable();
     return apart({ ...row, client: { id: known.id, name: known.name } });
   });
-  return { operation: id, status: body.status, items };
+  const result = { operation: id, status: body.status, items };
+  if (partial) {
+    // Missing projects must belong to this call too. Only the portal names them.
+    if (!Array.isArray(body.unread) || !body.unread.length || body.unread.some(client => !byId.has(client))
+      || new Set(body.unread).size !== body.unread.length) unavailable();
+    result.unread = body.unread.map(client => byId.get(client).name);
+  }
+  return result;
 }

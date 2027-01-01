@@ -67,6 +67,7 @@ test("one press gives what is not allowed yet in its group, and reading one's ma
   assert.deepEqual(of(tasks, line("oiksys-pages.draft@1"), next), ["plane-tasks.mine@1", "appointments.next@1"]);
   assert.deepEqual(of(tasks, mail, next), ["plane-tasks.mine@1", "appointments.next@1"]);
   assert.deepEqual(of(tasks, line("mail.recent@1"), line("slack.recent@1"), next), ["plane-tasks.mine@1", "appointments.next@1"]);
+  assert.deepEqual(of(tasks, line("plane-tasks.team@1"), next), ["plane-tasks.mine@1", "appointments.next@1"]);
   assert.deepEqual(of({ ...tasks, allowed: true }, mail, next), ["appointments.next@1"]);
   assert.deepEqual(of({ ...tasks, allowed: true }, mail, { ...next, allowed: true }), []);
   // Another version of that reading, or another one of the mail, goes apart too, and so does one that nobody can name.

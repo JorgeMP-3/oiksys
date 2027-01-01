@@ -23,6 +23,18 @@ export default {
   day,
   // Any of them is found by it in the search of the portal.
   kind: "tarea",
+  team: {
+    looking: "Mirando si el equipo lleva retraso…", open: "Todas las tareas en Plane",
+    error: "No se ha podido comprobar si el equipo lleva retraso.",
+    missing: (names) => `Falta por leer el trabajo de ${names}.`,
+    say({ late, assignees, unassigned }) {
+      if (!late) return "El equipo no tiene tareas atrasadas en tus proyectos.";
+      const what = late === 1 ? "Una tarea del equipo va con retraso" : `${late} tareas del equipo van con retraso`;
+      const who = new Intl.ListFormat("es").format(assignees);
+      if (!who) return what + (late === 1 ? " y está sin asignar." : " y están sin asignar.");
+      return what + ", de " + who + (unassigned ? " y también hay tareas sin asignar." : ".");
+    },
+  },
   readOnly: "Puedes consultar tus tareas. Ahora no se pueden guardar cambios ni ver las tareas que se quedaron a medias. Avisa a quien administra OikSys.",
   // A step whose turn has come, in Inicio: where its piece goes out, since when it waits, and its day. A phone shows one line, so what matters most goes first. With `most`, only the places that fit, and it is said that there are more.
   ready({ since, where }, due, today, most = Infinity) {

@@ -356,6 +356,8 @@ function agentRead(m, op, keys, endpoint) {
   check(op.tipo === "lectura" && !m.servidor.bot, at);
   check(op.permisos[0] === m.nombre + ":leer", at + ".permisos");
   check(op.method === "GET" && endpoint(op.path) && op.path !== m.servidor.salud, at + ".path");
+  const team = key === "plane-tasks.team@1";
+  if (team) check(op.por_cliente && op.datos_personales && op.path === "/api/tareas/v1/equipo" && !Object.keys(op.input).length, at);
   const says = op.por_cliente ? "client" : m.servidor.mcp ? "where" : "who";
   if (m.servidor.mcp && object(op.mcp?.read) && "columns" in op.mcp.read) fields(op.input, at + ".input", []);
   else if ("correo" in m.servidor && object(op.input) && "since" in op.input) mailInput(op.input, at + ".input");
@@ -376,7 +378,7 @@ function agentRead(m, op, keys, endpoint) {
     check(field(name) && name !== "client", at + ".output.fields");
     // `outside`: whoever wrote it is not of the company. The agent gets it apart, and with that said.
     fields(spec, at + ".output.fields", spec?.type === "string" ? ["type", "maxLength"] : ["type"], spec?.type === "string" ? ["nullable", "outside"] : ["nullable"]);
-    check(["string", "date", "time", "project-item"].includes(spec.type) && (!("nullable" in spec) || spec.nullable === true) && (!("outside" in spec) || spec.outside === true)
+    check((["string", "date", "time", "project-item"].includes(spec.type) || team && name === "assignees" && spec.type === "names") && (!("nullable" in spec) || spec.nullable === true) && (!("outside" in spec) || spec.outside === true)
       && name !== "written_outside" && (spec.type !== "project-item" || op.por_cliente)
       && (spec.type !== "string" || Number.isInteger(spec.maxLength) && spec.maxLength >= 1 && spec.maxLength <= 4096), at + ".output.fields");
   }
@@ -387,11 +389,13 @@ function agentRead(m, op, keys, endpoint) {
   if ("salida" in op) {
     const out = op.salida;
     fields(out, at + ".salida", ["metodo", "ruta", "accion", "query", "maxPages"]);
-    check(key === "plane-tasks.mine@1" && out.metodo === "GET" && out.accion === "leer"
+    const query = team ? "per_page=250&order_by=state__group&expand=state,assignees,project&fields=id,name,target_date,state,assignees,project,sequence_id"
+      : "per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at";
+    check((team || key === "plane-tasks.mine@1") && out.metodo === "GET" && out.accion === "leer"
       && out.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/"
-      && out.query === "per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at"
+      && out.query === query
       && out.maxPages === 40 && m.servidor.salida?.rutas.some(r => r.metodo === out.metodo && r.ruta === out.ruta && r.accion === out.accion), at + ".salida");
-  } else check(key !== "plane-tasks.mine@1", at + ".salida");
+  } else check(!team && key !== "plane-tasks.mine@1", at + ".salida");
 }
 
 // oiksys.proposals.v1, section 1. What an agent may leave prepared, and what its person reads before the yes.

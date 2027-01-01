@@ -51,7 +51,7 @@ CRM_INSTRUCTIONS = ("Use preview_crm_source_mapping before apply_crm_source_mapp
 # What has to be found from there ends before that (test_client_context.py), and the rest is for the other programs.
 APP_READS = (
     '"¿Qué tengo hoy?", what became of what you prepared: my_home. '
-    'Live data (tareas: client, state, due): list_app_reads, read_app. '
+    'Live data (tareas: mine or team): list_app_reads, read_app. '
     'No client: search_oiksys. '
     'Keep facts: propose_client_facts. '
     'Telegram, new task, make/move appointments: prepare_change. '
@@ -68,7 +68,7 @@ CLIENTS = (
     "Mention a whoami mismatch once per user per chat. "
     "If the answer is not there, say so and prepare the question for another area with ask_area. It sends nothing, so do not ask them for permission before: they send it in «Inicio» of the portal. "
     "For what became of a question, call my_requests. prepare_message prepares what they say in one (never a Telegram or a mail), draft_answer its answer; a person sends or approves it later, never you, so do not wait for a reply here. "
-    "Before you say what waits for them or what is pending, call my_home: they may have sent, changed or refused since then what you left prepared. "
+    "For their own pending work call my_home. For overdue, team, colleague or client tasks use plane-tasks.team@1 via list_app_reads and read_app, never the personal list. "
     "When the person asks you to propose, note or keep what is worth knowing of a client or what was agreed with one, also from a conversation that they paste, a list in this chat is not the answer. "
     "Call propose_client_facts with only `client` before you write anything: it says what is known, what is missing and what a fact has to be. Then call it with `facts`. "
     "Nothing is kept until the person says yes to each one in the portal. "

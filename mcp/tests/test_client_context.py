@@ -327,6 +327,32 @@ def test_the_instructions_begin_with_when_to_call_it():
         assert '{brand}' not in said and '{company}' not in said and len(said) < 4096  # where Claude Code cuts them
 
 
+def test_team_tasks_include_the_unassigned_and_name_every_unread_project(client, ask, monkeypatch):
+    operation = 'plane-tasks.team@1'
+    task = {'title': 'Reservar el local', 'client': {'name': 'Obrador Lumbre'}, 'assignees': [], 'due': '2020-03-01',
+            'url': 'https://plane.example/demo/browse/LUM-1/'}
+    answers = [{'status': 'complete', 'items': [task, dict(task, assignees=['Luis', 'Nora'], due=None)]},
+               {'status': 'incomplete', 'items': [], 'unread': ['Café del Sol']},
+               {'status': 'incomplete', 'items': []}, {'status': 'no_key', 'items': []}]
+
+    def route(request):
+        assert json.loads(request.content)['operation'] == operation
+        return httpx.Response(200, json=dict(answers.pop(0), operation=operation))
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+
+    def read():
+        return rpc(client, ask.pair, 'tools/call', name='read_app', arguments={'operation': operation}).json()['result']
+
+    result = read()['structuredContent']
+    assert result['items'] == [dict(task, late=True), dict(task, assignees=['Luis', 'Nora'], due=None, late=False)]
+    assert 'sin asignar' in result['message'] and 'Never count, compare or rank' in result['message']
+    result = read()['structuredContent']
+    assert result['unread'] == ['Café del Sol'] and 'Never say nothing is late' in result['message']
+    assert read()['isError']
+    assert read()['structuredContent']['status'] == 'no_key'
+
+
 def test_agent_task_read_only_uses_the_current_connection(client, ask, monkeypatch):
     seen = []
     operation = 'plane-tasks.mine@1'

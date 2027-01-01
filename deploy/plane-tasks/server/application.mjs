@@ -31,6 +31,7 @@ const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").to
 // What an agent of a person asks for, and what it prepares (docs/contracts/oiksys-proposals-v1.md): saying what would be done, doing one part, and what became of it.
 const MINE = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1", HOME = "plane-tasks.home@1", FIND = "/api/tareas/v1/buscar", COPY = "plane-tasks.copy@1", PLAN = "/api/tareas/v1/propuesta", DO = "/api/tareas/v1/aprobada", LEFT = "/api/tareas/v1/hecha";
 const PREPARED = new Set([COPY, GIVE, FINISH, HAND]);
+const TEAM = "plane-tasks.team@1", TEAM_PATH = "/api/tareas/v1/equipo";
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, STATES = new Set(["not_named", "named", "connected", "refused", "ended"]);
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
 const localDay = (at) => [at.getFullYear(), at.getMonth() + 1, at.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
@@ -85,12 +86,16 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (at >= pass.exp) throw new Refused(401, "expired");
     // An agent reads and prepares. What its person approved is asked for by the portal, one part at a time.
     const known = app === "plane-tasks" && UUID.test(pass.connection_id) && UUID.test(pass.jti) && UUID.test(pass.sub) && !("herramienta" in pass || "intento" in pass)
-      && (pass.canal === "agent" ? [MINE, SEARCH, HOME].includes(pass.operation) || PREPARED.has(pass.operation) : pass.canal === "approved" && PREPARED.has(pass.operation) && UUID.test(pass.approval) && UUID.test(pass.approved_part));
+      && (pass.canal === "agent" ? [MINE, TEAM, SEARCH, HOME].includes(pass.operation) || PREPARED.has(pass.operation) : pass.canal === "approved" && PREPARED.has(pass.operation) && UUID.test(pass.approval) && UUID.test(pass.approved_part));
     if (pass.member_type !== "team" || pass.canal !== undefined && !known) throw new Refused(403, "forbidden");
     return pass;
   }
   /** The only thing that each pass without a person in front is good for. */
-  const good = ({ operation }, asks) => (operation === SEARCH ? asks.split("?")[0] === "GET " + FIND : asks === (PREPARED.has(operation) ? "POST " + PLAN : "GET /api/tareas/v1/inicio"));
+  function good({ operation }, asks) {
+    if (operation === SEARCH) return asks.split("?")[0] === "GET " + FIND;
+    if (operation === TEAM) return asks === "GET " + TEAM_PATH;
+    return asks === (PREPARED.has(operation) ? "POST " + PLAN : "GET /api/tareas/v1/inicio");
+  }
   /** On which clients they may do something now, and which project each one has. */
   async function clientsFor(person, action, signal) {
     const { clientes, proyectos } = await portal("permisos/v1/clientes?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action], ["con", "proyectos"]]), { authorization }, signal);
@@ -146,20 +151,46 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   };
 
   /** The tasks of whoever asks and what there is to say of them. `state`: `connected`, or why there is nothing to read. */
-  async function tasksOf({ person, token, projects, unlinked, waiting, agent }, account) {
+  async function tasksOf({ person, token, projects, unlinked, waiting, agent }, account, team = false) {
     const out = { state: account.state, renew: null, items: [], unread: [], outside: [], unlinked, waiting };
     if (waiting || account.state !== "connected") return out;
     if (Date.parse(account.until) - now() < RENEW) out.renew = localDay(new Date(account.until));
     const ask = asker(token), began = performance.now();
     let read;
-    try { read = await reader.list({ person, account: account.account, projects, fresh: agent, ask }); }
+    try { read = await reader.list({ person, account: account.account, projects, fresh: agent, team, ask }); }
     catch (error) { if (error.code === "no_key") return { ...out, state: "refused", renew: null }; throw error; }
     // Nothing at all is a fault, and not a day without tasks.
-    if (read.some(({ why }) => why === "unread") && !read.some(({ some }) => some)) throw Error();
+    if (!team && read.some(({ why }) => why === "unread") && !read.some(({ some }) => some)) throw Error();
     for (const { client, why } of read) if (why) out[why].push(client);
-    const tasks = read.flatMap((one) => one.tasks), said = agent ? tasks : await flow(tasks, { ask, end: AbortSignal.timeout(Math.max(1, Math.round(READ - (performance.now() - began)))) });
+    const tasks = read.flatMap((one) => one.tasks), said = agent || team ? tasks : await flow(tasks, { ask, end: AbortSignal.timeout(Math.max(1, Math.round(READ - (performance.now() - began)))) });
     out.items = said.map(({ step, parent, ...task }) => named(task)).sort(inOrder);
     return out;
+  }
+  /** One live list. Only the agent gets rows. The page gets one line and never a partial number. */
+  async function teamOf(who, account) {
+    if (who.waiting) throw new Refused(403, "forbidden");
+    const { state, items, unread, outside: closed, unlinked } = await tasksOf(who, account, true);
+    if (state !== "connected") {
+      if (!who.agent) throw new Refused(409, "no_key");
+      return { operation: TEAM, status: "no_key", items: [] };
+    }
+    const missing = new Set([...unread, ...closed, ...unlinked]);
+    if (who.agent) {
+      for (const { client } of items.slice(ROWS)) missing.add(client);
+      return { operation: TEAM, ...missing.size ? { status: "incomplete", unread: [...missing] } : { status: "complete" },
+        items: items.slice(0, ROWS).map(({ client, id, title, due, assignees, short }) =>
+          ({ client: { id: client }, id, title, due, assignees, url: addressOf(id, short) })) };
+    }
+    // The portal checks again before delivering an agent read. For the page do it here.
+    const end = AbortSignal.timeout(1000);
+    const [current, checked] = await Promise.all([whoAsks(who.token, end), accountOf(who.token, end)]);
+    if (checked.state !== "connected" || checked.account !== account.account || current.projects.size !== who.projects.size
+      || [...who.projects].some(([client, project]) => current.projects.get(client) !== project)
+      || current.unlinked.length !== unlinked.length || unlinked.some(id => !current.unlinked.includes(id))) throw new Refused(403, "forbidden");
+    if (missing.size) return { status: "incomplete", unread: [...missing] };
+    const today = localDay(new Date(now())), late = items.filter(one => one.due && one.due < today);
+    return { status: "complete", late: late.length, assignees: [...new Set(late.flatMap(one => one.assignees))].sort((a, b) => a.localeCompare(b, "es")),
+      unassigned: late.some(one => !one.assignees.length) };
   }
   /** What is looked for: each word, and the clients that are called so. The names are only in the portal. */
   function wordsOf(ask) {
@@ -384,6 +415,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   }
 
   async function answer(req, url, who, account, left, since) {
+    if (req.method === "GET" && req.url === TEAM_PATH) return teamOf(who, account);
     const path = url.pathname.startsWith("/api/tareas/v1/") ? url.pathname.slice("/api/tareas/v1/".length) : "";
     if (!["inicio", "lista", "buscar", "tarea", "personas", "pasar", "crear", "copiar", ...(who.agent || who.approval ? ["propuesta", "aprobada"] : [])].includes(path)) throw new Refused(404, "not_found");
     if (!record && req.method === "POST") throw new Refused(503, "unavailable");
@@ -418,7 +450,9 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
         .map(({ id, title, due, context, revision, client }) => ({ id, title, due, state: context, revision: revision ?? null, client: { id: client.id } })) };
     }
     // Whoever administers links them there, with the address that each project has in Plane.
-    return { ...tasks, ...(tasks.unlinked.length ? { place: outside } : {}), today: localDay(new Date(now())), creates: open.size > 0, ...(record ? { unfinished: making.unfinished(who.person, open) } : { readOnly: true, unfinished: [] }) };
+    return { ...tasks, ...(tasks.unlinked.length ? { place: outside } : {}),
+      ...(tasks.state === "connected" && who.projects.size ? { team: outside + "/workspace-views/all-issues/" } : {}),
+      today: localDay(new Date(now())), creates: open.size > 0, ...(record ? { unfinished: making.unfinished(who.person, open) } : { readOnly: true, unfinished: [] }) };
   }
 
   return async (req, res) => {
