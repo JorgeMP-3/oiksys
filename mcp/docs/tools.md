@@ -19,6 +19,9 @@ there are and what is not obvious from it.
   See [what an agent proposes](../../docs/contracts/oiksys-proposed-texts-v1.md).
 - Call `list_app_reads` and then `read_app` on each live question. A refusal ends the lookup. A person grants
   Tareas and Citas separately on the connection. See [the read contract](../../docs/contracts/oiksys-app-reads-v1.md).
+  For `appointments.next@1` use `client` alone for the next appointment. When listed, use `period` (e.g. `week` or
+  `tuesday`) or both `from_date` and `to_date` for all appointments in those days. Omit `client` to cover all
+  permitted clients in one read. For an incomplete list say there are more and give the last day and time returned.
   For a requested change in `missing_permissions`, name the application and permission exactly and explain
   that an administrator grants it. Only entries in `changes` can be prepared.
   What is in `not_allowed` only lacks the «Permitir» of the person: say its name and that they allow it in «Mi perfil», «Tu agente», and never that it does not exist.
@@ -44,7 +47,8 @@ there are and what is not obvious from it.
   and `reason`, what it is for. If it is refused because the person already has another appointment at that time, say so, with which one if `search_oiksys` finds it, and ask whether they
   want both. Only if they do, call once more with `both_at`, that same time. Never decide it for them.
   For [`plane-tasks.give@1`](../../docs/contracts/oiksys-proposals-v1.md#giving-somebody-a-task), one new task for one person, give the client, `to`, as the
-  person called whoever will have it, and `title`, what has to be done, without who, the client or the day. `due` and `text` only if they were said. If it is refused because that client already has
+  person called whoever will have it, and `title`, what has to be done, without who or the day. «Apúntame…» and «recuérdame…» are [for the person themselves](../../docs/contracts/oiksys-proposals-v1.md#for-oneself): leave
+  `to` out and do not ask who it is for. Of no client nothing is prepared: say so, and that they can write it in their own notes. `due` and `text` only if they were said. If it is refused because that client already has
   an open one with that name, say so and ask. Only if the person wants another one, call once more with `same_title`, that same title. Never decide it for them.
 - `list_my_changes` shows permitted action records where available. `undo_change` can undo supported ad links.
   Historical Plane actions can never be replayed. Native Plane and ClickUp-to-Plane tools are retired.

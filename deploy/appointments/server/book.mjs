@@ -20,6 +20,24 @@ export const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g,
 /** How many appointments a search gets. */
 export const FOUND = 10;
 
+const WEEK = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const MAX_SLOTS = 200;
+// Start with the company's calendar date. Counting calendar days in UTC avoids losing a day at a clock change.
+function dates(input, today) {
+  const { period, from_date: from, to_date: to } = input;
+  if (Object.keys(input).length === 2 && real(from) && real(to) && from <= to) return [from, to];
+  if (Object.keys(input).length === 1 && period) {
+    const weekday = (new Date(today).getUTCDay() + 6) % 7;
+    if (period === "week") return [addDays(today, -weekday), addDays(today, 6 - weekday)];
+    if (period === "today") return [today, today];
+    if (period === "tomorrow" || WEEK.includes(period)) {
+      const date = addDays(today, period === "tomorrow" ? 1 : (WEEK.indexOf(period) - weekday + 7) % 7);
+      return [date, date];
+    }
+  }
+  throw new Refused(422, "invalid_request");
+}
+
 /**
  * The clients of `reads`, together the ones with the same words left to look for in what is written: everything of a client that is called as a
  * word has that word already. Each word once.
@@ -62,6 +80,8 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   foldAll();
   const one = db.prepare("SELECT * FROM visits WHERE id = ?"), wasCancelled = db.prepare("SELECT 1 FROM cancelled WHERE id = ?");
   const between = db.prepare("SELECT * FROM visits WHERE date >= ? AND date <= ? ORDER BY date, time, id");
+  const times = db.prepare(`SELECT client, date, time FROM visits WHERE date BETWEEN ? AND ?
+    AND client IN (SELECT value FROM json_each(?)) ORDER BY date, time, id LIMIT ?`);
   const off = db.prepare("SELECT * FROM cancelled WHERE date >= ? AND date <= ? AND cancelled_by IS NOT NULL ORDER BY date, time, id");
   const offOf = db.prepare("SELECT * FROM cancelled WHERE client = ? AND cancelled_by IS NOT NULL ORDER BY cancelled_at DESC, id"), offOne = db.prepare("SELECT * FROM cancelled WHERE id = ? AND cancelled_by IS NOT NULL");
   const ofClient = db.prepare("SELECT * FROM visits WHERE client = ? ORDER BY date, time, id");
@@ -113,9 +133,26 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   const seen = (visit) => ({ id: visit.id, title: t.row(visit.time, visit.reason), due: visit.date, time: visit.time, person: { id: visit.made_by } });
   return {
     today: day,
+    // Same local minute and ordering as schedule(). No reasons leave the book.
+    nextFor(clients) {
+      const { today, time } = clock();
+      return db.prepare(`SELECT client, date, time FROM (
+        SELECT client, date, time, row_number() OVER (PARTITION BY client ORDER BY date, time, id) AS position
+        FROM visits WHERE client IN (SELECT value FROM json_each(?)) AND arrived_by IS NULL
+          AND (date > ? OR (date = ? AND time > ?))
+      ) WHERE position = 1 ORDER BY client`).all(JSON.stringify(clients), today, today, time)
+        .map(({ client, date, time }) => ({ client: { id: client }, date, time }));
+    },
     next(client) {
       const visit = schedule(client).next;
       return visit ? { date: visit.date, time: visit.time } : null;
+    },
+    // Apply the bound only after selecting the permitted clients, including the row that tells us there are more.
+    times(clients, input) {
+      const [from, to] = dates(input, clock().today);
+      const rows = times.all(from, to, JSON.stringify(clients), MAX_SLOTS + 1);
+      return { status: rows.length > MAX_SLOTS ? "incomplete" : "complete",
+        items: rows.slice(0, MAX_SLOTS).map(({ client, date, time }) => ({ client: { id: client }, date, time })) };
     },
     find: (id) => one.get(String(id)) ?? null,
     /** One that was cancelled, to open the week where it was: only its client and its day. */

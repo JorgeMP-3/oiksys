@@ -13,7 +13,8 @@ const CHANGES = {
     what: (n, to) => `Pasar ${one(n, "una tarea", `${n} tareas`)} a ${to || "otra persona"}`, doubt: (clients, n, to) => one(n, `De una tarea de ${clients} no se sabe si ha pasado a ${to || "otra persona"}`, `De ${n} tareas de ${clients} no se sabe si han pasado a ${to || "otra persona"}`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
     made: (n) => one(n, "1 pasada", `${n} pasadas`), left: (n) => one(n, "1 sin pasar", `${n} sin pasar`),
   },
-  "plane-tasks.give": { what: (_n, to) => `Poner una tarea a ${to || "otra persona"}`, doubt: (clients, _n, to) => `De una tarea para ${to || "otra persona"}, de ${clients}, no se sabe si está en Plane`, look: "Buscarla en Plane" },
+  // `own`: whoever asked for it is who has it. Of one that was discarded nobody knows for whom it was.
+  "plane-tasks.give": { what: (_n, to, own) => (own ? "Apuntarse una tarea" : `Poner una tarea${to ? ` a ${to}` : ""}`), doubt: (clients, _n, to) => `De una tarea ${to ? `para ${to}, ` : ""}de ${clients}${to ? "," : ""} no se sabe si está en Plane`, look: "Buscarla en Plane" },
   "plane-tasks.copy": {
     what: (n) => one(n, "Crear una tarea", `Crear ${n} tareas`), doubt: (clients, n) => one(n, `De una tarea de ${clients} no se sabe si está en Plane`, `De ${n} tareas de ${clients} no se sabe si están en Plane`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
     made: (n) => one(n, "1 está", `${n} están`), left: (n) => one(n, "1 no está", `${n} no están`),
@@ -31,13 +32,13 @@ const OTHER = { doubt: (clients, n) => one(n, `De un cambio de ${clients} no se 
 const MADE = { made: (n) => one(n, "1 hecho", `${n} hechos`), left: (n) => one(n, "1 sin hacer", `${n} sin hacer`) }, of = (change, personal) => ({ ...MADE, ...OTHER, ...(personal ? MESSAGE : {}), ...CHANGES[change.split("@")[0]] });
 const is = ({ change, personal }, state) => of(change, personal).is?.[state];
 /** What an application was asked for, and what that does not say. */
-const ASKED = { "plane-tasks": phrase`Se sabe que preguntó por las tareas de este cliente, no cuáles vio.`, appointments: phrase`Se sabe que preguntó por la próxima cita de este cliente, no si había alguna.`,
+const ASKED = { "plane-tasks": phrase`Se sabe que preguntó por las tareas de este cliente, no cuáles vio.`, appointments: phrase`Se sabe que consultó las citas de este cliente, no si había alguna.`,
   oiksys: phrase`Se sabe que en su búsqueda salió algo de este cliente, no qué.`, "oiksys-home": phrase`Se sabe que leyó en Inicio algo de este cliente, no qué.` };
 
 export default catalogue({
   list,
   whose: (name) => `El agente de ${name || nobody}`, yours: "Tu agente",
-  what: ({ change, personal, purpose, app, things, to }) => of(change, personal).what?.(things, to) ?? purpose ?? `Un cambio en ${app}`,
+  what: ({ change, personal, purpose, app, things, to, for_you: own }) => of(change, personal).what?.(things, to, own) ?? purpose ?? `Un cambio en ${app}`,
   doubt: ({ change, personal, clients, count, to }) => of(change, personal).doubt(list(clients), count, to), look: (change, n) => { const { look } = of(change); return typeof look === "string" ? look : look(n); },
   // `who`: the name of its person, or null when it is whoever looks.
   yes: {

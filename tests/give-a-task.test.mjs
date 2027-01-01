@@ -67,7 +67,7 @@ test("what cannot be is said before anything waits, the person last, and of what
   plane.projects[cafe].tasks.at(-1).archived = true;
   assert.equal((await give()).result, "prepared", "one that Plane does not show him is as if there was none");
   plane.projects[cafe].tasks.at(-1).archived = false;
-  assert.deepEqual([await give({ client: "Obrador Inventado", title: "Otra" }), await give({ to: "Nadie Conocido", title: "Otra" }), await give({ to: "Mateo Lino", title: "Otra" })], ["404 not_found", ...Array(2).fill("404 not_found no_person")]);
+  assert.deepEqual([await give({ client: "Obrador Inventado", title: "Otra" }), await give({ to: "Nadie Conocido", title: "Otra" })], ["404 not_found", "404 not_found no_person"]);
   // The person is looked at last: with a client that he does not see, the answer is the one of the client.
   assert.equal(await give({ client: "Obrador Inventado", to: "Nadie Conocido", title: "Otra" }), "404 not_found");
   // Only he can want both, and he reads that there is another one.
@@ -89,6 +89,69 @@ test("what cannot be is said before anything waits, the person last, and of what
   await set([grant(member.id, "*", "crear"), grant(owner.id, [a])]);
   assert.equal(await give({ title: "Otra" }), "404 not_found no_person");
   assert.deepEqual([sent().length, Boolean(hers), Boolean(b), Boolean(company)], [0, true, true, true]);
+});
+
+test("«apúntame…» is a task for oneself, with no name or with their own, and after the yes it is in their tasks, made by them", limit, async (t) => {
+  const { company, owner, member, b, give, waits, yes, over, made, sent, lists, read } = await open(t), own = { to: undefined, title: "Llamar a Cubiertas Benimar" };
+  const { until, ...answer } = await give(own);
+  assert.deepEqual([answer, typeof until], [{ result: "prepared", operation: GIVE, for_you: true, subject: own.title, things: 1, clients: [{ name: B, things: 1, without: false }] }, "string"]);
+  // The same, said with his name in any way: it is already there, and it counts as no guess. More than the five that stop an agent.
+  for (const to of ["Mateo Lino", "mateo", "LINO", "Matéo", "mateo lino", "Mateo"]) assert.equal(await give({ ...own, to }), "409 already_proposed", to);
+  assert.equal(await give({ ...own, to: "Nadie Conocido" }), "404 not_found no_person", "and somebody else is still looked for");
+  const one = await waits(), [part] = one.parts;
+  assert.deepEqual([one.for_you, one.words, part.client, part.items], [true, { title: 255, text: 500 }, { id: b, name: B }, [{ title: own.title, who: [{ name: "Mateo Lino", id: member.id, photo: null }], due: "2027-01-08", labels: [] }]]);
+  assert.deepEqual([await lists(owner), sent().length], [[], 0]);
+  assert.equal(await yes({ title: "Llamar a Benimar", text: "" }, one), 200);
+  const it = await over(one);
+  assert.deepEqual([outcomes(it), it.for_you, it.subject], [[["done", null, ["done"]]], true, "Llamar a Benimar"]);
+  assert.deepEqual(made(cafe).map((each) => [each.name, each.created_by, each.assignees, each.target_date]), [["Llamar a Benimar", memberThere, [memberThere], "2027-01-08"]]);
+  assert.deepEqual(sent().map(({ method, key }) => [method, key]), [["POST", "plane_api_mateo"]]);
+  const list = async (who) => (await who.api("/api/tareas/v1/lista")).body.items.filter(({ title }) => title.startsWith("Llamar")).map(({ title, due }) => [title, due]);
+  assert.deepEqual([await list(member), await list(owner)], [[["Llamar a Benimar", "2027-01-08"]], []]);
+  // What is kept of it is that it was his, and his record says so, without a name.
+  const log = await company.db.query("SELECT event, receiver_id FROM oiksys_proposal_log WHERE operation=$1 AND part_id IS NOT NULL", [GIVE]);
+  assert.deepEqual(log.map(({ event, receiver_id: id }) => [event, id]), [["done", member.id]]);
+  await read();
+  const { changes } = (await member.api("/api/bff/v1/agent-reads")).body, line = (changes.lines ?? changes).find(({ change }) => change === GIVE);
+  assert.deepEqual([line.for_you, line.to, line.state], [true, undefined, "done"]);
+});
+
+test("for oneself too, what is missing is said before anything waits, and a client that is not theirs is as one that is not there", limit, async (t) => {
+  const { company, member, a, b, plane, give, waits, yes, over, made, set, sent, join } = await open(t), own = (more = {}) => give({ to: undefined, title: "Llamar", ...more });
+  // Of no client there is nothing to prepare.
+  assert.deepEqual([await own({ client: undefined }), await own({ client: null }), await own({ client: " " })], Array(3).fill("400 invalid_request client"));
+  // Out of that project of Plane, or there only to look.
+  plane.projects[cafe].left = [memberThere];
+  assert.equal(await own(), "409 refused outside");
+  plane.projects[cafe].left = [];
+  plane.projects[cafe].members[memberThere] = 5;
+  assert.equal(await own(), "409 refused outside");
+  plane.projects[cafe].members[memberThere] = 15;
+  // One with that name, and then both if he wants them.
+  plane.projects[cafe].tasks.push(task(92, { name: "Llamar", assignees: [ownerThere] }));
+  assert.deepEqual([await own(), (await own({ same_title: "Llamar" })).for_you], ["409 refused same_title", true]);
+  plane.projects[cafe].tasks.pop();
+  // Without his account of Plane.
+  const key = (method, body) => member.api("/api/tareas/_key/me", method, body).then(({ status }) => status);
+  assert.equal(await key("DELETE"), 200);
+  assert.equal(await own({ title: "Otra" }), "409 refused no_key");
+  assert.equal(await key("PUT", { key: "plane_api_mateo" }), 200);
+  // What he sees and where he may not create, and what he does not see, that is as if it was not there.
+  await set([grant(member.id, [a], "crear")]);
+  assert.equal(await own({ title: "Otra" }), "409 refused no_permission");
+  await set([grant(member.id, [a]), grant(member.id, [a], "crear"), grant(member.id, [a], "leer", "clientes")]);
+  assert.deepEqual([await own({ title: "Otra" }), await own({ title: "Otra", client: "Obrador Inventado" })], Array(2).fill("404 not_found"));
+  await set([grant(member.id, "*"), grant(member.id, "*", "crear"), grant(member.id, "*", "leer", "clientes")]);
+  // A colleague comes who is called as he is: that name is of nobody, so it is never taken for his. Without it, it is.
+  const [twin] = colleagues("Mateo Lino");
+  await join(twin, (id) => [grant(id, "*"), grant(id, "*", "leer", "clientes")]);
+  assert.deepEqual([await own({ title: "Otra", to: "Mateo Lino" }), await own({ title: "Otra", to: "Mateo" })], Array(2).fill("404 not_found no_person"));
+  // Between the reading and the yes he goes out of the project: nothing is made.
+  assert.equal((await own({ title: "Medir el patio" })).for_you, true);
+  const it = await waits();
+  plane.projects[cafe].left = [memberThere];
+  assert.equal(await yes({}, it), 200);
+  assert.deepEqual([outcomes(await over(it)), made(cafe), sent().length, Boolean(company && b)], [[["stopped", "outside", ["none"]]], [], 0, true]);
 });
 
 /** The agency with some colleagues more. Luis has another client. Bea has this one, and no account in Tareas. Nora has it and can be given a task there. */

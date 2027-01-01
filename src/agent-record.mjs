@@ -38,9 +38,9 @@ export async function changeRows(tx, { since, person }) {
   const lists = await tx.query(`SELECT proposal_id, person_id AS person, connection_id AS agent, program, operation AS action, event, reason, at
     FROM oiksys_proposal_log WHERE part_id IS NULL AND event NOT IN ('ended', 'not_prepared') AND ${of("oiksys_proposal_log")} ORDER BY id`, [since, person]);
   const parts = Map.groupBy(await tx.query(`SELECT p.proposal_id, p.client_id, p.things, p.state IN ('done', 'stopped') AS over, p.outcome, (SELECT max(g.at) FROM oiksys_proposal_log g WHERE g.part_id = p.id) AS at, l.project_id::text AS project,
-      COALESCE((SELECT max(g.receiver_id::text) FROM oiksys_proposal_log g WHERE g.part_id = p.id), p.people::jsonb->0->>'id') AS receiver_id
+      COALESCE((SELECT max(g.receiver_id::text) FROM oiksys_proposal_log g WHERE g.part_id = p.id), p.people::jsonb->0->>'id') AS receiver_id, p.shown::jsonb->'for_you' IS NOT NULL AS for_you
     FROM oiksys_proposal_parts p LEFT JOIN oiksys_client_plane_links l ON l.client_id = p.client_id AND l.valid_to IS NULL WHERE p.proposal_id = ANY($1) ORDER BY p.proposal_id, p.n`, [[...new Set(lists.map(row => row.proposal_id))]]), row => row.proposal_id);
-  return [...tasks, ...lists.map(row => ({ ...row, parts: (parts.get(row.proposal_id) ?? []).map(({ outcome, ...part }) => ({ ...part, ...counted(outcome ? JSON.parse(outcome) : []) })) }))];
+  return [...tasks, ...lists.map(row => ({ ...row, parts: (parts.get(row.proposal_id) ?? []).map(({ outcome, for_you: own, ...part }) => ({ ...part, receiver_id: part.receiver_id ?? (own ? row.person : null), ...counted(outcome ? JSON.parse(outcome) : []) })) }))];
 }
 export const counted = outcome => ({ made: outcome.filter(one => one === "done" || one === "differs").length, unknown: outcome.filter(one => one === "unknown").length });
 
@@ -115,7 +115,7 @@ const cardOf = operation => INSTALLED.get(appOf(operation))?.manifest.agent_oper
 const purposeOf = operation => cardOf(operation)?.purpose ?? null;
 const head = row => ({ agent: { id: row.agent, program: row.program ?? "" }, app: { id: row.app, name: NAMES.get(row.app) } });
 export const askedLine = row => ({ day: row.day, ...head(row), clients: row.clients, times: row.times, last_at: iso(row.at) });
-export const changeLine = (row, day, who) => ({ id: row.id, day: day(row.at), ...head(row), clients: row.clients, change: row.action, purpose: purposeOf(row.action), href: outsideOf(row), ...(row.receiver_id ? { to: who(row.receiver_id) } : {}),
+export const changeLine = (row, day, who) => ({ id: row.id, day: day(row.at), ...head(row), clients: row.clients, change: row.action, purpose: purposeOf(row.action), href: outsideOf(row), ...(!row.receiver_id ? {} : row.receiver_id === row.person ? { for_you: true } : { to: who(row.receiver_id) }),
   ...moments(row) });
 const moments = row => ({ prepared_at: iso(row.prepared), yes_at: row.yes === null ? null : iso(row.yes), state: row.state, at: iso(row.at),
   ...(row.changed ? { changed: true } : {}), ...(row.taken ? { taken: true } : {}) });

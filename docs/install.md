@@ -1089,9 +1089,10 @@ for that connection and ask «¿Qué tareas tengo?». The [read](contracts/oiksy
 Plane token for the agent. Withdraw it with «Quitar permiso». Consent survives sign-out and restarts. A new connection or changed declaration starts off.
 The agent may remember earlier answers.
 
-**Reading the next appointment.** Update Citas to 1.2.0 or later. Give the same connection its separate permission
-for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
-contains the date and time in the company zone. The reason remains private.
+**Reading appointments.** Update the portal and connector, then Citas to 1.12.0 or later. In **Mi perfil → Tu agente**
+allow «Ver el día, la hora y el cliente de cada cita que veo en Citas» on the connection. Anyone who allowed
+only the next appointment must allow this wider read again. Ask «¿Qué citas tengo esta semana?» or
+«¿Cuándo viene la panadería?». The answer gives the client, date and time in the company zone. The reason remains private.
 
 **Finding what the person finds.** In **Mi perfil → Tu agente** choose «Permitir» beside «Buscar en OikSys lo mismo que encuentro yo», on each
 connection. Ask «¿Está aprobado ya el cartel de Reyes?» or «¿Qué cliente pide el número de pedido en la factura?». It answers with where it opens, and
@@ -1118,9 +1119,12 @@ If that hour already has another one that the person sees, the agent says so and
 and what it is for in **Inicio**. Only «Apuntar la cita» there [makes it](contracts/oiksys-proposals-v1.md#making-an-appointment).
 
 **Giving somebody a task.** Update Tareas to 1.16.0 or later. Give the person **Agentes → Editar** and «Crear y copiar tareas» in Tareas. Whoever will have the task needs to see Tareas of that client,
-to be in its project of Plane and to have connected their account. On a connection that can write, allow «Preparar una tarea nueva para otra persona» in **Mi perfil**: it is a line of its own, and starts off.
+to be in its project of Plane and to have connected their account. On a connection that can write, allow «Preparar una tarea nueva, para mí o para otra persona» in **Mi perfil**: it is a line of its own, and starts off.
 Ask «Ponle a Luis una tarea en Cocinas Brizal: enviar el presupuesto, para el viernes». If that client already has an open one with that name, the agent says so and asks. Check the person, the client, the day and the words in **Inicio**,
 where the title and the text can be corrected. Only «Poner la tarea» there [creates it in Plane](contracts/oiksys-proposals-v1.md#giving-somebody-a-task), under that person's name. OikSys does not take it back afterwards: it is deleted in Plane.
+
+**Noting a task for oneself.** From Tareas 1.17.0 the same line does it. Update OikSys first: a portal of before does not take that package. Its words are new, so **whoever had allowed it has to allow it again,** and what was waiting because of it says so in **Inicio**. Ask «Apúntame que llame a Cocinas Brizal el jueves». **Inicio**
+says «Una tarea para ti», and «Apuntar la tarea» there creates it in Plane. It is [in their tasks and in Inicio](contracts/oiksys-proposals-v1.md#for-oneself), by its day. There is no other reminder, and a thing of no client has no place here.
 
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that

@@ -15,12 +15,12 @@ const ROUTER_LINES = {
   },
   "preview": {
     "const API = \"/api/bff/v1/private-pages\", NAME = \"mi-herramienta\";": "Private pages, extracted by bffRoutes.",
-    "const [, id, version, alias, capability] = /^\\/api\\/bff\\/v1\\/private-pages\\/([a-f0-9-]+)(?:\\/([a-f0-9-]+)\\/(vera|leo|mine)\\/(bff\\.my-[a-z]+))?$/.exec(path) ?? [];": "Private pages, extracted by bffRoutes.",
+    "const [, id, version, alias, capability] = /^\\/api\\/bff\\/v1\\/private-pages\\/([a-f0-9-]+)(?:\\/([a-f0-9-]+)\\/(vera|leo|mine)\\/([a-z0-9._@-]+))?$/.exec(path) ?? [];": "Private pages, extracted by bffRoutes.",
   },
   "server": {
     'if (drafts && path === "/api/bff/v1/private-pages") {': "The author's list, checked by bffRoutes.",
     'const [, id, revision] = /^([a-f0-9-]+)\\/([a-f0-9-]+)$/.exec(path.slice("/api/bff/v1/private-pages/".length)) ?? [];': "The exact draft and revision for erasure, checked by bffRoutes.",
-    'if (drafts && path.startsWith("/api/bff/v1/private-pages/")) {': "The author's draft and its three reads: checked by bffRoutes.",
+    'if (drafts && path.startsWith("/api/bff/v1/private-pages/")) {': "The author's draft and its declared reads: checked by bffRoutes.",
     'if (/^\\/api\\/herramientas\\/v1\\/[^/]+\\/acciones\\//.test(path) && !actionsEnabled) return json(res, 404, { error: { code: \'not_found\' } });': "Disabled actions flag guard; not a route.",
     'const actionRoute = /^\\/api\\/herramientas\\/v1\\/([^/]+)\\/acciones\\/(vista-previa|confirmar)$/.exec(path);': "Team action broker: session and tool authorization; pending OpenAPI representation.",
     'if ((path === "/api/views/v1" || path.startsWith("/api/views/v1/")) && !config.views) throw new OAuthError(404, "not_found");': "Views flag guard; shell presentation, not a capability.",

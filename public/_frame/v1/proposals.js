@@ -46,7 +46,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
 
   /** The state of one thing, once there is a yes: a word at the side, and under its name what to do about it. */
   function stands({ part, what, n }, list, going) {
-    const kind = kindOf(list.operation), [word, hint] = kind.outcomes[what ?? "none"], over = ["done", "stopped"].includes(part.state);
+    const kind = kindOf(list.operation, list.for_you), [word, hint] = kind.outcomes[what ?? "none"], over = ["done", "stopped"].includes(part.state);
     if (what === "done") return { state: "done", word };
     if (over || what && what !== "none") return { state: what ?? "none", word, hint: [hint, kind.each && part.state === "stopped" && !rewordedIn(list) ? whyOf(list.operation, part.reason, list) : ""].filter(Boolean).join(". ") };
     if (going !== part) return { state: "next", word: T.states.next };
@@ -64,7 +64,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
 
   /** Everything of one client. `list` is the whole one, and `others` what the rest of the clients would have. `reads`: nothing has begun, and what would be done is read. */
   function sheet(parts, list, { reads: waits, going, others, logoOf, off }) {
-    const kind = kindOf(list.operation), [{ client, text, without }] = parts, rows = rowsOf(parts), things = parts.reduce((n, one) => n + one.things, 0), made = parts.reduce((n, one) => n + one.made, 0), whole = !waits && made === things && parts.every(({ state, outcome }) => state === "done" && outcome?.every((what) => what === "done"));
+    const kind = kindOf(list.operation, list.for_you), [{ client, text, without }] = parts, rows = rowsOf(parts), things = parts.reduce((n, one) => n + one.things, 0), made = parts.reduce((n, one) => n + one.made, 0), whole = !waits && made === things && parts.every(({ state, outcome }) => state === "done" && outcome?.every((what) => what === "done"));
     const days = new Set(rows.map(({ item }) => item.due)), [due] = days.size === 1 ? days : [null], alike = others.filter((one) => one.length === rows.length), piece = rows[0]?.item.title;
     const apart = (n, of) => alike.map((one) => of(one[n].item)), changed = (n) => apart(n, (item) => item.due).some((day) => day !== rows[n].item.due), marked = (what, is) => (is ? html`<mark class="ok-apart">${what}</mark>` : what);
     const stopped = !kind.each && parts.find((one) => ["stopped", "stopping"].includes(one.state)), rest = without.filter((one) => one.kind !== "person" || !rows[one.item]);
@@ -89,7 +89,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
   /** How many are not there, and what a person would tell their agent so that it prepares only those. */
   function missing(row) {
     const { list } = row;
-    if (kindOf(list.operation).app || withdrawnIn(list)) return { said: "", errand: "" };
+    if (kindOf(list.operation, list.for_you).app || withdrawnIn(list)) return { said: "", errand: "" };
     const titles = (parts, which) => rowsOf(parts).filter(({ what }) => (what ?? "none") === which).map(({ item }) => item.title), of = byClient(list.parts.filter(({ client }) => client)).map((parts) => ({ name: parts[0].client.name, none: titles(parts, "none"), unknown: titles(parts, "unknown") })).filter(({ none, unknown }) => none.length || unknown.length);
     return { said: of.map(({ name, none, unknown }) => T.left(name, none.length, unknown.length)).join(". "),
       errand: of.length ? T.errand.says(row.title, of.flatMap(({ name, none, unknown }) => [none.length && T.errand.none(name, none), unknown.length && T.errand.unknown(name, unknown)].filter(Boolean))) : "" };
@@ -102,7 +102,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
 
   /** The title, and the line of who under it, as the list is now. */
   function saying(row, { held, waits, going, lacks }) {
-    const { list } = row, { state, all, made, good, leaves } = list, kind = kindOf(list.operation), where = T.where(leaves), yes = list.yes ? momentOf(list.yes, Date.now(), timeZone) : "";
+    const { list } = row, { state, all, made, good, leaves } = list, kind = kindOf(list.operation, list.for_you), where = T.where(leaves), yes = list.yes ? momentOf(list.yes, Date.now(), timeZone) : "";
     // While its title is being corrected below, it is said only there.
     if (waits) return [list.words ? kind.title(null, [row.client?.name ?? ""], all, list.parts[0].items[0].who.map(({ name }) => name)) : row.title, kind.asks(all, where), `${row.proposal.program} · ${momentOf(row.at, Date.now(), timeZone)}`];
     if (held) return [row.title, T.held, T.soon];
@@ -110,7 +110,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
     return good ? [kind.done(all, where), row.title, T.both(yes)] : [kind.part(made, all, list.parts[0].outcome?.[0]), lacks.said || row.title, list.waited ? T.waited : T.accepted(yes)];
   }
   function panel(row, view, { logoOf = () => null, later = nothing } = {}) {
-    const { list } = row, { state, all, leaves, parts, disabled: off } = list, kind = kindOf(list.operation), waits = state === "prepared", held = changes.holds(row), doing = changes.busy(row.key), problem = changes.problem(row.key);
+    const { list } = row, { state, all, leaves, parts, disabled: off } = list, kind = kindOf(list.operation, list.for_you), waits = state === "prepared", held = changes.holds(row), doing = changes.busy(row.key), problem = changes.problem(row.key);
     const now = [row.key, state, held, list.seen].join(" ");
     if (now !== fresh.what) fresh = { what: now, since: performance.now() };
     const does = (decision) => () => changes.decide(row, decision), where = T.where(leaves), moved = !parts[0].letter?.why && changes.moved(list), wrong = problem || moved ? problemLine(problem ? T.problems[problem === "changed" && moved ? "kept" : problem] : list.changed ? T.rewritten : T.moved) : nothing, closes = (event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); };
@@ -133,7 +133,7 @@ export function changesView({ changes, me = null, timeZone, close }) {
   }
   /** The reply to a letter, a new one and the message for a program of outside are written here, so they stay on paper. */
   function letter(row, { waits, held, doing, off, wrong, does, closes, where }) {
-    const { list } = row, { state, all, leaves, parts: [part] } = list, { message } = part, first_ = part.letter, kind = message ? messageKind(message) : first_ ? letterKind(first_) : kindOf(list.operation), gone = waits && first_?.why, blocked = gone || (part.reply ?? first_)?.ready === false, calls = waits && !off && message ? callsIn(message, changes.draft(list)) : [], quiet = (label, decision) => button({ label, variant: "quiet", disabled: doing, click: press(does(decision)) }), first = (label, decision, disabled = doing) => button({ label: doing ? T.busy : label, variant: "primary", disabled, click: press(does(decision)) });
+    const { list } = row, { state, all, leaves, parts: [part] } = list, { message } = part, first_ = part.letter, kind = message ? messageKind(message) : first_ ? letterKind(first_) : kindOf(list.operation, list.for_you), gone = waits && first_?.why, blocked = gone || (part.reply ?? first_)?.ready === false, calls = waits && !off && message ? callsIn(message, changes.draft(list)) : [], quiet = (label, decision) => button({ label, variant: "quiet", disabled: doing, click: press(does(decision)) }), first = (label, decision, disabled = doing) => button({ label: doing ? T.busy : label, variant: "primary", disabled, click: press(does(decision)) });
     const { question, answer } = part, lasting = question?.choices.filter((one) => one.lasts).map((one) => one.label) ?? [], wiped = state === "ended" && part.reason === "mailbox_gone", denies = question?.choices.some((one) => one.denies);
     const answers = (one, n) => button({ label: doing ? T.busy : one.label, variant: n ? undefined : "primary", disabled: doing || off, click: press(() => changes.decide(row, "answer", one.id)) });
     return html`<article class="ok-panel is-changes" data-state=${state} ?data-asks=${question !== null} aria-labelledby="ok-panel-title" @keydown=${closes}>

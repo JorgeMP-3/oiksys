@@ -55,6 +55,9 @@ const text = (value, most) => typeof value === "string" && value.trim() !== "" &
 const list = (value, most, valid) => Array.isArray(value) && value.length <= most && value.every(valid);
 const object = (value, most) => value !== null && typeof value === "object" && !Array.isArray(value) && JSON.stringify(value).length <= most;
 
+/** Whether a change that can be for somebody is for the person whose agent prepared it, as its parts keep it: nobody was named (docs/contracts/oiksys-proposals-v1.md, «For oneself»). */
+const forYou = parts => parts.some(part => part?.shown && JSON.parse(part.shown).for_you === true);
+
 /** The same thing whatever the order in which it was written: the same copies with the clients the other way round are the same change. */
 const unordered = value => (Array.isArray(value) ? value.map(one => JSON.stringify(unordered(one))).sort()
   : value && typeof value === "object" ? Object.keys(value).sort().map(key => [key, unordered(value[key])]).map(one => JSON.stringify(one)) : value);
@@ -64,6 +67,7 @@ const unordered = value => (Array.isArray(value) ? value.map(one => JSON.stringi
  * `project` and with `does`, whether they may do this change there. It writes in `named` each client that is named. One that does not
  * exist, one that this person does not have and a name of two are the same answer. In `asked` it leaves each person that is named, with
  * the clients named beside them and `set`, to write their identifier once they are looked for, or null: it is nobody that can be.
+ * `self`, where it is for whoever asks if nobody is named, leaves it as if it had not been said.
  * `own`: the title and the text are the ones of its person, and are read as everything that somebody writes.
  */
 function resolve(fields, given, clients, named, asked, { at = "", own = null } = {}) {
@@ -97,7 +101,7 @@ function resolve(fields, given, clients, named, asked, { at = "", own = null } =
       out[name] = value;
     } else if (spec.type === "person") {
       if (!text(value, 200)) wrong(name);
-      people.push({ name: value, clients: beside, set: id => { out[name] = id; } });
+      people.push({ name: value, clients: beside, set: id => { out[name] = id; }, self: spec.optional ? () => { delete out[name]; } : null });
     } else {
       if (!Array.isArray(value) || !value.length || value.length > spec.maxItems) wrong(name);
       out[name] = value.map((one, n) => resolve(spec.fields, one, clients, named, asked, { at: `${at}${name}.${n}.` }));
@@ -230,10 +234,12 @@ export class Proposals {
   /** The people that an agent named, `[{ id, name, client }]`, and in `nobody` how many of the names are of nobody that can be: those go as null. */
   async #found(tx, person, op, asked) {
     const all = await this.#everybody(tx), people = [], nobody = new Set();
-    for (const { name, clients, set } of asked) {
+    for (const { name, clients, set, self } of asked) {
       const one = personCalled(all, name), reached = [];
       // For a name of nobody the same is looked at, of whoever asks.
       for (const client of clients) reached.push(await this.#reaches(tx, one?.id ?? person, op, client));
+      // Their own name says the same as none, and it is no guess.
+      if (self && one?.id === person) { self(); continue; }
       const right = one && one.id !== person && clients.length > 0 && reached.every(Boolean);
       set(right ? one.id : null);
       if (!right) { nobody.add(name); continue; }
@@ -278,7 +284,7 @@ export class Proposals {
   async record(tx, row, event, part = null, reason = null) {
     await tx.run(`INSERT INTO oiksys_proposal_log (proposal_id, part_id, person_id, connection_id, program, operation, client_id, things, event, reason, at, receiver_id)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [row.id, part?.id ?? null, row.person_id, row.connection_id, row.program, row.operation,
-      part?.client_id ?? null, part ? part.outcome ? madeOf(JSON.parse(part.outcome)) : 0 : row.things ?? 0, event, reason, this.now(), part?.people ? JSON.parse(part.people)[0]?.id ?? null : null]);
+      part?.client_id ?? null, part ? part.outcome ? madeOf(JSON.parse(part.outcome)) : 0 : row.things ?? 0, event, reason, this.now(), part?.people ? JSON.parse(part.people)[0]?.id ?? null : forYou([part]) ? row.person_id : null]);
   }
   async #forget(tx, ids) {
     await tx.run("UPDATE oiksys_proposals SET subject=NULL WHERE id = ANY($1)", [ids]);
@@ -529,7 +535,7 @@ export class Proposals {
         if (mailbox && this.#gone.get([op.dueno, person, mailbox].join(" ")) >= began) hidden();
         // A part needs its own client, and the ones where nothing is done and something is read: without them there is nothing to compare with.
         const does = new Set(answer.parts.map(part => part.client.id)), needs = client => JSON.stringify(kept.filter(one => one.id === client || !does.has(one.id)));
-        const things = answer.parts.reduce((all, part) => all + part.items.length, 0);
+        const things = answer.parts.reduce((all, part) => all + part.items.length, 0), own = !people.length && Object.values(op.input).some(({ type, optional }) => type === "person" && optional);
         // **The one that takes its place is the same one, with everything of it new.** So a yes to what was there before is not good (`seen`), the page shows what there is now, and the words of its person stay over it.
         const old = given.replaces && await this.#waitsFor(tx, given, given.replaces);
         if (old) await tx.run("DELETE FROM oiksys_proposal_parts WHERE proposal_id=$1", [old.id]);
@@ -539,12 +545,12 @@ export class Proposals {
         for (const [n, part] of answer.parts.entries())
           await tx.run(`INSERT INTO oiksys_proposal_parts (id, proposal_id, n, client_id, needs, things, body, shown, seals, people) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
             [randomUUID(), row.id, n, part.client.id, needs(part.client.id), part.items.length, JSON.stringify(part.do),
-              JSON.stringify({ items: part.items.map(({ seal, who, ...shown }) => ({ ...shown, who: who.map(({ name }) => name), people: who.map(one => one.person) })), text: part.text, without: part.without, reply: part.reply, message: part.message, letter: part.letter, ...(old ? { changed: true } : {}) }),
+              JSON.stringify({ items: part.items.map(({ seal, who, ...shown }) => ({ ...shown, who: who.map(({ name }) => name), people: who.map(one => one.person) })), text: part.text, without: part.without, reply: part.reply, message: part.message, letter: part.letter, ...(old ? { changed: true } : {}), ...(own ? { for_you: true } : {}) }),
               JSON.stringify(part.items.map(({ seal }) => seal)), part.people ? JSON.stringify(people.filter(one => one.client === part.client.id && part.people.includes(one.id))) : null]);
         await this.record(tx, { ...row, things }, "prepared", null, old ? CHANGED : null);
         this.reads.check({ given });
         // The agent learns how much is waiting and where. The names of the people of the other project are only for its person.
-        return { result: "prepared", id: row.id, operation: op.id, subject: personal ? op.purpose : answer.subject, things, until: iso(this.now() + DAY),
+        return { result: "prepared", id: row.id, operation: op.id, subject: personal ? op.purpose : answer.subject, things, until: iso(this.now() + DAY), ...(own ? { for_you: true } : {}),
           ...(answer.parts[0].reply?.answered ? { answered: true } : {}), ...(op.id === WRITE && await repeatOf(tx, row) ? { repeated: true } : {}),
           clients: personal ? [] : answer.parts.map(part => ({ name: named.get(part.client.id).name, things: part.items.length, without: part.without.length > 0 })) };
       }).catch(async error => {
@@ -615,7 +621,7 @@ export class Proposals {
     const faces = await this.#faces(tx, [...texts.values()].flatMap(words => words?.items?.flatMap(item => item.people ?? []) ?? []));
     const itemOf = ({ people, who, ...item }) => ({ ...item, who: who.map((name, n) => ({ name, ...faces.get(people?.[n]) ?? { id: null, photo: null } })) });
     const shown = { id: row.id, operation: row.operation, purpose: op?.purpose ?? null, program: row.program, verified: Boolean(one?.verified) && one.program === row.program,
-      at: iso(row.made), state: row.result, leaves: op?.leaves ? op.program : null, undo: op?.undo ?? false, ...(waits && ownWords(op) ? { words: ownWords(op) } : {}),
+      at: iso(row.made), state: row.result, leaves: op?.leaves ? op.program : null, undo: op?.undo ?? false, ...(waits && ownWords(op) ? { words: ownWords(op) } : {}), ...(forYou(parts) ? { for_you: true } : {}),
       ...(waits ? {} : { yes_at: iso(row.decided), begins_at: iso(row.decided + this.hold) }),
       parts: parts.map(part => {
         const client = clients.get(part.client_id), words = texts.get(part.id), outcome = part.outcome ? JSON.parse(part.outcome) : null;

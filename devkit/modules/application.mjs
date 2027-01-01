@@ -346,6 +346,18 @@ function mailInput(input, at) {
   check(input.since.type === "choice" && JSON.stringify(input.since.values) === JSON.stringify(["today", "yesterday", "week"]), at + ".since");
   for (const name of ["who", "since"]) check(input[name].optional === true && plain(input[name].help, 200), at + "." + name);
 }
+function appointmentInput(input, at) {
+  const days = ["week", "today", "tomorrow", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+  fields(input, at, ["client", "period", "from_date", "to_date"]);
+  for (const [name, spec] of Object.entries(input)) {
+    const extra = name === "client" ? ["maxLength"] : name === "period" ? ["values"] : [];
+    fields(spec, at + "." + name, ["type", ...extra, "optional", "help"]);
+    check(spec.optional === true && plain(spec.help, 200), at + "." + name);
+  }
+  check(input.client.type === "string" && input.client.maxLength === 200, at + ".client");
+  check(input.period.type === "choice" && JSON.stringify(input.period.values) === JSON.stringify(days), at + ".period");
+  check(input.from_date.type === "date" && input.to_date.type === "date", at);
+}
 // Closed, flat records. The portal supplies the client name.
 function agentRead(m, op, keys, endpoint) {
   const at = "agent_operations";
@@ -359,6 +371,7 @@ function agentRead(m, op, keys, endpoint) {
   const says = op.por_cliente ? "client" : m.servidor.mcp ? "where" : "who";
   if (m.servidor.mcp && object(op.mcp?.read) && "columns" in op.mcp.read) fields(op.input, at + ".input", []);
   else if ("correo" in m.servidor && object(op.input) && "since" in op.input) mailInput(op.input, at + ".input");
+  else if (key === "appointments.next@1" && op.por_cliente && object(op.input) && "period" in op.input) appointmentInput(op.input, at + ".input");
   else {
     fields(op.input, at + ".input", m.servidor.mcp ? [says] : [], [says]);
     if (says in op.input) {
@@ -411,7 +424,8 @@ function actionInput(given, own, at, { bot = false, depth = 0 } = {}) {
     if ("action" in spec) check(["leer", own].includes(spec.action) && spec.optional === undefined, at);
     if (spec.type === "list") check(whole(spec.maxItems, 40), at);
     // Whoever is named has to reach the client that is named beside them, so there has to be one. By a bot they are written to, and there is none.
-    if (spec.type === "person") check(spec.optional === undefined && (bot || Object.values(given).some(one => object(one) && "action" in one)), at);
+    // Where there is no name it is for whoever asks. Of a list, or of somebody who is written to, that would say nothing.
+    if (spec.type === "person") check((spec.optional === undefined || !bot && !depth) && (bot || Object.values(given).some(one => object(one) && "action" in one)), at);
     // What may be missing is no answer to «in which client».
     const inside = spec.type === "list" ? actionInput(spec.fields, own, at, { bot, depth: depth + 1 }) : "action" in spec ? 1 : 0;
     named += spec.optional ? 0 : inside;

@@ -92,7 +92,7 @@ Three answers to three letters are told apart in the page at a glance, and an ag
 | A message by the bot | «Mensaje para Nora Vidal» | How it begins, and the program | |
 | A message to a program of outside | «Mensaje para «Obrador Lumbre»», always in quotes: the name of that place was written there by somebody | The same | |
 | The answer to a letter | Nobody: the page only has the address, and that is not told | How it begins | The subject of the letter that it answers, and when that letter came. It is what somebody else wrote |
-| [A new task for somebody](oiksys-proposals-v1.md#giving-somebody-a-task) | «Una tarea para Luis Prado: «Enviar el presupuesto»», and in `prepared` «Poner una tarea a Luis Prado» is `what`, and its title, `about` | By when, and for which client, while it waits | |
+| [A new task for somebody](oiksys-proposals-v1.md#giving-somebody-a-task) | «Una tarea para Luis Prado: «Enviar el presupuesto»», and in `prepared` «Poner una tarea a Luis Prado» is `what`, and its title, `about`. [For oneself](oiksys-proposals-v1.md#for-oneself), «Una tarea para ti: «Llamar a la imprenta»» and «Apuntarse una tarea» | By when, and for which client, while it waits | |
 | A new letter to a contact | «Correo para Inés Lumbre, de Obrador Lumbre» | The subject that the agent gave it, and how it begins | |
 
 - **What its person corrected is only theirs.** The yes keeps whether the words are still the ones that the agent prepared, `own`, beside them. If one has changed, how it begins and the subject of a new letter are not told any more, and `says` is how it ended and by which program. Who it is for, and the subject of the letter that is answered, stay.

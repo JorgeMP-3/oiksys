@@ -298,7 +298,36 @@ def test_the_next_appointment_is_said_to_be_only_the_next_one(client, ask, monke
     monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _: answers.pop(0))))
     said = [rpc(client, ask.pair, 'tools/call', name='read_app', arguments={'operation': operation, 'client': 'Brizal'}).json()['result']['structuredContent']['message']
             for operation in ('appointments.next@1', 'appointments.next@1', 'plane-tasks.mine@1')]
-    assert ['only the next one' in one and 'search_oiksys' in one for one in said] == [True, False, False]
+    assert ['only the next one' in one and 'period' in one for one in said] == [True, False, False]
+
+
+def test_appointments_for_a_period_take_one_read_and_say_where_an_incomplete_list_ends(client, ask, monkeypatch):
+    seen = []
+    visits = [{'date': '2030-01-08', 'time': time, 'client': {'id': SHOP, 'name': 'Cocinas Brizal'}} for time in ('11:00', '12:30')]
+    operation = 'appointments.next@1'
+
+    def portal(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={'operation': operation, 'status': 'incomplete' if len(seen) == 1 else 'complete',
+                                         'items': visits if len(seen) <= 2 else []})
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(portal)))
+
+    def read(**fields):
+        return rpc(client, ask.pair, 'tools/call', name='read_app', arguments={'operation': operation, **fields}).json()['result']
+
+    dates = {'from_date': '2030-01-01', 'to_date': '2030-01-08'}
+    for fields in ({'period': 'all'}, {'period': 'week', **dates}, {'period': 'week', 'client': None}, {'to_date': '2030-01-07'},
+                   {'by_client': True}, {'operation': 'plane-tasks.mine@1', **dates}, {'who': 'Marta', **dates}):
+        assert read(**fields)['isError']
+    assert not seen
+    for n, fields in enumerate(({'period': 'week'}, {**dates, 'client': 'Brizal'}, {'period': 'tuesday'})):
+        result = read(**fields)['structuredContent']
+        assert len(seen) == n + 1 and seen[-1].items() >= fields.items()
+        assert ('client' in seen[-1]) == ('client' in fields)
+        assert 'only the next one' not in result['message']
+        assert ('there are more' in result['message'] and '2030-01-08 12:30' in result['message']) == (n == 0)
+        assert result['items'] == (visits if n < 2 else [])
 
 
 def test_the_instructions_begin_with_when_to_call_it():
@@ -490,7 +519,7 @@ def test_a_program_where_a_person_has_their_account_is_not_the_mail_and_what_was
 def test_what_sends_a_message_is_found_by_the_words_of_who_asks():
     # Claude Code gives its model the names of the tools and lets it search the rest: what a person asks for has to be said in what does it, and in what only sounds like it.
     says = {tool.name: tool.description for tool in asyncio.run(MCPServer.list_tools(mcp.server))}
-    assert says['prepare_change'].startswith('Send a message by Telegram or in a channel of another program, answer a letter or write a new mail, finish or hand over tasks, give somebody a new task, make or move an appointment, copy a piece')
+    assert says['prepare_change'].startswith('Send a message by Telegram or in a channel of another program, answer a letter or write a new mail, finish or hand over tasks, give somebody a new task, note one for me («apúntame que…», «recuérdame…»), make or move an appointment, copy a piece')
     assert 'only what `list_app_reads` gives now' in says['prepare_change'] and 'send by Telegram' in says['list_app_reads']
     assert 'by Telegram, by mail or in another program: that is prepare_change' in says['prepare_message']
     # «Dile a Luis y a Nora»: with all of it in one call, nobody is called «Luis y Nora».
@@ -881,7 +910,37 @@ def test_a_task_for_somebody_waits_for_the_person_who_is_asked_when_there_is_one
     said = refused['content'][0]['text']
     assert refused['isError'] and 'No change prepared.' in said and 'whether they want another one' in said and '`same_title`' in said and 'Never decide it yourself' in said and 'Nora' not in said
     made = rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments={'operation': operation, 'input': {**fields, 'same_title': fields['title']}}).json()['result']['structuredContent']
-    assert made['subject'] == fields['title'] and 'NOT in Plane yet' in made['message'] and '«Inicio»' in made['message']
+    assert made['subject'] == fields['title'] and 'NOT in Plane yet' in made['message'] and '«Inicio»' in made['message'] and 'nobody has been told' in made['message'] and 'themselves' not in made['message']
+
+
+def test_a_task_for_oneself_says_that_it_is_theirs_and_each_no_says_what_to_do_next(client, ask, monkeypatch):
+    operation, answers, sent = 'plane-tasks.give@1', [], []
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda request: sent.append(json.loads(request.content)) or answers.pop(0))))
+    allow(ask.connection, mcp='write')
+
+    def prepare(status, body, **fields):
+        answers.append(httpx.Response(status, json=body))
+        return rpc(client, ask.pair, 'tools/call', name='prepare_change', arguments={'operation': operation, 'input': {'title': 'Llamar a Cocinas Brizal', **fields}}).json()['result']
+
+    def refused(status, code, **more):
+        result = prepare(status, {'error': {'code': code}, **more}, client='Cocinas Brizal')
+        assert result['isError'] and 'No change prepared.' in result['content'][0]['text']
+        return result['content'][0]['text']
+    made = prepare(200, {**PREPARED, 'operation': operation, 'things': 1, 'subject': 'Llamar a Cocinas Brizal', 'for_you': True, 'clients': [{'name': 'Cocinas Brizal', 'things': 1, 'without': False}]}, client='Cocinas Brizal', due='2030-01-17')['structuredContent']
+    assert 'for the person themselves' in made['message'] and 'NOT in Plane yet' in made['message'] and 'never promise an alarm' in made['message'] and 'nobody has been told' not in made['message']
+    assert 'to' not in sent[0]['input']
+    # Of no client, which has no place here: one sentence, and where it can be written.
+    none = refused(400, 'invalid_request', field='client')
+    assert 'always of one client' in none and 'do not choose one nor ask for one' in none and 'their own notes' in none
+    assert '`title`' in refused(400, 'invalid_request', field='title')
+    # A client that is not there, one that is not theirs and one where they may not: the same words, that say none of them, and what comes next.
+    hidden = refused(404, 'not_found')
+    assert hidden == refused(403, 'forbidden') and 'nobody can tell you which' in hidden and 'the whole name' in hidden and 'whoever administers' in hidden
+    for reason, who, where in (('no_project', 'whoever administers', '«Clientes»'), ('outside', 'whoever administers Plane', 'that project'), ('no_key', 'They do it themselves', '«Tareas»'), ('no_permission', 'whoever administers', 'permission')):
+        said = refused(409, 'refused', reason=reason)
+        assert who in said and where in said and 'ask you again' in said, reason
+    # Their own name is of nobody when two are called so, and it is not needed.
+    assert 'without `to`' in refused(404, 'not_found', reason='no_person')
 
 
 def test_a_refused_list_says_what_the_person_can_do_and_never_which_client_is_hidden(client, ask, monkeypatch):
