@@ -143,14 +143,14 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
       const row = id && await mine(session, id);
       if (!row || version && version !== row.displayed) return null;
       const extra = row.details.includes(capability);
-      if (version && (search || !extra && !capabilities.some(one => one.id === capability))) return null;
+      if (version && !extra && !capabilities.some(one => one.id === capability)) return null;
       if (alias === "mine" || key !== undefined) {
         if (search || version && alias !== "mine") return null;
         const allowed = await personal?.read(session, row, key, capability);
         if (!allowed) return null;
         if (version) return { status: 200, body: allowed };
       }
-      if (extra) return { status: 200, body: exampleRead(capability, alias, lists[alias], now()) };
+      if (extra) return search ? { status: 400, body: { error: { code: "invalid_request" } } } : { status: 200, body: exampleRead(capability, alias, lists[alias], now()) };
       if (!version) {
         const body = { id, nombre: NAME, version: row.displayed };
         // The tab may have stayed open into the last week or another tab renewed the page.

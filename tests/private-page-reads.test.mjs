@@ -93,7 +93,7 @@ test("a meeting sheet has only the displayed writer's current reads and sends no
     assert.ok(people.items.some(one => one.phone === null));
     assert.ok(clients.some(client => !visits.items.some(one => one.client_id === client.id)));
     assert.ok((await read("tasks")).items.length);
-    assert.equal((await f.api.marta(api + "/" + alias + "/" + next + "?client=other")).status, 404);
+    assert.equal((await f.api.marta(api + "/" + alias + "/" + next + "?client=other")).status, 400);
   }
   assert.deepEqual(seen, []);
   assert.equal((await f.api.marta(api + "/mine/" + next)).status, 404);
