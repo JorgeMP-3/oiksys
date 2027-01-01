@@ -123,7 +123,7 @@
     "titulo": "Qué leíste antes de decir que sí",
     "cambia": "En lo que ha hecho tu agente, cada propuesta se vuelve a abrir y enseña lo mismo que tuviste delante.",
     "hoy": null,
-    "por_que": "Hoy una propuesta que ya contestaste no se puede volver a leer.",
+    "por_que": "Una propuesta que ya habías contestado no se podía volver a leer.",
     "abre": "agentes.html#mio-correo"
   },
   {
