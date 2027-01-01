@@ -41,7 +41,7 @@ test("who may add a client is told how, in the words of the screen, and who may 
   const hers = (await f.find(other, "cliente nuevo")).body;
   // She is told who does it, as Ayuda tells her.
   assert.deepEqual(hers.found.map(({ title, steps }) => [title, steps[0]]), [["Pedir un cliente nuevo, o uno que no ves", "Díselo a quien administra: cómo se llama y quién lo tiene que ver."]]);
-  assert.deepEqual((await f.find(other, "alta cliente")).body.found, hers.found);
+  assert.deepEqual((await f.find(other, "añadir cliente")).body.found, hers.found);
   assert.doesNotMatch(JSON.stringify(hers), /«Nuevo cliente»|Añadir un cliente|Dar o quitar|Administración/);
   // What comes for her is what Ayuda has for her.
   assert.ok(hers.guides.includes("Falta algo que deberías ver") && hers.guides.length < body.guides.length);
