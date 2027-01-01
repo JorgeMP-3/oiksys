@@ -88,7 +88,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   async function settled(project, work) { for (;;) { const turn = turnOf(project), read = await work(); if (turnOf(project) === turn) return read; } }
 
   /**
-   * @param {{ person: string, account: string, fresh?: boolean, team?: boolean, keep?: number, projects: Map<string, string>, ask: (path: string, signal: AbortSignal) => Promise<{ status: number, code?: string, body?: any }> }} o
+   * @param {{ person: string, account: string, fresh?: boolean, team?: boolean, keep?: number, projects: Map<string, string>, ask: (path: string, signal: AbortSignal) => Promise<{ status: number, code?: string, wholeProject?: boolean, body?: any }> }} o
    *   `keep`, how old what is kept may be, that for an agent is nothing if it is not said; `projects`, the project of each client; `ask`, a GET inside the projects of the workspace, with the key of this person
    * @returns {Promise<{ client: string, tasks: object[], why: null | "unread" | "outside", some: boolean }[]>}  `some`: something of it was read.
    *   Each task has `around`, if it is not `fresh`: of what was read, the other steps of its piece or, of a piece, its own ones, whoever has them
@@ -96,6 +96,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   async function list({ person, account, projects, ask, team = false, fresh = false, keep = fresh ? 0 : KEEP }) {
     // The team list must neither take nor leave tasks in the personal page and search cache.
     if (team) { fresh = true; keep = 0; }
+    const partial = new Set();
     const limit = gate(AT_ONCE), end = AbortSignal.timeout(time), began = now();
     let asked = 0, stopped = false;
     for (const [key, { at }] of kept) if (began - at >= LOOK) kept.delete(key);
@@ -103,6 +104,8 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       if (stopped || end.aborted || asked >= MOST) missing("unread");
       asked++;
       const answer = await ask(`${project}/work-items/?per_page=${PAGE}&order_by=state__group&${team ? TEAM : fresh ? QUERY : AROUND}${cursor ? "&cursor=" + cursor : ""}`, end).catch(() => missing("unread"));
+      // The first page carries the way out's check of this key's view, including when Plane sent no rows.
+      if (team && !cursor && answer.wholeProject !== true) partial.add(project);
       // Plane counts what is asked with a key: asking more only makes it last longer.
       if (answer.status === 429) {
         stopped = true;
@@ -153,7 +156,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
         });
         if (one.failed === "no_key") missing("no_key");
         if (keep && one.whole && quiet(project) && forgotten.get(key) === last && !(fresh && kept.has(key))) kept.set(key, { at: began, tasks: one.tasks, bare: fresh });
-        return { client, tasks: one.tasks, why: one.whole ? null : "unread", some: true };
+        return { client, tasks: one.tasks, why: one.whole && !partial.has(project) ? null : "unread", some: true };
       } catch (error) {
         if (!(error instanceof Missing) || error.why === "no_key") throw error;
         return { client, tasks: [], why: error.why === "outside" ? "outside" : "unread", some: false };

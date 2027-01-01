@@ -123,8 +123,11 @@ async function teamLine(names, mine) {
   if (!line) return;
   const result = await read(API + "equipo", false).catch(() => null);
   if (mine !== turn || !line.isConnected) return;
-  line.textContent = result?.status === "complete" ? t.team.say(result)
-    : result?.unread?.length && result.unread.every(id => names.has(id)) ? t.team.missing(joined(result.unread, names)) : t.team.error;
+  if (result?.status === "complete") line.textContent = t.team.say(result);
+  else {
+    const gap = result?.unread?.length && result.unread.every(id => names.has(id)) ? t.team.missing(joined(result.unread, names)) : t.team.error;
+    line.textContent = result?.status === "incomplete" && result.late > 0 ? t.team.say(result) + " " + gap : gap;
+  }
 }
 const button = (text, onclick, look = "", more = {}) => el("button", { type: "button", class: `ok-btn ${look}`.trim(), onclick, ...more }, text);
 /** Writes a new piece, or a copy of `from`. */
