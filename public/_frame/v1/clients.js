@@ -23,6 +23,9 @@ import { mountClients } from "./clients-view.js";
 
 startFrame();
 const manages = (data.can ?? []).includes("clients"), blocks = [{ id: "card" }, ...data.blocks ?? []].flatMap((block) => (block.id === "ads" ? [block, { ...block, id: "attention" }] : block.id === "context" ? [block, { ...block, id: "reads" }] : [block])), has = (id) => blocks.some((block) => block.id === id);
+// Tareas sends the person's rows, but has no client block. Only an open client needs to know whether the link applies to it.
+const tasks = data.catalogue?.flatMap(group => group.items).find(item => item.id === "plane-tasks");
+if (tasks && !has("app:plane-tasks")) blocks.push({ id: "app:plane-tasks", label: tasks.label });
 const at = (query) => location.pathname + (query === "?" ? "" : query);
 // Keep a telephone or a name out of server requests. Old links with ?buscar= still work.
 function addressOf(query) {

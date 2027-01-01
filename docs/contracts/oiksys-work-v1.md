@@ -498,6 +498,8 @@ confirmed, and it is said there. With six, the six are shown.
 page. What a source sends with only that name is of neither, and says that nobody knows of which. Inicio reads [their clients](oiksys-bff-my-clients-v1.md) for its
 logos and for «Tus clientes», after the rows are in sight.
 
+**«Aún no tiene piezas» requires an empty answer from Campañas for that client**, both under «Tus clientes» and on the first day. With no access, a failed read or only another application's answer, the line is absent. A known appointment or a visible piece still takes precedence.
+
 **Somebody's first days are another Inicio** (`first-day.js`, `first-day-view.js`). For seven days since whoever was invited first came in ([who says it](oiksys-bff-my-arrival-v1.md)), and only while nothing
 waits for them and they see a client, four clients lead by their last work, and beside them are who works there, what was last confirmed of those clients, and their photo and their agent if those are missing.
 As soon as something waits, it is the Inicio of always; what comes late, with the page in their hand, waits behind its line here too, and is never «nothing». What an application asks to connect (`aviso.…` in `id`) does not count as waiting: it stays beside them, without a day, and of `aviso.nombrar` it says who administers.
@@ -702,6 +704,7 @@ that is not right; the picture that has not loaded, or is another one.
 | The office | The client named exactly `La oficina`, outside the count. Its readable context gives the latest text, more titles and matches in search |
 | Archived clients and the last archive of each one | `GET /api/bff/v1/archived-clients`, administrators only |
 | What waits for this person, beside each client | The same `sources` as Inicio |
+| Whether the open client has a link to Tareas, when the application is in the catalogue | [`GET /api/bff/v1/my-permissions`](oiksys-bff-my-permissions-v1.md), `plane-tasks.leer` for this client. The application still checks every request. |
 | The next visit after today, only when this person has Citas in both Inicio and Clientes | One `GET /api/citas/v1/lista?dias=31` of the calendar. Show the earliest future visit per client in these 31 days, unchanged permissions. |
 | The version of a client, and how many there are when the list comes empty, only with `clients` in `can` | `GET /api/admin/client-registry` |
 | «Nuevo cliente», «Cambiar nombre», «Archivar» | `POST` and `PATCH` of `/api/admin/client-registry` |
@@ -750,7 +753,9 @@ and which clients also have figures in another currency or counted in another wa
 
 **Without access it says whom to ask, by name:** when the list itself or Anuncios answers 403, when they see no client, and, in the page of one, when what is known and every
 application answer 403 or 404: «De este cliente solo puedes ver quién es». A client with nothing yet is another thing, and says that.
-Whoever has Tareas never reads it, because Tareas gives rows and no block that could say no; nor does anybody while something could not be read or their account has no link with Plane: they would ask for what they already have. Whoever has Tareas and no task of that client finds «Abrir Tareas» there.
+The links in the first steps and in the work require the application for **that client**. Only an empty Campañas answer offers to upload the first piece.
+Tareas gives rows without a block of its own. Whoever has Tareas for that client alone still finds «Abrir Tareas» there, even when the list is empty.
+The person's own tasks remain visible. A failed read or a missing connection keeps its notice and never means they only have the card.
 The names are the ones of [`oiksys.bff-administrators.v1`](oiksys-bff-administrators-v1.md), without the person who is looking;
 until they come, and without them, «quien administra», or «un propietario» for whoever administers too. A role without the block of Anuncios is told nothing.
 
