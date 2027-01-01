@@ -229,6 +229,15 @@ The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits 
 
 What an agent leaves prepared and its person approves in Inicio [follows its own contract](oiksys-proposals-v1.md#finishing-tasks-and-handing-them-over), with `/api/tareas/v1/propuesta`, `aprobada` and `hecha`. The checks below are the same, and the project needs to have only one state for it.
 
+From 1.19.2, before finishing, handing over or changing the day, the first of the item's `notes` shows
+the Plane number, e.g. «OBRA-12 en Plane». Two tasks can have the
+same title, person and day. Finding namesakes would need another read, so every such card includes the number.
+The same preparation GET also asks for the expanded project and `sequence_id`. Without a usable number,
+preparation fails with 503. The three declarations changed, so each previously enabled action
+[needs consent again](oiksys-proposals-v1.md#when-a-permission-has-new-words). The permissions and operations are the same.
+The task ID in the seal still identifies the only task that can change (T, `tests/move-the-day.test.mjs`,
+`tests/proposals-tasks.test.mjs`, B, `tests/proposals-browser.test.mjs`).
+
 `POST /api/tareas/v1/inicio`, `{"id", "revision", "done": true}`: [the address and the body of any application that lets a row be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application), which also says what the page answers to each case.
 Each task of a client where this person has `terminar` carries `completion`: «Terminar», «Terminada» and «Queda terminada en Plane para todo el equipo, con tu nombre.» The rows that are not a task never do. After the three things above:
 
@@ -379,6 +388,7 @@ It has no button in Tareas, because Plane already does that by hand. Its text ha
 #### Another day, prepared by an agent
 
 [`plane-tasks.reschedule@1`](oiksys-proposals-v1.md#another-day), from 1.18.0: tasks that are already of whoever asks, each one to the day that they said. It has no button in Tareas, because Plane already does that by hand. What is written down of it has the action `mover`.
+For a shared task the card says «OBRA-12 · Nuevo día para todos» before the yes.
 
 #### The text
 

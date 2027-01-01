@@ -42,6 +42,7 @@ export default {
   },
   readyShort: ({ since, where }, today) => ["Te espera " + sinceWhen(since, today), and(where)].filter(Boolean).join(" · "),
   waits: (steps) => `Espera a ${and(steps)}`, left: (steps) => `Pasos sin terminar: ${and(steps)}`, more: (n) => `${n} más`, several: "Es de varias personas",
+  inPlane: (number) => `${number} en Plane`, sharedDay: (number) => `${number} · Nuevo día para todos`,
   // Before the yes to a copy. With its day and never «hoy»: a list may be read the day after it was prepared.
   copied: ({ at, made, total }, today) => `Ya se copió aquí el ${day(onDay(new Date(at)), today)} a ${hours(new Date(at))}${made < total ? `, con ${made} de sus ${total} tareas` : ""}. Si dices que sí, habrá otra copia.`,
   // Before the yes to a new one for somebody else.
