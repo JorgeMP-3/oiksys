@@ -37,6 +37,51 @@ for (const { name, wide, launch, context } of browsers()) {
       await use(tools);
     }));
 
+    if (wide) open("the directory tabs fit inside the coloured column with three or four names", "/next/clientes/?rol=admin", async ({ page, origin }) => {
+      const tabs = page.locator(".ok-topnav > ul > li"), lead = page.locator(".ok-directory-lead"), right = node => node.getBoundingClientRect().right;
+      for (const count of [4, 3]) {
+        if (count === 3) await page.goto(origin + "/next/clientes/?rol=accounts");
+        await lead.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        assert.equal(await tabs.count(), count);
+        for (const [width, height] of [[1280, 720], [1440, 900], [3440, 1409]]) {
+          await page.setViewportSize({ width, height });
+          assert.ok(await tabs.last().evaluate(right) <= await lead.evaluate(right), `${count} tabs at ${width}`);
+        }
+      }
+    });
+
+    if (!wide) open("the office strip aligns the empty message and the latest note under its name on a phone", "/next/clientes/", async ({ page }) => {
+      const office = { id: "cl_office", name: "La oficina" }, texts = [], strip = page.locator(".ok-directory-office");
+      await page.route("**/api/bff/v1/my-clients", async route => {
+        const response = await route.fetch(), body = await response.json();
+        await route.fulfill({ response, json: { ...body, clients: [...body.clients, office] } });
+      });
+      await page.route("**/api/bff/v1/clients/cl_office/context", route => route.fulfill({ json: { schema_version: "oiksys.context.v1", client: office, texts } }));
+      const check = async words => {
+        await page.reload();
+        const title = strip.locator(".ok-directory-office-title b"), line = strip.locator(".ok-directory-office-title small"), detail = strip.getByText(words, { exact: true });
+        await detail.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        for (const width of [390, 360]) {
+          await page.setViewportSize({ width, height: 844 });
+          const text = node => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return [...range.getClientRects()].map(({ x, top, bottom }) => ({ x, top, bottom }));
+          };
+          const name = await title.evaluate(text), sub = await line.evaluate(text), next = await detail.evaluate(text);
+          assert.equal(name.length, 1);
+          assert.deepEqual([sub[0].x, next[0].x], [name[0].x, name[0].x]);
+          assert.ok(next[0].top >= sub.at(-1).bottom);
+        }
+      };
+      await check("Se llena con lo que preguntáis");
+      texts.push({ id: "note", version: 1, title: "Cómo se piden las vacaciones", text: "Por correo.", written_by: { id: "olga", display_name: "Olga Ejemplo" }, written_at: new Date().toISOString() });
+      await check(texts[0].title);
+      await strip.locator(".ok-face").waitFor();
+    });
+
     open("the list has the figures of each client, and what is not known is not a zero", "/next/clientes/", async ({ page }) => {
       assert.equal(await page.locator(".ok-client").count(), 5);
       await withFigures(page);
