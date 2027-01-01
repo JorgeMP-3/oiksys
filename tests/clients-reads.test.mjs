@@ -53,6 +53,21 @@ test("the block of an application is asked for by client, and is shown only when
   assert.equal(reads.block("app:none"), null);
 });
 
+test("the way to Tareas follows the current client scope even with no tasks, and an unread scope stays unknown", async () => {
+  const task = { id: "plane-tasks", per_client: true, actions: { leer: { all: false, clients: ["cl_a"] } } };
+  const body = { schema_version: "oiksys.bff-my-permissions.v1", apps: [task] };
+  const block = clientReads({ read: async url => { assert.equal(url, "/api/bff/v1/my-permissions"); return body; } }).block("app:plane-tasks");
+  assert.equal(block.current, true);
+  assert.equal((await block.read({ id: "cl_a" })).refused, false);
+  assert.equal((await block.read({ id: "cl_b" })).refused, true);
+  task.actions.leer = { all: true, clients: ["cl_a", "cl_b"] };
+  assert.equal((await block.read({ id: "cl_b" })).refused, false);
+  delete task.actions.leer;
+  await assert.rejects(block.read({ id: "cl_b" }), { status: 502 });
+  body.apps = [];
+  assert.equal((await block.read({ id: "cl_a" })).refused, true);
+});
+
 test("One call for all the contacts, independent of how many clients there are, or a failure, never an empty answer by default", async () => {
   for (const n of [4, 31, 200]) {
     const contacts = Array.from({ length: n }, (_, i) => ({ client_id: "cl_" + i, name: "Rosa", role: null, phone: "600 000 000", email: null }));

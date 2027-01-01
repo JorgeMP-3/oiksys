@@ -182,7 +182,7 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
       const item = app(id);
       return item?.href ? [link(item, item.href + "?client=" + encodeURIComponent(client.id), F[id])] : [];
     });
-    const tasks = app("plane-tasks"), plane = { icon: "plane", label: F.plane }, root = data.plane && data.workspace && data.plane + "/" + encodeURIComponent(data.workspace) + "/";
+    const tasks = app("plane-tasks"), plane = { icon: "plane", label: F.plane }, root = (client.plane || tasks) && data.plane && data.workspace && data.plane + "/" + encodeURIComponent(data.workspace) + "/";
     if (client.plane && root) first.push(link(plane, root + "projects/" + encodeURIComponent(client.plane) + "/issues/", [F.tasks, F.plane], true));
     else if (root && admin) first.push(link(plane, admin, [F.tasks, F.link]));
     else if (tasks || root) first.push(link(plane, tasks?.href ?? root, [F.tasks, F.plane], !tasks));
