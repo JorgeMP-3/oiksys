@@ -517,6 +517,9 @@ no letter, space or Intro is for the page, and those keys are dimmed.
 
 **A page left open is read again** two minutes after the last time, while it is in sight: what somebody else has done or undone does not stay.
 
+**The installed icon** shows the count of «Te toca» when the browser supports badges. An initial read still in progress gives no count. Zero clears the badge, as do signing out, the end of the session and reaching the sign-in page.
+Only a hidden standalone window with badge support checks in the background, at most every two minutes. It uses the same sources and count as Inicio, also behind another page of the frame. It opens no row, acknowledges nothing and leaves drafts alone. Opening a page adds no request for the badge. There is no push service.
+
 ### The plan, and what is not whole
 
 - **Every item of the plan is a row.** Those of `hoy` are tasks. Those of `paid` and `recepcion` say «Ofertas» and «Recepción», and
