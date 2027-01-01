@@ -13612,7 +13612,7 @@
                   "items": { "type": "array", "minItems": 1, "items": {
                     "type": "object", "additionalProperties": false, "required": ["title", "who", "labels", "due", "result"],
                     "properties": {
-                      "title": { "type": "string" }, "due": { "type": ["string", "null"], "format": "date" },
+                      "title": { "type": "string" }, "due": { "type": ["string", "null"], "format": "date" }, "was": { "type": ["string", "null"], "format": "date" },
                       "who": { "type": "array", "items": { "type": "string" } }, "labels": { "type": "array", "items": { "type": "string" } },
                       "notes": { "type": "array", "items": { "type": "string" } }, "result": { "enum": ["done", "differs", "none", "unknown", null] }
                     }
@@ -22464,7 +22464,7 @@
                 "title": { "type": "string" }, "who": { "type": "array", "items": { "type": "object", "required": ["name", "id", "photo"], "properties": {
                   "name": { "type": "string", "description": "As the program calls them" }, "id": { "type": ["string", "null"], "format": "uuid", "description": "Who they are here, if they are of the team" },
                   "photo": { "type": ["object", "null"], "properties": { "src": { "type": "string" }, "width": { "type": "integer" }, "height": { "type": "integer" } } } } } },
-                "due": { "type": ["string", "null"], "format": "date" }, "labels": { "type": "array", "items": { "type": "string" } },
+                "due": { "type": ["string", "null"], "format": "date" }, "was": { "type": ["string", "null"], "format": "date", "description": "Only when the day is what changes: the one that it has, or null, beside the new one in `due`" }, "labels": { "type": "array", "items": { "type": "string" } },
                 "notes": { "type": "array", "maxItems": 3, "items": { "type": "string" }, "description": "What the program says that its person should know of this thing before the yes, in its own words. The agent does not get it" } } } },
               "text": { "type": ["string", "null"] },
               "without": { "type": ["array", "null"], "items": { "type": "object", "required": ["kind"], "properties": {

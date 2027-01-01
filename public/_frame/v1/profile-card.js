@@ -19,14 +19,14 @@ function letter({ subject, parts: [{ to, name, message, text }] }) {
 function sheets({ operation, parts }, client) {
   const kind = kindOf(operation), groups = Map.groupBy(parts, part => part.client.id);
   const mark = value => value === "unknown" ? "doubt" : ["done", "differs"].includes(value) ? "done" : "none";
-  function item({ title, due, who, labels, notes, result }) {
+  function item({ title, due, was, who, labels, notes, result }) {
     const [state, hint] = kind.outcomes[result] ?? [d.waiting];
     const people = P.list(who.map(shown.name)), names = people ? kind.to ? kind.to(people) : people : kind.each || kind.app ? "" : P.nobody;
-    const line = [names, labels.length && P.labelled(labels.map(shown.name)), result === "differs" && hint].filter(Boolean).join(" · ");
+    const line = [names, labels.length && P.labelled(labels.map(shown.name)), was !== undefined && P.moves(was && dayOf(was), dayOf(due)), result === "differs" && hint].filter(Boolean).join(" · ");
     return html`<div class="ok-rec-item">
       <i role="img" aria-label=${state} title=${state} data-mark=${mark(result)}>${result === "unknown" ? "?" : nothing}</i>
       <div><bdi>${shown.title(title)}</bdi>${line ? html`<small>${line}</small>` : nothing}${notes?.map(note => html`<small><em>${shown.name(note)}</em></small>`)}</div>
-      ${due ? html`<time datetime=${due}>${dayOf(due)}</time>` : nothing}</div>`;
+      ${due && was === undefined ? html`<time datetime=${due}>${dayOf(due)}</time>` : nothing}</div>`;
   }
   return html`<div class="ok-rec-sheets">${[...groups.values()].map(group => html`<section>
     <h5>${logo(client(group[0].client))}<bdi>${group[0].client.name}</bdi></h5>

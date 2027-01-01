@@ -1,9 +1,9 @@
 // A list of changes with one yes, in Inicio: what its row says, what is sent, and what is said when an answer does not come.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { kindOf } from "../public/_frame/v1/es-proposals.js";
+import T, { kindOf } from "../public/_frame/v1/es-proposals.js";
 import { byClient, listsOf } from "../public/_frame/v1/home-model.js";
-import { apartIn, callsIn, changeRows, createChanges, PROPOSALS, toldOf, whyOf } from "../public/_frame/v1/proposals-model.js";
+import { apartIn, callsIn, changeRows, createChanges, dayOf, PROPOSALS, toldOf, whyOf } from "../public/_frame/v1/proposals-model.js";
 
 const person = (name, id = null, photo = null) => ({ name, id, photo });
 const item = (title, who = [person("Mateo")]) => ({ title, who, due: null, labels: [] });
@@ -38,7 +38,19 @@ test("a list waits in «Te toca» while there is something to say or to do, and 
   const each = (operation) => said(waiting({ operation, subject: "Medir el alero", parts: ["Medir el alero", "Pedir la chapa"].map((title) => part("a", "Benimar", { things: 1, items: [item(title)], without: [] })) }))[1].slice(0, 3);
   assert.deepEqual(each("plane-tasks.finish@2"), ["Tareas para terminar", "Terminar dos tareas", "2 tareas · Benimar"]);
   assert.deepEqual(each("plane-tasks.handover@2"), ["Tareas para pasar", "Pasar dos tareas a Mateo", "2 tareas · Benimar"]);
+  assert.deepEqual(each("plane-tasks.reschedule@1"), ["Tareas para cambiar de día", "Cambiar de día dos tareas", "2 tareas · Benimar"]);
   assert.deepEqual(said(waiting({ operation: "otra.cosa@1", parts: [part("a", "Benimar")] }))[1].slice(0, 3), ["Cambios preparados", "Cartel, en Benimar", "2 cambios · Benimar"]);
+});
+
+test("another day is read with the one before, also when there was none, and an answer without it is not believed to have said so", () => {
+  const moves = (was, due) => { const [{ list }] = rowsOf(waiting({ operation: "plane-tasks.reschedule@1", subject: "Cartel", parts: [part("a", "Benimar", { things: 1, items: [{ ...item("Cartel", []), due, was }], without: [] })] })), [one] = list.parts[0].items; return T.moves(one.was && dayOf(one.was), dayOf(one.due)); };
+  assert.equal(moves("2030-01-04", "2030-01-07"), "Del viernes 4 de enero de 2030 al lunes 7 de enero de 2030");
+  assert.equal(moves(null, "2030-01-07"), "Sin fecha. Pasa al lunes 7 de enero de 2030");
+  assert.equal(T.moves("hoy, viernes 1 de enero", "mañana, sábado 2 de enero"), "De hoy, viernes 1 de enero, a mañana, sábado 2 de enero");
+  assert.throws(() => moves(7, "2030-01-07"), { status: 502 });
+  assert.equal("was" in rowsOf(waiting())[0].list.parts[0].items[0], false);
+  // Which one was left, and why, in words of its own.
+  for (const reason of ["not_theirs", "is_over", "other_day"]) assert.notEqual(whyOf("plane-tasks.reschedule@1", reason), whyOf("plane-tasks.reschedule@1", "anything"), reason);
 });
 
 test("«Inicio» and the client name the appointment change while the date still lies ahead", () => {
