@@ -27,7 +27,7 @@ export function agentsPanel({ admin, leads, moment }) {
 
 // Keep the installed applications first, then the portal's own functions. A stop never moves the button.
 export function orderedPrograms(settings) {
-  const portal = one => ["agent_program.oiksys", "agent_program.oiksys-home"].includes(one.key);
+  const portal = one => ["agent_program.oiksys", "agent_program.oiksys-home", "agent_program.oiksys-activity"].includes(one.key);
   return [...settings].sort((a, b) => Number(portal(a)) - Number(portal(b)));
 }
 

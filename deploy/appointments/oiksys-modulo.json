@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "appointments",
   "tipo": "aplicacion",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "titulo": "Citas",
   "descripcion": "Quién viene cada día, a qué hora y para qué.",
   "ruta": "/citas/",
@@ -59,6 +59,11 @@
     "purpose": "Leer lo que esta aplicación pone en Inicio: las citas de su persona",
     "permisos": ["appointments:leer"], "por_cliente": true, "datos_personales": true,
     "method": "GET", "path": "/api/citas/v1/inicio"
+  }, {
+    "id": "appointments.activity", "version": "1", "dueno": "appointments", "tipo": "activity",
+    "purpose": "Ver los últimos cambios de citas que aparecen en la ficha",
+    "permisos": ["appointments:leer"], "por_cliente": true, "datos_personales": true,
+    "method": "GET", "path": "/api/citas/v1/activity"
   }],
   "datos_propios": { "base": "SQLite", "que": "El día, la hora y el motivo de cada cita, y quién la apuntó, la movió por última vez o la anuló, y cuándo", "datos_personales": true, "retencion_dias": 730 },
   "publicacion": { "nivel": "general" },

@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "campaigns",
   "tipo": "aplicacion",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "titulo": "Campañas",
   "descripcion": "Cada pieza con sus versiones, lo que se ha dicho de ella y cuál es la buena.",
   "ruta": "/campanas/",
@@ -19,6 +19,11 @@
     "purpose": "Leer lo que esta aplicación pone en Inicio: las piezas que esperan a su persona",
     "permisos": ["campaigns:leer"], "por_cliente": true, "datos_personales": true,
     "method": "GET", "path": "/api/campanas/v1/inicio"
+  }, {
+    "id": "campaigns.activity", "version": "1", "dueno": "campaigns", "tipo": "activity",
+    "purpose": "Ver quién ha subido, aprobado o pedido cambios en las piezas de la ficha",
+    "permisos": ["campaigns:leer"], "por_cliente": true, "datos_personales": true,
+    "method": "GET", "path": "/api/campanas/v1/activity"
   }],
   "datos_propios": { "base": "SQLite", "que": "Cada pieza y sus versiones, con su imagen y el nombre de su archivo original, y quién la subió, la aprobó, pidió cambios o la retiró, con lo que escribió. Durante una semana, quién abrió cada versión para no avisarle por correo.", "datos_personales": true, "retencion_dias": 730 },
   "publicacion": { "nivel": "general" },

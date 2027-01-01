@@ -33,6 +33,7 @@ export default catalogue({
     slack: "Leen un canal y preparan mensajes",
     telegram: "Preparan mensajes para el equipo",
     oiksys: "Buscan lo mismo que encuentra su persona",
+    "oiksys-activity": "Quien administra puede consultar qué ha hecho el equipo",
     "oiksys-home": "Leen lo que espera a su persona",
   },
   edit: "Editar el enlace", unknownConfig: "No se ha podido leer el estado de los programas.",

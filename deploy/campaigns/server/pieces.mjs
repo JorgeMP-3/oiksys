@@ -87,7 +87,9 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
     LEFT JOIN versions g ON g.piece = p.id AND g.n = (SELECT max(n) FROM decisions WHERE piece = p.id AND what = 'approve')`;
   // The same as stateOf, for a search.
   const STATE = "CASE d.what WHEN 'approve' THEN 'approved' WHEN 'changes' THEN 'changes' ELSE 'review' END";
-  const every = db.prepare(LAST + " ORDER BY p.due IS NULL, p.due, p.name, p.id"), one = db.prepare(LAST + " WHERE p.id = ?");
+  const byDay = " ORDER BY p.due IS NULL, p.due, p.name, p.id";
+  const forClient = db.prepare(LAST + " WHERE p.client = ?" + byDay);
+  const every = db.prepare(LAST + byDay), one = db.prepare(LAST + " WHERE p.id = ?");
   const history = db.prepare(`SELECT v.n, v.picture, v.file, v.made_by, v.made_at, i.width, i.height, d.what, d.text, d.person, d.made_at AS decided_at
     FROM versions v JOIN pictures i ON i.id = v.picture LEFT JOIN decisions d ON d.piece = v.piece AND d.n = v.n WHERE v.piece = ? ORDER BY v.n DESC`);
   const whose = db.prepare("SELECT p.client, v.piece, v.n, v.made_by FROM versions v JOIN pieces p ON p.id = v.piece WHERE v.picture = ?");
@@ -339,7 +341,7 @@ export function pieces(db, { retention, day = localDay, now = Date.now }) {
      * themselves: first what waits, by day, and then what was approved, the last one first. `more`, how many are not there.
      */
     record(client) {
-      const all = every.all().filter((piece) => piece.client === client), of = (state) => all.filter((piece) => stateOf(piece) === state);
+      const all = forClient.all(client), of = (state) => all.filter((piece) => stateOf(piece) === state);
       const line = (label, list) => (list.length ? [{ label, text: t.several(list.map(({ name }) => name)) }] : []), done = of("approved").sort((a, b) => b.decided_at - a.decided_at), [last] = done;
       const pieces = [...of("review"), ...of("changes"), ...done], seen = pieces.slice(0, SHOWN).map((piece) => {
         const state = stateOf(piece);

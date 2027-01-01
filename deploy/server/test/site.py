@@ -2790,7 +2790,7 @@ class Installation(unittest.TestCase):
         self.assertNotIn("Lectura para agentes", said)
         # Installed from before, without it: it is something new to confirm, and starts with an identity of its own.
         policy, before = {"roles": args.roles}, {name: value for name, value in manifest.items() if name != "agent_operations"}
-        self.assertEqual(list(module.prepare_reads(policy, manifest, before)), ["campaigns.search@1", "campaigns.home@1"])
+        self.assertEqual(list(module.prepare_reads(policy, manifest, before)), ["campaigns.search@1", "campaigns.home@1", "campaigns.activity@1"])
         self.assertRegex(policy["read_instances"]["campaigns.search@1"], "^[0-9a-f]{32}$")
 
     @patch("os.fchown")
@@ -2910,7 +2910,7 @@ class Installation(unittest.TestCase):
         self.assertIn("POST", done)
         policies = {"read_instances": {"plane-tasks.mine@1": "a" * 32}}
         changed = module.prepare_reads(policies, manifest, previous)
-        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.give@1", "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.reschedule@1", "plane-tasks.search@1", "plane-tasks.home@1", "plane-tasks.team@1"])
+        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.give@1", "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.reschedule@1", "plane-tasks.search@1", "plane-tasks.home@1", "plane-tasks.team@1", "plane-tasks.activity@1"])
         self.assertEqual(policies["read_instances"]["plane-tasks.mine@1"], "a" * 32)
         first = policies["read_instances"]["plane-tasks.copy@1"]
         # A card that asks for something else starts again without anybody's consent, and the old one is read beside it.
