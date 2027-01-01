@@ -9,6 +9,8 @@ import { task } from "../test-support/invented-plane.mjs";
 
 const closers = [], together = { after: close => closers.push(close) }, start = await companyWithApplications(together);
 const { activityDates } = await import("../src/agent-activity.mjs");
+const { readsOf } = await import("../public/_frame/v1/agent-reads.js");
+const { saidOf } = await import("../public/_frame/v1/agent-record.js");
 const ID = "oiksys-activity.read@1", BOOKS = "Librería Papel de Río", BAKERY = "Obrador Lumbre", TASKS = "Tareas de Plane";
 let f, mine, other, activity, book, bakery, project;
 const ask = (filter = {}, agent = mine) => f.wire.ask(agent, "app-reads/v1/activity", { filter });
@@ -87,6 +89,25 @@ test("what the client page and Registro say today. A prepared change, the yes an
   assert.deepEqual(JSON.parse((await stored()).at(-1).clients), [bakery]);
   const limited = await read({ limit: 1, period: "week", client: "lúmbre" });
   assert.deepEqual([limited.lines.length, limited.more, limited.client.id], [1, true, bakery]);
+});
+
+test("a prepared handover has the same title as Registro, with the size and recipient but no task names", async () => {
+  const operation = "plane-tasks.handover@2", to = "Marta Roble";
+  await f.give("luis", [book, bakery], "clientes.leer");
+  await f.give("luis", [book], "plane-tasks.leer", "plane-tasks.pasar");
+  const agent = await f.connect("luis", [operation]), admin = await f.connect("marta", [activity.purpose]);
+  const tasks = ["Revisar el catálogo", "Pedir los marcapáginas", "Montar el escaparate"].map((name, i) =>
+    task(90 + i, { name, assignees: [memberThere] }));
+  project.tasks.push(...tasks);
+  const input = { tasks: tasks.map(({ id }) => ({ item: bookshop + "." + id, to })) };
+  const prepared = f.ok(await f.wire.ask(agent, "proposals/v1/prepare", { operation, input }));
+  const record = readsOf(await f.api.marta("/api/admin/agent-reads")).changes.lines.find(row => row.id === prepared.id);
+  const title = saidOf(record, at => at).what;
+  assert.equal(title, "Pasar 3 tareas a Marta Roble");
+  const today = f.ok(await ask({}, admin));
+  const line = today.lines.find(row => row.url.includes(agent.id) && row.action === "Preparó");
+  assert.equal(line.title, title);
+  for (const { name } of tasks) assert.ok(!JSON.stringify(line).includes(name));
 });
 
 test("the 23-hour Sunday in Madrid. Go on after a closed task and a whole page. A Plane guest has a partial view", async () => {
