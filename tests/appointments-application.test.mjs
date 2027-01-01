@@ -488,10 +488,10 @@ test("only permitted appointments fill the list or tell the agent there are more
 
 test("a Citas agent needs both live lists and cannot give the day or clients in the URL", async t => {
   const app = visits();
-  let selected = ["cl_a"], input, nivel = "read";
+  let selected = ["cl_a"], input, level = "read";
   const portal = await listen(t, (req, res) => {
     const path = req.url.split("?")[0];
-    res.end(JSON.stringify(path === "/identity/v1/me" ? { ...answers[path], input, clientes: selected.map(id => ({ id, nivel })) } : answers[path]));
+    res.end(JSON.stringify(path === "/identity/v1/me" ? { ...answers[path], input, clientes: selected.map(id => ({ id, nivel: level })) } : answers[path]));
   });
   const own = await listen(t, appointments({ app: "appointments", issuer: "test", jwk, authorization: "Bearer test", visits: app, base: portal + "/" }));
   const next = "/api/citas/v1/proxima";
@@ -510,9 +510,9 @@ test("a Citas agent needs both live lists and cannot give the day or clients in 
   selected = ["cl_a"];
   assert.equal((await ask(next)).status, 200);
   assert.equal((await ask(next + "?period=week")).status, 403);
-  nivel = "write";
+  level = "write";
   assert.equal((await ask(next)).status, 403);
-  nivel = "read";
+  level = "read";
   for (input of [{}, { period: "all" }, { by_client: true, period: "week" }, { from_date: TODAY }, { period: "today", client: "cl_b" }]) assert.equal((await ask(next)).status, 422);
   selected = ["cl_a", "cl_b"];
   input = { by_client: true };

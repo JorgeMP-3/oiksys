@@ -177,7 +177,10 @@ test("the first start keeps earlier Citas and Tareas consent through reordered d
   for (const app of before.values()) {
     const op = app.manifest.agent_operations[0], id = op.id + "@" + op.version;
     for (const connection of [mine, other]) {
-      const stamp = prior(app, connection === mine ? op : { ...op, path: op.path + "/different" });
+      const earlier = app.id === BESIDE ? { ...op, purpose: "Ver la fecha y hora de la próxima cita de un cliente",
+        input: { client: { type: "string", maxLength: 200 } }, output: { ...op.output, maxItems: 1, statuses: ["complete"] } }
+        : { ...op, path: op.path + "/different" };
+      const stamp = prior(app, connection === mine ? op : earlier);
       await db.run(`INSERT INTO oiksys_app_read_grants (person_id, connection_id, generation, operation, stamp, at)
         VALUES ($1,$2,$3,$4,$5,123)`, [member.id, connection.id, connection.agents_generation, id, stamp]);
     }
@@ -188,6 +191,7 @@ test("the first start keeps earlier Citas and Tareas consent through reordered d
     ? { ...row, stamp: first.reads.get(row.operation).stamp } : row));
   assert.equal((await listReads(mine)).body.operations.length, 2);
   assert.deepEqual((await listReads(other)).body.operations, []);
+  assert.equal((await readApp(other, { operation: "appointments.next@1", period: "week" })).status, 404, "the old next-only consent grants no calendar");
   assert.equal((await readApp(mine)).status, 200);
   assert.equal((await readApp(mine, { operation: "appointments.next@1", client: a })).status, 200);
   try {

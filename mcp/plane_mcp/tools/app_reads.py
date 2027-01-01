@@ -64,7 +64,7 @@ NOBODY_CAN = (' None of the other colleagues who see {where} can be given one th
               'Somebody can once they see that client and its tasks, are in its project in Plane and have connected their account in «Tareas»: whoever administers arranges it.')
 LATER = ' Before you speak of it again, call my_home: it says whether it still waits.'
 NEXT = 'appointments.next@1'
-NEXT_ONLY = ' This is only the next one of that client. For a day or week use period if listed.'
+NEXT_ONLY = ' This result is only the next one of that client. Give its date and time directly. For a day or week use period if listed.'
 CALENDAR = (' Give the appointments in order, each day, time and client on the company clock. This includes earlier times in the requested period. '
             'Do not infer attendance or look up reasons.')
 PROGRAM_OFF = ('Tell the person in their language that the company has disabled this program for agents. '
