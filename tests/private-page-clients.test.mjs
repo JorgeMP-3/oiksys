@@ -136,7 +136,7 @@ test("the author alone switches one document to the writer's scope, prints, find
   assert.equal((await page.goto(path + "?como=mine")).status(), 404);
   // Use the installed proxy's response policy on the first opening.
   await page.route(path, async route => {
-    const response = await route.fetch();
+    const response = await route.fetch({ headers: { "sec-fetch-dest": "document" } });
     await route.fulfill({ response, headers: { ...response.headers(), "referrer-policy": "no-referrer" } });
   }, { times: 1 });
   assert.equal((await page.goto(path)).headers()["referrer-policy"], "no-referrer");
