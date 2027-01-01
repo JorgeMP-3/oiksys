@@ -198,7 +198,7 @@ reads it requires both installation switches. Vera has work and a visit. Leo has
 
 - `today` is the company's local date. `items` preserves the order of `my_home.waits`, including
   tasks. Each row has `title`, `from`, `client` (name or empty string), `says` (the row's line
-  including a quoted change request when shown) and `withdrawn` (nothing to do). Do not filter
+  including a quoted change request when shown and the original letter's signature check when present) and `withdrawn` (nothing to do). Do not filter
   by date, sort again or add the tasks twice.
 - `day` carries today's appointments by time, with `time`, `title`, `client` and `past`.
   Rows with a client outside the page's client list are omitted. No URLs, action identifiers,

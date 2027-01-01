@@ -44,7 +44,12 @@ test("Every operation · two mailboxes and a company registration", async t => {
     [RECENT]: { ask: messages, hidden: async () => refused(await messages(mine, HIDDEN)),
       colleague: async () => assert.deepEqual(ok(await messages(other)).items, []),
       allowed: body => assert.deepEqual(body.items.map(row => row.direction), ["sent", "received"]) },
-    [REPLY]: { ask: who => prepare({}, who), colleague: async () => refused(await prepare({ text: ANSWER }, other)), allowed: privateDraft },
+    [REPLY]: { ask: who => prepare({}, who), colleague: async () => refused(await prepare({ text: ANSWER }, other)),
+      allowed: async ({ id }) => {
+        await privateDraft();
+        assert.equal(ok(await home(mine)).prepared.find(one => one.change === id)?.checked, "Remitente sin comprobar");
+        assert.ok(!ok(await home(other)).prepared.some(one => one.checked));
+      } },
     [WRITE]: { ask: who => write(PHOTOS, who),
       hidden: async () => refused(await write({ to: "Rosa Escondida", client: HIDDEN })),
       colleague: privateDraft, allowed: privateDraft },

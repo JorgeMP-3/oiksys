@@ -46,6 +46,20 @@ test("what waits is found on any page by its name, its client or what is read un
   assert.equal(asked.filter((url) => url === "/api/tasks/v1/inicio").length, 1);
 });
 
+test("the search keeps the signature warning with what an agent left and with a reply to that letter", async () => {
+  const at = "2026-12-30T10:00:00Z", title = "Cambio de cuenta";
+  const left = { id: "l", app: { id: "mail", name: "Correo", opens: "Buzón" }, who: "Luis", checked: "la firma no es válida", about: title, written_at: at, left_at: at, program: "Codex" };
+  const reply = { from: "marta@tejado.test", to: "luis@tejado.test", received_at: at, check: "failed", ready: true };
+  const proposal = { id: "r", at, program: "Codex", operation: "mail.reply@1", state: "prepared", seen: "s", subject: "Re: " + title,
+    parts: [{ client: null, things: 1, text: "Te llamo.", reply, without: [], items: [{ title, who: [], due: null, labels: [] }] }] };
+  const { find } = page({ "/api/bff/v1/left-waiting": { schema_version: "oiksys.left-waiting.v1", waiting: [left] }, "/api/bff/v1/proposals": { proposals: [proposal] } }, { sources: ["left", "changes"] });
+  find("cuenta", "m1");
+  await settled();
+  const [{ items }] = find("cuenta", "m1").groups;
+  assert.equal(items.length, 2);
+  for (const item of items) assert.match(item.context, /La firma no es válida/);
+});
+
 test("with other permissions nothing that was read before is looked at, also while it is read again", async () => {
   const own = page();
   own.find("factura", "m1");

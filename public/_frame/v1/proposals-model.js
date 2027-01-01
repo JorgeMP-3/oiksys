@@ -148,12 +148,12 @@ function lineFor(list, own = true) {
 }
 /**
  * What the row of something that goes to one person or place says to the agent of whoever has it (src/agent-home.mjs): `title`, who it is for, and `says`, both as in the page and never with an address.
- * The page calls an answer by the subject of the letter that it answers. Somebody else wrote it, so it is in `wrote`, and there is no `title`.
+ * The page calls an answer by the subject of the letter that it answers. Somebody else wrote it, so it is in `wrote`, with the signature check beside it, and there is no `title`.
  * `own`: its words are still the ones that the agent prepared. What its person corrected is only theirs.
  */
-export function toldOf({ title, list }, own) {
+export function toldOf({ title, list, checked }, own) {
   const { reply } = list.parts[0], says = lineFor(list, own);
-  return reply && !isWiped(list) ? { says, wrote: [{ text: list.subject, when: T.answers(reply.received) }] } : { title, says };
+  return reply && !isWiped(list) ? { says, checked, wrote: [{ text: list.subject, when: T.answers(reply.received) }] } : { title, says };
 }
 // How each list is named in a row, with the words of its agent or with others.
 const NAMES = new WeakMap();
@@ -189,6 +189,7 @@ export function changeRows(body, timeZone) {
     return row("changes", one.id, good ? "notice" : "decision", { ...named(null), at: one.at, icon: kind.icon ?? "task", label: disabled ? T.off.label(leaves ?? kind.app) : waits && parts[0].question ? T.question.label(parts[0].question.from) : waits ? kind.label : running ? parts[0].answer?.denies ? T.refusing : T.running : kind.ends ? kind.ends[good ? "done" : cutOf(list)] ?? kind.ends.unknown : good ? T.over : T.half,
       ...(good ? { unread: true } : { waits: true }), ...(over ? { over } : {}), client: ids.size === 1 ? parts[0].client : null, actions: [waits ? "review" : "see"],
       proposal: { program: W.proposal.agent(programName(one.program, 60), one.verified === true) },
+      ...(reply && !isWiped(list) ? { checked: kind.check[reply.check] } : {}),
       list });
   });
 }

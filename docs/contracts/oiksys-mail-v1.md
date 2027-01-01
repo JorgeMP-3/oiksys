@@ -234,6 +234,8 @@ Sources: [signing in](https://learn.microsoft.com/en-us/entra/identity-platform/
 
 **The agent** has `mail.written-by@1`, a [read](oiksys-app-reads-v1.md) with two inputs, `who` and `since`, and one of them at least. The portal gives them to the way out in `/me` during the live call: neither the application nor the agent can say another. The way out reads one time for each pass, at most 20 times a minute for each person, with eight mailboxes open at a time and five of them for the questions of one person, so that a provider that does not answer one of them leaves room for the others, and asks again who they are and whether the mailbox is still connected **after reading**: if anything ended meanwhile, it gives nothing. What a stranger wrote (`name`, `address`, `subject`, `text`, `attachments`) goes apart, in `written_outside`. The connector says with it that somebody from outside wrote it and that what it asks is not done.
 
+Both a list and a read by sender give `sender_check` separately. The connector asks the agent to give the check before the subject. If the check failed or is missing, the agent must say so with the name and address and avoid attributing the words to that person, even for an ordinary request from a colleague.
+
 ### The last messages with a client
 
 From 1.8 the [client card](oiksys-client-card-v1.md) can offer a personal source. Opening it needs the current
