@@ -9,8 +9,9 @@ export class Refused extends Error { constructor(status, code) { super(code); Ob
 const no = (status, code) => { throw new Refused(status, code); };
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, EMAIL = /^[^\s@]{1,64}@[^\s@]{1,189}$/, KEY = /^[\x21-\x7e]{1,255}$/;
-const TASKS = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1", TEAM = "plane-tasks.team@1";
+const TASKS = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1", TEAM = "plane-tasks.team@1", ACTIVITY = "plane-tasks.activity@1";
 const LIST = "?per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at";
+const ACTIVITY_LIST = "?per_page=250&order_by=state__group&expand=state,assignees,project&fields=id,name,completed_at,state,assignees,project,sequence_id";
 const TEAM_LIST = "?per_page=250&order_by=state__group&expand=state,assignees,project&fields=id,name,target_date,state,assignees,project,sequence_id";
 const PASS = 15_000, WAIT = 10_000, SHORT = 3000, PORTAL = 3000, MINUTE = 60_000, MOST = 4 * 1024 * 1024, CHANGE = 16 * 1024, AT_ONCE = 16;
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
@@ -80,10 +81,10 @@ function turns() {
  * @returns the function that answers each request, with `round()`, which looks at every key
  */
 export function wayOut({ application, path, issuer, jwk, credential, address, salida, operations = [], keep, base = "http://proxy:8081/internal/", destination = "http://app-" + application + ":8083", calendar, wait = WAIT }) {
-  // Only the team list may expand assignees and project. Search shares the personal list.
+  // Only the open and completed team lists may expand assignees and project. Search shares the personal list.
   const lists = new Map();
-  for (const [id, query] of [[TASKS, LIST], [TEAM, TEAM_LIST]]) {
-    const out = operations.find(op => op.id + "@" + op.version === id && op.tipo === "lectura")?.salida;
+  for (const [id, query] of [[TASKS, LIST], [TEAM, TEAM_LIST], [ACTIVITY, ACTIVITY_LIST]]) {
+    const out = operations.find(op => op.id + "@" + op.version === id && op.tipo === (id === ACTIVITY ? "activity" : "lectura"))?.salida;
     if (application === "plane-tasks" && out?.metodo === "GET" && out.accion === "leer" && out.maxPages === 40
       && out.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + out.query === query) lists.set(id, query);
   }
@@ -122,7 +123,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (claims.member_type !== "team") no(403, "forbidden");
     if (["agent", "approved"].includes(claims.canal)) {
       // An agent reads its list or Inicio, or prepares a change. What its person approved is asked for by the portal, one part with each pass.
-      const does = claims.canal === "approved", list = !does && [TASKS, SEARCH, TEAM].includes(claims.operation), home = cards.get(claims.operation)?.do === null;
+      const does = claims.canal === "approved", list = !does && [TASKS, SEARCH, TEAM, ACTIVITY].includes(claims.operation), home = cards.get(claims.operation)?.do === null;
       if (!(list ? lists.has(claims.operation) : cards.get(claims.operation)?.[does ? "do" : "prepare"]) || audience !== application
           || !UUID.test(claims.connection_id) || !UUID.test(claims.jti) || claims.herramienta !== undefined || claims.intento !== undefined
           || (does ? !UUID.test(claims.approval) || !UUID.test(claims.approved_part) : claims.approval !== undefined || claims.approved_part !== undefined)
@@ -502,8 +503,9 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (answer.repeats) no(502, "outside_failed");
     // One check shared by the first pages of this team read. The page can reuse a pass across several reads.
     const read = agent ? pass.claims.jti : req.headers["x-oiksys-team-read"], project = found.match.groups.project;
-    if (lists.has(TEAM) && (!agent || pass.claims.operation === TEAM) && UUID.test(read) && req.method === "GET" && found.action === "leer" && answer.status === 200
-        && target === "/api/v1/workspaces" + accepted.pathname + "/projects/" + project + "/work-items/" + TEAM_LIST) {
+    const team = agent ? pass.claims.operation : TEAM;
+    if ([TEAM, ACTIVITY].includes(team) && lists.has(team) && UUID.test(read) && req.method === "GET" && found.action === "leer" && answer.status === 200
+        && target === "/api/v1/workspaces" + accepted.pathname + "/projects/" + project + "/work-items/" + lists.get(team)) {
       const coverage = await once(pass, "team " + read, () => room(() => wholeProjects(pass, row, began, gone)));
       return { ...answer, whole: same(coverage?.row, row) && coverage.whole.has(project) };
     }

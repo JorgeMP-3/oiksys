@@ -21,7 +21,7 @@ from test_agent_connections import FIRST, LEVELS, MARTA, connected, portal, row,
 
 pytestmark = pytest.mark.oiksys_guard
 BAKERY, SHOP, CAR, HIDDEN = ('cl_' + str(n).zfill(26) for n in range(1, 5))
-TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'how_to_in_oiksys', 'leave_in_home', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'whoami']
+TOOLS = ['ask_area', 'draft_answer', 'get_client_context', 'how_to_in_oiksys', 'leave_in_home', 'list_app_reads', 'my_home', 'my_requests', 'prepare_message', 'propose_client_facts', 'read_app', 'search_oiksys', 'what_was_done', 'whoami']
 WHO = {'id': MARTA, 'display_name': 'Luis Pardo'}
 
 
