@@ -30,7 +30,8 @@ NOT_ALLOWED = (' What is in not_allowed, and says `allowed` false in the other t
 TEAM = 'plane-tasks.team@1'
 TEAM_TASKS = (' Open tasks in this person’s visible projects only. Filter by the requested client, assignee or dates. '
               'For overdue use only late=true. A week runs Monday to Sunday. Include unassigned tasks (empty assignees). '
-              'Give each title, client, assignees or «sin asignar», due date or «sin fecha» and its url. Never count, compare or rank people.')
+              'Give each title, client, assignees or «sin asignar», due date or «sin fecha» and its url. Never count, compare or rank people. '
+              'Keep to the tasks requested. Never offer Citas to see a colleague’s calendar: that read only covers the person asking.')
 # Codex reads an answer with a program of its own, that looks among the operations and the changes for what it needs and shows it nothing else: neither the
 # message nor another list. So what is off is there too, and its own name says it. Without it Codex told a person that their account had no permission.
 def off(row):
