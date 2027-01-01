@@ -12,6 +12,9 @@ const closers = [], together = { after: close => closers.push(close) }, start = 
 const [{ name, launch, context }] = browsers(["computer"]), I = (await import("../public/_frame/v1/es-home.js")).default;
 const plain = text => text.replace(/\s+/g, " ").trim(), keyOf = url => new URL(url, "http://portal").searchParams.get("abre");
 
+// Of the file and not of the group: with only the tests of another engine nobody enters the group, and the folder of the company stayed.
+after(async () => { for (const close of closers.reverse()) await close(); });
+
 describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
   let f, browser;
   before(async () => {
@@ -30,7 +33,6 @@ describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
     const gone = ok(await api.marta("/api/campanas/v1/inicio")).items.find(({ title }) => title === "Horario de enero");
     ok(await api.nora("/api/campanas/v1/retirada", "POST", { id: gone.id, n: 1 }));
   });
-  after(async () => { for (const close of closers.reverse()) await close(); });
 
   const rows = page => page.evaluate(() => [...document.querySelectorAll(".ok-turns .ok-turn:not([data-later])")].map(one => ({ key: one.dataset.key, title: one.querySelector(".ok-row-main b").textContent, line: one.querySelector(".ok-row-context > span").textContent,
     apart: Boolean(one.closest("ul").previousElementSibling?.matches(".ok-turns-later")) })));
