@@ -113,7 +113,7 @@ function drawList({ list, names, links }, ...notes) {
       : first ? task(first, { ...show, large: true }) : whole ? el("div", { class: "tar-first" }, el("h2", { class: "tar-say" }, t.none)) : null];
   const others = [...halves.map((one) => el("div", { class: "tar-half" }, el("p", {}, t.piece.half(one.title, one.made, one.of), " ", t.piece.halfAbout), decide(one))),
     rest.length ? el("h2", {}, half ? t.count(items.length) : t.after) : null, rest.length ? el("ul", { class: "tar-list" }, ...rest.map((one) => el("li", {}, task(one, show)))) : null].filter(Boolean);
-  if (list.team) lead.push(el("p", { class: "tar-foot" }, el("span", { "data-team": true, role: "status" }, t.team.looking), " ",
+  if (list.team) lead.push(el("p", { class: "tar-foot tar-team" }, el("span", { "data-team": true, role: "status" }, t.team.looking), " ",
     el("a", { class: "ok-link", href: list.team, target: "_blank", rel: "noopener noreferrer" }, t.team.open)));
   return others.length ? page(lead, [...others, foot]) : page([...lead, foot]);
 }
