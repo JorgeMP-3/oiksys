@@ -9,8 +9,9 @@ export class Refused extends Error { constructor(status, code) { super(code); Ob
 const no = (status, code) => { throw new Refused(status, code); };
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, EMAIL = /^[^\s@]{1,64}@[^\s@]{1,189}$/, KEY = /^[\x21-\x7e]{1,255}$/;
-const TASKS = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1";
+const TASKS = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1", TEAM = "plane-tasks.team@1";
 const LIST = "?per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at";
+const TEAM_LIST = "?per_page=250&order_by=state__group&expand=state,assignees,project&fields=id,name,target_date,state,assignees,project,sequence_id";
 const PASS = 15_000, WAIT = 10_000, SHORT = 3000, PORTAL = 3000, MINUTE = 60_000, MOST = 4 * 1024 * 1024, CHANGE = 16 * 1024, AT_ONCE = 16;
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
 const FILES = ["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name, TYPES[name.split(".").at(-1)], readFileSync(new URL(name, import.meta.url), "utf8")]);
@@ -79,11 +80,14 @@ function turns() {
  * @returns the function that answers each request, with `round()`, which looks at every key
  */
 export function wayOut({ application, path, issuer, jwk, credential, address, salida, operations = [], keep, base = "http://proxy:8081/internal/", destination = "http://app-" + application + ":8083", calendar, wait = WAIT }) {
-  const taskRead = operations.find(op => op.id + "@" + op.version === TASKS)?.salida;
-  const permitsList = taskRead?.metodo === "GET" && taskRead.accion === "leer" && taskRead.maxPages === 40
-    && taskRead.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + taskRead.query === LIST;
-  // The search of an agent reads that same list and nothing else (docs/contracts/oiksys-agent-search-v1.md).
-  const lists = new Set(permitsList && application === "plane-tasks" ? [TASKS, ...operations.filter((op) => op.tipo === "busqueda").map((op) => op.id + "@" + op.version).filter((id) => id === SEARCH)] : []);
+  // Only the team list may expand assignees and project. Search shares the personal list.
+  const lists = new Map();
+  for (const [id, query] of [[TASKS, LIST], [TEAM, TEAM_LIST]]) {
+    const out = operations.find(op => op.id + "@" + op.version === id && op.tipo === "lectura")?.salida;
+    if (application === "plane-tasks" && out?.metodo === "GET" && out.accion === "leer" && out.maxPages === 40
+      && out.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + out.query === query) lists.set(id, query);
+  }
+  if (lists.has(TASKS) && operations.some(op => op.tipo === "busqueda" && op.id + "@" + op.version === SEARCH)) lists.set(SEARCH, LIST);
   const cards = new Map(operations.filter((op) => ["accion", "inicio"].includes(op.tipo) && op.salida).map((op) => [op.id + "@" + op.version, cardOf(op, new URL(address).pathname.slice(1))]));
   const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), accepted = new URL(address), own = salida.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
   const origin = accepted.origin, routes = routesOf(salida.rutas, own ? accepted.pathname.slice(1) : ""), { cabecera, quien, crear, pasos } = salida.clave;
@@ -118,7 +122,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (claims.member_type !== "team") no(403, "forbidden");
     if (["agent", "approved"].includes(claims.canal)) {
       // An agent reads its list or Inicio, or prepares a change. What its person approved is asked for by the portal, one part with each pass.
-      const does = claims.canal === "approved", list = !does && [TASKS, SEARCH].includes(claims.operation), home = cards.get(claims.operation)?.do === null;
+      const does = claims.canal === "approved", list = !does && [TASKS, SEARCH, TEAM].includes(claims.operation), home = cards.get(claims.operation)?.do === null;
       if (!(list ? lists.has(claims.operation) : cards.get(claims.operation)?.[does ? "do" : "prepare"]) || audience !== application
           || !UUID.test(claims.connection_id) || !UUID.test(claims.jti) || claims.herramienta !== undefined || claims.intento !== undefined
           || (does ? !UUID.test(claims.approval) || !UUID.test(claims.approved_part) : claims.approval !== undefined || claims.approved_part !== undefined)
@@ -174,7 +178,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   // minute. Leave 20 of the usual 60 for the person, and stop agents earlier after a busy page.
   const spent = new Map();
   function charge(person, agent = false) {
-    if (!permitsList) return;
+    if (!lists.size) return;
     const at = now();
     for (const [id, times] of spent) if (at - times.at(-1).at >= MINUTE) spent.delete(id);
     const recent = (spent.get(person) ?? []).filter(one => at - one.at < MINUTE);
@@ -395,7 +399,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (one.fields) found.fields = Object.fromEntries(one.fields.map((name) => [name, found.fields[name]]));
     } else if (agent) {
       const project = found.match.groups.project;
-      const list = "/api/v1/workspaces/" + accepted.pathname.slice(1) + "/projects/" + project + "/work-items/" + LIST;
+      const list = "/api/v1/workspaces/" + accepted.pathname.slice(1) + "/projects/" + project + "/work-items/" + lists.get(pass.claims.operation);
       if (found.action !== "leer" || found.fields || !UUID.test(project) || !target.startsWith(list)
           || !/^(?:&cursor=250:(?:[1-9]|[12][0-9]|3[0-9]):0)?$/.test(target.slice(list.length))
           || !pass.account || pass.remaining-- <= 0) no(403, "not_declared");

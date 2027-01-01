@@ -24,6 +24,23 @@ test("the kit rejects unbounded declarations, undeclared permissions, ambiguous 
   }
 });
 
+test("team reads accept only the new query, names and unread clients of this call", async () => {
+  const operation = "plane-tasks.team@1", team = card => card.agent_operations.find(op => op.id === "plane-tasks.team");
+  for (const change of [op => delete op.salida, op => op.salida.query = manifest.agent_operations[0].salida.query,
+    op => op.datos_personales = false, op => op.output.fields.title = { type: "names" }, op => op.path = "/api/tareas/v1/inicio"]) {
+    const card = structuredClone(manifest);
+    change(team(card));
+    assert.throws(() => application(card));
+  }
+  const project = "00000000-0000-4000-8000-000000000001", clients = [{ id: "cl_a", name: "A", project }];
+  const item = { id: project + "." + project, client: { id: "cl_a" }, title: "Test", due: null, assignees: ["Luis", "Nora"], url: "https://plane.example/demo/browse/A-1/" };
+  const call = (extra, fields) => resultOf(Response.json({ operation, status: "incomplete", items: [{ ...item, ...fields }], unread: ["cl_a"], ...extra }), { ...team(manifest), id: operation }, clients);
+  assert.deepEqual((await call()).unread, ["A"]);
+  for (const unread of [[], null, undefined, ["cl_b"], ["cl_a", "cl_a"], [{ id: "cl_a", name: "A" }]]) await assert.rejects(call({ unread }), /unavailable/);
+  for (const assignees of [null, [""], "Luis", [{ name: "Luis" }]]) await assert.rejects(call({}, { assignees }), /unavailable/);
+  await assert.rejects(call({ status: "complete" }), /unavailable/);
+});
+
 test("read schemas reject extra input and withhold the entire response on one invalid item", async () => {
   const operation = "plane-tasks.mine@1", op = { ...manifest.agent_operations[0], id: operation };
   const clients = [{ id: "cl_a", name: "A", project: "00000000-0000-4000-8000-000000000001" }];

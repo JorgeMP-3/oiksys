@@ -33,6 +33,28 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     const field = (page) => page.getByLabel("Pega aquí la clave"), press = (page, name) => page.getByRole("button", { name, exact: true }).click(), alerts = (page) => page.locator(".way .ok-alert");
     const paste = async (page, key) => { await field(page).fill(key); await press(page, "Conectar"); };
 
+    if (computer) open("the team line never holds up a personal task and names a missing project instead of a partial total", async ({ company, page, owner, name, connect, go }) => {
+      await name(owner, people[0].email);
+      await connect(people[0].key);
+      const { plane } = company;
+      plane.projects[cafe].tasks.push(task(22, { name: "Reservar el local", target_date: "2020-06-01" }));
+      const wait = Promise.withResolvers();
+      await page.route("**/api/tareas/v1/equipo", async route => { await wait.promise; await route.continue(); }, { times: 1 });
+      await go("/tareas/");
+      const line = page.locator("[data-team]"), link = page.getByRole("link", { name: "Todas las tareas en Plane" });
+      assert.match(await said(line), /Mirando/);
+      assert.ok(await page.getByText("Factura de noviembre").isVisible());
+      assert.equal(await link.getAttribute("href"), plane.address + "/demo/workspace-views/all-issues/");
+      wait.resolve();
+      await line.filter({ hasText: /2 tareas del equipo/ }).waitFor();
+      assert.match(await said(line), /Lucía.*sin asignar/);
+      plane.fault = request => request.project === cafe && request.query.includes("expand=state,assignees") ? 503 : null;
+      await page.evaluate(() => dispatchEvent(new Event("online")));
+      await line.filter({ hasText: /Café de la Plazuela/ }).waitFor();
+      assert.doesNotMatch(await said(line), /\d|Lucía/);
+      assert.equal(await wide(page), 0);
+    });
+
     open("an administrator sees why a changed Plane account was disconnected, even with a warm list", async ({ api, page, owner, name, connect, go }) => {
       const account = people[0], email = account.email;
       await name(owner, email);

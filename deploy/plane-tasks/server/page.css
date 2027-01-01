@@ -91,6 +91,8 @@
 .tar-rest .tar-foot { color: var(--ok-fg-2); }
 .tar-lead .tar-foot { margin-top: 3rem; }
 .tar-foot > * + * { margin-top: 0.5rem; }
+.tar-team { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem; }
+.tar-team > .ok-link { display: inline-flex; align-items: center; min-height: 2.75rem; margin-top: 0; }
 .tar-lacks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
 .tar-lacks > p { flex: 1 1 18rem; }
 .tar-field + .tar-field { margin-top: var(--ok-sp-4); }

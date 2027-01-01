@@ -90,7 +90,7 @@ clients, with each of the four combinations; (P) the same, and somebody without 
 
 ### What every request does first
 
-1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent read of Inicio](oiksys-app-reads-v1.md), [its search](#looking-for-one) and [a list of copies](#prepared-by-an-agent).
+1. It checks the [pass](oiksys-identity-v1.md#the-pass) and refuses one with `canal` (403) except the [agent reads of tasks](oiksys-app-reads-v1.md#open-tasks), [its search](#looking-for-one), Inicio and [a list of changes](#prepared-by-an-agent).
 2. At the same time, it asks the portal `/me`, for the session and the team, and `clientes` with `con=proyectos`, for the clients and their projects; and the way out `_account`, for the account and its key.
 3. A client or a project that is not in that answer does not exist: 404.
 
@@ -151,6 +151,25 @@ Tareas includes the year when a calendar date belongs to a different year from t
 This applies to the list, detail, renewal notice and the dates in the text of a ready step, including the
 compact wording sent to Inicio. Date-only values stay on the same calendar day. The agent's ISO dates
 and the sorting order stay the same.
+
+#### Team tasks
+
+From 1.19.0, `GET /api/tareas/v1/equipo` reads the open tasks of the linked projects of this person,
+including tasks assigned to others and tasks with no assignee. It accepts no query. Only the person's own
+key goes to Plane. The [agent read](oiksys-app-reads-v1.md#team-tasks) and the page read the same list,
+up to six requests at a time with one eight-second deadline. Neither uses or fills the personal cache.
+The expanded task carries its project, short name and assignees. A project ID mismatch, an unreadable
+date or a missing assignee name makes the project incomplete. A refusal on a later page discards earlier pages of that project.
+
+With a connected key and a linked project, `lista` supplies `team`, the address of the workspace view of all tasks in Plane.
+The page draws the personal list first and requests `equipo` separately, including on a refresh where the personal list did not change.
+The application checks the account and client links again before returning the line. It gives the page only
+`{status: "complete", late, assignees, unassigned}`. `late` counts tasks due before today, once each, `assignees`
+lists the distinct names on those tasks and `unassigned` says whether any lack an assignee. In place of a partial
+total, `{status: "incomplete", unread: [client_id, …]}` names the affected projects by client, including missing links.
+With a disconnected key the page gets 409. It never interprets a failed request as zero.
+Plane 1.5.1 ignores date filters in the workspace view URL. The link opens all tasks visible **in Plane**, under
+its own session and permissions. No view is created or changed.
 
 #### Looking for one
 
@@ -506,4 +525,4 @@ printf %s "$KEY" | node deploy/plane-tasks/check-plane.mjs https://plane.example
 
 ## 7. Not in this
 
-An agent changing a task; tasks of several people; other fields; comments and files; changing a piece that was created, or its steps; several projects for one client; a single sign-in with Plane; other versions of Plane; ClickUp.
+An agent changing a task without approval, other fields, comments and files, changing a piece that was created or its steps, several projects for one client, a single sign-in with Plane, other versions of Plane and ClickUp.
