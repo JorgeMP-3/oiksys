@@ -44,9 +44,10 @@ describe("webkit, phone", { skip: launch ? false : "the engine is not installed"
       await home();
       assert.equal(await read(waits), "Te esperan siete cosas");
       assert.equal(await rows.count(), 5);
-      // After it, the mark of its client: a letter that is only seen (`aria-hidden`).
-      assert.match(await read(rows.first()), /Cómo se piden las vacaciones Lo escribió Lucía Roble.* · La oficina L$/);
-      assert.equal(await rows.first().locator(".ok-client-mark").getAttribute("aria-hidden"), "true");
+      // After it, the mark of its client, which is only seen (`aria-hidden`): that of La oficina is the logo of the company.
+      assert.match(await read(rows.first()), /Cómo se piden las vacaciones Lo escribió Lucía Roble.* · La oficina$/);
+      const mark = rows.first().locator(".ok-client-mark");
+      assert.deepEqual([await mark.getAttribute("aria-hidden"), await mark.locator("img").count()], ["true", 1]);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
       // Read, and confirmed there. The next one comes in its place.

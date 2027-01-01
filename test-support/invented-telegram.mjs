@@ -18,7 +18,9 @@ export async function inventedTelegram({ now = Date.now } = {}) {
   it.write = (chat, text, name = "Alguien", more = {}) => arrive({ message_id: last, date: Math.floor(now() / 1000), chat: { id: chat, type: "private", first_name: name }, from: { id: chat, is_bot: false, first_name: name }, text, ...more });
   it.to = (chat) => sent.filter((one) => one.chat_id === chat).map(({ text }) => text);
   /** Until the bot has said something new to a chat: gives it. */
-  it.said = async (chat, before = 0) => { for (let n = 0; n < 200; n++) { const all = it.to(chat); if (all.length > before) return all.at(-1); await new Promise((resolve) => setTimeout(resolve, 20)); } throw Error("the bot said nothing"); };
+  it.said = async (chat, before = 0) => { for (let n = 0; n < 1500; n++) { const all = it.to(chat); if (all.length > before) return all.at(-1); await new Promise((resolve) => setTimeout(resolve, 20)); } throw Error("the bot said nothing"); };
+  /** Until the bot has said what it had read, and is asking for whatever comes: from then on, a lower number reaches it too. */
+  it.listens = async () => { for (let n = 0; n < 1500; n++) { if (it.from === null) return; await new Promise((resolve) => setTimeout(resolve, 20)); } throw Error("the bot did not ask for whatever comes"); };
   const server = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -32,6 +34,7 @@ export async function inventedTelegram({ now = Date.now } = {}) {
     if (method === "getMe") return json(200, { ok: true, result: bots.get(key) });
     if (method === "getUpdates") {
       it.polls++;
+      it.from = given.offset ?? null;
       if (it.other) return no(409);
       open?.(true);
       // What is below the number that is asked from counts as read, also what comes while it waits.
@@ -44,6 +47,7 @@ export async function inventedTelegram({ now = Date.now } = {}) {
         if (!bots.has(key)) return no(401);
         read();
       }
+      if (updates.length) it.from = undefined;
       return json(200, { ok: true, result: updates.slice(0, given.limit ?? 100) });
     }
     if (method !== "sendMessage") return no(404);

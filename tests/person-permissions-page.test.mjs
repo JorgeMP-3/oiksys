@@ -84,7 +84,7 @@ for (const { name, context, launch } of browsers().filter(one => one.name.starts
     await dialog.getByRole("radio", { name: "Del equipo", exact: true }).check();
     await warning.waitFor();
     await dialog.getByRole("button", { name: "Guardar" }).click();
-    await page.locator(".adp-lin").filter({ hasText: "Equipo." }).waitFor();
+    await page.locator(".adp-lin").filter({ hasText: /^Equipo\./ }).waitFor();
     assert.equal((await api(membership)).body.people.find(one => one.user_id === HUGO).stored_role, undefined);
   });
 });

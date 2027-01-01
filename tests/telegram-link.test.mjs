@@ -236,7 +236,7 @@ test("After a week without a message Telegram numbers the next one lower, and a 
   for (const chat of [20, 21, 22]) {
     await member.api(ME, "DELETE");
     // It has told Telegram what it had read, and asks for whatever comes.
-    await soon();
+    await phone.listens();
     phone.week();
     assert.equal(await link(member, chat, "Mateo"), t.bot.linked("Mateo Lino"));
     assert.equal((await me(member)).state, "linked");
