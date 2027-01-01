@@ -99,6 +99,8 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
       smtp.cut = !wide;
       // Straight from the text no key sends it (work-controls.js, goingOn). With Tab, or with the pointer, the button is the next thing.
       await field.press("Tab");
+      // What is read over the yes has just changed by itself: for a moment the button takes no press, and keeps the focus (press-after-a-change.test.mjs).
+      await page.waitForFunction(() => document.activeElement.matches(".ok-change-foot .is-primary:not([aria-disabled])"));
       await send.press("Enter");
       if (wide) {
         await panel.getByRole("button", { name: "Deshacer" }).press("Enter");
