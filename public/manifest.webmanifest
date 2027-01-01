@@ -2,7 +2,7 @@
   "id": "./",
   "name": "{company} {marca}",
   "short_name": "{marca}",
-  "description": "Tus avisos y el resumen de tus clientes, en el móvil.",
+  "description": "Lo que te espera y tus clientes, en tu ordenador y en tu móvil.",
   "lang": "es",
   "start_url": "movil/?pwa=1",
   "scope": "./",

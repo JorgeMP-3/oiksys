@@ -8,7 +8,7 @@ import T from "./es-work.js";
 import I from "./es-home.js";
 import Q from "./es-requests.js";
 import { asking } from "./admins-model.js";
-import { activeIn, asksToRepair, countOf, flat, addressOf, listed, notedBy, pageOf } from "./home-model.js";
+import { activeIn, asksToRepair, flat, addressOf, listed, notedBy, pageOf } from "./home-model.js";
 import { dayOf, homeWords, isGone, labelOf, nameOf } from "./home-words.js";
 import { clientPageOf, refsOf } from "./client-id.js";
 import PAGES from "./pages.js";
@@ -174,7 +174,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const rows = (items, isLater) => html`<ul class="ok-rows">${repeat(items, (row) => row.key, (row) => rowOf(row, view, front, isLater))}</ul>`;
     // Without the link with Plane an empty list is not that there is nothing: that line is said then in «Avisos» too.
     const own = mine || (none && !waiting && unlinked) ? ownNotes(mine) : nothing;
-    const count = countOf(lists) + (mine ? home.beyond().mine : 0), unseen = lists.arrived.length + home.beyond().arrived;
+    const count = home.mine(), unseen = lists.arrived.length + home.beyond().arrived;
     const heading = html`<header class="ok-turns-top"><h2 id="ok-turns">${!state.together ? I.reading : mine ? (none && waiting ? I.reading : none && !count && quiet.unsure ? I.waitsName : I.waits(count)) : I.arrived(unseen)}</h2>${mine ? nothing : html`<a href=${addressOf(location.search, { view: "mine" }) || location.pathname} @click=${(event) => { if (plain(event)) { event.preventDefault(); home.go({ view: "mine" }); } }}>${I.back}</a>`}</header>`;
     if (!state.together) return html`<section class="ok-list-area ok-turns" aria-labelledby="ok-turns" aria-busy="true">${heading}${own}${loading()}</section>`;
     return html`<section class="ok-list-area ok-turns" aria-labelledby="ok-turns" aria-busy=${String(waiting)}>

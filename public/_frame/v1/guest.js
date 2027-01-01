@@ -4,7 +4,7 @@
 import T from "./es.js";
 import { el, read } from "./dom.js";
 import { guestView } from "./guest-model.js";
-import { forget } from "./session.js";
+import { clearBadge, forget } from "./session.js";
 import { sessionProblem, signedOut } from "./session-model.js";
 
 const t = T.guestPage, root = document.querySelector("[data-ok-guest]"), $ = (selector) => root.querySelector(selector);
@@ -53,7 +53,7 @@ function draw() {
 const WHO = "ok:person", AWAY = 60_000;
 const whose = () => { try { return localStorage.getItem(WHO) ?? ""; } catch { return null; } };
 const sign = (id) => { try { localStorage.setItem(WHO, id); } catch { /* private mode: it is asked on coming back */ } };
-const leave = () => { document.body.hidden = true; location.reload(); };
+const leave = () => { clearBadge(); document.body.hidden = true; location.reload(); };
 const stage = $("#ok-main"), unread = () => stop(T.frame.down, el("a", { class: "ok-btn", href: location.href, text: T.frame.retry }));
 let known = false, since = 0, timer;
 const cover = () => { if (session) stage.style.visibility = "hidden"; };
@@ -80,6 +80,7 @@ logout.addEventListener("click", async () => {
   logout.disabled = true;
   const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "x-csrf-token": session?.csrf_token ?? "" } }).catch(() => null);
   if (signedOut(response)) {
+    clearBadge();
     sign("");
     return location.replace("/");
   }
@@ -89,6 +90,8 @@ logout.addEventListener("click", async () => {
 // After signing out, «Back» brings the page the browser kept: it is asked again, never shown as it was.
 addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
 
+// A guest has no team list, even if a member last used this computer.
+clearBadge();
 try {
   session = await read("/auth/session", { timeout: 65_000 });
   sign(session.user.id);
