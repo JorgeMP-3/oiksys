@@ -73,3 +73,19 @@ const KNOWN = {
   "nothing in particular": [/^Verlo$/, "si te lo pide y pulsa", "Entendido", "lo más urgente primero", "lo más reciente primero", "lo más importante primero", "alguien lo haya resuelto", "Verlo en Inicio", "deberías verlo", "puedes verlo", "para consultarlo", "cómo borrarlo", "Lo que está garantizado", "Si lo borras", "Cuando lo haga", "Puedes tocarlo todo", "Primero salen", "publica mientras pueda hacerlo", "Los roles de", "No se ha guardado", "Alguien lo ha cambiado antes. Esto es lo que hay ahora", "alguien lo ha hecho antes", "El servidor no lo ha aceptado", "Si no está hecho, guárdalo", "Comprobado: no se ha guardado", "did.type: Guardado", "Si falta conectarla, aquí puedes hacerlo"],
 };
 export const known = (text) => Object.values(KNOWN).flat().some((part) => (typeof part === "string" ? text.includes(part) : part.test(text)));
+
+// Short labels read in a browser. Keep them tied to the page that tells us what they name.
+const ON_PAGE = [
+  ["/next/?", /^(Uno nuevo|(Dos|Tres|Cuatro|Cinco|Seis|Siete|Ocho|Nueve|Diez|\d+) nuevos)$/], // notices
+  ["/next/perfil/?", /^Si lo ves claro u oscuro$/], // OikSys
+  ["/next/clientes/? Un aula nueva", /^Dejarlo$/], // leave the form
+  ["/next/todo/?", /^De Plane, Correo y Contraseñas hay que quitarlo allí\.$/], // access
+  ["/next/guias/primer-dia/?", /Si todavía no tienes puesto, pídelo en Mi perfil › «Tu puesto»\.$/],
+  ["/equipo/?ver=aplicaciones", /^Si alguien se va, se lo quita$/], // access
+  ["/equipo/?abre&ver=aplicaciones", /^Gastado$/], // the budget
+  ["/equipo/?ver=empresa", /^Cuando entra alguien nuevo$/],
+  ["/equipo/?abre&ver=puestos", /^Los puestos, uno al lado de otro$/],
+  ["/equipo/?ver=agentes", /^(Cortados|Qué ha hecho cada uno|Si paras uno, ningún agente entra en él|Parar (Búsqueda|Inicio) para todos los agentes)$/],
+  ["/equipo/?abre&ver=registro", /^(Todos los agentes|Desconectarlo|Deja de leer y de proponer, y lo que hizo sigue aquí\. Para que vuelva, Luis Pardo tiene que conectarlo otra vez\.)$/],
+];
+export const knownOnPage = (where, text) => ON_PAGE.some(([page, phrase]) => where.startsWith(page) && phrase.test(text));

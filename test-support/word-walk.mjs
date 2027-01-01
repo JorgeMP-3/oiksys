@@ -15,7 +15,7 @@ import { chromium, webkit } from "playwright-core";
 import W from "../public/_frame/v1/es-company.js";
 import { nounOf } from "../public/_frame/v1/company-model.js";
 import { CLIENT_NOUN, builtNoun } from "../src/installation.mjs";
-import { disagrees, standsAlone } from "./agreement.mjs";
+import { disagrees, knownOnPage, standsAlone } from "./agreement.mjs";
 import { tempDir } from "./tmp.mjs";
 import { apiOf } from "./work-browser.mjs";
 
@@ -220,11 +220,11 @@ try {
   // An address is never told in our words, so the noun has no place in one.
   const changed = new RegExp(`${forms(noun)} azul|${forms(noun)}\\.example|^→ .*${forms(noun)}`, "iu"), old = before && new RegExp(forms(before), "iu");
   const unique = (which) => [...new Set(all.filter(({ text }) => which(text)).map(({ text }) => text))];
-  const list = (which, from = all) => { const found = new Map(); for (const { role, where, text } of from) if (which(text)) found.set(text, [...(found.get(text) ?? []), `${role} ${where}`]); return [...found].map(([text, where]) => ({ text, where: [...new Set(where)].slice(0, 4) })); };
+  const list = (which, from = all) => { const found = new Map(); for (const { role, where, text } of from) if (which(text, where)) found.set(text, [...(found.get(text) ?? []), `${role} ${where}`]); return [...found].map(([text, where]) => ({ text, where: [...new Set(where)].slice(0, 4) })); };
   console.log(JSON.stringify({ engines: phone ? 2 : 1, onPhone: walks.map((one) => one.worded.length), pages: Object.fromEntries(asked.map((role, i) => [role, walks[i].pages])), dialogs: [...new Set(walks.flatMap((one) => [...one.opened]))],
     said: unique((text) => word.test(text) && !link(text)), own: unique((text) => WRITTEN.test(text)), late: walks.flatMap((one) => one.late),
     left: list((text) => !link(text) && /\bclientes?\b/i.test(text.replace(OWN, "").replace(TOOL, ""))), odd: list((text) => !link(text) && wrong(text)), changed: list((text) => changed.test(text)),
-    narrow: list(() => true, walks.flatMap((one) => one.narrow)), alone: noun.gender === "f" ? list((text) => !link(text) && standsAlone(text)) : [],
+    narrow: list(() => true, walks.flatMap((one) => one.narrow)), alone: noun.gender === "f" ? list((text, where) => !link(text) && standsAlone(text) && !knownOnPage(where, text)) : [],
     other: old ? list((text) => old.test(text)) : [] }, null, process.env.PRETTY ? 1 : 0));
 } finally { await browser.close(); await phone?.close(); await running.close(); for (const close of closers) await close(); }
 process.exit(0);
