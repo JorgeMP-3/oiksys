@@ -84,7 +84,7 @@ function consent({ id, line }, apart) {
   const op = cards.get(id), proposal = op?.tipo === "accion";
   const label = apart({ id: line, proposal }) ? "Separate" : proposal ? "Prepare" : "Read";
   const extra = ["inicio", "busqueda"].includes(op?.tipo) && [...cards.values()].some(other => other.dueno === op.dueno && other.tipo === "lectura") && op.por_cliente
-    ? " + app read" : id === "mail.reply@1" ? " + mail read" : id === "leave_in_home" ? " + source" : "";
+    ? " + app read" : id === "mail.reply@1" ? " + mail read" : id === "leave_in_home" ? " + source" : id === "what_was_done" ? " + my_requests for excerpts" : "";
   return label + (id === line ? "" : " " + line) + extra;
 }
 

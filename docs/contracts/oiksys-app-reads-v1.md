@@ -78,7 +78,7 @@ A shared calendar, a shared mailbox or a team list can legitimately return a col
 | `prepare_message` | context:leer | Context + MCP write | Yes | Own turn or area | None | None | Queued |
 | `draft_answer` | context:editar | Context + MCP write | Yes | Answering area | None | None | Queued |
 | `search_oiksys` | mcp:leer | Read oiksys.search@1 | Per source | Own results | None | oiksys | Checked |
-| `what_was_done` | mcp:leer + admin | Separate oiksys-activity.read@1 | Per source | Admins only | None | oiksys-activity | Checked |
+| `what_was_done` | mcp:leer + admin | Separate oiksys-activity.read@1 + my_requests for excerpts | Per source | Admins only | None | oiksys-activity | Checked |
 | `my_home` | mcp:leer | Read oiksys-home.read@1 | Per source | Own inbox and reply checks | None | oiksys-home | Checked |
 | `leave_in_home` | Source read | Read oiksys-home.leave@1 + source | No, personal item | Own item | None | oiksys-home | Checked |
 | `page_guide` | mcp:leer | At connection | No, static guide | Same guide | None | Install | Identity |
