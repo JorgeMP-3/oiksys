@@ -41,6 +41,20 @@ test("taken back, it is never sent, and nothing is left of it", async () => {
   assert.equal(decisions.hold(one), true, "and it can be decided again");
 });
 
+test("it is pending until whoever keeps it has said so, also while it is being sent", async () => {
+  let answer;
+  const { decisions } = start(() => new Promise((resolve) => { answer = resolve; }));
+  assert.equal(decisions.pending(), false);
+  decisions.hold(one);
+  assert.equal(decisions.pending(), true);
+  const sending = decisions.flush();
+  await pause();
+  assert.deepEqual([decisions.held(), decisions.pending()], [null, true]);
+  answer({ ok: true });
+  await sending;
+  assert.equal(decisions.pending(), false);
+});
+
 test("the next decision sends the one before, and so does whoever leaves", async () => {
   const { decisions, sent } = start(), two = { ...one, key: "app:pieces:2" };
   decisions.hold(one);

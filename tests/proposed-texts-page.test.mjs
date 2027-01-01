@@ -2,6 +2,7 @@
 // another and throws one away, and Bea, who has the same client, sees only what was kept. In Safari on a phone (WebKit) and in Chromium on a phone and on a
 // computer. Who may do what is in tests/proposed-texts.test.mjs, and each answer that can be lost in tests/proposed-texts-state.test.mjs.
 import assert from "node:assert/strict";
+import { Server } from "node:http";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -18,6 +19,13 @@ const FACTS = [["Quién aprueba", "Las piezas las aprueba Irene Salas.", "Irene 
   ["Los viernes", "Los viernes no se le llama porque tiene médico.", null, null], ["Las fotos", "Las fotos son siempre suyas.", null, "2026-12-09"]];
 const stage = (page) => page.locator(".ok-pt"), sentence = (page) => page.locator(".ok-pt-new .ok-pt-text"), title = (page) => page.locator("#ok-pt-now"), lacks = (page) => page.locator(".ok-pt-lacks"), here = (page) => page.locator(".ok-pt-here"), done = (page) => page.locator(".ok-done-place"), button = (at, name) => at.getByRole("button", { name, exact: true });
 const known = (page) => page.locator(".ok-known"), marks = (page) => page.locator(".ok-cl-who .ok-pt-list button").evaluateAll((all) => all.map((one) => one.dataset.is ?? (one.ariaCurrent ? "open" : "")));
+// With the server busy, what is sent as a page is left arrives when the next one has already read.
+const late = { ms: 0 }, emit = Server.prototype.emit;
+Server.prototype.emit = function (type, request, ...rest) {
+  if (type !== "request" || !late.ms || !request.url.endsWith("/keep")) return emit.call(this, type, request, ...rest);
+  setTimeout(() => emit.call(this, type, request, ...rest), late.ms);
+  return true;
+};
 // Nothing decides about what has just opened, and a person does not press so soon.
 const calm = (page) => page.waitForTimeout(1000);
 
@@ -82,8 +90,13 @@ for (const { name, launch, context } of ENGINES) describe(name, { skip: launch ?
     await stage(page).getByText("Las fotos son siempre suyas.").waitFor();
     assert.match(await stage(page).innerText(), /Se dijo el 9\sde\sdiciembre(?:\sde\s2026)?\. No se sabe quién/);
     // Whoever leaves the page does not lose what they had decided, and comes back to where they were.
+    late.ms = 1500;
     await page.reload();
-    await known(page).nth(1).waitFor(); await sentence(page).waitFor();
+    await known(page).first().waitFor(); await sentence(page).waitFor();
+    assert.deepEqual([await known(page).count(), await marks(page)], [1, ["open", ""]], "it has not arrived yet");
+    // Nobody does anything: the page looks again by itself.
+    await page.waitForFunction(() => document.querySelectorAll(".ok-known").length === 2 && document.querySelectorAll(".ok-cl-who .ok-pt-list button").length === 1);
+    late.ms = 0;
     assert.deepEqual([(await known(page).locator("h4").allInnerTexts()).sort(), await marks(page)], [["Los viernes", "Quién aprueba"], ["open"]]);
     // The last one went as the page was left, which this list does not always see. What the page shows now says that it arrived.
     assert.deepEqual([...new Set(writes)].map((path) => path.split("/").slice(-2).join("/")).slice(0, 2), [`${id(0)}/keep`, `proposed-texts/${id(1)}`]);
