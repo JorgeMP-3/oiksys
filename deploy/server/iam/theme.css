@@ -429,8 +429,8 @@ code, input[autocomplete="one-time-code"], input[name="code"] { font-family: "Je
   }
 }
 
-/* Paint both grounds before the service answers, even before the custom
-   elements are ready. Only the executor's own loading card says "Loading".
+/* Use the two grounds from the first paint to the redirect. These two
+   waiting cards have only a spinner and a label, initially in English.
    A device prompt, a refusal and a network error are separate stages. */
 body:has(ak-flow-executor:where([slug="company-login"], [slug="company-face"], [slug="company-activate"])) {
   --ok-split: 53.488%;
@@ -455,7 +455,7 @@ ak-flow-executor:is([slug="company-login"], [slug="company-face"], [slug="compan
   background: var(--ok-wait) !important;
 }
 :host(ak-flow-executor:is([slug="company-login"], [slug="company-face"], [slug="company-activate"]))
-  .pf-c-login:has(> main > ak-flow-card[loading]) {
+  .pf-c-login:has(> main > ak-flow-card[loading], > main > ak-stage-redirect) {
   visibility: hidden;
   --ok-progress: visible;
 }
