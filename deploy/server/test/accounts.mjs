@@ -563,7 +563,11 @@ async function check() {
     return updateApplication({ admin, employee: await enroll(sol.email), origin, cli, database, step: label => { step = label; } });
   }
   await invite("Luz Visita", "luz@workshop.test", "client");
-  await row(admin, "Luz Visita").getByText("De fuera del equipo", { exact: true }).waitFor();
+  // Her row only says that she was invited. That she is from outside is said when she is opened.
+  await row(admin, "Luz Visita").getByRole("link").click();
+  await admin.getByText("Es de fuera del equipo.").first().waitFor();
+  await admin.goto(origin + "/equipo/");
+  await row(admin, "Luz Visita").waitFor();
   await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
   console.log("Owner invited a team member and a guest directly");
@@ -639,7 +643,7 @@ async function check() {
       assert.equal((await session(employee)).status, 401);
       await reload(guest, guest.locator('a[href^="/source/"]'));
       await source(guest);
-      await row(second, "Sol Taller").getByText("Sin acceso", { exact: true }).waitFor();
+      await row(second, "Sol Taller").getByText("No puede entrar", { exact: true }).waitFor();
       // The guest page shows the exact revision in its source link.
       const evidence = ["updated", "rolled-back", "failed-update"].includes(label) ? guest : second;
       await evidence.screenshot({ path: pictures + "/" + label + ".png" });
