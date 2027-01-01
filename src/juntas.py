@@ -70,7 +70,7 @@ VA = {"nuestra-compartir.html": "<strong>La pregunta para ti:</strong> ¿te pare
 AG, _YA = "https://development.tail225518.ts.net:8491", AQUI / "en-la-agencia.json"
 YA = json.loads(_YA.read_text(encoding="utf-8")) if _YA.exists() else {}
 # Built and joined, and not in the agency until its next update: page → its sentence. Then it goes to en-la-agencia.json.
-PRONTO = {"entrar.html": "<strong>Ya está construida, y te llega con la siguiente actualización.</strong> Si entras con la cara, solo la verás la primera vez: después, al pulsar «Entrar», tu aparato te la pide directamente. Y en oscuro ya se leen los nombres «Correo» y «Contraseña», que hoy casi no se ven."}
+PRONTO = {"entrar.html": "<strong>Ya está construida, y llega a la agencia el 1 de enero a las 20:00.</strong> Si entras con la cara, solo la verás la primera vez: después, al pulsar «Entrar», tu aparato te la pide directamente. Y en oscuro ya se leen los nombres «Correo» y «Contraseña», que hoy casi no se ven."}
 # How the two of #700 came out, photographed in the trial of whoever built them: (picture in img/juntas, its size, title, what to know)
 HECHAS = {"correo.html": [("hecha-correo", (1440, 900), "El correo que llega", "En el móvil se lee igual. Falta lo que el dibujo ya dejaba para después: que Marta escriba una línea y que salga su foto.")],
           "cuenta.html": [("hecha-cuenta", (3440, 1409), "Abrir la cuenta", "Con la cara, la huella o el PIN."),
@@ -114,7 +114,7 @@ SIN = [a for _, s, a, _, _ in PARES if s in "67"]  # drawn, and nobody has built
 FALTAN = [a for _, _, a, _, _ in PARES if a not in YA and a not in SIN]
 assert len(YA) + len(FALTAN) + len(SIN) == N and set(YA) <= {x[2] for x in PARES}, "a screen of en-la-agencia.json is not seen large"
 assert set(PRONTO) == set(FALTAN), "a screen that is not in the agency does not say when"
-ENTRA = f"{len(YA)} de estas {N} pantallas ya están en la agencia: lo pone debajo de cada una. <strong>Entra primero en <a href=\"{AG}/\" target=\"agencia\">la agencia</a></strong>, y cada enlace te lleva justo a la suya. Las cinco primeras son dos ideas sin construir. La sexta está construida, y llega con la siguiente actualización."
+ENTRA = f"{len(YA)} de estas {N} pantallas ya están en la agencia: lo pone debajo de cada una. <strong>Entra primero en <a href=\"{AG}/\" target=\"agencia\">la agencia</a></strong>, y cada enlace te lleva justo a la suya. Las cinco primeras son dos ideas sin construir. La sexta está construida, y llega el 1 de enero a las 20:00."
 body = f'''<main class="jt"><div id="todas"><header><div><h1 class="big">Lo que faltaba del portal</h1><p>{ENTRA}</p></div><p>Pulsa una y la ves al lado de como era antes. Con las flechas ← → pasas a otra.<br>Desde ahí la abres en la agencia.</p><p class="pide"><strong>¿Algo no te gusta?</strong><br>Dilo en la ficha de Orca o en el chat, y se cambia.</p></header>{mapa}</div>
 {"".join(par(i, *p) for i, p in enumerate(PARES))}<p class="pie">También: <a href="aprendido.html">lo que he copiado de otros</a> y <a href="antes.html">lo de antes</a>.</p></main>
 <script>addEventListener('keydown',e=>{{const d={{ArrowRight:1,ArrowLeft:-1}}[e.key];if(!d||e.altKey||e.ctrlKey||e.metaKey)return;const s=[document.getElementById('todas'),...document.querySelectorAll('.par')],y=scrollY+60;let i=s.findLastIndex(x=>x.offsetTop<=y);i=Math.max(0,Math.min(s.length-1,i+d));e.preventDefault();s[i].scrollIntoView()}})</script>'''
