@@ -45,15 +45,16 @@ function taskOf(one, project, account) {
 
 /** Only names cross the boundary. An unknown person or date is neither an unassigned task nor a task without a date. */
 function teamTask(one, project) {
+  if (one?.project?.id !== project || !UUID.test(one.id) || typeof one.state?.group !== "string") missing("unread");
+  if (CLOSED.has(one.state.group)) return null;
   const short = shortOf(one), due = one.target_date;
-  if (one.project?.id !== project || !short || !UUID.test(one.id) || typeof one.name !== "string"
-    || !Array.isArray(one.assignees) || typeof one.state?.group !== "string"
+  if (!short || typeof one.name !== "string" || !Array.isArray(one.assignees)
     || due !== null && (!DAY.test(due) || !Number.isFinite(Date.parse(due)) || new Date(due).toISOString().slice(0, 10) !== due)) missing("unread");
-  const assignees = one.assignees.map(({ first_name, last_name, display_name }) => {
-    const name = [first_name, last_name].filter(Boolean).join(" ").trim() || display_name?.trim();
-    return name && /[\p{L}\p{N}]/u.test(name) && name.length <= 300 ? name : missing("unread");
+  const assignees = one.assignees.map(person => {
+    const name = [person?.first_name, person?.last_name].filter(part => typeof part === "string").join(" ").trim() || person?.display_name;
+    return typeof name === "string" && /[\p{L}\p{N}]/u.test(name) && name.length <= 300 ? name.trim() : missing("unread");
   });
-  return { id: `${project}.${one.id}`, title: one.name.trim(), due, short, assignees, open: !CLOSED.has(one.state.group) };
+  return { id: `${project}.${one.id}`, title: one.name.trim(), due, short, assignees, open: true };
 }
 
 /** How a step is: `over`, whether it is closed, and `at`, since when it is finished: null if it was cancelled, or Plane does not say it. */
@@ -143,7 +144,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
     async function read([client, project]) {
       const key = keyOf({ person, account }, project), before = kept.get(key), last = forgotten.get(key);
       // What an agent read has nothing around: it is of no use to a page.
-      if (before && began - before.at < keep && (fresh || !before.bare)) return { client, tasks: before.tasks, why: null, some: true };
+      if (!team && before && began - before.at < keep && (fresh || !before.bare)) return { client, tasks: before.tasks, why: null, some: true };
       try {
         const one = await settled(project, async () => {
           const first = await pass(project);

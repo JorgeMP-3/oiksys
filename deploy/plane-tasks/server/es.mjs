@@ -32,7 +32,7 @@ export default {
       const what = late === 1 ? "Una tarea del equipo va con retraso" : `${late} tareas del equipo van con retraso`;
       const who = new Intl.ListFormat("es").format(assignees);
       if (!who) return what + (late === 1 ? " y está sin asignar." : " y están sin asignar.");
-      return what + ", de " + who + (unassigned ? " y también hay tareas sin asignar." : ".");
+      return what + ", de " + who + (unassigned ? " y sin asignar." : ".");
     },
   },
   readOnly: "Puedes consultar tus tareas. Ahora no se pueden guardar cambios ni ver las tareas que se quedaron a medias. Avisa a quien administra OikSys.",
