@@ -436,22 +436,22 @@ code, input[autocomplete="one-time-code"], input[name="code"] { font-family: "Je
    A device prompt, a refusal and a network error are separate stages. */
 body:has(ak-flow-executor:where([slug="company-login"], [slug="company-face"], [slug="company-activate"])) {
   --ok-split: 53.488%;
-  --ok-left: #0047ff;
-  --ok-seam: var(--ok-left);
-  --ok-right: white;
+  --ok-ground: #0047ff;
+  --ok-seam: var(--ok-ground);
+  --ok-paper: white;
   --ok-progress-shift: 27vw;
-  --ok-wait: linear-gradient(to right, var(--ok-left) calc(var(--ok-split) - 3px),
-    var(--ok-seam) 0 var(--ok-split), var(--ok-right) 0);
+  --ok-wait: linear-gradient(to right, var(--ok-ground) calc(var(--ok-split) - 3px),
+    var(--ok-seam) 0 var(--ok-split), var(--ok-paper) 0);
   background: var(--ok-wait) !important;
 }
 @media (prefers-color-scheme: dark) {
-  body:has(ak-flow-executor) { --ok-left: #0b0b0f; --ok-seam: #19e3f0; --ok-right: #141519; --ok-spinner: #19e3f0; }
+  body:has(ak-flow-executor) { --ok-ground: #0b0b0f; --ok-seam: #19e3f0; --ok-paper: #141519; --ok-spinner: #19e3f0; }
 }
 @media (min-width: 2200px) and (min-height: 900px) {
   body:has(ak-flow-executor) { --ok-split: 60%; --ok-progress-shift: 30vw; }
 }
 @media (max-width: 820px) {
-  body:has(ak-flow-executor) { --ok-wait: linear-gradient(to bottom, var(--ok-left) 98px, var(--ok-right) 0); }
+  body:has(ak-flow-executor) { --ok-wait: linear-gradient(to bottom, var(--ok-ground) 98px, var(--ok-paper) 0); }
 }
 ak-flow-executor:is([slug="company-login"], [slug="company-face"], [slug="company-activate"]) > #ak-placeholder {
   background: var(--ok-wait) !important;

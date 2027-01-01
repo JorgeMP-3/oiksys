@@ -124,3 +124,17 @@ test("the gateway of the accounts serves each logo that its stylesheet asks for,
   assert.deepEqual(asked, ["/static/brand/logo-on-dark.svg", "/static/brand/logo.svg"]);
   assert.deepEqual(/@logo path (.+)/.exec(gateway)[1].split(" ").sort(), asked);
 });
+
+test("a name of the accounts' stylesheet means the same in every page", async () => {
+  // What a page sets goes into every box of it. A colour for the grounds of the whole page was also the width of a column
+  // in one page of an invitation, and its text went to the edge.
+  const css = await readFile(new URL("../deploy/server/iam/theme.css", import.meta.url), "utf8");
+  const kind = (value) => /^(#|white$|currentcolor$|(light-dark|rgb|oklab)\()/i.test(value) ? "colour" : /^((clamp|min|max|calc)\(|-?[\d.]+(px|%|r?em|v[wh])$)/.test(value) ? "length" : null;
+  const kinds = {};
+  for (const [, name, set, otherwise] of css.matchAll(/(--ok-[\w-]+)(?::\s*([^;{}]+)|,\s*([^();]+(?:\([^()]*\))?)\))/g)) {
+    const one = kind((set ?? otherwise).trim());
+    if (one) (kinds[name] ??= new Set()).add(one);
+  }
+  assert.deepEqual([...kinds["--ok-left"]], ["length"]);
+  assert.deepEqual(Object.entries(kinds).filter(([, all]) => all.size > 1).map(([name]) => name), []);
+});
