@@ -83,6 +83,7 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     await scope(alone, /Nora.*podrá/);
     assert.equal(given(), before);
     const tick = alone.getByRole("checkbox", { name: /Lo mismo que tenía Hugo en este cliente.*Tareas.*terminar sus tareas/ });
+    await alone.getByText("Lo demás, solo si lo marcas:").waitFor();
     const give = alone.getByRole("button", { name: "Dar " + CAFE + " a Nora" });
     const had = (await read()).exceptions[NORA];
     assert.equal(await tick.isChecked(), false);

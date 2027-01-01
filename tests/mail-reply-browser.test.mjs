@@ -34,6 +34,14 @@ for (const { name, launch, context, wide } of browsers().filter(one => one.name.
         }
         assert.ok(await reply.evaluate(element => element.scrollWidth <= element.clientWidth));
       }
+      // Somebody who says that they are another: it is read before the address, and not in small after it.
+      await db.run("UPDATE oiksys_proposal_parts SET shown = jsonb_set(shown::jsonb, '{reply,check}', '\"failed\"')::text");
+      await page.goto(address + "/next/");
+      await row.press("Enter");
+      await reply.waitFor();
+      assert.match(await reply.innerText(), /^La firma de este correo no es válida\. .*antes de contestar\./);
+      assert.doesNotMatch(await reply.innerText(), /Remitente sin comprobar|La firma no es válida/);
+      if (shots) await page.screenshot({ path: `${shots}/forged-${wide ? "desk" : "phone"}.png` });
       await panel.getByRole("button", { name: "Descartar" }).press("Enter");
       await panel.waitFor({ state: "detached" });
       assert.deepEqual(await list(), []);
