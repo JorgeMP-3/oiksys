@@ -67,7 +67,7 @@ export function privateView({ pages, origin, now }) {
            AND personal_revision=displayed AND personal_grant=writer_grant`,
         [person, row.id, row.displayed, given.grant_id, now(), session.id]);
       if (!live) return null;
-      const extra = await pageScope(tx, reads, given, held, row.details, clients);
+      const extra = await pageScope(tx, reads, given, held, row.details, clients, one);
       reads.check({ given });
       const name = myName({ id: person, display_name: live.name });
       return {

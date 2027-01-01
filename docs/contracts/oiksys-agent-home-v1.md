@@ -162,4 +162,6 @@ An application that [sends rows to Inicio](oiksys-work-v1.md) and wants them to 
 One row in [`oiksys_app_reads`](oiksys-app-reads-v1.md) for each reading, in the transaction that ends it: the person, the connection, the program, `oiksys-home.read@1` and the clients of which something came out. **Never what came out.** What was given of what is known of a client is also in
 [`oiksys_context_reads`](oiksys-context-v1.md#for-the-agent-of-a-person), with the version of each text. Without its row, nothing is given. Its person and whoever administers see it under «Inicio» in [what each agent has done](oiksys-agent-reads-v1.md#what-it-asked-an-application-for).
 
+A person opening [a private page with Inicio](oiksys-private-pages-v1.md#what-waits-in-inicio) receives only the rows and appointments allowed by the same checks. This is a read by the person. The agent gets no answer, no new entry in its activity, and no receipt to use in a proposal. See `tests/private-page-home.test.mjs`.
+
 Proved in `tests/agent-home.test.mjs`, `tests/first-letter.test.mjs`, `tests/mail-replies.test.mjs`, `tests/telegram-message.test.mjs` and `tests/outside-mcp.test.mjs` (what goes to one person or place), `tests/agent-home-page.test.mjs`, `tests/home-words.test.mjs` and `mcp/tests/test_home_tool.py`.

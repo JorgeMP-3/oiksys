@@ -10,7 +10,7 @@ import { UUID } from "./roles.mjs";
 import { CSP } from "./serve.mjs";
 import T from "./es.mjs";
 import { TIME_ZONE } from "./installation.mjs";
-import { displayedReads, exampleRead } from "./private-reads.mjs";
+import { displayedReads, exampleRead, PAGE_HOME } from "./private-reads.mjs";
 import { privateView } from "./private-view.mjs";
 
 const API = "/api/bff/v1/private-pages", NAME = "mi-herramienta";
@@ -26,9 +26,10 @@ const date = new Intl.DateTimeFormat("es-ES", { timeZone: TIME_ZONE, day: "numer
 const author = session => (session?.tokens.provider === "oidc" || session?.tokens.oidc) && session.user.is_guest === false && session.user.role !== "client";
 function notice({ id, details }, person, offer, active, until) {
   const explain = details.length ? words.explainReads(details.map(id => words.details[id])) : words.explain;
+  const personal = active && details.includes(PAGE_HOME) && !active.missing.includes(words.missing[PAGE_HOME]) ? words.personalHome : words.personal;
   const button = active ? `<button type="button" aria-pressed="true" disabled>${esc(words.mine)}</button>`
     : offer ? `<button type="button" data-with-clients="${offer}">${esc(words.mine)}</button>` : "";
-  return `<div class="caja-prueba" data-private-draft><p><b>${esc(words.private)}</b> ${esc(active ? words.personal : words.invented)}
+  return `<div class="caja-prueba" data-private-draft><p><b>${esc(words.private)}</b> ${esc(active ? personal : words.invented)}
 ${offer ? `<span data-before-clients>${esc(explain)}</span>` : esc(active?.missing?.join(" ") ?? "")} <span data-draft-until>${until ? esc(words.until(date.format(until))) : ""}</span></p>
 <form action="${draftPath(id)}" method="post" class="ok-seg" aria-label="${esc(words.as)}">${PEOPLE.map(one => `<a href="${draftPath(id)}?como=${one.alias}"${!active && one === person ? ' aria-current="page"' : ""}>${esc(one.name)}</a>`).join("")}${button}</form>
 <span role="status" hidden data-warn data-draft-warning><span hidden data-unreadable>${esc(words.unreadable)}</span> <span hidden data-overflow>${esc(words.overflow)}</span> <span hidden data-error>${esc(words.error)}</span> <span hidden data-tell>${esc(words.tell)}</span></span></div>`;
@@ -152,7 +153,7 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
         if (!allowed) return null;
         if (version) return { status: 200, body: allowed };
       }
-      if (extra) return search ? { status: 400, body: { error: { code: "invalid_request" } } } : { status: 200, body: exampleRead(capability, alias, lists[alias], now()) };
+      if (extra) return search ? { status: 400, body: { error: { code: "invalid_request" } } } : { status: 200, body: exampleRead(capability, alias, lists[alias], now(), TIME_ZONE) };
       if (!version) {
         const body = { id, nombre: NAME, version: row.displayed };
         // The tab may have stayed open into the last week or another tab renewed the page.

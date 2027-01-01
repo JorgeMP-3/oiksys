@@ -27,6 +27,7 @@ import { homeReads } from "../public/_frame/v1/home-reads.js";
 import { createHome } from "../public/_frame/v1/home-state.js";
 import { homeWords, isGone, labelOf, nameOf } from "../public/_frame/v1/home-words.js";
 import { kindOf } from "../public/_frame/v1/es-proposals.js";
+import I from "../public/_frame/v1/es-home.js";
 import PAGES from "../public/_frame/v1/pages.js";
 import { changeRows, PROPOSALS, toldOf, whyIn } from "../public/_frame/v1/proposals-model.js";
 import { longMoment } from "../public/_frame/v1/work-dates.js";
@@ -74,7 +75,7 @@ export class AgentHome extends AgentLook {
    */
   constructor(reads, { page, portal, did, requests, timeZone, now, limit = LIMIT, wakes = WAKES, answers = ANSWERS, log = console.error }) {
     super(reads, { id: HOME_READ, dueno: HOME, purpose: T.agentHome.purpose });
-    Object.assign(this, { page, portal, did, requests, timeZone, now, limit, wakes, answers, log, may: searchRateLimit(now, PER_SECOND) });
+    Object.assign(this, { page, portal, did, requests, timeZone, now, limit, wakes, answers, log, may: searchRateLimit(now, PER_SECOND), mayPrint: searchRateLimit(now, PER_SECOND) });
   }
 
   /** Whether what their agents prepared in a program is for this one: its person lets it read there or, where nothing is read, prepare there. `none`: that person has nothing there now, and there is nothing to allow. */
@@ -230,6 +231,31 @@ export class AgentHome extends AgentLook {
 
   async look(given) {
     if (!this.may(given.person_id)) fail(429, "try_later");
+    return (await this.#read(given, true)).result;
+  }
+
+  // A page is not an agent call. It must neither spend the agent's quota nor
+  // create a receipt. Use the same permissions, words, order and response size.
+  async forPage(given, visible) {
+    if (!this.mayPrint(given.person_id)) fail(429, "try_later");
+    const { result, waits } = await this.#read(given, false);
+    if (Buffer.byteLength(JSON.stringify(result)) > 500_000) fail(503, "unavailable");
+    const show = client => !client || visible.has(client.id);
+    const items = result.waits.flatMap(({ title, from, client, says, wrote, withdrawn }, i) => {
+      if (!show(client)) return [];
+      // Only a change request quoted on the row, never the body of a letter or a proposal.
+      const back = waits[i].shows?.back;
+      const quote = back && wrote?.some(one => one.text === back) ? I.words(back) : "";
+      return [{ title, from, client: client?.name ?? "", says: (says ?? client?.name ?? "") + quote, withdrawn: Boolean(withdrawn) }];
+    });
+    const day = result.day.flatMap(({ time, title, client, past }) =>
+      show(client) ? [{ time, title, client: client?.name ?? "", past: Boolean(past) }] : []);
+    const incomplete = result.more > 0 || items.length !== result.waits.length || day.length !== result.day.length || day.length === MOST.day ||
+      [result.failed, result.partial, result.disabled, result.not_allowed, result.not_offered].some(list => list.length);
+    return { today: result.today, items, day, incomplete };
+  }
+
+  async #read(given, record) {
     const before = await this.held(given, (_, scope) => scope), { data } = await this.page(before.identity) ?? hidden(), seen = await this.#inicio(given, before, data);
     const { lists, words, became, names } = seen, today = localDay(new Date(this.now()), this.timeZone), all = listed(lists, "mine"), count = countOf(lists) + seen.beyond, waits = all.slice(0, MOST.waits);
     const at = (one, view = "mine") => PAGES.home + addressOf("", { view, open: one.key }), clientOf = ({ client }) => (client?.name ? only({ id: client.id, name: client.name }) : null);
@@ -252,6 +278,7 @@ export class AgentHome extends AgentLook {
       // It is only for whoever may still read it. With anything changed meanwhile, it is asked for again.
       if (after.mark !== before.mark) fail(503, "unavailable");
       this.reads.check({ given });
+      if (!record) return;
       const known = out.filter(({ source, client }) => ["unconfirmed", "context"].includes(source) && client?.id).map(({ id, version: which, client }) => ({ client: client.id, id, version: which }));
       const first = calmFor(lists, data.person, seen.beyond) ? await this.#welcome(tx, after, data, day, seen.recent, known) : null;
       await this.record(tx, given, [...(first?.clients ?? []).map(one => one.id), ...out.flatMap(({ client, list }) => [client?.id, letterTo(list)?.client.id, ...(list?.parts ?? []).map(part => part.client?.id)]), ...(became?.rows ?? []).flatMap(({ id, clients = [] }) => [letterTo(names.get(id))?.client.id, ...clients.map(one => one.id)])], known);
@@ -261,8 +288,9 @@ export class AgentHome extends AgentLook {
     // As over the list of the page: who answered, and what was asked.
     const answers = replies.map(one => only({ title: one.reply, says: one.title, from: labelOf(one), client: clientOf(one), since: words.since(one.at), url: at(one) }));
     const once = list => [...new Set(list)], noun = this.reads.noun();
-    return { schema_version: AGENT_HOME_SCHEMA, today, ...only({ arrival, answers }), count, waits: waits.map(one => line(one)), more: Math.max(0, count - waits.filter(one => !isGone(one)).length), day: day.map(date), next: next.map(date), notices: notices.map(one => line(one, "arrived")),
+    const result = { schema_version: AGENT_HOME_SCHEMA, today, ...only({ arrival, answers }), count, waits: waits.map(one => line(one)), more: Math.max(0, count - waits.filter(one => !isGone(one)).length), day: day.map(date), next: next.map(date), notices: notices.map(one => line(one, "arrived")),
       prepared: (became?.rows ?? []).map(({ id, ...one }) => ({ ...one, ...only({ ...which(names.get(id)), change: change(id) }) })), prepared_more: became?.more ?? 0,
       failed: once(seen.failed), partial: once(seen.partial), disabled: once(seen.closed.disabled), not_allowed: once(seen.closed.not_allowed), not_offered: once(seen.closed.not_offered), ...(seen.beside.length ? { outside: seen.beside } : {}), ...(noun ? { client_noun: noun } : {}) };
+    return { result, waits };
   }
 }
