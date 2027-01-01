@@ -206,13 +206,16 @@ const noun = CLIENT_NOUN, before = built && builtNoun(built);
 // «Varios» are how many, and beside the right gender is the wrong one, «los aulas». Only there, and only those texts.
 const { label, common, other: another, one: single, many, m, f } = W.words, upper = (text) => text[0].toUpperCase() + text.slice(1);
 const CHOICE = new Set([label, single, many, ...[...common.map((one) => upper(nounOf(one).plural)), another].map((one) => `${label}: ${one}`), (noun.gender === "f" ? m : f)(noun.plural)]);
-const chosen = ({ where, text }) => where.startsWith("/equipo/?ver=empresa") && CHOICE.has(text);
+// Puestos abbreviates the name “Cliente invitado” to its first word. The agent record shows the exact operation ID.
+const literal = ({ where, text }) => (where.startsWith("/equipo/?ver=empresa") && CHOICE.has(text))
+  || (where.startsWith("/equipo/?abre&ver=puestos") && text === "Cliente. Sin puesto, cada uno ve solo lo suyo")
+  || (where.startsWith("/equipo/?abre&ver=agentes") && text === "clientes.listar@1");
 const running = await start(), browser = await chromium.launch(), phone = existsSync(webkit.executablePath()) ? await webkit.launch() : null, asked = PEOPLE[company];
 try {
   if (company === "new-company") await openAppointments(browser, running.address);
   const walks = await Promise.all(asked.map((role) => walk(browser, running.address, role)));
   if (phone) await Promise.all(walks.map((one) => onPhone(phone, running.address, one)));
-  const all = walks.flatMap((one) => one.said).filter((one) => !chosen(one)), forms = ({ singular, plural }) => `(?:${singular}|${plural})`;
+  const all = walks.flatMap((one) => one.said).filter((one) => !literal(one)), forms = ({ singular, plural }) => `(?:${singular}|${plural})`;
   const link = (text) => text.startsWith("→ "), word = new RegExp(`(?<!\\p{L})${forms(noun)}(?!\\p{L})`, "iu"), wrong = disagrees(noun);
   // An address is never told in our words, so the noun has no place in one.
   const changed = new RegExp(`${forms(noun)} azul|${forms(noun)}\\.example|^→ .*${forms(noun)}`, "iu"), old = before && new RegExp(forms(before), "iu");
