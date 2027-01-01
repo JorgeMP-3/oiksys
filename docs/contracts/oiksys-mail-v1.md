@@ -136,6 +136,8 @@ Some providers take no password: each person signs in with their page and says y
 
 **A registration that is going to end is said before.** From thirty days before `until`, and when the provider does not take it any more, Buzón gives a row to [Inicio](oiksys-work-v1.md) for whoever administers, on its page and [through their agent](oiksys-agent-home-v1.md) (`mail.home@1`), and for nobody else (`aviso.registro.PROVIDER.read` or `.send`, with the day): «Cambiar el secreto con el que se lee el correo de Microsoft 365, para el 20 de enero». It is also in Buzón. Nobody gets a letter or a notice on the phone. With another secret for the same identifier everybody goes on, and nobody signs in again, also if it is put after the end: `registration_expired` never marks the key of a person as refused.
 
+When there are no notices visible to the caller, `GET /api/buzon/v1/inicio` returns 200 with an empty `items` list in `oiksys-work.v1`, both for the page and for an agent. Access to Buzón is still required.
+
 ### Google
 
 For a company with Google Workspace, and for an account that signs in only with the page of Google. A loose Gmail with an application password is in the [list](#the-list). Read in the public pages of Google on 31 December 2026. **Nothing of this has been tried against Google.**

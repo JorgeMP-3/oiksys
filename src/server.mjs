@@ -481,10 +481,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     return wantedPlaneLinks(rows, config.planeLink.appIssuer);
   }
 
-  async function anchorPerson(tokens, map = identities) {
-    const anchor = tokens.oidc ?? { issuer: tokens.issuer, subject: tokens.subject, user_id: tokens.user?.id };
-    const person = map && await map.resolve(anchor.issuer, anchor.subject);
-    return person && person.id === anchor.user_id && (!tokens.oidc || person.plane_user_id === tokens.user?.id) ? person : null;
+  async function anchorPerson(tokens, transactionMap) {
+    const map = transactionMap ?? identities;
+    const anchor = tokens.oidc ?? { issuer: tokens.issuer, subject: tokens.subject, user_id: tokens.user?.id, generation: tokens.linkGeneration };
+    const person = map && await map.resolve(anchor.issuer, anchor.subject, { anchor, lock: Boolean(transactionMap) });
+    return person && (!tokens.oidc || person.plane_user_id === tokens.user?.id) ? person : null;
   }
   // Who a session is in OikSys. With only Plane's sign-in, the person that account is linked to; null if there is none.
   async function ownId({ user, tokens }, handle = db) {
@@ -494,9 +495,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     return person?.id ?? null;
   }
   // A session that is only Plane's has no anchor.
-  async function anchorHolds(tokens, map = identities) {
-    if (tokens.provider === "emergency") return Boolean(await emergencyPerson(map?.db ?? db, roles, tokens.user?.id));
-    return (tokens.provider !== OIDC && !tokens.oidc) || Boolean(await anchorPerson(tokens, map));
+  async function anchorHolds(tokens, transactionMap) {
+    if (tokens.provider === "emergency") return Boolean(await emergencyPerson(transactionMap?.db ?? db, roles, tokens.user?.id));
+    return (tokens.provider !== OIDC && !tokens.oidc) || Boolean(await anchorPerson(tokens, transactionMap));
   }
   // Whoever sends an enrolment mail proves the second factor in an OikSys sign-in, also with Plane connected. A session
   // that only comes from Plane, or an emergency one, carries no proof.
@@ -632,7 +633,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   async function connectRefusal(session) {
     if (session.user.is_guest && await connectBlocked(session.user.id)) return [403, "clients_disabled"];
     if (session.tokens.provider !== OIDC) return [409, "plane_already_connected"];
-    const person = await identities.resolve(session.tokens.issuer, session.tokens.subject);
+    const person = await anchorPerson(session.tokens);
     return person?.plane_user_id ? null : [409, "plane_not_linked"];
   }
   // An identity.v1 assertion already issued to an OIDC session looks at the map again before it is used: a
@@ -1231,10 +1232,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
               // person.
               const current = await store.get(cookies(req).get(COOKIE));
               if (!current || current.id !== flow.connect || current.tokens.provider !== OIDC || current.expires <= now()) throw new OAuthError(401, "session_changed");
-              const { issuer, subject, user } = current.tokens, person = identities && await identities.resolve(issuer, subject);
-              if (!person || person.id !== user.id) throw new OAuthError(401, "identity_changed");
+              const { issuer, subject } = current.tokens, person = await anchorPerson(current.tokens);
+              if (!person) throw new OAuthError(401, "identity_changed");
               if (person.plane_user_id !== identity.id) throw new OAuthError(403, "plane_mismatch");
-              tokens.oidc = { issuer, subject, user_id: person.id, mfa: current.tokens.mfa === true, ...(current.tokens.reauthenticatedAt ? { reauthenticatedAt: current.tokens.reauthenticatedAt } : {}) };
+              tokens.oidc = { issuer, subject, user_id: person.id, generation: person.generation, mfa: current.tokens.mfa === true, ...(current.tokens.reauthenticatedAt ? { reauthenticatedAt: current.tokens.reauthenticatedAt } : {}) };
               if (await store.update(current.id, tokens) !== 1) throw new OAuthError(401, "session_changed");
               seen = { ...identity, id: person.id };
             } else seen = identity;
@@ -1341,7 +1342,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           // The local name is for display only. Keep the legacy guest flag closed.
           if (!SERVICES.plane) await tx.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,true) ON CONFLICT (user_id) DO NOTHING",
             [person.id, claims.name ?? ""]);
-          return sessions.create({ provider: OIDC, issuer: claims.issuer, subject: claims.subject,
+          return sessions.create({ provider: OIDC, issuer: claims.issuer, subject: claims.subject, linkGeneration: person.generation,
             ...(claims.sid ? { sid: claims.sid } : {}),
             user: { id: person.id }, name: claims.name, mfa: claims.mfa === true, ...(config.personalTokens && claims.reauthenticated_at !== null ? { reauthenticatedAt: claims.reauthenticated_at } : {}), ...(attempt ? { planeAutolinkAttempted: true } : {}) });
         });

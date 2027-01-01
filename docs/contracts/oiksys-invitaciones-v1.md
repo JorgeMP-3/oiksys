@@ -120,7 +120,8 @@ the ones verified with the accounts service.
   A pending initial invitation without a confirmed subject is cancelled by its original request ID.
 - If the person needs the second factor and the accounts service does not confirm it, nothing is saved: 503.
 - `GET` of the same address gives `{"schema_version": "oiksys.identidades.v1", "identities"}`: each person with their
-  links, their `status` and their `last_seen`.
+  links, their `status` and their `last_seen`. This is `null` until the link is first used, then a timestamp in
+  milliseconds updated at most once a minute. Every request still checks the link and the active person.
 
 ## The second factor
 
