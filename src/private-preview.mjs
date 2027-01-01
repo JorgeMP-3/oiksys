@@ -86,7 +86,11 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
         // This opening renews the term. A page used with personal data has sixty days left.
         const until = !active && row.expires - row.opened <= WEEK ? now() + WEEK : null;
         res.setHeader("Content-Security-Policy", toolPageCsp(CSP, origin, folder));
-        html = await render(session, built => toolInFrame(built, manifest, own, notice(id, person, offer, active, until)));
+        // The installed proxy sets no-referrer. Like the connection consent form,
+        // this outer form needs its own origin on POST. Never send it off-site.
+        html = await render(session, built => toolInFrame(offer
+          ? built.replace("<head>", '<head><meta name="referrer" content="same-origin">') : built,
+          manifest, own, notice(id, person, offer, active, until)));
       } else {
         if (file === PAPER) return sheet(req, res, folder);
         if (!row.style) return notFound();
