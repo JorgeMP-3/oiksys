@@ -127,9 +127,13 @@ test("Every operation · the portal and its applications", async t => {
     assert.ok(own.asked.lines.every(line => line.agent.id === agent.id));
   });
 
+  let duringBuild;
   const original = PrivatePages.prototype.ask;
   t.mock.method(PrivatePages.prototype, "ask", function (given) {
-    this.build = async () => ({ state: "ready", script: "const label=1", style: ".sheet{color:red}" });
+    this.build = async () => {
+      if (duringBuild) return duringBuild();
+      return { state: "ready", script: "const label=1", style: ".sheet{color:red}" };
+    };
     return original.call(this, given);
   });
   const page = (action, input = {}) => ask("pages", { action, input });
@@ -149,5 +153,24 @@ test("Every operation · the portal and its applications", async t => {
       allowed: body => assert.deepEqual(body.files, source.files) },
     write_page: { ask: edit, colleague: () => unknown(edit),
       allowed: body => assert.equal(body.title, "Etiquetas nuevas") },
+  });
+
+  await t.test("write_page · a cut during compilation keeps the last working preview", async () => {
+    const saved = async () => (await db.query("SELECT revision, displayed, script, style, state FROM oiksys_private_pages WHERE id=$1", [id]))[0];
+    const before = await saved(), fresh = await wire.connect(db, agent.person_id);
+    assert.equal(before.state, "ready");
+    await allow(member, fresh, pages);
+    duringBuild = () => {
+      Object.assign(fresh, { ended_at: 1_800_000_400, ended_by: "person" });
+      return { state: "ready", script: "const label=2", style: ".sheet{color:blue}" };
+    };
+    refused(await page("write", { id, base: before.revision, title: "Etiquetas del lunes" })(fresh));
+    assert.equal(fresh.ended_by, "person");
+    const after = await saved();
+    // The source is saved for retry before compilation starts. Only the displayed version is published.
+    assert.notEqual(after.revision, before.revision);
+    assert.equal(after.state, "busy");
+    assert.deepEqual([after.displayed, after.script, after.style], [before.displayed, before.script, before.style]);
+    await unknown(page("read", { id }));
   });
 });

@@ -38,7 +38,11 @@ for (const group of ["tasks", "task-updates", "task-creation"]) test("Every oper
   const empty = answer => assert.deepEqual(ok(answer), { operations: [], changes: [] });
   const outside = () => plane.asked.filter(request => request.method !== "GET").length;
   const examples = {
-    list_app_reads: { ask: listReads, lost: empty, guest: empty,
+    list_app_reads: { ask: listReads, lost: empty, guest: empty, cut: empty,
+      prepareCut: async fresh => {
+        await allow(member.api, fresh, mine, team);
+        return () => listReads(fresh);
+      },
       ungranted: async () => {
         const blank = ok(await listReads(await wire.connect(db, member.id)));
         assert.deepEqual([blank.operations, blank.changes], [[], []]);
@@ -56,12 +60,40 @@ for (const group of ["tasks", "task-updates", "task-creation"]) test("Every oper
   const relevant = Object.fromEntries(Object.entries(examples).filter(([id]) => rows.get(id).group === group));
   await walk(t, group, { db, agent, api: member.api, owner: owner.api, wire, outside }, relevant);
   assert.equal(outside(), 0, "preparing work never writes in Plane");
-  if (group === "tasks") await t.test("withdraw_change · only the connection that prepared it", async () => {
-    const item = ok(await prepare(agent, { client: a, title: "Revisar el pedido" }, GIVE));
-    for (const who of [other, await wire.connect(db, member.id, { areas: agent.areas })]) {
-      refused(await withdraw(who, item.id));
-      assert.ok((await lists()).some(p => p.id === item.id && p.state === "prepared"));
-    }
-    assert.equal(ok(await withdraw(agent, item.id)).result, "withdrawn");
-  });
+  if (group === "tasks") {
+    const prepareOne = async (who, title) => ok(await prepare(who, { client: a, title }, GIVE)).id;
+    const id = await prepareOne(agent, "Revisar el pedido");
+    // A failed refusal must not consume the proposal used for the other checks.
+    const beforeLoss = await prepareOne(agent, "Revisar el albarán");
+    const stillWaiting = async () => assert.ok((await lists()).some(p => p.id === id && p.state === "prepared"));
+    const takeBack = who => withdraw(who, id);
+    await walk(t, "withdraw", { db, agent, api: member.api, owner: owner.api, wire, outside }, {
+      withdraw_change: {
+        ask: takeBack,
+        askLost: () => withdraw(agent, beforeLoss),
+        lost: answer => {
+          refused(answer);
+          assert.equal(answer.status, 404);
+          assert.equal(answer.body.error.code, "not_found");
+        },
+        ungranted: async () => {
+          const previous = agent.areas.mcp;
+          agent.areas.mcp = "read";
+          try { refused(await takeBack(agent)); } finally { agent.areas.mcp = previous; }
+        },
+        colleague: async () => {
+          for (const who of [other, await wire.connect(db, member.id, { areas: agent.areas })]) {
+            refused(await takeBack(who));
+            await stillWaiting();
+          }
+        },
+        prepareCut: async fresh => {
+          await allow(member.api, fresh, GIVE);
+          const pending = await prepareOne(fresh, "Confirmar el envío");
+          return () => withdraw(fresh, pending);
+        },
+        allowed: body => assert.equal(body.result, "withdrawn"),
+      },
+    });
+  }
 });

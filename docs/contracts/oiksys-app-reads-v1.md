@@ -37,7 +37,8 @@ Preparing changes also takes `mcp:editar`, MCP write consent and read access to 
 For client work in the portal the person also needs `clientes:leer` on that active client. Context edits need context read access.
 A question, message or draft needs `mcp:editar` to prepare. No preparation sends or approves anything.
 For requests the asking person can read their own. The answering area needs context edit or confirm rights.
-The walk uses client questions. Office questions without a client are **not looked at yet**.
+For a question with no external client, `ask_area` uses «La oficina» and its own permissions.
+The connector asks for clarification if the office question names a client. Only the person can send it.
 
 In **Mi perfil → Tu agente**, Read and Prepare mean the group buttons «Leer» and «Preparar cambios».
 Separate means the person presses that one line. The line is the operation ID unless another is named.
@@ -47,36 +48,41 @@ Context and MCP levels are chosen when connecting. The last two columns give the
 and whether the walk cuts the connection during the answer. Install means the installation enables the feature.
 None in Switch means there is no separate program to turn off. Pending means **not looked at yet**.
 
-The walk checks guest access and loss of MCP permission on the whole tool list. For `whoami`, `page_guide`,
-`list_my_changes`, `list_client_changes` and `withdraw_change`, these two refusals on direct calls are **not looked at yet**.
+The walk checks direct calls as well as discovery. Queued means the portal has received the call and learns of
+the cut while the work waits for access, before the portal can read the item or change it.
+Permissions and Identity mark the connector's live lookup. On these four tools a retry after disconnection gets HTTP 401.
+Before returning either history, the connector asks for the person's permissions again. If the answer changed or
+is unavailable, it refuses the entire result. Both histories and the fixed page guide also check that the connection
+is still active after the final lookup.
+For `write_page` a second cut during compilation keeps the last working preview and saves the source for retry.
 The walk checks change ownership on withdrawal, and the original connection and client on history.
 A shared calendar, a shared mailbox or a team list can legitimately return a colleague’s work.
 
 <!-- agent operations -->
 | Operation | Person | Tu agente | Client | Colleague | Guest | Switch | Cut |
 |---|---|---|---|---|---|---|---|
-| `whoami` | mcp:leer | At connection | No, identity | Own profile | None | None | Pending |
-| `list_my_changes` | mcp:leer | At connection | Per project | Own connection | None | None | Pending |
-| `list_client_changes` | mcp:leer | Source area | Per event | Own scope | None | Install | Pending |
+| `whoami` | mcp:leer | At connection | No, identity | Own profile | None | None | Permissions |
+| `list_my_changes` | mcp:leer | At connection | Per project | Own connection | None | None | Permissions |
+| `list_client_changes` | mcp:leer | Source area | Per event | Own scope | None | Install | Permissions |
 | `how_to_in_oiksys` | mcp:leer | At connection | No, guides | Own menu | None | None | Checked |
-| `list_app_reads` | mcp:leer | At connection | No, catalogue | Own choices | None | None | Pending |
+| `list_app_reads` | mcp:leer | At connection | No, catalogue | Own choices | None | None | Checked |
 | `read_app` | mcp:leer | Read below | By read | By read | None | By row | By row |
 | `prepare_change` | mcp:editar | Change below | By change | By change | None | By row | By row |
-| `withdraw_change` | mcp:editar | MCP write | No, pending ID | Own connection | None | None | Pending |
-| `get_client_context` | context:leer | Context read | Yes | Shared facts | None | None | Pending |
-| `propose_client_facts` | context:editar | Context + MCP write | Yes | Own proposals | None | None | Pending |
-| `ask_area` | context:leer | Context + MCP write | Yes | Unsent is private | None | None | Pending |
-| `my_requests` | context:leer | Context + MCP write | Yes | Own or area | None | None | Pending |
-| `prepare_message` | context:leer | Context + MCP write | Yes | Own turn or area | None | None | Pending |
-| `draft_answer` | context:editar | Context + MCP write | Yes | Answering area | None | None | Pending |
+| `withdraw_change` | mcp:editar | MCP write | No, pending ID | Own connection | None | None | Queued |
+| `get_client_context` | context:leer | Context read | Yes | Shared facts | None | None | Queued |
+| `propose_client_facts` | context:editar | Context + MCP write | Yes | Own proposals | None | None | Queued |
+| `ask_area` | context:leer | Context + MCP write | Yes | Unsent is private | None | None | Queued |
+| `my_requests` | context:leer | Context + MCP write | Yes | Own or area | None | None | Queued |
+| `prepare_message` | context:leer | Context + MCP write | Yes | Own turn or area | None | None | Queued |
+| `draft_answer` | context:editar | Context + MCP write | Yes | Answering area | None | None | Queued |
 | `search_oiksys` | mcp:leer | Read oiksys.search@1 | Per source | Own results | None | oiksys | Checked |
 | `what_was_done` | mcp:leer + admin | Separate oiksys-activity.read@1 | Per source | Admins only | None | oiksys-activity | Checked |
 | `my_home` | mcp:leer | Read oiksys-home.read@1 | Per source | Own inbox | None | oiksys-home | Checked |
-| `leave_in_home` | Source read | Read oiksys-home.leave@1 + source | No, personal item | Own item | None | oiksys-home | Pending |
-| `page_guide` | mcp:leer | At connection | No, static guide | Same guide | None | Install | Pending |
+| `leave_in_home` | Source read | Read oiksys-home.leave@1 + source | No, personal item | Own item | None | oiksys-home | Checked |
+| `page_guide` | mcp:leer | At connection | No, static guide | Same guide | None | Install | Identity |
 | `list_pages` | mcp:leer | Separate oiksys-pages.draft@1 | No, source | Own drafts | None | Install | Checked |
 | `read_page` | mcp:leer | Separate oiksys-pages.draft@1 | No, source | Own drafts | None | Install | Checked |
-| `write_page` | mcp:leer | Separate oiksys-pages.draft@1 | No, source | Own drafts | None | Install | Pending |
+| `write_page` | mcp:leer | Separate oiksys-pages.draft@1 | No, source | Own drafts | None | Install | Queued + build |
 | `plane-tasks.mine@1` | plane-tasks:leer | Read | Yes | Own assignments | None | plane-tasks | Checked |
 | `plane-tasks.team@1` | plane-tasks:leer | Separate | Yes | Open team tasks | None | plane-tasks | Checked |
 | `plane-tasks.finish@2` | plane-tasks:terminar | Prepare | Yes | Own tasks | None | plane-tasks | Checked |

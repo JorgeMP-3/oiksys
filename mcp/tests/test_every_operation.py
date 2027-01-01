@@ -6,12 +6,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
+import httpx
 import pytest
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from sqlmodel import Session
 
-from plane_mcp import anuncios, installation
+from plane_mcp import anuncios, installation, tokens
 from plane_mcp.config import get_settings
 from plane_mcp.db import _engine
 from plane_mcp.identity import AgentCall
@@ -21,10 +22,10 @@ from plane_mcp.models import AgentAction, AgentConnection
 from plane_mcp.oiksys_permissions import PermissionSnapshot, RegistrySnapshot
 from plane_mcp.oiksys_tool_policies import CRM_SERVICE_TOOLS, MODULE_POLICIES, POLICIES, PROJECT_SCOPED
 from test_agent_connections import LUIS, MARTA, connected, portal, rpc  # noqa: F401
-from test_client_context import allow
+from test_client_context import HIDDEN, allow
 from test_event_subscription import CL_A, CL_B, _notice
 from test_oiksys_listings import A, B, P1, P3, Native, page, row
-from test_requests_tools import desk  # noqa: F401
+from test_requests_tools import desk, ok, request, use  # noqa: F401
 
 pytestmark = pytest.mark.oiksys_guard
 CONTRACT = Path(__file__).parents[2] / "docs/contracts/oiksys-app-reads-v1.md"
@@ -198,6 +199,133 @@ def test_private_guide_and_client_notices(portal, monkeypatch):
     monkeypatch.setattr(get_settings(), "page_drafts", False)
     without = {tool.name for tool in asyncio.run(MCPServer.list_tools(PlaneMCP().server))}
     assert not {"list_pages", "read_page", "write_page", "page_guide"} & without
+
+
+def test_question_for_the_office(use, desk):
+    office = {"id": HIDDEN, "name": "La oficina"}
+    desk.clients[HIDDEN] = (office["name"], [])
+    question = "¿Dónde pedimos vacaciones?"
+    desk.says["ask"] = ok(request=request("prepared", client=office, question=question))
+    answer = use("ask_area", client=office["name"], area="accounts", question=question)
+    assert (answer["result"], answer["request"]["client"]) == ("prepared", office["name"])
+    assert [item["client_id"] for item in desk.did("ask")] == [HIDDEN]
+    # The office is shared. A question naming a customer goes back for clarification.
+    named = use("ask_area", client=office["name"], area="accounts", question="¿Cómo paga la Panadería Calamiga?")
+    assert named["result"] == "names_a_client"
+    assert len(desk.did("ask")) == 1
+
+
+HISTORIES = ("list_my_changes", "list_client_changes")
+
+
+@pytest.mark.parametrize(("case", "name"), [
+    (case, name)
+    for case in ("guest", "permission removed", "connection ends")
+    for name in ("whoami", "page_guide", *HISTORIES)
+] + [
+    (case, name)
+    for case in ("MCP read lost", "source read lost", "permissions unavailable")
+    for name in HISTORIES
+] + [("end during final lookup", name) for name in ("page_guide", *HISTORIES)])
+def test_direct_call(name, case, portal, monkeypatch):
+    """Call the installed tool over MCP, including the tools whose installation switch defaults to off."""
+    enabled(monkeypatch)
+    bridge = PlaneMCP()
+    connection, pair = connected()
+    allow(connection, anuncios="read", crm="read")
+    now = datetime.now(timezone.utc)
+    with Session(_engine) as db:
+        db.add(_notice(CL_A, now))
+        db.add(AgentAction(user_id="person:" + MARTA, person_id=MARTA, connection_id=UUID(connection).hex,
+                           client_name="Codex", tool="create_analysis_comment", area="analysis",
+                           summary="Cartel del domingo", projects=json.dumps([P1])))
+        db.commit()
+
+    scopes = {"mcp": {"leer": "*"}, "anuncios": {"leer": "*"}, "crm": {"leer": "*"}}
+    args = {"since": now.date().isoformat()} if name == "list_client_changes" else {}
+    field = {"whoami": "user_id", "page_guide": "guide", "list_my_changes": "changes", "list_client_changes": "cambios"}[name]
+    testing = False
+    lookups = 0
+    read_registry = False
+    reached = False
+
+    def end():
+        nonlocal reached
+        if not testing or reached:
+            return
+        with Session(_engine) as db:
+            tokens.revoke_connection_tokens(db, UUID(connection).hex, "person")
+            db.commit()
+        reached = True
+
+    async def current(person):
+        nonlocal lookups
+        lookups += 1
+        if case == "connection ends" or (case == "end during final lookup" and (read_registry or name == "page_guide")):
+            end()
+        if case == "permissions unavailable" and read_registry:
+            return None
+        return PermissionSnapshot('"walk"', {} if person in portal.guests else dict(scopes))
+
+    async def registry():
+        nonlocal read_registry
+        # The connector has already received the permissions it will use to filter the rows.
+        if testing:
+            read_registry = True
+            if case == "MCP read lost":
+                scopes.pop("mcp")
+            elif case == "source read lost":
+                scopes.pop("crm" if name == "list_client_changes" else "anuncios")
+        return RegistrySnapshot(1, frozenset({CL_A}), {P1: CL_A}, frozenset())
+
+    identity = mcp._identity.current
+
+    async def person(*args, **kwargs):
+        result = await identity(*args, **kwargs)
+        if name == "page_guide" and case == "connection ends":
+            end()
+        return result
+
+    monkeypatch.setattr(mcp._identity, "current", person)
+    monkeypatch.setattr(mcp._permissions, "snapshot", current)
+    monkeypatch.setattr(mcp._permissions, "registry", registry)
+
+    async def run():
+        nonlocal testing
+        async with bridge.run(), httpx.AsyncClient(transport=httpx.ASGITransport(app=bridge), base_url="http://localhost:8000") as client:
+            bridge._identity, bridge._permissions = mcp._identity, mcp._permissions
+
+            async def call():
+                return await rpc(client, pair, "tools/call", name=name, arguments=args)
+
+            first = (await call()).json()["result"]
+            assert not first["isError"] and first["structuredContent"][field], name
+            if name != "whoami":
+                assert lookups == (2 if name in HISTORIES else 1)
+            testing = True
+            if case == "guest":
+                portal.guests.add(MARTA)
+            elif case == "permission removed":
+                scopes.pop("mcp")
+            response = await call()
+            if case in ("connection ends", "end during final lookup"):
+                assert reached, name
+                again = await call()
+                assert again.status_code == 401, name
+            return first["structuredContent"][field], response
+
+    expected, response = asyncio.run(run())
+    if response.status_code == 401:
+        return
+    result = response.json()["result"]
+    received = result.get("structuredContent", {}).get(field)
+    if received == expected:
+        pytest.fail(f"{name} returned the full permitted result during {case}")
+    assert result["isError"] and not result.get("structuredContent"), name
+    if name != "whoami":
+        assert "Permission denied" in response.text, name
+    for private in (MARTA, CL_A, "Cartel del domingo"):
+        assert private not in response.text, name
 
 
 async def walk_optional(bridge, call, guest_call, names, access, monkeypatch):

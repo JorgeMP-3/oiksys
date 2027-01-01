@@ -20,27 +20,27 @@ function row(group, id, permission, line, client, colleague, program, cut) {
   rows.set(id, { group, id, permission, line, client, colleague, program, cut });
 }
 const direct = "At connection", context = "Context read", questions = "Context + MCP write", personal = "No, personal";
-row("connector", "whoami", "mcp:leer", direct, "No, identity", "Own profile");
-row("connector", "list_my_changes", "mcp:leer", direct, "Per project", "Own connection");
-row("connector", "list_client_changes", "mcp:leer", "Source area", "Per event", "Own scope", "installation");
+row("connector", "whoami", "mcp:leer", direct, "No, identity", "Own profile", null, "permissions");
+row("connector", "list_my_changes", "mcp:leer", direct, "Per project", "Own connection", null, "permissions");
+row("connector", "list_client_changes", "mcp:leer", "Source area", "Per event", "Own scope", "installation", "permissions");
 row("desk", "how_to_in_oiksys", "mcp:leer", direct, "No, guides", "Own menu", null, "last check");
-row("tasks", "list_app_reads", "mcp:leer", direct, "No, catalogue", "Own choices");
+row("tasks", "list_app_reads", "mcp:leer", direct, "No, catalogue", "Own choices", null, "after access");
 row("connector", "read_app", "mcp:leer", "Read below", "By read", "By read");
 row("connector", "prepare_change", "mcp:editar", "Change below", "By change", "By change");
-row("connector", "withdraw_change", "mcp:editar", "MCP write", "No, pending ID", "Own connection");
-row("requests", "get_client_context", "context:leer", context, "Yes", "Shared facts");
-row("requests", "propose_client_facts", "context:editar", questions, "Yes", "Own proposals");
-row("requests", "ask_area", "context:leer", questions, "Yes", "Unsent is private");
-row("requests", "my_requests", "context:leer", questions, "Yes", "Own or area");
-row("requests", "prepare_message", "context:leer", questions, "Yes", "Own turn or area");
-row("requests", "draft_answer", "context:editar", questions, "Yes", "Answering area");
+row("withdraw", "withdraw_change", "mcp:editar", "MCP write", "No, pending ID", "Own connection", null, "in queue");
+row("requests", "get_client_context", "context:leer", context, "Yes", "Shared facts", null, "in queue");
+row("requests", "propose_client_facts", "context:editar", questions, "Yes", "Own proposals", null, "in queue");
+row("requests", "ask_area", "context:leer", questions, "Yes", "Unsent is private", null, "in queue");
+row("requests", "my_requests", "context:leer", questions, "Yes", "Own or area", null, "in queue");
+row("requests", "prepare_message", "context:leer", questions, "Yes", "Own turn or area", null, "in queue");
+row("requests", "draft_answer", "context:editar", questions, "Yes", "Answering area", null, "in queue");
 row("desk", "search_oiksys", "mcp:leer", search, "Per source", "Own results", "oiksys", "last check");
 const activity = "oiksys-activity.read@1";
 row("activity", "what_was_done", "mcp:leer", activity, "Per source", "Admins only", "oiksys-activity", "last check");
 row("desk", "my_home", "mcp:leer", home, "Per source", "Own inbox", "oiksys-home", "last check");
-row("waiting", "leave_in_home", "mail:leer", "oiksys-home.leave@1", "No, personal item", "Own item", "oiksys-home");
-row("connector", "page_guide", "mcp:leer", direct, "No, static guide", "Same guide", "installation");
-for (const id of ["list_pages", "read_page", "write_page"]) row("pages", id, "mcp:leer", pages, "No, source", "Own drafts", "installation", id === "write_page" ? null : "last check");
+row("waiting", "leave_in_home", "mail:leer", "oiksys-home.leave@1", "No, personal item", "Own item", "oiksys-home", "after access");
+row("connector", "page_guide", "mcp:leer", direct, "No, static guide", "Same guide", "installation", "identity");
+for (const id of ["list_pages", "read_page", "write_page"]) row("pages", id, "mcp:leer", pages, "No, source", "Own drafts", "installation", id === "write_page" ? "in queue" : "last check");
 
 function app(group, id, colleague, client = "Yes") {
   const card = cards.get(id);
@@ -90,15 +90,20 @@ function consent({ id, line }, apart) {
 
 export const contract = new URL("docs/contracts/oiksys-app-reads-v1.md", root);
 export const start = "<!-- agent operations -->", end = "<!-- end agent operations -->";
+const cutLabels = { "in queue": "Queued", permissions: "Permissions", identity: "Identity" };
+function cutAt(row) {
+  if (row.id === "write_page") return "Queued + build";
+  if (row.cut) return cutLabels[row.cut] ?? "Checked";
+  return ["read_app", "prepare_change"].includes(row.id) ? "By row" : "Pending";
+}
 export async function table() {
   const { apart } = await import("../public/_frame/v1/agents-model.js");
   const lines = [start, "| Operation | Person | Tu agente | Client | Colleague | Guest | Switch | Cut |",
     "|---|---|---|---|---|---|---|---|"];
   for (const r of rows.values()) {
     const gate = r.program === "installation" ? "Install" : r.program ?? (["read_app", "prepare_change"].includes(r.id) ? "By row" : "None");
-    const cut = r.cut ? "Checked" : ["read_app", "prepare_change"].includes(r.id) ? "By row" : "Pending";
     const person = r.id === "leave_in_home" ? "Source read" : r.id === "mail.home@1" || r.line === activity ? r.permission + " + admin" : r.permission;
-    lines.push(["", "`" + r.id + "`", person, consent(r, apart), r.client, r.colleague, "None", gate, cut, ""].join(" | ").trim());
+    lines.push(["", "`" + r.id + "`", person, consent(r, apart), r.client, r.colleague, "None", gate, cutAt(r), ""].join(" | ").trim());
   }
   return [...lines, end].join("\n");
 }

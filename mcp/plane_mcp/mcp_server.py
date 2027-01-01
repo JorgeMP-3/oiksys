@@ -42,6 +42,7 @@ crm_person = ContextVar('crm_person', default=None)
 # The service runs one process. Its connections share these places.
 HEAVY_ANALYSIS = frozenset({'get_analysis_dealer_results', 'get_analysis_crm_gap_alert'})
 ADS_CLIENT_READS = anuncios.READS - {'list_analysis_clients', 'get_analysis_ad_link', 'get_analysis_workspace_wall'}
+HISTORIES = oiksys_listings.MULTI | {oiksys_listings.CLIENT_CHANGES}
 _heavy_people = set()
 _heavy_tasks = set()
 
@@ -112,6 +113,8 @@ def offered(name):
     areas = agent_connections.offered()
     if name == 'list_client_changes':
         return get_settings().events_enabled
+    if name == 'page_guide':
+        return get_settings().page_drafts
     if name == 'whoami' or name in PORTAL_DECIDES or areas == agent_connections.ALONE:
         return name == 'whoami' or name in PORTAL_DECIDES
     if isinstance(name, str) and name.startswith('cap_'):
@@ -425,8 +428,7 @@ class CompactMCPServer(MCPServer):
             if name not in POLICIES and name not in DYNAMIC_TOOLS:
                 result_status = 'denied'
                 raise ToolError('Permission denied')
-            listing = (name == oiksys_listings.PERSONAL or name == oiksys_listings.CLIENT_CHANGES or name in oiksys_listings.CATALOGS
-                       or name in oiksys_listings.MULTI)
+            listing = name in HISTORIES or name == oiksys_listings.PERSONAL or name in oiksys_listings.CATALOGS
             photo = scope = None
             if name in CRM_SERVICE_TOOLS:
                 crm_started = monotonic()
@@ -434,7 +436,8 @@ class CompactMCPServer(MCPServer):
                 permitted = person is not None and photo is not None and registry is not None
                 if permitted:
                     crm_token = crm_person.set((person, crm_started + 15))
-            elif listing:
+            elif listing or name == 'page_guide':
+                # The fixed guide has no portal handler to check the person's MCP permission.
                 person, photo, scope = await bridge.authorize_listing(call, name)
                 permitted = person is not None and photo is not None and scope is not None
             elif name in PORTAL_DECIDES:
@@ -525,6 +528,16 @@ class CompactMCPServer(MCPServer):
                         raise ToolError('Ad reporting timed out. Retry later.') from None
                 else:
                     result = await self._call_authorized(name, arguments, context)
+            # The histories used the first snapshot to filter rows. Discard them if it changed while we read.
+            if name in HISTORIES and await bridge.authorize_listing(call, name) != (person, photo, scope):
+                raise ToolError('Permission denied')
+            # The connection can end during the last portal lookup. Check locally after that await.
+            if name in HISTORIES or name == 'page_guide':
+                bearer = get_access_token()
+                if bearer:
+                    with Session(_engine) as session:
+                        if not tokens.live_token(session, bearer.token, 'access'):
+                            raise ToolError('Permission denied')
             if isinstance(result, InputRequiredResult):
                 result_status = 'pending'
                 elicitation.mode.set(None)
@@ -850,13 +863,7 @@ class PlaneMCP:
         photo = await self._permissions.snapshot(person.user_id)
         if not photo or photo.scopes.get('mcp', {}).get('leer') != '*':
             return person, None, None
-        if name in (oiksys_listings.PERSONAL, oiksys_listings.CLIENT_CHANGES):
-            return person, photo, '*'
-        if name in oiksys_listings.MULTI:
-            return person, photo, '*'
-        app = oiksys_listings.CATALOGS.get(name)
-        scope = photo.scopes.get(app, {}).get('leer')
-        return person, photo, scope
+        return person, photo, photo.scopes.get(app, {}).get('leer')
 
     async def registry_for_listing(self):
         return await self._permissions.registry() if self._permissions else None

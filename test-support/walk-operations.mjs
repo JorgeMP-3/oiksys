@@ -56,14 +56,25 @@ async function during(change, restore, run) {
 
 // At the return from the application the real portal still has to check the connection.
 // For a portal-wide read, end it at the second lookup with the invented connector.
-async function interrupt(t, f, cut, ask) {
+async function interrupt(t, f, cut, ask, expect = refused) {
   const { agent, wire } = f, fetch = globalThis.fetch, saved = wire.fails;
   let reached = false, calls = 0;
   const end = () => {
     reached = true;
     Object.assign(agent, { ended_at: 1_800_000_400, ended_by: "person" });
   };
-  if (cut === "last check") wire.fails = (method, path) => {
+  if (cut === "in queue" || cut === "after access") {
+    // The portal learns of a cut from its connection list even if a call is already in a transaction.
+    // Stop queued work before it can read or write. For a final check, let access succeed first.
+    const { ContextStore } = await import("../src/context.mjs"), original = ContextStore.prototype.holder;
+    t.mock.method(ContextStore.prototype, "holder", async function (tx, given) {
+      if (given.connection_id !== agent.id || reached) return original.call(this, tx, given);
+      const person = cut === "after access" && await original.call(this, tx, given);
+      end();
+      await this.cuts.read(async () => wire.connections);
+      return person || original.call(this, tx, given);
+    });
+  } else if (cut === "last check") wire.fails = (method, path) => {
     if (path === "people/" + agent.person_id && ++calls === 2) end();
     return saved(method, path);
   };
@@ -75,7 +86,7 @@ async function interrupt(t, f, cut, ask) {
   try {
     const answer = await ask();
     assert.ok(reached, "The call did not reach " + cut);
-    refused(answer);
+    expect(answer);
   } finally {
     wire.fails = saved;
     t.mock.restoreAll();
@@ -109,7 +120,7 @@ export async function walk(t, group, f, examples) {
     else if (example.ungranted) await check("not granted", example.ungranted);
     const set = clients => permission(f.owner, agent.person_id, r.permission, clients);
     await t.test("permission removed", () => during(() => set([]), () => set(example.restore ?? "*"),
-      () => unchanged(f, async () => (example.lost ?? refused)(await ask()))));
+      () => unchanged(f, async () => (example.lost ?? refused)(await (example.askLost ?? ask)()))));
     if (!r.client.startsWith("No,")) await check("hidden client", example.hidden);
     await check("colleague", example.colleague);
     await check("guest", async () => (example.guest ?? refused)(await example.ask(guest)));
@@ -119,12 +130,15 @@ export async function walk(t, group, f, examples) {
           refused(answer);
           assert.equal(answer.body.error.code, "program_off");
         }))(await ask()))));
-    if (r.cut) await check("connection ends during answer", async t => {
+    if (r.cut) await t.test("connection ends during answer", async t => {
       const fresh = await f.wire.connect(f.db, agent.person_id, { areas: agent.areas });
-      const lines = (await choices(api, agent)).filter(line => line.allowed && (line.id === r.line ||
-        line.id.startsWith(r.program + ".") && cards.get(line.id)?.tipo === "lectura"));
-      await allow(api, fresh, ...lines.map(line => line.id));
-      await interrupt(t, { ...f, agent: fresh }, r.cut, () => example.ask(fresh));
+      if (r.line.includes("@")) {
+        const lines = (await choices(api, agent)).filter(line => line.allowed && (line.id === r.line ||
+          line.id.startsWith(r.program + ".") && cards.get(line.id)?.tipo === "lectura"));
+        await allow(api, fresh, ...lines.map(line => line.id));
+      }
+      const call = example.prepareCut ? await example.prepareCut(fresh) : () => example.ask(fresh);
+      await unchanged(f, () => interrupt(t, { ...f, agent: fresh }, r.cut, call, example.cut));
     });
     await t.test("allowed", async () => {
       const body = ok(await ask());
