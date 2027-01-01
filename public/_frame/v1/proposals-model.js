@@ -239,7 +239,7 @@ export function createChanges({ send, home, away = () => false, unsent = unsentH
       const { reply, message, letter } = decision === "approve" ? list.parts[0] : {}, kind = message ? "message" : letter ? "letter" : reply ? "reply" : decision === "approve" && list.words ? "words" : null, text = kind && typed(draft(list));
       // With the words of the agent again, the server has to know that nothing of theirs is over them.
       if (kind) await unsent.ready(keyOf(list));
-      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" || decision === "answer" ? { seen: list.seen } : {}), ...(decision === "answer" ? { choice } : {}), ...(kind ? { text } : {}), ...(letter || kind === "words" ? { subject: typed(subject(list)) } : {}), ...(message && callsIn(message, text).length ? { everybody: true } : {}) }).catch(() => null), good = answer?.status === 200;
+      const answer = await send(PROPOSALS, { id, decision, ...(decision === "approve" || decision === "answer" ? { seen: list.seen } : decision === "discard" ? { at: list.at } : {}), ...(decision === "answer" ? { choice } : {}), ...(kind ? { text } : {}), ...(letter || kind === "words" ? { subject: typed(subject(list)) } : {}), ...(message && callsIn(message, text).length ? { everybody: true } : {}) }).catch(() => null), good = answer?.status === 200;
       if (good) { unsent.gone(keyOf(list)); back.delete(list.id); }
       if (decision === "approve" || decision === "answer") {
         since = now();
@@ -249,6 +249,10 @@ export function createChanges({ send, home, away = () => false, unsent = unsentH
       } else if (decision === "undo") {
         await load();
         if (!good && stateOf(key) === "approved") problems.set(key, answer?.status === 409 ? "begun" : "unsent");
+      } else if (decision === "discard" && answer?.status === 409) {
+        // Their agent has changed it, and this no was for the one before: what there is now is shown.
+        await load();
+        if (stateOf(key) === "prepared") problems.set(key, "changed");
       } else if (good || answer?.status === 404) await home.finished(key, decision === "read" ? "seen" : good ? "proposalDiscarded" : "proposalGone");
       else problems.set(key, "unsent");
     } finally { busy.delete(key); tell(); }

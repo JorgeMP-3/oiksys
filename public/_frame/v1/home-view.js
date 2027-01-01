@@ -70,6 +70,8 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     const chosen = open === row.key || view !== seen.view || performance.now() < calm || done?.key === front && !["left", "decided", "withdrawn"].includes(done.action);
     const one = { mark, at: row.at, why: null, until: 0, unseen: false, ...(before?.mark === mark ? before : {}) };
     if (before?.mark && mark && before.mark !== mark) one.why = before.at === row.at ? "changed" : "rewritten";
+    // What they were writing over is over, and the card says why: the key that they were about to press does not take their words away.
+    else if (before?.mark && row.source === "changes" && row.list.state === "ended") one.why = "over";
     else if (front && front !== row.key) one.why = !chosen && !isStacked() && !home.row(front) ? "other" : one.why === "other" ? null : one.why;
     looked.set(row.key, one);
     if (one.why && !one.until) rest(one, SEEN_IT);

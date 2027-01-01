@@ -334,7 +334,9 @@ export class Proposals {
           OR p.mail_read_grant IS NOT NULL AND NOT EXISTS (SELECT 1 FROM oiksys_app_read_grants g WHERE g.id=p.mail_read_grant)
           OR NOT EXISTS (SELECT 1 FROM oiksys_app_read_grants g WHERE g.id=p.grant_id)) RETURNING *`, [person, now - DAY]);
     for (const row of over) await this.record(tx, row, "expired");
-    const old = await tx.query("SELECT id FROM oiksys_proposals WHERE result='ended' AND subject IS NOT NULL AND ended<=$1", [now - WEEK]);
+    // And who one that its agent took back was for, once its day is over (`#leave`).
+    const old = await tx.query(`SELECT id FROM oiksys_proposals l WHERE result='ended' AND subject IS NOT NULL AND ended<=$1
+      OR result='expired' AND ended IS NOT NULL AND made<=$2 AND EXISTS (SELECT 1 FROM oiksys_proposal_parts p WHERE p.proposal_id=l.id AND p.shown IS NOT NULL)`, [now - WEEK, now - DAY]);
     if (over.length || old.length) await this.#forget(tx, [...over, ...old].map(row => row.id));
   }
   prune() {
@@ -360,9 +362,8 @@ export class Proposals {
   /** The connection of each list of today and, in `refused`, of each one that a program did not prepare. Discarding does not give one back. */
   async today(tx, person) {
     const since = this.now() - 26 * 3_600_000, day = this.context.day(this.now()), ofToday = rows => rows.filter(row => this.context.day(row.at) === day);
-    // One that was changed is one row, and was prepared as many times as the log says.
-    return { made: ofToday(await tx.query(`SELECT connection_id, made AS at FROM oiksys_proposals WHERE person_id=$1 AND made>$2
-        UNION ALL SELECT connection_id, at FROM oiksys_proposal_log WHERE person_id=$1 AND event='prepared' AND reason=$3 AND at>$2`, [person, since, CHANGED])),
+    // Each time that one was prepared is once in the log, in its day. The row of one that was changed only says the last.
+    return { made: ofToday(await tx.query("SELECT connection_id, at FROM oiksys_proposal_log WHERE person_id=$1 AND event='prepared' AND part_id IS NULL AND at>$2", [person, since])),
       refused: ofToday(await tx.query("SELECT connection_id, at FROM oiksys_proposal_log WHERE person_id=$1 AND event='not_prepared' AND at>$2", [person, since])) };
   }
   async withinLimit(tx, given, active, digest) {
@@ -406,18 +407,30 @@ export class Proposals {
       await this.permissions.lock(tx);
       const row = await this.#waitsFor(tx, given, given.change), mine = await unsentOf(tx, row.person_id, "change:" + row.id);
       await tx.run("UPDATE oiksys_proposals SET result='expired' WHERE id=$1", [row.id]);
-      if (mine) await this.#leave(tx, row, mine); else await this.#forget(tx, [row.id]);
+      if (isWorded(this.reads.actions.get(row.operation))) await this.#leave(tx, row, mine); else await this.#forget(tx, [row.id]);
       await this.record(tx, row, "expired", null, WITHDRAWN);
       return { result: "withdrawn", operation: row.operation };
     });
   }
-  /** Its person had corrected it, and had not said that they were done: their words stay in Inicio, over, until they have read that it was taken back. No agent hears of it (agent-home.mjs). */
-  async #leave(tx, row, { text, subject }) {
-    const [part] = await tx.query("SELECT id, things, shown FROM oiksys_proposal_parts WHERE proposal_id=$1", [row.id]), was = JSON.parse(part.shown), said = (one, before) => (typeof one === "string" && one.trim() ? one : before);
-    const shown = { ...was, text: said(text, was.text), waited: true }, title = said(subject, row.subject);
-    if (ownWords(this.reads.actions.get(row.operation))) shown.items[0].title = title;
+  /**
+   * Its agent took it back. The words of its person over it, `{ text, subject }`, stay in Inicio, over, until they have read that. Without any, only who it was for stays, seen by nobody, until the day that
+   * it had is over: what they were writing at that moment arrives after this, and goes there (`late`). No agent hears of either (agent-home.mjs).
+   * What they left blank is blank: the words of the agent never come back as theirs. `known`, a stamp of its title, tells theirs from it.
+   */
+  async #leave(tx, row, words) {
+    const [part] = await tx.query("SELECT id, things, shown FROM oiksys_proposal_parts WHERE proposal_id=$1", [row.id]), op = this.reads.actions.get(row.operation), titled = isTitled(op), { about, ...was } = JSON.parse(part.shown);
+    const { subject, known } = about ?? { subject: titled ? null : row.subject, known: version([row.subject]) }, put = one => (typeof one === "string" && one.trim() ? one : null);
+    const text = put(words?.text), title = titled ? put(words?.subject) : null, some = text !== null || title !== null && version([title]) !== known, blank = T.leftBlank, tasks = ownWords(op);
+    const shown = { ...was, text: some ? text ?? (tasks ? "" : blank.text) : "", waited: true, about: { subject, known } }, name = !some ? null : titled ? title ?? (tasks ? blank.title : blank.subject) : subject;
+    if (tasks) shown.items = [{ ...shown.items[0], title: name ?? "" }];
     await tx.run("UPDATE oiksys_proposal_parts SET state='stopped', outcome=$2, reason=$3, next=NULL, body=NULL, seals=NULL, people=NULL, shown=$4 WHERE id=$1", [part.id, JSON.stringify(Array(part.things).fill("none")), WITHDRAWN, JSON.stringify(shown)]);
-    await tx.run("UPDATE oiksys_proposals SET result='ended', subject=$2, decided=COALESCE(decided, $3), ended=$3 WHERE id=$1", [row.id, title, this.now()]);
+    await tx.run("UPDATE oiksys_proposals SET result=$2, subject=$3, decided=COALESCE(decided, $4), ended=COALESCE(ended, $4) WHERE id=$1", [row.id, some ? "ended" : "expired", name, this.now()]);
+  }
+  /** Words of its person that arrive when it does not wait any more. True if its agent had taken it back and they have not read that yet: then they are in Inicio. The caller holds the row. */
+  async late(tx, row, words) {
+    if (!(await tx.query("SELECT 1 FROM oiksys_proposal_parts WHERE proposal_id=$1 AND reason=$2 AND shown IS NOT NULL", [row.id, WITHDRAWN])).length) return false;
+    await this.#leave(tx, row, words);
+    return true;
   }
 
   /** What an agent is told of who could be meant is written down where everything that it is given of a client is. */
@@ -680,7 +693,7 @@ export class Proposals {
   async decide(person, input) {
     const answers = input?.decision === "answer", approve = answers || input?.decision === "approve";
     const editing = approve && !answers && Object.hasOwn(input, "text"), everybody = editing && Object.hasOwn(input, "everybody"), titled = editing && Object.hasOwn(input, "subject");
-    exactly(input, answers ? ["id", "decision", "seen", "choice"] : approve ? ["id", "decision", "seen", ...editing ? ["text"] : [], ...everybody ? ["everybody"] : [], ...titled ? ["subject"] : []] : ["id", "decision"]);
+    exactly(input, answers ? ["id", "decision", "seen", "choice"] : approve ? ["id", "decision", "seen", ...editing ? ["text"] : [], ...everybody ? ["everybody"] : [], ...titled ? ["subject"] : []] : ["id", "decision", ...input?.decision === "discard" && Object.hasOwn(input, "at") ? ["at"] : []]);
     if (everybody && input.everybody !== true) invalid();
     if (typeof input.id !== "string" || !UUID.test(input.id) || !["approve", "answer", "undo", "discard", "read"].includes(input.decision)) invalid();
     const [found] = await this.db.query("SELECT * FROM oiksys_proposals WHERE id=$1 AND person_id=$2", [input.id, person]);
@@ -710,6 +723,9 @@ export class Proposals {
       }
       if (row.result !== "prepared") hidden();
       if (!approve) {
+        // Their no is for what was on the screen too (`at`, when that was prepared), and it needs no connection. A page from before this does not say which one it had: its no is only good for one that never changed.
+        const other = Object.hasOwn(input, "at") ? input.at !== iso(row.made) : (await tx.query("SELECT 1 FROM oiksys_proposal_parts WHERE proposal_id=$1 AND shown::jsonb ? 'changed'", [row.id])).length > 0;
+        if (other) fail(409, "changed");
         await tx.run("UPDATE oiksys_proposals SET result='discarded', decided=$2 WHERE id=$1", [row.id, this.now()]);
         await this.#forget(tx, [row.id]);
         await this.record(tx, row, "discarded");

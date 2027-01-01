@@ -16,7 +16,7 @@ const logOf = async (db, id) => (await db.query("SELECT event, reason FROM oiksy
 test("after a yes nothing is changed nor taken back, also in its seconds, and only whoever prepared it does either", limit, async (t) => {
   const { company, wire, agent, member, owner, connect, lists } = await agency(t, start, { projects: work(), hold: 60_000 }), other = await connect(owner, people[0]);
   const finish = (input = {}, more = {}, who = agent) => company.prepare(who, { tasks: [{ item: at(bookshop, 70) }], ...input }, FINISH, more);
-  const { id } = good(await finish()), [old] = await lists(), decide = (one, decision) => member.api(LIST, "POST", { id: one.id, decision, ...(decision === "approve" ? { seen: one.seen } : {}) });
+  const { id } = good(await finish()), [old] = await lists(), decide = (one, decision) => member.api(LIST, "POST", { id: one.id, decision, ...(decision === "approve" ? { seen: one.seen } : decision === "discard" ? { at: one.at } : {}) });
   // Another agent, of the same person or of somebody else, and one that is of nobody: it is not there. What is not a name is not read.
   const second = Object.assign(await wire.connect(company.db, member.id), { areas: { ...agent.areas, mcp: "write" } });
   for (const who of [other, second]) assert.deepEqual(code(await company.withdraw(who, id)), NO_CHANGE);
@@ -82,4 +82,32 @@ test("one that takes the place of another is not one more that waits, and it is 
     SELECT $1, $2, $3, 'x', $4, 1, 'prepared', 'changed', $5 FROM generate_series(1, 29)`, [ids[0], member.id, agent.id, GIVE, company.now?.() ?? Date.now()]);
   assert.deepEqual(code(await give(11, { replaces: ids[0] })), [429, "proposal_limit", "day"]);
   assert.equal((await lists()).length, 10);
+});
+
+test("one that waits across midnight is one more of the day when it is changed, and not two", limit, async (t) => {
+  const night = Date.parse("2027-01-11T22:59:50Z");
+  t.mock.timers.enable({ apis: ["Date"], now: night });
+  const { company, agent, member, owner, connect } = await agency(t, start, { projects: work(), hold: 60_000 });
+  await connect(owner, people[0]);
+  const give = (n, more) => company.prepare(agent, { client: "Cubiertas Benimar", to: "Lucía Roble", title: "Tarea " + n, due: "2027-02-08", text: "Sin prisa." }, GIVE, more), { id } = good(await give(0));
+  t.mock.timers.setTime(night + 20_000);
+  good(await give(1, { replaces: id }));
+  await company.db.run(`INSERT INTO oiksys_proposal_log (proposal_id, person_id, connection_id, program, operation, things, event, reason, at)
+    SELECT $1, $2, $3, 'x', $4, 1, 'prepared', 'changed', $5 FROM generate_series(1, 38)`, [id, member.id, agent.id, GIVE, Date.now()]);
+  good(await give(2, { replaces: id }));
+  assert.deepEqual(code(await give(3, { replaces: id })), [429, "proposal_limit", "day"]);
+});
+
+test("a title that its person was writing for a task when it was taken back is there, and not the one of the agent", limit, async (t) => {
+  const { company, agent, member, owner, connect, lists } = await agency(t, start, { projects: work(), hold: 60_000 });
+  await connect(owner, people[0]);
+  const TITLE = "Enviar el presupuesto", give = async () => { good(await company.prepare(agent, { client: "Cubiertas Benimar", to: "Lucía Roble", title: TITLE, due: "2027-02-08", text: "" }, GIVE)); return (await lists()).at(-1); };
+  const keep = (one, words) => member.api(UNSENT, "PUT", { thing: "change:" + one.id, mark: randomUUID(), words: { seen: one.seen, ...words } });
+  const cards = async () => changeRows(good(await member.api(LIST)), "Europe/Madrid").map(({ list: { state, subject, parts: [{ text, items, client }] } }) => [state, subject, items[0].title, text, client.name]);
+  for (const [words, left] of [[{ subject: "Llamar antes", text: "" }, [["ended", "Llamar antes", "Llamar antes", "", "Cubiertas Benimar"]]], [{ subject: TITLE, text: "" }, []], [{ subject: "", text: "A las seis." }, [["ended", "Sin título", "Sin título", "A las seis.", "Cubiertas Benimar"]]]]) {
+    const one = await give();
+    good(await company.withdraw(agent, one.id));
+    assert.deepEqual([good(await keep(one, words)).over, await cards()], [true, left]);
+    if (left.length) good(await member.api(LIST, "POST", { id: one.id, decision: "read" }));
+  }
 });
