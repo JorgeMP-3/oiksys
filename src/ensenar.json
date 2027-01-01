@@ -1,0 +1,37 @@
+[
+  {
+    "titulo": "La carta que sale",
+    "cambia": "Bea pulsa «Enseñársela a Inés» y ve la carta como va a salir, con el cartel dentro. Cambia las palabras si quiere. Sale de su propio correo.",
+    "hoy": null,
+    "por_que": "Hoy Bea guarda la imagen, busca la dirección de Inés, escribe la carta, la adjunta, espera en su correo y vuelve a OikSys a aprobar. Lo hace tres o cuatro veces por semana.",
+    "abre": "ensenar.html"
+  },
+  {
+    "titulo": "Inés ha contestado",
+    "cambia": "Lo que ha escrito sale al lado del cartel que vio, y vuelve a ser lo primero que le espera a Bea. Nada se aprueba solo: Bea pide el cambio o aprueba.",
+    "hoy": null,
+    "por_que": "Hoy la respuesta llega a su correo y el cartel está en otro sitio. Bea copia lo que pide Inés y se lo pasa a Nora.",
+    "abre": "ensenar.html#contesta"
+  },
+  {
+    "titulo": "El botón, donde siempre",
+    "cambia": "Debajo de «Aprobar» y «Pedir un cambio». Sin nadie en la ficha del cliente, no sale.",
+    "hoy": null,
+    "por_que": "",
+    "abre": "ensenar.html#boton"
+  },
+  {
+    "titulo": "Mientras espera",
+    "cambia": "«La tiene Inés desde las 10:21»: lo ven también Nora y Luis. Si no contesta, a las 16:00 vuelve a la lista de Bea.",
+    "hoy": null,
+    "por_que": "",
+    "abre": "ensenar.html#la-tiene"
+  },
+  {
+    "titulo": "El cambio, ya escrito",
+    "cambia": "Al pulsar «Pedir un cambio», las palabras de Inés ya están dentro. Bea quita lo que sobre y se lo envía a Nora.",
+    "hoy": null,
+    "por_que": "",
+    "abre": "ensenar.html#cambio"
+  }
+]
