@@ -52,6 +52,11 @@ const texts = () => {
   for (let node; (node = walk.nextNode());) {
     if (node.nodeType === Node.TEXT_NODE) {
       const own = node.parentElement, field = own.closest("select");
+      // Empresa offers the names as buttons now. Keep the question with each option, just like a select.
+      if (own.matches(".co-choices:not([role]) > button")) {
+        found.push(`${own.closest("fieldset").querySelector("legend").textContent}: ${node.data}`);
+        continue;
+      }
       // What can be chosen is read with the name of its field: «Obra: Todas». Inside what is folded, `innerText` is empty.
       if (!own.closest("script, style, template, noscript")) found.push(field ? `${(field.labels?.[0]?.innerText || field.labels?.[0]?.firstElementChild?.textContent || field.getAttribute("aria-label") || "").split("\n")[0]}: ${node.data}` : node.data);
       continue;
