@@ -86,7 +86,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
       text: group === "idle" ? (target.kind === "role" ? p.takeIdleRole : p.takeIdle) : group === "taken" ? p.gives(whose, says(line.thing, line.actions, line.role)) : [stays, target.kind === "role" && f.take.of(target.people.filter((one) => !own.includes(one)).map(name)), end].filter(Boolean).join(" ") });
     if (group === "taken") admin.save();
   }
-  const limited = ({ kind, clients }) => ({ empty: () => A.limit.empty(listLabel()), all: () => A.limit.all(listLabel(), clients.length).replace(/^./, (letter) => letter.toUpperCase()) + ".", outside: () => A.limit.outside(listLabel(), names(clients)) }[kind]?.() ?? "");
+  const limited = ({ kind, clients }) => ({ each: () => A.limit.each, empty: () => A.limit.empty(listLabel()), all: () => A.limit.all(listLabel(), clients.length).replace(/^./, (letter) => letter.toUpperCase()) + ".", outside: () => A.limit.outside(listLabel(), names(clients)) }[kind]?.() ?? "");
   /** The same in a line of the page, where the clients that do not fit open and are named. */
   const told = (thing, actions, value, which = scope(thing, value)) => (thing.byClient && Array.isArray(value) && value.length > 4 && which === scope(thing, value) && state().has.clients === "ready" ? html`${says(thing, actions, value, "de")} ${namedList(names(value))}` : says(thing, actions, value, which));
   function lineOf(target, line, group, fixed) {

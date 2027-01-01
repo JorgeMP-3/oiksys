@@ -151,7 +151,11 @@ export function withinList({ owners }, value, limit) {
 }
 /** What the list does not let through of a permission: `empty`, all of it; `all`, «every client» is those of the list; `outside`, these ones. */
 export function limitOf(permits, target, thing, value) {
-  const limit = thing.byClient && thing.id !== LIST && some(value) ? listOf(permits, target) : "*", { value: left, outside } = withinList(permits, value, limit);
+  const scoped = thing.byClient && thing.id !== LIST && some(value);
+  const limit = scoped ? listOf(permits, target) : "*", { value: left, outside } = withinList(permits, value, limit);
+  // The template still decides what a new member gets. For the people already here
+  // a personal list replaces it, so no single list describes the whole role.
+  if (scoped && target.kind === "role" && target.people?.some(one => ownsList(permits, one.id))) return { value: left, kind: "each", clients: [] };
   return { value: left, kind: limit === "*" ? null : !limit.length ? "empty" : value === "*" ? "all" : outside.length ? "outside" : null, clients: limit === "*" ? [] : value === "*" ? limit : [...new Set(outside.map((id) => permits.owners.get(id) ?? id))] };
 }
 /**

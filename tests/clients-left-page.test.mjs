@@ -34,6 +34,17 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
       assert.doesNotMatch(text, /aprobar o pedir cambios/);
     };
 
+    // The role's own list is empty, but each member's list limits the applications it gives.
+    await page.goto(origin + "/equipo/?ver=puestos&abre=member");
+    const each = "Cada persona, solo con los clientes de su lista.";
+    await page.locator('[data-grant="context"]').getByText(each).waitFor();
+    await page.getByRole("button", { name: "Dar otra aplicación" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.locator("select").selectOption("context");
+    await dialog.getByText(each).waitFor();
+    assert.doesNotMatch(await dialog.innerText(), /No da ningún cliente/);
+    await page.keyboard.press("Escape");
+
     // Nobody chosen: the access is taken away all the same, and it goes on being said.
     await leaving(HUGO);
     await alone.getByRole("heading", { name: CAFE + " se queda sin nadie" }).waitFor();

@@ -59,7 +59,7 @@ export function rolesView(options) {
     const { permits: all, clients, has } = state(), limit = listOf(all, one);
     const count = has.clients === "ready" && thingOf(all, LIST) ? clientCount(clients, limit) : null;
     const why = reasons(all, one);
-    const opens = ({ thing, limit }) => thing.id !== LIST && (thing.id !== "mcp" || admin.agentsDoor) && limit.value.length;
+    const opens = ({ thing, limit }) => thing.id !== LIST && (thing.id !== "mcp" || admin.agentsDoor) && (limit.value.length || limit.kind === "each");
     const apps = [...new Set(why.given.filter(opens).map(line => line.thing))];
     return html`<section class="adm-role-card adm-row" data-role=${one.id} data-key=${one.id}>
       <h3>${one.label}</h3>${faces(one.people)}

@@ -294,6 +294,21 @@ test("the list «Clientes» is the limit of the others, and the page says it as 
   assert.equal(clientNamed({ clients: [{ id: NORTH, name: "Norte" }], archived: new Map(), has: { clients: "ready" }, permits: read }, PROJECT)[1], "Norte");
 });
 
+test("a role with personal lists describes each person's scope without giving a new member their clients", () => {
+  for (const id of ["studio", "admin"]) {
+    const role = { kind: "role", id, people: [{ ...ana, role: id }] };
+    const read = listed({ templates: { [id]: { crm: { leer: "*" } } }, exceptions: { [ANA]: { clientes: { leer: [NORTH] } } } });
+    const [list, crm, , agent] = read.apps;
+    assert.equal(limitOf(read, role, crm, "*").kind, "each");
+    assert.equal(limitOf(read, role, crm, [NORTH]).kind, "each");
+    assert.equal(limitOf(read, role, list, "*").kind, null);
+    assert.equal(limitOf(read, role, agent, "*").kind, null);
+    assert.deepEqual(limitOf(read, role.people[0], crm, "*").value, [NORTH]);
+    assert.deepEqual(outsideList(read, [role], role.people), []);
+    assert.deepEqual(limitOf(read, { kind: "role", id }, crm, "*"), { kind: "empty", value: [], clients: [] });
+  }
+});
+
 test("who has a client outside their list is named, once: the role, and each person with something of their own", () => {
   const templates = { studio: { clientes: { leer: [NORTH] }, tableros: { leer: [NORTH, SOUTH] }, crm: { leer: "*" } } }, role = { kind: "role", id: "studio" }, bea = { ...ana, id: NEW, name: "Bea" };
   const who = (exceptions, over = templates) => outsideList(listed({ templates: over, exceptions }), [role], [ana, bea]).map(({ one, clients, apps }) => [one.id, clients, apps]);
