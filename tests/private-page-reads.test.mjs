@@ -15,7 +15,7 @@ test("the private relay charges even cancelled reads before asking the portal, t
     capacidades: Object.fromEntries(capabilities.map(id => [id, { ruta: path + "/1/vera/" + id, query: [] }])) };
   const fetchImpl = async () => { network++; return Response.json({ id: "example", nombre: "test", version: "1" }); };
   const relay = createRelay(config, { origin: "https://portal.example", fetchImpl });
-  const ask = (capacidad, id = "one") => relay.attend({ v: 1, id, capacidad });
+  const ask = (capability, id = "one") => relay.attend({ v: 1, id, capacidad: capability });
   for (const id of capabilities) assert.ok((await ask(id)).ok);
   for (const id of capabilities) assert.ok((await ask(id)).ok);
   assert.equal(network, 24);
@@ -39,12 +39,12 @@ function sheet() {
   addEventListener("message", async event => {
     if (event.source !== parent || event.data?.tipo !== "oiksys-caja.v1/puerto") return;
     const port = event.ports[0], root = document.querySelector("#root");
-    for (const [id, capacidad] of Object.entries({
+    for (const [id, capability] of Object.entries({
       names: "bff.my-clients", people: "get_client_context", visits: "appointments.next@1", tasks: "plane-tasks.mine@1",
     })) {
       const result = await new Promise(resolve => {
         port.onmessage = event => resolve(event.data);
-        port.postMessage({ v: 1, id, capacidad });
+        port.postMessage({ v: 1, id, capacidad: capability });
       });
       root.dataset[id] = JSON.stringify(result.datos ?? { error: result.code });
     }
