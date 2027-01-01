@@ -41,6 +41,14 @@ In a [two-core lab with 4 GB](https://github.com/JorgeMP-3/oiksys/pull/170), ins
 
 **The whole day was rehearsed on 31 December 2026,** from an empty server, by two agents that had only the page of that day. The second got to a restored copy without asking: about 25 minutes of attention and 40 of waiting. OikSys with Citas, Campañas and Tareas, and Plane beside it, took 2.7 GB at most, with three people working. Real mail, a real private network and a real fingerprint were not tried.
 
+## If the power goes
+
+Give the server a few minutes after it starts. The portal and agents come back on their own, and unexpired sessions still work. [A long stop brings a DOWN email, then UP](fall-notice.md#when-each-mail-arrives).
+
+Check **Inicio** before asking again. Approved work can finish on its own. If a [private page](contracts/oiksys-private-pages-v1.md#through-the-same-mcp) was being built, ask the agent to retry the saved change.
+
+If the [nightly copy](nightly-copy.md#what-happens-every-night) was interrupted, check `sudo deploy/server/oiksys status`. The last good copy stays in place. The next one runs the following night.
+
 ## The first two weeks
 
 **Once the owner approves the people and dates**, each person privately drafts three answers to recurring office questions. Exclude client data, personal details and secrets. Wait for all nine. Remove the sample, explain **Ayuda** and the totals in the [Friday mail](weekly-count.md), then enable it. Invite the three as **Equipo**. Grant each the same four permissions only for **La oficina**. Help with the first sign-in and answer problems within one working day.
