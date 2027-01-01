@@ -10,7 +10,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from plane_mcp.config import get_settings
-from plane_mcp.mcp_server import PlaneMCP
+from plane_mcp.mcp_server import PlaneMCP, instructions
 from plane_mcp.oiksys_tool_policies import PAGE_TOOLS, RETIRED_TOOLS
 from plane_mcp.tools import pages
 
@@ -21,12 +21,20 @@ def test_installation_switch(monkeypatch):
     assert PAGE_TOOLS.isdisjoint(RETIRED_TOOLS)
     for enabled in (False, True):
         monkeypatch.setattr(get_settings(), 'page_drafts', enabled)
+        start = instructions()
+        assert ('list_pages' in start) is enabled
+        assert len(start) < 4096
         bridge = PlaneMCP()
         offered = {tool.name: tool for tool in asyncio.run(MCPServer.list_tools(bridge.server))}
         assert PAGE_TOOLS.intersection(offered) == (PAGE_TOOLS if enabled else set())
         if enabled:
             assert not offered['write_page'].annotations.read_only_hint
             assert offered['read_page'].annotations.read_only_hint
+            assert 'list_pages' in start[:600]
+            assert 'printable sheet' in offered['list_pages'].description
+            assert 'open tab' in offered['read_page'].description
+            assert 'nobody has looked' not in pages.GUIDE
+            assert 'compile' not in pages.GUIDE
 
 
 def test_connection_and_revision_come_from_different_places(monkeypatch):
