@@ -62,7 +62,7 @@ G = [
 # what exists today and changes place or goes away: his yes covers it, so he reads it beside the screen
 VA = {"nuestra-compartir.html": "<strong>La pregunta para ti:</strong> ¿te parece bien que cada uno comparta con su grupo sin preguntar, y que solo «Toda la agencia» necesite el sí de quien administra? Es lo que te recomiendo.",
       "ensenar.html": "<strong>La pregunta para ti:</strong> ¿lo construimos? Yo te recomiendo que sí, solo con correo, y que lo que conteste Inés no apruebe nada: aprueba siempre alguien de la agencia.",
-      "entrar.html": "<strong>Es la siguiente que se construye.</strong> En oscuro, como la ves tú, hoy casi no se leen los nombres «Correo» y «Contraseña». Eso se arregla antes, sin esperar al resto.",
+      "entrar.html": "<strong>Es la siguiente que se construye.</strong> En oscuro, como la ves tú, casi no se leían los nombres «Correo» y «Contraseña». Se corrigió el 1 de enero, y te llega con la siguiente actualización, sin esperar al resto.",
       "oficina.html": "Antes salía como un cliente, y tres agentes que hacían de empleados nuevos no la habrían buscado ahí. Yo la pondría además en la barra de arriba. Se ha construido sin eso, porque la barra la aceptaste con tres palabras.",
       "aplicaciones.html": "«Menú completo» ya no es una página: lo que tenía está aquí y en el menú de tu cara.",
       "perfil.html": "Se ha ido «Colores», porque el portal lleva siempre los de OikSys, y «Tu menú», porque ya no hay menú lateral. «Qué ve cada puesto» está en Administración.",
