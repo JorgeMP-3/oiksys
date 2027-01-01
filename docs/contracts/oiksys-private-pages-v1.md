@@ -166,7 +166,7 @@ declaration before a choice. A failed edit cannot change it. A build from an ear
 one made after a rollback, has only the original three reads. A declared name grants nothing by itself.
 
 The template exports `usePageRead(name)` from `./page`. Call it once for the list. The frame supplies
-no arguments. The hook adds `status` (loading, ready or error) to `{items, message, unavailable}`.
+no arguments. For client lists the hook adds `status` (loading, ready or error) to `{items, message, unavailable}`.
 Every item includes `client_id` from the displayed directory. A missing row for a client in
 `unavailable` means unknown. Show the Spanish `message` when present. A missing consent also appears
 in the portal bar, even when the page ignores it. No installed application is contacted for Vera or Leo.
@@ -185,6 +185,32 @@ requests per read. An incomplete list carries a warning and all clients are mark
 The portal checks the document before and after the application answers. A changed grant, program
 version, client or project scope or changed contact data invalidates the open sheet. There is no new
 agent operation, switch, receipt in Inicio or entry in agent read history.
+
+### What waits in Inicio
+
+The literal `usePageRead("my_home")` declares a read of «Te esperan» and today's appointments.
+It uses [the writing connection's Inicio](oiksys-agent-home-v1.md), including the exact
+`oiksys-home.read@1` grant, the company’s Inicio switch, and each source’s current access.
+The portal names this read before «Con mis clientes» and in the personal view. Like all personal
+reads it requires both installation switches. Vera has work and a visit. Leo has an empty day.
+
+- `today` is the company's local date. `items` preserves the order of `my_home.waits`, including
+  tasks. Each row has `title`, `from`, `client` (name or empty string), `says` (the row's line
+  including a quoted change request when shown) and `withdrawn` (nothing to do). Do not filter
+  by date, sort again or add the tasks twice.
+- `day` carries today's appointments by time, with `time`, `title`, `client` and `past`.
+  Rows with a client outside the page's client list are omitted. No URLs, action identifiers,
+  message bodies, history or other sections of Inicio are returned.
+- Show `message` on screen and paper whenever present. A missing, disabled, failed or partial
+  source, a withheld row or a list limit can leave rows out. Up to 50 waiting rows and 40
+  appointments fit. An incomplete read with no rows is an error. Only `status: "ready"` with
+  no message and two empty lists means nothing waits and there are no appointments today.
+
+A page uses a separate rate limit from the agent with the same budget. It records no agent
+read or client context receipt. The portal checks the sources' permission and program versions
+again before returning data and before printing.
+
+### Read limits
 
 The trusted relay of each private document allows 12 reads in a rolling minute, at most two per
 read name. Even a cancelled attempt counts. The relay refuses the excess locally with 429 before

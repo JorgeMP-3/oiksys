@@ -45,27 +45,38 @@ export default {
     waiting: "Tu página está en cola. Ya he guardado los cambios.",
     private: "Borrador privado.", invented: "Datos inventados.", as: "Probar como",
     mine: "Con mis clientes", personal: "Estás viendo tus clientes.",
+    personalHome: "Estás viendo tus clientes. La página también puede leer lo que te espera en Inicio y tus citas de hoy.",
     explain: "Solo tu agente ha visto el código y, si eliges tus clientes, esta versión podrá leer tu nombre y los de los clientes que ambos veis cada vez que la abras.",
     explainReads: parts => `Solo tu agente ha visto el código. Si eliges tus clientes, la página podrá leer ${new Intl.ListFormat("es").format(["tu nombre", "los de tus clientes", ...parts])} si tu agente tiene acceso.`,
     details: {
       "get_client_context": "sus contactos y teléfonos",
       "appointments.next@1": "sus próximas citas",
       "plane-tasks.mine@1": "tus tareas pendientes",
+      my_home: "lo que te espera en Inicio y tus citas de hoy",
     },
     missing: {
       "appointments.next@1": "El agente que hizo esta página no tiene acceso a las citas.",
       "plane-tasks.mine@1": "El agente que hizo esta página no tiene acceso a tus tareas.",
+      my_home: "El agente que hizo esta página no tiene acceso a Inicio.",
     },
     partial: {
       "appointments.next@1": "No se pueden consultar las citas de algunos clientes.",
       "plane-tasks.mine@1": "Puede que falten tareas de algunos clientes.",
+      my_home: "Puede que falten cosas de Inicio. Compruébalo allí.",
     },
     failed: {
       "appointments.next@1": "No se han podido consultar las citas.",
       "plane-tasks.mine@1": "No se han podido consultar tus tareas.",
+      my_home: "No se ha podido consultar Inicio. Comprueba allí qué te espera.",
     },
     noKey: "Conecta tu cuenta de Plane para ver tus tareas.",
     examples: {
+      waits: [
+        { title: "Cartel de la temporada", from: "Campañas", says: "Mar lo necesita hoy" },
+        { title: "¿A qué hora llega el pedido?", from: "Preguntas", says: "Álex espera tu respuesta" },
+        { title: "Enviar el presupuesto", from: "Tareas", says: "Para hoy" },
+      ],
+      visit: "Revisar el catálogo",
       names: ["Mar Soler", "Álex Nieto", "Inés Río", "Pablo Olmo", "Alicia Salas", "Iván Grau", "Ana Mora", "Lola Prado", "Elena Alba", "Lucas Gil", "Marta Pons", "Alba Luz"],
       tasks: ["Enviar el presupuesto", "Revisar el calendario", "Confirmar la entrega", "Preparar las fotos"],
       states: ["Por hacer", "En curso"],

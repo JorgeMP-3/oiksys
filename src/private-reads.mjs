@@ -1,5 +1,6 @@
 // A private page may ask for these projections only. No inputs, client selection,
 // URLs, descriptions, mail or changes come from its frame.
+import { localDay } from "../public/_frame/v1/home-model.js";
 import { programState } from "./agent-programs.mjs";
 import { permitted } from "./app-reads.mjs";
 import { resultOf } from "./app-read-schema.mjs";
@@ -11,7 +12,8 @@ const apps = {
   [NEXT]: { owner: "appointments", project: ({ date, time }) => ({ date, time }) },
   [TASKS]: { owner: "plane-tasks", project: ({ title, state, due }) => ({ title, state, due }) },
 };
-const ids = [CONTACTS, ...Object.keys(apps)];
+export const PAGE_HOME = "my_home";
+const ids = [CONTACTS, ...Object.keys(apps), PAGE_HOME];
 
 // A quoted literal declares a read, even in a comment. A dynamically constructed
 // name cannot enable one. The portal shows the whole declaration before a choice.
@@ -28,7 +30,14 @@ function answer(items, message = "", unavailable = []) {
   return { items, message, unavailable };
 }
 
-export function exampleRead(id, alias, clients, now) {
+export function exampleRead(id, alias, clients, now, timeZone) {
+  if (id === PAGE_HOME) {
+    const today = localDay(new Date(now), timeZone);
+    const { waits, visit } = words.examples;
+    if (alias === "leo") return { today, items: [], day: [], message: "" };
+    return { today, items: waits.map((one, i) => ({ ...one, client: clients[i].name, withdrawn: false })),
+      day: [{ time: "11:30", title: visit, client: clients[0].name, past: false }], message: "" };
+  }
   const { names, tasks, states } = words.examples;
   const start = alias === "vera" ? 0 : 9;
   const day = n => new Date(now + (n + 1) * 86400000).toISOString().slice(0, 10);
@@ -43,7 +52,7 @@ export function exampleRead(id, alias, clients, now) {
 
 // Use the same current app, program switch, grant, client and project check as
 // read_app. Include the complete scope in the document mark, never the app answer.
-export async function pageScope(tx, reads, given, held, requested, clients) {
+export async function pageScope(tx, reads, given, held, requested, clients, connection) {
   const mark = [], missing = [], calls = new Map(), visible = new Set(clients.map(one => one.id));
   let contacts;
   for (const id of requested) {
@@ -52,6 +61,20 @@ export async function pageScope(tx, reads, given, held, requested, clients) {
       contacts = await tx.query(`SELECT client_id, name, nullif(phone, '') AS phone FROM oiksys_client_contacts
         WHERE client_id = ANY($1) ORDER BY client_id, created_at, id`, [[...visible]]);
       mark.push([id, contacts]);
+      continue;
+    }
+    if (id === PAGE_HOME) {
+      const op = reads.home?.op;
+      if (!op || !held.has(op) || !permitted(held.who, op) || !(await programState(tx, op.dueno)).enabled) {
+        missing.push(words.missing[id]);
+        mark.push([id, null]);
+        continue;
+      }
+      // Include the grants, programs and client scopes of Inicio's sources in
+      // the document check so a change also invalidates a sheet about to print.
+      const scope = await reads.home.scope(tx, given, connection);
+      mark.push([id, scope.mark]);
+      calls.set(id, { given });
       continue;
     }
     const op = reads.reads.get(id);
@@ -77,6 +100,15 @@ export async function pageScope(tx, reads, given, held, requested, clients) {
 export async function pageAnswer(reads, { contacts, calls, visible }, id) {
   if (id === CONTACTS) return answer(contacts);
   const known = calls.get(id);
+  if (id === PAGE_HOME) {
+    if (known) {
+      try {
+        const { today, items, day, incomplete } = await reads.home.forPage(known.given, visible);
+        return { today, items, day, message: incomplete ? words.partial[id] : "" };
+      } catch { /* No answer is not an empty day. */ }
+    }
+    return { today: "", items: [], day: [], message: known ? words.failed[id] : words.missing[id] };
+  }
   if (!known) return answer([], words.missing[id], [...visible]);
   const { call, scope } = known, { op } = call;
   const allowed = new Set(scope.filter(one => !op.salida || one.project).map(one => one.id));

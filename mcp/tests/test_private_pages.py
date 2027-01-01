@@ -32,6 +32,7 @@ def test_installation_switch(monkeypatch):
             assert offered['read_page'].annotations.read_only_hint
             assert 'list_pages' in start[:600]
             assert 'printable sheet' in offered['list_pages'].description
+            assert 'usePageRead("my_home")' in pages.GUIDE and 'Te esperan' in pages.GUIDE
             assert 'open tab' in offered['read_page'].description
             for tool in ('write_page', 'read_page'):
                 assert 'one line with the link' in offered[tool].description
