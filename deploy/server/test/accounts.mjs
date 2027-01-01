@@ -354,9 +354,9 @@ async function checkPasswordPolicy() {
   await page.emulateMedia({ colorScheme: "dark" });
   let release;
   const pending = new Promise(resolve => { release = resolve; });
-  await page.route(url => url.pathname === "/api/v3/flows/executor/company-login/", async route => {
+  await page.route(url => url.origin === login && url.pathname === "/api/v3/flows/executor/company-login/", async route => {
     await pending;
-    await route.fallback();
+    await route.continue();
   }, { times: 1 });
   try {
     await page.goto(origin + "/auth/oidc/login", { waitUntil: "domcontentloaded" });
