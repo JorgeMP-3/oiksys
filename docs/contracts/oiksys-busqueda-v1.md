@@ -84,7 +84,8 @@ is of the team, and nothing otherwise. A page shows its button only then.
 face or an icon), its name, and a line with what it is and of whom. A telephone is read there, without opening anything.
 
 - Before anything is written it has the clients of the person, read at that moment, and then the pages of their menu.
-  [The office](oiksys-proposed-texts-v1.md#what-is-missing) comes first among the clients and is labelled «Es de la oficina».
+  [The office](oiksys-proposed-texts-v1.md#what-is-missing) comes first among the clients, with the line of its own page, «Cómo hacemos las cosas aquí».
+  What is found inside it is labelled «Es de la oficina», because there the line says whose it is.
 - The order is: pages, clients, contacts, what waits, answers, tools, people and help. Six of each at most, and the line under them
   says where there are more. After the contacts, a group with something called as they wrote, with [all the words that count](#the-words) in its name, or some there and the rest in the line under it, that says of which client it is,
   goes before the ones that only speak of it: with «cartel de reyes», the piece «Cartel de Reyes» goes before a message that says it inside. And what has no other word in its name, before the rest: with
