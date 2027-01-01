@@ -131,6 +131,17 @@ async function walk(browser, origin, role) {
     const look = async (name) => { const title = (await dialog.last().locator("h2").first().innerText({ timeout: 2_000 }).catch(() => dialog.last().getAttribute("aria-label"))).trim(); opened.add(title); await read(`${at} ${name}: ${title}`); await fits(page, `${at} ${title}`); };
     const shut = async () => { for (let left = 5; left && await dialog.count(); left--) await page.keyboard.press("Escape"); };
     await page.route("**/*", deny);
+    // Creating now opens its own form in the directory. Read it and return before following the links in the list.
+    const create = page.locator(".ok-directory-search button"), form = page.locator(".ok-directory-new");
+    if (await create.isVisible()) {
+      await create.click();
+      const title = await form.locator("h2").innerText();
+      opened.add(title);
+      await read(at + " " + title);
+      await fits(page, at + " " + title);
+      await page.keyboard.press("Escape");
+      await form.waitFor({ state: "detached" });
+    }
     for (let i = 0; i < await openers.count(); i++) {
       const own = openers.nth(i), name = ((await own.getAttribute("aria-label")) ?? await own.innerText()).trim().split(":")[0];
       // One of each: every row of a list has the same ones.
