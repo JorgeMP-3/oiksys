@@ -25,9 +25,9 @@ The owner accepted these six blocks on 30 December 2026. Inside them, whoever le
 
 | What | Ends when | Limit |
 |---|---|---|
-| **The owner's walk** | They have gone through the invented agency, which has all that was joined in the night of 31 December, and said what they would change. It goes in the same day | Theirs |
-| **The next update of the invented agency** | «What has been done today?», asked by whoever runs the company, has an answer. The agent of somebody new tells them who invited them and with whom they work. A page prints what waits for its author. The installed portal says on its icon how many things wait. And whoever gives a colleague the client of somebody who leaves can add, with one box, what that person could do there. Twenty people at once no longer stand in line | 1 January, 18:00 |
-| **`main` moves again** | What joined in the night has its one review, with the table that says what each role may do through its agent, and the commit passes the whole suite | 1 January, 20:00 |
+| **The owner's walk** | They have gone through the invented agency, which since 1 January at 14:02 has all that was joined before noon, and said what they would change. It goes in the same day | Theirs |
+| **The next update of the invented agency** | What the owner corrects is in it, with the small things that came out since 14:02: a jump of Clientes on a phone, and the page where an account is opened, in dark | The day that they correct |
+| **`main` moves again** | The version of 14:02 passes the whole suite. One review is missing, of who may see what, in five changes of the night | The day after the owner says who may make it |
 
 Each piece has files of its own, and the limit is the machine. All of it is tried in one place, the invented agency.
 
