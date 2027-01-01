@@ -22,7 +22,7 @@
 .ok-work .ok-logo[data-on="light"] { padding: 8%; background: var(--ok-logo-ground); }
 .ok-work .ok-logo[data-on="dark"] { padding: 8%; background: var(--ok-fg); }
 [data-ok-mode="dark"] .ok-work .ok-logo[data-on="dark"] { padding: 0; background: none; }
-.ok-work .ok-logo.is-none { background: var(--c, var(--ok-accent)); color: var(--i, var(--ok-on-accent)); font: 780 calc(var(--s) * 0.56) / 1 var(--ok-font); letter-spacing: -0.02em; word-spacing: 0; }
+.ok-work .ok-logo.is-none { background: var(--c, #545a6b); color: var(--i, #fff); font: 780 calc(var(--s) * 0.56) / 1 var(--ok-font); letter-spacing: -0.02em; word-spacing: 0; }
 
 /* ── The work: whole, in rows of one height that fill the width ─────────── */
 .ok-work .ok-shot { display: block; width: 100%; height: auto; background: var(--ok-surface-2); object-fit: contain; }

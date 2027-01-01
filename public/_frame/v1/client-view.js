@@ -36,7 +36,7 @@ const dial = (phone) => "tel:" + phone.replace(/[^+0-9]/g, "");
  *   decided: (key: string) => boolean, asked: (texts: object[], client: string) => Set<string>, open: (series: object[], key: string, find: (key: string) => object | null, back?: object) => unknown }} o  `open`: a piece, large, over the page. `find`: that piece as it waits now.
  *   `decided`: whether this person has just answered about it. `asked`: the questions of a client that are said under a note of it
  */
-export function clientView({ clients, starting, lastSaid, data, blocks, known, readerAdmin, questionsForReaders, office, companyLogo, offered, card, people, decided, asked, blockOf, period, away, refOf, notRead, names, asking, fits, acts, draw, open }) {
+export function clientView({ clients, starting, lastSaid, data, blocks, known, readerAdmin, questionsForReaders, office, offered, card, people, decided, asked, blockOf, period, away, refOf, notRead, names, asking, fits, acts, draw, open }) {
   const ui = { shows: "all", all: new Set() }, moment = (iso) => momentOf(iso, Date.now(), data.time_zone), today = () => dayOf(new Date(), data.time_zone);
   const app = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id);
   const more = (id) => { ui.all.add(id); draw(); };
@@ -58,12 +58,11 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
     const answer = clients.answer("card"), ready = answer?.kind === "ready" ? answer : null, writes = Boolean(ready?.writes), own = ready?.card, contacts = ready ? card.contacts(one.id) : [];
     const looks = own ? { name: one.name, logo: own.logo, colour: own.colour } : one, few = some("people", contacts, PEOPLE), line = own?.line;
     const company = isCompany(one.name), moreLabel = company ? T.office.more : T.acts.more;
-    const mark = company && !looks.logo && companyLogo ? { name: one.name, logo: { src: companyLogo, width: 84, height: 84, on: "any" } } : looks;
     const said = clients.answer("context"), folder = !company && said?.kind === "ready" && folderOf(said.texts);
     const contactsOf = () => html`<ul class="ok-cl-people">${repeat(few, ({ id }) => id, (each, n) => person(each, !n, writes))}</ul>${rest("people", contacts, PEOPLE, T.lead.rest)}`;
     const doing = [...(writes ? [{ id: "card", label: T.acts.card, run: () => card.open(one.id, "card") }, ...company ? [] : [{ id: "contact", label: T.acts.contact, run: () => card.open(one.id, "contact") }]] : []), ...acts(one)];
     return html`<aside class="ok-cl-who" aria-label=${company ? one.name : T.who}>
-      <div class="ok-cl-top">${start ? starting.mark(start, mark) : logo(mark, "l")}
+      <div class="ok-cl-top">${start ? starting.mark(start, looks) : logo(looks, "l")}
         ${folder ? html`<a class="ok-cl-folder" href=${folder} title=${folder} target="_blank" rel="noopener noreferrer">
           <svg class="ok-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5h6.5l2 2.5H21v11H3z"/></svg><u>${T.folder}</u></a>` : nothing}
         ${menu({ title: moreLabel, items: doing, trigger: { label: moreLabel, icon: "dots", only: true, variant: "quiet" } })}</div>

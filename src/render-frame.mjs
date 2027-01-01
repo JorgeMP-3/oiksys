@@ -49,6 +49,12 @@ export function brandLockup({ site, mark, wordmark, form = BRAND_FORM }) {
 }
 
 /**
+ * Over which ground the logo of the company is seen where it is a picture, and not inlined (office-logo.js): what one that was sent as a picture
+ * says of itself, and a light one for a drawing with the colour of the text or with none, which a picture paints black.
+ */
+export const logoGround = (logo) => /^<svg [^>]*data-on="(\w+)"/.exec(logo.trim())?.[1] ?? (/currentcolor/i.test(logo) || !/\b(?:fill|stroke|stop-color)\s*[=:](?!\s*["']?none)/i.test(logo) ? "light" : "any");
+
+/**
  * The company's own logo, inlined so that its dark shapes (`currentColor`) follow light and dark, or "" when the
  * installation has none. `logo` is the text of its SVG, read by the build: only its root tag is touched, to give it the
  * frame's class and the company's name. One that somebody sent as a picture is a picture here too, with the ground it needs.

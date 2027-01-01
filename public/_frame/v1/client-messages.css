@@ -16,6 +16,11 @@
 .ok-message-check[data-signature="failed"] { flex: none; padding-inline: 0.375rem; background: var(--ok-bad-soft); color: var(--ok-bad); font-weight: 700; }
 .ok-message-check[data-signature="passed"] { flex-shrink: 4; }
 .ok-message-text b { font-weight: 640; }
+/* In one line, who wrote and when are whole. Whose signature it is goes after them, and if it does not fit, under them, never cut: a name of a site that is read by half deceives. */
+:is(.ok-message-strip, .ok-messages-phone) .ok-message-author:has(.ok-message-check) { flex-wrap: wrap; column-gap: 0.5rem; }
+:is(.ok-message-strip, .ok-messages-phone) .ok-message-author:has(.ok-message-check) > * { margin-left: 0; }
+:is(.ok-message-strip, .ok-messages-phone) .ok-message-author > time { flex: none; }
+:is(.ok-message-strip, .ok-messages-phone) .ok-message-check[data-signature="passed"] { order: 1; white-space: normal; overflow-wrap: anywhere; }
 .ok-message-status button { min-height: 2.75rem; padding: 0 0.25rem; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
 .ok-message-strip .ok-message { grid-template-columns: auto minmax(0, 1fr); }
 :is(.ok-message-strip, .ok-messages-phone) .ok-message-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }

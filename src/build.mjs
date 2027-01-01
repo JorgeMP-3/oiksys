@@ -11,7 +11,7 @@ import { appSheetPage, mobileGuidePage } from "./render-frame-sheets.mjs";
 import { interfaceGuidePage } from "./render-frame-guide.mjs";
 import { firstDayGuidePage } from "./render-frame-first-day.mjs";
 import PAGES from "../public/_frame/v1/pages.js";
-import { accessDeniedPage, appsPage, brandLockup, companyLogo, entryPage, frameManifest, installation, notFoundPage, toolsPage } from "./render-frame.mjs";
+import { accessDeniedPage, appsPage, brandLockup, companyLogo, entryPage, frameManifest, installation, logoGround, notFoundPage, toolsPage } from "./render-frame.mjs";
 import { IDENTITY_MODULES, MODULE_PATHS, INSTALLED } from "./modules.mjs";
 import { firstPaintCss, firstPaintPre } from "./frame-first-paint.mjs";
 import { videosManifest } from "./guides.mjs";
@@ -85,7 +85,8 @@ export async function build(outDir = join(root, "dist/oiksys"), { pluginsFile = 
   const [mark, wordmark, frameMark] = await Promise.all(["oiksys-mark-small.svg", "oiksys-wordmark.svg", "oiksys-mark.svg"].map(async (file) => (await readFile(join(root, "public/_frame/v1/brand", file), "utf8")).trim()));
   // OikSys goes first, with the company that uses it under it; the company's own logo is for the entry page.
   const frameBrand = brandLockup({ site, mark, wordmark }), logoPath = installation(site).logo;
-  const frameCompany = companyLogo({ site, logo: logoPath && (CHANGED?.logo ?? await readFile(join(installationPublic, logoPath), "utf8")) });
+  const ownLogo = logoPath && (CHANGED?.logo ?? await readFile(join(installationPublic, logoPath), "utf8")), frameCompany = companyLogo({ site, logo: ownLogo });
+  if (ownLogo) site.installation.logoOn = logoGround(ownLogo);
   // Incidencias has a card in Aplicaciones, but it does not enter the catalogue of the profile (apps.json).
   const extra = site.issuesEnabled ? [issuesApp] : [];
   const architectureFile = apps[0]?.architecture;

@@ -47,8 +47,8 @@ export function rolesView(options) {
     return controls.change(topic, setting, next, html`<span><b>${label}</b><small>${words}</small></span><i aria-hidden="true"></i>`,
       { role: role?.id, locked: fixed || required, on: required || on });
   }
-  function named(one) {
-    const name = one.mine ? A.you : one.name || A.unnamed;
+  function named(one, i) {
+    const name = one.mine ? i ? A.you.toLowerCase() : A.you : one.name || A.unnamed;
     const status = one.invite?.state === "prepared" ? "prepared" : one.status;
     return ["in", "plane"].includes(status) ? name : name + " (" + A.status[status] + ")";
   }

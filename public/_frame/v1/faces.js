@@ -3,6 +3,7 @@
 // Its styles are in pieces.css.
 import { html, nothing, svg } from "./lib/lit-html.js";
 import { keyed } from "./lib/directives/keyed.js";
+import { logoOf } from "./office-logo.js";
 import { vars } from "./set-vars.js";
 
 /** The first letter of the first two words, as the server writes them in the frame (src/frame-person.mjs). */
@@ -23,13 +24,16 @@ export const face = (person, size = "m") => html`<span class="ok-face is-${size}
 export const agentFace = (person, size = "m") => html`<span class="ok-agent is-${size}" aria-hidden="true"><svg viewBox="22 -3 72 106">${PIECE}</svg>${face(person, "s")}</span>`;
 
 /**
- * The logo of a client, whole in a square. Without one, its initial over its colour, or over the one of OikSys.
+ * The logo of a client, whole in a square. Without one, its initial over its colour, or over a neutral grey. «La oficina», which is the
+ * company itself, has the one of the company.
  * @param {{ name: string, logo?: { src: string, width: number, height: number, on: "light" | "dark" | "any" } | null, colour?: { value: string, ink: string } | null }} client
  * @param {"s" | "m" | "l"} [size]  28, 48 or 84 px
  */
-export const logo = ({ name, logo: own, colour }, size = "m") => (own
-  ? html`<span class="ok-logo is-${size}" data-on=${own.on} aria-hidden="true"><img src=${own.src} width=${own.width} height=${own.height} alt="" decoding="async"></span>`
-  : html`<span class="ok-logo is-${size} is-none" aria-hidden="true" ${vars({ "--c": colour?.value, "--i": colour?.ink })}>${initialsOf(name).slice(0, 1)}</span>`);
+export function logo(client, size = "m") {
+  const own = logoOf(client), { name, colour } = client;
+  return own ? html`<span class="ok-logo is-${size}" data-on=${own.on} aria-hidden="true"><img src=${own.src} width=${own.width} height=${own.height} alt="" decoding="async"></span>`
+    : html`<span class="ok-logo is-${size} is-none" aria-hidden="true" ${vars({ "--c": colour?.value, "--i": colour?.ink })}>${initialsOf(name).slice(0, 1)}</span>`;
+}
 
 const GLOW = 6_000;
 /** Marks for a moment what somebody has come to see. */

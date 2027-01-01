@@ -125,9 +125,9 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   }
   // Two clients with the same name are told apart by the end of their reference. What comes with only that name is of neither.
   const refOf = ({ id, name }) => { if (!id) return ui.clients?.filter((one) => one.name === name).length > 1 ? t.which.unsure : nothing; const ref = refsOf(ui.clients ?? []).get(id); return ref ? html` <small class="ok-ref">${t.which.ref(ref)}</small>` : nothing; };
-  // Its logo, when it has one, is with the clients of this person: until they are read, its first letter.
-  const logoOf = (client) => ui.clients?.find(({ id }) => id === client?.id)?.logo ?? null;
-  const mark = (client) => (client?.name ? clientMark({ ...client, logo: logoOf(client) }) : nothing);
+  // Its logo and its colour, when it has them, are with the clients of this person: until they are read, its first letter.
+  const lookOf = (client) => ui.clients?.find(({ id }) => id === client?.id), logoOf = (client) => lookOf(client)?.logo ?? null;
+  const mark = (client) => (client?.name ? clientMark({ ...client, logo: logoOf(client), colour: lookOf(client)?.colour }) : nothing);
 
   // ── The list ──────────────────────────────────────────────────────────────
   function problemOfRow(row, problem) {

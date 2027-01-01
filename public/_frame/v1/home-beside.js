@@ -9,6 +9,7 @@ import { worksOf } from "./application-work.js";
 import { clientPageOf, refsOf } from "./client-id.js";
 import { asksToRepair, byClient, flat, notedBy, ofDay } from "./home-model.js";
 import { isCompany } from "./known-topics.js";
+import { logoOf } from "./office-logo.js";
 import { shot, wall } from "./wall.js";
 import { vars } from "./set-vars.js";
 import { shortDay } from "./work-dates.js";
@@ -23,8 +24,11 @@ const WIDE = 1.2;
 const isAddress = (line) => /^[^\s]+\.[^\s]+$/.test(line);
 /** What an application is for, in the first words of its own line. */
 const briefly = (about) => /^[^,.;:(]*/.exec(about ?? "")[0].trim();
-/** The logo of a client, or its first letter. Its name goes beside it, in words. */
-export const clientMark = ({ name, logo }) => html`<span class="ok-client-mark" title=${name} aria-hidden="true">${logo ? html`<img src=${logo.src} width=${logo.width} height=${logo.height} alt="" data-on=${logo.on} decoding="async" @error=${(event) => event.target.remove()}>` : [...name][0].toUpperCase()}</span>`;
+/** The logo of a client, or its first letter over its colour. Its name goes beside it, in words. */
+export function clientMark(client) {
+  const logo = logoOf(client), { name, colour } = client;
+  return html`<span class="ok-client-mark" title=${name} aria-hidden="true" ${vars({ "--c": logo ? null : colour?.value, "--i": logo ? null : colour?.ink })}>${logo ? html`<img src=${logo.src} width=${logo.width} height=${logo.height} alt="" data-on=${logo.on} decoding="async" @error=${(event) => event.target.remove()}>` : [...name][0].toUpperCase()}</span>`;
+}
 /** @param {{ home: object, data: object, read: (url: string) => Promise<any>, draw: () => void, clients: () => { id: string, name: string }[] | null, openPieces: (series: object[], key: string) => unknown }} o */
 export function beside({ home, data, read, draw, clients, openPieces }) {
   const applications = (data.catalogue?.find((group) => group.id === "applications")?.items ?? []), tools = (data.catalogue?.find((group) => group.id === "tools")?.items ?? []), blocks = (data.blocks ?? []).filter((one) => one.id.startsWith("app:") && one.endpoint);
@@ -59,6 +63,7 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
   }
   const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: data.time_zone }).format(new Date()), clock = () => new Intl.DateTimeFormat("sv-SE", { timeZone: data.time_zone, hour: "2-digit", minute: "2-digit" }).format(new Date());
 
+  const lookOf = (client) => { const { logo, colour } = clients()?.find(({ id }) => id === client.id) ?? {}; return { logo, colour }; };
   /** `begins`: in their first days the appointments are of their clients, and none of theirs to be answered here. */
   function day(begins) {
     const dates = ofDay(home.lists(), today(), home.later());
@@ -69,7 +74,7 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
         <span class="ok-ruler-line" aria-hidden="true"></span><span class="ok-ruler-past" aria-hidden="true" ${vars({ "--at": `${ruler.past}%` })}></span>
         ${ruler.hours.map(({ hour, at }) => html`<span class="ok-ruler-hour" aria-hidden="true" ${vars({ "--at": `${at}%` })}>${hour}</span>`)}
         ${ruler.now === null ? nothing : html`<time class="ok-ruler-now" datetime=${now} ?data-says=${ruler.says} ${vars({ "--at": `${ruler.now}%` })}><span>${now}</span></time>`}
-        <ul>${ruler.events.map(({ row, at, left, lane }) => html`<li ${vars({ "--at": `${at}%`, "--left": `${left}%`, "--lane": lane })}><a href=${row.href} @click=${(event) => { if (!begins && plain(event)) { event.preventDefault(); home.go({ view: "mine", open: row.key }); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }}>${row.client?.name ? clientMark({ ...row.client, logo: clients()?.find(({ id }) => id === row.client.id)?.logo }) : nothing}<b>${row.shows.hour}</b><span>${row.shows.name}</span>${notedBy(row, data.person)?.name ? html`<small>${I.noted(I.given(notedBy(row, data.person).name))}</small>` : nothing}</a></li>`)}</ul>
+        <ul>${ruler.events.map(({ row, at, left, lane }) => html`<li ${vars({ "--at": `${at}%`, "--left": `${left}%`, "--lane": lane })}><a href=${row.href} @click=${(event) => { if (!begins && plain(event)) { event.preventDefault(); home.go({ view: "mine", open: row.key }); scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } }}>${row.client?.name ? clientMark({ ...row.client, ...lookOf(row.client) }) : nothing}<b>${row.shows.hour}</b><span>${row.shows.name}</span>${notedBy(row, data.person)?.name ? html`<small>${I.noted(I.given(notedBy(row, data.person).name))}</small>` : nothing}</a></li>`)}</ul>
       </div></section>`;
   }
   /** What the company knows of itself has its own place in Clientes, and is none of them. */

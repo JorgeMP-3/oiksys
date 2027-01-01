@@ -3,6 +3,7 @@
 import ES from "./es.js";
 import PAGES from "./pages.js";
 import { el } from "./dom.js";
+import { logoOf } from "./office-logo.js";
 import { placesOf } from "./search-model.js";
 import { lookOf } from "./search-look.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
@@ -29,7 +30,7 @@ function choices(work, words, places, writes) {
   for (const one of places) {
     const name = one.office ? ES.search.said.office : one.name;
     const label = el("span", { text: name }, one.ref && el("small", { text: one.ref }), one.office && el("small", { text: t.example }));
-    const look = one.office && !one.look.client.logo ? { icon: "home" } : one.look;
+    const look = one.office && !logoOf({ name: one.name, logo: one.look.client.logo }) ? { icon: "home" } : one.look;
     const button = el("button", { type: "button", class: one.office ? "is-office" : null }, lookOf(look), label);
     button.addEventListener("click", async () => {
       if (opening) return;

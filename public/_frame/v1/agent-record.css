@@ -52,7 +52,7 @@
 .ok-rec tbody td { padding: 0.5rem 0.25rem; vertical-align: middle; }
 .ok-rec [data-today] { background: var(--ok-surface-2); }
 .ok-rec thead [data-today] { color: var(--ok-fg); }
-.ok-rec td > button { display: inline-grid; justify-items: center; gap: 0.1875rem; min-width: 2.75rem; padding: 0.25rem; border: 0; background: none; color: inherit; cursor: pointer; }
+.ok-rec td > button { display: inline-grid; justify-items: center; vertical-align: top; gap: 0.1875rem; min-width: 2.75rem; padding: 0.25rem; border: 0; background: none; color: inherit; cursor: pointer; }
 .ok-rec td > button:hover { background: var(--ok-accent-soft); }
 .ok-rec td > button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ok-accent); }
 .ok-rec td time { color: var(--ok-fg-2); font: 600 0.8125rem / 1.2 var(--ok-font-num); letter-spacing: -0.03em; }

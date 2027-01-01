@@ -30,7 +30,7 @@ administration alone confer no access. Taking the client out of the list
 | `plane_project_id` | The linked project, only if the person is a member of it (3). Otherwise `null`: nobody learns here of a project that is not theirs |
 | `directory_only` | `true` when only 4 lists the client. Absent otherwise. A page can then show its name without asking any application |
 | `line` | What it is, in the words of [its card](oiksys-client-card-v1.md). Absent when nobody has written it |
-| `logo`, `colour` | What the client looks like, with the fields of [its card](oiksys-client-card-v1.md#in-the-portal). Each one is absent when it has none. The page then writes its initials, and uses the colour of OikSys. A `src` opens only in a page of the portal, with the session, and asks for the permission again |
+| `logo`, `colour` | What the client looks like, with the fields of [its card](oiksys-client-card-v1.md#in-the-portal). Each one is absent when it has none. The page then writes its initials, over a neutral grey. «La oficina» is the company itself, and has its logo. A `src` opens only in a page of the portal, with the session, and asks for the permission again |
 | `plane_membership_known` | Whether 3 could be looked at. `false` if the session has no Plane, if Plane did not answer, or if the installation has none. The list is still exact for 1, 2 and 4 |
 
 - With `false` in an installation with Plane, a client seen only through Plane may be missing, and the page says so.

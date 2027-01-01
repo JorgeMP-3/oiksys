@@ -293,10 +293,10 @@ for (const { name, launch, context } of browsers()) {
       await block.getByRole("link", { name: "Abrir Administración" }).click();
       await page.waitForURL("**/equipo/");
       await page.locator(".adm-row", { hasText: "Mateo Lino" }).getByRole("link").click();
-      // Of what their role gives in part, each thing is said with its name.
+      // Of what their role gives in part, what it gives is one line and what it does not, another.
       const box = page.locator("dialog[open]");
       await page.locator(".ok-panel").getByRole("button", { name: "Cambiar su puesto" }).click();
-      for (const line of ["Lo que sabemos · Leer, de todos los clientes", "Lo que sabemos · Confirmar, sin acceso"]) await box.getByText(line, { exact: true }).waitFor();
+      for (const line of ["Lo que sabemos · Leer, de todos los clientes", "Lo que sabemos · Escribir y confirmar, sin acceso"]) await box.getByText(line, { exact: true }).waitFor();
       await box.getByRole("button", { name: "Cancelar" }).click();
       await calm(page);
       await givePermission(page, "Lo que sabemos", ["Panadería Trigal"], ["Escribir", "Confirmar"]);

@@ -15,7 +15,7 @@ const crm = { id: "crm", label: "CRM", href: "/crm/" }, ads = { id: "ads", label
 test("«no disponible»: the frame with the module's entry, what happens and the two ways out", async (t) => {
   const f = await bff(t, { buildPages: true }), answer = await f.request("/_shell/no-disponible/ads/", await f.signIn(ANA)), html = await answer.text();
   assert.equal(answer.status, 200, "the proxy puts the code; the BFF serves the page");
-  assert.match(html, /<body class="ok ok-work" data-ok-issues="1" data-ok-current="ads">/);
+  assert.match(html, /<body class="ok ok-work" data-ok-issues="1" data-ok-current="ads"[^>]*>/);
   assert.deepEqual(scripts(html), FRAME);
   assert.match(html, /<title>Anuncios no disponible · OikSys<\/title>/);
   assert.match(main(html), /<h1 class="ok-outside-title">Anuncios no está disponible ahora<\/h1>/);
