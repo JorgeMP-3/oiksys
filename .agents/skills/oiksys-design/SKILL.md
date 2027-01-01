@@ -5,9 +5,9 @@ description: Design or change a screen of OikSys (the portal, a page of an appli
 
 # Designing a screen of OikSys
 
-Account managers, designers and shop assistants open OikSys twenty times a day. They are not programmers.
+Account managers and designers open OikSys twenty times a day. They are not programmers.
 
-**The computer comes first** (the owner, 30 December 2026). His window is 3440 × 1409 px, in dark. Draw for it and for 1440 × 900, then for 1280 × 720, and last for a phone of 390.
+**The computer comes first** (the owner, 30 December 2026). His window is 3440 × 1409 px, in dark. Draw for it and for 1440 × 900, then for 1280 × 720, last for a phone of 390.
 
 ## 1. Five lines before any code
 
@@ -21,7 +21,7 @@ Sketch the first screen in boxes, twice, with a different lead. Build the one wh
 
 ## 2. What is decided here, and what only opens
 
-Nothing is built here that another program already does (the owner, 30 December 2026). Each thing is one of three:
+Nothing is built here that another program already does (the owner). Each thing is one of three:
 
 - **Decided here:** answering a request of another area, yes or no to the exact change that an agent proposes, writing or confirming what is known of a client.
 - **Decided by an application of OikSys,** in the layer of move 4: it sends the picture and the words of its buttons, and keeps the permission and the record.
@@ -52,9 +52,9 @@ Nothing is built here that another program already does (the owner, 30 December 
 - **Ground, not boxes.** A column or a band of colour that reaches the edges, not a card. No box in a box.
 - **The whole width.** On a computer, two or three unequal columns, with the lead in the widest. From 2200 px, what was below goes beside, and all is seen without scrolling: larger work, not larger margins. Never rows beside an empty half.
 - **Uneven space.** 8 or 12 px inside a group, 48 between groups.
-- **What is read is 16 px,** and its second line 14, in `--ok-fg-2`. Small grey text explains: delete it.
+- **What is read is 16 px,** and its second line 14, in `--ok-fg-2`. From 2200 px, 20 and 18. No line over 75 letters. Small grey text explains: delete it.
 - **One strong voice.** The heavy, wide Archivo is for the name of the page and the lead: 40 to 110 px on a computer, up to 44 on a phone. The titles of sections stay under 30. No labels in capitals. JetBrains Mono for hours, dates in a column, keys and codes.
-- **It looks like OikSys** (the owner, 30 December 2026: «que se mantenga el estilo original»). The ground of the lead is `--ok-hero`: in light the brand blue, large and once; in dark the night, where every ground is neutral and cyan is only a thin line or a small mark. None in a form or Administración.
+- **It looks like OikSys** (the owner: «que se mantenga el estilo original»). The ground of the lead is `--ok-hero`: in light the brand blue, large and once; in dark the night, where every ground is neutral and cyan is only a thin line or a small mark. None in a form or Administración.
 - **The colour of a client stays in its logo and its pieces,** never in a ground. A client with none is neutral grey.
 - **Little colour besides.** The links of a row have the colour of the text, and in dark so do the words of a button. Green, amber and red only say how something is, with the word beside. Icons, only where there is no picture, face or figure.
 - **Square corners, and no colour, font or shadow by hand.** They come from the tokens. Changing them is for the owner.
@@ -67,7 +67,7 @@ What it did goes among what people did, not in a section «IA». What it asks fo
 
 ## 6. Words
 
-In Spanish, short, as one colleague says it to another.
+In Spanish, short, as colleagues say it.
 
 - The fact, not the category: «Nora espera tu respuesta», not «Responsable: Nora · Estado: pendiente».
 - Dates as people say them: «mañana», «el jueves». The exact one, in `<time datetime title>`.
