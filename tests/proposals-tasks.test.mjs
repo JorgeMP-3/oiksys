@@ -20,7 +20,7 @@ test("three tasks of two clients are finished with one yes, each one once, and t
   assert.deepEqual({ ...asked.body, until: null }, { result: "prepared", id: asked.body.id, operation: FINISH, subject: "Medir el alero", things: 3, until: null, clients: [["Tejados Alameda", 1], ["Tejados Alameda", 1], ["Cubiertas Benimar", 1]].map(([name, things]) => ({ name, things, without: false })) });
   assert.equal(changes(plane).length, 0, "preparing changes nothing");
   const [one] = await lists();
-  assert.deepEqual(one.parts.map(({ client, items: [item] }) => [client.id, item]), [[a, "Medir el alero", "2027-01-08"], [a, "Pedir la chapa", null], [b, "Llamar al perito", null]].map(([client, title, due]) => [client, { title, who: [], due, labels: [] }]));
+  assert.deepEqual(one.parts.map(({ client, items: [item] }) => [client.id, item]), [[a, "Medir el alero", "2027-01-08", "P301-70"], [a, "Pedir la chapa", null, "P301-71"], [b, "Llamar al perito", null, "P302-80"]].map(([client, title, due, number]) => [client, { title, who: [], due, labels: [], notes: [number + " en Plane"] }]));
   assert.deepEqual([one.undo, one.yes_at, one.begins_at], [false, undefined, undefined]);
   assert.deepEqual([await lists(owner), (await decide(owner, one, "approve")).status], [[], 404]);
   // Somebody writes in one of them after he has read the list.
@@ -79,6 +79,7 @@ test("two tasks go to the person who was named, with their face, and stop if tha
   assert.equal(JSON.stringify(asked.body).includes("Roble"), false);
   const [one] = await lists();
   assert.deepEqual(one.parts.map(({ client, items: [{ title, who }] }) => [client.id, title, who]), [[a, "Medir el alero"], [b, "Llamar al perito"]].map(([client, title]) => [client, title, [{ name: "Lucía Roble", id: owner.id, photo: null }]]));
+  assert.deepEqual(one.parts.map(({ items: [item] }) => item.notes), [["P301-70 en Plane"], ["P302-80 en Plane"]]);
   // She loses the second client after the yes and before it leaves.
   wire.gateway = async (url, options) => { if (url.endsWith("/aprobada") && JSON.parse(options.body).do.item === at(cafe, 80)) await set([grant(owner.id, [a])]); return fetch(url, options); };
   assert.equal((await decide(member, one, "approve")).status, 200);
@@ -177,8 +178,8 @@ test("before finishing, its person reads that a task is of several people and wh
   const asked = await company.prepare(agent, { tasks: [PIECE, at(bookshop, 72), at(bookshop, 51), at(bookshop, 71), at(cafe, 80)].map((item) => ({ item })) }, FINISH);
   assert.equal(asked.status, 200, JSON.stringify(asked.body));
   assert.doesNotMatch(JSON.stringify(asked.body), /Revisión|varias|notes/);
-  assert.deepEqual((await lists())[0].parts.map(({ items: [{ title, notes }] }) => [title, notes]), [["Cartel de otoño", ["Pasos sin terminar: Guion y Revisión"]], ["Fotos de la obra", ["Es de varias personas"]],
-    ["Guion · Cartel de otoño", undefined], ["Pedir la chapa", ["Pasos sin terminar: Foto 1, Foto 2, Foto 3, Foto 4, Foto 5 y 3 más"]], ["Llamar al perito", undefined]]);
+  assert.deepEqual((await lists())[0].parts.map(({ items: [{ title, notes }] }) => [title, notes]), [["Cartel de otoño", ["P301-50 en Plane", "Pasos sin terminar: Guion y Revisión"]], ["Fotos de la obra", ["P301-72 en Plane", "Es de varias personas"]],
+    ["Guion · Cartel de otoño", ["P301-51 en Plane"]], ["Pedir la chapa", ["P301-71 en Plane", "Pasos sin terminar: Foto 1, Foto 2, Foto 3, Foto 4, Foto 5 y 3 más"]], ["Llamar al perito", ["P302-80 en Plane"]]]);
   // What cannot be read is not taken for nothing.
   company.plane.fault = ({ path }) => (path.endsWith("/work-items/") ? 500 : null);
   assert.equal((await company.prepare(agent, { tasks: [{ item: at(bookshop, 70) }] }, FINISH)).status, 503);
