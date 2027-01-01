@@ -133,6 +133,16 @@ export function book(db, { retention, day = localDay, now = Date.now }) {
   const seen = (visit) => ({ id: visit.id, title: t.row(visit.time, visit.reason), due: visit.date, time: visit.time, person: { id: visit.made_by } });
   return {
     today: day,
+    // Same local minute and ordering as schedule(). No reasons leave the book.
+    nextFor(clients) {
+      const { today, time } = clock();
+      return db.prepare(`SELECT client, date, time FROM (
+        SELECT client, date, time, row_number() OVER (PARTITION BY client ORDER BY date, time, id) AS position
+        FROM visits WHERE client IN (SELECT value FROM json_each(?)) AND arrived_by IS NULL
+          AND (date > ? OR (date = ? AND time > ?))
+      ) WHERE position = 1 ORDER BY client`).all(JSON.stringify(clients), today, today, time)
+        .map(({ client, date, time }) => ({ client: { id: client }, date, time }));
+    },
     next(client) {
       const visit = schedule(client).next;
       return visit ? { date: visit.date, time: visit.time } : null;

@@ -10,6 +10,7 @@ import { UUID } from "./roles.mjs";
 import { CSP } from "./serve.mjs";
 import T from "./es.mjs";
 import { TIME_ZONE } from "./installation.mjs";
+import { displayedReads, exampleRead } from "./private-reads.mjs";
 import { privateView } from "./private-view.mjs";
 
 const API = "/api/bff/v1/private-pages", NAME = "mi-herramienta";
@@ -23,11 +24,12 @@ const lists = Object.fromEntries(PEOPLE.map(({ alias }) => [alias, words.clients
   ({ id: "cl_" + String(number).padStart(26, "0"), name, plane_project_id: null, directory_only: true }))]));
 const date = new Intl.DateTimeFormat("es-ES", { timeZone: TIME_ZONE, day: "numeric", month: "long" });
 const author = session => (session?.tokens.provider === "oidc" || session?.tokens.oidc) && session.user.is_guest === false && session.user.role !== "client";
-function notice(id, person, offer, active, until) {
+function notice({ id, details }, person, offer, active, until) {
+  const explain = details.length ? words.explainReads(details.map(id => words.details[id])) : words.explain;
   const button = active ? `<button type="button" aria-pressed="true" disabled>${esc(words.mine)}</button>`
     : offer ? `<button type="button" data-with-clients="${offer}">${esc(words.mine)}</button>` : "";
   return `<div class="caja-prueba" data-private-draft><p><b>${esc(words.private)}</b> ${esc(active ? words.personal : words.invented)}
-${offer ? `<span data-before-clients>${esc(words.explain)}</span>` : ""} <span data-draft-until>${until ? esc(words.until(date.format(until))) : ""}</span></p>
+${offer ? `<span data-before-clients>${esc(explain)}</span>` : esc(active?.missing?.join(" ") ?? "")} <span data-draft-until>${until ? esc(words.until(date.format(until))) : ""}</span></p>
 <form action="${draftPath(id)}" method="post" class="ok-seg" aria-label="${esc(words.as)}">${PEOPLE.map(one => `<a href="${draftPath(id)}?como=${one.alias}"${!active && one === person ? ' aria-current="page"' : ""}>${esc(one.name)}</a>`).join("")}${button}</form>
 <span role="status" hidden data-warn data-draft-warning><span hidden data-unreadable>${esc(words.unreadable)}</span> <span hidden data-overflow>${esc(words.overflow)}</span> <span hidden data-error>${esc(words.error)}</span> <span hidden data-tell>${esc(words.tell)}</span></span></div>`;
 }
@@ -53,10 +55,10 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
   async function mine(session, id, code = false) {
     if (!UUID.test(id) || !author(session)) return null;
     const where = " WHERE person_id=$1 AND id=$2 AND displayed IS NOT NULL AND expires>$3";
-    const columns = `id, title, displayed, opened, expires,
+    const columns = `id, title, displayed, opened, expires, reads_revision, page_reads,
       (personal_revision=displayed AND personal_grant=writer_grant) AS remembered` + (code ? ", script, style" : "");
     const [row] = await db.query("SELECT " + columns + " FROM oiksys_private_pages" + where, [session.user.id, id, now()]);
-    return row;
+    return row && { ...row, details: displayedReads(row) };
   }
 
   return {
@@ -81,8 +83,12 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
         const active = top && !url.search && await personal?.open(req, session, row);
         if (req.method === "POST" && !active) return res.writeHead(303, { location: draftPath(id) + "?como=vera" }).end();
         const offer = top && !active && req.method === "GET" && await personal?.offer(session, row);
-        const own = inventedBox(mine, known, row.displayed, active ? { alias: "mine" } : person, access(id));
-        if (active) own.draftView = active;
+        const viewing = active ? { alias: "mine" } : person;
+        const own = inventedBox(mine, known, row.displayed, viewing, access(id));
+        for (const read of row.details) own.capacidades[read] = {
+          version: "1", ruta: [access(id), row.displayed, viewing.alias, read].join("/"), query: [], patrones: {},
+        };
+        if (active) own.draftView = active.key;
         // This opening renews the term. A page used with personal data has sixty days left.
         const until = !active && row.expires - row.opened <= WEEK ? now() + WEEK : null;
         res.setHeader("Content-Security-Policy", toolPageCsp(CSP, origin, folder));
@@ -90,7 +96,7 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
         // this outer form needs its own origin on POST. Never send it off-site.
         html = await render(session, built => toolInFrame(offer
           ? built.replace("<head>", '<head><meta name="referrer" content="same-origin">') : built,
-          manifest, own, notice(id, person, offer, active, until)));
+          manifest, own, notice(row, person, offer, active, until)));
       } else {
         if (file === PAPER) return sheet(req, res, folder);
         if (!row.style) return notFound();
@@ -133,15 +139,18 @@ export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, 
     },
 
     async answer(session, path, search, key, offer) {
-      const [, id, version, alias, capability] = /^\/api\/bff\/v1\/private-pages\/([a-f0-9-]+)(?:\/([a-f0-9-]+)\/(vera|leo|mine)\/(bff\.my-[a-z]+))?$/.exec(path) ?? [];
+      const [, id, version, alias, capability] = /^\/api\/bff\/v1\/private-pages\/([a-f0-9-]+)(?:\/([a-f0-9-]+)\/(vera|leo|mine)\/([a-z0-9._@-]+))?$/.exec(path) ?? [];
       const row = id && await mine(session, id);
       if (!row || version && version !== row.displayed) return null;
+      const extra = row.details.includes(capability);
+      if (version && !extra && !capabilities.some(one => one.id === capability)) return null;
       if (alias === "mine" || key !== undefined) {
-        if (search || version && (alias !== "mine" || !capabilities.some(one => one.id === capability))) return null;
-        const allowed = await personal?.read(session, row, key);
+        if (search || version && alias !== "mine") return null;
+        const allowed = await personal?.read(session, row, key, capability);
         if (!allowed) return null;
-        if (version) return { status: 200, body: allowed[capability] };
+        if (version) return { status: 200, body: allowed };
       }
+      if (extra) return search ? { status: 400, body: { error: { code: "invalid_request" } } } : { status: 200, body: exampleRead(capability, alias, lists[alias], now()) };
       if (!version) {
         const body = { id, nombre: NAME, version: row.displayed };
         // The tab may have stayed open into the last week or another tab renewed the page.

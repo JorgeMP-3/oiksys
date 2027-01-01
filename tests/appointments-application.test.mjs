@@ -513,5 +513,23 @@ test("a Citas agent needs both live lists and cannot give the day or clients in 
   nivel = "write";
   assert.equal((await ask(next)).status, 403);
   nivel = "read";
-  for (input of [{}, { period: "all" }, { from_date: TODAY }, { period: "today", client: "cl_b" }]) assert.equal((await ask(next)).status, 422);
+  for (input of [{}, { period: "all" }, { by_client: true, period: "week" }, { from_date: TODAY }, { period: "today", client: "cl_b" }]) assert.equal((await ask(next)).status, 422);
+  selected = ["cl_a", "cl_b"];
+  input = { by_client: true };
+  assert.equal((await ask(next)).status, 403, "cl_b is still outside this permission");
+  selected = ["cl_a"];
+  app.make({ id: id(51), client: "cl_a", date: addDays(TODAY, 1), time: "09:15", reason: "Private" }, ana);
+  app.make({ id: id(52), client: "cl_a", date: addDays(TODAY, 1), time: "15:30", reason: "Private" }, ana);
+  assert.deepEqual((await (await ask(next)).json()).items, [{ client: { id: "cl_a" }, date: addDays(TODAY, 1), time: "09:15" }]);
+});
+
+test("two hundred clients in one appointment query, with the same local cutoff as individual reads", () => {
+  const app = visits();
+  const clients = Array.from({ length: 200 }, (_, i) => "cl_" + i);
+  for (const [i, client] of clients.entries()) {
+    if (i % 5 === 0) continue;
+    for (const offset of [2, 1]) app.make({ id: id(offset * 200 + i), client, date: addDays(TODAY, offset),
+      time: String(Math.floor(i / 60) + 10) + ":" + String(i % 60).padStart(2, "0"), reason: "Private" }, ana);
+  }
+  assert.deepEqual(app.nextFor(clients), clients.toSorted().flatMap(id => app.next(id) ? [{ client: { id }, ...app.next(id) }] : []));
 });

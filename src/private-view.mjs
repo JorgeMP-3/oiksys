@@ -4,6 +4,7 @@ import { isCompany } from "../public/_frame/v1/known-topics.js";
 import { version } from "./app-reads.mjs";
 import { MY_CLIENTS_SCHEMA } from "./my-clients.mjs";
 import { myName, MY_TEAM_SCHEMA } from "./my-team.mjs";
+import { pageAnswer, pageScope } from "./private-reads.mjs";
 import { randomToken } from "./session-store.mjs";
 
 export function privateView({ pages, origin, now }) {
@@ -40,7 +41,7 @@ export function privateView({ pages, origin, now }) {
     if (one.draft_clients !== true || !["read", "write"].includes(one.areas.context)) return null;
     return db.tx(async tx => {
       await permissions.share(tx);
-      const { who, grants } = await pages.allowed(tx, given);
+      const held = await pages.allowed(tx, given), { who, grants } = held;
       if (!grants.some(g => g.id === given.grant_id) || !who.permisos.clientes?.leer || !who.permisos.context?.leer) return null;
       const person = session.user.id;
       // get_client_context admits only the intersection of the directory and context.
@@ -65,16 +66,31 @@ export function privateView({ pages, origin, now }) {
         : `SELECT ${nameOf} FROM oiksys_private_pages ${livePage}
            AND personal_revision=displayed AND personal_grant=writer_grant`,
         [person, row.id, row.displayed, given.grant_id, now(), session.id]);
-      reads.check({ given });
       if (!live) return null;
+      const extra = await pageScope(tx, reads, given, held, row.details, clients);
+      reads.check({ given });
       const name = myName({ id: person, display_name: live.name });
       return {
-        mark: version([given.grant_id, name, clients]),
+        mark: version([given.grant_id, name, clients, extra.mark]), extra,
         "bff.my-clients": { schema_version: MY_CLIENTS_SCHEMA, plane_membership_known: false, clients },
         "bff.my-name": name,
         "bff.my-team": { schema_version: MY_TEAM_SCHEMA, people: name.name ? [{ id: name.id, name: name.name }] : [] },
       };
     });
+  }
+
+  function activate(session, row, allowed) {
+    return allowed && { key: issue(session, row, true, allowed.mark), missing: allowed.extra.missing };
+  }
+
+  async function check(session, row, key) {
+    const active = ticket(session, row, key, true);
+    if (!active) return null;
+    const answer = await current(session, row).catch(() => null);
+    // A stale sheet must not print after losing a client or operation.
+    if (answer?.mark === active.mark && ticket(session, row, key, true)) return answer;
+    tickets.delete(key);
+    return null;
   }
 
   return {
@@ -88,7 +104,7 @@ export function privateView({ pages, origin, now }) {
       const h = req.headers;
       if (req.method === "GET" && h["sec-fetch-dest"] === "document" && row.remembered) {
         const allowed = await current(session, row).catch(() => null);
-        return allowed && issue(session, row, true, allowed.mark);
+        return activate(session, row, allowed);
       }
       if (req.method !== "POST" || h.origin !== origin || h["sec-fetch-site"] !== "same-origin" ||
           h["sec-fetch-dest"] !== "document" ||
@@ -102,16 +118,14 @@ export function privateView({ pages, origin, now }) {
       if (!ticket(session, row, key, false)) return null;
       tickets.delete(key);
       const allowed = await current(session, row, "choose").catch(() => null);
-      return allowed && issue(session, row, true, allowed.mark);
+      return activate(session, row, allowed);
     },
-    async read(session, row, key) {
-      const active = ticket(session, row, key, true);
-      if (!active) return null;
-      const answer = await current(session, row).catch(() => null);
-      // A stale sheet must not print after losing a client. Return to the simulator.
-      if (answer?.mark === active.mark && ticket(session, row, key, true)) return answer;
-      tickets.delete(key);
-      return null;
+    async read(session, row, key, capability) {
+      const current = await check(session, row, key);
+      if (!current || !capability) return current;
+      if (!row.details.includes(capability)) return current[capability];
+      const result = await pageAnswer(reads, current.extra, capability);
+      return await check(session, row, key) && result;
     },
   };
 }
