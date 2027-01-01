@@ -78,9 +78,11 @@ export const faces = tools => async function walk() {
     await face.click();
   }
   // It did not work: the page says so in Spanish, lets them try again and leads to the other way.
-  async function failed(page) {
-    await page.locator("ak-empty-state:not([loading])").first().waitFor();
-    assert.equal(await ours(page.locator("ak-empty-state > span").first()), JSON.stringify(copy.faceFailed));
+  async function failed(page, signingIn = false) {
+    const notice = page.locator("ak-empty-state:not([loading])").first();
+    await notice.waitFor();
+    if (signingIn) assert.equal(await ours(notice), JSON.stringify(copy.faceFailedTitle));
+    assert.equal(await ours(notice.locator(":scope > span")), JSON.stringify(signingIn ? copy.faceFailedText : copy.faceFailed));
     assert.equal(await ours(page.locator(".pf-c-form button:visible")), JSON.stringify(copy.faceRetry));
     assert.equal(await ours(other(page)), JSON.stringify(copy.faceOther));
   }
@@ -148,6 +150,10 @@ export const faces = tools => async function walk() {
     await (await device(page)).add(key);
     await button(page);
     await page.waitForFunction(() => window.answer);
+    const prompt = page.locator("ak-stage-authenticator-validate-webauthn ak-empty-state[loading]");
+    assert.equal(await ours(prompt), JSON.stringify(copy.faceAskingTitle));
+    assert.equal(await ours(prompt.locator(":scope > span")), JSON.stringify(copy.faceAskingText));
+    assert.equal(await ours(other(page)), JSON.stringify(copy.faceOther));
   }
   await answer(tab);
   await tab.getByText(copy.faceAgain).waitFor();
@@ -286,7 +292,7 @@ export const faces = tools => async function walk() {
   assert.ok(!saved()[luz]);
   await leaves(old);
   await button(old);
-  await failed(old);
+  await failed(old, true);
   await other(old).click();
   await old.locator('input[name="uidField"]:visible').waitFor();
   assert.ok(new URL(old.url()).searchParams.get("next").startsWith("/application/o/authorize/"));

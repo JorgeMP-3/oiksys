@@ -271,6 +271,14 @@ async function signIn(page, email, password, seed) {
   await passwords.first().press("Enter");
   step = "verify factor";
   await verification.waitFor();
+  if (!sharedBrowser && email === settings.FIRST_ADMIN) {
+    const form = page.locator("ak-stage-authenticator-validate-code form");
+    const label = node => node.evaluate(el => getComputedStyle(el, "::before").content);
+    assert.equal(await label(form), JSON.stringify(copy.codeTitle));
+    assert.equal(await label(form.locator("#validation-code-help")), JSON.stringify(copy.codeOnce));
+    assert.equal(await label(form.locator('button[name="continue"]')), JSON.stringify(copy.codeSubmit));
+    assert.equal(await label(form.locator("ak-form-static a")), JSON.stringify(copy.backToPortal));
+  }
   await verification.fill(await nextCode(seed));
   await submit(page);
   await inside(page);
@@ -341,7 +349,22 @@ async function checkPasswordPolicy() {
     await submit(page);
     return (await response).json();
   }
-  await page.goto(origin + "/auth/oidc/login");
+  // Hold only the first challenge. Even before it arrives the device's
+  // palette is in place and the service shows a spinner without English.
+  await page.emulateMedia({ colorScheme: "dark" });
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route(url => url.pathname === "/api/v3/flows/executor/company-login/", async route => {
+    await pending;
+    await route.fallback();
+  }, { times: 1 });
+  try {
+    await page.goto(origin + "/auth/oidc/login", { waitUntil: "domcontentloaded" });
+    await page.locator("ak-flow-card[loading] .pf-c-spinner").waitFor();
+    assert.equal(await page.getByText("Loading", { exact: true }).isVisible(), false);
+    const grounds = await page.evaluate(() => getComputedStyle(document.body).backgroundImage);
+    assert.ok(grounds.includes("rgb(11, 11, 15)") && grounds.includes("rgb(20, 21, 25)"));
+  } finally { release(); }
   const known = await submitForm(settings.FIRST_ADMIN);
   const refusal = page.locator("ak-stage-identification #error-message-0");
   assert.equal(await refusal.evaluate(el => getComputedStyle(el, "::before").content), JSON.stringify(copy.checkLogin));
@@ -352,6 +375,8 @@ async function checkPasswordPolicy() {
   counters(`UPDATE ${table} SET score=10, expires=now()+interval '60 seconds' WHERE identifier=' company-login'`);
   const denied = await submitForm(settings.FIRST_ADMIN);
   assert.ok(JSON.stringify(denied).includes(copy.pause));
+  await page.getByText(copy.pause).waitFor();
+  await page.locator('ak-stage-access-denied a.pf-c-button[href^="/flows/-/cancel/"]').waitFor();
   const status = cli("status");
   assert.ok(status.includes("Direcciones que han superado el límite: 1"));
   assert.match(status, /Accesos fallidos registrados en 24 h: [1-9]/);
