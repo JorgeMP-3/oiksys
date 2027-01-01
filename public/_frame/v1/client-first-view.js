@@ -55,7 +55,7 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
   }
 
   // Both writing places are the same draft. A cue gives it a title without putting the title in the text.
-  function write(state, big) {
+  function write(state, big, count = 0) {
     const { id } = state.client, own = context.noted(id), { title = "", text = "", saving, problem } = own ?? {};
     const change = event => context.note(id, { text: event.target.value });
     const save = event => {
@@ -68,7 +68,7 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
     return html`<form class=${big ? "ok-first-write" : "ok-first-quick"} data-ok-kept @submit=${save}>
       ${title || state.edit || bad ? html`<input type="text" aria-label=${K.form.title} placeholder=${C.known.title} autocomplete="off" ?readonly=${saving} .value=${title}
         @input=${event => { state.edit = true; context.note(id, { title: event.target.value }); }}>` : nothing}
-      <textarea rows="1" ?readonly=${saving} aria-label=${big ? F.known : F.write} placeholder=${big ? F.example : F.another}
+      <textarea rows="1" ?readonly=${saving} aria-label=${!big ? F.write : count ? F.another : F.known} placeholder=${big ? F.example(count) : F.another}
         .value=${text} @input=${change} @keydown=${event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) save(event); }}></textarea>
       ${button({ label: saving ? K.busy.saving : F.save, type: "submit", variant: "primary", disabled: saving })}
       ${!big && own && !title && !state.edit ? button({ label: F.change, variant: "quiet", disabled: saving, click: () => { state.edit = true; draw(); document.querySelector(".ok-first-quick input")?.focus(); } }) : nothing}
@@ -116,7 +116,7 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
     if (waiting) return html`<section class="ok-first-start is-proposed"><div>${warning}<h3>${P.title(waiting)}</h3>
       <p class="ok-first-hint">${agent()}${F.proposals}</p>${button({ label: F.open, click: offered.review })}</div></section>`;
     return html`<section class="ok-first-start"><div>${warning}<h3>${count ? F.count(count) : F.title}</h3>
-      ${!connected ? loading() : mine ? html`${write(state, true)}
+      ${!connected ? loading() : mine ? html`${write(state, true, count)}
         ${has ? html`<p class="ok-first-hint"><button type="button" @click=${() => { state.manual = false; draw(); }}>${F.agent}</button></p>`
           : connected.connects ? html`<p class="ok-first-hint">${icon("agent")}<span>${F.easier} <a href=${PAGES.perfil + "?ver=agente"}>${F.connect}</a></span></p>` : nothing}`
         : html`<div class="ok-first-paper"><p>${agent()}<span><b>${F.starts}</b>${F.give}</span></p>
@@ -137,11 +137,11 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
     const call = callsOf(rows.map(row => row.display_name));
     const label = row => call(row.display_name) || F.someone;
     const editable = rows.filter(row => row.editable), inherited = editable.filter(row => row.inherited), project = rows.filter(row => row.in_plane_project);
-    // Keep the one-press faces. Describe identical grants together, before the buttons.
+    // Group matching applications in the preview. The confirmation names the chosen person's actions.
     const groups = new Map();
     for (const row of editable) {
       if (row.sees || !row.opens.length) continue;
-      const key = JSON.stringify(row.opens);
+      const key = JSON.stringify(row.opens.map(app => app.id));
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(row);
     }
@@ -164,8 +164,8 @@ export function firstView({ first, clients, manages, known, asked, offered, prop
     const title = manages ? F.who(rows.filter(row => row.sees || row.in_plane_project).map(label)) : rows.length ? R.also(rows.length) : R.solo;
     return html`<section class="ok-cl-part ok-first-people"><h3 class="ok-cl-h">${title}</h3>
       ${editable.length ? html`<p>${F.hint}</p>` : nothing}
-      ${warnings.length ? html`<p id="ok-first-effects">${warnings.map(line => html`<span>${line}</span>`)}</p>` : nothing}
-      <div>${rows.map(entry)}</div></section>`;
+      <div>${rows.map(entry)}</div>
+      ${warnings.length ? html`<p id="ok-first-effects">${warnings.map(line => html`<span>${line}</span>`)}</p>` : nothing}</section>`;
   }
   function notice() {
     const state = first.current(), done = state?.notice;

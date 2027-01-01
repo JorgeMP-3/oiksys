@@ -875,6 +875,35 @@ a.ok-older { display: flex; align-items: center; width: fit-content; text-decora
 .ok-work [data-ok-titled] .ok-ph:has(> .ok-ph-main:only-child > h1:only-child) { margin: 0; }
 .ok-work [data-ok-titled] .ok-ph-main:has(> h1:only-child) { flex-basis: 0; }
 
+/* Written guides have a trail back to Ayuda. Keep its step sizes and a single reading column. */
+.ok-work[data-ok-current="guias"] .ok-sheet:has(> .ok-ph .ok-crumbs) {
+  --ok-t-body: 1.125rem;
+  --ok-t-small: var(--ok-t-body);
+  --ok-t-lead: 1.125rem;
+  --ok-t-title: 1.15625rem;
+  --ok-t-h2: 1.5625rem;
+  --ok-label-size: 0.9375rem;
+  --ok-lh-body: 1.42;
+  max-width: 54ch;
+  margin-inline: auto;
+  font-size: var(--ok-t-body);
+  line-height: var(--ok-lh-body);
+}
+.ok-work[data-ok-current="guias"] .ok-sheet:has(> .ok-ph .ok-crumbs) .ok-item-title { font-size: var(--ok-t-title); font-weight: 700; }
+@media (min-width: 105rem) {
+  .ok-work[data-ok-current="guias"] .ok-sheet:has(> .ok-ph .ok-crumbs) { --ok-t-h2: 1.875rem; }
+}
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .ok-work[data-ok-current="guias"] .ok-sheet:has(> .ok-ph .ok-crumbs) {
+    --ok-t-body: 1.625rem;
+    --ok-t-lead: 1.5rem;
+    --ok-t-title: 1.625rem;
+    --ok-t-h2: 2.25rem;
+    --ok-label-size: 1.1875rem;
+    --ok-lh-body: 1.38;
+  }
+}
+
 /* ── A page of a module, inside the frame (mount.js) ──────────────────────── */
 /* The window moves, as before the frame came, and not a box in it: so the module goes back to the place where the person was, and
    what it keeps in sight while its page goes by is where it put it. Above it had nothing on a wide screen, so there the band goes

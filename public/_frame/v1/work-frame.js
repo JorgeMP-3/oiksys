@@ -162,7 +162,7 @@ function search() {
   const box = $("[data-ok-search]");
   if (!box || data.search === false) return box?.remove();
   // Keep the same input, results and keyboard shortcuts when the window changes size.
-  const phone = matchMedia("(max-width: 59.99rem)"), band = box.parentElement;
+  const phone = matchMedia("(max-width: 59.99rem)"), band = box.parentElement, layer = $("[data-ok-search-layer]", box);
   const place = () => {
     if (!box.isConnected) return; // A new frame may have replaced it while a draft is open.
     const foot = $("[data-ok-find]");
@@ -171,7 +171,9 @@ function search() {
   };
   place();
   phone.addEventListener("change", place);
-  addEventListener("keydown", opensSearch(box, () => ({ work: { data, read, send, drafts, session, returned }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups })));
+  addEventListener("keydown", opensSearch(box, () => ({ layer, work: { data, read, send, drafts, session, returned }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups })));
+  // Moving an open dialog out of the document takes it out of the top layer. Only the button changes bars.
+  document.body.append(layer);
 }
 
 /**
@@ -375,7 +377,7 @@ function keyboard(signal) {
     // Brought closer with two fingers, less is seen as well: there the browser moves the page by itself.
     const open = seen.scale < 1.05 && root.clientHeight - seen.height > KEYBOARD, field = document.activeElement === document.body ? null : document.activeElement;
     // What is searched for has its own place, with the results under it.
-    const low = open && seen.height < LOW && !field?.closest(".ok-search-box");
+    const low = open && seen.height < LOW && !field?.closest("[data-ok-search-layer]");
     open ? root.setAttribute("data-ok-keyboard", low ? "low" : "") : root.removeAttribute("data-ok-keyboard");
     for (const [name, value] of [["--ok-seen", seen.height], ["--ok-seen-top", Math.max(0, seen.offsetTop)]]) open ? root.style.setProperty(name, `${value}px`) : root.style.removeProperty(name);
     const changes = open && seen.height !== height, opens = open && (!height || side), was = side;

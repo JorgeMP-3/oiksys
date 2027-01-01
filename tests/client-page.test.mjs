@@ -352,6 +352,10 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal((await api(at + randomUUID(), "PUT", { version: 0, title: "Horario", text: "Abre a las nueve." })).status, 200);
     await page.goto(origin + "/next/clientes/?cliente=" + id);
     const cue = named("Escribirlo: Su carpeta"), form = page.locator(".ok-known-new"), folder = page.locator(".ok-cl-top .ok-cl-folder");
+    await page.evaluate(() => { document.documentElement.dataset.okMode = "dark"; });
+    const [topic, label, plus] = await cue.evaluate(button => ["b", "span", "svg"].map(part => getComputedStyle(button.querySelector(part)).color));
+    assert.equal(label, topic);
+    assert.notEqual(plus, label);
     await cue.click();
     assert.equal(await form.locator("input").inputValue(), "Su carpeta");
     await form.locator("textarea").fill(address);
@@ -393,6 +397,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await page.keyboard.press("Escape");
     await rename.waitFor({ state: "hidden" });
     await write.waitFor();
+    const example = () => write.locator("textarea").getAttribute("placeholder"), another = "Otra cosa que te hayan contado. Escríbela como se la dirías a un compañero.";
+    assert.equal(await example(), "Lo primero que te hayan contado. Escríbelo como se lo dirías a un compañero.");
     assert.equal(await start.getByText("Copiar el encargo").count(), 0);
     const marks = await start.locator(".ok-first-icon").evaluateAll(all => all.map(mark => getComputedStyle(mark).backgroundColor));
     assert.ok(marks.length && marks.every(colour => colour !== "rgba(0, 0, 0, 0)"), "each application has its square");
@@ -426,6 +432,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal((await api(at + "/context")).body.texts[0].confirmed, null);
     await saved.getByRole("button", { name: /Confirmar/ }).waitFor();
     await start.getByText("Ya sabemos una cosa de ellos").waitFor();
+    assert.equal(await example(), another);
     assert.equal(await start.locator(".ok-first-cues").count(), 0);
     await quick.locator("textarea").fill("Cobran el día veinte.");
     await calm();
@@ -440,6 +447,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     for (const title of ["Horarios", "Quién aprueba", "Pedidos"]) await add(title);
     await page.reload();
     await start.getByText("Ya sabemos cinco cosas de ellos").waitFor();
+    assert.equal(await example(), another);
     await add("Entregas");
     await noTasks(page);
     await page.reload();
@@ -509,13 +517,16 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await page.goto(origin + "/next/clientes/?cliente=" + id);
     const area = page.locator(".ok-first-people"), effects = area.locator("#ok-first-effects"), face = area.getByTitle(luis.display_name, { exact: true });
     const warning = await effects.innerText();
+    assert.equal(await face.getAttribute("aria-describedby"), "ok-first-effects");
+    assert.equal(await area.locator("div + #ok-first-effects").count(), 1);
     assert.match(warning, /Si eliges a Hugo, tendrá una lista propia/);
     assert.doesNotMatch(warning, /Si eliges a Luis/);
-    assert.match(warning, /Si das acceso a Luis,.*Anuncios.*CRM.*Lo que sabemos/);
+    assert.match(warning, /Si das acceso a Luis, podrá usar también Anuncios, CRM.+Lo que sabemos/);
+    assert.doesNotMatch(warning, /\(/);
     assert.match(await face.innerText(), /Por Plane/);
     assert.equal(writes.includes(at), false);
     await face.click();
-    assert.match(await done.innerText(), /También puede usar .*Anuncios.*CRM.*Lo que sabemos/);
+    assert.match(await done.innerText(), /También puede usar .*Anuncios \(ver\).*CRM \(ver\).*Lo que sabemos \(leer/);
     await calm();
     await named("Deshacer", done).click();
     await done.getByText(/sigue viendo la página y los contactos por el proyecto/).waitFor();
