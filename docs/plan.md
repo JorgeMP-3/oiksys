@@ -4,63 +4,66 @@ What is done, what comes next and what waits. What OikSys is for: [the idea](ide
 
 The owner accepted these six blocks on 30 December 2026. Inside them, whoever leads the plan decides what is built, with invented data, and the owner tries it and corrects. Production is off, and only the owner turns it on.
 
-## Now
+## The six blocks
 
-**The Core works with invented data, and no company uses it.** These parts are joined:
+**Everything here works with invented data, and no company uses it.** As it is on 1 January 2027:
 
-- **The way in:** one account by invitation, on a phone or a computer, with the face or the fingerprint, or with codes for whoever cannot.
+| | Block | What works | What is left | Waits for |
+|---|---|---|---|---|
+| 1 | **The owner walks through the invented agency** | Seven stops, just under half an hour, on a computer: Inicio, their mail and their agent, «I have been away for three days», a page that their agent makes, a client before calling them, somebody who leaves, and what is new | What they correct goes in the same day | The owner |
+| 2 | **The new portal** | All its pages, in the look that the owner chose, **for the computer first** and then for the phone. The search finds «factura» | What the owner corrects on seeing it. Until they do, any page can be taken out without the others | The owner |
+| 3 | **The switchboard,** [one door for agents](core.md#one-door-for-agents) | Plane, mail, Telegram, and programs of outside that join [with a card and no code](contracts/oiksys-outside-mcp-v1.md): a conversation, a document, a week of a calendar or a list. [Slack](install.md#slack) and [Canva](install.md#canva) have theirs, rehearsed against invented ones | The first real program: Slack, in about 22 minutes, and then Canva | The owner, who opens a free workspace of Slack with invented words |
+| 4 | **Talking, mail and notices** | Lucía asks, Marta answers, and what they agree is kept with the client. «What have they written to me today?» and «tell him yes». What waits outside OikSys [stays in Inicio](contracts/oiksys-left-waiting-v1.md) until it is done. The page of a client shows each person their own last messages with them | Somebody who reads and answers from a real mailbox | The owner, who prefers it later. It is asked again on 7 January |
+| 5 | **[Making an application](tools-from-github.md)** | [A page asked of an agent](contracts/oiksys-private-pages-v1.md) opens in the browser in about a minute, with nothing installed, and only its author sees it. With a press of theirs it reads their own clients. A tool that two people change, and neither loses the work of the other, with a Git of our own | Sharing a page with colleagues: drawn, and not built. The first tool in a real organisation | The owner, who says whether anybody may share with their own group without asking, and who creates an organisation in GitHub |
+| 6 | **[The first company](going-live.md)** | Installing from an empty machine, updating, going back, and [a copy every night](nightly-copy.md) outside the server. Its clients and its people [come in from two lists](install.md#fill-the-company-from-a-list) | Passwords, Plane and OikSys on the company's own server, in 5 to 9 hours, and a day or two for the old data. Then three people use them for [two weeks](going-live.md#the-first-two-weeks) | The memory of that server, between 5 and 12 January, and the owner's yes to turn it on |
+
+**The three people make it worth going on if** they find an answer in OikSys, or through their agent, without asking a colleague, and go back to it in the second week without being told. On 31 December three agents that had never seen it played them [in a rehearsal](going-live.md#from-yes-to-the-first-person): each found the answer of a colleague without asking.
+
+**What comes first is the owner's walk.** More has been built than anybody has used. So what they say of it goes before anything new, and after it the first real program.
+
+## Under way
+
+| What | Ends when | Limit |
+|---|---|---|
+| **The third update of the invented agency** | It has all that was joined in the night of 31 December, rehearsed first on a copy that jumps from the same version | 1 January, 07:30, before the owner opens it |
+| **The sheet of a meeting** | A page asked of an agent also reads the next appointment of each client, the open tasks of its author and whom to call. Never more than that agent may read at that moment | Joined on 1 January, off. It goes into the agency with the next update |
+
+On 31 December at 19:15 the owner asked for the work to go on like a factory until the morning: something is made, it is reviewed, and more is planned and added. Each piece has files of its own, and the limit is the machine. All of it is tried in one place, the invented agency.
+
+**`main` takes a commit when the whole suite passes on it and it holds no change of access still to be reviewed.** Nobody needs it until block 6.
+
+## What is joined
+
+The parts of the Core, and what each one does:
+
+- **The way in:** one account by invitation, on a phone or a computer, with the face or the fingerprint, or with codes for whoever cannot. In their first days Inicio says [who invited them and which clients they were given](contracts/oiksys-bff-my-arrival-v1.md).
 - **Permissions:** taking a client away works in one place [for every application by client](contracts/oiksys-permisos-v1.md#the-list-clientes-is-the-limit), and only an owner decides who administers.
-- **The door for agents:** everybody in a company may connect one, and one that is cut off stops at once. Each person sees [what their own agent read](contracts/oiksys-agent-reads-v1.md) and what became of each change that it proposed. Whoever administers sees it of everybody, but not what is only of a person: their mail, and their messages in a program of outside. An agent [finds what its person finds](contracts/oiksys-agent-search-v1.md), [tells them what waits in their Inicio](contracts/oiksys-agent-home-v1.md) and what became of what it prepared, and says which permission is missing instead of saying that something does not exist.
+- **The door for agents:** everybody in a company may connect one, and one that is cut off stops at once. Each person sees [what their own agent read](contracts/oiksys-agent-reads-v1.md) and what became of each change that it proposed. Whoever administers sees it of everybody, but not what is only of a person: their mail, and their messages in a program of outside. An agent [finds what its person finds](contracts/oiksys-agent-search-v1.md), [tells them what waits in their Inicio](contracts/oiksys-agent-home-v1.md) and what became of what it prepared, says how the office does something if the office wrote it, and says which permission is missing instead of saying that something does not exist. Claude on a computer connects [with a file](contracts/oiksys-agent-connections-v1.md) and without a terminal: nobody has seen yet the window that Claude shows.
 - **What the company knows of a client,** the same on its page and through an agent. An agent [proposes the first facts](contracts/oiksys-proposed-texts-v1.md), and nothing is kept without a yes for each one.
 - **[One request](contracts/oiksys-requests-v1.md):** a question to another area. Whoever answers may ask back, somebody there approves the answer, and it is kept. Whoever has another person waiting gets [one mail with a link](contracts/oiksys-work-notices-v1.md) and nothing else.
 - **[Plane](plane-plan.md):** each person sees their tasks in Inicio, finishes one or hands it over. Their agent reads them and [proposes the same](agents-read-applications.md#version-2--16-more-hours), for one task or for several. It is done once they say yes, and for six seconds it can be taken back.
 - **One yes for all that an agent prepares:** copying a piece to several clients, where its person sees every task that will be made, a letter to a contact, [a new task for somebody](contracts/oiksys-proposals-v1.md#giving-somebody-a-task), and [moving an appointment](contracts/oiksys-proposals-v1.md#moving-an-appointment) of Citas or [making one](contracts/oiksys-proposals-v1.md#making-an-appointment).
-- **[Mail](contracts/oiksys-mail-v1.md), with invented mailboxes:** each person chooses their provider by its name, among the ones that the company allows. IONOS and Gmail come in the list, with a password, and whoever installs adds others. Or without a password, with the page of [Google](contracts/oiksys-mail-v1.md#google) or of [Microsoft 365](contracts/oiksys-mail-v1.md#microsoft). The agent of a person reads what somebody wrote to them and prepares the answer. Its person reads the whole text and where it goes, says yes, and it goes out once.
+- **[Mail](contracts/oiksys-mail-v1.md), with invented mailboxes:** each person chooses their provider by its name, among the ones that the company allows. IONOS and Gmail come in the list, with a password, and whoever installs adds others. Or without a password, with the page of [Google](contracts/oiksys-mail-v1.md#google) or of [Microsoft 365](contracts/oiksys-mail-v1.md#microsoft). The agent of a person says who wrote to them today, reads a letter and prepares the answer. Its person reads the whole text and where it goes, corrects it if they want, says yes, and it goes out once.
 - **[Telegram](contracts/oiksys-telegram-v1.md) and [a program of outside](contracts/oiksys-outside-mcp-v1.md),** both invented: each person joins their own. The agent prepares the message, its person says yes, and it goes out once. A notice can come by Telegram too.
-- **The look that the owner accepted,** in Inicio and on the page of a client: what somebody waits for goes first, large, and is decided there. The search finds people, what is known, and what is inside Citas, Campañas and Tareas.
+- **The look that the owner accepted,** on every page: what somebody waits for goes first, large, and is decided there. The search finds people, what is known, and what is inside Citas, Campañas and Tareas.
 - **Applications:** Citas, Campañas, Tareas, Buzón and [the panel of adverts](adverts.md), installed in invented companies.
 - **[The tools a team hands in](tools-from-github.md),** against a stand-in for GitHub. Two people change the same one, and [neither loses the work of the other](../devkit/publishing.md#change-a-published-tool). They are off in every installation, and once on they [can be turned off again](install.md#turn-them-off-and-on-again), with or without what is published.
 - **[Installing](going-live.md),** from an empty machine and in a private network, with real mail, updating, going back, and [a copy every night](nightly-copy.md) outside the server.
 
-The whole list, with where each thing is, is in [the plan of that morning](https://github.com/JorgeMP-3/oiksys/blob/0a2d563c/docs/plan.md).
+The whole list, with where each thing is, is in [the plan of the morning of 31 December](https://github.com/JorgeMP-3/oiksys/blob/0a2d563c/docs/plan.md).
 
-Under way. A limit is when the work stops and what there is gets shown:
-
-| What | Ends when | Limit |
-|---|---|---|
-| **The owner walks through the invented agency** | Seven stops, about twenty-one minutes: Inicio, their agent, «What do I have today?», a task that it finishes and one that it gives to a colleague, a client, Campañas and Citas, and somebody who leaves, with what each agent did. What they correct goes in the same day | When the owner has the time |
-| **Block 2, the pages that are left** | Clientes, Aplicaciones, Administración, the own profile, the first day, and a place for the office itself. Since 19:20 on 31 December they are built as they are drawn. The owner has not answered on the drawings: they are away until the morning and asked for the work to go on without them. Each page can be taken out without the others | 1 January, 05:00. What is whole then goes into the agency |
-| **The third update of the agency** | Since 18:02 on 31 December an agent prepares there a letter that is not an answer, an appointment and a task for a colleague, one press gives it all that it is missing, and each person chooses the provider of their mail. Now, what the reviews of that day found in them, the pages of block 2 that are whole, and Slack | 1 January, 07:30, before the owner opens it |
-| **Block 3, the first real program: Slack** | The owner connects a free workspace with invented words, in about 22 minutes. Their agent reads a channel, and writes in it with their yes. It is rehearsed against an invented Slack | To try from 1 January, 07:30 |
-| **Block 4, the mail of any company** | The three ways are built, against invented providers: a password, the page of Google and the one of Microsoft 365. What is left is somebody who reads and answers from a real mailbox | When there is a mailbox only for trials |
-
-Until the owner comes back in the morning of 1 January, blocks 1 to 5 go on together, by night too. On 31 December at 19:15 they asked for the work to go on like a factory: something is made, it is reviewed, and more is planned and added. Each piece has files of its own, and the limit is the machine. All of it is tried in one place, the invented agency.
-
-**`main` takes a commit when the whole suite passes on it and it holds no change of access still to be reviewed.** Since 31 December, 04:06, it has [installing in a private network](https://github.com/JorgeMP-3/oiksys/pull/362) with its corrections. What came after was tried whole three times that day. It had one fault, a menu that moved while somebody was about to press it, and some tests that were behind the pages. They are corrected, and it is tried again that night.
-
-## Next
-
-In this order, with blocks 2 to 5 already begun. The hours are of agents, and an estimate.
-
-| | What | Ends when | Costs | Waits for |
-|---|---|---|---|---|
-| 2 | **The new portal** | Inicio shows the poster that waits for somebody, who asks for it and by when. The page of a client says whom to talk to and what is known. The search finds «factura» | 20 hours, until 1 January at 18:00 | The owner's yes to the drawings of the pages that are left. It is made **for the computer first,** and then for the phone |
-| 3 | **The switchboard,** [one door for agents](core.md#one-door-for-agents) | «Copy this piece to two clients»: its person sees all of it on the phone, says yes once, and it is in Plane. They read what each agent has done. Both are joined, and what is left is the first real program of a company, Slack | 27 to 32 hours | The owner, who opens a free workspace of Slack for the trial |
-| 4 | **Talking, mail and notices** | Lucía asks, Marta answers, and what they agree is kept with the client. Then «what has Luis written to me?» and «tell him yes» | 26 hours | The owner, who gives a mailbox only for trials |
-| 5 | **[Making an application](tools-from-github.md)** | A person asks their agent for a page and tries it in the browser, without installing anything. A colleague changes it and it is published, and neither loses the work of the other. That second half works since 30 December, with a Git of our own | 30 to 56 hours | The owner, who creates an organisation in GitHub. The first demonstration does not need it: it is made, and waits for what the owner thinks of it |
-| 6 | **[The first company](going-live.md)** | Passwords, Plane and OikSys work on the company's own server. Then three people use them for [two weeks](going-live.md#the-first-two-weeks) | 5 to 9 hours, and a day or two for the old data | The memory of that server, and the owner's yes to turn it on. It waits for no other block |
-
-**The three people make it worth going on if** they find an answer in OikSys, or through their agent, without asking a colleague, and go back to it in the second week without being told. On 31 December three agents that had never seen it played them [in a rehearsal](going-live.md#from-yes-to-the-first-person): each found the answer of a colleague without asking. What got in their way was a whole question that found nothing, which is corrected, and the office hidden among the clients.
-
-**Three small things went inside the blocks, and the three are joined.** One [way of working](one-way-of-working.md) written for agents, «how we make an offer»: the other thirteen wait for what it shows. An agent that proposes the first ten facts of a client, so that its page is not empty on the first day. And [the tools of the team](install.md#tools-handed-in-by-the-team), that can be turned off again.
+One [way of working](one-way-of-working.md) is written for agents, «how we make an offer». The other thirteen wait for what it shows.
 
 ## Waiting for the owner
 
-- **The drawings of the pages that are left of the portal,** before they are built.
-- **A mailbox only for trials.** The owner types its password in the agency.
-- **A free workspace of Slack,** with invented words, once Slack is in the agency. It goes first because people go on talking there, while Plane takes the place of ClickUp.
-- **An organisation in GitHub,** and who reads the code of each tool, before block 5.
-- **Turning OikSys on,** and who the first three people are, before block 6.
+In this order. The rest of the work does not stop for them.
+
+1. **The walk** through the invented agency.
+2. **A free workspace of Slack,** with invented words. It goes first because people go on talking there, while Plane takes the place of ClickUp.
+3. **Two questions with a drawing.** May anybody share a page with their own group without asking, and only the whole company needs the yes of whoever administers? And one that the plan does not contain: whoever makes a piece shows it to the client from OikSys, by their own mail, and the answer comes back beside it.
+4. **An organisation in GitHub,** and who reads the code of each tool.
+5. **Which three programs the team opens every day,** besides the ones that it has now. It decides which cards come next.
+6. **Turning OikSys on,** and who the first three people are, before block 6.
 
 ## Not now
 
@@ -72,6 +75,7 @@ None of this is cancelled, and nothing that was made is deleted.
 - **Changing the programs of others from inside.** They are used as their authors publish them.
 - **Whole applications made by strangers,** [the goal of 7 November](https://github.com/JorgeMP-3/oiksys/issues/85). They need [the barrier](https://github.com/JorgeMP-3/oiksys/pull/119), which is written, has not had its main trial, and stays parked. Tools that only read do not need it: they open in [a box](contracts/oiksys-caja-v1.md) without network. In some browsers [one made to do harm can still take data out](contracts/oiksys-caja-v1.md#known-limit), so somebody reads its code before real data.
 - **An agent of the company** that works without a person in front.
+- **A program for the desktop,** which the owner asked about on 31 December. The portal installs from the browser, with its icon and its window. One apart only if people miss something that the browser does not give.
 - [ClickUp](https://github.com/JorgeMP-3/oiksys/issues/94) and [opening the code](https://github.com/JorgeMP-3/oiksys/issues/96).
 
 ## Where the rest is
