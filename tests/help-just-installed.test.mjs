@@ -42,6 +42,7 @@ for (const { name, launch, context } of browsers()) {
       assert.match(said["Añadir un cliente en Clientes"], /Quien tiene permiso para ver todos también lo verá/);
       for (const title of ["Tu primer día", "Qué hay en cada sitio", "Falta algo que deberías ver"]) assert.doesNotMatch(said[title], /herramienta/);
       assert.match(said["Instalarlo en tu ordenador"], /Chrome o Edge.*«Instalar».*Safari.*«Archivo».*«Añadir al Dock»/);
+      assert.match(said["Instalarlo en tu ordenador"], /En Chrome o Edge, mientras está abierto, su icono dice cuántas cosas te esperan\./);
       assert.doesNotMatch(all + await page.locator("main").innerText(), /quien administra|[Pp]ídeselo|Pregunta a|\{|null|undefined/);
       assert.match(said["Contar un problema y seguirlo"], /Los que cuenta tu equipo están en Inicio hasta que alguien los contesta/);
       // Each one opens what it says, and what it names is there.

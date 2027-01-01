@@ -4,7 +4,7 @@
 import { onePress } from "./twice.js";
 import PAGES from "./pages.js";
 import { read as get } from "./dom.js";
-import { ask, draftsOf, forget, keepPlace, openSession } from "./session.js";
+import { ask, clearBadge, draftsOf, forget, keepPlace, openSession } from "./session.js";
 import { signedOut } from "./session-model.js";
 import { sender } from "./work-actions.js";
 import { opensSearch } from "./search-open.js";
@@ -110,6 +110,38 @@ export const drafts = {
 const WHO = "ok:person", ENDED = "ended";
 const whose = () => { try { return localStorage.getItem(WHO) ?? ""; } catch { return null; } };
 const sign = (id) => { try { localStorage.setItem(WHO, id); } catch { /* private mode: it is asked on coming back */ } };
+
+// Only an installed window keeps counting while it is behind. No page asks for anything extra on opening.
+export const HOME_REFRESH = 120_000;
+let badgeTimer, lastBadge;
+export async function showBadge(home) {
+  if (!badgeTimer || !home.state().together) return;
+  const count = home.mine();
+  if (count === lastBadge || (!count && home.left() === null)) return;
+  lastBadge = count;
+  try { if (count) await navigator.setAppBadge(count); else await clearBadge(); } catch { /* Optional, even when present. */ }
+}
+function watchBadge() {
+  if (!data.person?.id || !data.sources || !navigator.setAppBadge || !navigator.clearAppBadge || !matchMedia("(display-mode: standalone)").matches) return;
+  let reading = false;
+  badgeTimer = setInterval(async () => {
+    if (!document.hidden || reading) return;
+    reading = true;
+    try {
+      const { backgroundHome } = await import("./home-badge.js");
+      if (!document.hidden || !badgeTimer) return;
+      const home = await backgroundHome({ data, read, pages: PAGES });
+      if (document.hidden) showBadge(home);
+    } catch { /* A missed read leaves the last count alone. */ }
+    finally { reading = false; }
+  }, HOME_REFRESH);
+}
+function stopBadge() {
+  clearInterval(badgeTimer);
+  badgeTimer = null;
+  clearBadge();
+}
+
 /** What could still be undone (`flush`, `drop`): it is sent with their session, before they sign out, or never. */
 export const leaving = new Set();
 const dropped = () => { for (const one of leaving) one.drop(); };
@@ -120,6 +152,7 @@ async function leave(button) {
   const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": token ?? "" } }).catch(() => null);
   // The session may still be open: it says so, and the button is there to try again.
   if (!signedOut(response)) { button.disabled = false; button.textContent = T.frame.logoutFailed; return; }
+  stopBadge();
   dropped();
   forget();
   sign("");
@@ -218,7 +251,7 @@ let named = "";
 const hold = () => { if (document.title !== "OikSys") { named = document.title; document.title = "OikSys"; } }, titles = new MutationObserver(hold);
 const untitle = () => { named = document.title; hold(); titles.observe($("title"), { childList: true }); };
 /** Nothing of this page is seen again, its title included: the server is asked for the page that goes here now. */
-function blank() { dropped(); turn++; document.body.hidden = true; untitle(); location.reload(); }
+function blank() { stopBadge(); dropped(); turn++; document.body.hidden = true; untitle(); location.reload(); }
 
 let covered = null, turn = 0;
 /** What the page had read is not seen; its frame is. What was being written stays where it was, and so does the focus. */
@@ -441,7 +474,7 @@ function day() {
  *   not written the page (mount.js)
  */
 export function startFrame({ back = renew } = {}) {
-  openSession(over); person(); search(); guard(); menuConnection(); health(); returned(back); keyboard(); onePress(); day();
+  openSession(over); person(); search(); guard(); menuConnection(); health(); returned(back); keyboard(); onePress(); day(); watchBadge();
   if (location.pathname !== PAGES.all && !location.pathname.startsWith(PAGES.guias)) drafts.set(LAST, location.pathname);
 }
 export { PAGES, T };

@@ -2,7 +2,7 @@
 // with each row. No DOM and no React: whoever draws it subscribes (tests/home-state.test.mjs).
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place.
 import T from "./es-work.js";
-import { about, bareOf, cannotWait, isAbsent, isWithdrawn, listed, listsOf, flat, mayWake, nextTo, placeOf, addressOf } from "./home-model.js";
+import { about, bareOf, cannotWait, countOf, isAbsent, isWithdrawn, listed, listsOf, flat, mayWake, nextTo, placeOf, addressOf } from "./home-model.js";
 import { AGAIN, onTheWay, perform, pressOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
@@ -306,6 +306,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     return load(readOf(key));
   }
 
+  /** How many more wait in each view and have not come: conversations and texts without confirming in «Te toca», what is unread in Plane in «Avisos». */
+  const beyond = () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "notifications" ? "arrived" : "mine"] += beyond; return all; }, { mine: 0, arrived: 0 });
   return {
     finished: track(finished), bare, press, front, row: dressed, lost: leftBy,
     /** The rows that this person has left for later: they are not counted, and they can be brought back. */
@@ -319,6 +321,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     state: () => state, waits,
     /** The two lists. */
     lists: () => lists,
+    /** The heading, the tab and the installed icon count the same things, including the ones beyond the first page. */
+    mine: () => countOf(lists) + beyond().mine,
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
     moved: () => {
@@ -331,8 +335,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     lacks, lacking,
     /** What was done since yesterday, of every application that says it, the last one first. */
     recent: () => Object.values(state.sources).flatMap((source) => source.recent ?? []).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
-    /** How many more wait in each view and have not come: conversations and texts without confirming in «Te toca», what is unread in Plane in «Avisos». */
-    beyond: () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "notifications" ? "arrived" : "mine"] += beyond; return all; }, { mine: 0, arrived: 0 }),
+    beyond,
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
     late: waiting,
     /** How many of those are past their day, and how many more somebody marked as urgent. */

@@ -1,8 +1,8 @@
 // OikSys frame v1 · Inicio: it reads the sources, keeps what the person does (home-state.js) and gives it to whoever
 // draws it (home-view.js). Which sources there are, the server says it in the page.
-import { data, session, read, send, drafts, band, leaving, returned, startFrame, PAGES } from "./work-frame.js";
+import { data, session, read, send, drafts, band, leaving, returned, startFrame, showBadge, HOME_REFRESH, PAGES } from "./work-frame.js";
 import { createHome } from "./home-state.js";
-import { countOf, toClassify } from "./home-model.js";
+import { toClassify } from "./home-model.js";
 import { homeReads } from "./home-reads.js";
 import { connectHref } from "./plane-link.js";
 import { mountHome } from "./home-view.js";
@@ -85,9 +85,10 @@ let fresh = null;
 
 const top = band({ onView: (view) => home.go({ view }), onBack: () => home.go({ open: null }) });
 const show = () => {
-  const { view, open, together } = home.state(), lists = home.lists(), beyond = home.beyond(), mine = countOf(lists);
+  const { view, open, together } = home.state(), lists = home.lists(), beyond = home.beyond();
   const problem = [...lists.arrived, ...lists.mine.flatMap(group => group.rows)].filter(row => row.source === "problems" && row.icon !== "tool").sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-  top.view(view, together ? { mine: mine + beyond.mine, arrived: lists.arrived.length + beyond.arrived, problemUpdate: problem?.context } : {});
+  top.view(view, together ? { mine: home.mine(), arrived: lists.arrived.length + beyond.arrived, problemUpdate: problem?.context } : {});
+  showBadge(home);
   top.open(Boolean(open));
 };
 home.subscribe(show);
@@ -158,7 +159,6 @@ pointed();
 returned((sure) => Promise.all([fresh = home.fresh(sure), shown.again(sure), ...[answers, sending, changed, pending].map((one) => one.state() && one.look(sure))]));
 // A page left open goes on saying what is true: somebody else may have done, or undone, what is on it. It is read again a
 // while after the last time, or after the last thing done here, and not in front of a question that is being answered.
-const EVERY = 120_000;
 // Somebody may be writing at the other end of the question that is open.
 setInterval(() => { const now = answers.state(); if (now?.request && !now.busy && !document.hidden && !document.querySelector(".ok-ask")) answers.look(); }, 15_000);
 // What was left for later comes back at its hour, and what another window of theirs has left goes there too.
@@ -169,7 +169,7 @@ let since = Date.now(), did = null;
 setInterval(() => {
   const { done } = home.state();
   if (done !== did) { did = done; since = Date.now(); }
-  if (document.hidden || Date.now() - since < EVERY || document.querySelector(".ok-ask")) return;
+  if (document.hidden || Date.now() - since < HOME_REFRESH || document.querySelector(".ok-ask")) return;
   since = Date.now();
   home.fresh();
 }, 10_000);

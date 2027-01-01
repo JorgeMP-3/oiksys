@@ -3,6 +3,9 @@
 import { pageOfFragment } from "./menu-model.js";
 import PAGES from "./pages.js";
 
+// The installed window may have closed before its session ended.
+try { navigator.clearAppBadge?.().catch(() => {}); } catch { /* The browser may not allow badges. */ }
+
 const query = new URLSearchParams(location.search);
 const say = (id) => { for (const node of document.querySelectorAll("[data-ok-notice]")) node.hidden = node.dataset.okNotice !== id; };
 // An old link to a section of the previous home (/#results…) reaches this page with its fragment, which the sign-in would
