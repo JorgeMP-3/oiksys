@@ -27,7 +27,9 @@ export function arrivalOf(body) {
   const one = body.arrival;
   if (one === null) return null;
   if (!Array.isArray(one?.given)) throw new Error("invalid_arrival");
-  return { invited: one.invited, ask: one.ask, given: new Map(one.given.map(({ client, by }) => [client, by])) };
+  const before = one.before_clients;
+  if (before !== undefined && (!Array.isArray(before?.givers) || before.givers.some(name => typeof name !== "string") || typeof before.sent !== "boolean")) throw new Error("invalid_arrival");
+  return { invited: one.invited, ask: one.ask, before, given: new Map(one.given.map(({ client, by }) => [client, by])) };
 }
 
 /** What the company knows of itself is in the same list, and nobody was given it as a client. */
@@ -52,7 +54,7 @@ const appointment = (rows, id, clock) => rows.filter((row) => row.client?.id ===
 
 /**
  * The line under a client, the first of these that is true: its appointment of today, the day of its piece, who approved it, how it is.
- * @param {{ id: string, today: object[], piece: object | null, whole: boolean, now: Date, clock: string, day: string, timeZone: string }} o  `today`: the appointments of the day, `whole`: every application has answered
+ * @param {{ id: string, today: object[], piece: object | null, whole: boolean, now: Date, clock: string, day: string, timeZone: string }} o  `today`: the appointments of the day, `whole`: Campañas confirmed there are no pieces for this client
  */
 export function lineOf({ id, today, piece, whole, now, clock, day, timeZone }) {
   const date = appointment(today, id, clock);

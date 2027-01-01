@@ -5,6 +5,7 @@ import { holdsAddress } from './characters.mjs';
 import { seenClients } from './my-clients.mjs';
 import { knownTeam } from './my-team.mjs';
 import { readable } from './people.mjs';
+import { isCompany } from '../public/_frame/v1/known-topics.js';
 
 export const MY_ARRIVAL_SCHEMA = 'oiksys.bff-my-arrival.v1';
 const WHILE = 7 * 86_400_000, iso = at => new Date(at).toISOString();
@@ -45,18 +46,24 @@ export async function arrivalIn(tx, { membership, roles, now, clients, requests 
     WHERE v.user_id=$1 AND v.state <> 'cancelled' ORDER BY a.id DESC LIMIT 1`, [me]);
   // Whoever installed the company, or was already here when it was, came in by nobody's hand.
   if (!mail) return null;
-  const giver = await givers(tx, me), given = (await clients()).map(({ id }) => ({ client: id, ...giver(id) }));
+  const visible = await clients(), giver = await givers(tx, me), given = visible.map(({ id }) => ({ client: id, ...giver(id) }));
   const ids = [...new Set([mail.by, ...given.map(one => one.by)])].filter(id => id && id !== me);
   // Whoever has left keeps their name in what they did. A program, or the host, is nobody.
   const names = new Map((await tx.query('SELECT user_id, name FROM identities WHERE user_id = ANY($1) AND NOT EXISTS (SELECT 1 FROM sonda_principales s WHERE s.id=user_id)', [ids]))
     .map(row => [row.user_id, readable(row.name ?? '')]).filter(([, name]) => name && !holdsAddress(name)));
   const who = id => names.has(id) ? { id, name: names.get(id) } : null;
-  const team = await teamNow(tx, membership, roles), may = whoGives(team, roles, identity).filter(one => one.id !== me), inviter = may.find(one => one.id === mail.by);
+  const team = await teamNow(tx, membership, roles), eligible = whoGives(team, roles, identity);
+  const may = eligible.filter(one => one.id !== me), inviter = may.find(one => one.id === mail.by);
+  // Both pages use the person's own UUID for their first request. Receipts belong to the sender, even across tabs.
+  const before = visible.every(one => isCompany(one.name)) ? {
+    givers: eligible.slice(0, 10).filter(one => one.id !== me).map(one => one.name),
+    sent: Boolean((await tx.query('SELECT 1 FROM problem_receipts WHERE sender=$1 AND request_id=$1', [me])).length),
+  } : null;
   return {
     invited: { by: who(mail.by), at: iso(mail.at) },
     // The identifier only of who is already named here: of the others, the name and nothing else, as in `administrators`.
     ask: inviter ? who(inviter.id) : may.length ? { name: may[0].name } : null,
     given: given.map(({ client, by, at }) => ({ client, by: by ? who(by) : null, at: by ? iso(at) : null })),
-    ...(requests ? { askable: await knownTeam(tx, requests, identity, team) } : {}),
+    ...(before ? { before_clients: before } : requests ? { askable: await knownTeam(tx, requests, identity, team) } : {}),
   };
 }

@@ -20,7 +20,7 @@ REFUSED = f'Not available for this connection. Stop here. Check «Mi perfil», �
 WRONG_INPUT = 'Nothing was read. What you gave is not what this operation asks for. Look at its `inputs` and `help` in list_app_reads, and correct it once.'
 # Codex asks here first of all, also for what is not of an application.
 ELSEWHERE = ' What they ask for and is in none of these lists, such as adding a client, changing who sees one or uploading a piece, they do themselves: call how_to_in_oiksys with two or three words of it before you answer that you cannot, and tell them where in that same answer. This is only about applications. For appointments by day or week use the listed Citas read once without a client. What the person has today, and what became of a change that you prepared: my_home. A piece or a fact whose client is not named: search_oiksys. What is known of a client: get_client_context. To propose or keep facts of one: propose_client_facts.'
-NONE = f'Not available for this connection: it may read no application. For those, check «Mi perfil», «Tu agente» at {PROFILE}.'
+NONE = 'Not available for this connection. There are no application permissions here for the person to turn on. Do not suggest any. For their first day or who invited them, use my_home.'
 # What only lacks the «Permitir» of its person exists, and they are who can turn it on.
 NOTHING_YET = 'The person has not allowed you to use any application yet.'
 NOT_ALLOWED = (' What is in not_allowed, and says `allowed` false in the other two lists, exists here, but the person has not allowed you to use it yet. If it is what they ask for, never say that it does not exist, '

@@ -5,6 +5,7 @@ import re
 import time
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import quote
 
 from django.db import transaction
 from django.utils.timezone import now
@@ -30,7 +31,9 @@ from authentik.stages.user_write.models import UserWriteStage
 from work_mail import EMAIL
 
 TEXT = json.loads(Path("/app/es.json").read_text())
-SITE_NAME = json.loads(Path("/site.json").read_text())["installation"]["name"]
+SITE = json.loads(Path("/site.json").read_text())["installation"]
+SITE_NAME = SITE["name"]
+ZONE = SITE.get("timeZone", "Europe/Madrid")  # an older company has none: the same one as applications.py and nightly.py
 PORTAL = "https://" + os.environ["PORTAL"]
 CLIENT = "oiksys-app"
 SCOPES = ["goauthentik.io/providers/oauth2/scope-" + s for s in ("openid", "email", "profile")]
@@ -389,6 +392,35 @@ CHOOSE = ACCOUNT.replace("return ", "account = ", 1) + f"""
 again = http_request.session["authentik/flows/plan"].context.get("again")
 return account + ("<br><br>" + {TEXT["passwordAgain"]!r} if again else "")
 """
+# The start prompt runs after the invitation and tab checks. Use only its pending account,
+# never the person who happens to be signed in, and treat every name as text.
+WELCOME = f"""
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from django.utils.html import escape
+from authentik.brands.models import Brand
+company = Brand.objects.get(default=True).attributes.get("company", {SITE_NAME!r})
+grant = user.attributes.get("grant", {{}})
+who = grant.get("inviter", "")
+given = user.name.strip().split()[0] if user.name.strip() and user.name != {TEXT["owner"]!r} else ""
+title = ({TEXT["place"]!r} if given else {TEXT["placeWithoutName"]!r}).format(name=given, company=company)
+if "recovery" in grant and user.last_login:
+    title = {TEXT["recoverSubject"]!r}.format(company=company)
+by = ""
+if who and grant.get("sent"):
+    zone = ZoneInfo({ZONE!r})
+    sent = datetime.fromtimestamp(grant["sent"], zone)
+    day = (datetime.now(zone).date() - sent.date()).days
+    when = ({TEXT["sentToday"]!r} if day == 0 else {TEXT["sentYesterday"]!r}).format(hour=sent.strftime("%H:%M"))
+    if day not in (0, 1):
+        when = sent.strftime("%d/%m/%Y %H:%M")
+    words = who.split()
+    initials = "".join(word[0] for word in words[:2]).upper()
+    by = ('<span class="ok-by"><b aria-hidden="true">' + escape(initials) + '</b><span>' +
+          escape({TEXT["who"]!r}.format(who=who)) + '<small>' + escape(when) + '</small></span></span>')
+return ('<span class="ok-brand"><b>OikSys</b><span>' + escape(company) + '</span></span>' +
+        '<strong class="ok-place" role="heading" aria-level="1">' + escape(title) + '</strong>' + by)
+"""
 START = f"""
 again = http_request.session.get("company_again") == str(user.uuid)
 from urllib.parse import urlencode
@@ -397,8 +429,22 @@ from django.utils.html import escape
 address = QueryDict(http_request.GET.get("query", ""))
 codes = address.get("way") == "codes"
 other = dict(invitation_token=address.get("invitation_token", ""), **({{}} if codes else dict(way="codes")))
-return ({TEXT["again"]!r} + "<br><br>" if again else "") + ({TEXT["startCodes"]!r} if codes else {TEXT["start"]!r}) + (
-    '<br><br><a href="?' + escape(urlencode(other)) + '">' + ({TEXT["useFace"]!r} if codes else {TEXT["useCodes"]!r}) + "</a>")
+switch = ('<a class="ok-other" href="?' + escape(urlencode(other)) + '">' +
+          ({TEXT["useFace"]!r} if codes else {TEXT["useCodes"]!r}) + '</a>')
+notice = '<span class="ok-again">' + {TEXT["again"]!r} + '</span>' if again else ""
+account = {TEXT["account"]!r}.format(email="<strong>" + escape(user.email) + "</strong>")
+if codes:
+    explanation = ('<strong class="ok-heading" role="heading" aria-level="2">{TEXT["startCodes"]}</strong><span>{TEXT["codes"]}</span>' +
+                   '<span>{TEXT["applications"]}</span>')
+    caution = ""
+else:
+    explanation = ('<strong class="ok-heading" role="heading" aria-level="2">{TEXT["start"]}</strong><span>{TEXT["unlock"]}</span>' +
+                   '<span class="ok-ways"><b>{TEXT["face"]}</b><b>{TEXT["finger"]}</b><b>{TEXT["pin"]}</b></span>' +
+                   '<span>{TEXT["saveKey"]} <b>{TEXT["acceptKey"]}</b></span>')
+    caution = {TEXT["guardPin"]!r} + " "
+return ('<span class="ok-intro">' + notice + explanation + '</span>' +
+        '<span class="ok-account">' + account + '</span><small class="ok-warning">' + caution +
+        {TEXT["window"]!r} + '</small>' + switch)
 """
 
 
@@ -505,6 +551,21 @@ def prompt(name, key, order, kind="static", label="", text="", expression=False)
         initial_value=text, initial_value_expression=expression))[0]
 
 
+def theme():
+    # The gateway has no public files of its own. Pack only the drawings beside the
+    # stylesheet, leaving the installation's logo and fonts at their normal addresses.
+    folder = Path("/app")
+    css = (folder / "theme.css").read_text()
+    media_type = "image/svg+xml"
+
+    def drawing(match):
+        svg = (folder / match[1]).read_text()
+        return f'url("data:{media_type},{quote(svg)}")'
+
+    css = re.sub(r'url\("([a-z]+\.svg)"\)', drawing, css)
+    return re.sub(r"\{(\w+)\}", lambda word: TEXT[word[1]], css)
+
+
 @transaction.atomic
 def apply():
     # A company owner is never an Authentik administrator.
@@ -540,7 +601,7 @@ def apply():
     # goes would end without spending it, for the next person to use. Those enrolments end here.
     if FlowStageBinding.objects.filter(target__slug="company-activate", stage__name="company-done").delete()[0]:
         FlowToken.objects.filter(flow__slug="company-activate", expires__lt=now() + timedelta(minutes=MINUTES)).delete()
-    account = prompt("account", "company_account", 0, text=ACCOUNT, expression=True)
+    account = prompt("account", "company_account", 0, text=WELCOME, expression=True)
     # A mail preview or a second look changes nothing. This page is where the person agrees to sign out here.
     start = stage(PromptStage, "start")
     start.fields.set([account, prompt("explain", "info", 1, text=START, expression=True)])
@@ -574,7 +635,7 @@ def apply():
     brand.branding_title = name
     brand.branding_logo = brand.branding_favicon = "/static/brand/logo.svg"
     brand.branding_default_flow_background = ""
-    brand.branding_custom_css = re.sub(r"\{(\w+)\}", lambda word: TEXT[word[1]], Path("/app/theme.css").read_text())
+    brand.branding_custom_css = theme()
     brand.attributes = {"settings": {"locale": "es", "theme": "light"}, "company": name}
     brand.save()
     provider, _ = OAuth2Provider.objects.update_or_create(name=CLIENT, defaults=dict(

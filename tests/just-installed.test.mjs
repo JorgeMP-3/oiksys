@@ -319,7 +319,7 @@ for (const { name, launch, context } of browsers()) {
       const taken = panel.locator(".adp-lack", { hasText: "Panadería Trigal" });
       assert.match(await read(taken), /Te lo quitaste .+\. No te sale en OikSys/);
       await taken.getByRole("button", { name: "Devolvértelo" }).click();
-      await page.locator(".ok-done", { hasText: "Vuelves a ver Panadería Trigal" }).waitFor();
+      await page.locator(".ok-done", { hasText: "Ahora ves Panadería Trigal" }).waitFor();
       await page.goto(origin + "/next/clientes/");
       await page.locator(".ok-client").getByText("Panadería Trigal", { exact: true }).waitFor();
     });

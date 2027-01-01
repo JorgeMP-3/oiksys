@@ -70,6 +70,22 @@ def test_a_first_morning_instead_of_nothing_waiting(home):
         assert 'could not be read' in home({'arrival': {**first, **wrong}})
 
 
+def test_who_can_give_them_clients_before_the_first_one(home):
+    start = {'invited_by': 'Marta', 'clients': [], 'more': 0, 'team': [{'name': 'Sol', 'line': 'Administra', 'id': MARTA}],
+             'guide': {'title': 'Tu primer día', 'url': '/next/guias/?abrir=primer-dia'}, 'request': {'state': 'copy', 'url': '/next/'}}
+    answer = home({'arrival': start})
+    assert 'Nothing waits' not in answer['message'] and 'Do not suggest activating permissions' in answer['message']
+    assert 'office' not in answer['arrival'] and answer['arrival']['team'] == [{'name': 'Sol', 'line': 'Administra'}]
+    office = {'name': 'La oficina', 'id': BAKERY, 'url': '/next/clientes/?cliente=' + BAKERY, 'text': 'private'}
+    for state in ('ready', 'sent'):
+        first = home({'arrival': {**start, 'office': office, 'request': {'state': state, 'url': '/next/'}}})['arrival']
+        assert first['office'] == {'name': office['name'], 'url': installation.PORTAL_ORIGIN + office['url']}
+        assert first['request'] == {'state': state, 'url': installation.PORTAL_ORIGIN + '/next/'}
+    for wrong in ({'office': {'url': '//elsewhere.example/'}}, {'request': {'state': 'ready', 'url': '//elsewhere.example/'}},
+                  {'request': {'state': 'unknown', 'url': '/next/'}}, {'clients': [CLIENT]}):
+        assert 'could not be read' in home({'arrival': {**start, **wrong}})
+
+
 def test_an_answer_to_their_question_is_told_first_and_is_not_one_more_that_waits(home):
     answered = {'title': 'Nora te ha contestado', 'says': '¿Qué fotos llevan los cuentos?', 'from': 'Respuesta', 'client': CLIENT, 'since': 'Hoy a las 9:15', 'url': '/next/?abre=requests%3A1'}
     answer = home({'answers': [answered], 'count': 1, 'waits': [POSTER]})

@@ -4,7 +4,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import T from "./es-first-day.js";
 import PAGES from "./pages.js";
 import { AGENTS, agentsView } from "./agents-model.js";
-import { namePeople, worksOf } from "./application-work.js";
+import { namePeople, noPieces, worksOf } from "./application-work.js";
 import { clientPageOf } from "./client-id.js";
 import { agentFace, face, logo } from "./faces.js";
 import { asksToRepair, flat, ofDay } from "./home-model.js";
@@ -12,6 +12,9 @@ import { arrivalOf, calmFor, confirmedOf, factsOf, firstName, givenOf, inFront, 
 import { shot } from "./wall.js";
 import { vars } from "./set-vars.js";
 import { agoMoment } from "./work-dates.js";
+import { isCompany } from "./known-topics.js";
+import { officeStrip } from "./before-clients.js";
+import { dayIn } from "./clients-context.js";
 
 const ARRIVAL = "/api/bff/v1/my-arrival", AT_ONCE = 4;
 // Nothing is so wide or so tall that the others cannot be seen. What has no picture has a sheet of its own.
@@ -44,16 +47,27 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
     return Boolean(arrival);
   }
   /** What each client has last, what is known of it and who works there: some requests at once, and one that fails only leaves out its own. */
-  async function load(ids) {
-    const found = { works: new Map(ids.map((id) => [id, []])), texts: new Map(), whole: new Set(ids) }, jobs = [];
+  async function load(ids, office) {
+    const found = { works: new Map(ids.map((id) => [id, []])), texts: new Map(), whole: new Set() }, jobs = [];
     for (const id of ids) {
-      for (const { endpoint, href } of blocks) jobs.push(() => read(`${endpoint}?client=${encodeURIComponent(id)}`).then((body) => found.works.get(id).push(...worksOf(body, { endpoint, href }).work), () => found.whole.delete(id)));
+      for (const block of blocks) jobs.push(async () => {
+        const body = await read(`${block.endpoint}?client=${encodeURIComponent(id)}`).catch(() => null);
+        if (!body) return;
+        found.works.get(id).push(...worksOf(body, block).work);
+        if (noPieces(block, id, body)) found.whole.add(id);
+      });
       jobs.push(() => read(`/api/bff/v1/clients/${encodeURIComponent(id)}/context`).then((body) => found.texts.set(id, confirmedOf(body)), () => { /* they may not read it */ }));
     }
     let askable = [], agent = false;
-    jobs.push(() => read("/api/bff/v1/my-team").then((body) => { askable = body.people; }, () => {}));
+    if (ids.length) jobs.push(() => read("/api/bff/v1/my-team").then((body) => { askable = body.people; }, () => {}));
+    if (office) jobs.push(() => read(`/api/bff/v1/clients/${encodeURIComponent(office.id)}/context`).then(body => {
+      found.office = { ...body, kind: "ready" };
+    }, error => { if (error?.status !== 404 && error?.status !== 403) found.office = { kind: "down" }; }));
     // Without a sure answer nobody is told that they have none.
-    jobs.push(() => read(AGENTS).then((body) => { const view = agentsView({ status: 200, body }); agent = view.kind === "ready" && view.may && !view.connected.length; }, () => {}));
+    jobs.push(() => read(AGENTS).then((body) => {
+      const view = agentsView({ status: 200, body });
+      if (view.kind === "ready" && view.may) agent = !view.connected.length || (!ids.length && "connected");
+    }, () => {}));
     await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (jobs.length) await jobs.shift()(); }));
     const named = [...found.texts.values()].flat().flatMap((one) => [{ person: one.by }, { person: one.wrote }]).filter(({ person }) => person.id), said = new Map(named.map(({ person }) => [person, person.name]));
     await namePeople(read, [...[...found.works.values()].flat(), ...named]);
@@ -62,16 +76,17 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
   }
   /** What is in front is read once, and again when their clients are others or somebody comes back. */
   function follow() {
-    const ids = front().map(({ id }) => id).sort(), now = ids.join();
-    if (!arrival || !ids.length || now === of) return;
+    const ids = front().map(({ id }) => id).sort(), office = !ids.length && clients()?.find(one => isCompany(one.name));
+    const now = ids.length ? ids.join() : "before:" + (office?.id ?? "");
+    if (!arrival || !clients() || (!ids.length && !arrival.before) || now === of) return;
     of = now;
-    const mark = going = load(ids);
+    const mark = going = load(ids, office);
     mark.then((found) => {
       if (mark !== going) return;
       works.clear(); texts.clear();
       for (const id of ids) { works.set(id, found.works.get(id)); if (found.texts.has(id)) texts.set(id, found.texts.get(id)); }
       ({ whole } = found);
-      Object.assign(seen, { askable: found.askable, agent: found.agent, ready: true });
+      Object.assign(seen, { askable: found.askable, agent: found.agent, office: found.office, ready: true });
       draw();
     });
   }
@@ -96,6 +111,7 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
     const words = html`<b>${name}</b><span class="ok-row-context"><span>${line}</span></span>`;
     return html`<li class="ok-row ok-turn" ?data-still=${!href && !press}><span class="ok-turn-see">${sign}</span>${href ? html`<a class="ok-row-main" href=${href}>${words}</a>` : press ? html`<button type="button" class="ok-row-main" @click=${press}>${words}</button>` : html`<span class="ok-row-main">${words}</span>`}${mark}</li>`;
   };
+  const repairRows = (say) => repairs().map((one) => row({ ...say(one), line: one.id === "aviso.nombrar" ? T.repairs(arrival.ask && firstName(arrival.ask.name)) : one.context, href: one.href }));
   async function photo() {
     const { choosePhoto } = await import("./profile-photo.js");
     choosePhoto({ person: data.person, saved: (one) => { draw(); if (one) document.getElementById("ok-lead-title")?.focus({ preventScroll: true }); } });
@@ -111,7 +127,7 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
     const rows = team.map(({ person, client, text, line }) => row({ sign: face(person.photo ? person : people.of({ id: person.id, display_name: person.name }), "l"), name: person.name, line,
       href: client ? clientPageOf(client, PAGES.clients, text) : null, mark: client ? clientMark(byId.get(client)) : nothing }));
     const own = [...(data.person?.photo ? [] : [row({ sign: face({ name: data.person?.name }, "l"), name: T.photo[0], line: T.photo[1], press: photo })]),
-      ...(seen.agent ? [row({ sign: html`<span class="ok-first-agent">${agentFace(null, "l")}</span>`, name: T.agent[0], line: T.agent[1], href: `${PAGES.perfil}?ver=agente` })] : []), ...repairs().map((one) => row({ ...say(one), line: one.id === "aviso.nombrar" ? T.repairs(arrival.ask && firstName(arrival.ask.name)) : one.context, href: one.href }))];
+      ...(seen.agent ? [row({ sign: html`<span class="ok-first-agent">${agentFace(null, "l")}</span>`, name: T.agent[0], line: T.agent[1], href: `${PAGES.perfil}?ver=agente` })] : []), ...repairRows(say)];
     return html`<section class="ok-list-area ok-turns ok-first-team" aria-labelledby="ok-turns" aria-busy="false">${replies}<header class="ok-turns-top"><h2 id="ok-turns">${rows.length ? T.team : T.you}</h2></header>
       ${trouble}${rows.length ? html`<ul class="ok-rows">${rows}</ul>` : nothing}
       ${rows.length && (own.length || notes.length) ? html`<h3 class="ok-turns-later">${T.you}</h3>` : nothing}${notes}${own.length ? html`<ul class="ok-rows">${own}</ul>` : nothing}
@@ -127,9 +143,17 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
 
   return {
     start, follow, lead, column, facts,
+    awaiting: () => Boolean(arrival?.before),
+    before(say) {
+      if (!arrival?.before || mine().length || !clients()) return null;
+      const one = clients().find(item => isCompany(item.name)), answer = seen.office;
+      const texts = [...answer?.texts ?? []].sort((a, b) => Date.parse(b.written_at) - Date.parse(a.written_at));
+      const office = one ? officeStrip(one, texts, { people, me: data.person, day: at => dayIn(at, Date.now(), timeZone), answer, retry: () => { of = ""; follow(); } }) : nothing;
+      return { home: true, arrival, names: arrival.before.givers, office, agent: seen.agent, repairs: repairRows(say) };
+    },
     /** Whether they may be new and something that says it is still being read: until then nobody is told that nothing waits. */
-    waits: () => arrival === undefined || Boolean(arrival && calm() && (!tried() || (mine().length && !seen.ready))),
-    on: () => Boolean(arrival && seen.ready && mine().length && calm()),
+    waits: () => arrival === undefined || Boolean(arrival && calm() && (!tried() || (clients() && (mine().length || arrival.before) && !seen.ready))),
+    on: () => Boolean(arrival && seen.ready && clients() && (mine().length || arrival.before) && calm()),
     /** Somebody comes back: what was read is of before. With `sure`, nothing stays that could not be read again. */
     again(sure) { of = ""; if (sure) { going = null; works.clear(); texts.clear(); Object.assign(seen, { askable: [], agent: false, ready: false }); } },
   };

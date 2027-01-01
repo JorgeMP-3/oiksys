@@ -21,7 +21,10 @@ has the same facts of everybody in [the log](oiksys-team-v1.md#the-log-get-apiad
 - **`given`** has every client that they see now, by the rule of `bff.my-clients@1`, and no other: a client that was taken away is not
   here. `by` is who put that client in one of their own lists that lets them see it (`clientes`, `anuncios` or `crm`, `leer`). What came
   with their role, or from a project of Plane, was given to them by nobody: `by` and `at` are `null`.
+- **`before_clients`** is present only while their list is empty or contains just «La oficina». `givers` contains the same names
+  as [administrators](oiksys-bff-administrators-v1.md) except oneself. `sent` is true exactly when this person has a
+  [receipt for the first request](oiksys-problems-v1.md#sent-twice-without-network-or-too-big). No text or message identifier is returned.
 - **`by`** is also `null` when it was not a person, when it was oneself, or when they have no name that can be shown. Whoever has left the company keeps their name.
 - It never gives an address, a role, or a permission.
 - 401 without a session, 403 for a guest, 400 with parameters, 405 with another method and 503 if it cannot be read, which never means
-  that somebody is not new. `Cache-Control: private, no-store`. It is not a capability of the catalogue: it is for Inicio only.
+  that somebody is not new. `Cache-Control: private, no-store`. It is not a capability of the catalogue: Inicio and Clientes use it for the same first request.

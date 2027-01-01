@@ -140,7 +140,8 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
       <h3 id="adp-alone">${still ? W.notGiven(found.names) : W.title(found.names)}</h3><p>${n > 1 ? P.list(found.names) + ". " : ""}${leaving ? W.before(firstOf(one), n, found.admins) : W.after(n, found.admins)}${found.people.length ? " " + W.whom(n) : ""}</p>
       ${found.people.length ? html`<div class="adp-faces" role="group" aria-label=${W.faces}>${repeat(found.people, ({ id }) => id, (who) => html`<button type="button" data-key=${who.id} aria-pressed=${String(pressed.includes(who.id))} ?disabled=${off} @click=${() => mark(who)}>${portrait(who, "l")}<small>${firstOf(who)}</small></button>`)}</div>` : nothing}
       ${repeat(plans, plan => plan.who.id, plan => html`<p role="status">${effects(plan).map(text => html`<span class="adp-effects">${text}</span>`)}
-        ${followsRoleList(state().permits, plan.who) ? html`<span class="adp-effects">${P.clients.separate(firstOf(plan.who))}</span>` : nothing}</p>
+        ${followsRoleList(state().permits, plan.who) ? html`<span class="adp-effects">${P.clients.separate(firstOf(plan.who))}</span>` : nothing}
+        ${plan.rows.some(row => row.extra.length) ? html`<span class="adp-effects">${W.rest}</span>` : nothing}</p>
         ${repeat(plan.rows.filter(row => row.extra.length), row => row.key, ({ client, extra, checked, key }) => html`
           <label class="adp-copy"><input type="checkbox" .checked=${checked} ?disabled=${off} @change=${event => tick(key, event.target.checked)}>
             <span><b>${W.copy(firstOf(one), n > 1 ? client.name : null, plans.length > 1 ? firstOf(plan.who) : null)}</b>

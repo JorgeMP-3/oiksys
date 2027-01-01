@@ -476,7 +476,7 @@ def check_site(config, timeout=90, route=None, agent=None):
                     conn.sock = context.wrap_socket(conn.sock, server_hostname=name)
                 if route:
                     conn.sock.settimeout(route["timeout"] + 1)
-                conn.request("GET", path, headers={"Host": name})
+                conn.request("GET", path, headers={"Host": name, "User-Agent": "OikSys-check"})
                 if conn.getresponse().status == status:
                     break
             except (OSError, HTTPException):

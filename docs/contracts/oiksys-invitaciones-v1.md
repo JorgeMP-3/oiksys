@@ -208,13 +208,20 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 - A passkey belongs to the name of the sign-in, without its port. Several companies on one name share what the phone offers,
   and each one only takes its own.
 - It takes `company` and keeps the name, so a restart of the service does not bring back the one of the site folder.
-- It takes `invita`. The mail says who invites, to which company and what for, and before the button that it is opened on the
-  phone and what the phone will ask. For the first owner and without a name it invites in nobody's name. The
-  one of `recover` says that the access is being recovered, and to whoever never entered it is the invitation again.
+- It takes `invita`. The plain text and HTML invitation greet the recipient by their first name if known, say who
+  invited them, to which company and what the device will ask. The button is followed by the single-use deadline
+  in the installation's time zone and who can confirm the invitation. No external resources load. The name of
+  the last inviter and the company form the display name of the sender. The SMTP address never changes.
+  The gateway keeps that name and the issue time beside this invitation's expiry. A resend replaces them.
+  With no inviter, including the first owner, it attributes the invitation to nobody. A recovery keeps its own
+  warning and never names a previous inviter. For somebody who never entered, recovery sends a first invitation.
 - Its links work once and last 24 hours, and are only in the mail: no log or event keeps them. Opening one spends nothing.
-  **Continuar** spends it, and only one browser can. Every step looks again at whether the enrolment comes from the last
+  The first prompt shows the pending account and, when known, who invited them and when. Switching to
+  the instructions for a code app or back takes no time off the 15 minutes. Both show the account and explain
+  that an open session will close. Submitting that prompt (**Abrir mi cuenta** or **Ya la tengo**) spends the
+  link, and only one browser can. Every step looks again at whether the enrolment comes from the last
   link, so the earlier one stops working when another goes out.
-- **What somebody leaves halfway is of no use to whoever sits down next.** After **Continuar** the enrolment goes on only
+- **What somebody leaves halfway is of no use to whoever sits down next.** After confirmation the enrolment goes on only
   in that browser, for 15 minutes, also after a reload or an answer that was lost. If what is lost is the answer that closes
   the session, the link is still good and the person starts again from the first page. It ends before that if somebody goes
   on with another link there, signs in, or leaves by «¿No eres tú?» or «Volver al portal». From then on the link, the history
@@ -235,7 +242,7 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 - The first owner is linked once, in an empty database. No account is linked by its address.
 - `anular` deletes the name, the address, the password, the passkey and the second factor, and keeps a disabled account with the
   `solicitud`, so that a late retry invites nobody.
-- Opening an invitation or recovery link leaves existing sessions alone and names its account. **Continuar** signs this
+- Opening an invitation or recovery link leaves existing sessions alone and names its account. Confirming signs this
   browser out of Authentik and of [the portal](#leaving-the-portal-before-an-enrolment) before it asks for a face or a password.
   Whoever stops at any later step and opens the portal reaches the sign-in. The other devices of whoever was signed in
   stay as they were.
@@ -250,12 +257,12 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 
 #### Leaving the portal before an enrolment
 
-The portal's session is a cookie of its own address, and only that address can remove it. After **Continuar**, Authentik
+The portal's session is a cookie of its own address, and only that address can remove it. After confirmation, Authentik
 sends the browser to `GET /auth/oidc/leave?state=<state>&proof=<proof>` of the portal.
 
 - `state` is `<expiry>.<random>`: ten digits, the second when it expires, five minutes later, and 43 characters of
   `A-Za-z0-9_-`. `proof` is the HMAC-SHA256 of `leave:<state>` in hexadecimal, with the secret of the OIDC client that both
-  already share, so nobody without that secret can make one. It is not tied to a browser: whoever pressed **Continuar** has
+  already share, so nobody without that secret can make one. It is not tied to a browser: whoever confirmed has
   one that, until it expires, closes the portal's session wherever it is opened. It does nothing else.
 - The portal ends the session of that browser, also an emergency one, and any sign-in left halfway, removes both cookies
   and answers 303 to `/if/flow/company-activate/?state=<state>` of the accounts service. With no session it answers the same.

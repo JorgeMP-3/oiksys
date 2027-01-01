@@ -5,7 +5,7 @@ import { repeat } from "./lib/directives/repeat.js";
 import { keyed } from "./lib/directives/keyed.js";
 import { face, logo, agentFace } from "./faces.js";
 import { shot } from "./wall.js";
-import { button, icon, linkButton, loading, plain, problemLine, doneLine } from "./work-controls.js";
+import { button, icon, loading, plain, problemLine, doneLine } from "./work-controls.js";
 import { addressOf, notedBy } from "./home-model.js";
 import { leadOf, marked, says, wordsOf } from "./client-model.js";
 import { besideFirst, clientPageOf, directoryOf, FILTER_MAX, similarClients } from "./clients-model.js";
@@ -15,7 +15,8 @@ import { dayIn, momentOf } from "./clients-context.js";
 import { namedDay, shortDay, todayParts } from "./work-dates.js";
 import { createLater } from "./later.js";
 import { clean } from "./typed.js";
-import { LIMITS } from "./problems-model.js";
+import { beforeClients, officeStrip } from "./before-clients.js";
+import { arrivalOf } from "./first-day.js";
 import { together } from "./together.js";
 import PAGES from "./pages.js";
 import T from "./es-work.js";
@@ -34,7 +35,7 @@ const byVisit = (a, b) => Number(Boolean(visiting(b))) - Number(Boolean(visiting
 const titleOf = ({ row, title, due, today }) => row.shows?.hour ? L.visit(namedDay(due, today), row.shows.hour) : together(title);
 const more = (n) => n > 1 ? html`, <span>${L.more(n - 1)}</span>` : nothing;
 
-export function directoryView({ place, clients, blocks, data, manages, people, decided, open, named, refOf, formProblem, draw, pending, drafts, recipients }) {
+export function directoryView({ place, read, clients, blocks, data, manages, people, decided, open, named, refOf, formProblem, draw, pending, drafts, recipients }) {
   const me = data.person ?? {}, day = (at) => dayIn(at, Date.now(), data.time_zone);
   const later = createLater({ person: me.id ?? "" });
   addEventListener("storage", (event) => { if (later.changed(event.key) && clients.state().chosen.kind === "list") draw(); });
@@ -190,16 +191,6 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
         click: () => pending.hold({ key: "archive", one, title: one.name, version: clients.versionOf(one.id).catch(() => null) }) }) : nothing}</div>
     </div>${wall(one, entry)}`;
   }
-  function office(one, texts, words, answer) {
-    const [main, ...more] = texts, link = (text) => clientPageOf(one.id, PAGES.clients, text);
-    return html`<section class="ok-directory-office" aria-label=${L.office}>
-      <a href=${link()} class="ok-directory-office-title">${logo(one)}<span><b>${one.name}</b><small>${one.line || L.officeLine}</small></span></a>
-      ${main ? html`<a href=${link(main)} class="ok-directory-latest">${face(people.of(main.written_by), "l")}<span>
-        <b>${mark(main.title, words)}</b><span>${mark(main.text, words)}</span><small>${L.written(main.written_by?.id === me.id ? "" : first(main.written_by?.display_name), day(main.written_at))}</small></span></a>
-        <ul>${more.slice(0, 3).map((item) => html`<li><a href=${link(item)}>${mark(item.title, words)}</a></li>`)}</ul>`
-        : answer?.kind === "down" ? problemLine(t.blockDown(L.office), button({ label: T.retry, click: clients.office })) : answer?.kind === "ready" ? html`<a href=${link()}>${L.officeEmpty}</a>` : nothing}
-      ${linkButton({ label: L.officeOpen, href: link() })}</section>`;
-  }
   function card(entry, style, words, pair = false) {
     const { client: one, contact, people, latest, waits } = entry, first = workOf(entry)[0], person = contact || people[0];
     const search = style === "match", big = search || style === "waiting", compact = style === "others";
@@ -266,47 +257,19 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
         </div></form></div>`;
   }
 
-  // This goes to the same people and to the same place in Inicio as a request for help.
-  const requestKey = "clients:access";
-  let request, names;
-  function message(name) {
-    if (!request) {
-      try { request = JSON.parse(drafts.get(requestKey)); } catch { /* No draft in this tab. */ }
-      request ??= { id: crypto.randomUUID(), text: L.message(name) };
+  const empty = beforeClients({ place, data, people, pending, drafts, draw });
+  let arrival, names, loadingArrival = false;
+  function beforeFirst(office, notices) {
+    if (!loadingArrival) {
+      loadingArrival = true;
+      read("/api/bff/v1/my-arrival").then(arrivalOf).then(async one => {
+        arrival = one;
+        names = one?.before?.givers ?? await recipients();
+        draw();
+      }).catch(() => { names = null; draw(); });
     }
-    return request;
-  }
-  function empty(office, notices) {
-    if (!names) {
-      names = [];
-      recipients().then((list) => { names = list; draw(); });
-    }
-    const name = names.length === 1 ? first(names[0]) : "", own = message(name), channel = data.can?.includes("problems");
-    const company = document.querySelector(".ok-brand-company")?.textContent?.trim();
-    if (!own.changed && !drafts.get(requestKey)) own.text = L.message(name);
-    const sent = pending.of("request")?.kind === "done", locked = sent || inFlight();
-    const apps = data.catalogue?.find(({ id }) => id === "applications")?.items ?? [];
-    const save = (text) => { ui.copied = false; own.changed = true; own.text = text; drafts.set(requestKey, JSON.stringify(own)); };
-    return html`<div class="ok-directory-empty">
-      <section><div><h2 class="ok-directory-title">${sent ? L.sent : L.empty}</h2><p>${sent ? L.sentDetail : L.givenBy(names)}</p>${sent || !names.length ? nothing : html`<small>${L.administers(names.length > 1, company)}</small>`}${notices}</div>
-        <div class="ok-directory-paper">${names.slice(0, 2).map((name) => face({ name }, "l"))}
-          <div><b>${sent ? L.sent : L.ask(name)}</b> <span>${sent ? L.sentDetail : channel ? L.reaches(names.length === 1) : L.manually}</span>
-          <textarea aria-label=${L.text} rows="4" maxlength=${LIMITS.text} ?readOnly=${locked} .value=${own.text} @input=${(e) => save(e.target.value)}></textarea>
-          ${sent ? nothing : html`<div class="ok-directory-buttons">
-            ${!channel ? button({ label: ui.copied ? L.copied : L.copy, variant: "primary", click: async () => {
-              try { await navigator.clipboard.writeText(own.text); ui.copied = true; draw(); } catch { place.querySelector(".ok-directory-paper textarea").select(); }
-            } }) : button({ label: L.send(name), disabled: locked || !pending.can(), variant: "primary", click: () => {
-              if (!own.text.trim()) return place.querySelector(".ok-directory-paper textarea").focus();
-              save(own.text);
-              pending.hold({ key: "request", title: L.requested, body: { request_id: own.id, kind: "problem", title: L.requested, text: own.text.trim(), page: T.titles.clients, device: null, picture: null } });
-            } })}${button({ label: L.change, disabled: locked, click: () => place.querySelector(".ok-directory-paper textarea").focus() })}</div>`}
-          ${pending.of("request")?.kind === "refused" ? problemLine(L.failed) : nothing}</div>
-        </div></section>
-      <aside><h2>${L.meanwhile}</h2>${office}
-        ${apps.slice(0, 3).map((app) => html`<a href=${app.href}>${icon(app.icon)}<b>${app.label}</b></a>`)}
-        <a href=${PAGES.perfil}>${face(me, "l")}<span><b>${me.photo ? L.profile : L.photo}</b>${me.photo ? nothing : html`<small>${L.initial}</small>`}</span></a>
-        ${data.guides ? html`<a href=${PAGES.perfil + "?ver=agente"}>${agentFace(me, "l")}<span><b>${L.agent}</b><small>${L.agentAbout}</small></span></a>` : nothing}
-      </aside></div>`;
+    if (names === null) return problemLine(t.down[0], button({ label: T.retry, click: () => { loadingArrival = false; names = undefined; draw(); } }));
+    return names ? empty({ office, notices, arrival, names }) : loading();
   }
 
   function show(state, notices, figures, noClients) {
@@ -316,12 +279,12 @@ export function directoryView({ place, clients, blocks, data, manages, people, d
     const texts = [...known?.texts ?? []].sort((a, b) => Date.parse(b.written_at) - Date.parse(a.written_at));
     const officeWords = words.filter((word) => word.length > 2);
     const found = officeWords.length && !archiveOn ? texts.filter((item) => says(item, officeWords)) : [];
-    const strip = officeClient ? office(officeClient, found.length ? found : texts, found.length ? officeWords : [], known) : nothing;
+    const strip = officeClient ? officeStrip(officeClient, found.length ? found : texts, { people, me, day, mark: (text) => mark(text, found.length ? officeWords : []), answer: known, retry: clients.office }) : nothing;
     const all = list.clients.filter((one) => !isCompany(one.name));
     // Keep the sticky message inside the whole list, so it can be seen before reaching the figures.
     const late = state.together && state.chosen.kind === "list" && clients.workReading() && clients.hasWork()
       ? html`<p class="ok-own-note is-late" data-foot role="status"><span>${t.workReading}</span></p>` : nothing;
-    if (!all.length && !manages && !list.missing && !list.old) return empty(strip, html`${notices}${late}`);
+    if (!all.length && !manages && !list.missing && !list.old) return beforeFirst(strip, html`${notices}${late}`);
     const rowsOf = (id) => {
       const rows = clients.rowsOf(id).filter((one) => !decided(one.key) && !(one.pending && later.is(one.row)));
       const visit = state.coming?.of?.get(id);

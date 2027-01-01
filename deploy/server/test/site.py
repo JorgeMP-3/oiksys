@@ -270,6 +270,9 @@ class Installation(unittest.TestCase):
                     patch("ssl.create_default_context") as context:
                 self.ops["check_site"](config, timeout=0)
                 self.assertEqual([call.args for call in connection.call_args_list], [("127.0.0.1", 443)] * 2)
+                probe = connection.return_value.request.call_args_list[0]
+                self.assertEqual(probe.args, ("GET", "/auth/metodos"))
+                self.assertEqual(probe.kwargs["headers"]["User-Agent"], "OikSys-check")
                 ca = self.state / "caddy/caddy/pki/authorities/local/root.crt" if lab == "1" else None
                 self.assertEqual([call.kwargs["cafile"] for call in context.call_args_list], [ca, ca])
                 sockets = context.return_value.wrap_socket.call_args_list

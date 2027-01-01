@@ -16,11 +16,14 @@ export function mailReply(list, words, changes, disabled) {
   const [{ reply, text, question }] = list.parts;
   // What the provider asks about is what was said yes to, and it is not corrected any more.
   const edit = list.state === "prepared" && reply.ready && !question;
+  // Whoever is about to answer reads it before the address, and not in small after it.
+  const forged = list.state === "prepared" && reply.check === "failed";
   return html`<section class="ok-mail-reply">
+    ${forged ? html`<p class="ok-alert is-warn"><span>${words.forged}</span></p>` : nothing}
     ${list.state === "prepared" && reply.answered ? html`<p class="ok-alert is-warn"><span>${words.answered[reply.answered](reply.answered_on)}</span></p>` : nothing}
     ${reply.received ? html`<p>${words.received} <time datetime=${reply.received_at} title=${reply.received}>${reply.received}</time></p>` : nothing}
     <p>${words.to} <strong><bdi dir="ltr">${reply.to}</bdi></strong></p>
-    <p class="ok-meta">${words.check[reply.check]}</p>
+    ${forged ? nothing : html`<p class="ok-meta">${words.check[reply.check]}</p>`}
     <p>${sender(words, reply)}</p>
     ${edit ? html`<div class="ok-field">${headOf(words.words, "ok-own-words", list, changes, disabled)}
       <textarea id="ok-own-words" class="ok-input" rows="4" maxlength="2048" required ?disabled=${disabled}

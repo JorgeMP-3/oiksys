@@ -104,7 +104,7 @@ const VIEWS = [["mine", "?"], ["arrived", "?ver=llegado"]];
  * the day the installation says, the line of the first days (new-interface.js). `guide`: where the change is explained.
  * Without that page there is nowhere to send anybody, and there is no line.
  */
-export const homePage = ({ guide = INTERFACE_GUIDE, ...o }) => workDocument({ ...o, sheet: false, ground: "hero", current: "home", title: T.titles.home, script: "/_frame/v1/home.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/talk.css", "/_frame/v1/home.css", "/_frame/v1/proposals.css", "/_frame/v1/first-day.css"],
+export const homePage = ({ guide = INTERFACE_GUIDE, ...o }) => workDocument({ ...o, sheet: false, ground: "hero", current: "home", title: T.titles.home, script: "/_frame/v1/home.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/talk.css", "/_frame/v1/home.css", "/_frame/v1/proposals.css", "/_frame/v1/first-day.css", "/_frame/v1/clients-list.css"],
   views: VIEWS.map(([id, href]) => ({ id, label: T.home.views[id], href })), main: `<div class="ok-app-root" data-ok-home${guide && installation(o.site).newInterfaceUntil ? ` data-ok-new-interface="${installation(o.site).newInterfaceUntil}" data-ok-new-guide="${esc(guide)}"` : ""}></div>` });
 /** Clientes: the list, and beside it the open one (clients-view.js). */
 export const clientsPage = (o) => workDocument({ ...o, sheet: false, current: "clients", title: T.titles.clients, script: "/_frame/v1/clients.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/talk.css", "/_frame/v1/client.css", "/_frame/v1/client-readers.css", "/_frame/v1/proposed-texts.css", "/_frame/v1/clients-list.css", "/_frame/v1/office.css", "/_frame/v1/client-first.css", "/_frame/v1/client-messages.css"],

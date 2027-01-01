@@ -5,7 +5,7 @@ import T from "./es-work.js";
 import I from "./es-home.js";
 import F from "./es-first-day.js";
 import PAGES from "./pages.js";
-import { worksOf } from "./application-work.js";
+import { noPieces, worksOf } from "./application-work.js";
 import { clientPageOf, refsOf } from "./client-id.js";
 import { asksToRepair, byClient, flat, notedBy, ofDay } from "./home-model.js";
 import { isCompany } from "./known-topics.js";
@@ -32,7 +32,7 @@ export function clientMark(client) {
 /** @param {{ home: object, data: object, read: (url: string) => Promise<any>, draw: () => void, clients: () => { id: string, name: string }[] | null, openPieces: (series: object[], key: string) => unknown }} o */
 export function beside({ home, data, read, draw, clients, openPieces }) {
   const applications = (data.catalogue?.find((group) => group.id === "applications")?.items ?? []), tools = (data.catalogue?.find((group) => group.id === "tools")?.items ?? []), blocks = (data.blocks ?? []).filter((one) => one.id.startsWith("app:") && one.endpoint);
-  // The latest work of each client: a picture, "none" when every application has said that there is none, or null while nobody knows.
+  // The latest work of each client: a picture, "none" when Campañas has confirmed it, or null while nobody knows.
   const works = new Map(), queue = [];
   let going = 0;
   // Use the directory's client matches, including a signal shared by several clients and an unambiguous name alone.
@@ -47,12 +47,15 @@ export function beside({ home, data, read, draw, clients, openPieces }) {
   /** What is already here is not asked for again: the piece that waits, or the one that was done last. */
   const seenOf = (id, rows) => rows.find((row) => row.client?.id === id && row.shows?.picture)?.shows.picture ?? home.recent().find((one) => one.client?.id === id && one.picture)?.picture ?? null;
   async function workOf(id) {
-    let whole = true;
-    for (const { endpoint, href } of blocks) {
-      const found = await read(`${endpoint}?client=${encodeURIComponent(id)}`).then((body) => worksOf(body, { endpoint, href }).work, () => { whole = false; return []; }), picture = found.find((one) => one.picture)?.picture;
+    let empty = false;
+    for (const block of blocks) {
+      const body = await read(`${block.endpoint}?client=${encodeURIComponent(id)}`).catch(() => null);
+      if (!body) continue;
+      const picture = worksOf(body, block).work.find((one) => one.picture)?.picture;
       if (picture) return picture;
+      empty ||= noPieces(block, id, body);
     }
-    return whole ? "none" : null;
+    return empty ? "none" : null;
   }
   function next() {
     while (going < AT_ONCE && queue.length) {

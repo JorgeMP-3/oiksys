@@ -35,6 +35,8 @@ export default catalogue({
   reaches: (one) => one ? "Le llega a su Inicio" : "Les llega a su Inicio", text: "El mensaje",
   message: (name) => name ? phrase`Hola, ${name}. Ya he entrado, y todavía no veo ningún cliente. ${agree("¿Me das los que voy a llevar?", "¿Me das las que voy a llevar?")}` : phrase`Hola. Ya he entrado, y todavía no veo ningún cliente. ${agree("¿Me dais los que voy a llevar?", "¿Me dais las que voy a llevar?")}`,
   copy: "Copiar el mensaje", copied: "Mensaje copiado", manually: "Mándaselo por donde habléis",
+  sentTo: (names) => names.length ? `Se lo has pedido a ${new Intl.ListFormat("es").format(names)}.` : "Tu mensaje ha llegado a quien administra.",
+  connected: "Tu agente",
   send: (name) => name ? `Enviárselo a ${name}` : "Enviárselo", change: "Cambiarlo", sent: "Ya has pedido tus clientes", sentDetail: "Su respuesta saldrá en tu Inicio",
   failed: "No se ha podido confirmar el envío. El mensaje sigue aquí.", sending: "Enviando el mensaje…", requested: "Solicitud de clientes",
   photo: "Pon tu foto", initial: "Hoy te ven con tus iniciales", profile: "Mi perfil", agent: "Conecta tu agente", agentAbout: "Lee lo que tú ves y te propone. Decides tú.",
