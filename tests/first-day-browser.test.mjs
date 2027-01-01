@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { companyWithApplications, firstWeek, newcomer } from "../test-support/company-with-applications.mjs";
+import PAGES from "../public/_frame/v1/pages.js";
 import { browsers, homeReady, leavesLate, openOn, patient, showsLate } from "../test-support/work-browser.mjs";
 
 const start = await companyWithApplications({ after }), CLIENTS = ["Obrador Lumbre", "Cocinas Brizal", "Librería Papel de Río", "Autoescuela Timón"];
@@ -20,6 +21,15 @@ for (const { name, launch, context } of browsers()) test(`the first day of someb
   await openOn(t, { browser, context, origin: address, path: "/__entrar?quien=pendiente", ready: "[data-ok-home]" }, async ({ page }) => {
     await patient(page);
     await page.clock.install({ time: new Date(base) });
+    // This company has no team tools. Give the page one in what it reads, the first time that it opens.
+    await page.route((url) => ["/", PAGES.home].includes(url.pathname), async (route) => {
+      const response = await route.fetch(), body = (await response.text()).replace(/(<script [^>]+id="ok-data">)([^<]+)/, (_, mark, text) => {
+        const data = JSON.parse(text);
+        data.catalogue.find((one) => one.id === "tools").items.push({ id: "tool:talleres", label: "Talleres del mes", href: "/m/talleres/", icon: "tool", about: "", out: false });
+        return mark + JSON.stringify(data);
+      });
+      await route.fulfill({ response, body });
+    }, { times: 1 });
     await page.goto(address + "/");
     const lead = page.locator(".ok-first-clients > li"), team = page.locator(".ok-first-team .ok-rows").first().locator("> li"), title = page.locator("#ok-lead-title");
     const empty = page.locator(".ok-directory-empty");
@@ -27,6 +37,7 @@ for (const { name, launch, context } of browsers()) test(`the first day of someb
     assert.match(await empty.innerText(), /Todavía no te han dado ningún cliente/);
     assert.doesNotMatch(await empty.innerText(), /Obrador Lumbre|no ves ninguno|No tienes nada pendiente/);
     assert.ok(await empty.locator(`a[href*="${office}"]`).count());
+    assert.equal(await empty.getByRole("link", { name: "Talleres del mes" }).getAttribute("href"), "/m/talleres/");
     assert.match(await empty.getByRole("link", { name: "Tu primer día" }).getAttribute("href"), /primer-dia/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     // Either page can send the request. The other shows its receipt, even after a reload.
