@@ -59,6 +59,7 @@ import { createPersonalTokens } from "./personal-tokens.mjs";
 import { AgentHome } from "./agent-home.mjs";
 import { LeftWaiting, handleLeft, leftRoute } from "./left-waiting.mjs";
 import { AgentSearch } from "./agent-search.mjs";
+import { AgentGuides } from "./agent-guides.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { homePortal } from "./home-portal.mjs";
 import { Agents, agentsRoute, CLAUDE, connectorClient, handleAgents, readConsent } from "./agents.mjs";
@@ -257,6 +258,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
   if (appReads && config.search) appReads.search = new AgentSearch(appReads, { now, waits: config.searchWaits, adapters: () => searchAdapters({ permissions, context, tools: publishedTools, toolPermission }) });
+  // The guides of Ayuda that are for that person, decided as in their page.
+  if (appReads) appReads.guides = new AgentGuides(appReads, { now, dist: () => company.live().dist, session: identity => ({ views: Boolean(config.views), capabilities: sessionGives(identity) }),
+    page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: config.search, views: null }) });
   if (appReads) appReads.left = new LeftWaiting(appReads, { key: config.key, timeZone: TIME_ZONE, now });
   // In the transaction of each permission and each role: what somebody has lost goes with it.
   if (appReads) permissions.changed = tx => appReads.left.lost(tx);
@@ -836,6 +840,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   }
   // An outage prevents reading projects on this request. It does not remove a session's Plane credentials.
   const planeConnected = session => SERVICES.plane && session.tokens.provider !== OIDC && session.tokens.provider !== "emergency";
+  // What the session says that this person may do in Ayuda and in Mi perfil. Their agent is told by the same.
+  const sessionGives = identity => ({ invitations: Boolean(invitations),
+    // Present only while they are on: the page asks for the person's tokens on this signal.
+    ...(config.personalTokens && !identity.is_guest ? { personal_tokens: true } : {}),
+    ...(agents && identity.is_guest === false ? { agents: true } : {}) });
   // Same signals as /auth/session. AccessStore.forRole has a legacy fallback to the installation seed.
   // Never apply that fallback to a personal document after an administrator may have closed a section.
   async function pageFor({ user, plane_connected, search, views: useViews }) {
@@ -857,7 +866,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       () => teamLinks(db), undefined,
       async () => (await photosOf(db, [user.id])).get(user.id) ?? null);
     return personMenu({ matrix, user, see: id => roles.canSee(user, id, levels), readable, applications,
-      connected: plane_connected, workspace: config.workspace, search, teamTasks: grants["plane-tasks"]?.leer === "*",
+      connected: plane_connected, workspace: config.workspace, search, teamTasks: grants["plane-tasks"]?.leer === "*", pieces: [grants.campaigns?.editar ?? []].flat().length > 0,
       events: config.events, gallery: Boolean(publishedTools), changes: Boolean(changes), leftWaiting: Boolean(appReads?.left),
       handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
   }
@@ -1492,13 +1501,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           ...(handedIn && !identity.is_guest && identity.can_manage_roles ? { handed_in: true } : {}),
           ...(config.planeAutolink ? { plane_autolink_attempted: Boolean(session.tokens.planeAutolinkAttempted) } : {}),
           login_propio: session.tokens.provider === OIDC || Boolean(session.tokens.oidc),
-          capabilities: { invitations: Boolean(invitations), format_approvals: false,
+          capabilities: { ...sessionGives(identity), format_approvals: false,
             eventos_avisos: Boolean(config.events && see("home") && !identity.is_guest),
             herramientas: Boolean(publishedTools && !identity.is_guest),
-            // Present only while they are on: the page asks for the person's tokens on this signal.
-            ...(config.personalTokens && !identity.is_guest ? { personal_tokens: true } : {}),
-            ...(notices && !identity.is_guest && (session.tokens.provider === OIDC || session.tokens.oidc) ? { work_notices: true } : {}),
-            ...(agents && identity.is_guest === false ? { agents: true } : {}) } });
+            ...(notices && !identity.is_guest && (session.tokens.provider === OIDC || session.tokens.oidc) ? { work_notices: true } : {}) } });
         // The agents people have connected (oiksys.agent-connections.v1).
         if (agentsRoute(path)) {
           try {

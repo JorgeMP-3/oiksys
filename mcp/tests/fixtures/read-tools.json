@@ -4007,6 +4007,35 @@
     }
   },
   {
+    "name": "how_to_in_oiksys",
+    "description": "How and where the person does something themselves in OikSys: the steps of its Ayuda, with the names of the buttons and the link that opens the place. Use it for «¿dónde lo hago?» and «¿cómo se hace?», and whenever they ask for something that you cannot do or prepare, such as adding a client, changing who sees one or uploading a piece: then tell them where in that same answer. `words`: two or three key words of what is done, without names of people or clients («cliente nuevo», «quitar cliente»), or the title of one of its `guides`. It only reads, and says what this person can do.",
+    "inputSchema": {
+      "properties": {
+        "words": {
+          "maxLength": 200,
+          "title": "Words",
+          "type": "string"
+        }
+      },
+      "required": [
+        "words"
+      ],
+      "title": "how_to_in_oiksysArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "how_to_in_oiksysDictOutput",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "my_home",
     "description": "Everything that waits for this person in OikSys, as they see it in «Inicio» and in its order: pieces to approve, changes asked for and in which words, tasks, questions, and today's appointments of every client at once. Also what became of what you or another agent left prepared: sent, moved, refused or still waiting. Call it for «¿Qué tengo hoy?», «¿Qué citas tengo hoy?», «¿Qué cambios me han pedido?», «¿Qué ha pasado con lo que me preparaste?», and always before you tell them that something is pending. It takes nothing and only reads.",
     "inputSchema": {

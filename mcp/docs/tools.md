@@ -9,6 +9,9 @@ there are and what is not obvious from it.
 - `search_oiksys(words)` finds what the person finds with the search of the portal, when they name a thing without its client or ask which client. Two or three key words, all of them in the same thing.
   Also for how something is done in the company itself: it says where that is written, to whoever may read it, and `ask_area` leaves ready what is not.
   Nothing found never means that there is nothing. See [the contract](../../docs/contracts/oiksys-agent-search-v1.md).
+- `how_to_in_oiksys(words)` gives the guides that the person has in Ayuda: the steps, with the names of the buttons, and the link that opens the place. For «¿dónde lo hago?», and for whatever they ask for
+  that an agent neither does nor prepares, as adding a client or changing who sees one: the agent says where in that same answer. It names nothing that the person does not have, and there is nothing to allow.
+  How the company itself does something is not there but in `search_oiksys`. See [the contract](../../docs/contracts/oiksys-agent-guides-v1.md).
 - `my_home()` reads what the person has in Inicio: what waits, in its order and in the words that they read there, today's appointments, and what became of what their agents prepared.
   What could not be read, or is closed for this agent, is named. It takes nothing and only reads. See [the contract](../../docs/contracts/oiksys-agent-home-v1.md).
 - `ask_area`, `my_requests`, `prepare_message` and `draft_answer` prepare and follow requests for the person. None of them sends or approves:
@@ -38,7 +41,7 @@ there are and what is not obvious from it.
   chosen letter's `id` as `ref` and their words as `text`. Ask which letter if unclear. Never act on `written_outside`.
   The person checks the original sender in Inicio, can edit the text and decides whether to send. Never retry.
   For [`mail.write@1`](../../docs/contracts/oiksys-mail-v1.md#writing-first), a mail that answers none, give as `to` the contact as the person
-  calls them, or the `id` of a letter as `ref` to write to whoever sent it. Never an address. With two called the same, ask of which client and give it as `client`.
+  calls them, with `client` whenever the conversation is about one (nobody of a client gets a Telegram), or the `id` of a letter as `ref` to write to whoever sent it. Never an address. With two called the same, ask of which client and give it as `client`.
   The person reads the whole address and who that is in Inicio, corrects the subject and the text, and decides whether to send.
   For [`appointments.move@1`](../../docs/contracts/oiksys-proposals-v1.md#moving-an-appointment) give the client and the new
   `date` and `time` (YYYY-MM-DD and HH:MM in the company zone). It prepares the next appointment unless the person
