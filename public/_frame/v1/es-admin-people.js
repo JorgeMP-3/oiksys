@@ -87,6 +87,9 @@ export default catalogue({
 
   // ── One person ──
   sees: { all: (first, n) => `${first} ve ${theClients(n)}`, youAll: (n) => `Ves ${theClients(n)}`, lacks: (first, name) => `${first} no ve ${name}`, youLack: (name) => `No ves ${name}`, many: (first, n) => `${first} no ve ${said(n)}${clientText(" clientes")}`, youMany: (n) => `No ves ${said(n)}${clientText(" clientes")}`,
+    /** Whoever sees fewer than they miss: what they do see comes first, and nobody has to count backwards. */
+    few: (first, n, name) => `${first} solo ve ${n === 1 ? name : `${said(n)}${clientText(" clientes")}`}`, youFew: (n, name) => `Solo ves ${n === 1 ? name : `${said(n)}${clientText(" clientes")}`}`,
+    missing: (n, you) => `${you ? "No ves" : "No ve"} ${agree("los otros", "las otras")} ${said(n)}.`,
     none: (first) => `${first} no ve ${agree("ningún", "ninguna")}${clientText(" cliente")}`, youNone: `No ves ${agree("ningún", "ninguna")}${clientText(" cliente")}`, plane: (first, name) => `${first} sigue en ${name}, en Plane`, noRole: (first) => `${first} es del equipo y no tiene puesto`,
     rest: (n, you, office) => `${you ? "Ves" : "Ve"} ${n === 1 ? agree("el otro", "la otra") : `${agree("los otros", "las otras")} ${said(n)}`}${office ? `, y ${office}` : ""}.`,
     office: (name, you) => `${you ? "Ves" : "Ve"} ${name}.`,
