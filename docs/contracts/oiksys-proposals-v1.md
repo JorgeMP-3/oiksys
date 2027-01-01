@@ -4,7 +4,7 @@ A connected agent can leave a change **prepared** in any program that declares i
 everything that is going to be done and says yes **once**. OikSys then does it, piece by piece, and finishes what
 was cut without asking again. An agent never says yes, by any way.
 
-**State:** Tareas 1.11.1 offers copying a piece with its steps, [saying when it was already copied](#the-same-copy-again), and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over); 1.16.0, [giving somebody a new one](#giving-somebody-a-task). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment), and 1.10.0, [making one](#making-an-appointment). (T) marks what a test proves, in
+**State:** Tareas 1.11.1 offers copying a piece with its steps, [saying when it was already copied](#the-same-copy-again), and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over); 1.18.0, [another day for them](#another-day); 1.16.0, [giving somebody a new one](#giving-somebody-a-task). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment), and 1.10.0, [making one](#making-an-appointment). (T) marks what a test proves, in
 `tests/proposals-company.test.mjs` unless another one is named.
 
 ## 1. The card
@@ -117,6 +117,7 @@ program reads what there is **now** and answers what would be done. What the age
 A **part** is what is done in one go, in one client. `do` and `seal` are of the program: the portal keeps them and
 gives them back as they were. `seal` says what each thing has to be, so that the program and its way out can tell
 whether it is still what was seen. `without` says what does not go: `person`, `label`, `pictures`, `mentions` and `links`.
+`was`, only when the day is what changes, is the day that it has now, or null, and `due` the new one. It is from 1 January 2027: a portal of before does not take it, so OikSys is updated before the program.
 `notes`, that a thing may have, is up to three sentences of the program that its person should read before the yes: «Es de varias personas».
 In `who`, `name` is how the program calls that person and `person` is who they are in OikSys, or null when it does not know. When the
 input names people, each part also has `people`, the identifiers of the ones that it is for, only among the ones that were named for that client.
@@ -331,6 +332,22 @@ A task that OikSys finished and somebody opens again afterwards stays open, also
 who has a task, so somebody who is added to it in that moment loses it.
 When nobody knows whether Plane saved a change, it is looked at every three seconds and not sent again for 30. A second one, that was not needed, would close again
 a task that somebody had opened meanwhile (T).
+
+### Another day
+
+[`plane-tasks.reschedule@1`](../../deploy/plane-tasks/oiksys-modulo.json), from Tareas 1.18.0, moves tasks that are already of its person to another day: «Pásame la más urgente al lunes», «Todo lo de hoy, a mañana».
+It needs `plane-tasks:terminar`, that now says «Terminar mis tareas y cambiar su día», and its own consent, that starts off: the one of finishing does not give it (T).
+The input is `{"tasks": [{"item", "due"}]}`, up to 15, each one with its day. All of it is as in [finishing](#finishing-tasks-and-handing-them-over), one part for each task, with these differences (T, `tests/move-the-day.test.mjs`, `tests/way-out.test.mjs`):
+
+| What | How |
+|---|---|
+| What its person reads | Each item has `was`, the day that the task has now or null, beside the new one in `due`: «Del viernes 8 de enero al lunes 4 de enero», and «Sin fecha. Pasa al lunes 4 de enero». One that more people have says it, because it moves for all of them |
+| It is not prepared | `not_theirs`, `is_over` and `repeated`, as there, and `same_day` if it has that day already. Without a day, or with an hour, it is 400: a day is never taken away |
+| `seal` | Also `due`, the day that was seen. `change` is `target_date` and nothing else |
+| It changed before the yes, or before it leaves | That part stops and the others go on. `other_day`, somebody has given it another one; `is_over`; `not_theirs`, they do not have it any more; `changed`, anything else of it, as its title |
+| What can leave | `PATCH` with `target_date` alone. The way out compares it with the one of the seal, and refuses null |
+
+Somebody else's task, a piece of Campañas and an appointment are not in it. The connector tells the agent where the day of each one is changed. A day that has passed already is not refused: its person reads it, with its year if it is another one.
 
 ### Moving an appointment
 

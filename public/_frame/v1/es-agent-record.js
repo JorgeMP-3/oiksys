@@ -13,6 +13,10 @@ const CHANGES = {
     what: (n, to) => `Pasar ${one(n, "una tarea", `${n} tareas`)} a ${to || "otra persona"}`, doubt: (clients, n, to) => one(n, `De una tarea de ${clients} no se sabe si ha pasado a ${to || "otra persona"}`, `De ${n} tareas de ${clients} no se sabe si han pasado a ${to || "otra persona"}`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
     made: (n) => one(n, "1 pasada", `${n} pasadas`), left: (n) => one(n, "1 sin pasar", `${n} sin pasar`),
   },
+  "plane-tasks.reschedule": {
+    what: (n) => `Cambiar de día ${one(n, "una tarea", `${n} tareas`)}`, doubt: (clients, n) => one(n, `De una tarea de ${clients} no se sabe si ha cambiado de día`, `De ${n} tareas de ${clients} no se sabe si han cambiado de día`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
+    made: (n) => one(n, "1 cambiada", `${n} cambiadas`), left: (n) => one(n, "1 sin cambiar", `${n} sin cambiar`),
+  },
   // `own`: whoever asked for it is who has it. Of one that was discarded nobody knows for whom it was.
   "plane-tasks.give": { what: (_n, to, own) => (own ? "Apuntarse una tarea" : `Poner una tarea${to ? ` a ${to}` : ""}`), doubt: (clients, _n, to) => `De una tarea ${to ? `para ${to}, ` : ""}de ${clients}${to ? "," : ""} no se sabe si está en Plane`, look: "Buscarla en Plane" },
   "plane-tasks.copy": {

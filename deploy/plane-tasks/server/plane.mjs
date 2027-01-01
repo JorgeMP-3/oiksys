@@ -310,7 +310,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       return said;
     } finally { over(known); }
   }
-  async function change({ project, id, body, ask, is, times }) {
+  async function change({ project, id, body, ask, is, times, read = "state,assignees" }) {
     const over = changing(project), path = `${project}/work-items/${id}/`;
     let known = false;
     try {
@@ -318,7 +318,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       // The way out says these before the change leaves, or once Plane has refused the key. With 502 and 504 nobody knows.
       const refused = code ? ![502, 504].includes(status) && (["no_key", "forbidden"].includes(code) ? code : "unread") : status >= 400 && status < 500 && (status === 403 ? "forbidden" : "unread");
       if (refused) { known = true; return refusal(new Missing(refused)); }
-      const after = await ask(path + "?fields=state,assignees", AbortSignal.timeout(times.after)).then(bodyOf).catch(() => null);
+      const after = await ask(path + "?fields=" + read, AbortSignal.timeout(times.after)).then(bodyOf).catch(() => null);
       known = Boolean(after) && is(after);
       return known ? "done" : "unknown";
     } finally { over(known); }
