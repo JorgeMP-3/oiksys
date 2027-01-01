@@ -54,7 +54,7 @@ export const faces = tools => async function walk() {
   const starts = copy.start.split("<br>")[0];
   const waiting = page => page.locator("ak-stage-authenticator-webauthn, ak-stage-authenticator-validate-webauthn").first();
   const other = page => page.locator('a[href*="next="]:visible');
-  const ours = node => node.evaluate(element => getComputedStyle(element, "::before").content);
+  const ours = (node, side = "::before") => node.evaluate((element, side) => getComputedStyle(element, side).content, side);
   async function first(page, email) {
     await page.getByText(copy.account.replace("{email}", email)).waitFor();
     await page.getByText(starts).waitFor();
@@ -81,8 +81,10 @@ export const faces = tools => async function walk() {
   async function failed(page, signingIn = false) {
     const notice = page.locator("ak-empty-state:not([loading])").first();
     await notice.waitFor();
-    if (signingIn) assert.equal(await ours(notice), JSON.stringify(copy.faceFailedTitle));
-    assert.equal(await ours(notice.locator(":scope > span")), JSON.stringify(signingIn ? copy.faceFailedText : copy.faceFailed));
+    assert.equal(await ours(notice), JSON.stringify(copy.faceFailedTitle));
+    const text = notice.locator(":scope > span");
+    assert.equal(await ours(text), JSON.stringify(signingIn ? copy.faceFailedText : copy.deviceFailed));
+    if (!signingIn) assert.equal(await ours(text, "::after"), JSON.stringify(copy.deviceOther));
     assert.equal(await ours(page.locator(".pf-c-form button:visible")), JSON.stringify(copy.faceRetry));
     assert.equal(await ours(other(page)), JSON.stringify(copy.faceOther));
   }
@@ -101,6 +103,7 @@ export const faces = tools => async function walk() {
     await submit(page);
     const code = page.locator('ak-stage-authenticator-totp input[name="code"]:visible').first();
     await code.waitFor();
+    await tools.checkCodePage(page);
     const seed = await seedOf(page);
     await code.fill(await nextCode(seed));
     await submit(page);
@@ -333,6 +336,33 @@ export const faces = tools => async function walk() {
     await press(other(unsupported));
     await unsupported.locator('input[autocomplete="current-password"]:visible').waitFor();
     await page.context().close();
+
+    step((desktop ? "computer" : "phone") + ": cancelling during enrolment still lets the person choose a password and codes");
+    cli("recover", invited.email);
+    const recovery = await newPage({ desktop });
+    await recovery.emulateMedia({ colorScheme: "dark" });
+    await recovery.addInitScript(() => {
+      navigator.credentials.create = () => new Promise((_, reject) => {
+        window.dismiss = () => reject(new DOMException("Cancelled", "NotAllowedError"));
+      });
+    });
+    await follow(recovery, invited.email);
+    await first(recovery, invited.email);
+    await submit(recovery);
+    await recovery.waitForFunction(() => window.dismiss);
+    const notice = recovery.locator("ak-stage-authenticator-webauthn ak-empty-state[loading]");
+    assert.equal(await ours(notice), JSON.stringify(copy.faceAskingTitle));
+    const text = notice.locator(":scope > span");
+    assert.equal(await ours(text), JSON.stringify(copy.deviceAsking));
+    assert.equal(await ours(text, "::after"), JSON.stringify(copy.deviceLocal));
+    assert.equal(await ours(other(recovery)), JSON.stringify(copy.faceOther));
+    await recovery.evaluate(() => window.dismiss());
+    await failed(recovery);
+    await press(other(recovery));
+    await tools.checkPasswordPage(recovery);
+    await codes(recovery, "member");
+    assert.equal(await person(recovery), invited.user_id);
+    await recovery.context().close();
   }
 
   step("a key of another company with the same address opens nothing");
