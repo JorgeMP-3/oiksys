@@ -26,7 +26,7 @@ export default {
   project: "Por Plane", alsoProject: "También por Plane",
   throughPlane: people => `Según el último dato de Plane, ${names.format(people)} ${people.length === 1 ? "ve" : "ven"} ${page} por el proyecto. Aquí no se cambia.`,
   own: people => `Si eliges a ${names.format(people)}, ${people.length === 1 ? "tendrá una lista propia y dejará" : "tendrán listas propias y dejarán"} de seguir la de su puesto.`,
-  opens: (people, apps) => `Si das acceso a ${names.format(people)}, ${people.length === 1 ? "podrá" : "podrán"} usar también ${applications(apps)}.`,
+  opens: (people, apps) => `Si das acceso a ${names.format(people)}, ${people.length === 1 ? "podrá" : "podrán"} usar también ${names.format(apps.map(app => app.label))}.`,
   opened: apps => `También puede usar ${applications(apps)}.`,
   listed: (who, client) => `${client} ya está en la lista de ${who}.`,
   unlisted: (who, client) => `${client} ya no está en la lista de ${who}. Según el último dato de Plane, sigue viendo ${page} por el proyecto.`,
