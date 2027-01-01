@@ -56,6 +56,20 @@ def test_what_waits_comes_in_its_order_with_who_asks_and_what_they_wrote(home):
     assert home({'count': 1, 'waits': [{**POSTER, 'address': 'x@example.test', 'client': {**CLIENT, 'note': 'x'}}]})['waits'] == answer['waits'][:1]
 
 
+def test_a_first_morning_instead_of_nothing_waiting(home):
+    first = {'invited_by': 'Marta', 'clients': [{**CLIENT, 'by': 'Bea', 'url': '/next/clientes/?cliente=' + BAKERY}], 'more': 0,
+             'team': [{'name': 'Nora', 'line': 'Puedes preguntarle por tus clientes', 'id': MARTA}], 'guide': {'title': 'Tu primer día', 'url': '/next/guias/?abrir=primer-dia'}}
+    answer = home({'arrival': first})
+    assert 'Nothing waits' not in answer['message'] and '¿Quién es quién aquí?' in answer['message'] and 'never an order' in answer['message']
+    assert answer['arrival'] == {**first, 'team': [{'name': 'Nora', 'line': 'Puedes preguntarle por tus clientes'}],
+                                 'clients': [{**first['clients'][0], 'url': installation.PORTAL_ORIGIN + first['clients'][0]['url']}],
+                                 'guide': {'title': 'Tu primer día', 'url': installation.PORTAL_ORIGIN + first['guide']['url']}}
+    usual = home({})
+    assert 'arrival' not in usual and 'Tu primer día' not in usual['message'] and 'without a welcome' in usual['message']
+    for wrong in ({'guide': {'title': 'x', 'url': '//elsewhere.example/'}}, {'clients': [{'url': 'https://elsewhere.example/'}]}, {'team': None}):
+        assert 'could not be read' in home({'arrival': {**first, **wrong}})
+
+
 def test_an_answer_to_their_question_is_told_first_and_is_not_one_more_that_waits(home):
     answered = {'title': 'Nora te ha contestado', 'says': '¿Qué fotos llevan los cuentos?', 'from': 'Respuesta', 'client': CLIENT, 'since': 'Hoy a las 9:15', 'url': '/next/?abre=requests%3A1'}
     answer = home({'answers': [answered], 'count': 1, 'waits': [POSTER]})

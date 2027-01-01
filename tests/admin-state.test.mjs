@@ -157,6 +157,36 @@ test("each view says what it lacks, and reading again brings it back", async () 
   assert.deepEqual(admin.lacks(), { down: [], factor: false });
 });
 
+test("the invitation offers one office to the team only, with the choice and the versions the inviter saw", async () => {
+  const office = { id: NORTH, name: "La oficina", state: "active" }, list = [office], mine = { clientes: { leer: "*" }, context: { leer: [NORTH] } };
+  const { admin, server } = page({ more: {
+    "/api/admin/client-registry": () => ({ revision: 3, clients: list }),
+    "/api/admin/permisos": () => ({ schema_version: "oiksys.permisos.v1", version: 5, actions: ["leer"],
+      apps: ["clientes", "context"].map(id => ({ id, label: id, por_cliente: true })), exceptions: { [ME]: mine } }),
+  } });
+  const invite = async (choice = {}) => {
+    admin.ask("invite", { name: "Nora", email: "nora@example.test", role: "studio" });
+    admin.change(choice);
+    await admin.save();
+    return server.writes.at(-1)[2].office;
+  };
+  await admin.start();
+  const shown = { id: NORTH, read: true, version: 5, revision: 3 };
+  assert.deepEqual(await invite(), shown);
+  assert.deepEqual(await invite({ withOffice: false }), { ...shown, read: false });
+  assert.equal(await invite({ role: "client", withOffice: true }), undefined);
+  mine.context.leer = [];
+  await admin.start();
+  assert.equal(await invite(), undefined);
+  mine.context.leer = "*";
+  list.push({ ...office, id: SOUTH });
+  await admin.start();
+  assert.equal(await invite(), undefined);
+  list[0].state = "archived";
+  await admin.start();
+  assert.deepEqual(await invite(), { ...shown, id: SOUTH });
+});
+
 test("the invitations that only a second factor shows are not silently missing", async () => {
   const refused = () => { throw Object.assign(new Error(), { status: 403, code: "mfa_required" }); };
   const { admin } = page({ more: { "/api/admin/invitations": refused } });

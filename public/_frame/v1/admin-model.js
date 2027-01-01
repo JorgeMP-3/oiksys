@@ -200,6 +200,33 @@ export const locked = (me, target, admins) => !me || (!me.owner && target.kind !
 /** The roles that this person may give. */
 export const givable = (roles, me, admins) => roles.filter((role) => role.id !== "client" && !locked(me, { kind: "role", id: role.id }, admins));
 
+/** Only offer the one active office the inviter can read, for a team role they may give. Use the same choice when sending. */
+export function invitationOffice({ clients, revision, permits, roles, admins, has, stale }, { role, me, withOffice = true }) {
+  if (stale || has.invites !== "ready" || has.clients !== "ready" || !Number.isSafeInteger(revision) || !givable(roles, me, admins).some(one => one.id === role)) return null;
+  const offices = clients.filter(one => isCompany(one.name)), target = { kind: "person", ...me };
+  if (offices.length !== 1) return null;
+  const [{ id }] = offices;
+  for (const app of [LIST, "context"]) {
+    const thing = thingOf(permits, app);
+    if (!thing || permits.invalid.has([role, app, "leer"].join("|")) || permits.invalid.has([me.id, app, "leer"].join("|"))) return null;
+    const { value } = valueOf(permits, target, thing, "leer");
+    if (value !== "*" && !value.some(each => (permits.owners.get(each) ?? each) === id)) return null;
+  }
+  return { id, read: withOffice, version: permits.version, revision };
+}
+
+/** The preview and the invitation use the same exceptions. Removing one from "*" keeps the others of today. */
+export function officeChanges(template, { id, read }, active, owners) {
+  const changes = [];
+  for (const app of read ? [LIST, "context"] : [LIST]) {
+    const before = template[app]?.leer ?? [];
+    if (read === (before === "*" || before.some(each => (owners.get(each) ?? each) === id))) continue;
+    const all = before === "*" ? active.map(one => one.id) : before;
+    changes.push({ app, clients: read ? [...all, id] : all.filter(each => each !== id) });
+  }
+  return changes;
+}
+
 // ── People ──
 const OPEN = new Set(["preparada", "enviando", "desconocida", "no_aplicada", "rechazada", "verificar_bff", "reactivada"]);
 const BLOCKS = new Set(["preparada", "enviando", "desconocida", "no_aplicada", "rechazada"]);

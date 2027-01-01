@@ -20,7 +20,7 @@ const unique = (values, valid, max = 50) => Array.isArray(values) && values.leng
 // A root path also owns /api/<path>/. Never let an application take an existing
 // route, an identity purpose or a built-in permission even when it has no page.
 const reserved = new Set([...RESERVED, ...BUILT_INS.flatMap(m => [m.id, m.path]),
-  "bff", "proxy", "oiksys", "oiksys-home", "oiksys-pages", "oiksys-sonda", "oiksys-mcp-connect", "oiksys-plane-mcp-credential", "herramienta",
+  "bff", "proxy", "oiksys", "oiksys-home", "oiksys-activity", "oiksys-pages", "oiksys-sonda", "oiksys-mcp-connect", "oiksys-plane-mcp-credential", "herramienta",
   "capacidades", "whatsapp-binding", "kit", "inicio", "movil", "bienvenida", "art", "ads", "boards",
   "next", "apps", "clients", "clientes", "sections", "views", "company", "conectar", "conexiones", "brand", "vendor", "webs", "app-webs", "guia-webs",
   "login", "logout", "healthz", "herramientas", "shell", "aplicaciones", "guias", "noticias", "incidencias", "tu-proyecto",
@@ -301,7 +301,7 @@ function agentOperations(m, endpoint) {
   const at = "agent_operations", operations = m.agent_operations;
   check(Array.isArray(operations) && operations.length <= 16, at);
   const keys = new Set();
-  for (const op of operations) ({ accion: agentAction, busqueda: agentSearch, inicio: agentHome }[op?.tipo] ?? agentRead)(m, op, keys, endpoint);
+  for (const op of operations) ({ accion: agentAction, busqueda: agentSearch, inicio: agentHome, activity: agentActivity }[op?.tipo] ?? agentRead)(m, op, keys, endpoint);
 }
 // oiksys.agent-search.v1: the search of the portal for an agent looks here too, at the address where the search of a person already does.
 function agentSearch(m, op, keys) {
@@ -320,6 +320,21 @@ function agentHome(m, op, keys) {
   check(op.permisos[0] === m.nombre + ":leer", at + ".permisos");
   check(op.method === "GET" && op.path === "/api" + m.ruta + "v1/inicio" && op.path === m.interfaz.inicio, at + ".path");
   if (leaves) goesOut(m, op.salida, at + ".salida", false);
+}
+// Only the company activity tool can ask these three programs. It has no operation in read_app.
+function agentActivity(m, op, keys) {
+  const at = "agent_operations", tasks = m.nombre === "plane-tasks";
+  fields(op, at, ["id", "version", "dueno", "tipo", "purpose", "permisos", "por_cliente", "datos_personales", "method", "path", ...tasks ? ["salida"] : []]);
+  check(["campaigns", "appointments", "plane-tasks"].includes(m.nombre) && operation(m, op, keys) === m.nombre + ".activity@1", at);
+  check(op.por_cliente && op.datos_personales && op.permisos[0] === m.nombre + ":leer" && op.method === "GET" && op.path === "/api" + m.ruta + "v1/activity", at);
+  if (tasks) {
+    const out = op.salida;
+    fields(out, at + ".salida", ["metodo", "ruta", "accion", "query", "maxPages"]);
+    check(out.metodo === "GET" && out.accion === "leer" && out.maxPages === 40
+      && out.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/"
+      && out.query === "per_page=250&order_by=state__group&expand=state,assignees,project&fields=id,name,completed_at,state,assignees,project,sequence_id"
+      && m.servidor.salida?.clave.de === "persona" && m.servidor.salida.rutas.some(r => r.metodo === out.metodo && r.ruta === out.ruta && r.accion === out.accion), at + ".salida");
+  }
 }
 // The identity of an operation, and the permission of the application that it uses.
 function operation(m, op, keys) {

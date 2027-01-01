@@ -3,7 +3,8 @@
 Three lists, of which client, which agent and when: what it **read** of a client (`lines`), what it **asked** an application for (`asked`) and the
 **changes** that it proposed (`changes`), each one with its yes and its result apart. **Never what was read, nor its title.** A person has what their
 own agents did, in Mi perfil, and whoever administers has everybody's, in the record of Administración. Both are only for a person with a session of
-the portal: no agent and no service gets them.
+the portal. The [company activity read](oiksys-agent-activity-v1.md) may repeat selected lines of the administrative view, with a separate
+grant. It never gives either list, the counts, the private record or the words of a change.
 
 [What is only of its person](#what-is-only-of-its-person) (`personal`), their mail and their conversations in a program of outside, goes apart, and only that person has it.
 

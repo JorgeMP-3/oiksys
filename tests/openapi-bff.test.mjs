@@ -79,6 +79,7 @@ const ROUTER_LINES = {
     'const LIST = "/internal/app-reads/v1/list";': "Permitted application reads: extracted by bffRoutes.",
     'const READ = "/internal/app-reads/v1/read";': "Application read by a person’s agent: extracted by bffRoutes.",
     'const FIND = "/internal/app-reads/v1/search";': "The search of a person’s agent: extracted by bffRoutes.",
+    'const ACTIVITY = "/internal/app-reads/v1/activity";': "The company record for an administrator’s agent: extracted by bffRoutes.",
     'const GUIDES = "/internal/app-reads/v1/guides";': "The guides of a person for their agent: extracted by bffRoutes.",
     'const LOOK = "/internal/app-reads/v1/home";': "What a person’s agent reads of Inicio: extracted by bffRoutes.",
     'const LEAVE = "/internal/app-reads/v1/leave";': "What a person’s agent leaves in Inicio: extracted by bffRoutes.",
@@ -205,6 +206,7 @@ function bffRoutes(routers) {
   add('POST', capture(routers.appReads, /const LIST = "([^"]+)"/, 'application reads available to an agent'));
   add('POST', capture(routers.appReads, /const READ = "([^"]+)"/, 'application read for an agent'));
   add('POST', capture(routers.appReads, /const FIND = "([^"]+)"/, 'search for an agent'));
+  add('POST', capture(routers.appReads, /const ACTIVITY = "([^"]+)"/, 'the company record for an agent'));
   add('POST', capture(routers.appReads, /const GUIDES = "([^"]+)"/, 'the guides for an agent'));
   add('POST', capture(routers.appReads, /const LOOK = "([^"]+)"/, 'Inicio for an agent'));
   add('POST', capture(routers.appReads, /const LEAVE = "([^"]+)"/, 'what an agent leaves in Inicio'));
@@ -580,6 +582,7 @@ test('the contracts include the errors and the bodies of the existing writes', a
   excluded.add('context.colleagues');
   excluded.add('handed-in.edit');
   excluded.add('unsent.list'); excluded.add('unsent.keep');
+  excluded.add('agent.activity');
   excluded.add('agent.downloadClaude');
   excluded.add('agent.proposalCard'); excluded.add('agent.withdrawList');
   excluded.add('workNotices.read'); excluded.add('workNotices.choose');

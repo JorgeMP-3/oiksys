@@ -31,6 +31,7 @@ const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").to
 // What an agent of a person asks for, and what it prepares (docs/contracts/oiksys-proposals-v1.md): saying what would be done, doing one part, and what became of it.
 const MINE = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1", HOME = "plane-tasks.home@1", FIND = "/api/tareas/v1/buscar", COPY = "plane-tasks.copy@1", PLAN = "/api/tareas/v1/propuesta", DO = "/api/tareas/v1/aprobada", LEFT = "/api/tareas/v1/hecha";
 const PREPARED = new Set([COPY, GIVE, FINISH, HAND, MOVE]);
+const ACTIVITY = "plane-tasks.activity@1", ACTIVITY_PATH = "/api/tareas/v1/activity";
 const TEAM = "plane-tasks.team@1", TEAM_PATH = "/api/tareas/v1/equipo";
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, STATES = new Set(["not_named", "named", "connected", "refused", "ended"]);
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
@@ -86,13 +87,14 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (at >= pass.exp) throw new Refused(401, "expired");
     // An agent reads and prepares. What its person approved is asked for by the portal, one part at a time.
     const known = app === "plane-tasks" && UUID.test(pass.connection_id) && UUID.test(pass.jti) && UUID.test(pass.sub) && !("herramienta" in pass || "intento" in pass)
-      && (pass.canal === "agent" ? [MINE, TEAM, SEARCH, HOME].includes(pass.operation) || PREPARED.has(pass.operation) : pass.canal === "approved" && PREPARED.has(pass.operation) && UUID.test(pass.approval) && UUID.test(pass.approved_part));
+      && (pass.canal === "agent" ? [MINE, TEAM, ACTIVITY, SEARCH, HOME].includes(pass.operation) || PREPARED.has(pass.operation) : pass.canal === "approved" && PREPARED.has(pass.operation) && UUID.test(pass.approval) && UUID.test(pass.approved_part));
     if (pass.member_type !== "team" || pass.canal !== undefined && !known) throw new Refused(403, "forbidden");
     return pass;
   }
   /** The only thing that each pass without a person in front is good for. */
   function good({ operation }, asks) {
     if (operation === SEARCH) return asks.split("?")[0] === "GET " + FIND;
+    if (operation === ACTIVITY) return asks === "GET " + ACTIVITY_PATH;
     if (operation === TEAM) return asks === "GET " + TEAM_PATH;
     return asks === (PREPARED.has(operation) ? "POST " + PLAN : "GET /api/tareas/v1/inicio");
   }
@@ -118,6 +120,14 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
       const { approval } = me;
       if (pass.canal === "approved" && (approval?.id !== pass.approval || approval.part !== pass.approved_part || approval.operation !== pass.operation || !Array.isArray(approval.seal))) throw new Refused(403, "forbidden");
       return { person, token, projects, agent, approval, operation: pass.operation, unlinked: [], waiting: null };
+    }
+    if (agent && pass.operation === ACTIVITY) {
+      // A single client may have been named. The way out checks the same projects independently.
+      if (!Array.isArray(me.clientes) || !me.clientes.length || me.clientes.some(({ id, nivel }) => nivel !== "read" || !clientes.includes(id)
+          || me.proyectos?.[id] !== proyectos[id]) || !Number.isSafeInteger(me.input?.start) || !Number.isSafeInteger(me.input.end)) throw new Refused(403, "forbidden");
+      const ids = new Set(me.clientes.map(one => one.id));
+      for (const id of projects.keys()) if (!ids.has(id)) projects.delete(id);
+      return { person, token, projects, agent, completed: me.input, unlinked: [...ids].filter(id => id !== office && !projects.has(id)), waiting: null };
     }
     // The search of the portal and Inicio, for an agent (docs/contracts/oiksys-agent-search-v1.md, oiksys-agent-home-v1.md): only the clients for which the portal has let it ask.
     if ([SEARCH, HOME].includes(pass.operation)) {
@@ -152,20 +162,20 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   };
 
   /** The tasks of whoever asks and what there is to say of them. `state`: `connected`, or why there is nothing to read. */
-  async function tasksOf({ person, token, projects, unlinked, waiting, agent }, account, team = false) {
+  async function tasksOf({ person, token, projects, unlinked, waiting, agent, completed }, account, team = false) {
     const out = { state: account.state, renew: null, items: [], unread: [], outside: [], unlinked, waiting };
     if (waiting || account.state !== "connected") return out;
     if (Date.parse(account.until) - now() < RENEW) out.renew = localDay(new Date(account.until));
     // The portal can reuse a person's pass. Only requests for this one list share the check in Plane.
     const ask = asker(token, team && !agent ? randomUUID() : null), began = performance.now();
     let read;
-    try { read = await reader.list({ person, account: account.account, projects, fresh: agent, team, ask }); }
+    try { read = await reader.list({ person, account: account.account, projects, fresh: agent, team, completed, ask }); }
     catch (error) { if (error.code === "no_key") return { ...out, state: "refused", renew: null }; throw error; }
     // Nothing at all is a fault, and not a day without tasks.
     if (!team && read.some(({ why }) => why === "unread") && !read.some(({ some }) => some)) throw Error();
     for (const { client, why } of read) if (why) out[why].push(client);
     const tasks = read.flatMap((one) => one.tasks), said = agent || team ? tasks : await flow(tasks, { ask, end: AbortSignal.timeout(Math.max(1, Math.round(READ - (performance.now() - began)))) });
-    out.items = said.map(({ step, parent, ...task }) => named(task)).sort(inOrder);
+    out.items = said.map(({ step, parent, ...task }) => named(task)).sort(completed ? (a, b) => b.at - a.at : inOrder);
     return out;
   }
   /** One live list. Only the agent gets rows. The page names the gaps alongside any late work we did see. */
@@ -418,6 +428,15 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   }
 
   async function answer(req, url, who, account, left, since) {
+    if (who.completed) {
+      const { state, items, unread, outside: closed, unlinked } = await tasksOf(who, account, true);
+      if (state !== "connected") throw new Refused(409, "no_key");
+      const checked = await accountOf(who.token, AbortSignal.timeout(1000));
+      if (checked.state !== "connected" || checked.account !== account.account) throw new Refused(403, "forbidden");
+      const missing = [...new Set([...unread, ...closed, ...unlinked])];
+      return { operation: ACTIVITY, partial: missing.length > 0, unread: missing, more: items.length > 100,
+        items: items.slice(0, 100).map(({ client, id, title, at, assignees, short }) => ({ client, id, title, at, assignees, short })) };
+    }
     if (req.method === "GET" && req.url === TEAM_PATH) return teamOf(who, account);
     const path = url.pathname.startsWith("/api/tareas/v1/") ? url.pathname.slice("/api/tareas/v1/".length) : "";
     if (!["inicio", "lista", "buscar", "tarea", "personas", "pasar", "crear", "copiar", ...(who.agent || who.approval ? ["propuesta", "aprobada"] : [])].includes(path)) throw new Refused(404, "not_found");

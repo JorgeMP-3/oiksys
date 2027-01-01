@@ -2,7 +2,7 @@
 // goes and what became of it. With OIKSYS_SHOTS, a folder, it leaves pictures of each moment.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { agency, at, COPY, FINISH, HAND, people, PIECE, work } from "../test-support/agency.mjs";
+import { agency, at, COPY, FINISH, HAND, MOVE, people, PIECE, work } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks } from "../test-support/company-with-tasks.mjs";
 import { task, uuid } from "../test-support/invented-plane.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
@@ -90,6 +90,31 @@ for (const { name, wide, launch, context } of browsers()) {
       });
     });
 
+    test("the person sees which of two tasks moves and that the day changes for everyone sharing it", { timeout: 90_000 }, async (t) => {
+      const projects = work(), project = projects[bookshop], shared = project.tasks.find(one => one.id === uuid(7, 72));
+      project.short = "OBRA";
+      project.tasks.push({ ...shared, id: uuid(7, 74), created: 74 });
+      const { company, agent, until } = await agency(t, start, { projects, hold: 400 });
+      const prepare = (n, more) => company.prepare(agent, { tasks: [{ item: at(bookshop, n), due: "2027-01-04" }] }, MOVE, more);
+      const first = await prepare(72);
+      assert.equal(first.status, 200);
+      await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page }) => {
+        const panel = page.locator(".ok-panel.is-changes"), row = panel.locator("ol > li").filter({ hasText: shared.name }), shot = pictures(page);
+        await page.locator('[data-key^="changes:"] .ok-row-main').first().click();
+        await row.getByText("OBRA-72 · Nuevo día para todos").waitFor();
+        const before = await said(row);
+        await shot("move-first");
+        assert.equal((await prepare(74, { replaces: first.body.id })).status, 200);
+        await page.reload();
+        await row.getByText("OBRA-74 · Nuevo día para todos").waitFor();
+        assert.equal(await said(row), before.replace("-72 · ", "-74 · "));
+        await shot("move-second");
+        await panel.getByRole("button", { name: "Cambiar el día", exact: true }).click();
+        await until(({ state }) => state === "ended");
+        assert.deepEqual(company.plane.projects[bookshop].tasks.filter(one => one.name === shared.name).map(one => one.target_date), [null, "2027-01-04"]);
+      });
+    });
+
     test("the tasks of each client are finished with one yes, which can be taken back for some seconds, and then two go to somebody", { timeout: 120_000 }, async (t) => {
       const { company, owner, agent, connect, until } = await agency(t, start, { projects: work(), hold: 6000 }), { plane } = company, changed = () => plane.asked.filter(({ method }) => method !== "GET").length;
       await connect(owner, people[0]);
@@ -101,7 +126,7 @@ for (const { name, wide, launch, context } of browsers()) {
         await row.waitFor();
         has(await said(row), "Terminar dos tareas 2 tareas");
         await row.locator(".ok-row-main").click();
-        has(await said(panel), "Tu agente propone terminar dos tareas en Plane", "Tejados Alameda Dos tareas", `Medir el alero Para el viernes 8 de enero${YEAR} Pasos sin terminar: Subir la escalera`, "Pedir la chapa Sin fecha", "Quedan terminadas en Plane para todo el equipo, con tu nombre.");
+        has(await said(panel), "Tu agente propone terminar dos tareas en Plane", "Tejados Alameda Dos tareas", `Medir el alero Para el viernes 8 de enero${YEAR} P301-70 en Plane Pasos sin terminar: Subir la escalera`, "Pedir la chapa Sin fecha P301-71 en Plane", "Quedan terminadas en Plane para todo el equipo, con tu nombre.");
         await shot("5-finish");
         // The second press of a double click is not for «Deshacer», which comes to the same place.
         await panel.getByRole("button", { name: "Terminar las dos tareas", exact: true }).dblclick();

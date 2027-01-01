@@ -67,7 +67,9 @@ test("the author alone switches one document to the writer's scope, prints, find
     f.ok(await f.wire.ask(agent, "app-reads/v1/pages", { action, input }));
   const original = PrivatePages.prototype.ask;
   t.mock.method(PrivatePages.prototype, "ask", function (given) {
-    this.build = async () => ({ state: "ready", script: "(" + labels.toString() + ")()", style });
+    // React's bundle also contains the word preconnect. The guard can then
+    // remove external stylesheet links while parsing the print document.
+    this.build = async () => ({ state: "ready", script: "(" + labels.toString() + ")(); /* preconnect */", style });
     return original.call(this, given);
   });
   const ids = Object.values(f.clients);
@@ -92,9 +94,13 @@ test("the author alone switches one document to the writer's scope, prints, find
   const page = await browser.newPage({ viewport: { width: 3440, height: 1409 }, colorScheme: "dark" });
   page.setDefaultTimeout(13_000);
   const sheets = [];
-  await page.exposeFunction("onPaper", names => sheets.push(names));
+  await page.exposeFunction("onPaper", sheet => sheets.push(sheet));
   await page.addInitScript(() => {
-    if (location.pathname.endsWith("/~paper.html")) window.print = () => window.onPaper([...document.querySelectorAll("article")].map(el => el.textContent));
+    if (location.pathname.endsWith("/~paper.html")) window.print = () => window.onPaper({
+      names: [...document.querySelectorAll("article")].map(el => el.textContent),
+      family: getComputedStyle(document.querySelector("article")).fontFamily,
+      loaded: [...document.fonts].some(face => face.family.includes("OK Archivo") && face.status === "loaded"),
+    });
   });
   const shot = async name => {
     if (!process.env.PAGE_PICTURES) return;
@@ -160,7 +166,9 @@ test("the author alone switches one document to the writer's scope, prints, find
   await root.getByRole("button").click();
   await page.waitForFunction(() => document.querySelector(".caja-papel"));
   await page.waitForFunction(() => !document.querySelector(".caja-papel"));
-  assert.deepEqual(sheets, [expected.map(one => one.name)]);
+  assert.deepEqual(sheets.map(sheet => sheet.names), [expected.map(one => one.name)]);
+  assert.match(sheets[0].family, /^"?OK Archivo"?/);
+  assert.equal(sheets[0].loaded, true);
   assert.equal(await snapshot(), before);
   await page.reload();
   await personal();

@@ -49,9 +49,11 @@ function documentOf({ script, style }) {
 export function preview({ db, now, origin, catalogue, sessionOf, render, sheet, pages }) {
   const personal = pages && privateView({ pages, origin, now });
   // Only published tools open the font routes to an opaque origin. Carry the frame's Archivo
-  // in the existing hashed stylesheet instead. The print sheet copies the same style element.
+  // in the existing hashed stylesheet. The guard can discard the links to the shell while
+  // parsing a print sheet. Keep its font token with the face, letting the shell win when present.
   const face = readFileSync(new URL("../public/_frame/v1/fonts/archivo-latin-standard-5.3.0.woff2", import.meta.url), "base64");
-  const type = `@font-face{font-family:"OK Archivo";font-weight:100 900;font-stretch:62% 125%;src:url(data:font/woff2;base64,${face}) format("woff2")}`;
+  const type = `@font-face{font-family:"OK Archivo";font-weight:100 900;font-stretch:62% 125%;src:url(data:font/woff2;base64,${face}) format("woff2")}
+:where(body){--ox-font:"OK Archivo",system-ui,sans-serif;font-family:var(--ox-font)}`;
 
   async function mine(session, id, code = false) {
     if (!UUID.test(id) || !author(session)) return null;

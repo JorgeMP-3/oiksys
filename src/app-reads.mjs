@@ -11,6 +11,7 @@ const READ = "/internal/app-reads/v1/read";
 const FIND = "/internal/app-reads/v1/search";
 const LOOK = "/internal/app-reads/v1/home";
 const LEAVE = "/internal/app-reads/v1/leave";
+const ACTIVITY = "/internal/app-reads/v1/activity";
 const GUIDES = "/internal/app-reads/v1/guides";
 const CHANNEL = "slack.recent@1";
 const hidden = () => fail(404, "not_found");
@@ -41,7 +42,7 @@ const lacksLine = (who, op, one, granted) => permitted(who, op) && mayPropose(wh
 // finds with that search and an agent does not, because the installed card is of before or nobody confirmed that when it was installed. `homes` and
 // `unhomed`: the same of what it sends to Inicio.
 function catalogue(signer) {
-  const reads = new Map(), actions = new Map(), searches = new Map(), unsearched = [], homes = new Map(), unhomed = [];
+  const activitySources = new Map(), reads = new Map(), actions = new Map(), searches = new Map(), unsearched = [], homes = new Map(), unhomed = [];
   for (const app of INSTALLED.values()) {
     if (!signer?.allowsMember(app.id, "team")) continue;
     for (const op of app.manifest.agent_operations ?? []) {
@@ -53,6 +54,10 @@ function catalogue(signer) {
       if (op.tipo === "accion") {
         actions.set(id, { ...op, id, stamp, gateway, program: app.program, app: app.program ?? app.label, outsideMcp: app.mcp, bot: app.bot, permission: op.permisos[0].split(":")[1],
           listed: { id, purpose: op.purpose, app: app.label, input: op.input } });
+        continue;
+      }
+      if (op.tipo === "activity") {
+        activitySources.set(app.id, { ...op, id, stamp, url: gateway + op.path, app });
         continue;
       }
       if (op.tipo === "busqueda") {
@@ -70,11 +75,12 @@ function catalogue(signer) {
     if (app.manifest.interfaz?.busqueda && !searches.has(app.id)) unsearched.push({ dueno: app.id, label: app.label });
     if (app.manifest.interfaz?.inicio && !homes.has(app.id)) unhomed.push({ dueno: app.id, label: app.label, por_cliente: app.perClient });
   }
-  return { reads, actions, searches, unsearched, homes, unhomed };
+  return { activitySources, reads, actions, searches, unsearched, homes, unhomed };
 }
 
 export class AppReads {
   #calls = new Map();
+  activity = null; // What was done, for whoever administers (agent-activity.mjs).
   search = null; // The search of the portal for an agent (agent-search.mjs), where it is on.
   home = null; // Inicio, for an agent (agent-home.mjs).
   guides = null; // The guides of Ayuda, for an agent (agent-guides.mjs).
@@ -87,7 +93,7 @@ export class AppReads {
     Object.assign(this, catalogue(signer));
   }
   /** What the portal itself does for an agent. None is in the list of what it can ask: each one has a tool of its own. */
-  get #ours() { return [this.home, this.left, this.search, this.pages].filter(Boolean).map(({ op }) => op); }
+  get #ours() { return [this.home, this.left, this.search, this.pages, this.activity].filter(Boolean).map(({ op }) => op); }
   /** What a person allows apart from the changes: Inicio, what is left there, the search of the portal, and what each program reads. */
   get readable() { return [...this.#ours, ...this.reads.values()]; }
 
@@ -119,12 +125,18 @@ export class AppReads {
     });
   }
 
+  // The company record is only offered to whoever administers, even if somebody else knows its stamp.
+  async mayRead(tx, person, op) {
+    return op !== this.activity?.op || this.activity.administers(tx, person);
+  }
+
   // Even if a permission was lost, its person can still remove a stored consent.
   async offered(person) {
     const choices = [...this.readable, ...this.actions.values()];
     if (!choices.length) return () => [];
     return this.context.permissions.snapshot(async tx => {
       const who = await this.context.permissions.person(person, tx);
+      const manages = await this.activity?.administers(tx, person);
       const grants = await tx.query("SELECT connection_id, generation, stamp FROM oiksys_app_read_grants WHERE person_id=$1", [person]);
       const off = new Set();
       for (const id of new Set(choices.filter(op => permitted(who, op)).map(op => op.dueno))) {
@@ -133,7 +145,7 @@ export class AppReads {
       const disabled = await this.#visiblePrograms(tx, person, off);
       return (one, may) => choices.flatMap(op => {
         const allowed = grants.some(g => g.connection_id === one.id && g.generation === one.agents_generation && g.stamp === op.stamp);
-        const readsProgram = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op);
+        const readsProgram = (op !== this.activity?.op || manages) && may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op);
         return allowed || readsProgram && mayPropose(who, op, one) ? [{ id: op.id, app: programLabel(op.dueno), purpose: op.purpose, stamp: op.stamp, allowed,
           ...(readsProgram && disabled.has(op.dueno) ? { disabled: programLabel(op.dueno) } : {}),
           ...(op.tipo === "accion" ? { proposal: true } : {}) }] : [];
@@ -207,7 +219,7 @@ export class AppReads {
       } else {
         const who = await this.holder(tx, { ...one, connection_id: id });
         // Once we own the lock a later DELETE must follow this write. A completed one already marked it.
-        if (withdrawn.has(person) || !permitted(who, op) || !mayPropose(who, op, one)) hidden();
+        if (withdrawn.has(person) || !await this.mayRead(tx, person, op) || !permitted(who, op) || !mayPropose(who, op, one)) hidden();
         // A changed definition or a new connection generation must get a new id. A waiting
         // change remembers both grant ids and must not survive a fresh consent. Its person is told why.
         await this.rewording(tx, person, [one]);
@@ -285,7 +297,8 @@ export class AppReads {
           WHERE person_id=$1 AND connection_id=$2 AND generation=$3`, [given.person_id, given.connection_id, given.agents_generation]);
         const changes = [...this.actions.values()], granted = op => grants.some(g => g.operation === op.id && g.stamp === op.stamp);
         // What this person may allow to this connection: the same as Mi perfil offers.
-        const may = [...this.readable, ...changes].filter(op => permitted(who, op) && mayPropose(who, op, one));
+        const manages = await this.activity?.administers(tx, given.person_id);
+        const may = [...this.readable, ...changes].filter(op => (op !== this.activity?.op || manages) && permitted(who, op) && mayPropose(who, op, one));
         const allowed = may.filter(op => !OURS.has(op.dueno) && granted(op)
           && (op.id !== REPLY || grants.some(g => g.operation === LETTERS && g.stamp === this.reads.get(LETTERS)?.stamp)));
         const ids = new Set(allowed.map(op => op.dueno));
@@ -372,6 +385,7 @@ export const createAppReadService = ({ store, ...door }) => agentDoor({ ...door,
   routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [], changes: [] }
     : path === FIND ? body => store?.search ? store.search.find(connected(body, "words")) : hidden()
     : path === GUIDES ? body => store?.guides ? store.guides.find(connected(body, "words")) : hidden()
+    : path === ACTIVITY ? body => store?.activity ? store.activity.look(connected(body, "filter")) : hidden()
     : path === LOOK ? body => store?.home ? store.home.look(connected(body)) : hidden()
     : path === LEAVE ? body => store?.left ? store.left.leave(connected(body, "waiting", "answered")) : hidden()
     : path === READ && (body => store ? store.read(connected(body, "operation", ...INPUTS.filter(name => Object.hasOwn(body ?? {}, name)))) : hidden()) });

@@ -5,8 +5,8 @@ import { INSTALLED } from "./modules.mjs";
 import { fail } from "./context.mjs";
 
 // The portal itself, for the agent of a person: its search (oiksys.agent-search.v1) and Inicio (oiksys.agent-home.v1). No application can take these names.
-export const PORTAL = "oiksys", HOME = "oiksys-home", PAGES = "oiksys-pages", OURS = new Set([PORTAL, HOME, PAGES]);
-export const programs = new Map([[PORTAL, { key: "agent_program." + PORTAL, label: T.agentSearch.program }], [HOME, { key: "agent_program." + HOME, label: T.agentHome.program }], ...[...INSTALLED.values()]
+export const PORTAL = "oiksys", HOME = "oiksys-home", ACTIVITY = "oiksys-activity", PAGES = "oiksys-pages", OURS = new Set([PORTAL, HOME, ACTIVITY, PAGES]);
+export const programs = new Map([[PORTAL, { key: "agent_program." + PORTAL, label: T.agentSearch.program }], [HOME, { key: "agent_program." + HOME, label: T.agentHome.program }], [ACTIVITY, { key: "agent_program." + ACTIVITY, label: T.activity.program }], ...[...INSTALLED.values()]
   .filter(app => app.manifest.agent_operations?.some(op => app.readInstances[op.id + "@" + op.version]))
   .map(app => [app.id, { key: "agent_program." + app.id, label: app.program ?? app.label,
     proposals: app.manifest.agent_operations.some(op => op.tipo === "accion" && app.readInstances[op.id + "@" + op.version]),

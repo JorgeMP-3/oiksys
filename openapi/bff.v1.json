@@ -13674,7 +13674,9 @@
           { "type": "object", "additionalProperties": false, "required": ["id", "decision", "seen", "choice"],
             "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "answer" }, "seen": { "type": "string", "description": "The one of the list that was on the screen" }, "choice": { "type": "string", "maxLength": 40, "description": "One of the choices of the question that is in the part" } } },
           { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
-            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["undo", "discard", "read"] } } }
+            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "const": "discard" }, "at": { "type": "string", "format": "date-time", "description": "The one of the list that was on the screen. Without it, only one that the agent never changed can be discarded" } } },
+          { "type": "object", "additionalProperties": false, "required": ["id", "decision"],
+            "properties": { "id": { "type": "string", "format": "uuid" }, "decision": { "enum": ["undo", "read"] } } }
         ] } } } },
         "responses": {
           "200": { "description": "It was written down. After a yes, the list says how it goes", "content": { "application/json": { "schema": {
@@ -13685,7 +13687,7 @@
           "403": { "description": "Forbidden" },
           "404": { "description": "Not of this person, already decided, or of something they no longer have" },
           "405": { "description": "Method not allowed" },
-          "409": { "description": "changed: it is no longer what was on the screen, or its person has written other words over the ones of this yes and has not sent them (oiksys-unsent-v1.md). program_off: the company has the program turned off for agents. Nothing was done. begun: it is too late to take the yes back" },
+          "409": { "description": "changed: it is no longer what was on the screen, or its person has written other words over the ones of this yes and has not sent them (oiksys-unsent-v1.md). Of a no, the agent has changed it since. program_off: the company has the program turned off for agents. Nothing was done. begun: it is too late to take the yes back" },
           "413": { "description": "Body too large" },
           "415": { "description": "JSON required" },
           "503": { "description": "Unavailable" }
@@ -13728,7 +13730,8 @@
         } } } },
         "responses": {
           "200": { "description": "The last one written is the one that counts", "content": { "application/json": { "schema": {
-            "type": "object", "required": ["kept"], "additionalProperties": false, "properties": { "kept": { "type": "boolean", "description": "false once nothing is kept" } }
+            "type": "object", "required": ["kept"], "additionalProperties": false, "properties": { "kept": { "type": "boolean", "description": "false once nothing is kept" },
+              "over": { "const": true, "description": "The agent had taken that change back. The words are in what stays of it in Inicio, until it is read" } }
           } } } },
           "400": { "description": "Another thing, another field, or words that are too long" },
           "401": { "description": "Authentication required" },
@@ -19326,6 +19329,106 @@
           "413": { "description": "Body too large" },
           "429": { "description": "try_later, ten at once and then one every two seconds for each person" },
           "503": { "description": "Unavailable, or a permission changed while it searched: ask again" }
+        }
+      }
+    },
+    "/internal/app-reads/v1/activity": {
+      "post": {
+        "operationId": "agent.activity",
+        "summary": "Work visible to an administrator over company calendar days",
+        "security": [
+          { "servicioBearer": [] }
+        ],
+        "x-oiksys-sin-capacidad": "Only the connector with apps:read. Also requires administration, the active connection and a separate oiksys-activity.read@1 grant.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["person_id", "agents_generation", "connection_id", "program", "filter"],
+                "properties": {
+                  "person_id": { "type": "string", "format": "uuid" },
+                  "agents_generation": { "type": "string", "format": "uuid" },
+                  "connection_id": { "type": "string", "format": "uuid" },
+                  "program": { "type": "string", "minLength": 1, "maxLength": 300 },
+                  "filter": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "period": { "enum": ["today", "week"] },
+                      "from_date": { "type": "string", "format": "date" },
+                      "to_date": { "type": "string", "format": "date" },
+                      "client": { "type": "string", "minLength": 1, "maxLength": 200 },
+                      "other_agents": { "type": "boolean", "default": false },
+                      "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 25 }
+                    },
+                    "oneOf": [
+                      { "not": { "anyOf": [{ "required": ["from_date"] }, { "required": ["to_date"] }] } },
+                      { "required": ["from_date", "to_date"], "not": { "required": ["period"] } }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Visible work, linked to its sources. Missing or partial sources are named.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["schema_version", "from_date", "to_date", "time_zone", "more", "failed", "partial", "disabled", "not_allowed", "not_offered", "lines"],
+                  "properties": {
+                    "schema_version": { "const": "oiksys.agent-activity.v1" },
+                    "from_date": { "type": "string", "format": "date" },
+                    "to_date": { "type": "string", "format": "date" },
+                    "time_zone": { "type": "string" },
+                    "client": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+                    "client_noun": { "type": "object", "required": ["singular", "plural", "gender"], "properties": { "singular": { "type": "string" }, "plural": { "type": "string" }, "gender": { "enum": ["m", "f"] } } },
+                    "more": { "type": "boolean" },
+                    "failed": { "type": "array", "items": { "type": "string" } },
+                    "partial": { "type": "array", "items": { "type": "string" } },
+                    "disabled": { "type": "array", "items": { "type": "string" } },
+                    "not_allowed": { "type": "array", "items": { "type": "string" } },
+                    "not_offered": { "type": "array", "items": { "type": "string" } },
+                    "lines": {
+                      "type": "array", "maxItems": 50,
+                      "items": {
+                        "type": "object", "additionalProperties": false,
+                        "required": ["at", "source", "action", "url"],
+                        "properties": {
+                          "at": { "type": "string", "format": "date-time" },
+                          "source": { "type": "string" },
+                          "action": { "type": "string" },
+                          "url": { "type": "string", "format": "uri-reference" },
+                          "client": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+                          "by": { "type": ["string", "null"] },
+                          "agent": { "type": "string" },
+                          "title": { "type": "string" },
+                          "for_day": { "type": "string", "format": "date" },
+                          "assigned_to": { "type": "array", "items": { "type": "string" } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Invalid request" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Only administrators can ask" },
+          "404": { "description": "Not found" },
+          "405": { "description": "Method not allowed" },
+          "409": { "description": "The company disabled this read" },
+          "413": { "description": "Body too large" },
+          "429": { "description": "try_later, ten at once and then one every two seconds for each person" },
+          "503": { "description": "Unavailable, or a permission changed while it was read: ask again" }
         }
       }
     },

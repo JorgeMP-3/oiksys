@@ -14,7 +14,7 @@ function scope(result) {
     || result.clientes.some(id => typeof id !== 'string' || !CLIENT_ID.test(id))) throw new Error('permisos_invalidos');
   return new Set(result.clientes);
 }
-const byName = (a, b) => {
+export const byName = (a, b) => {
   const x = a.name.toLocaleLowerCase('es'), y = b.name.toLocaleLowerCase('es');
   return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 };

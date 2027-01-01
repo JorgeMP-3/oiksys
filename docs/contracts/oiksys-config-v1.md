@@ -15,7 +15,9 @@ no setting can leave the company with nobody to administer it.
 ## Company switches for agents
 
 An installed program with a configured agent operation has a boolean `agent_program.<application ID>` in
-group `agent_programs`. Its name is the outside program when there is one. For a [program with an MCP of its own](oiksys-outside-mcp-v1.md#what-programas-para-agentes-needs) it also has `actions`, the address where its actions are read and accepted. For [the bot of the company](oiksys-telegram-v1.md#2-the-bot-of-the-company) it has `bot`, the page where its key is put. `agent_program.oiksys`, «Búsqueda», is of the portal itself, for [the search of the agents](oiksys-agent-search-v1.md), and `agent_program.oiksys-home`, «Inicio», for [what they read of it](oiksys-agent-home-v1.md), both also without any application. The portal initializes it on for
+group `agent_programs`. Its name is the outside program when there is one. For a [program with an MCP of its own](oiksys-outside-mcp-v1.md#what-programas-para-agentes-needs) it also has `actions`, the address where its actions are read and accepted. For [the bot of the company](oiksys-telegram-v1.md#2-the-bot-of-the-company) it has `bot`, the page where its key is put. `agent_program.oiksys`, «Búsqueda», is of the portal itself, for [the search of the agents](oiksys-agent-search-v1.md), and `agent_program.oiksys-home`, «Inicio», for [what they read of it](oiksys-agent-home-v1.md), both also without any application.
+`agent_program.oiksys-activity`, «Actividad», governs [what was done](oiksys-agent-activity-v1.md) even with no application installed.
+The personal grant starts off and cannot be given in a group. The portal initializes it on for
 existing connections. A missing decision after a change, malformed value or unknown program is off. The
 setting and its audit entry commit under the same administration lock as permissions and approval decisions.
 For a program switch, `proposals` says whether it has a configured action that can prepare changes.

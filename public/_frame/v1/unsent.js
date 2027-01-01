@@ -12,8 +12,9 @@ const parsed = (text) => { try { return JSON.parse(text ?? "null"); } catch { re
  * @param {(url: string) => Promise<any>} o.read
  * @param {(url: string, body: object, method: string, options?: object) => Promise<{ status: number }>} o.send
  * @param {{ get: (key: string) => string | null, set: (key: string, value: string | null) => void }} o.drafts  this tab
+ * @param {(key: string) => unknown} [o.over]  what they write over does not wait for them any more: whoever shows it reads it again now
  */
-export function createUnsent({ read, send, drafts, uuid = () => crypto.randomUUID(), wait = setTimeout, stop = clearTimeout }) {
+export function createUnsent({ read, send, drafts, over = () => {}, uuid = () => crypto.randomUUID(), wait = setTimeout, stop = clearTimeout }) {
   // Each one: `value`, null once they have gone back; `mark`, the name of those words; `base`, the one that the server had when they began;
   // `kept`, whether it has them now, and `failed`, that it could not be. `touched`: when each one last changed here, so that an older answer does not count.
   const listeners = new Set(), tell = () => { for (const one of listeners) one(); }, all = new Map(), touched = new Map();
@@ -33,14 +34,16 @@ export function createUnsent({ read, send, drafts, uuid = () => crypto.randomUUI
     const { mark, value } = one;
     one.asked = mark;
     return one.going = (async () => {
-      const status = (await ask(key, one))?.status ?? 0;
+      const answer = await ask(key, one), status = answer?.status ?? 0;
       one.going = null;
       if (all.get(key) !== one) return;
       touch(key);
-      // 404: it does not wait for them any more. There is nothing to keep, and the list that is read again says why.
+      // 404: it does not wait for them any more. There is nothing to keep, and the list that is read again says why. With `over` its agent took it back, and the server has put these words in what stays of it.
+      const ended = status === 404 || answer?.body?.over === true;
       if (status >= 200 && status < 300 || status === 404) {
         one.failed = false;
         one.base = value === null ? null : mark;
+        if (ended) over(key);
         if (one.mark !== mark) return put(key);
         one.kept = true;
         if (value === null) all.delete(key);

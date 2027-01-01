@@ -18,6 +18,41 @@ function tasks() {
   return all;
 }
 
+test("replacing a task with its namesake changes the number on the card and only that task moves", { timeout: 90_000 }, async (t) => {
+  const projects = work(), project = projects[bookshop];
+  project.short = "OBRA";
+  const twin = (id, created) => task(id, { created, name: "Enviar el informe", assignees: [memberThere], target_date: TODAY });
+  project.tasks.push(twin(91, 12), twin(92, 13));
+  const { company, member, agent, lists, decide, until } = await agency(t, start, { projects, hold: 400 }), { plane } = company;
+  const prepare = (id, more) => company.prepare(agent, { tasks: [{ item: at(bookshop, id), due: MONDAY }] }, MOVE, more);
+  const first = await prepare(91);
+  assert.equal(first.status, 200);
+  assert.doesNotMatch(JSON.stringify(first.body), /OBRA|notes/);
+  const [before] = await lists();
+  assert.equal((await prepare(92, { replaces: before.id })).status, 200);
+  const [after] = await lists();
+  assert.equal(before.id, after.id);
+  assert.deepEqual([before, after].map(card => card.parts[0].items[0]), [12, 13].map(n => ({
+    title: "Enviar el informe", who: [], due: MONDAY, was: TODAY, labels: [], notes: [`OBRA-${n} en Plane`],
+  })));
+  assert.equal(plane.asked.filter(({ path }) => path.includes("/work-items/")).length, 2, "one read per card, no search by name");
+  assert.equal((await decide(member, before, "approve")).status, 409);
+  assert.deepEqual(changes(plane), []);
+  assert.equal((await decide(member, after, "approve")).status, 200);
+  assert.equal((await until(ended)).parts[0].state, "done");
+  assert.deepEqual([91, 92].map(id => found(plane, at(bookshop, id)).target_date), [TODAY, MONDAY]);
+  assert.deepEqual(changes(plane), [["PATCH", "plane_api_mateo", { target_date: MONDAY }]]);
+});
+
+test("a task whose Plane number is unavailable gets no ambiguous card", async t => {
+  const { company, agent, lists } = await agency(t, start, { projects: work() });
+  for (const short of ["", "  ", "OBRA\u202e"]) {
+    company.plane.projects[bookshop].short = short;
+    const asked = await company.prepare(agent, { tasks: [{ item: at(bookshop, 70), due: MONDAY }] }, MOVE);
+    assert.deepEqual([asked.status, await lists(), changes(company.plane)], [503, [], []]);
+  }
+});
+
 test("each task is read with its client, its day and the new one, one yes moves them, and what has changed meanwhile is left and says why", { timeout: 120_000 }, async (t) => {
   const { company, member, a, b, agent, lists, decide, until } = await agency(t, start, { projects: tasks() }), { plane } = company;
   const items = [at(bookshop, 70), at(bookshop, 71), at(bookshop, 72), at(bookshop, 74), at(bookshop, 75), at(bookshop, 76), at(cafe, 80)], [first, none, shared, other, over, gone, second] = items;
@@ -25,9 +60,10 @@ test("each task is read with its client, its day and the new one, one yes moves 
   assert.deepEqual([asked.status, asked.body.things, asked.body.subject], [200, 7, "Medir el alero"], JSON.stringify(asked.body));
   assert.equal(changes(plane).length, 0, "preparing changes nothing");
   const [one] = await lists();
-  const line = (title, was, more = {}) => ({ title, who: [], due: MONDAY, was, labels: [], ...more });
-  assert.deepEqual(one.parts.map(({ client, items: [item] }) => [client.id, item]), [[a, line("Medir el alero", "2027-01-08")], [a, line("Pedir la chapa", null)], [a, line("Fotos de la obra", null, { notes: ["Es de varias personas"] })],
-    [a, line("Fotos del patio", TODAY)], [a, line("Cerrar el presupuesto", TODAY)], [a, line("Vallas del solar", TODAY)], [b, line("Llamar al perito", null)]]);
+  const line = (number, title, was, note = " en Plane") => ({ title, who: [], due: MONDAY, was, labels: [], notes: [number + note] });
+  assert.deepEqual(one.parts.map(({ client, items: [item] }) => [client.id, item]), [[a, line("P301-70", "Medir el alero", "2027-01-08")], [a, line("P301-71", "Pedir la chapa", null)],
+    [a, line("P301-72", "Fotos de la obra", null, " · Nuevo día para todos")],
+    [a, line("P301-74", "Fotos del patio", TODAY)], [a, line("P301-75", "Cerrar el presupuesto", TODAY)], [a, line("P301-76", "Vallas del solar", TODAY)], [b, line("P302-80", "Llamar al perito", null)]]);
   // After he has read it: one gets another day, one is finished and one is given to somebody else.
   const moved = (item, more) => Object.assign(found(plane, item), { updated_at: "2026-12-31T09:00:00.000000Z", ...more });
   moved(other, { target_date: "2027-01-02" }); moved(over, { state: "Hecha" }); moved(gone, { assignees: [ownerThere] });

@@ -25,10 +25,14 @@ export function myName({ id, display_name: written }) {
  * and here too. It takes the turns of the questions, because it reads the permissions of everybody. */
 export async function myTeam(requests, membership, roles, me) {
   const { own, few } = requests.turns;
-  return own(me.id, () => few(() => requests.permissions.snapshot(async tx => {
-    const team = await teamNow(tx, membership, roles), all = team.some(one => one.id === me.id && one.can_manage_roles);
-    const known = all ? null : await requests.askable(tx, me.id);
-    return { schema_version: MY_TEAM_SCHEMA, people: team.filter(({ id }) => all || id === me.id || known.has(id))
-      .map(({ id, name }) => ({ id, name: readable(name) })).filter(({ name }) => name) };
-  })));
+  return own(me.id, () => few(() => requests.permissions.snapshot(async tx => ({
+    schema_version: MY_TEAM_SCHEMA, people: await knownTeam(tx, requests, me, await teamNow(tx, membership, roles)),
+  }))));
+}
+
+/** The same selection for an agent reading Inicio, in its own turn and transaction. */
+export async function knownTeam(tx, requests, me, team) {
+  const all = team.some(one => one.id === me.id && one.can_manage_roles), known = all ? null : await requests.askable(tx, me.id);
+  return team.filter(({ id }) => all || id === me.id || known.has(id))
+    .map(({ id, name }) => ({ id, name: readable(name) })).filter(({ name }) => name);
 }

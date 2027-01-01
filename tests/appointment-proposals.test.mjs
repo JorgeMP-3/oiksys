@@ -198,6 +198,9 @@ test("a whole morning of changes fits, what is full is said with its number, and
   await db.query(`INSERT INTO oiksys_proposals (id, person_id, connection_id, generation, program, grant_id, operation, digest, named, made, decided, result)
     SELECT gen_random_uuid(), person_id, connection_id, generation, program, grant_id, operation, digest, named, made, made, 'discarded'
     FROM (SELECT * FROM oiksys_proposals WHERE connection_id=$1 LIMIT 1) one, generate_series(12, 39)`, [agent.id]);
+  // Each one is written down when it is prepared, and the day is counted there.
+  await db.query(`INSERT INTO oiksys_proposal_log (proposal_id, person_id, connection_id, program, operation, things, event, at)
+    SELECT id, person_id, connection_id, program, operation, 1, 'prepared', made FROM oiksys_proposals l WHERE connection_id=$1 AND NOT EXISTS (SELECT 1 FROM oiksys_proposal_log g WHERE g.proposal_id=l.id)`, [agent.id]);
   assert.equal((await prepare(at(20))).status, 200);
   assert.equal(await already(), 40);
   assert.deepEqual(await prepare(at(21)), full({ reason: "day" }));

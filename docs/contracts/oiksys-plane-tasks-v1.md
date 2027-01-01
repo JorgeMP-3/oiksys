@@ -190,6 +190,7 @@ title, in the state or in «tarea», or that are of a client called so. Also the
 - With a project that could not be read, `incomplete: true`, and Plane rests for ten seconds before it is asked again. With none, 503.
 - Without the account or the key, or without clients, nothing is found: Inicio already says what is missing.
 - A title with nothing to see in it is «Tarea sin nombre», here and in the list.
+- **Finished tasks for [company activity](oiksys-agent-activity-v1.md#applications)** use `plane-tasks.activity@1` and the same person's key and project checks as team tasks. Only completed work with a known completion time in the interval qualifies. The people named are the assignees.
 - **The agent of a person [finds the same](oiksys-agent-search-v1.md),** with the operation `plane-tasks.search@1`: only the clients that are both in its `/me` and in the permissions of now. It reads [its own list](oiksys-app-reads-v1.md#the-way-out),
   that says nothing of the steps, so a page does not use what an agent read. The agent does use what its person has read.
 - **It reads in Inicio [the rows of its person](oiksys-agent-home-v1.md),** with the operation `plane-tasks.home@1`, put together as for them, with the steps, and only of those clients.
@@ -228,6 +229,15 @@ The [kinds of piece](#the-kinds-of-piece) of a company can say which step waits 
 ### Finishing (step 2)
 
 What an agent leaves prepared and its person approves in Inicio [follows its own contract](oiksys-proposals-v1.md#finishing-tasks-and-handing-them-over), with `/api/tareas/v1/propuesta`, `aprobada` and `hecha`. The checks below are the same, and the project needs to have only one state for it.
+
+From 1.19.2, before finishing, handing over or changing the day, the first of the item's `notes` shows
+the Plane number, e.g. «OBRA-12 en Plane». Two tasks can have the
+same title, person and day. Finding namesakes would need another read, so every such card includes the number.
+The same preparation GET also asks for the expanded project and `sequence_id`. Without a usable number,
+preparation fails with 503. The three declarations changed, so each previously enabled action
+[needs consent again](oiksys-proposals-v1.md#when-a-permission-has-new-words). The permissions and operations are the same.
+The task ID in the seal still identifies the only task that can change (T, `tests/move-the-day.test.mjs`,
+`tests/proposals-tasks.test.mjs`, B, `tests/proposals-browser.test.mjs`).
 
 `POST /api/tareas/v1/inicio`, `{"id", "revision", "done": true}`: [the address and the body of any application that lets a row be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application), which also says what the page answers to each case.
 Each task of a client where this person has `terminar` carries `completion`: «Terminar», «Terminada» and «Queda terminada en Plane para todo el equipo, con tu nombre.» The rows that are not a task never do. After the three things above:
@@ -379,6 +389,7 @@ It has no button in Tareas, because Plane already does that by hand. Its text ha
 #### Another day, prepared by an agent
 
 [`plane-tasks.reschedule@1`](oiksys-proposals-v1.md#another-day), from 1.18.0: tasks that are already of whoever asks, each one to the day that they said. It has no button in Tareas, because Plane already does that by hand. What is written down of it has the action `mover`.
+For a shared task the card says «OBRA-12 · Nuevo día para todos» before the yes.
 
 #### The text
 

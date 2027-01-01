@@ -3,6 +3,7 @@
 import { teamNow, whoGives } from './administrators.mjs';
 import { holdsAddress } from './characters.mjs';
 import { seenClients } from './my-clients.mjs';
+import { knownTeam } from './my-team.mjs';
 import { readable } from './people.mjs';
 
 export const MY_ARRIVAL_SCHEMA = 'oiksys.bff-my-arrival.v1';
@@ -30,25 +31,32 @@ async function givers(tx, me) {
 }
 
 export async function myArrival({ permissions, membership, roles, now }, identity, planeKnown) {
-  return permissions.snapshot(async tx => {
-    const none = { schema_version: MY_ARRIVAL_SCHEMA, arrival: null }, me = identity.id;
-    if (!await cameIn(tx, me, now())) return none;
-    const [mail] = await tx.query(`SELECT a.actor AS by, a.at FROM invitations v JOIN invitation_audit a ON a.invitation_id=v.id AND a.action IN ('sent', 'resent')
-      WHERE v.user_id=$1 AND v.state <> 'cancelled' ORDER BY a.id DESC LIMIT 1`, [me]);
-    // Whoever installed the company, or was already here when it was, came in by nobody's hand.
-    if (!mail) return none;
-    const giver = await givers(tx, me), given = (await seenClients(permissions, identity, planeKnown, tx)).map(({ id }) => ({ client: id, ...giver(id) }));
-    const ids = [...new Set([mail.by, ...given.map(one => one.by)])].filter(id => id && id !== me);
-    // Whoever has left keeps their name in what they did. A program, or the host, is nobody.
-    const names = new Map((await tx.query('SELECT user_id, name FROM identities WHERE user_id = ANY($1) AND NOT EXISTS (SELECT 1 FROM sonda_principales s WHERE s.id=user_id)', [ids]))
-      .map(row => [row.user_id, readable(row.name ?? '')]).filter(([, name]) => name && !holdsAddress(name)));
-    const who = id => names.has(id) ? { id, name: names.get(id) } : null;
-    const may = whoGives(await teamNow(tx, membership, roles), roles, identity).filter(one => one.id !== me), inviter = may.find(one => one.id === mail.by);
-    return { ...none, arrival: {
-      invited: { by: who(mail.by), at: iso(mail.at) },
-      // The identifier only of who is already named here: of the others, the name and nothing else, as in `administrators`.
-      ask: inviter ? who(inviter.id) : may.length ? { name: may[0].name } : null,
-      given: given.map(({ client, by, at }) => ({ client, by: by ? who(by) : null, at: by ? iso(at) : null })),
-    } };
-  });
+  return permissions.snapshot(async tx => ({
+    schema_version: MY_ARRIVAL_SCHEMA,
+    arrival: await arrivalIn(tx, { membership, roles, now, clients: () => seenClients(permissions, identity, planeKnown, tx) }, identity),
+  }));
+}
+
+/** The agent already has its list of clients. It asks for the people of `my-team` in the same transaction, only when new. */
+export async function arrivalIn(tx, { membership, roles, now, clients, requests }, identity) {
+  const me = identity.id;
+  if (!await cameIn(tx, me, now())) return null;
+  const [mail] = await tx.query(`SELECT a.actor AS by, a.at FROM invitations v JOIN invitation_audit a ON a.invitation_id=v.id AND a.action IN ('sent', 'resent')
+    WHERE v.user_id=$1 AND v.state <> 'cancelled' ORDER BY a.id DESC LIMIT 1`, [me]);
+  // Whoever installed the company, or was already here when it was, came in by nobody's hand.
+  if (!mail) return null;
+  const giver = await givers(tx, me), given = (await clients()).map(({ id }) => ({ client: id, ...giver(id) }));
+  const ids = [...new Set([mail.by, ...given.map(one => one.by)])].filter(id => id && id !== me);
+  // Whoever has left keeps their name in what they did. A program, or the host, is nobody.
+  const names = new Map((await tx.query('SELECT user_id, name FROM identities WHERE user_id = ANY($1) AND NOT EXISTS (SELECT 1 FROM sonda_principales s WHERE s.id=user_id)', [ids]))
+    .map(row => [row.user_id, readable(row.name ?? '')]).filter(([, name]) => name && !holdsAddress(name)));
+  const who = id => names.has(id) ? { id, name: names.get(id) } : null;
+  const team = await teamNow(tx, membership, roles), may = whoGives(team, roles, identity).filter(one => one.id !== me), inviter = may.find(one => one.id === mail.by);
+  return {
+    invited: { by: who(mail.by), at: iso(mail.at) },
+    // The identifier only of who is already named here: of the others, the name and nothing else, as in `administrators`.
+    ask: inviter ? who(inviter.id) : may.length ? { name: may[0].name } : null,
+    given: given.map(({ client, by, at }) => ({ client, by: by ? who(by) : null, at: by ? iso(at) : null })),
+    ...(requests ? { askable: await knownTeam(tx, requests, identity, team) } : {}),
+  };
 }

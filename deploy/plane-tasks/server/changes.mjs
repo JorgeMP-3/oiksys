@@ -36,24 +36,28 @@ export function changes({ reader, record, may, endOf, times, now = Date.now }) {
     const about = operation === MOVE ? null : new Map(await Promise.all([...places.keys()].map(async (project) => [project, await (operation === FINISH ? reader.endings : reader.members)({ project, ask, end })])));
     // Every task goes before any person: what is said of one is the same whoever was named. The portal gives null for a name of nobody.
     const all = await Promise.all(named.map(async (one) => {
-      const task = await reader.current({ project: one.project, id: one.id, ask, end });
+      const task = await reader.current({ project: one.project, id: one.id, ask, end, preparing: true });
       // The person has that client. Whether it is of somebody else or it is not there is not said.
       if (!task?.people.includes(account)) no(409, "not_theirs");
       if (!task.open) no(409, "is_over");
+      // A title and a day can describe two tasks. Never offer an indistinguishable choice.
+      if (!task.short) no(503, "unavailable");
       if (operation === MOVE) return task.due === one.due ? no(409, "same_day") : { ...one, task };
       if (operation === HAND) return task.people.length > 1 ? no(409, "shared") : { ...one, task };
       return { ...one, task, last: endOf({ step: task.step }, about.get(one.project)) ?? no(409, "only_inside") };
     }));
     // `was`, only when the day is what changes: the one that it has now, beside the new one.
     const part = ({ item, client, id, task }, who, change, more = {}, notes = []) => ({ client: { id: client }, do: { item }, text: null, without: [],
-      items: [{ title: task.title || t.untitled, who, due: change.target_date ?? task.due, ...(change.target_date ? { was: task.due } : {}), labels: [], ...(notes.length ? { notes } : {}), seal: { task: id, revision: task.revision, state: task.state, people: [...task.people].sort(), change, ...more } }] });
+      items: [{ title: task.title || t.untitled, who, due: change.target_date ?? task.due, ...(change.target_date ? { was: task.due } : {}), labels: [],
+        notes: [change.target_date && task.people.length > 1 ? t.sharedDay(task.short) : t.inPlane(task.short), ...notes],
+        seal: { task: id, revision: task.revision, state: task.state, people: [...task.people].sort(), change, ...more } }] });
     // What the page of Tareas also says of one: that it is of more people, and which steps of a piece are open.
     const pieces = operation === FINISH ? [...new Set(all.filter(({ task }) => !task.step).map(({ project }) => project))] : [], open = new Map(await Promise.all(pieces.map(async (project) => [project, await reader.unfinished({ project, ask, end })])));
     const notes = ({ project, id, task }) => [task.people.length > 1 && t.several, !task.step && open.get(project)?.has(id) && t.left(few(open.get(project).get(id).map((name) => stepName(name, task.title, []) || t.untitled)))].filter(Boolean);
     const lacks = new Map();
     const done = await Promise.all(all.map(async (one) => {
       if (operation === FINISH) return part(one, [], { state: one.last }, {}, notes(one));
-      if (operation === MOVE) return part(one, [], { target_date: one.due }, { due: one.task.due }, notes(one));
+      if (operation === MOVE) return part(one, [], { target_date: one.due }, { due: one.task.due });
       const { client, project, to } = one, receiver = to && accounts.find(({ user_id }) => user_id === to), members = about.get(project);
       if (!receiver || !members.has(receiver.account) || receiver.account === account || !await may(to, "leer", { client, project }, end)) return void lacks.set(client, { client, account, accounts, members });
       return { ...part(one, [{ name: receiver.name || members.get(receiver.account).name || t.nameless, person: to }], { assignees: [receiver.account] }, { to }), people: [to] };

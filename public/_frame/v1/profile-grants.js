@@ -8,7 +8,7 @@ import { quoted } from "./agent-reads.js";
 import T from "./es-profile.js";
 
 const d = T.agent.door;
-const signs = { "oiksys-home": "home", oiksys: "search", appointments: "calendar", "plane-tasks": "plane", mail: "mail", telegram: "chat", canales: "chat", campaigns: "piece", adverts: "ads" };
+const signs = { "oiksys-activity": "task", "oiksys-home": "home", oiksys: "search", appointments: "calendar", "plane-tasks": "plane", mail: "mail", telegram: "chat", canales: "chat", campaigns: "piece", adverts: "ads" };
 export function programSign(id, name, sign) {
   return html`<span class="ok-profile-sign" role="img" aria-label=${name} title=${name}>${programIcon(signs[id] ?? sign ?? id, name)}</span>`;
 }
