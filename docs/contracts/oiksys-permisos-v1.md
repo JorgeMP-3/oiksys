@@ -295,6 +295,9 @@ GET /internal/permisos/v1/clientes?persona=<user_id>&app=<app>&accion=<action>
 - **With `con=proyectos`** there is also `proyectos`, `{"cl_…": "<uuid>"}`: the project of Plane that each client of `clientes` has
   now. One without a project is not there. Neither are the projects that it had before. **Only an installed application that
   [keeps personal keys](oiksys-way-out-v1.md) may ask for it, and for itself:** any other gets 403 `app_forbidden`.
+  For `plane-tasks` and `leer` only, `office` gives the ID of [the company's own context](oiksys-context-v1.md)
+  when exactly one client in this person's `clientes` is named `La oficina`. Otherwise the field is absent. This identifies
+  an office that needs no project without changing either `clientes` or `proyectos`.
 
 - **With `con=otros`** there is also `otros`, a list of clients: of the active ones that this person reads (`leer`) in that application, those where
   somebody else of the team reads and has the action too. So an application where one person decides on what another one did can say that there is

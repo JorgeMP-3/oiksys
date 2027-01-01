@@ -5,6 +5,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { UUID } from "./roles.mjs";
 import { beforeRemoval, rememberRemoval } from "./project-departures.mjs";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clients.mjs";
+import { COMPANY as OFFICE } from "../public/_frame/v1/es-known-topics.js";
 
 import { availableName } from "../devkit/modules/application.mjs";
 import { CLIENT_NOUN } from "./installation.mjs";
@@ -69,7 +70,7 @@ function put(tree, key, appId, action, value) { ((tree[key] ??= {})[appId] ??= {
 // The registry of clients, as the bridge needs it: each ID, its state and every Plane project it has had.
 // Which project each client has now. The bridge of permissions uses all the ones it ever had.
 const PROJECTS = "SELECT client_id, project_id::text AS project FROM oiksys_client_plane_links WHERE valid_to IS NULL AND project_id IS NOT NULL";
-const REGISTRY = `SELECT c.id, c.state, ARRAY(SELECT o.project_id::text FROM oiksys_plane_owners o WHERE o.client_id = c.id) AS plane_history
+const REGISTRY = `SELECT c.id, c.state, ARRAY(SELECT o.project_id::text FROM oiksys_plane_owners o WHERE o.client_id = c.id) AS plane_history, c.name
   FROM oiksys_clients c`;
 
 export class PermissionsStore {
@@ -638,8 +639,11 @@ export class PermissionsStore {
       const [{ revision }] = await tx.query("SELECT revision FROM oiksys_client_registry"), registry = await tx.query(REGISTRY);
       const found = await this.person(userId, tx), granted = found?.member_type === "team" ? found.permisos[appId]?.[action] : undefined;
       const allowed = allowedClients(granted, registry), open = new Set(allowed.clientes);
+      // The company's own context needs no Plane project. Identify only a unique office in this person's scope.
+      const offices = projects && appId === "plane-tasks" && action === "leer" ? registry.filter(c => open.has(c.id) && c.name === OFFICE) : [];
       return { ...allowed, registro_version: Number(revision),
         permisos_version: (await tx.query("SELECT count(*)::int AS n FROM permisos_cambios"))[0].n,
+        ...(offices.length === 1 ? { office: offices[0].id } : {}),
         ...(projects ? { proyectos: Object.fromEntries((await tx.query(PROJECTS)).filter(row => open.has(row.client_id)).map(row => [row.client_id, row.project])) } : {}) };
     };
     return tx ? read(tx) : this.snapshot(read);

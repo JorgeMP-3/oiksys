@@ -75,6 +75,11 @@ test("the portal says the project of each client and until when a key is good, a
   assert.deepEqual((await ask({ persona: member.id, con: "proyectos" })).body.proyectos, { [a]: bookshop });
   assert.deepEqual((await ask({ persona: member.id, con: "proyectos", accion: "terminar" })).body.proyectos, {});
   assert.equal("proyectos" in (await ask({ persona: member.id })).body, false);
+  const office = (await owner.api("/api/admin/client-registry", "POST", { name: "La oficina" })).body.id;
+  assert.ok(office);
+  assert.equal((await ask({ persona: owner.id, con: "proyectos" })).body.office, office);
+  assert.equal("office" in (await ask({ persona: member.id, con: "proyectos" })).body, false);
+  assert.equal("office" in (await ask({ persona: owner.id })).body, false);
   // Citas is installed too, and does not go out: what it may ask is what it always could, and not where the clients are outside.
   await set([{ ...grant(member.id, [a]), app: BESIDE }]);
   const asBeside = (more) => ask({ persona: member.id, app: BESIDE, ...more }, company.besides), plain = await asBeside();
@@ -321,7 +326,7 @@ test("team tasks require a separate yes, this person's clients and their own vie
   books.members = { ...books.members, [memberThere]: 5 };
   const at = plane.asked.length;
   assert.deepEqual((await team(one)).body.items, [seen.items[1]]);
-  assert.deepEqual((await page(member)).body, { status: "complete", late: 1, assignees: [], unassigned: true });
+  assert.deepEqual((await page(member)).body, { status: "incomplete", unread: [a], late: 1, assignees: [], unassigned: true });
   assert.ok(plane.asked.slice(at).every(req => req.key === people[1].key && req.project !== cafe));
   assert.deepEqual((await readApp(one)).body.items, [], "the team list did not populate the personal one");
   const [record] = await db.query("SELECT * FROM oiksys_app_reads WHERE operation=$1 AND person_id=$2 ORDER BY id DESC LIMIT 1", [TEAM.id, member.id]);
@@ -330,6 +335,7 @@ test("team tasks require a separate yes, this person's clients and their own vie
 
   // An owner of the portal cannot see a project Plane refuses. No partial total even when the remaining list is empty.
   delete coffee.members[ownerThere];
+  books.members[memberThere] = 15;
   books.tasks.length = 0;
   assert.deepEqual((await team(all)).body, { operation: TEAM.id, status: "incomplete", items: [], unread: ["Café de la Plazuela"] });
   assert.deepEqual((await page(owner)).body, { status: "incomplete", unread: [b] });
@@ -344,6 +350,42 @@ test("team tasks require a separate yes, this person's clients and their own vie
   assert.deepEqual(await team(one), { status: 404, body: { error: { code: "not_found" } } });
   plane.after = async ({ project }) => { if (project === bookshop) await set([{ ...grant(member.id, [b]), app: "clientes" }]); };
   assert.equal((await page(member)).status, 403, "losing the client mid-read withholds the entire line");
+});
+
+test("the team read keeps visible late tasks and names a restricted project even when the guest sees no rows", async t => {
+  const wire = connector(), { owner, company: { db, plane, readApp } } = await opened(t, wire);
+  const [, b] = await firstTasks(owner.api, () => [grant(owner.id, "*")]);
+  assert.equal((await owner.api("/api/admin/client-registry", "POST", { name: "La oficina" })).status, 201);
+  const agent = await wire.connect(db, owner.id);
+  await owner.api(await taskConsent(owner, agent, false, TEAM.id), "PUT");
+  await named(owner, owner, people[0].email);
+  assert.equal((await owner.api("/api/tareas/_key/me", "PUT", { key: people[0].key })).status, 200);
+  const team = async () => (await readApp(agent, { operation: TEAM.id })).body;
+  const line = async () => (await owner.api("/api/tareas/v1/equipo")).body;
+  const books = plane.projects[bookshop], coffee = plane.projects[cafe];
+  books.tasks = [task(41, { name: "Entregar el pedido", target_date: "2020-06-02", assignees: [memberThere] })];
+  coffee.tasks = [task(42, { name: "Avisar al reparto", target_date: "2020-06-01", created_by: memberThere })];
+  coffee.members = { ...coffee.members, [ownerThere]: 5 };
+  const partial = { status: "incomplete", unread: [b] }, gap = ["Café de la Plazuela"];
+  const at = plane.asked.length, restricted = await team();
+  assert.deepEqual([restricted.status, restricted.unread, restricted.items.map(row => row.title)], ["incomplete", gap, ["Entregar el pedido"]]);
+  assert.deepEqual(await line(), { ...partial, late: 1, assignees: ["Mateo"], unassigned: false });
+  assert.equal(plane.asked.slice(at).filter(req => req.path.endsWith("/projects/")).length, 2, "one role check for each read, even across projects");
+  books.tasks = [];
+  assert.deepEqual(await line(), partial, "no zero from the guest's apparently empty project");
+  assert.deepEqual(await team(), { operation: TEAM.id, status: "incomplete", items: [], unread: gap });
+  coffee.guest_view_all_features = true;
+  assert.deepEqual(await line(), { status: "complete", late: 1, assignees: [], unassigned: true });
+  const broad = await team();
+  assert.deepEqual([broad.status, broad.items.map(row => row.title)], ["complete", ["Avisar al reparto"]]);
+  coffee.reported = { member_role: undefined };
+  assert.deepEqual(await line(), { ...partial, late: 1, assignees: [], unassigned: true });
+  assert.deepEqual((await team()).unread, gap);
+  delete coffee.reported;
+  coffee.members[ownerThere] = 15;
+  const unlinked = (await owner.api("/api/admin/client-registry", "POST", { name: "Otro cliente" })).body.id;
+  assert.deepEqual((await line()).unread, [unlinked]);
+  assert.deepEqual((await team()).unread, ["Otro cliente"]);
 });
 
 test("a withdrawal while waiting for Plane stops the whole answer, even its size", async t => {

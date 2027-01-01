@@ -1,7 +1,7 @@
 // Tareas, a reviewed application of the standalone server: the tasks of Plane of whoever asks (docs/contracts/oiksys-plane-tasks-v1.md).
 // The portal says who asks, for which clients and which project each one has, on every request. The way out goes to Plane with
 // the key of that person, which never comes here. Nothing of a request goes to the output.
-import { createPublicKey, verify } from "node:crypto";
+import { createPublicKey, randomUUID, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { changes, FINISH, HAND, MOVE } from "./changes.mjs";
 import t from "./es.mjs";
@@ -98,13 +98,13 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
   }
   /** On which clients they may do something now, and which project each one has. */
   async function clientsFor(person, action, signal) {
-    const { clientes, proyectos } = await portal("permisos/v1/clientes?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action], ["con", "proyectos"]]), { authorization }, signal);
-    return { clientes, proyectos };
+    const { clientes, proyectos, office } = await portal("permisos/v1/clientes?" + new URLSearchParams([["persona", person], ["app", app], ["accion", action], ["con", "proyectos"]]), { authorization }, signal);
+    return { clientes, proyectos, office };
   }
   /** Which clients they may read now. */
   async function whoAsks(token, signal) {
     const pass = passOf(token), person = pass.sub;
-    const [me, { clientes, proyectos }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal), clientsFor(person, "leer", signal)]);
+    const [me, { clientes, proyectos, office }] = await Promise.all([portal("identity/v1/me", { "X-Oiksys-Identity": token }, signal), clientsFor(person, "leer", signal)]);
     if (me.user?.id !== person || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
     // Without the projects it is not known what there is to read: it is not that there is none.
     if (!proyectos || typeof proyectos !== "object") throw Error();
@@ -128,7 +128,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     }
     if (agent && (!Array.isArray(me.clientes) || clientes.some(id => !me.clientes.some(one => one.id === id)
       || me.proyectos?.[id] !== proyectos[id]) || me.clientes.length !== clientes.length)) throw new Refused(403, "forbidden");
-    return { person, token, projects, agent, unlinked: clientes.filter((id) => !projects.has(id)), waiting: clientes.length ? null : await waitsFor(person, signal) };
+    return { person, token, projects, agent, unlinked: clientes.filter((id) => id !== office && !projects.has(id)), waiting: clientes.length ? null : await waitsFor(person, signal) };
   }
   /** Seeing no client is not the same as having no permission (docs/contracts/oiksys-work-v1.md). */
   async function waitsFor(person, signal) {
@@ -144,10 +144,11 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     return said;
   }
   /** Asks Plane by the way out. With `change`, it is what a task has to have from now on or, with POST, what a new one has. */
-  const asker = (token) => async (path, signal, change, method = change ? "PATCH" : "GET") => {
-    const response = await fetch(wayOut + projectsOf + path, { headers: { "X-Oiksys-Identity": token, accept: "application/json", ...(change ? { "content-type": "application/json" } : {}) }, redirect: "manual", signal, method, ...(change ? { body: JSON.stringify(change) } : {}) });
+  const asker = (token, teamRead) => async (path, signal, change, method = change ? "PATCH" : "GET") => {
+    const response = await fetch(wayOut + projectsOf + path, { headers: { "X-Oiksys-Identity": token, accept: "application/json", ...teamRead && { "x-oiksys-team-read": teamRead }, ...(change ? { "content-type": "application/json" } : {}) }, redirect: "manual", signal, method, ...(change ? { body: JSON.stringify(change) } : {}) });
     const code = response.headers.get("x-oiksys-way-out") ?? undefined;
-    return { status: response.status, code, body: (response.ok || response.status === 409) && !code ? await response.json() : (await response.body?.cancel(), undefined) };
+    return { status: response.status, code, wholeProject: response.headers.get("x-oiksys-whole-project") === "yes",
+      body: (response.ok || response.status === 409) && !code ? await response.json() : (await response.body?.cancel(), undefined) };
   };
 
   /** The tasks of whoever asks and what there is to say of them. `state`: `connected`, or why there is nothing to read. */
@@ -155,7 +156,8 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     const out = { state: account.state, renew: null, items: [], unread: [], outside: [], unlinked, waiting };
     if (waiting || account.state !== "connected") return out;
     if (Date.parse(account.until) - now() < RENEW) out.renew = localDay(new Date(account.until));
-    const ask = asker(token), began = performance.now();
+    // The portal can reuse a person's pass. Only requests for this one list share the check in Plane.
+    const ask = asker(token, team && !agent ? randomUUID() : null), began = performance.now();
     let read;
     try { read = await reader.list({ person, account: account.account, projects, fresh: agent, team, ask }); }
     catch (error) { if (error.code === "no_key") return { ...out, state: "refused", renew: null }; throw error; }
@@ -166,7 +168,7 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     out.items = said.map(({ step, parent, ...task }) => named(task)).sort(inOrder);
     return out;
   }
-  /** One live list. Only the agent gets rows. The page gets one line and never a partial number. */
+  /** One live list. Only the agent gets rows. The page names the gaps alongside any late work we did see. */
   async function teamOf(who, account) {
     if (who.waiting) throw new Refused(403, "forbidden");
     const { state, items, unread, outside: closed, unlinked } = await tasksOf(who, account, true);
@@ -187,9 +189,10 @@ export function planeTasks({ app, issuer, jwk, authorization, outside, base = "h
     if (checked.state !== "connected" || checked.account !== account.account || current.projects.size !== who.projects.size
       || [...who.projects].some(([client, project]) => current.projects.get(client) !== project)
       || current.unlinked.length !== unlinked.length || unlinked.some(id => !current.unlinked.includes(id))) throw new Refused(403, "forbidden");
-    if (missing.size) return { status: "incomplete", unread: [...missing] };
     const today = localDay(new Date(now())), late = items.filter(one => one.due && one.due < today);
-    return { status: "complete", late: late.length, assignees: [...new Set(late.flatMap(one => one.assignees))].sort((a, b) => a.localeCompare(b, "es")),
+    const status = missing.size ? { status: "incomplete", unread: [...missing] } : { status: "complete" };
+    if (missing.size && !late.length) return status;
+    return { ...status, late: late.length, assignees: [...new Set(late.flatMap(one => one.assignees))].sort((a, b) => a.localeCompare(b, "es")),
       unassigned: late.some(one => !one.assignees.length) };
   }
   /** What is looked for: each word, and the clients that are called so. The names are only in the portal. */

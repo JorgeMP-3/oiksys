@@ -132,6 +132,20 @@ For the key page and its static files, a correctly signed team pass for `clave:<
 | A change is sent once and never repeated by the way out | (T) a program that closes the connection after receiving |
 | Neither a key, an address, a body nor an error of the outside is written in a log | (S) a marked key is searched for in every log and every file of the server |
 
+### Team projects
+
+For the first pages of the installed [team list](oiksys-app-reads-v1.md#team-tasks), the way out checks coverage
+once per read, with the same personal key, within the same request and rate limits. An agent's `jti` identifies its
+read. On the page Tareas supplies a new `X-Oiksys-Team-Read` UUID for each list, since the portal can reuse the same
+pass. It grants no access. Each work-item route still requires the live project and the usual permission checks.
+
+Only the way out can issue `GET /api/v1/workspaces/{workspace}/projects/?per_page=1000&fields=id,member_role,guest_view_all_features`.
+It uses at most three seconds of the remaining budget. It keeps only the IDs of permitted projects with confirmed
+visibility for that read. No project list, role or guest setting passes to the application. On a successful first page
+the way out sets `X-Oiksys-Whole-Project: yes` only for a member (15), an administrator (20), or a guest (5) with
+`guest_view_all_features` set to the boolean `true`. Unknown, absent or repeated entries and failed checks never
+confirm full visibility. Tareas treats a missing header as an incomplete project, including with an older way out.
+
 ### What it answers
 
 An answer of the way out itself has the header `X-Oiksys-Way-Out` with its code. Without it, the answer is the one of the outside, as it came.

@@ -211,6 +211,35 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   const refusedAs = (body) => { try { const said = JSON.parse(body); return quien.rechazo !== undefined && Object.entries(quien.rechazo).every(([field, words]) => said[field] === words); } catch { return false; } };
   // Check only a personal key. A late answer must never retire a replacement, even in the same millisecond.
   const same = (a, b) => a && b && a.since === b.since && a.account === b.account && a.email === b.email && a.generation === b.generation;
+  /** Plane counts only the rows visible to the caller. Even a perfect count of zero can be a guest's view.
+   * Only this check can ask for roles. Never pass the workspace list or the roles to the application. */
+  async function wholeProjects(pass, row, began, signal) {
+    try {
+      const { sub: person, canal } = pass.claims;
+      const me = canal === "agent" ? await live(pass) : null;
+      const projects = me ? new Set(me.clientes.map(({ id }) => me.proyectos[id]))
+        : await once(pass, "projects leer", () => projectsFor(person, "leer"));
+      const current = keep.row(person), time = Math.min(wait - (now() - began), SHORT);
+      if (time <= 0 || signal.aborted || !same(row, current) || current.state !== "connected" || current.until <= now()
+          || (me && (current.generation !== me.agents_generation || current.account !== pass.account))) return null;
+      const key = keep.keyOf(current);
+      if (key === null) return null;
+      charge(person, canal === "agent");
+      const path = "/api/v1/workspaces" + accepted.pathname + "/projects/?per_page=1000&fields=id,member_role,guest_view_all_features";
+      const { status, body, repeats } = await outside(path, key, time, { signal });
+      if (status !== 200 || repeats || !same(row, keep.row(person))) return null;
+      const { results } = JSON.parse(body);
+      if (!Array.isArray(results)) return null;
+      const seen = new Set(), whole = new Set();
+      for (const { id, member_role: role, guest_view_all_features: all } of results) {
+        if (!projects.has(id)) continue;
+        if (seen.has(id)) whole.delete(id);
+        else if (role === 20 || role === 15 || (role === 5 && all === true)) whole.add(id);
+        seen.add(id);
+      }
+      return { row, whole };
+    } catch { return null; }
+  }
   async function owner(row, key, agent = false) {
     const id = row.person, said = await whose(key, SHORT, id, agent), current = keep.row(id);
     if (!same(row, current) || keep.keyOf(current) !== key) no(409, "no_key");
@@ -471,6 +500,13 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (!agent && [401, 403].includes(answer.status) && await looked(row, key) !== "connected") no(409, "no_key");
     // An outside that repeats what it receives would give the key to the application.
     if (answer.repeats) no(502, "outside_failed");
+    // One check shared by the first pages of this team read. The page can reuse a pass across several reads.
+    const read = agent ? pass.claims.jti : req.headers["x-oiksys-team-read"], project = found.match.groups.project;
+    if (lists.has(TEAM) && (!agent || pass.claims.operation === TEAM) && UUID.test(read) && req.method === "GET" && found.action === "leer" && answer.status === 200
+        && target === "/api/v1/workspaces" + accepted.pathname + "/projects/" + project + "/work-items/" + TEAM_LIST) {
+      const coverage = await once(pass, "team " + read, () => room(() => wholeProjects(pass, row, began, gone)));
+      return { ...answer, whole: same(coverage?.row, row) && coverage.whole.has(project) };
+    }
     // Which task each thing is, for what comes after it. Also after a cut: the outside says it to whoever asks by its identifier.
     if (does && (req.method === "POST" || external) && [200, 201, 409].includes(answer.status)) {
       const made = JSON.parse(answer.body)?.id;
@@ -665,7 +701,10 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       }
       else if (route === "/_account" && req.method === "GET") out = json(200, await account(passOf(req, application)));
       else if (route === "/_accounts" && req.method === "GET") out = json(200, await accounts(passOf(req, application)));
-      else if (route.startsWith("/out/")) { const { status, type, body, later } = await goOut(req, passOf(req, application), closed.signal); out = { status, type, body, headers: later ? { "retry-after": later } : {} }; }
+      else if (route.startsWith("/out/")) {
+        const { status, type, body, later, whole } = await goOut(req, passOf(req, application), closed.signal);
+        out = { status, type, body, headers: { ...later && { "retry-after": later }, ...whole && { "x-oiksys-whole-project": "yes" } } };
+      }
       else no(404, "not_found");
     } catch (error) {
       const { status, code } = error instanceof Refused ? error : { status: 503, code: "unavailable" };

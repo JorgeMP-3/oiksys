@@ -58,6 +58,8 @@ GET /internal/permisos/v1/clientes?persona=<user_id>&app=plane-tasks&accion=leer
 ```
 
 Only clients that are in `clientes` appear, and one without a project does not. Without `con` the answer is the one of today.
+From Tareas 1.19.1 the optional `office` in that [permission response](oiksys-permisos-v1.md) is excluded from `unlinked`.
+An office that has a project is read with the same checks as any other project.
 
 **OikSys and Plane both have to say yes.** OikSys says which clients. Plane, with the key of the person, says in which projects they are. *Proved:* (T) two people and two
 clients, with each of the four combinations; (P) the same, and somebody without permission sees nothing of the project.
@@ -160,13 +162,18 @@ key goes to Plane. The [agent read](oiksys-app-reads-v1.md#team-tasks) and the p
 up to six requests at a time with one eight-second deadline. Neither uses or fills the personal cache.
 The expanded task carries its project, short name and assignees. A project ID mismatch, an unreadable
 date or a missing assignee name makes the project incomplete. A refusal on a later page discards earlier pages of that project.
+From 1.19.1 only a first page with the [way out's confirmation](oiksys-way-out-v1.md#team-projects) can establish
+that a project is complete. A restricted guest may see only tasks they created. Keep visible tasks and name that
+project as incomplete even if Plane's list and count are both empty.
 
 With a connected key and a linked project, `lista` supplies `team`, the address of the workspace view of all tasks in Plane.
 The page draws the personal list first and requests `equipo` separately, including on a refresh where the personal list did not change.
-The application checks the account and client links again before returning the line. It gives the page only
+The application checks the account and client links again before returning the line. A complete answer gives the page
 `{status: "complete", late, assignees, unassigned}`. `late` counts tasks due before today, once each, `assignees`
-lists the distinct names on those tasks and `unassigned` says whether any lack an assignee. In place of a partial
-total, `{status: "incomplete", unread: [client_id, …]}` names the affected projects by client, including missing links.
+lists the distinct names on those tasks and `unassigned` says whether any lack an assignee.
+`{status: "incomplete", unread: [client_id, …]}` names the affected projects by client, including missing links.
+From 1.19.1, if there is visible late work, even an incomplete answer includes `late`, `assignees` and `unassigned`.
+The line gives this count first, followed by the missing clients. Otherwise an incomplete answer gives the warning alone.
 With a disconnected key the page gets 409. It never interprets a failed request as zero.
 Plane 1.5.1 ignores date filters in the workspace view URL. The link opens all tasks visible **in Plane**, under
 its own session and permissions. No view is created or changed.
@@ -460,6 +467,7 @@ Read on 28 December 2026 in the published source of Plane, tag `v1.5.1`, commit 
 | The list of tasks leaves out archived ones, drafts and what waits for triage. 1,000 for each page at most. It has no filter by person | `db/models/issue.py:92`, `utils/paginator.py:125`, `api/views/issue.py:390` |
 | `project-members-lite` also gives those who are no longer active, and the e-mails | `api/serializers/member.py` |
 | Reading a task needs to be an active member of the project, and changing it, role 15 or 20. A guest only gets what they created, unless the project says otherwise, so their list here is as short as there | `app/permissions/project.py:135`, `api/views/issue.py:199` |
+| The project list supplies the caller's active `member_role` and the project setting `guest_view_all_features`. The project embedded in a task lacks those fields | `api/views/project.py:142,216`, `api/serializers/project.py:210,301`, `db/models/project.py:102` |
 | A change has no condition, and `assignees` replaces the whole list. Whoever receives has to be an active member with role 15 or more | `api/views/issue.py:838`, `api/serializers/issue.py:267`, `:131` |
 | Taking somebody out of the workspace closes its projects to them and does not touch their keys | `app/views/workspace/member.py:173` |
 | What is created: `external_source` and `external_id` are looked for before saving, and 409 gives the first one. Labels, people and the parent have to be of the project, or it is 400. Without people it gets the default one of the project, if there is one | `api/views/issue.py:538`, `api/serializers/issue.py:120`, `:226` |
