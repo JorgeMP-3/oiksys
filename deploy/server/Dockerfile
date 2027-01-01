@@ -51,6 +51,7 @@ COPY devkit/bin/es.mjs devkit/bin/prepare.mjs devkit/bin/pack.mjs devkit/bin/
 COPY devkit/client/generate.mjs devkit/client/
 COPY devkit/templates/light-tool/oiksys-modulo.json devkit/templates/light-tool/
 COPY devkit/check devkit/check
+COPY devkit/frame/es.js devkit/frame/
 COPY devkit/catalogue devkit/catalogue
 
 # The only dependencies ever installed for a rebuild come from this release of the kit.
