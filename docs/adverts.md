@@ -41,7 +41,7 @@ The bakery's Meta cards now all come from the nightly read. Its Google cards and
 | **3** | **All of that invented Meta,** with its history | The panel shows the same as it has, also after a night that failed and a figure corrected later | Built. [Checks](../tests/adverts-history.test.mjs) |
 | **4** | **One real account of Meta,** put by the owner | Its figures match the ones of Meta | 2, and what Meta takes |
 | **5** | **Google** | The same | 6 |
-| **6** | **Writing a target and agents that read the same.** The client page already has spend, contacts and cost for 30 days | – | With [the switchboard](plan.md#next) |
+| **6** | **Writing a target and agents that read the same.** The client page already has spend, contacts and cost for 30 days | – | With [the switchboard](plan.md#the-six-blocks) |
 
 **2, 3 and 4 are made by us.** [Ad Studio](adverts-ad-studio.md), the best free program that was found, was tried on 29 December and saves nothing once it has to follow the clients of OikSys. The reader builds its own fixed GETs, and [the invented Meta](../samples/ads/invented-meta/) of that trial is the one that 2 and 3 read. **A day that Meta omits keeps its last known figures.** If the reader has never received that day, its figures remain unknown.
 

@@ -72,13 +72,13 @@ They rest on the Core, and each company installs the ones it wants. There are th
 
 ## What works today
 
-**On 30 December 2026 OikSys is in development, and no company uses it.** Everything has been tried with invented data only.
+**On 1 January 2027 OikSys is in development, and no company uses it.** Everything has been tried with invented data only.
 
 | | |
 |---|---|
-| **Works** | Seven pieces of the Core: portal, people and permissions, clients, context, agents, requests and record. The installer, the backups and the applications Citas and Campañas. Plane is connected: its tasks are seen and finished from OikSys, also by an agent when its person says yes |
-| **Half made** | Tools: agents reach Plane and Citas, and no other program yet. Handing in what a team makes works against a stand-in for GitHub |
-| **Under way** | Closing and tidying what is made. Then the new portal, and one door for agents to every program |
+| **Works** | Seven pieces of the Core: portal, people and permissions, clients, context, agents, requests and record. The installer, the backups and the applications Citas and Campañas. Plane is connected: its tasks are seen and finished from OikSys, also by an agent when its person says yes. So is the mail of each person, in invented mailboxes: their agent reads it, prepares the answer and nothing goes out without a yes |
+| **Half made** | Tools: agents reach Plane, Citas and the mail. Other programs join with a card and no code, and that has been tried only with invented ones. A page that somebody asks of their agent opens in the browser for them alone. Handing in what a team makes works against a stand-in for GitHub |
+| **Under way** | The owner tries all of it in an invented agency. Then the first real program, Slack |
 | **Stopped** | Anuncios, by the owner |
 | **Not started** | Skills |
 | **Later** | Installing the applications that people make. An agent can already make one with the kit and try it on a computer, but for now a company installs only those of this project. Connecting ClickUp, another program for tasks |
@@ -94,8 +94,8 @@ Marta works in an office, and one of the clients she looks after is a bakery. It
 | **1** | Her **agent** enters as Marta. **Permissions** say that the bakery is one of her **clients** | Works |
 | **2** | It reads in the **context**: «Pays at 30 days. Luis confirmed it on Tuesday» | Works |
 | **3** | A **skill** gives it the steps that this company follows to claim a payment | To come |
-| **4** | Marta says yes to the **request** of her agent, and a **tool** creates the task in the program that the company uses | To come |
-| **5** | The **record** keeps that Marta's agent did it, and she sees all of it in the **portal** | To come, with step 4 |
+| **4** | Marta says yes to the **request** of her agent, and a **tool** creates the task for Luis in the program that the company uses | Works |
+| **5** | The **record** keeps that Marta's agent did it, and she sees all of it in the **portal** | Works |
 | **6** | One day Marta stops looking after the bakery. From then on neither she nor her agent gets an answer about it | Works |
 
 What an agent has already read cannot be taken back.

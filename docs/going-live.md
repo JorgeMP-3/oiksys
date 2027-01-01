@@ -1,6 +1,6 @@
 # Will three people come back?
 
-Block 6 of [the plan](plan.md#next). It waits for the memory of that server and for the owner's yes, and for no other block.
+Block 6 of [the plan](plan.md#the-six-blocks). It waits for the memory of that server and for the owner's yes, and for no other block.
 
 **Use the company's own server.** The owner signs in, saves an example and gets it back from a copy kept elsewhere. Only then decide whether to invite three people for two weeks. The people and the dates are open.
 
