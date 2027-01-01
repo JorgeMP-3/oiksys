@@ -213,6 +213,84 @@ const PLANE = "00000000-0000-4000-8000-000000000001";
 const map = async t => new IdentityMap({ db: await testDb(t) });
 const fails = (fn, code) => assert.rejects(fn, error => error instanceof IdentityError && error.code === code);
 
+test("map: one first entry and at most one update a minute, even across instances", async t => {
+  const db = await testDb(t);
+  let at = 100_000;
+  const next = () => new IdentityMap({ db, now: () => at }).resolve(ISSUER, SUB);
+  const many = () => Promise.all(Array.from({ length: 26 }, next));
+  const m = new IdentityMap({ db, now: () => at });
+  await m.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
+  const [{ generation }] = await m.list(PLANE);
+  const person = { id: PLANE, plane_user_id: PLANE, generation };
+  // Count actual row versions, including an update that writes the same timestamp.
+  await db.run("CREATE TABLE visits (first_seen bigint, last_seen bigint)");
+  await db.run(`CREATE FUNCTION visit() RETURNS trigger AS $$ BEGIN
+    INSERT INTO visits VALUES (NEW.first_seen, NEW.last_seen); RETURN NEW; END $$ LANGUAGE plpgsql`);
+  await db.run("CREATE TRIGGER visit AFTER UPDATE ON oiksys_identities FOR EACH ROW EXECUTE FUNCTION visit()");
+  const visits = () => db.query("SELECT first_seen, last_seen FROM visits ORDER BY last_seen");
+  await assert.rejects(db.tx(async tx => {
+    assert.deepEqual(await new IdentityMap({ db: tx, now: () => at - 1 }).resolve(ISSUER, SUB), person);
+    throw new Error("interrupted");
+  }), /interrupted/);
+  assert.equal((await m.list(PLANE))[0].last_seen, null);
+  assert.deepEqual(await many(), Array(26).fill(person));
+  at += 59_999;
+  assert.deepEqual(await next(), person);
+  assert.deepEqual(await visits(), [{ first_seen: 100_000, last_seen: 100_000 }]);
+  at += 2;
+  assert.deepEqual(await many(), Array(26).fill(person));
+  assert.deepEqual(await visits(), [{ first_seen: 100_000, last_seen: 100_000 }, { first_seen: 100_000, last_seen: at }]);
+  assert.equal((await m.list(PLANE))[0].last_seen, at);
+  // The first entry of a link already used before first_seen existed remains unknown.
+  await db.run("UPDATE oiksys_identities SET first_seen=NULL");
+  at += 60_001;
+  assert.deepEqual(await next(), person);
+  assert.deepEqual((await visits()).at(-1), { first_seen: null, last_seen: at });
+});
+
+test("map: a page can finish while another request still holds the minute's update", {
+  skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent PostgreSQL connections",
+}, async t => {
+  const db = await testDb(t);
+  const m = new IdentityMap({ db, now: () => 10 });
+  await m.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
+  const person = await m.resolve(ISSUER, SUB);
+  await db.tx(async tx => {
+    assert.deepEqual(await new IdentityMap({ db: tx, now: () => 60_011 }).resolve(ISSUER, SUB), person);
+    // The other connections still see 10. A conditional UPDATE alone would wait for this transaction.
+    const another = () => db.tx(async reader => {
+      await reader.run("SET LOCAL lock_timeout='300ms'");
+      return new IdentityMap({ db: reader, now: () => 60_012 }).resolve(ISSUER, SUB);
+    });
+    const answers = await Promise.allSettled(Array.from({ length: 25 }, another));
+    for (const answer of answers) {
+      if (answer.status === "rejected") throw answer.reason;
+      assert.deepEqual(answer.value, person);
+    }
+  });
+  assert.equal((await m.list(PLANE))[0].last_seen, 60_011);
+});
+
+test("map: a withdrawal between the read and the update leaves the new link unused", async t => {
+  const m = await map(t);
+  await m.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
+  await m.resolve(ISSUER, SUB);
+  const [{ last_seen, generation }] = await m.list(PLANE);
+  let changed = false;
+  const db = { ...m.db, query: async (sql, params) => {
+    if (!changed && sql.includes("SET last_seen")) {
+      changed = true;
+      await m.unlink(ISSUER, SUB, ADMIN);
+      await m.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
+    }
+    return m.db.query(sql, params);
+  } };
+  assert.equal(await new IdentityMap({ db, now: () => last_seen + 60_001 }).resolve(ISSUER, SUB), null);
+  const [replacement] = await m.list(PLANE);
+  assert.notEqual(replacement.generation, generation);
+  assert.equal(replacement.last_seen, null);
+});
+
 test("map: with no link there is no person, and signing in creates nothing", async t => {
   const m = await map(t);
   assert.equal(await m.resolve(ISSUER, SUB), null);

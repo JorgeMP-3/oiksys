@@ -25585,6 +25585,7 @@
                   ]
                 },
                 "last_seen": {
+                  "description": "Last recorded use of the link in milliseconds since the Unix epoch. Null until first use, then updated at most once a minute.",
                   "type": [
                     "integer",
                     "string",
