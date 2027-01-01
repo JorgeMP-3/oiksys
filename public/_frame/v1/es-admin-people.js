@@ -21,6 +21,7 @@ function namedClients(names, many, limit = 1) {
   return clients.length <= limit ? list(names) : list([many(clients.length), ...names.filter(isCompany)]);
 }
 const theirClients = names => namedClients(names, n => `Sus ${said(n)}${clientText(" clientes")}`);
+const back = "Recupera su puesto y lo que veía. Quien haya recibido sus clientes conserva el acceso.";
 const thisClient = agree("este", "esta") + clientText(" cliente"), it = agree("lo", "la"), aNew = agree("uno nuevo", "una nueva");
 
 /** An application names what it does for whoever uses it, «Ver mis tareas»: said of somebody else, they are theirs. */
@@ -47,7 +48,7 @@ export default catalogue({
     take: (name) => `Quitárselo en ${name}`, look: "Volver a mirar", seen: "Lo he visto: está fuera", done: "Ya está fuera", lookAt: (name) => `si sigue en ${name}`, of: (name) => name,
     out: "Ya está fuera", plane: (when) => `Lo ha dicho Plane, ${when}`, markedYou: "Lo marcaste tú", marked: (who) => `Lo marcó ${who}`, holding: "Se guarda en unos segundos",
     closed: (when) => `Cerrado ${when}`, agent: "Su agente", yes: "Cerrado", stays: ["Lo que hizo se queda", "Con su nombre. Su foto se ha borrado."],
-    back: "Si vuelve", backAll: "Recupera su puesto y lo que veía. La foto y el agente tendrá que ponerlos otra vez.", backPhoto: "Recupera su puesto y lo que veía. La foto tendrá que ponerla otra vez.", give: "Devolverle el acceso",
+    back: "Si vuelve", backAll: `${back} La foto y el agente tendrá que ponerlos otra vez.`, backPhoto: `${back} La foto tendrá que ponerla otra vez.`, give: "Devolverle el acceso",
   },
   // ── Before pressing ──
   leaves: {

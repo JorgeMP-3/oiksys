@@ -180,6 +180,7 @@ When handing over clients after a departure, the same PUT also sends
 `"handover": {"from": "<uuid>", "roles": {"<uuid>": "member", "<recipient uuid>": "member"}, "revision": 7}`.
 It names the disabled person, the roles shown for them and every recipient, and the registry revision.
 The page disables the account first, independently. Failure of the handover never restores access.
+Reactivating the person who left does not remove any clients or application permissions given to the recipients.
 
 - The same administrator rules apply. Both sides must be ordinary team members with a role. A disabled
   recipient, guest, administrator, agent or role cannot receive a handover.
