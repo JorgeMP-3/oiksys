@@ -3,7 +3,7 @@
 import { applicationRows } from "./home-model.js";
 import { batchAnswers, batchMissing } from "./inicio-model.js";
 import { ADS_SHOWN, adsBlockOf, adsDatesOf, adsOf, attentionOf, commonPeriodOf, crmBlockOf, crmCostsOf, everyDenied, listFigures, myClientsOf, membershipNotice, periodOf, totalsOf } from "./clients-model.js";
-import { namePeople, worksOf } from "./application-work.js";
+import { namePeople, noPieces, worksOf } from "./application-work.js";
 import { AGENT_READS, readsOf } from "./agent-reads.js";
 import { readContext } from "./clients-context.js";
 import { colleaguesOf } from "./client-readers.js";
@@ -40,6 +40,14 @@ export function clientReads({ read, blocks = [], work = { sources: {} }, session
   }
   /** Each block: its read for one client and one period. */
   const BLOCKS = {
+    // An empty task list says nothing about which clients the person has in Tareas. Refresh even on returning to the same card.
+    "app:plane-tasks": { current: true, read: async (client) => {
+      const body = await read("/api/bff/v1/my-permissions");
+      if (body?.schema_version !== "oiksys.bff-my-permissions.v1" || !Array.isArray(body.apps)) throw failed(502, "permissions_invalid");
+      const tasks = body.apps.find(app => app?.id === "plane-tasks"), scope = tasks?.actions?.leer;
+      if (tasks && (tasks.per_client !== true || typeof scope?.all !== "boolean" || !Array.isArray(scope.clients))) throw failed(502, "permissions_invalid");
+      return { kind: "omit", refused: !scope?.all && !scope?.clients.includes(client.id) };
+    } },
     // What the company knows of the client, without a period. Whoever may not read it has no block, unless they administer.
     context: { read: (client) => readContext(read, client.id).catch((error) => { if (manages && error.status === 403) return { kind: "denied" }; throw error; }) },
     // Only the open client's page needs this, independently of the read of its texts.
@@ -61,12 +69,13 @@ export function clientReads({ read, blocks = [], work = { sources: {} }, session
     } },
     crm: { periodic: true, read: async (client, period) => { const body = await read(`${ADS}/clients/${id(client)}/crm?${period.query}`); return { ...crmBlockOf(body), body, dates: periodOf(body?.from, body?.to) }; } },
   };
-  for (const { id: key, endpoint, href } of blocks) {
+  for (const block of blocks) {
+    const { id: key, endpoint, href } = block;
     if (!key.startsWith("app:") || !endpoint) continue;
     BLOCKS[key] = { read: async (client) => {
       const body = await read(`${endpoint}?client=${id(client)}`);
       if (body?.schema_version !== "oiksys-work.v1" || body.client_id !== client.id || !Array.isArray(body.items) || body.items.some((item) => typeof item?.label !== "string" || typeof item.text !== "string")) throw failed(502, "application_invalid");
-      if (!body.items.length) return { kind: "omit" };
+      if (!body.items.length) return { kind: "omit", ...(noPieces(block, client.id, body) ? { empty: true } : {}) };
       // `items`, in words, is what every application sends. `work`, the same with its picture, only the ones that have learnt it.
       const seen = worksOf(body, { endpoint, href });
       await namePeople(read, seen.work);

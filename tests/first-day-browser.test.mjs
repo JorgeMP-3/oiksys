@@ -67,6 +67,19 @@ for (const { name, launch, context } of browsers()) test(`the first day of someb
     await page.waitForURL(/cliente=cl_/);
     await page.goBack();
     await lead.first().waitFor();
+    // The driving school has pieces and no appointment today. Other applications can answer even without Campañas.
+    const school = lead.filter({ hasText: "Autoescuela Timón" }), pieces = "**/api/campanas/v1/cliente?client=*";
+    await db.run("INSERT INTO permisos_persona VALUES ($1,'campaigns','leer','[]',$1,0)", [id]);
+    await page.reload();
+    await school.waitFor();
+    assert.equal(await school.locator("small, img.ok-shot").count(), 0);
+    assert.match(await lead.first().innerText(), /Cita hoy, a las 12:30/);
+    await db.run("DELETE FROM permisos_persona WHERE user_id=$1 AND app='campaigns' AND action='leer'", [id]);
+    await page.route(pieces, route => route.fulfill({ status: 404, json: {} }));
+    await page.reload();
+    await school.waitFor();
+    assert.equal(await school.locator("small, img.ok-shot").count(), 0);
+    await page.unroute(pieces);
     // They may approve now, so the pieces wait for them: it is the Inicio of always. Without it, their first day goes on.
     await db.run("INSERT INTO permisos_persona VALUES ($1,'campaigns','aprobar','\"*\"',$1,0)", [id]);
     // Campañas answers late, when they already have the page in their hand: nothing changes by itself, and it is said that something is there.

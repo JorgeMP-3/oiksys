@@ -3,7 +3,7 @@
 // (docs/contracts/oiksys-work-v1.md, «What an item can show»).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answersOf, namePeople, pictureAt, recentOf, shownOf, worksOf } from "../public/_frame/v1/application-work.js";
+import { answersOf, namePeople, noPieces, pictureAt, recentOf, shownOf, worksOf } from "../public/_frame/v1/application-work.js";
 import { clientReads } from "../public/_frame/v1/clients-reads.js";
 import { applicationRows } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
@@ -15,6 +15,14 @@ const app = { id: "pieces", label: "Piezas", icon: "apps", href: "/pieces/", hom
 const picture = { src: "/api/pieces/v1/picture?v=a1", small: "/api/pieces/v1/small?v=a1", width: 1080, height: 1350, alt: "Cartel de Reyes, versión 2" };
 const item = { id: "p1", title: "Cartel de Reyes", due: "2026-12-31", client: { id: "cl_1", name: "Obrador" }, picture, person: { id: MAKER }, asks: "espera tu visto bueno", since: "2026-12-30T08:12:00.000Z" };
 const rowsOf = (...items) => applicationRows({ schema_version: "oiksys-work.v1", items }, app), shows = (more) => rowsOf({ ...item, ...more })[0].shows;
+
+test("only an empty Campañas answer for this client says there are no pieces", () => {
+  const campaigns = { id: "app:campaigns" }, empty = { schema_version: "oiksys-work.v1", client_id: "cl_1", items: [], work: [], more: 0 };
+  assert.ok(noPieces(campaigns, "cl_1", empty));
+  assert.ok(!noPieces({ id: "app:appointments" }, "cl_1", empty));
+  assert.ok(!noPieces(campaigns, "cl_2", empty));
+  for (const body of [null, {}, { ...empty, items: [item] }, { ...empty, work: [item] }, { ...empty, more: 1 }]) assert.ok(!noPieces(campaigns, "cl_1", body));
+});
 
 test("an item says its picture, who asks for it, what is asked and since when", () => {
   assert.deepEqual(shows(), { name: "Cartel de Reyes", hour: "", picture, person: { id: MAKER, name: "" }, asks: "espera tu visto bueno", since: "2026-12-30T08:12:00.000Z", before: null });

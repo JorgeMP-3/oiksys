@@ -113,6 +113,10 @@ export function worksOf(body, { endpoint, href }) {
     due: DAY.test(item.due ?? "") && displayDate(item.due) ? item.due : null, text: line(item.text, LONG.text), href: `${href}?item=${encodeURIComponent(item.id)}` })) };
 }
 
+/** Only Campañas can say there are no pieces. Having no picture, or only an answer from Citas, is not enough. */
+export const noPieces = (block, client, body) => block.id === "app:campaigns" && body?.schema_version === "oiksys-work.v1" && body.client_id === client &&
+  Array.isArray(body.items) && !body.items.length && (body.work === undefined || (Array.isArray(body.work) && !body.work.length)) && !body.more;
+
 /**
  * What an application finds of what somebody looks for («What an application finds»), whether it waits for them or not, each one as a
  * row of Inicio. An answer that is not right is not believed by halves.

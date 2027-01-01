@@ -552,4 +552,35 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     assert.equal((await api(at + "/context")).status, 403);
     assert.ok((await api(at + "/card")).body.contacts.some(person => person.name === name));
   });
+
+  open("the client card distinguishes applications granted elsewhere, a visible appointment and a genuinely empty campaign", "dueno", async ({ page, origin, api, go, as }) => {
+    const create = async name => (await api("/api/admin/client-registry", "POST", { name })).body.id;
+    const card = await create("Taller de Papel Nimbo"), empty = await create("Taller de Papel Azul");
+    const { users } = (await api("/api/admin/people")).body, reader = users.find(person => person.display_name === "Nora Vidal").id;
+    const grant = (app, clients) => ({ kind: "persona", user_id: reader, app, action: "leer", clients });
+    const changes = [grant("clientes", [card, empty, id]), grant("context", []), grant("appointments", [id]), grant("campaigns", [empty]), grant("plane-tasks", [empty])];
+    const { version } = (await api("/api/admin/permisos")).body;
+    assert.equal((await api("/api/admin/permisos", "PUT", { version, changes })).status, 200);
+    await as("nora");
+    const body = page.locator(".ok-cl-do"), visit = async client => {
+      await page.goto(origin + "/next/clientes/?cliente=" + client);
+      await body.waitFor();
+      await page.waitForLoadState("networkidle");
+    };
+    await visit(card);
+    assert.equal((await body.innerText()).trim(), "De este cliente solo puedes ver quién es. Si necesitas más, pídeselo a Marta Roble.");
+    assert.equal(await body.locator("a, button").count(), 0);
+    await go();
+    await page.locator('.ok-cl-next a[href^="/citas/"]').first().waitFor();
+    assert.doesNotMatch(await body.innerText(), /piezas|Campañas|Abrir Tareas|solo puedes ver/);
+    await visit(empty);
+    await body.getByRole("link", { name: "Subir la primera en Campañas" }).waitFor();
+    assert.match(await body.innerText(), /Todavía no hay piezas de este cliente/);
+    await page.route("**/api/bff/v1/my-permissions", route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+    await visit(card);
+    await body.getByText("Falta por leer: Tareas.").waitFor();
+    assert.doesNotMatch(await body.innerText(), /piezas|Abrir Tareas|solo puedes ver/);
+    await body.getByRole("button", { name: "Reintentar" }).click();
+    await body.getByText(/solo puedes ver quién es/).waitFor();
+  });
 });

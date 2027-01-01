@@ -39,6 +39,13 @@ const dial = (phone) => "tel:" + phone.replace(/[^+0-9]/g, "");
 export function clientView({ clients, starting, lastSaid, data, blocks, known, readerAdmin, questionsForReaders, office, companyLogo, offered, card, people, decided, asked, blockOf, period, away, refOf, notRead, names, asking, fits, acts, draw, open }) {
   const ui = { shows: "all", all: new Set() }, moment = (iso) => momentOf(iso, Date.now(), data.time_zone), today = () => dayOf(new Date(), data.time_zone);
   const app = (id) => data.catalogue?.flatMap((group) => group.items).find((item) => item.id === id);
+  // The catalogue is for the person, the answer for this client. An empty answer and a refusal both omit the block.
+  const here = (id) => {
+    const answer = clients.answer("app:" + id);
+    if (answer?.refused || !["ready", "omit"].includes(answer?.kind)) return null;
+    if (id === "plane-tasks" && clients.state().work["app:plane-tasks"]?.kind === "absent") return null;
+    return app(id);
+  };
   const more = (id) => { ui.all.add(id); draw(); };
   const some = (id, list, most) => (ui.all.has(id) || list.length <= most + 1 ? list : list.slice(0, most));
   const rest = (id, list, most, words) => (some(id, list, most).length === list.length ? nothing : html`<button class="ok-cl-rest" type="button" @click=${() => more(id)}>${words(list.length - most)}</button>`);
@@ -107,7 +114,7 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
   const line = (one) => html`<li data-key=${one.key} ?data-beside=${one.beside}><a href=${inHome(one)}>${one.row.shows?.picture ? shot(one.row.shows.picture) : nothing}<b>${one.title}</b><small>${one.late ? html`<span data-late>${W.home.lateMark}</span>` : one.urgent ? html`<span data-warn>${W.home.urgent}</span>` : nothing}<span>${one.label}</span>${one.due ? html`<span ?data-late=${one.late}>${shortDay(one.due, one.today)}</span>` : nothing}</small></a></li>`;
   const lines = (id, name, list) => (!list.length ? nothing : html`<section class="ok-cl-part" aria-labelledby="ok-p-${id}"><h3 class="ok-cl-h" id="ok-p-${id}">${name}</h3><ul class="ok-cl-lines is-own">${repeat(some(id, list, FEW), ({ key }) => key, line)}</ul>${rest(id, list, FEW, T.lead.rest)}</section>`);
   function work(one, page) {
-    const { pieces, lead } = page, campaigns = app("campaigns"), both = pieces.some(SHOWN.going) && pieces.some(SHOWN.done), shows = both ? ui.shows : "all", now = pieces.filter(SHOWN[shows]);
+    const { pieces, lead } = page, campaigns = clients.answer("app:campaigns")?.empty && app("campaigns"), both = pieces.some(SHOWN.going) && pieces.some(SHOWN.done), shows = both ? ui.shows : "all", now = pieces.filter(SHOWN[shows]);
     if (!pieces.length) return lead || !campaigns ? nothing : html`<section class="ok-cl-part" aria-labelledby="ok-p-work"><h3 class="ok-cl-h" id="ok-p-work">${T.work.name}</h3><div class="ok-cl-none"><p>${T.work.empty}</p>${linkButton({ label: T.work.first(campaigns.label), href: campaigns.href })}</div></section>`;
     return html`<section class="ok-cl-part is-work" aria-labelledby="ok-p-work"><header class="ok-cl-head"><h3 class="ok-cl-h" id="ok-p-work">${T.work.name}</h3>
         ${both ? html`<div class="ok-cl-filter" role="group" aria-label=${T.work.show}>${Object.keys(SHOWN).map((id) => html`<button type="button" aria-pressed=${String(id === shows)} @click=${() => { ui.shows = id; draw(); }}>${T.work[id]}</button>`)}</div>` : nothing}</header>
@@ -118,7 +125,7 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
   const task = (one) => html`<li data-key=${one.key}><a href=${one.row.href ?? inHome(one)} target=${one.row.out ? "_blank" : nothing} rel=${one.row.out ? "noopener" : nothing}><time datetime=${one.due ?? nothing} ?data-late=${one.late}>${one.due ? datedDay(one.due) : T.tasks.noDay}</time><span>${one.title}</span></a></li>`;
   /** The ones of whoever looks, and the way to the ones of everybody, which OikSys does not have. `alone`: nothing else is on the page, and the way to Tareas is not left out. */
   function tasks(one, { tasks: list }, alone) {
-    const own = app("plane-tasks"), root = data.plane && data.workspace && `${data.plane}/${encodeURIComponent(data.workspace)}/`;
+    const own = here("plane-tasks"), root = (one.plane || own || list.length) && data.plane && data.workspace && `${data.plane}/${encodeURIComponent(data.workspace)}/`;
     const all = root ? html`<a href=${root + (one.plane ? `projects/${encodeURIComponent(one.plane)}/issues/` : "")} target="_blank" rel="noopener">${T.tasks.all}</a>` : own ? html`<a href=${own.href}>${T.tasks.open(own.label)}</a>` : nothing;
     if (!list.length) return html`${away(one)}${root || (own && alone) ? html`<p class="ok-cl-part ok-cl-only">${all}</p>` : nothing}`;
     return html`<section class="ok-cl-part" aria-labelledby="ok-p-tasks"><header class="ok-cl-head"><h3 class="ok-cl-h" id="ok-p-tasks">${T.tasks.name}</h3>${all}</header>
@@ -167,7 +174,7 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
     const own = ownOf(one), context = own.find(({ id }) => id === "context"), said = context && clients.answer("context");
     const now = nowOf(one);
     // What an application says only in words, and the figures of some days.
-    const others = own.filter(({ id }) => { const answer = clients.answer(id); return !["context", "reads", "card"].includes(id) && !["omit", "link"].includes(answer?.kind) && !answer?.work && answer; }), dated = others.filter(({ id }) => ["ads", "attention", "crm"].includes(id));
+    const others = own.filter(({ id }) => { const answer = clients.answer(id); return !["context", "reads", "card", "app:plane-tasks"].includes(id) && !["omit", "link"].includes(answer?.kind) && !answer?.work && answer; }), dated = others.filter(({ id }) => ["ads", "attention", "crm"].includes(id));
     const sees = context && !["omit", "link"].includes(said?.kind), unclear = clients.workUnclear(one), tell = clients.workMore(), deciding = Boolean(context) && offered.deciding(one.id);
     if (isCompany(one.name) && !deciding) { starting.seen(null); return officePage(one, own, now, said, whole); }
     // A figures block (including the example agency's sample spend) comes even with a newly registered client.
@@ -187,18 +194,19 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
     </article>`;
     if (first) return article(html`
       <div class="ok-cl-main">${messages}
-        ${starting.main(start, said, app, lacking(one, own), figures.length ? html`<div class="ok-blocks">${dated.length ? period() : nothing}${repeat(figures, ({ id }) => id, block => blockOf(block, one))}</div>` : nothing)}
+        ${starting.main(start, said, here, lacking(one, own), figures.length ? html`<div class="ok-blocks">${dated.length ? period() : nothing}${repeat(figures, ({ id }) => id, block => blockOf(block, one))}</div>` : nothing)}
         ${away(one)}
         ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
       </div>${reading(own)}
       <aside class="ok-cl-known" data-block="context" aria-labelledby="ok-b-context">${starting.notes(start, said)}</aside>
     `);
-    // What is known and every application have said no: they see who the client is, and nothing more. An empty client is another thing,
-    // and so are something that could not be read and Tareas, which has no block that says no: whoever has it may see their tasks here.
-    const missing = away(one) !== nothing || clients.workLacks().length || clients.workUnseen(one.id).length, parts = own.filter(({ id }) => !["card", "reads"].includes(id));
-    const alone = parts.length > 0 && parts.every(({ id }) => clients.answer(id)?.refused) && !missing && !now.lead && ![now.others, now.arrived, now.pieces, now.tasks].some((all) => all.length), only = alone && !app("plane-tasks");
-    const clear = idle && !now.lead && !alone && !missing && !unclear && !tell && !clients.state().list.old &&
+    // A task or a visit is evidence in its own right. Only after every read has settled can the card be all there is.
+    const missing = away(one) !== nothing || clients.workLacks().length || clients.workUnseen(one.id).length;
+    const parts = own.filter(({ id }) => !["card", "reads", "app:plane-tasks"].includes(id));
+    const settled = idle && !now.lead && !missing && !unclear && !tell && !clients.state().list.old &&
       !clients.workReading() && !own.some(block => ["loading", "down", "big"].includes(kindOf(block)));
+    const alone = settled && parts.every(({ id }) => clients.answer(id)?.refused);
+    const only = alone && !one.plane && !here("plane-tasks"), clear = settled && !alone;
     return article(html`
       <div class="ok-cl-main">${deciding ? offered.stage(one.id) : html`
         ${clients.state().list.old ? notRead(t.old, () => clients.fresh()) : nothing}
@@ -206,7 +214,7 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
         <div class="ok-cl-do">${lacking(one, own)}
           ${lines("others", now.lead ? T.lead.others : T.lead.waits, now.others)}
           ${messages}
-          ${only ? (messages === nothing ? quiet(asking(T.only)) : nothing) : html`
+          ${only ? quiet(asking(T.only)) : html`
           ${clear ? html`<div class="ok-cl-part ok-cl-say"><h3>${L.noWork}</h3></div>` : nothing}
           ${work(one, now)}
           ${tasks(one, now, alone)}`}
@@ -214,7 +222,7 @@ export function clientView({ clients, starting, lastSaid, data, blocks, known, r
           ${unclear || tell ? html`<p class="ok-quiet">${unclear ? t.workUnclear : t.workMoreOf} <a href=${PAGES.home}>${t.workWhere}</a></p>` : nothing}
           ${dated.length ? html`<div class="ok-blocks">${period()}${repeat(dated, ({ id }) => id, (block) => blockOf(block, one))}</div>` : nothing}
           ${others.length > dated.length ? html`<div class="ok-blocks">${repeat(others.filter((block) => !dated.includes(block)), ({ id }) => id, (block) => blockOf(block, one))}</div>` : nothing}
-          ${one.directoryOnly && blocks.some(({ id }) => ["ads", "crm"].includes(id)) ? quiet(t.directoryOnly) : nothing}
+          ${!only && one.directoryOnly && blocks.some(({ id }) => ["ads", "crm"].includes(id)) ? quiet(t.directoryOnly) : nothing}
         </div>`}`}
       </div>${reading(own)}
       ${!sees ? nothing : html`<aside class="ok-cl-known" data-block="context" aria-labelledby="ok-b-context" aria-busy=${!whole || !said || said.kind === "loading" ? "true" : nothing}>${!whole || !said || said.kind === "loading" ? html`<div class="ok-cl-scroll"><h3 class="ok-cl-h" id="ok-b-context" tabindex="-1">${K.name}</h3>${loading()}</div>`

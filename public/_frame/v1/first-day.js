@@ -54,7 +54,7 @@ const appointment = (rows, id, clock) => rows.filter((row) => row.client?.id ===
 
 /**
  * The line under a client, the first of these that is true: its appointment of today, the day of its piece, who approved it, how it is.
- * @param {{ id: string, today: object[], piece: object | null, whole: boolean, now: Date, clock: string, day: string, timeZone: string }} o  `today`: the appointments of the day, `whole`: every application has answered
+ * @param {{ id: string, today: object[], piece: object | null, whole: boolean, now: Date, clock: string, day: string, timeZone: string }} o  `today`: the appointments of the day, `whole`: Campañas confirmed there are no pieces for this client
  */
 export function lineOf({ id, today, piece, whole, now, clock, day, timeZone }) {
   const date = appointment(today, id, clock);

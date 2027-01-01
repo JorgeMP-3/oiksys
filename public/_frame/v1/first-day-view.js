@@ -4,7 +4,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import T from "./es-first-day.js";
 import PAGES from "./pages.js";
 import { AGENTS, agentsView } from "./agents-model.js";
-import { namePeople, worksOf } from "./application-work.js";
+import { namePeople, noPieces, worksOf } from "./application-work.js";
 import { clientPageOf } from "./client-id.js";
 import { agentFace, face, logo } from "./faces.js";
 import { asksToRepair, flat, ofDay } from "./home-model.js";
@@ -48,9 +48,14 @@ export function firstDay({ data, read, home, people, clients, tried, clientMark,
   }
   /** What each client has last, what is known of it and who works there: some requests at once, and one that fails only leaves out its own. */
   async function load(ids, office) {
-    const found = { works: new Map(ids.map((id) => [id, []])), texts: new Map(), whole: new Set(ids) }, jobs = [];
+    const found = { works: new Map(ids.map((id) => [id, []])), texts: new Map(), whole: new Set() }, jobs = [];
     for (const id of ids) {
-      for (const { endpoint, href } of blocks) jobs.push(() => read(`${endpoint}?client=${encodeURIComponent(id)}`).then((body) => found.works.get(id).push(...worksOf(body, { endpoint, href }).work), () => found.whole.delete(id)));
+      for (const block of blocks) jobs.push(async () => {
+        const body = await read(`${block.endpoint}?client=${encodeURIComponent(id)}`).catch(() => null);
+        if (!body) return;
+        found.works.get(id).push(...worksOf(body, block).work);
+        if (noPieces(block, id, body)) found.whole.add(id);
+      });
       jobs.push(() => read(`/api/bff/v1/clients/${encodeURIComponent(id)}/context`).then((body) => found.texts.set(id, confirmedOf(body)), () => { /* they may not read it */ }));
     }
     let askable = [], agent = false;

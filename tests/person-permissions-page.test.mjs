@@ -49,7 +49,8 @@ for (const { name, context, launch, wide } of browsers().filter(one => one.name.
     assert.equal(await page.getByRole("button", { name: "Quitar La oficina a Bea" }).isEnabled(), true);
     await page.goBack();
     await row("Nora Vidal").getByRole("link").click();
-    await title.filter({ hasText: "Nora no ve tres clientes" }).waitFor();
+    await title.filter({ hasText: "Nora solo ve dos clientes" }).waitFor();
+    assert.match(await page.locator(".adp-lin").innerText(), /No ve los otros tres\./);
     assert.equal(await page.getByRole("button", { name: "Dar La oficina a Nora" }).isEnabled(), true);
   });
 });
