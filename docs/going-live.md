@@ -20,6 +20,8 @@ Choose a release from `main` and confirm that a backup has been restored. Ask so
 
 **Proposed private route for the owner, then three people.** On a machine already in a private Tailscale network, use [Serve](https://tailscale.com/docs/features/tailscale-serve) with its existing `.ts.net` name and two HTTPS ports, one for the portal and one for sign-in. Tailscale handles the name and certificate without separate DNS setup. The certificate's [public record](https://tailscale.com/docs/how-to/set-up-https-certificates) includes the machine name. Leave public sharing (Funnel) off. Allow only the owner at first, then grant the group just those two ports.
 
+**A company pays for that network.** On 1 January 2027 Tailscale's [free plan](https://tailscale.com/pricing) is «only suitable for non-commercial use», and the next one costs $8 per person and month: $32 for the owner and three people. The owner approves it before anybody is invited. The public route below has no such cost.
+
 **[Install privately](install.md#private-access-through-tailscale-serve)** with the two addresses including their ports. Omit `--lab` so invitations and recovery use the [production relay](../deploy/server/iam/relay.py) with authentication and STARTTLS. Check loopback bindings after maintenance. If Serve and Docker run in different environments, provide [local forwarding](https://tailscale.com/docs/reference/tailscale-cli/serve) between them.
 
 - **Sessions.** [Cookies cross ports](https://www.rfc-editor.org/rfc/rfc6265.html#section-8.5) within a browser even when their names differ. Share the name only with trusted services. Behind Serve, OikSys omits [`Strict-Transport-Security`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security) because it affects the entire host. [DNS-01](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge) is an option later for certificates under the company's own domain.
@@ -39,11 +41,15 @@ Choose a release from `main` and confirm that a backup has been restored. Ask so
 
 In a [two-core lab with 4 GB](https://github.com/JorgeMP-3/oiksys/pull/170), installation with the connector took 17 minutes and peaked at 2.61 GiB. Images, build cache and data took about 6 GB. Backup and an update with no code or dependency changes took eight minutes together. That run did not cover concurrent users, public certificates or real mail.
 
+**Twenty people at once** were measured on 1 January 2027 in a copy of the invented agency, on eight cores of a busy machine. Each opened a page every six seconds or so: half of the pages came in 0.6 s or less, and 95 of 100 in 1.9 s or less. Nobody has measured it on two cores.
+
 **The whole day was rehearsed on 31 December 2026,** from an empty server, by two agents that had only the page of that day. The second got to a restored copy without asking: about 25 minutes of attention and 40 of waiting. OikSys with Citas, Campañas and Tareas, and Plane beside it, took 2.7 GB at most, with three people working. Real mail, a real private network and a real fingerprint were not tried.
 
 ## The first two weeks
 
 **Once the owner approves the people and dates**, each person privately drafts three answers to recurring office questions. Exclude client data, personal details and secrets. Wait for all nine. Remove the sample, explain **Ayuda** and the totals in the [Friday mail](weekly-count.md), then enable it. Invite the three as **Equipo**. Grant each the same four permissions only for **La oficina**. Help with the first sign-in and answer problems within one working day.
+
+**Each one connects an agent with an account of their own.** A connection made from the web of Claude [belongs to that account](https://support.claude.com/en/articles/11175166-custom-connectors) and not to the computer, so whoever shares it could read as the person who connected it. Its [terms](https://www.anthropic.com/legal/consumer-terms) do not allow sharing the access either. The file and the command that the portal gives stay on one computer, and on 1 January 2027 [every plan of Claude](https://claude.com/pricing), the free one too, can install that file.
 
 - **Week one.** Each writes and confirms their three answers in **Clientes → La oficina → Lo que sabemos**, finds a colleague's answer unaided and corrects stale advice. One explains how to order supplies and another finds the deadline. If the connector is open and approved, compare the answer from an agent.
 - **Week two.** Give no reminders. Let people decide when they need an answer.
