@@ -166,6 +166,38 @@ async function withCodes(page) {
 }
 
 let ownerSignsIn;
+const label = node => node.evaluate(el => getComputedStyle(el, "::before").content);
+async function checkPasswordPage(page) {
+  const form = page.locator("ak-stage-prompt form");
+  const fields = form.locator('input[type="password"]:visible');
+  await fields.nth(1).waitFor();
+  assert.equal(await label(form), JSON.stringify(copy.choosePassword));
+  assert.equal(await label(form.locator('button[type="submit"]')), JSON.stringify(copy.continueLogin));
+  assert.deepEqual(await form.locator(".pf-c-form__label-text").allTextContents(), [copy.password, copy.repeat]);
+  const short = randomBytes(4).toString("hex");
+  await fields.first().fill(short);
+  await fields.nth(1).fill(short);
+  await fields.nth(1).press("Enter");
+  const notice = form.getByText(copy.tooShort, { exact: false }).first();
+  await notice.waitFor();
+  const dark = await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
+  assert.equal(await notice.evaluate(el => getComputedStyle(el).color), dark ? "rgb(255, 138, 142)" : "rgb(194, 51, 58)");
+  await fields.first().waitFor();
+}
+
+async function checkCodePage(page) {
+  const form = page.locator("ak-stage-authenticator-totp form");
+  const phone = page.viewportSize().width <= 560;
+  assert.equal(await label(form), JSON.stringify(phone ? copy.pasteTitle : copy.scanTitle));
+  assert.equal(await label(form.locator(".qr-container")), JSON.stringify(phone ? copy.pasteKey : copy.scan));
+  assert.equal(await label(form.locator(".qr-buttons button:visible")), JSON.stringify(copy.copyKey));
+  assert.equal(await label(form.locator('button[type="submit"]')), JSON.stringify(copy.codeSubmit));
+  const qr = form.locator("qr-code");
+  assert.equal(await qr.isVisible(), !phone);
+  if (!phone) assert.equal(await qr.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(255, 255, 255)");
+  assert.ok(await form.evaluate(el => el.scrollWidth <= el.clientWidth));
+}
+
 async function enroll(email) {
   const page = await newPage();
   const password = randomBytes(24).toString("base64url");
@@ -179,11 +211,7 @@ async function enroll(email) {
   const passwords = page.locator('input[type="password"]:visible');
   if (!sharedBrowser && email === settings.FIRST_ADMIN) {
     step = "reject a short password in Spanish without a reload";
-    await passwords.first().fill(password.slice(0, 8));
-    await passwords.nth(1).fill(password.slice(0, 8));
-    await submit(page);
-    await page.getByText(copy.tooShort, { exact: false }).first().waitFor();
-    await passwords.first().waitFor();
+    await checkPasswordPage(page);
     console.log("The short password was explained in Spanish and could be corrected in place");
   }
   await passwords.first().fill(password);
@@ -192,6 +220,7 @@ async function enroll(email) {
   step = "enroll factor";
   const otp = page.locator('input[autocomplete="one-time-code"]:visible, input[name="code"]:visible');
   await otp.first().waitFor();
+  if (!sharedBrowser && email === settings.FIRST_ADMIN) await checkCodePage(page);
   const seed = await seedOf(page);
   await otp.first().fill(await nextCode(seed));
   await submit(page);
@@ -273,7 +302,6 @@ async function signIn(page, email, password, seed) {
   await verification.waitFor();
   if (!sharedBrowser && email === settings.FIRST_ADMIN) {
     const form = page.locator("ak-stage-authenticator-validate-code form");
-    const label = node => node.evaluate(el => getComputedStyle(el, "::before").content);
     assert.equal(await label(form), JSON.stringify(copy.codeTitle));
     assert.equal(await label(form.locator("#validation-code-help")), JSON.stringify(copy.codeOnce));
     assert.equal(await label(form.locator('button[name="continue"]')), JSON.stringify(copy.codeSubmit));
@@ -580,7 +608,8 @@ async function inviteFrom(admin, name, email, role) {
 // Whoever has a phone enters with the face, the fingerprint or the PIN. The first owner too.
 async function checkFaces() {
   const walk = faces({ origin, login, copy, owner: settings.FIRST_ADMIN, inviteFrom, invitation, follow, withCodes, enroll, arrived: inside,
-    newPage, newTab, signIn, signOutToDoor, submit, session, nextCode, seedOf, database, cli, order, row, pictures, step: label => { step = label; } });
+    newPage, newTab, signIn, signOutToDoor, submit, session, nextCode, seedOf, database, cli, order, row, pictures, checkPasswordPage, checkCodePage,
+    step: label => { step = label; } });
   await walk();
 }
 
