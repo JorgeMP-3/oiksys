@@ -23,6 +23,7 @@
 .adm-board { --pad: var(--ok-topbar-pad, 1.25rem); --rail: var(--ok-surface-2); min-width: 0; background: var(--adm-ground); font-size: 1.0625rem; line-height: 1.42; overflow-wrap: anywhere; }
 [data-ok-mode="dark"] .adm-board { --rail: var(--ok-surface); }
 .adm-board :is(h2,h3,h4,p,ul) { margin: 0; padding: 0; }
+.adm-board :is(.ok-note, .ok-problem) { padding: 0.5rem 0.75rem; }
 .adm-board ul { list-style: none; }
 .adm-board :is(h2,h3,h4) { font-family: var(--ok-font-head); line-height: 1.14; letter-spacing: -0.02em; font-weight: 780; font-stretch: 110%; }
 .adm-board small { display: block; color: var(--ok-fg-2); font-size: 0.9375rem; line-height: 1.3; }

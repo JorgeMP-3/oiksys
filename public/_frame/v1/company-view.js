@@ -116,13 +116,13 @@ export function companyOf({ company, redraw }) {
     return html`<figure class="co-invitation"><figcaption>${accounts ? L.invitation : L.entry}</figcaption>
       <div class="co-door" aria-hidden="true">
         <div class="co-welcome">${brand(name)}
-          <p>${accounts ? L.place(name) : name}</p>
+          <p>${accounts ? L.place(name) : L.headline}</p>
           ${accounts && inviter ? html`<div>${face({ name: inviter }, "l")}<span>${L.who(inviter)}<small>${L.today(hour)}</small></span></div>` : nothing}
         </div>
         <div class="co-account">
           ${logo ? html`<span class="co-logo" data-seen=${logo.on}>${picture(logo)}</span>` : nothing}
-          <b>${accounts ? L.start : L.heading}</b>
-          ${accounts ? html`<p>${L.unlock}</p>` : nothing}
+          <b>${accounts ? L.start : L.heading(name)}</b>
+          <p>${accounts ? L.unlock : L.text}</p>
           <span class="co-enter">${accounts ? L.open : L.login}</span>
         </div>
       </div>

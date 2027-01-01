@@ -1,7 +1,10 @@
 // What a company changes by itself, and what is right (public/_frame/v1/company-model.js). The page and the server use it.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { changedParts, joined, nameProblem, nounOf, nounProblem, placesOf, problemOf, tidy } from "../public/_frame/v1/company-model.js";
+import C from "../public/_frame/v1/es-company.js";
+import F from "../public/_frame/v1/es.js";
 
 const company = (over = {}) => ({ name: "Empresa Ejemplo", logo: null, noun: null, menus: { admin: null, studio: ["home", "clients"] }, ...over });
 
@@ -46,4 +49,12 @@ test("the places of a menu: its order, what is left out and what is not there to
   const entries = ["home", "clients", "plan"].map((id) => ({ id }));
   assert.deepEqual(placesOf(null, entries), { chosen: entries, rest: [], away: [] });
   assert.deepEqual(placesOf(["home", "crm", "plan"], entries), { chosen: [{ id: "home" }, { id: "plan" }], rest: [{ id: "clients" }], away: ["crm"] });
+});
+
+test("Empresa shows an invitation and the door of every day with the words that are read there", async () => {
+  const sent = JSON.parse(await readFile(new URL("../deploy/server/iam/es.json", import.meta.url), "utf8")), { look } = C, { entry } = F;
+  const said = (name, values = {}) => sent[name].replace(/\{(\w+)\}/g, (_, one) => values[one]), company = "Taller Azul", who = "Marta Roble";
+  assert.deepEqual([look.place(company), look.who(who), look.today("10:05"), look.start, look.unlock, look.open, look.sender(who, company), look.subject(company)],
+    [said("placeWithoutName", { company }), said("who", { who }), said("sentToday", { hour: "10:05" }), said("start"), said("unlock"), said("button"), said("sender", { who, company }), said("subjectWithoutName", { company })]);
+  assert.deepEqual([look.headline, look.heading(company), look.text, look.login], [entry.headline, entry.heading(company), entry.text, entry.login]);
 });
