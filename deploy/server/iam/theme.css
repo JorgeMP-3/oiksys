@@ -141,6 +141,8 @@ code, input[autocomplete="one-time-code"], input[name="code"] { font-family: "Je
   }
   .pf-c-login__header, .pf-c-login__footer, .pf-c-login__main > .pf-c-brand { display: none; }
   ak-stage-prompt, ak-stage-access-denied { padding: 0 !important; }
+  /* Half the window is still the blue ground, where the service's blue spinner is not seen. */
+  @media (min-width: 821px) { ak-loading-overlay { box-sizing: border-box; padding-inline-start: var(--ok-split); } }
   :host(ak-stage-prompt) ak-flow-card:not(:has(.ok-intro)) {
     display: block;
     margin: auto;
@@ -443,7 +445,7 @@ body:has(ak-flow-executor:where([slug="company-login"], [slug="company-face"], [
   background: var(--ok-wait) !important;
 }
 @media (prefers-color-scheme: dark) {
-  body:has(ak-flow-executor) { --ok-left: #0b0b0f; --ok-seam: #19e3f0; --ok-right: #141519; }
+  body:has(ak-flow-executor) { --ok-left: #0b0b0f; --ok-seam: #19e3f0; --ok-right: #141519; --ok-spinner: #19e3f0; }
 }
 @media (min-width: 2200px) and (min-height: 900px) {
   body:has(ak-flow-executor) { --ok-split: 60%; --ok-progress-shift: 30vw; }
@@ -460,6 +462,8 @@ ak-flow-executor:is([slug="company-login"], [slug="company-face"], [slug="compan
   --ok-progress: visible;
 }
 :host(ak-flow-card[loading]) ak-empty-state::part(spinner) { visibility: var(--ok-progress, inherit); }
+.pf-c-spinner { --pf-c-spinner--Color: var(--ok-spinner, #0047ff); }
+ak-loading-overlay { --ok-spinner: initial; }
 @media (min-width: 821px) {
   ak-flow-executor:is([slug="company-login"], [slug="company-face"], [slug="company-activate"]) > #ak-placeholder .pf-c-spinner,
   :host(ak-flow-card[loading]) ak-empty-state::part(spinner) { translate: var(--ok-progress-shift, none); }
@@ -733,7 +737,13 @@ ak-flow-executor:is([slug="company-login"], [slug="company-face"], [slug="compan
     text-align: left;
     font: 400 var(--ok-text)/1.42 Archivo, sans-serif;
   }
-  :host(ak-empty-state) .pf-c-empty-state__icon { display: none; }
+  :host(ak-empty-state) .pf-c-empty-state__icon { display: var(--ok-working, none); }
+  /* While the service answers, the form goes pale on its own ground under the spinner. */
+  ak-loading-overlay {
+    --ok-working: block;
+    --ok-spinner: var(--ok-focus);
+    background: light-dark(rgb(255 255 255 / .7), rgb(20 21 25 / .7));
+  }
   :host(ak-empty-state) h1.pf-c-title {
     color: var(--ok-ink);
     margin: 0 0 .4em;
