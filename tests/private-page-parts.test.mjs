@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { countItems } from "../deploy/rebuild/draft/count.ts";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const [, guide] = /^GUIDE = """([\s\S]*?)"""/m.exec(read("mcp/plane_mcp/tools/pages.py"));
@@ -17,6 +18,22 @@ test("the guide and the parts of a private page say the same", () => {
   assert.deepEqual(used.filter(name => !exported.includes(name)), []);
   assert.match(read("deploy/rebuild/draft.mjs"), /const imports = \[[^\]]*"\.\/page"/);
   assert.match(read("deploy/server/Dockerfile"), /^COPY deploy\/rebuild\/draft draft\/src$/m);
+  assert.ok(guide.includes("home.count(item => !item.withdrawn && item.for_day === home.today)"));
+});
+
+test("only complete reads have a count, even when a filter leaves no rows", () => {
+  const ready = { status: "ready", message: "", items: [{ for_day: "2027-01-01" }, { for_day: null }] };
+  const today = item => item.for_day === "2027-01-01";
+  assert.equal(countItems(ready), 2);
+  assert.equal(countItems(ready, today), 1);
+  assert.equal(countItems(ready, () => false), 0);
+  assert.equal(countItems({ ...ready, items: [] }), 0);
+  for (const missing of [{ status: "loading" }, { status: "error" }, { message: "Faltan tareas" }, { unavailable: ["one"] }]) {
+    const read = { ...ready, ...missing };
+    assert.equal(countItems(read), null);
+    assert.equal(countItems(read, today), null);
+    assert.equal(countItems({ ...read, items: [] }), null);
+  }
 });
 
 test("the parts load nothing and stay out of the kit of the tools", () => {
@@ -33,6 +50,21 @@ async function preview(t) {
   t.after(() => browser.close());
   return browser.newPage({ viewport: { width: 3440, height: 1409 } });
 }
+
+test("three sheets fit three A4 pages even when the printer gives fewer pixels per millimetre", withBrowser, async t => {
+  const page = await preview(t);
+  const sheet = '<section class="pg-sheet"><div><div class="pg-place"><div>Una etiqueta</div></div></div></section>';
+  await page.setContent(`<!doctype html><style>${looks}</style><div class="pg-sheets">${sheet.repeat(3)}</div>`);
+  await page.emulateMedia({ media: "print" });
+  for (const width of [673, 718]) {
+    const sizes = await page.locator(".pg-sheets").evaluate((desk, width) => {
+      desk.style.width = width + "px";
+      return [...desk.children].map(node => [node.offsetWidth, node.offsetHeight, getComputedStyle(node).breakAfter,
+        Math.round(Number(getComputedStyle(node.firstElementChild).zoom) * 100)]);
+    }, width);
+    assert.deepEqual(sizes, [1, 2, 3].map(i => [width, Math.round(width * 276 / 190), i === 3 ? "auto" : "page", width === 673 ? 94 : 100]));
+  }
+});
 
 test("the full name and phone number wrap on the sheet and on paper despite clipping classes", withBrowser, async t => {
   const page = await preview(t);

@@ -129,8 +129,13 @@
   }
 
   // ── What the policy and the guard take out ── The development server of the kit has a script of its own in the page.
+  // The shell declares these two fonts even in private drafts, which can load only embedded fonts.
+  // Keep the policy closed. There is nothing the author can fix about those declarations.
+  const shellFonts = new Set(["archivo-latin-standard-5.3.0", "jetbrains-mono-latin-wght-5.3.0"]
+    .map(name => origin + "/_frame/v1/fonts/" + name + ".woff2"));
   document.addEventListener("securitypolicyviolation", ({ effectiveDirective: rule, blockedURI: address, sourceFile }) => {
     if (/\/@vite\/client/.test(sourceFile ?? "")) return;
+    if (rule === "font-src" && location.pathname.startsWith("/m/~draft-") && shellFonts.has(address.split("?")[0])) return;
     if (rule === "form-action") return say("form", address);
     if (/^style-src/.test(rule) && !/^https?:/.test(address)) return say("style", rule);
     if (/^(script|worker)-src/.test(rule) && !/^https?:/.test(address)) return say("code", `${rule} ${address}`);

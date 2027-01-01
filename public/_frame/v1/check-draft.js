@@ -1,6 +1,16 @@
 // Local hint in the author's tab only. The outer page chooses its own fixed words.
 (() => {
   const { origin } = new URL(document.currentScript.src);
+  // Both shortcuts use inside.js's copy of the current document, just like its Print button.
+  const printSheet = window.print;
+  addEventListener("keydown", event => {
+    if (!event.isTrusted || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "p") return;
+    event.preventDefault();
+    if (!event.repeat) printSheet();
+  }, true);
+  addEventListener("message", event => {
+    if (event.source === parent && event.origin === origin && event.data?.tipo === "oiksys.draft-print.v1") printSheet();
+  });
   // A busy frame can keep asking until the next four-second check. Prompt
   // that check once, without sending any address, count or page content.
   if (globalThis.PerformanceObserver) {

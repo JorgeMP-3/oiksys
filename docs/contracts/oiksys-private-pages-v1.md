@@ -112,6 +112,17 @@ data URL and the `--ox-font` fallback that selects it. The print sheet therefore
 when the guard drops links to the shell's stylesheets. The outer frame checks for a new revision
 every four seconds while visible and reloads the same address.
 
+### Printing
+
+With the focus in the portal or in the draft, Ctrl+P and Cmd+P ask for the same A4 copy as
+«Imprimir». The draft lays out its rows for paper before the box copies them. The portal checks
+the session and displayed revision again, and the personal view's scope when applicable. Only
+the separate print frame may open the dialog. The draft bar and notices stay on screen.
+
+The browser's own Print menu cannot wait for those checks. Printing the outer document gives
+one line directing the author to «Imprimir» or the keyboard shortcut. It never prints a clipped
+view of the draft or a copy kept from an earlier check.
+
 ### File requests
 
 The portal gives each opening a separate folder under the displayed revision. The folder name
@@ -120,6 +131,9 @@ It grants no access. Only the portal can open the document and print sheet with 
 Both load the fixed portal scripts and styles first. A second browser policy then prevents further
 loads of shared scripts, styles and fonts. Blocked loads in these two documents send no CSP reports.
 Embedded pictures and the bundled font need no request.
+The browser can also block the shell's own Archivo and JetBrains Mono font declarations. The
+box skips the outside-file notice for just those two portal fonts in drafts. Other blocked
+loads still give the author the notice.
 
 For other files in the folder, a draft starts with 32 requests and recovers two per second, up to 32.
 All the author's drafts together start with 96 and recover six per second, up to 96. Two windows
@@ -194,6 +208,12 @@ Every item includes `client_id` from the displayed directory. A missing row for 
 in the portal bar, even when the page ignores it. No installed application is contacted for Vera or Leo.
 Each has at least one client without an appointment and another without a telephone.
 
+Every `usePageRead` result has `count()` for its items and `count(predicate)` for a subset.
+Both return `null` while loading, on error or when a message or unavailable clients indicate a
+partial answer. Only a complete list can give zero. A warning with no visible rows is an error.
+`Page` with `figure={null}` and `Big` with a null value say «Faltan datos para saber el total.».
+Keep the rows that did arrive and show the message on screen and on the sheet.
+
 | Name | Additional item fields | Source and limit |
 | --- | --- | --- |
 | `get_client_context` | `name`, nullable `phone` | One query over the same contacts and scope as the writing connection. No email, role, card text or notes. |
@@ -218,8 +238,11 @@ reads it requires both installation switches. Vera has work and a visit. Leo has
 
 - `today` is the company's local date. `items` preserves the order of `my_home.waits`, including
   tasks. Each row has `title`, `from`, `client` (name or empty string), `says` (the row's line
-  including a quoted change request when shown and the original letter's signature check when present) and `withdrawn` (nothing to do). Do not filter
-  by date, sort again or add the tasks twice.
+  including a quoted change request when shown and the original letter's signature check when present),
+  `withdrawn` (nothing to do) and `for_day` (the same YYYY-MM-DD as the waiting row in Inicio,
+  or `null` when it has no date). If asked to put what is due today first, move rows with
+  `!item.withdrawn && item.for_day === home.today` to the front. Keep the order within each
+  group and show each row once. No other task read is needed.
 - `day` carries today's appointments by time, with `time`, `title`, `client` and `past`.
   Rows with a client outside the page's client list are omitted. No URLs, action identifiers,
   message bodies, history or other sections of Inicio are returned.

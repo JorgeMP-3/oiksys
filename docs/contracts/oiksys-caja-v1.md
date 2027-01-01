@@ -142,6 +142,9 @@ in its own frame, a tool could stop the whole portal.
    a button, «Imprimir». Once the person closes it, nothing is printed without that button, and only a press in the page brings
    it back. Without a session or the permission nothing is printed, and that is said.
 
+In a [private draft](oiksys-private-pages-v1.md#printing) the print shortcut in the surrounding
+portal is itself a request to print. It asks the box for the same copy as a press inside the page.
+
 ## The page
 
 `GET /m/<nombre>/` is a page of the portal like any other: the frame [written for the person](oiksys-work-v1.md#the-frame-around-it),

@@ -12,7 +12,20 @@ export function createPrinter(page, frame, notices, mayPrint) {
   let busy = false, spent = -Infinity;
   // The browser counts a press for everything there is in the tab, so one on the menu or on the × that refuses this would print.
   const spend = () => { spent = view.performance.now(); };
-  for (const kind of ["pointerdown", "pointerup", "keydown"]) view.addEventListener(kind, (event) => { if (event.isTrusted) spend(); }, true);
+  const draft = page.body.hasAttribute("data-draft-print");
+  function pressed(event) {
+    if (!event.isTrusted) return;
+    if (draft && event.type === "keydown" && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "p") {
+      event.preventDefault();
+      if (event.repeat || busy || !frame.isConnected) return;
+      // This press in the surrounding page asks for precisely one print, subject to the same checks below.
+      spent = -Infinity;
+      frame.contentWindow.postMessage({ tipo: "oiksys.draft-print.v1" }, "*");
+      return;
+    }
+    spend();
+  }
+  for (const kind of ["pointerdown", "pointerup", "keydown"]) view.addEventListener(kind, pressed, true);
   function print({ title, html }) {
     if (busy) return;
     busy = true; spend();
