@@ -102,6 +102,7 @@ import { INSTALLATION, SERVICES, TIME_ZONE, builtNoun } from "./installation.mjs
 import { TeamActions } from "./team-actions.mjs";
 
 const COOKIE = "__Host-nexo", FLOW = "__Host-nexo-flow", MCP_FLOW = "__Host-mcp-connect", OIDC = "oidc";
+const FACE = "__Host-nexo-face";
 function cookie(name, value, age) { return `${name}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${age}`; }
 function cookies(req) {
   const values = new Map();
@@ -362,6 +363,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   settings.mfa = roles.mfa = mfa;
   // With the sign-in closed (OIKSYS_OIDC_ENTRADA=0), the links are administered but nobody starts an own sign-in.
   const signInOpen = Boolean(identities) && config.oidc.signIn === true;
+  const rememberFace = !SERVICES.plane && Boolean(config.accountsGateway);
   const notices = signInOpen && config.accountsGateway?.notices
     ? new WorkNotices({ requests, sectionAccess, gateway: config.accountsGateway, issuer: config.oidc.client.issuer,
       posters: posterSource(config.identity?.signer, fetchImpl), telegram: telegramNotices({ permissions, signer: config.identity?.signer, fetchImpl }) }) : null;
@@ -1286,8 +1288,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       // to the identity provider.
       if (!signInOpen && path.startsWith("/auth/oidc/")) throw new OAuthError(404, "not_found");
       if (signInOpen && path === "/auth/oidc/login" && req.method === "GET") {
-        await cancelFlow(store.readFlow(cookies(req).get(FLOW)));
-        const { flow, location } = startLogin(config.oidc.client, now(), url.searchParams.get("reauth") === "1");
+        const browser = cookies(req);
+        await cancelFlow(store.readFlow(browser.get(FLOW)));
+        const { flow, location } = startLogin(config.oidc.client, now(), url.searchParams.get("reauth") === "1",
+          rememberFace && browser.get(FACE) === "1");
         await store.newFlow(flow.state, flow.expires);
         const next = safeNext(url.searchParams.get("next"));
         res.setHeader("set-cookie", cookie(FLOW, store.signFlow({ ...flow, ...(next ? { next } : {}) }), 300));
@@ -1355,7 +1359,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             ...(claims.sid ? { sid: claims.sid } : {}),
             user: { id: person.id }, name: claims.name, mfa: claims.mfa === true, ...(config.personalTokens && claims.reauthenticated_at !== null ? { reauthenticatedAt: claims.reauthenticated_at } : {}), ...(attempt ? { planeAutolinkAttempted: true } : {}) });
         });
-        res.setHeader("set-cookie", [cookie(FLOW, "", 0), cookie(COOKIE, session.cookie, Math.floor(store.ttl / 1000))]);
+        const issued = [cookie(FLOW, "", 0), cookie(COOKIE, session.cookie, Math.floor(store.ttl / 1000))];
+        // Keep only the last successful method across sign-out, never a person or a credential.
+        if (rememberFace)
+          issued.push(claims.usedPasskey === true ? cookie(FACE, "1", 365 * 86400) : cookie(FACE, "", 0));
+        res.setHeader("set-cookie", issued);
         const next = safeNext(flow.next) ?? "/";
         if (attempt) {
           try {

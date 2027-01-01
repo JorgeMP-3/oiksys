@@ -284,6 +284,48 @@ test("going on with an invitation closes the portal of whoever was here, and onl
   assert.equal(await server.sessionStore.get(emergency.split("=")[1]), null);
 });
 
+test("only a successful sign-in remembers the device choice and a password clears it", async t => {
+  const db = await testDb(t), config = await configFor(t);
+  await new IdentityMap({ db }).firstOwner(issuer, "initial", owner);
+  let claims;
+  config.oidc.client = { issuer, authorizationUrl: ({ state, preferFace }) => "/callback?" + new URLSearchParams({ state, preferFace }),
+    exchange: async () => claims };
+  config.accountsGateway = { send: async () => ({ ok: true }) };
+  const server = createBffServer(config, { db });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const base = "http://127.0.0.1:" + server.address().port;
+  const get = (path, cookie) => fetch(base + path, { redirect: "manual", headers: { cookie } });
+  const note = "__Host-nexo-face=1";
+  async function begin(cookie, preferred) {
+    const start = await get("/auth/oidc/login?oiksys_face=1", cookie);
+    const params = new URL(start.headers.get("location"), base).searchParams;
+    assert.equal(params.get("preferFace"), String(preferred));
+    const flow = start.headers.get("set-cookie").split(";")[0];
+    return () => get("/auth/oidc/callback?" + new URLSearchParams({ state: params.get("state"), code: "example" }),
+      [cookie, flow].filter(Boolean).join("; "));
+  }
+  const preference = response => response.headers.getSetCookie().find(c => c.startsWith("__Host-nexo-face="));
+  assert.equal((await get("/auth/session", note)).status, 401);
+  await begin(note + "; " + note, false);
+  await begin("__Host-nexo-face=other", false);
+  claims = { issuer, subject: "unknown", usedPasskey: true, mfa: true };
+  const refused = await begin("", false);
+  const response = await refused();
+  assert.equal(response.headers.get("location"), "/?aviso=sin-vinculo");
+  assert.equal(preference(response), undefined);
+  claims = { ...claims, subject: "initial" };
+  const face = await begin("", false);
+  assert.equal(preference(await face()), note + "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=31536000");
+  claims.usedPasskey = false;
+  const password = await begin(note, true);
+  assert.equal(preference(await password()), "__Host-nexo-face=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
+  // Another tab could have set the preference while this sign-in was in flight.
+  const firstPassword = await begin("", false);
+  assert.equal(preference(await firstPassword()), "__Host-nexo-face=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
+});
+
 test("an account that lost its access does not keep the browser for itself", async t => {
   const db = await testDb(t), config = await configFor(t), map = new IdentityMap({ db }), sid = "a".repeat(64), orders = [];
   await map.firstOwner(issuer, "initial", owner);

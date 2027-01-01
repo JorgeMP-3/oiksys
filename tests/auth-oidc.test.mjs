@@ -77,7 +77,23 @@ test("there and back: PKCE S256, Basic and verified claims", async t => {
   assert.ok(!location.includes(flow.verifier), "the verifier does not go out to the browser");
   const result = await finishLogin(client, flow, authorize(location));
   assert.deepEqual(result, { issuer: ISSUER, subject: SUB, email: "persona@ejemplo.test", email_verified: true, mfa: false, name: "Persona Sintética",
-    authenticated_at: null, reauthenticated_at: null });
+    usedPasskey: false, authenticated_at: null, reauthenticated_at: null });
+});
+
+test("the device hint changes only the choice of page and is not proof of a passkey", async t => {
+  const { client, authorize, state } = await idp(t);
+  assert.equal(new URL(startLogin(client).location).searchParams.has("oiksys_face"), false);
+  for (const [amr, usedPasskey] of [[["user", "mfa"], true], [["mfa", "user"], true],
+    [["pwd", "mfa"], false], [["user", "pwd", "mfa"], false], [["user"], false], ["user", false], [null, false]]) {
+    state.claims = { amr };
+    const { flow, location } = startLogin(client, Date.now(), true, true);
+    const asked = new URL(location);
+    assert.equal(asked.pathname, "/application/o/authorize/");
+    assert.equal(asked.searchParams.get("oiksys_face"), "1");
+    assert.equal(asked.searchParams.get("prompt"), "login");
+    assert.equal(asked.searchParams.get("max_age"), "30");
+    assert.equal((await finishLogin(client, flow, authorize(location))).usedPasskey, usedPasskey);
+  }
 });
 
 test("signing in again counts only with the signed time of a sign-in made for that request", async t => {

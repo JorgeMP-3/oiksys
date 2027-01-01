@@ -12,9 +12,9 @@ const same = (a, b) => {
   return x.length === y.length && timingSafeEqual(x, y);
 };
 
-export function startLogin(client, now = Date.now(), reauthenticate = false) {
+export function startLogin(client, now = Date.now(), reauthenticate = false, preferFace = false) {
   const flow = { v: "oidc1", state: token(), nonce: token(), verifier: token(), expires: now + FLOW_TTL, ...(reauthenticate ? { reauthenticate: true } : {}) };
-  return { flow, location: client.authorizationUrl({ ...flow, reauthenticate }) };
+  return { flow, location: client.authorizationUrl({ ...flow, reauthenticate, preferFace }) };
 }
 
 // `flow` is the one that came back signed in the cookie; `params`, those of the callback. An error of the identity

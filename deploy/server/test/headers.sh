@@ -29,6 +29,7 @@ docker run --rm --network none \
         respond /api/music/* \"checked:{header.X-Oiksys-Identity}\"
         respond /concert/ 503
         respond /if/flow/company-cancel/ \"visitor:{header.X-Forwarded-For}\"
+        redir /application/o/authorize/ /if/flow/company-login/?next=continue
         header Set-Cookie __Host-nexo=sample
         header Strict-Transport-Security max-age=3600
         respond /_shell/no-disponible/concert/ \"unavailable:{header.Cookie}\"
@@ -66,6 +67,9 @@ docker run --rm --network none \
     goes() { wget -qS -O/dev/null "$login$1" 2>&1 | grep -qix " *location: $2" || { echo "$1 does not go to $2"; exit 1; }; }
     goes "/if/flow/company-start/?next=/if/flow/company-activate/%3Fflow_token%3Dsample" "/if/flow/company-activate/?invitation_token=sample"
     goes /flows/-/cancel/ /if/flow/company-cancel/
+    goes "/application/o/authorize/?client_id=oiksys-app" "/if/flow/company-login/?next=continue"
+    goes "/application/o/authorize/?client_id=oiksys-app&oiksys_face=1" "/if/flow/company-face/?next=continue"
+    goes "/application/o/authorize/?client_id=another&oiksys_face=1" "/if/flow/company-login/?next=continue"
     for path in "/if/flow/company-start/" "/if/flow/company-start/?next=//elsewhere.example/?flow_token=sample"; do
         if wget -qO/dev/null "$login$path" 2>/dev/null; then echo "$path is open"; exit 1; fi
     done
@@ -106,9 +110,10 @@ docker run --rm --network none \
 
     # The unavailable page receives the already translated request. Its
     # response still needs the lab prefix, exactly once.
-    wget -qS -O/tmp/body --header="Cookie: __Host-nexo=other; __Host-lab-8471-nexo=own" \
+    wget -qS -O/tmp/body --header="Cookie: __Host-nexo=other; __Host-lab-8471-nexo=own; __Host-nexo-face=other; __Host-lab-8471-nexo-face=1" \
         "$portal/concert/" 2>/tmp/headers
     grep -q "unavailable:.*__Host-nexo=own" /tmp/body
+    grep -q "unavailable:.*__Host-nexo-face=1" /tmp/body
     if grep -q "other" /tmp/body; then exit 1; fi
     test "$(grep -ic "set-cookie:" /tmp/headers)" = 1
     grep -qi "set-cookie: __Host-lab-8471-nexo=sample" /tmp/headers
