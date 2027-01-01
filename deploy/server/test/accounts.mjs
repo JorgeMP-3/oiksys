@@ -592,7 +592,8 @@ async function check() {
   step = "check the source archive";
   await source(guest);
   await account(employee);
-  await employee.locator('a[href="/next/perfil/"]:visible').click();
+  // Before their first client, Inicio leads to the profile too, to put a photo.
+  await employee.locator('[data-ok-who] a[href="/next/perfil/"]:visible').click();
   await source(employee);
   await employee.locator('a[href^="/source/"]').scrollIntoViewIfNeeded();
   await employee.screenshot({ path: pictures + "/source.png" });
