@@ -183,7 +183,7 @@ test("the session only ends with a 401 of the BFF; signing out is only taken as 
   // The frame uses those two decisions and does not treat a failure of Anuncios or roles.json as the end of the
   // session.
   const frame = await readFile(join(root, "public/_frame/v1/shell.js"), "utf8");
-  assert.match(frame, /sessionProblem\(error\) === "ended" \? sessionEnded\(\) : unavailable\(\)/);
+  assert.match(frame, /sessionProblem\(error\) === "ended" \? sessionEnded\(\) : unavailable\(t\.down\[1\]\)/);
   assert.match(frame, /if \(!signedOut\(response\)\) return/);
   // Later it ends where every script asks (session.js, tests/frame-session.test.mjs), and nowhere else.
   assert.equal(frame.match(/sessionEnded\(\)/g).length, 2, "sessionEnded is only called after /auth/session");
