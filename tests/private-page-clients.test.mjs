@@ -72,8 +72,10 @@ test("the author alone switches one document to the writer's scope, prints, find
   });
   const ids = Object.values(f.clients);
   assert.ok(ids.length >= 4);
-  await f.give("nora", ids.slice(1), "clientes.leer");
-  await f.give("nora", ids.slice(1, -1), "context.leer");
+  const { COMPANY } = await import("../public/_frame/v1/es-known-topics.js");
+  const { id: office } = f.ok(await f.api.marta("/api/admin/client-registry", "POST", { name: COMPANY }));
+  await f.give("nora", [...ids.slice(1), office], "clientes.leer");
+  await f.give("nora", [...ids.slice(1, -1), office], "context.leer");
   const expected = Object.entries(f.clients).slice(1, -1).map(([name, id]) => ({ id, name, plane_project_id: null }))
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
   const { id, revision, url } = await ask("write", source), path = f.address + new URL(url).pathname;
@@ -132,7 +134,12 @@ test("the author alone switches one document to the writer's scope, prints, find
   };
   await page.goto(f.address + "/__entrar?quien=nora");
   assert.equal((await page.goto(path + "?como=mine")).status(), 404);
-  await page.goto(path);
+  // Use the installed proxy's response policy on the first opening.
+  await page.route(path, async route => {
+    const response = await route.fetch({ headers: { "sec-fetch-dest": "document" } });
+    await route.fulfill({ response, headers: { ...response.headers(), "referrer-policy": "no-referrer" } });
+  }, { times: 1 });
+  assert.equal((await page.goto(path)).headers()["referrer-policy"], "no-referrer");
   await simulated();
   assert.ok((await bar.innerText()).includes(words.explain));
   const before = await snapshot();
@@ -141,9 +148,12 @@ test("the author alone switches one document to the writer's scope, prints, find
   assert.equal(await term(), 7);
   assert.ok(await bar.locator("[data-draft-until]").textContent());
   await shot("01-vera");
+  const posted = page.waitForRequest(request => request.url() === path && request.method() === "POST");
   await real();
+  assert.equal(await (await posted).headerValue("origin"), new URL(f.address).origin);
   assert.equal(await term(), 60);
   assert.deepEqual(await read("clients"), expected);
+  assert.ok(!(await read("clients")).some(row => row.id === office));
   assert.equal((await read("me")).id, f.people.nora);
   assert.deepEqual(await read("team"), [{ id: f.people.nora, name: "Nora Vidal" }]);
   await shot("02-nora");

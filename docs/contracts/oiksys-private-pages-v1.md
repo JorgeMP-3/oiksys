@@ -129,6 +129,8 @@ different grant. Another connection of the same person cannot replace a missing 
 The portal explains the choice before a press. Only a trusted click with current user activation in
 the top-level bar submits its single-use challenge by same-origin form POST to the page. The portal checks
 Origin, Fetch Metadata (including `Sec-Fetch-User`), session, authorship, grant and displayed revision.
+The outer document offering the choice sets `same-origin` for its referrer policy, so the installed
+proxy’s `no-referrer` default cannot turn the form’s origin into `null`. The box keeps its own policy.
 The resulting view belongs to this document. Only the surrounding portal carries its new opaque value
 in `X-Private-Draft-View` for `mine` reads. Neither value reaches the frame, a URL, a cookie, local storage
 or an agent.
@@ -152,7 +154,7 @@ The existing [browser limits](oiksys-caja-v1.md#known-limit) still apply. The ma
 already may see, even if the portal could return more to a published tool.
 
 - Clients are active and in both the author's directory and the connection's `get_client_context` scope
-  (`clientes.leer` and `context.leer`). Only ids and names. No card, logo, project or membership detail.
+  (`clientes.leer` and `context.leer`). Only ids and names. The company’s own «La oficina» entry is excluded. No card, logo, project or membership detail.
 - The author's own id and displayable name are available to `whoami`.
 - There is no equivalent agent read for the full team directory. The team contains only the author
   when their name is displayable, otherwise nobody.

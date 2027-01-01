@@ -1,5 +1,6 @@
 // A personal view belongs to one signed-in document and one successful build.
 // No mode in a link, cookie, agent reply or the page's own frame.
+import { isCompany } from "../public/_frame/v1/known-topics.js";
 import { version } from "./app-reads.mjs";
 import { MY_CLIENTS_SCHEMA } from "./my-clients.mjs";
 import { myName, MY_TEAM_SCHEMA } from "./my-team.mjs";
@@ -47,6 +48,7 @@ export function privateView({ pages, origin, now }) {
       await permissions.checkCatalogue(person, tx, ["context"]);
       if (mode === "offer") return true;
       const clients = (await context.readable(tx, person))
+        .filter(({ name }) => !isCompany(name))
         .map(({ id, name }) => ({ id, name, plane_project_id: null }))
         .sort((a, b) => a.name.localeCompare(b.name, "es") || a.id.localeCompare(b.id));
       // whoami reads identities, even if a linked program uses a different name.
