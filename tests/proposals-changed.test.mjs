@@ -42,6 +42,17 @@ test("after a yes nothing is changed nor taken back, also in its seconds, and on
   assert.deepEqual([code(await company.withdraw(agent, id)), (await logOf(company.db, id)).at(-1)], [[409, "decided", "no"], "discarded"]);
 });
 
+test("whoever may not have changes prepared any more has none taken back either, and what waited is as it was when they may again", limit, async (t) => {
+  const { company, agent, member, lists, set } = await agency(t, start, { projects: work() }), write = (clients) => set([{ kind: "persona", user_id: member.id, app: "mcp", action: "editar", clients }]);
+  const { id } = good(await company.prepare(agent, { tasks: [{ item: at(bookshop, 70) }] }, FINISH)), [old] = await lists();
+  await write([]);
+  assert.deepEqual(code(await company.withdraw(agent, id)).slice(0, 2), [404, "not_found"]);
+  assert.deepEqual(await logOf(company.db, id), ["prepared"]);
+  await write("*");
+  assert.deepEqual((await lists()).map((one) => [one.id, one.seen]), [[id, old.seen]]);
+  assert.equal(good(await company.withdraw(agent, id)).result, "withdrawn");
+});
+
 test("what its person corrected by hand is there over the new one, and it is not lost without a word when it is taken back. No agent hears of it", limit, async (t) => {
   const { company, agent, member, owner, connect, lists } = await agency(t, start, { projects: work(), hold: 60_000 }), { db } = company;
   await connect(owner, people[0]);
