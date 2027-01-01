@@ -74,7 +74,9 @@ portal checks who may manage roles before serving it. Where there is Plane, the 
 - `/agentes/` also needs a sign-in with the second factor from whoever has `agente · administrar`.
 - The portal gives the same pass to the requests of one session and module while it has at least 3 seconds left, and
   never makes it longer. Signing out, a removal, and a change of classification or of who administers count on the next
-  request.
+  request. On each request with the company's own sign-in the portal checks that the person is active and the link
+  still belongs to them. New sessions also keep the generation of the link. Withdrawing and creating it again ends
+  those sessions even if the person is the same.
 
 ## The pass
 

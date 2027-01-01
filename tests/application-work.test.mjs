@@ -7,6 +7,7 @@ import { answersOf, namePeople, pictureAt, recentOf, shownOf, worksOf } from "..
 import { clientReads } from "../public/_frame/v1/clients-reads.js";
 import { applicationRows } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
+import { openingDirectory } from "../public/_frame/v1/people.js";
 import { pressOf } from "../public/_frame/v1/work-actions.js";
 
 const HOME = "/api/pieces/v1/home", MAKER = "11111111-1111-4111-8111-111111111111", ANOTHER = "22222222-2222-4222-8222-222222222222";
@@ -73,6 +74,41 @@ test("the portal writes the names, asks for each person once, and says nobody wh
   assert.deepEqual([moved.person.name, moved.last.person.name], ["", "Luis"]);
   await namePeople(async (url) => { asked.push(url.split(",").length); return {}; }, Array.from({ length: 130 }, (_, n) => ({ person: { id: MAKER.slice(0, -3) + String(n).padStart(3, "0"), name: "" } })));
   assert.deepEqual(asked, [60, 60, 10], "no more in each than what the portal answers");
+});
+
+test("the opening list and rows share only the clients and people they asked for, until an action or a return", async () => {
+  const prefix = "/api/bff/v1/people?ids=", clients = "/api/bff/v1/my-clients", asked = [], events = new EventTarget();
+  let allowed = true;
+  const { read, end } = openingDirectory(async (url) => {
+    asked.push(url);
+    if (!allowed) throw Object.assign(Error(), { status: 403 });
+    if (url === clients) return { clients: [{ id: "cl_1" }] };
+    return { people: url.slice(prefix.length).split(",").filter((id) => id === MAKER).map((id) => ({ id, name: "Nora" })) };
+  }, events);
+  const [one, both] = await Promise.all([read(prefix + MAKER), read(prefix + MAKER + "," + ANOTHER)]);
+  assert.deepEqual(one.people, [{ id: MAKER, name: "Nora" }]);
+  assert.deepEqual(both.people, one.people);
+  assert.deepEqual((await read(prefix + ANOTHER)).people, [], "a missing person stays absent");
+  assert.deepEqual((await read(clients)).clients, [{ id: "cl_1" }]);
+  await read(clients);
+  assert.deepEqual(asked, [prefix + MAKER, prefix + ANOTHER, clients]);
+  allowed = false;
+  events.dispatchEvent(new Event("visibilitychange"));
+  await assert.rejects(read(clients), { status: 403 });
+  await assert.rejects(read(prefix + MAKER), { status: 403 });
+  assert.equal(asked.length, 5);
+  end();
+});
+
+test("an opening read that failed can be retried, and the next round asks again", async () => {
+  let calls = 0;
+  const { read, end } = openingDirectory(async () => { if (!calls++) throw Error("down"); return { clients: [] }; }, new EventTarget());
+  const clients = "/api/bff/v1/my-clients";
+  await assert.rejects(read(clients), /down/);
+  assert.deepEqual(await read(clients), { clients: [] });
+  end();
+  await read(clients);
+  assert.equal(calls, 3);
 });
 
 test("Inicio asks for the names of the clients and of the people at the same time, and shows the rows without them if they do not come", async () => {
