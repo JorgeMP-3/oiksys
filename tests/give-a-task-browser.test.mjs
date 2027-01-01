@@ -159,3 +159,30 @@ for (const [name, old] of [["the browser measures them", false], ["the browser d
     assert.equal(JSON.parse(sent()[0].text).name, long);
   });
 });
+
+test("a task that its agent changes while he goes to press is not put in Plane by that press, and one after reading puts the new one", { skip: !chromium.launch, timeout: 110_000 }, async (t) => {
+  const { company, owner, agent, connect } = await agency(t, start, { hold: 1500 }), { plane } = company, browser = await chromium.launch(), sent = () => plane.asked.filter(({ method }) => method !== "GET");
+  t.after(() => browser.close());
+  await connect(owner, people[0]);
+  const input = { client: "Cubiertas Benimar", to: "Lucía", title: "Pedir el zinc", due: "2027-01-08", text: "Diez planchas." }, { body: { id } } = await company.prepare(agent, input, GIVE);
+  await openOn(t, { browser, context: chromium.context, origin: company.address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page }) => {
+    const panel = page.locator(".ok-panel.is-changes"), text = panel.getByLabel("Texto, si hace falta"), yes = panel.getByRole("button", { name: "Poner la tarea", exact: true });
+    // It leads by itself: nobody has opened it. Intro says yes from anywhere in the page.
+    await yes.waitFor();
+    assert.equal(await text.inputValue(), input.text);
+    await page.waitForTimeout(1000);
+    assert.equal((await company.prepare(agent, { ...input, text: "Cien planchas." }, GIVE, { replaces: id })).status, 200);
+    await page.evaluate(() => { const { now } = Date; Date.now = () => now() + 121_000; });
+    await page.waitForFunction(() => [...document.querySelectorAll(".ok-panel.is-changes textarea")].at(-1)?.value === "Cien planchas.", null, { timeout: 20_000 });
+    await page.keyboard.press("Enter");
+    const { x, y, width, height } = await yes.boundingBox();
+    await page.mouse.click(x + width / 2, y + height / 2);
+    await page.waitForTimeout(300);
+    assert.deepEqual([(await said(panel)).includes("Tu agente lo ha cambiado. Léelo otra vez antes de decir que sí."), sent()], [true, []]);
+    if (shots) for (const wide of [1440, 360]) { await page.setViewportSize({ width: wide, height: 800 }); await page.screenshot({ path: `${shots}/task-changed-${wide}.png` }); }
+    await yes.click();
+    for (let n = 0; n < 60 && !sent().length; n++) await page.waitForTimeout(250);
+    await page.waitForTimeout(500);
+    assert.deepEqual(sent().map(({ method, text: body }) => [method, JSON.parse(body).description_html]), [["POST", "<p>Cien planchas.</p>"]]);
+  });
+});

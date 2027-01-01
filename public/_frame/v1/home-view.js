@@ -30,6 +30,8 @@ const SOURCE_ICON = { tasks: "task", reception: "chat", ads: "ads", offers: "sig
 const FEW = 5;
 // After a decision the buttons do nothing for a moment: the second of two quick presses is not for what has come under it.
 const CALM = 600;
+// How long what came to the front by itself takes no press, and how much more after each one that was for what there was before. The button that closes a panel always does.
+const SEEN_IT = 3_000, ONCE_MORE = 1_500, HELD = "button.ok-btn:not(.ok-panel-close > *)";
 // How much of a row has to be in sight to have been read.
 const SEEN = 0.75;
 // How many logos are where another row has its picture.
@@ -51,6 +53,29 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   const set = (change) => { Object.assign(ui, change); draw(); };
   let calm = 0;
   const resting = (event) => performance.now() < calm || event?.detail > 1;
+  // **A press is for what was being read.** An agent can change or take back what waits for a yes while its person goes to press it, and the new thing comes up under the same
+  // button. What came to the front by itself takes no press until there has been time to see it, and each one that comes meanwhile asks for a little more.
+  const looked = new Map();
+  const markOf = (row) => (row?.source === "changes" && row.list.state === "prepared" ? row.list.seen : null), still = () => { const one = looked.get(seen.front); return Boolean(one?.why) && (one.unseen || performance.now() < one.until); };
+  let soon = null, turned = null;
+  function rest(one, ms) {
+    Object.assign(one, { until: Math.max(one.until, performance.now() + ms), unseen: document.hidden });
+    clearTimeout(soon);
+    if (!one.unseen) soon = setTimeout(() => draw(), one.until - performance.now() + 20);
+  }
+  /** Before it is drawn: whether what leads is another one than the one that this person was reading, and nobody asked for it. */
+  function turn(row) {
+    const { view, open, done } = home.state(), { front } = seen, before = looked.get(row?.key), mark = markOf(row);
+    if (!row || !panels[row.source] || isStacked() && open !== row.key) return null;
+    const chosen = open === row.key || view !== seen.view || performance.now() < calm || done?.key === front && !["left", "decided", "withdrawn"].includes(done.action);
+    const one = { mark, at: row.at, why: null, until: 0, unseen: false, ...(before?.mark === mark ? before : {}) };
+    if (before?.mark && mark && before.mark !== mark) one.why = before.at === row.at ? "changed" : "rewritten";
+    else if (front && front !== row.key) one.why = !chosen && !isStacked() && !home.row(front) ? "other" : one.why === "other" ? null : one.why;
+    looked.set(row.key, one);
+    if (one.why && !one.until) rest(one, SEEN_IT);
+    return one.why;
+  }
+  addEventListener("visibilitychange", () => { const one = looked.get(seen.front); if (!one?.why) return; if (document.hidden) one.unseen ||= performance.now() < one.until; else if (one.unseen) { rest(one, SEEN_IT); draw(); } });
 
   // Where nothing sends rows yet: this company has none of the applications that would.
   // Their agents only bring notices, and what people ask or tell each other comes from no application.
@@ -301,7 +326,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   }
   function lead(row) {
     // One that has the whole place draws it up to its edges, with its own name and its own buttons, and is given what only is known here.
-    if (panels[row.source]?.whole) return html`<div class="ok-lead is-whole">${panels[row.source].panel(row, home.state().view, { logoOf, later: row.kind === "notice" ? nothing : whenLater(row) })}</div>`;
+    if (panels[row.source]?.whole) return html`<div class="ok-lead is-whole">${panels[row.source].panel(row, home.state().view, { logoOf, later: row.kind === "notice" ? nothing : whenLater(row), turned })}</div>`;
     const state = home.state(), problem = state.problems.get(row.key), page = pageOfClient(row.client), { hour } = row.shows ?? {}, day_ = row.due ? (hour ? I.at(namedDay(row.due, row.today) || dayOf(row), hour).replace(/^, /, "") : dayOf(row)) : "", name = nameOf(row), said = I.lead(name, row.kind === "notice" || isGone(row) ? "" : day_);
     const kicker = row.client?.name && !row.proposed ? html`${mark(row.client)}${page ? html`<a href=${page}>${row.client.name}</a>` : html`<span>${row.client.name}</span>`}${refOf(row.client)}` : html`<span class="ok-lead-kind">${iconOf(row)}${labelOf(row)}</span>`;
     return html`<article class="ok-lead" data-long=${said.length > 90 ? "very" : said.length > 42 ? "" : nothing} data-kind=${row.shows?.picture ? "picture" : panels[row.source] ? "panel" : "day"} aria-labelledby="ok-lead-title">
@@ -352,6 +377,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
   }
   /** What is done in the panel of the one that leads has an end to be read there: from the first press it stays in front, as if it had been opened. */
   const stays = { capture: true, handleEvent(event) {
+    if (still() && event.target.closest(HELD)) { event.preventDefault(); event.stopPropagation(); rest(looked.get(seen.front), ONCE_MORE); return; }
     const row = home.row(home.front());
     if (row && !home.state().open && panels[row.source] && !isStacked() && event.target.closest(".ok-panel button")) home.go({ view: home.state().view, open: row.key }, { replace: true });
   } };
@@ -371,6 +397,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     // Somebody's first days, while nothing waits for them.
     const begins = view === "mine" && !row && state.together && first.on(), known = begins && doubt();
     document.body.toggleAttribute("data-ok-night", night);
+    turned = turn(row);
     // What is said over a box, as whose its words are or that they could not be kept, does not push it from under whoever writes in it.
     const hold = !opened && inField(document.activeElement) ? inHand(place, ".ok-panel") : null;
     render(html`<div class="ok-home" ?data-open=${Boolean(open)} ?data-night=${night} ?data-first=${begins}>
@@ -391,6 +418,7 @@ export function mountHome(place, { home, data, read, notes = [], panels = {}, ad
     if (focus !== seen.focus && focus && (!state.open || !isStacked()) && (document.activeElement === document.body || !document.activeElement?.closest("dialog"))) focusRow(focus.key, true);
     if (front !== seen.front && front && !isStacked()) place.querySelector(`[data-key="${CSS.escape(front)}"]`)?.scrollIntoView({ block: "nearest" });
     Object.assign(seen, { open, focus, front });
+    for (const one of place.querySelectorAll(".ok-home-lead " + HELD)) still() ? one.setAttribute("aria-disabled", "true") : one.removeAttribute("aria-disabled");
     tell(lists, open);
     foot.observe(place.querySelector(":scope > .ok-home > .ok-done-place"));
     for (const own of Object.values(panels)) own.follow();

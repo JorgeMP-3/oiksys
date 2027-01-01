@@ -239,11 +239,16 @@ test("a yes that is taken back leaves their words over the ones of the agent, as
   it.changes.edit(it.list(), SEVEN);
   await it.later();
   // The portal erases them with the yes, and puts them back when it is taken back.
-  it.page.answer = ({ decision }) => { if (decision === "undo") server.kept.set(KEY, { thing: KEY, words: { text: SEVEN, subject: "La visita" }, mark: AGENT }); else server.kept.clear(); return { status: 200, body: {} }; };
+  it.page.answer = ({ decision }) => { if (decision === "undo") server.kept.set(KEY, { thing: KEY, words: { text: SEVEN, subject: "La visita", at: letter().at }, mark: AGENT }); else server.kept.clear(); return { status: 200, body: {} }; };
   await it.changes.decide(it.row(), "approve");
   assert.deepEqual([it.says()[1], it.whose().mine], [SIX, false]);
   await it.changes.decide(it.row(), "undo");
   assert.deepEqual([it.says()[1], it.whose().mine, it.changes.moved(it.list())], [SEVEN, true, false]);
+  // Then its agent changes it, perhaps to somebody else: it is said over his words, and it goes on being said while he writes.
+  const later = await card(server, undefined, { now: letter({ seen: "another", at: "2026-12-31T09:30:00.000Z" }) });
+  assert.deepEqual([later.says()[1], later.changes.moved(later.list())], [SEVEN, true]);
+  later.changes.edit(later.list(), "A las siete y media.");
+  assert.equal(later.changes.moved(later.list()), true);
 });
 
 test("what changed while they were away is said over their words, and what could not be kept is said before the yes", async () => {

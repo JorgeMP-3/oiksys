@@ -179,7 +179,7 @@ export function changeRows(body, timeZone) {
     if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject)) || (message || letter) && all !== 1 || one.operation === "mail.write@1" && !letter || letter && letter.why !== "client" && !words(one.subject)) invalid();
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply, subject = words(one.subject) ? drawn(one.subject) : null;
     const own = wordsIn(one.words, waits, parts, subject), due = parts[0].items?.[0].due ?? null;
-    const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, for_you, subject, leaves, disabled, parts, all, made, good, words: own, waited: one.waited === true, changed: waits && one.changed === true };
+    const list = { id: one.id, at: one.at, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, for_you, subject, leaves, disabled, parts, all, made, good, words: own, waited: one.waited === true, changed: waits && one.changed === true };
     const named = (mine) => {
       const its = mine ? { ...list, subject: typeof mine.subject === "string" ? drawn(mine.subject) : subject, parts: [{ ...parts[0], text: lines(mine.text) }, ...parts.slice(1)] } : list;
       return { title: isWiped(list) ? T.wiped[letter ? "letter" : "reply"] : kind.title(its.subject, clients, all, people),
@@ -210,8 +210,10 @@ export function createChanges({ send, home, away = () => false, unsent = unsentH
   const keyOf = list => "change:" + list.id, titled = list => Boolean(list.words || list.parts[0].letter), said = list => list.parts[0].text ?? "", back = new Map();
   const own = list => ownOf(unsent, list), rename = list => home.rename("changes:" + list.id, namedWith(list, unsent));
   const draft = list => own(list)?.text ?? said(list), subject = list => own(list)?.subject ?? list.subject, theirs = list => draft(list) !== said(list) || subject(list) !== list.subject;
+  // Over what they were written. The ones of a yes that was taken back say when it was prepared (`at`); of others that do not say it, nobody knows, and that is another one.
+  const over = list => { const one = own(list); return !one || !one.seen && one.at === list.at ? list.seen : one.seen ?? ""; };
   function keep(list, words) {
-    const before = theirs(list), next = { seen: own(list)?.seen ?? list.seen, text: draft(list), ...(titled(list) ? { subject: subject(list) } : {}), ...words };
+    const before = theirs(list), next = { seen: over(list), text: draft(list), ...(titled(list) ? { subject: subject(list) } : {}), ...words };
     unsent.set(keyOf(list), next.text === said(list) && (next.subject ?? list.subject) === list.subject ? null : JSON.stringify(next));
     back.delete(list.id);
     rename(list);
@@ -219,7 +221,7 @@ export function createChanges({ send, home, away = () => false, unsent = unsentH
     if (theirs(list) !== before) tell();
   }
   const edit = (list, text) => keep(list, { text }), retitle = (list, title) => keep(list, { subject: title });
-  const moved = list => Boolean(own(list)?.seen) && own(list).seen !== list.seen && theirs(list);
+  const moved = list => over(list) !== list.seen && theirs(list);
   /** The words of the agent again. Theirs are at hand until they write others or leave the page. */
   function restore(list) { const mine = unsent.get(keyOf(list)); unsent.set(keyOf(list), null); back.set(list.id, mine); rename(list); tell(); }
   function mineAgain(list) { unsent.set(keyOf(list), back.get(list.id)); back.delete(list.id); rename(list); tell(); }

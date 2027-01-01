@@ -8,7 +8,7 @@ written over. In the browser there is a copy only while the server has not said 
 
 | `thing` | Written over | `words` |
 |---|---|---|
-| `change:<id>` | [A change with words that its person can correct](oiksys-proposals-v1.md#words-that-its-person-can-correct): a reply, a new letter, a message to a channel or by the bot, a task for somebody | `text`, and `subject` when it has a subject or a title. `seen`, of the change that they were written over |
+| `change:<id>` | [A change with words that its person can correct](oiksys-proposals-v1.md#words-that-its-person-can-correct): a reply, a new letter, a message to a channel or by the bot, a task for somebody | `text`, and `subject` when it has a subject or a title. `seen`, of the change that they were written over, or `at`, when that was prepared, if the server put them back with «Deshacer» |
 | `send:<id>` | [A question that their agent prepared](oiksys-requests-v1.md) | `question` and `area` |
 | `request:<id>` | A question that they answer | The form, half filled in, and what it began with |
 | `say:<id>` | A conversation: a message that their agent prepared, or none | `id` of the message, and `text` |
@@ -40,7 +40,8 @@ While there are words of a person over something, a yes with the words of the ag
 409 [`changed`](oiksys-proposals-v1.md#3-the-yes) in a change, and 409 [`corrected`](oiksys-requests-v1.md) in a question, a message and the approval of an answer when that person has another one half written.
 To send the ones of the agent they go back to them first, which leaves nothing kept.
 
-A yes that is taken back leaves the change with the words that it had before, and the ones that had the yes are kept over it, not sent.
+A yes that is taken back leaves the change with the words that it had before, and the ones that had the yes are kept over it, not sent. If the agent changes it after that, the card says it as with any others.
+The very words that the agent has now are no others, also when it was the agent who changed them to what its person had put: the yes goes.
 
 ## When the agent changes it or takes it back
 

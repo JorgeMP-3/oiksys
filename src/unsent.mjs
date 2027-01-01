@@ -9,6 +9,8 @@ const OWN = "/api/bff/v1/unsent", KINDS = ["change", "send", "request", "say"], 
 export const unsentRoute = path => path === OWN;
 /** Whether this person has words of theirs over it. While there are, the ones of an agent do not go in their place. */
 export const hasUnsent = async (tx, person, thing) => (await tx.query("SELECT 1 FROM oiksys_unsent WHERE person=$1 AND thing=$2", [person, thing])).length > 0;
+/** Those words, or null. */
+export const unsentOf = async (tx, person, thing) => { const [one] = await tx.query("SELECT words FROM oiksys_unsent WHERE person=$1 AND thing=$2", [person, thing]); return one ? JSON.parse(one.words) : null; };
 /** Keeps them. The last ones are the ones that count, from whatever page they come. */
 export const keepUnsent = (tx, person, thing, { words, mark, at }) => tx.run(`INSERT INTO oiksys_unsent (person, thing, words, mark, at) VALUES ($1,$2,$3,$4,$5)
   ON CONFLICT (person, thing) DO UPDATE SET words=$3, mark=$4, at=$5`, [person, thing, JSON.stringify(words), mark, at]);

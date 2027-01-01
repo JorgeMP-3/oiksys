@@ -104,6 +104,8 @@ test("a new letter says the whole address and who it is, and leaves with the sub
     // From the words to the button with Tab: Enter while somebody is still writing is no yes (goingOn, work-controls.js).
     await page.keyboard.press("Tab");
     assert.ok(await panel.getByRole("button", { name: "Enviar correo" }).evaluate(button => button === document.activeElement));
+    // It has just changed by itself, so for a moment the button takes no press, and keeps the focus (press-after-a-change.test.mjs).
+    await page.waitForFunction(() => document.activeElement.matches(".ok-change-foot .is-primary:not([aria-disabled])"));
     await page.keyboard.press("Enter");
     await panel.getByText("Tu servidor de correo ha aceptado el correo.").waitFor({ timeout: 20_000 });
     assert.deepEqual([smtp.received.length, smtp.received[0].to, smtp.received[0].text], [1, "ines@obrador-lumbre.example", "Hola, Inés.\n\nVamos el viernes 8 a las diez."]);

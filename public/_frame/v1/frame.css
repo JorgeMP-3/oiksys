@@ -176,7 +176,7 @@
 .ok .ok-btn.is-sm { min-height: var(--ok-h-sm); padding: 0 var(--ok-sp-3); }
 .ok .ok-btn.is-lg { min-height: var(--ok-h-lg); padding: 0 var(--ok-sp-5); font-size: var(--ok-t-lead); }
 .ok .ok-btn.is-icon { width: var(--ok-h); padding: 0; }
-.ok .ok-btn:disabled, .ok .ok-btn[aria-disabled="true"] { border-color: var(--ok-line); background: var(--ok-surface-2); color: var(--ok-fg-3); box-shadow: none; cursor: not-allowed; transform: none; }
+.ok .ok-btn:disabled, .ok .ok-btn[aria-disabled="true"], .ok .ok-btn.is-primary[aria-disabled="true"]:hover { border-color: var(--ok-line); background: var(--ok-surface-2); color: var(--ok-fg-3); box-shadow: none; cursor: not-allowed; transform: none; }
 .ok .ok-link { color: var(--ok-link); font-weight: 500; text-decoration: underline; text-decoration-color: var(--ok-link-line); text-decoration-thickness: 1px; text-underline-offset: 3px; transition: text-decoration-color var(--ok-dur) var(--ok-ease); }
 .ok .ok-link:hover { text-decoration-color: currentColor; }
 /* The page of a module whose frame could not be put (mount.js): the link to Inicio it leaves is the only way out, so
