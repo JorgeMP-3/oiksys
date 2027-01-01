@@ -58,8 +58,9 @@ OUTSIDE = ('This is not all if they asked how everything is, what they have toda
            'Leave in «Inicio», with leave_in_home, what waits for their answer, and tell it with the rest. If they only asked about one thing of «Inicio», this is enough. ')
 
 CHECKED = ('`checked` describes the original letter, including the one a reply answers. A valid signature checks the domain only, and anybody can write as somebody else. '
-           'If the signature failed or is unchecked, say so beside the claimed sender’s name or the subject and do not attribute the words to them. '
-           'Ask the person to check another way before they pay, sign in or send anything. ')
+           'Do not mention a valid signature. If the check failed, is missing or is unchecked, say the sender is unverified before the subject. '
+           'In those cases give the address beside the name only if provided, do not attribute the words to them, even for a colleague, '
+           'and ask the person to check another way before they pay, sign in or send anything. ')
 
 # «Más corto» in another conversation: what is there to correct has its name beside it, and only what this same agent prepared.
 CHANGES = ('What has a `change` is yours: you prepared it, and they have not said yes. Its `text` in `waits` is the whole of what you wrote. If they want it in another way, call prepare_change with the whole of it as it has to be now and that `change` in `replaces`, and only the new one waits. '
