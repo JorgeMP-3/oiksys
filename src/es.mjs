@@ -42,6 +42,7 @@ export default {
   // The search of the portal by the agent of a person (agent-search.mjs): its line in «Permitir», and its name among the programs.
   agentSearch: { purpose: "Buscar en OikSys lo mismo que encuentro yo", program: "Búsqueda", known: "Lo que sabemos" },
   privatePages: { program: "Borradores", purpose: "Ver qué páginas tengo y crear, leer y cambiar mis borradores con datos inventados",
+    printHelp: "Para imprimir la hoja entera, pulsa «Imprimir» en la página o usa Ctrl+P o ⌘P.",
     stopped: "Esta página ha pedido demasiados archivos.",
     simplify: "La hemos parado. Pídele a tu agente que la simplifique y verás aquí los cambios.",
     waiting: "Tu página está en cola. Ya he guardado los cambios.",
@@ -97,10 +98,15 @@ export default {
   activity: {
     program: "Actividad", purpose: "Ver qué ha hecho el equipo y qué han consultado o preparado sus agentes, sin correos ni mensajes privados",
     audit: "Registro", agents: "Qué ha hecho cada agente", context: "Lo que sabemos", requests: "Peticiones", tasks: "Tareas de Plane",
+    register: { rol: "Cambios de puesto", ajuste: "Cambios de configuración", acceso: "Cambios de acceso", permiso: "Cambios de permisos",
+      identidad: "Cambios de cuenta", invitacion: "Movimientos de invitaciones", adopted_resend: "Reenvíos de invitaciones", mfa: "Cambios de segundo factor",
+      problema: "Informes de problemas eliminados", membresia: "Cambios en el equipo", agente: "Cambios de conexión de agentes",
+      github: "Solicitudes de GitHub", aplicacion: "Cambios de aplicaciones" },
     wrote: "Escribió", confirmed: "Confirmó", asked: "Envió una petición", answered: "Contestó una petición", said: "Intervino en una petición",
     finished: "Tarea terminada", consulted: "Consultó", read: "Leyó textos", questions: "Leyó peticiones",
     prepared: "Preparó", changed: "Cambió lo preparado", approved: "Dio el visto bueno", unknown: "Alguien del equipo",
-    result: { doing: "En curso", discarded: "Descartado", expired: "Caducado", withdrawn: "Retirado", done: "Hecho", partly: "Hecho en parte", refused: "No se hizo", unknown: "Resultado desconocido" },
+    taken: "Lo retiró su agente", again: "Falta otro visto bueno", off: "El programa no estaba activado para los agentes",
+    result: { doing: "En curso", expired: "Caducó sin respuesta", withdrawn: "Dejó de ser válido", done: "Hecho", partly: "Hecho en parte", refused: "No se hizo", unknown: "Resultado desconocido" },
   },
   // Inicio, read by the agent of a person (agent-home.mjs). `became`: how it is called when it could not be read.
   // `leaves`: what it leaves there for its person alone (left-waiting.mjs).

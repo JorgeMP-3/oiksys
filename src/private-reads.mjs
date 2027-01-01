@@ -35,7 +35,7 @@ export function exampleRead(id, alias, clients, now, timeZone) {
     const today = localDay(new Date(now), timeZone);
     const { waits, visit } = words.examples;
     if (alias === "leo") return { today, items: [], day: [], message: "" };
-    return { today, items: waits.map((one, i) => ({ ...one, client: clients[i].name, withdrawn: false })),
+    return { today, items: waits.map((one, i) => ({ ...one, client: clients[i].name, for_day: i === 1 ? null : today, withdrawn: false })),
       day: [{ time: "11:30", title: visit, client: clients[0].name, past: false }], message: "" };
   }
   const { names, tasks, states } = words.examples;

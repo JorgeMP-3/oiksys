@@ -42,6 +42,15 @@ test("draft warnings stay in the author's tab and use only portal words", {
   const warning = page.locator("[data-draft-warning]");
   await warning.locator("[data-tell]").waitFor();
   assert.equal((await warning.innerText()).trim(), [words.unreadable, words.overflow, words.error, words.tell].join(" "));
+  // The shell's own font declarations are harmless. A file the draft asks for still gets its warning.
+  const outside = page.locator('.caja-aviso[data-what="outside"]');
+  assert.equal(await outside.count(), 0);
+  await page.frameLocator("iframe[data-caja]").getByRole("textbox").evaluate(input => {
+    const picture = new Image();
+    picture.src = "https://outside.invalid/picture.png";
+    input.after(picture);
+  });
+  await outside.waitFor();
   await page.frameLocator("iframe[data-caja]").getByRole("textbox").fill("Nora");
   assert.deepEqual(await snapshot(), before);
   assert.deepEqual(writes, []);

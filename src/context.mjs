@@ -109,14 +109,20 @@ export class ContextStore {
     });
   }
 
-  /** Only the titles the page can still open. Bound the work across clients, without retrieving any bodies. */
-  async activity(tx, person, clients, { start, end }, limit) {
+  /** One line per version the page can still open. A confirmation keeps the writer if both acts are in the window. */
+  async activity(tx, person, clients, { start, end }, limit, replies = []) {
     const allowed = await this.reads(tx, person);
-    return tx.query(`SELECT c.id, c.client_id, event.* ${VERSIONS}
+    return tx.query(`SELECT *, count(*) OVER ()::int AS total FROM (
+      SELECT DISTINCT ON (c.id, event.version) c.id, c.client_id, event.*,
+        CASE WHEN event.confirmed AND k.at >= $2 AND k.at < $3 THEN k.author END AS writer ${VERSIONS}
       CROSS JOIN LATERAL (VALUES (v.version, v.title, v.author, v.at, false),
         (k.version, k.title, k.person, k.confirmed_at, true)) event(version, title, author, at, confirmed)
-      WHERE c.client_id = ANY($1) AND event.at >= $2 AND event.at < $3 ORDER BY event.at DESC, c.id LIMIT $4`,
-    [clients.filter(id => allowed.includes(id)), start, end, limit]);
+      WHERE c.client_id = ANY($1) AND event.at >= $2 AND event.at < $3
+        AND NOT EXISTS (SELECT 1 FROM unnest($5::text[], $6::uuid[], $7::int[]) r(client, id, version)
+          WHERE (r.client, r.id, r.version) = (c.client_id, c.id, event.version))
+      ORDER BY c.id, event.version, event.confirmed DESC
+    ) t ORDER BY confirmed DESC, at DESC, id LIMIT $4`,
+    [clients.filter(id => allowed.includes(id)), start, end, limit, replies.map(one => one.client), replies.map(one => one.id), replies.map(one => one.version)]);
   }
   async texts(tx, clientId, id = null) {
     const rows = await tx.query(`SELECT c.id, c.author AS owner, v.version, v.title, v.body, v.author, v.at, v.said_by, v.said_on,

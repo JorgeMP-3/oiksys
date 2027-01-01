@@ -4,6 +4,7 @@
 // nothing in it may change. What an agent reads about them is GUIDE, in mcp/plane_mcp/tools/pages.py.
 import { Children, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@oiksys/ui";
+import words from "./read-words";
 import "./page.css";
 export { usePageRead } from "./reads";
 
@@ -83,7 +84,7 @@ function Place({ children }: { children: ReactNode }) {
 
 /** The whole page. What leads it goes at the left of a computer and on top of a phone, and the work beside it. */
 export function Page({ title, figure, say, actions, children }: {
-  title: string; figure?: number | string; say?: ReactNode; actions?: ReactNode; children?: ReactNode;
+  title: string; figure?: number | string | null; say?: ReactNode; actions?: ReactNode; children?: ReactNode;
 }) {
   const counts = figure !== undefined;
   return (
@@ -91,7 +92,8 @@ export function Page({ title, figure, say, actions, children }: {
       <header className="pg-lead">
         <h1 className="pg-title"><Fit>{title}</Fit></h1>
         {(counts || say) && <div className="pg-state" role="status">
-          {counts && <p className="pg-figure" data-long={String(figure).length}>{figure}</p>}
+          {figure === null ? <p className="pg-say">{words.unknown}</p>
+            : counts && <p className="pg-figure" data-long={String(figure).length}>{figure}</p>}
           {say && <p className="pg-say">{say}</p>}
         </div>}
         {actions && <div className="pg-actions">{actions}</div>}
@@ -150,7 +152,7 @@ export function Group({ title, note, children }: { title: string; note?: ReactNo
 
 /** One thing alone, as large as the window allows. */
 export function Big({ children }: { children: ReactNode }) {
-  return <div className="pg-big" role="status"><Fit>{children}</Fit></div>;
+  return <div className="pg-big" role="status"><Fit>{children === null ? words.unknown : children}</Fit></div>;
 }
 
 const PAPER = 210 / 25.4 * 96, TALL = 297 / 210;

@@ -13,8 +13,11 @@ there are and what is not obvious from it.
   that an agent neither does nor prepares, as adding a client or changing who sees one: the agent says where in that same answer. It names nothing that the person does not have, and there is nothing to allow.
   How the company itself does something is not there but in `search_oiksys`. See [the contract](../../docs/contracts/oiksys-agent-guides-v1.md).
 - [`what_was_done(period?, from_date?, to_date?, client?, other_agents?, limit?)`](../../docs/contracts/oiksys-agent-activity-v1.md) reads work
-  for an administrator with a separate grant. Use today, this week, or two inclusive dates. Optionally select one client, or just colleagues' agents.
-  Give the links, name the gaps, say «hay más» when `more` is true and stop on refusal. Never count or compare people.
+  for an administrator with a separate grant. Use today, yesterday, this week or two inclusive dates. Optionally select one client or just colleagues' agents.
+  Give short linked lines with decisions and deliveries first, then waiting work. Each proposal includes its outcome. Each request includes its answer
+  when this connection may read the words through `my_requests`. Never pair lines or infer private words. Give omitted counts by source and name gaps.
+  Mention routine administration briefly. Repeated events share a line by kind. Close with one anonymous total of discarded proposals.
+  Omit tables unless asked. On refusal give only the refusal. Never substitute `my_home` or search, count people or compare their work.
 - `my_home()` reads what the person has in Inicio: what waits, in its order and in the words that they read there, today's appointments, and what became of what their agents prepared.
   What could not be read, or is closed for this agent, is named. It takes nothing and only reads. See [the contract](../../docs/contracts/oiksys-agent-home-v1.md).
 - `ask_area`, `my_requests`, `prepare_message` and `draft_answer` prepare and follow requests for the person. None of them sends or approves:

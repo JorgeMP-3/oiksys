@@ -55,6 +55,7 @@ test("a daily sheet has Inicio's rows, in order, and loses them with the writer'
   await page.goto(path);
   const vera = await read();
   assert.ok(vera.items.length && vera.day.length && !vera.message);
+  assert.deepEqual(vera.items.map(item => item.for_day), [vera.today, null, vera.today]);
   assert.ok((await bar.innerText()).includes(words.details.my_home));
   const snapshot = async () => [await ask("read", { id }), (await ask("list")).drafts,
     await f.db.query("SELECT id FROM oiksys_app_reads WHERE connection_id=$1 AND operation <> 'oiksys-pages.draft@1' ORDER BY id", [writer.id]),
@@ -67,7 +68,8 @@ test("a daily sheet has Inicio's rows, in order, and loses them with the writer'
   assert.deepEqual(mine.items.map(row => [row.title, row.says]), shown);
   assert.equal(mine.today, home.today);
   assert.deepEqual(mine.day, home.day.map(({ time, title, client, past }) => ({ time, title, client: client?.name ?? "", past: Boolean(past) })));
-  assert.ok(mine.items.every(row => Object.keys(row).sort().join() === "client,from,says,title,withdrawn"));
+  assert.ok(mine.items.every(row => Object.keys(row).sort().join() === "client,for_day,from,says,title,withdrawn"));
+  assert.deepEqual(mine.items.map(row => row.for_day), home.waits.map(row => row.for_day ?? null));
   assert.equal(mine.message, "");
   assert.deepEqual(await snapshot(), before);
 
