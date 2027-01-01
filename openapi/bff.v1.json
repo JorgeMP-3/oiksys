@@ -7133,7 +7133,7 @@
             "name": "about",
             "in": "query",
             "required": false,
-            "description": "Only the entries whose target is that person",
+            "description": "Only changes targeting this person. Either the account ID or its linked Plane ID returns both sets of entries.",
             "schema": {
               "type": "string",
               "format": "uuid"
