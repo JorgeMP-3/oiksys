@@ -992,20 +992,21 @@ test("the way out checks coverage once per team read, even when the page reuses 
   assert.equal(roles().length, count);
 });
 
-test("only the installed team read may expand the people in its list, with the live project and the personal key", async t => {
-  const team = READS.find(op => op.id === "plane-tasks.team"), url = "/out" + LIST(mill) + "?" + team.salida.query;
+for (const which of ["plane-tasks.team", "plane-tasks.activity"]) test(which + " needs its own installed query, the live project and the personal key", async t => {
+  const team = READS.find(op => op.id === which), url = "/out" + LIST(mill) + "?" + team.salida.query;
   const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1), clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill } };
   for (const operations of [READS, READS.filter(op => op !== team), [{ ...team, salida: READS[0].salida }]]) {
     const world = await installed(t, { operations });
     await world.ready();
     world.portal = url => url.pathname === "/identity/v1/me" ? me : null;
     const pass = operation => passFor(olga, world.clock, { canal: "agent", connection_id: randomUUID(), operation });
-    const token = pass("plane-tasks.team@1"), status = async (path, more) => (await world.ask(path, { pass: token, ...more })).status;
+    const token = pass(which + "@1"), status = async (path, more) => (await world.ask(path, { pass: token, ...more })).status;
     if (operations !== READS) { assert.equal(await status("/_account"), 403); continue; }
     assert.equal(await status("/_account"), 200);
     assert.equal(await status(url), 200);
     const before = world.plane.asked.length;
-    for (const operation of ["plane-tasks.mine@1", "plane-tasks.search@1", "plane-tasks.home@1"]) {
+    for (const operation of ["plane-tasks.mine@1", "plane-tasks.search@1", "plane-tasks.home@1",
+      which === "plane-tasks.team" ? "plane-tasks.activity@1" : "plane-tasks.team@1"]) {
       const personal = pass(operation);
       assert.equal(await status("/_account", { pass: personal }), 200);
       assert.equal(await status(url, { pass: personal }), 403);

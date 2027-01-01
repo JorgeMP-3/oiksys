@@ -353,7 +353,7 @@ def describe_search(key, op):
     way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
 
 
-def describe_home(key, op):
+def describe_rows(key, op):
     """The lines an application sends to Inicio or the company record."""
     text = way_out.TEXT
     activity = op["tipo"] == "activity"
@@ -420,7 +420,7 @@ def describe_operations(operations, manifest, previous=None, before=None):
         if op["tipo"] == "accion":
             describe_change(key, op, whole)
         else:
-            {"busqueda": describe_search, "inicio": describe_home, "activity": describe_home}.get(op["tipo"], describe_read)(key, op)
+            {"busqueda": describe_search, "inicio": describe_rows, "activity": describe_rows}.get(op["tipo"], describe_read)(key, op)
 
     for key, op in operations.items():
         if previous and key in previous:

@@ -1,6 +1,7 @@
 // What was done, for an agent of whoever administers (oiksys.agent-activity.v1). Read the same records as the pages.
 // Nothing from a personal feed, no proposal bodies, no messages, and no people totals.
 import { clientPageOf } from "../public/_frame/v1/client-id.js";
+import { activityVerb } from "../public/_frame/v1/es-client-readers.js";
 import { sentenceOf } from "../public/_frame/v1/admin-record.js";
 import { readsOf } from "../public/_frame/v1/agent-reads.js";
 import { whatOf } from "../public/_frame/v1/agent-record.js";
@@ -119,8 +120,9 @@ function applicationLines({ op, clients }, body, range) {
           !text(row.short, 200) || !Array.isArray(row.assignees) || row.assignees.some(value => !text(value, 300))) bad();
       return { ...line, action: words.finished, assigned_to: row.assignees, url: op.app.outside + "/browse/" + encodeURIComponent(row.short) + "/" };
     }
-    if (!UUID.test(row.id) || !UUID.test(row.by) || !text(row.action, 100) || visits && !realDay(row.due)) bad();
-    return { ...line, action: row.action, author: row.by, ...(visits && { for_day: row.due }), url: "/" + op.app.path + "/?item=" + encodeURIComponent(row.id) };
+    const action = activityVerb(row.action, visits);
+    if (!UUID.test(row.id) || !UUID.test(row.by) || !action || visits && !realDay(row.due)) bad();
+    return { ...line, action, author: row.by, ...(visits && { for_day: row.due }), url: "/" + op.app.path + "/?item=" + encodeURIComponent(row.id) };
   });
   return { lines, more: body.more, partial: body.partial, unread: body.unread?.map(id => allowed.get(id).name) };
 }
@@ -149,16 +151,19 @@ export class AgentActivity extends AgentLook {
       else apps.push({ op, clients: visible, programVersion: state.version });
     }
     const identity = { id: person, is_guest: false, can_manage_roles: true };
-    return { clients, client, identity, apps, areas, known, disabled, absent, mark: version([gate, who.role, who.permisos, grants, clients, known,
+    return { clients, client, identity, apps, gate, known, disabled, absent, mark: version([gate, who.role, who.permisos, grants, clients, known,
       disabled, absent, apps.map(({ op, clients, programVersion }) => [op.stamp, clients, programVersion])]) };
   }
 
   async application(given, before, one, range) {
     const { op, programVersion, clients } = one;
     const access = async tx => {
-      const now = await this.scope(tx, given, before);
-      if (now.mark !== before.mark) hidden();
-      return now.apps.find(own => own.op.id === op.id)?.clients ?? hidden();
+      if (!await this.administers(tx, given.person_id)) hidden();
+      await this.allowed(tx, given);
+      await requireProgram(tx, ACTIVITY, before.gate);
+      // AppReads.current checks the signed client and project set and the application's switch.
+      const current = await this.clients(tx, given.person_id, op.dueno);
+      return before.client ? current.filter(row => row.id === before.client.id) : current;
     };
     const call = { given, op, programVersion, access, asks: { start: range.start, end: range.end } };
     const result = await this.reads.ask(call, clients, op.url, null, async response => applicationLines(one, await answerOf(response), range), WAIT);

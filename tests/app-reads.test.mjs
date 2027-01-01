@@ -41,6 +41,16 @@ test("team reads accept only the new query, names and unread clients of this cal
   await assert.rejects(call({ status: "complete" }), /unavailable/);
 });
 
+test("only the fixed GET and the completed query can carry the activity pass", () => {
+  for (const change of [op => delete op.salida, op => op.salida.query = manifest.agent_operations.find(row => row.id === "plane-tasks.team").salida.query,
+    op => op.salida.maxPages++, op => op.datos_personales = false, op => op.por_cliente = false, op => op.method = "POST",
+    op => op.path = "/api/tareas/v1/equipo", op => op.version = "2", op => op.input = {}]) {
+    const card = structuredClone(manifest);
+    change(card.agent_operations.find(row => row.tipo === "activity"));
+    assert.throws(() => application(card));
+  }
+});
+
 test("read schemas reject extra input and withhold the entire response on one invalid item", async () => {
   const operation = "plane-tasks.mine@1", op = { ...manifest.agent_operations[0], id: operation };
   const clients = [{ id: "cl_a", name: "A", project: "00000000-0000-4000-8000-000000000001" }];

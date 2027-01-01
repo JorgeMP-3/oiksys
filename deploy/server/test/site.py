@@ -2809,6 +2809,11 @@ class Installation(unittest.TestCase):
                 for expected in (f"Inicio para agentes «{op['purpose']}» ({name}.home@1)", op["path"], unwrapped(text["homeHow"]).strip(), unwrapped(text["homeOptIn"])):
                     self.assertIn(expected, said)
                 self.assertEqual(unwrapped(text["homeLeaves"]).strip() in said, leaves)
+                activity = next(one for one in manifest["agent_operations"] if one["tipo"] == "activity")
+                for expected in (activity["path"], activity["purpose"], name + ".activity@1", unwrapped(text["activityHow"]).strip(), unwrapped(text["activityOptIn"])):
+                    self.assertIn(expected, said)
+                if leaves:
+                    self.assertIn(activity["salida"]["query"], said)
                 for route in op.get("salida", []):
                     self.assertIn(unwrapped(f"{route['metodo']} {route['ruta']}"), said)
                 # An update from the card of before asks only for this one, and it starts off.

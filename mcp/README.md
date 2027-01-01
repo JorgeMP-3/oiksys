@@ -8,6 +8,7 @@ OikSys as that person: it sees and changes what they can, never more.
   portal) and the permissions of the application that holds the data. Any doubt denies.
 - [`search_oiksys`](../docs/contracts/oiksys-agent-search-v1.md) finds what the person finds in the search of the portal.
 - [`how_to_in_oiksys`](../docs/contracts/oiksys-agent-guides-v1.md) gives the guides of Ayuda that the person can open: how something is done in OikSys, and where.
+- [`what_was_done`](../docs/contracts/oiksys-agent-activity-v1.md) reads visible work for an administrator who has allowed it separately.
 - [`my_home`](../docs/contracts/oiksys-agent-home-v1.md) reads what the person has in Inicio, in its order, and what became of what their agents prepared.
 - [`leave_in_home`](../docs/contracts/oiksys-left-waiting-v1.md) leaves there what the agent read in their mail or in a channel and waits for their answer. Only they see it, and nothing is sent.
 - [Installed reads](../docs/contracts/oiksys-app-reads-v1.md) use `list_app_reads` and `read_app`, and

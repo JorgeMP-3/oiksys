@@ -127,8 +127,8 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       }
       return Array.isArray(body?.results) && Number.isSafeInteger(body.total_count) ? body : missing("unread");
     });
-    /** The open tasks of a project. They come first, so nothing is asked for after a closed one: Plane goes to its database once for each
-     * task, and an old project is mostly closed. It is whole when none came twice and Plane counted the same every time. One that is
+    /** Open tasks come first, so an open list can stop at a closed one. Completed tasks need all the pages.
+     * A list is whole when none came twice and Plane counted the same every time. One that is
      * closed after it was read, with more pages to come, moves another one out of sight until the next reading (the gap of «Seeing», in the contract). */
     async function pass(project) {
       const ids = new Set(), counts = new Set(), tasks = [], steps = new Map();

@@ -275,7 +275,7 @@ The standalone server reserves the page path `/source/` for the release archive.
 - A new server tree and `version` alone need no prompt. With explicit terminal confirmation, [`update-app`](../install.md#update-an-application)
   also accepts new places in `interfaz`, display text changes, new entries in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
   and new or changed `agent_operations`: [reads](oiksys-app-reads-v1.md#declarations) and [changes that an agent only
-  prepares](oiksys-proposals-v1.md#1-the-card), [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares) and [what an agent reads in Inicio](oiksys-agent-home-v1.md#what-an-application-declares). Each new or changed one starts off. None may disappear during an update.
+  prepares](oiksys-proposals-v1.md#1-the-card), [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares), [recent work for an administrator](oiksys-agent-activity-v1.md#applications) and [what an agent reads in Inicio](oiksys-agent-home-v1.md#what-an-application-declares). Each new or changed one starts off. None may disappear during an update.
 - The installer names each new place (`inicio`, `cliente` or `busqueda` with only `leer`), its address and the read permission that applies.
   It warns that the place must stay. For Inicio it explains when a person can finish a row there, and for
   Tareas that enabled agent proposals appear there too. The current client limits still apply.

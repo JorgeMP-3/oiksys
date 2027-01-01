@@ -27,7 +27,7 @@ const EACH = 3;
 const FREE = 3 * 1024 ** 3;
 
 const part = (text) => JSON.parse(Buffer.from(text, "base64url"));
-// The only thing that the agent of a person asks here (docs/contracts/oiksys-agent-search-v1.md).
+// What the agent of a person can ask here. Each pass is good only on its own route.
 const SEARCH = "campaigns.search@1", ACTIVITY = "campaigns.activity@1", HOME = "campaigns.home@1", UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /**

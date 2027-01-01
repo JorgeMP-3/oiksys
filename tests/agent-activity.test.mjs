@@ -1,5 +1,6 @@
 // The same portal, applications and invented Plane as in agent-home.test.mjs. A single company, with the clocks of Madrid.
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { agencyWithAgents } from "../test-support/agency-agents.mjs";
 import { companyWithApplications } from "../test-support/company-with-applications.mjs";
@@ -60,9 +61,19 @@ test("what the client page and Registro say today. A prepared change, the yes an
     assert.ok(Date.now() < end);
     await new Promise(done => setTimeout(done, 100));
   }
+  const id = randomUUID(), tomorrow = new Date(Date.now() + 2 * 86400_000).toISOString().slice(0, 10);
+  f.visits.make({ id, client: book, time: "09:00", date: tomorrow, reason: "Ilustraciones de enero" }, f.people.marta);
+  f.visits.cancel({ id, revision: 0 }, f.people.marta);
+  const [{ id: area }] = f.ok(await f.api.marta("/api/bff/v1/clients/" + bakery + "/request-areas")).areas;
+  f.ok(await f.api.marta("/api/bff/v1/requests/" + randomUUID(), "PUT", { client_id: bakery, area, question: "Palabras de una petición", about: null }));
   const today = await read();
   assert.deepEqual([today.failed, today.from_date, today.to_date, today.time_zone], [[], f.visits.today(), f.visits.today(), "Europe/Madrid"]);
-  assert.ok(today.lines.some(row => row.title === "Cuentos a media tarde" && row.action === "Aprobada" && row.url.startsWith("/campanas/?item=")));
+  assert.ok(today.lines.some(row => row.action === "Anuló" && row.for_day === tomorrow && row.url === "/citas/?item=" + id));
+  assert.ok(today.lines.some(row => row.action === "Envió una petición" && row.client.id === bakery));
+  assert.doesNotMatch(JSON.stringify(today), /Palabras de/);
+  assert.ok(today.lines.some(row => row.title === "Cuentos a media tarde" && row.action === "Aprobó" && row.url.startsWith("/campanas/?item=")));
+  assert.ok(today.lines.some(row => row.title === "Cartel de Reyes" && row.action === "Subió" && row.by === "Nora Vidal"));
+  assert.ok(today.lines.some(row => row.title === "Historia del roscón" && row.action === "Pidió cambios en" && row.by === "Bea Soto"));
   assert.ok(today.lines.some(row => row.title === "Escaparate" && row.assigned_to[0] === "Luis" && row.by === undefined));
   assert.ok(today.lines.every(row => row.url && (!row.client || [book, bakery].includes(row.client.id))));
   assert.ok(today.lines.some(row => row.source === "Registro"));
