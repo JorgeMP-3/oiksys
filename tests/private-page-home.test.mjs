@@ -23,14 +23,15 @@ test("a daily sheet has Inicio's rows, in order, and loses them with the writer'
   const { default: { privatePages: words } } = await import("../src/es.mjs");
   const f = await agencyWithAgents(together, start, { pageDrafts: true, draftClients: true });
   const writer = await f.connect("marta", [words.purpose, ...Object.values(LINES)], { draft_clients: true });
-  const ask = async (action, input = {}) => f.ok(await f.wire.ask(writer, "app-reads/v1/pages", { action, input }));
+  const ask = async (action, input = {}, agent = writer) => f.ok(await f.wire.ask(agent, "app-reads/v1/pages", { action, input }));
   const original = PrivatePages.prototype.ask;
   t.mock.method(PrivatePages.prototype, "ask", function (given) {
     this.build = async () => ({ state: "ready", script: "(" + today.toString() + ")()", style: "p{color:inherit}" });
     return original.call(this, given);
   });
-  const { id, url } = await ask("write", { title: "Mi día", purpose: "Imprimir el día",
-    files: { "App.tsx": today.toString(), "es.ts": "export default {}" } });
+  const draft = { title: "Mi día", purpose: "Imprimir el día",
+    files: { "App.tsx": today.toString(), "es.ts": "export default {}" } };
+  const { id, url } = await ask("write", draft);
   const path = f.address + new URL(url).pathname;
   const { chromium } = await import(process.env.PROFILE_BROWSER_MODULE);
   const browser = await chromium.launch();
@@ -93,4 +94,19 @@ test("a daily sheet has Inicio's rows, in order, and loses them with the writer'
   assert.deepEqual(await read(), { today: "", items: [], day: [], message: words.missing.my_home });
   assert.ok((await bar.innerText()).includes(words.missing.my_home));
   assert.deepEqual(await snapshot(), before);
+
+  // The school is Luis's only client. An empty day and a day he cannot read
+  // have the same number of rows, but only the second must carry a warning.
+  delete f.wire.gateway;
+  await f.give("luis", [f.clients["Autoescuela Timón"]], "clientes.leer", "context.leer", "campaigns.leer", "appointments.leer", "plane-tasks.leer");
+  const other = await f.connect("luis", [words.purpose, ...Object.values(LINES)], { draft_clients: true });
+  const own = f.address + new URL((await ask("write", draft, other)).url).pathname;
+  await page.goto(f.address + "/__entrar?quien=empleado");
+  await page.goto(own);
+  await bar.locator("[data-with-clients]").click();
+  await bar.locator("button[aria-pressed=true]").waitFor();
+  assert.deepEqual(await read(), { today: f.visits.today(), items: [], day: [], message: "" });
+  await f.consent(other, LINES.next, "DELETE");
+  await page.goto(own);
+  assert.deepEqual(await read(), { today: f.visits.today(), items: [], day: [], message: words.partial.my_home });
 });
