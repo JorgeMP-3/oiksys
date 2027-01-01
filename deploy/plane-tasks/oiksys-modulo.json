@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "plane-tasks",
   "tipo": "aplicacion",
-  "version": "1.19.0",
+  "version": "1.19.1",
   "titulo": "Tareas",
   "descripcion": "Tus tareas de Plane, para verlas aquí y abrirlas allí.",
   "ruta": "/tareas/",

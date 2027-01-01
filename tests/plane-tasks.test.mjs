@@ -604,7 +604,7 @@ test("one task is not finished and handed over at the same time", async (t) => {
   assert.deepEqual([finished, handed, world.sent().length, world.of(1)], [[200, true], [409, "changed"], 1, [olgaThere]]);
 });
 
-test("team tasks read all projects concurrently, with one deadline and no partial count", async t => {
+test("team tasks read all projects concurrently, with one deadline and no false zero", async t => {
   const path = "/api/tareas/v1/equipo", pass = { canal: "agent", connection_id: randomUUID(), operation: "plane-tasks.team@1" };
   const linked = Object.fromEntries(Array.from({ length: 12 }, (_, i) => ["cl_" + i, uuid(3, i)]));
   const projects = Object.fromEntries(Object.values(linked).map((id, i) => [id, project([task(i + 1, { target_date: "2026-12-27" })])]));
@@ -627,6 +627,7 @@ test("team tasks read all projects concurrently, with one deadline and no partia
   world.plane.fault = ({ page }) => page === 1 ? 403 : null;
   const revoked = (await world.ask(path, { pass })).body;
   assert.deepEqual([revoked.status, revoked.items.length, revoked.unread], ["incomplete", 11, ["cl_0"]], "a revoked project loses even its first page");
+  assert.deepEqual((await world.ask(path)).body, { status: "incomplete", unread: ["cl_0"], late: 11, assignees: [], unassigned: true });
 });
 
 test("the agent can never use a task pass for details, a page or a change", async t => {

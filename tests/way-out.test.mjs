@@ -959,6 +959,39 @@ test("the search of an agent reads the same list and nothing else, and only wher
   }
 });
 
+test("the way out checks coverage once per team read, even when the page reuses the same pass", async t => {
+  const world = await installed(t);
+  await world.ready();
+  const pass = passFor(olga, world.clock), query = READS.find(op => op.id === "plane-tasks.team").salida.query;
+  const check = async (project, read = randomUUID()) => {
+    const got = await world.ask("/out" + LIST(project) + "?" + query, { pass, headers: { "x-oiksys-team-read": read } });
+    assert.equal(got.status, 200);
+    assert.doesNotMatch(got.text, /member_role|guest_view_all_features/);
+    return got.headers.get("x-oiksys-whole-project");
+  };
+  const once = randomUUID(), roles = () => world.plane.asked.filter(req => req.path.endsWith("/projects/"));
+  assert.deepEqual(await Promise.all([check(mill, once), check(bakery, once)]), ["yes", "yes"]);
+  assert.equal(roles().length, 1);
+  assert.ok(roles().every(req => req.key === MARKED));
+  const project = world.plane.projects[mill];
+  project.members = { ...project.members, [olgaThere]: 5 };
+  assert.equal(await check(mill), null, "a demotion invalidates the previous answer even within fifteen seconds");
+  assert.equal(await check(bakery), "yes");
+  project.guest_view_all_features = true;
+  assert.equal(await check(mill), "yes");
+  for (const reported of [{ member_role: undefined }, { member_role: 99 }, { guest_view_all_features: undefined }, { guest_view_all_features: "true" }]) {
+    project.reported = reported;
+    assert.equal(await check(mill), null);
+  }
+  delete project.reported;
+  world.plane.fault = req => req.path.endsWith("/projects/") ? 503 : null;
+  assert.equal(await check(mill), null);
+  const count = roles().length;
+  assert.equal((await world.ask("/out" + roles()[0].path + "?" + roles()[0].query, { pass })).status, 403);
+  assert.equal((await world.out()).headers.get("x-oiksys-whole-project"), null);
+  assert.equal(roles().length, count);
+});
+
 test("only the installed team read may expand the people in its list, with the live project and the personal key", async t => {
   const team = READS.find(op => op.id === "plane-tasks.team"), url = "/out" + LIST(mill) + "?" + team.salida.query;
   const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1), clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill } };

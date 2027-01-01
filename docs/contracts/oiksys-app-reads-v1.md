@@ -199,11 +199,14 @@ The [team list](oiksys-plane-tasks-v1.md#team-tasks) covers open tasks regardles
 No directory, email addresses, descriptions or per-person statistics are returned.
 
 `incomplete` requires an extra `unread` list. Tareas sends distinct client IDs for the projects refused, missing,
-unlinked or partly read, including any with tasks beyond the first 200 in due-date order. The portal rejects an empty
+unlinked or partly read, including any with tasks beyond the first 200 in due-date order. An unlinked office is
+excluded. Restricted guests and callers without a confirmed project role get the visible rows with the project
+named as incomplete, even if Plane returned no tasks. The portal rejects an empty
 list, a duplicate or an ID outside the live permission, and replaces the IDs with client names. Even when every project
 fails, this is a partial answer. Only `complete` can establish that nothing is late. `no_key` carries no rows.
 The connector supplies `today` in the company's time zone and `late` for each due date before today. It asks the agent
 to name every missing project, include unassigned tasks and links, and never count, rank or compare people.
+For a partial read it gives the visible late work first, with a count only if positive, then the gaps.
 
 ## The way out
 
@@ -212,7 +215,8 @@ It cannot ask for other accounts or manage keys. After queuing, each outbound re
 `/me` and checks the linked project, generation, account and usable key. No cached permission, extension,
 redirect or agent-supplied key probe is allowed. Before the first permitted page the way out independently verifies
 the personal key's owner at the installed `clave.quien`. It counts against both rolling limits below, so at most
-39 pages can leave in one minute. The agent cannot request that address or see its answer.
+39 pages can leave in one minute. A [team coverage check](oiksys-way-out-v1.md#team-projects) costs one more
+request, leaving at most 38 task pages. The agent cannot request either address or see those answers.
 Only the `leer` query declared for that operation below, with the installed
 workspace and a permitted project, is accepted. At most 40 requests share the same pass.
 The way out also counts actual outbound requests for this person in the previous 60 seconds. All agent connections

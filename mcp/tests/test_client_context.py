@@ -362,6 +362,7 @@ def test_team_tasks_include_the_unassigned_and_name_every_unread_project(client,
     task = {'title': 'Reservar el local', 'client': {'name': 'Obrador Lumbre'}, 'assignees': [], 'due': '2020-03-01',
             'url': 'https://plane.example/demo/browse/LUM-1/'}
     answers = [{'status': 'complete', 'items': [task, dict(task, assignees=['Luis', 'Nora'], due=None)]},
+               {'status': 'incomplete', 'items': [task], 'unread': ['Café del Sol']},
                {'status': 'incomplete', 'items': [], 'unread': ['Café del Sol']},
                {'status': 'incomplete', 'items': []}, {'status': 'no_key', 'items': []}]
 
@@ -378,6 +379,9 @@ def test_team_tasks_include_the_unassigned_and_name_every_unread_project(client,
     assert result['items'] == [dict(task, late=True), dict(task, assignees=['Luis', 'Nora'], due=None, late=False)]
     assert 'sin asignar' in result['message'] and 'Never count, compare or rank' in result['message']
     assert 'Never offer Citas' in result['message']
+    partial = read()['structuredContent']
+    assert partial['items'] == [dict(task, late=True)] and partial['unread'] == ['Café del Sol']
+    assert 'only if positive' in partial['message'] and 'then the gaps' in partial['message']
     result = read()['structuredContent']
     assert result['unread'] == ['Café del Sol'] and 'Never say nothing is late' in result['message']
     assert read()['isError']

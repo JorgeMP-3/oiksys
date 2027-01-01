@@ -33,11 +33,13 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     const field = (page) => page.getByLabel("Pega aquí la clave"), press = (page, name) => page.getByRole("button", { name, exact: true }).click(), alerts = (page) => page.locator(".way .ok-alert");
     const paste = async (page, key) => { await field(page).fill(key); await press(page, "Conectar"); };
 
-    if (computer) open("the team line never holds up a personal task and names a missing project instead of a partial total", async ({ company, page, owner, name, connect, go }) => {
+    if (computer) open("the team line keeps known late work, names a missing project and leaves out the office", async ({ company, page, owner, api, name, connect, go }) => {
+      assert.equal((await api("/api/admin/client-registry", "POST", { name: "La oficina" })).status, 201);
       await name(owner, people[0].email);
       await connect(people[0].key);
       const { plane } = company;
-      plane.projects[cafe].tasks.push(task(22, { name: "Reservar el local", target_date: "2020-06-01" }));
+      const coffee = plane.projects[cafe];
+      coffee.tasks = [task(22, { name: "Reservar el local", target_date: "2020-06-01", created_by: memberThere })];
       const wait = Promise.withResolvers();
       await page.route("**/api/tareas/v1/equipo", async route => { await wait.promise; await route.continue(); }, { times: 1 });
       await go("/tareas/");
@@ -47,11 +49,36 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       assert.equal(await link.getAttribute("href"), plane.address + "/demo/workspace-views/all-issues/");
       wait.resolve();
       await line.filter({ hasText: /2 tareas del equipo/ }).waitFor();
-      assert.match(await said(line), /Lucía.*sin asignar/);
+      const all = "2 tareas del equipo van con retraso, de Lucía o sin asignar.";
+      assert.equal(await said(line), all);
+      const capture = async state => {
+        if (process.env.AGENTS_SCREENSHOTS) await page.screenshot({ path: `${process.env.AGENTS_SCREENSHOTS}/team-${state}.png` });
+      };
+      await capture("office");
+      const refresh = async expected => {
+        const answer = page.waitForResponse(r => r.url().endsWith("/api/tareas/v1/equipo"));
+        await page.evaluate(() => dispatchEvent(new Event("online")));
+        await answer;
+        await line.filter({ hasText: expected }).waitFor();
+        assert.equal(await said(line), expected);
+      };
+      const gap = "Falta por leer el trabajo de Café de la Plazuela.";
+      const some = "Una tarea del equipo va con retraso, de Lucía. " + gap;
       plane.fault = request => request.project === cafe && request.query.includes("expand=state,assignees") ? 503 : null;
-      await page.evaluate(() => dispatchEvent(new Event("online")));
-      await line.filter({ hasText: /Café de la Plazuela/ }).waitFor();
-      assert.doesNotMatch(await said(line), /\d|Lucía/);
+      await refresh(some);
+      await capture("unavailable");
+      plane.fault = () => null;
+      await refresh(all);
+      coffee.members = { ...coffee.members, [ownerThere]: 5 };
+      await page.emulateMedia({ colorScheme: "dark" });
+      await refresh(some);
+      await capture("guest");
+      plane.projects[bookshop].tasks = [];
+      await refresh(gap);
+      coffee.guest_view_all_features = true;
+      await refresh("Una tarea del equipo va con retraso y está sin asignar.");
+      coffee.tasks = [];
+      await refresh("El equipo no tiene tareas atrasadas en tus proyectos.");
       assert.equal(await wide(page), 0);
     });
 
