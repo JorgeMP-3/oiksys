@@ -405,6 +405,9 @@ export class Proposals {
     await this.connection(given);
     return this.db.tx(async tx => {
       await this.permissions.lock(tx);
+      // As to prepare it: the person may have lost it while the connection was there.
+      const who = await this.reads.holder(tx, given);
+      if (!who?.role || who.permisos.mcp?.editar !== "*") hidden();
       const row = await this.#waitsFor(tx, given, given.change), mine = await unsentOf(tx, row.person_id, "change:" + row.id);
       await tx.run("UPDATE oiksys_proposals SET result='expired' WHERE id=$1", [row.id]);
       if (isWorded(this.reads.actions.get(row.operation))) await this.#leave(tx, row, mine); else await this.#forget(tx, [row.id]);
