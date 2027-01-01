@@ -253,14 +253,14 @@ export function personView({ admin, exits, data, looks, name, roleName, clientNa
     const { roles, has } = state(), first = firstOf(one), list = clientsOf(one), wants = admin.asks(one), form = quietly(one), inside = d.projects(one).filter((row) => row.name && row.checked && !row.failed), you = one.mine, invited = ["invited", "failed"].includes(one.status);
     // Keep every grant in the tiles and the editor. Only the summary counts the office separately, as in Mi perfil.
     const { list: visible, offices } = directoryOf({ items: list?.sees }), { list: missing, offices: excluded } = directoryOf({ items: list?.lacks });
-    const n = missing.length, count = visible.length;
+    const n = missing.length, count = visible.length, few = count > 0 && count < n;
     const title = one.guest && !invited ? S.guest(first) : one.waiting || invited ? S.waiting(first) : wants === "role" ? S.noRole(first) : inside.length ? S.plane(first, inside[0].name) : !n && !count ? name(one)
-      : !n ? (you ? S.youAll(count) : S.all(first, count)) : !count ? (you ? S.youNone : S.none(first)) : n === 1 ? (you ? S.youLack(missing[0].name) : S.lacks(first, missing[0].name)) : you ? S.youMany(n) : S.many(first, n);
+      : !n ? (you ? S.youAll(count) : S.all(first, count)) : !count ? (you ? S.youNone : S.none(first)) : few ? (you ? S.youFew(count, visible[0].name) : S.few(first, count, visible[0].name)) : n === 1 ? (you ? S.youLack(missing[0].name) : S.lacks(first, missing[0].name)) : you ? S.youMany(n) : S.many(first, n);
     const apart = has.plane === "ready" && !one.guest && !invited && !one.waiting && !one.unsure ? (one.plane === null ? A.planeApart.none : one.plane?.active === false ? A.planeApart.off : "") : "";
     const rest = !invited && n && count, office = offices[0]?.name;
     const about = [one.guest ? S.guestAbout : one.role && !one.waiting ? dot(roles.find(({ id }) => id === one.role)?.label ?? one.role) : "",
-      rest ? S.rest(count, you, office) : dot(access(one) ?? ""),
-      !invited && !rest && office && S.office(office, you), !invited && excluded.length && dot(you ? S.youLack(excluded[0].name) : S.lacks(first, excluded[0].name)),
+      rest ? (few ? S.missing(n, you) : S.rest(count, you, office)) : dot(access(one) ?? ""),
+      !invited && (few || !rest) && office && S.office(office, you), !invited && excluded.length && dot(you ? S.youLack(excluded[0].name) : S.lacks(first, excluded[0].name)),
       apart && dot(apart), one.proposed && one.proposed !== one.role && dot(A.proposed(roleName(one.proposed)))].filter(Boolean).join(" ");
     return html`${hero(one, { title, about, acts: acts(one) })}${onlyOwner(one)}${older(one)}${form && !form.client && form.action !== "permit" ? trouble(form) : nothing}${itsClients(one, list)}`;
   }

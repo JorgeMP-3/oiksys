@@ -80,6 +80,7 @@ const KINDS = {
     // Two answers to the same letter are told apart by their words, and the same words for two letters by when each one came.
     ends: { ...ENDS, done: "Enviada", none: "No enviada" }, line: text => text && quoted(text),
     to: "Para", from: "Desde", words: "Tu respuesta", check: { passed: "Firma válida del dominio", failed: "La firma no es válida", unknown: "Remitente sin comprobar" },
+    forged: "La firma de este correo no es válida. Puede que no lo haya enviado quien dice. Compruébalo por teléfono antes de contestar.",
     yes: () => "Enviar respuesta", will: () => "Solo se enviará a esta dirección, sin copias ni adjuntos.",
     received: "Mensaje recibido el",
     answered: { sent: on => `Ya respondiste a este mensaje el ${on}. Si envías esta, recibirá dos.`, maybe: on => `Puede que ya respondieras a este mensaje el ${on}. No sabemos si salió. Compruébalo antes en tu correo.`,
@@ -183,7 +184,7 @@ export const letterKind = ({ to, contact, wrote, why }) => ({
   app: "Buzón", icon: "mail", label: "Correo preparado", title: () => (why === "client" || !(contact ?? to) ? "Correo para alguien que ya no ves" : `Correo para ${contact ? `${contact.name}, de ${contact.client.name}` : to}`),
   // Two for the same person are told apart by their subject and by how they begin.
   ends: ENDS, line: (subject, text) => [subject, text && quoted(text)].filter(Boolean).join(" · "),
-  to: "Para", from: "Desde", subject: "Asunto", words: "Tu correo", check: KINDS["mail.reply"].check,
+  to: "Para", from: "Desde", subject: "Asunto", words: "Tu correo", check: KINDS["mail.reply"].check, forged: KINDS["mail.reply"].forged,
   card: ({ role, client }) => first([role, `en la ficha de ${client.name}`].filter(Boolean).join(", ")),
   before: "Su dirección cuando se preparó",
   wrote: (name) => `Te escribió${name ? ` como ${quoted(name)}` : ""} el`, known: ({ name, client, also }) => (also.length ? `Es la dirección de varios contactos: ${[{ name, client }, ...also].map((one) => `${one.name}, de ${one.client.name}`).join("; ")}.` : `Es la dirección de ${name} en la ficha de ${client.name}.`),
