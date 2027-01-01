@@ -380,6 +380,15 @@
 		vars_regexp earlier {http.request.uri.query.next} ^/if/flow/company-activate/\?flow_token=(\w+)$
 	}
 	redir @earlier /if/flow/company-activate/?invitation_token={re.earlier.1}
+	# Only change the provider's redirect to the chooser. A live session goes
+	# straight through. Coming back from the device uses /flows/-/cancel/ and
+	# must reach the password even though next still contains the preference.
+	@preferFace {
+		method GET
+		path /application/o/authorize/
+		query client_id=oiksys-app oiksys_face=1
+	}
+	header @preferFace >Location "^/if/flow/company-login/[?]" "/if/flow/company-face/?"
 	# «Volver al portal» and «¿No eres tú?» lead here. The flow ends what was halfway and goes to the portal.
 	# The pages that ask for a face lead to the other way in instead, and their link says to which one of these two flows.
 	@otherway {

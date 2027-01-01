@@ -1,5 +1,5 @@
 # Cookies span ports. Ignore the ordinary portal's cookies before translating
 # this port's names, including the flow cookie and both cookies on sign-out.
-request_header @initial Cookie `(^|;[ \t]*)__Host-(nexo(-flow)?|mcp-connect)=[^;]*` "$1"
+request_header @initial Cookie `(^|;[ \t]*)__Host-(nexo(-flow|-face)?|mcp-connect)=[^;]*` "$1"
 request_header @initial Cookie `(^|;[ \t]*)(__Host-){$COOKIE_PREFIX:lab}-{$PORTAL_PORT}-` "$1$2"
 header >Set-Cookie "^__Host-" "__Host-{$COOKIE_PREFIX:lab}-{$PORTAL_PORT}-"

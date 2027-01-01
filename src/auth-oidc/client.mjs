@@ -57,7 +57,7 @@ export class OidcClient {
     return timingSafeEqual(Buffer.from(proof, "hex"), createHmac("sha256", this.#secret).update("leave:" + state).digest());
   }
 
-  authorizationUrl({ state, nonce, verifier, reauthenticate = false }) {
+  authorizationUrl({ state, nonce, verifier, reauthenticate = false, preferFace = false }) {
     for (const value of [state, nonce, verifier]) if (typeof value !== "string" || !/^[\w-]{43,128}$/.test(value)) throw new Error("Invalid state, nonce or verifier");
     const target = new URL(this.authorizeEndpoint);
     target.search = new URLSearchParams({ response_type: "code", client_id: this.clientId, redirect_uri: this.redirectUri,
@@ -66,6 +66,8 @@ export class OidcClient {
     // through without the password. `max_age`, in seconds, does not depend on that. It is less than SKEW, so whoever
     // passes for having just signed in is accepted by finishLogin too.
     if (reauthenticate === true) { target.searchParams.set("prompt", "login"); target.searchParams.set("max_age", "30"); }
+    // Only the first page to show if the provider needs to ask. Always start at authorize, including with SSO.
+    if (preferFace === true) target.searchParams.set("oiksys_face", "1");
     return target.href;
   }
 
@@ -145,6 +147,9 @@ export class OidcClient {
       // Verified only if the identity provider says so: neither the domain nor the account implies it.
       email_verified: claims.email_verified === true,
       mfa: Array.isArray(claims.amr) && claims.amr.includes("mfa"),
+      // This release of Authentik reports "user" for a passwordless WebAuthn sign-in.
+      // This is a display preference only. Unknown or mixed methods keep the chooser.
+      usedPasskey: Array.isArray(claims.amr) && claims.amr.length === 2 && claims.amr.includes("user") && claims.amr.includes("mfa"),
       // When the person really signed in, in milliseconds. null: the identity provider does not say.
       authenticated_at: Number.isSafeInteger(claims.auth_time) ? claims.auth_time * 1000 : null,
       name: typeof claims.name === "string" ? claims.name.slice(0, 200) : null };
