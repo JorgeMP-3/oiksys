@@ -68,7 +68,8 @@ for (const { name, wide, launch, context } of browsers()) {
           const text = node => {
             const range = document.createRange();
             range.selectNodeContents(node);
-            return [...range.getClientRects()].map(({ x, top, bottom }) => ({ x, top, bottom }));
+            // One box for each line: WebKit gives one for each word.
+            return [...range.getClientRects()].map(({ x, top, bottom }) => ({ x, top, bottom })).filter(({ top }, i, all) => !i || top !== all[i - 1].top);
           };
           const name = await title.evaluate(text), sub = await line.evaluate(text), next = await detail.evaluate(text);
           assert.equal(name.length, 1);

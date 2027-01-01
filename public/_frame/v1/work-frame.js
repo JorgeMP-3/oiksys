@@ -439,15 +439,21 @@ function keyboard(signal) {
 }
 
 // On a phone an offline navigation can leave the page in place without any feedback.
-// Keep the current work visible and explain what the menu needs.
+// Keep the current work visible and explain what the menu needs. A browser may say that it is offline with the server of the
+// company beside it, where nothing goes out to the internet. So the server has the last word: if it answers, the page opens.
 function menuConnection() {
-  let notice, timer;
+  let notice, timer, presses = 0;
   const clear = () => { clearTimeout(timer); notice?.remove(); };
-  document.addEventListener("click", event => {
+  document.addEventListener("click", async event => {
     if (navigator.onLine !== false || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (!event.target.closest(".ok-topbar a[href], .ok-bar a[href], .ok-all-group a[href], a.ok-brand[href], .ok-who a[href]")) return;
+    const link = event.target.closest(".ok-topbar a[href], .ok-bar a[href], .ok-all-group a[href], a.ok-brand[href], .ok-who a[href]");
+    // Another window says it by itself.
+    if (!link || link.target === "_blank") return;
     event.preventDefault();
     clear();
+    const press = ++presses, there = await theirs().then(() => true, () => false);
+    if (press !== presses) return;
+    if (there) { left = performance.now(); location.assign(link.href); return; }
     notice = Object.assign(document.createElement("div"), { className: "ok-done-place", role: "alert" });
     notice.append(Object.assign(document.createElement("p"), { className: "ok-done", textContent: T.frame.offline }));
     document.body.append(notice);

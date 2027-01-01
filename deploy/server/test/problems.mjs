@@ -24,7 +24,9 @@ export async function problems({ admin, employee, guest, origin, newPage, invite
     step("tell a problem with a picture, and lose the answer");
     await go(phone, "/next/");
     await phone.goto(origin + "/next/todo/");
-    await phone.getByRole("link", { name: "Contar un problema" }).tap();
+    // It is in the menu of one's own face, above, on every page.
+    await phone.locator("[data-ok-who]:visible summary").tap();
+    await phone.getByRole("link", { name: /^Contar un problema/ }).tap();
     await form.getByLabel("Qué ha pasado").fill(TITLE);
     await form.getByLabel("Más detalle, si ayuda").fill("Pulso Guardar y no pasa nada.");
     await form.locator('input[type="file"]').setInputFiles({ name: "capture.png", mimeType: "image/png", buffer: png({ width: 780, height: 1688 }) });

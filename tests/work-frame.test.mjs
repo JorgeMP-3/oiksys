@@ -483,6 +483,13 @@ for (const { name, launch, context } of browsers(["computer"])) {
       await page.waitForURL(/\/next\/$/);
     });
 
+    open("a browser that wrongly says it is offline does not close the menu", "/next/todo/", async ({ page }) => {
+      await page.evaluate(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+      await page.locator("[data-ok-who]:visible summary").click();
+      await page.getByRole("link", { name: /^Contar un problema/ }).click();
+      await page.locator("dialog[open]").getByLabel("Qué ha pasado").waitFor();
+    });
+
     open("going to another page before this one has read everything raises no alarm", "/next/todo/", async ({ page, origin }) => {
       let cut, arrive, ask, there = false;
       const pressed = new Promise((done) => { cut = done; }), held = new Promise((done) => { arrive = done; }), asked = new Promise((done) => { ask = done; });
