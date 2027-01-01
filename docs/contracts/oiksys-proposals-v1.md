@@ -172,14 +172,15 @@ Nobody corrects a letter only once. **While nobody has said yes, the agent that 
 
 - **Changing it** is preparing it again with one thing more, `replaces`, its `id`: `prepare_change(operation, input, replaces)`. It can be another change: a task that was going to be finished is handed over. `input` is all of it, as the first time, and it is looked at in the same way.
   The new one takes the place of the old one in the same step in which it is kept, **with the same `id`**. So when it is refused (a name of two, an hour that is taken, a permission, the same words as before) the old one waits as it was; a yes to the old one, from a page that was open,
-  is 409 `changed` and shows the new one; and its day begins again. While it waits it has `changed: true`. It is not one more that waits, and it is one more of the day.
+  is 409 `changed` and shows the new one; and its day begins again. **A press meant for the old one is not a yes to the new one either:** when what is in front changes by itself, because an agent changed it or because what was there is gone and the next one comes up, the card says so
+  over its buttons, and for three seconds they take no press, of mouse, finger or key. Each one that comes in that time asks for a little more, and it is counted only while the page is in sight (T, `tests/press-after-a-change.test.mjs`). While it waits it has `changed: true`. It is not one more that waits, and it is one more of the day.
 - **Taking it back** is `withdraw_change(change)`. The connector posts `change`, the `id`, to `/internal/proposals/v1/withdraw`, with the same service and the four fields of the connection, and gets `{"result": "withdrawn", "operation"}`. Nothing is done and none of its words is kept.
 - **Only the same connection,** and only if it may still write. What another agent of that person prepared is 404 `not_found` with `reason: "no_change"`, as if it was not there.
 - **After a yes nothing is touched,** also in its six seconds and while [a program asks its person](#when-the-program-asks-its-person). It is 409 `decided`, and `became` says what there was: `yes`, `asked`, `no`, `withdrawn`, by the agent itself, or `over`, it expired or its permission was taken away.
   Of a change that this agent may not prepare any more, 404. A yes that is taken back leaves it waiting, and then it can be changed again.
 - **An agent never says yes,** and its taking back is not the no of its person: [the record](oiksys-agent-reads-v1.md#the-changes-that-it-proposed) says which of the two it was.
-- **What its person corrected by hand over the old one is not lost without a word** ([`oiksys-unsent-v1`](oiksys-unsent-v1.md#when-the-agent-changes-it-or-takes-it-back)). A change [with words that they can correct](#words-that-its-person-can-correct) is not replaced by one that has none:
-  409 `refused`, `other_kind`, whether they had written any or not, because no agent hears that they did. It is prepared apart, and the old one taken back after.
+- **What its person corrected by hand over the old one is not lost without a word** ([`oiksys-unsent-v1`](oiksys-unsent-v1.md#when-the-agent-changes-it-or-takes-it-back)). A change [with words that they can correct](#words-that-its-person-can-correct) is not replaced by one that has none, nor one
+  with a subject or a title of theirs by one without, as a letter by an answer to another: 409 `refused`, `other_kind`, whether they had written any or not, because no agent hears that they did. It is prepared apart, and the old one taken back after.
 
 [A question for an area](oiksys-requests-v1.md) and [a text about a client](oiksys-proposed-texts-v1.md) are kept apart and have ways of their own.
 

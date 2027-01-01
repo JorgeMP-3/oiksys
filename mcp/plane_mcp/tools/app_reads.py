@@ -425,7 +425,7 @@ def register(server, bridge):
         if status == 400 and field == 'replaces':
             return f'No change prepared. {NO_CHANGE}'
         if status == 409 and reason == 'other_kind':
-            return ('No change prepared, and the one before still waits. That one has words that the person can correct and this one has none, so it cannot take its place. '
+            return ('No change prepared, and the one before still waits. That one has words or a subject that the person can correct and this one has not, so it cannot take its place. '
                     'Call prepare_change again without `replaces` and, once it is prepared, withdraw_change with the `change` of the one before.')
         if status == 400:
             if operation == GIVE and field == 'client':

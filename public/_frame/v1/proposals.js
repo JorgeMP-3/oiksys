@@ -109,11 +109,11 @@ export function changesView({ changes, me = null, timeZone, close }) {
     if (state === "approved") { const why = going?.reason; return [kind.doing(made, all, where), why ? (T.waits[why] ?? T.waits.unavailable)(leaves ?? kind.app) : row.title, why ? (T.meanwhile[why] ?? T.meanwhile.unavailable)(until(list.yes)) : T.accepted(yes)]; }
     return good ? [kind.done(all, where), row.title, T.both(yes)] : [kind.part(made, all, list.parts[0].outcome?.[0]), lacks.said || row.title, list.waited ? T.waited : T.accepted(yes)];
   }
-  function panel(row, view, { logoOf = () => null, later = nothing } = {}) {
+  function panel(row, view, { logoOf = () => null, later = nothing, turned = null } = {}) {
     const { list } = row, { state, all, leaves, parts, disabled: off } = list, kind = kindOf(list.operation, list.for_you), waits = state === "prepared", held = changes.holds(row), doing = changes.busy(row.key), problem = changes.problem(row.key);
     const now = [row.key, state, held, list.seen].join(" ");
     if (now !== fresh.what) fresh = { what: now, since: performance.now() };
-    const does = (decision) => () => changes.decide(row, decision), where = T.where(leaves), moved = !parts[0].letter?.why && changes.moved(list), wrong = problem || moved ? problemLine(problem ? T.problems[problem === "changed" && moved ? "kept" : problem] : list.changed ? T.rewritten : T.moved) : nothing, closes = (event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); };
+    const does = (decision) => () => changes.decide(row, decision), where = T.where(leaves), moved = !parts[0].letter?.why && changes.moved(list), wrong = problem || moved ? problemLine(problem ? T.problems[problem === "changed" && moved ? "kept" : problem] : list.changed ? T.rewritten : T.moved) : waits && turned ? problemLine(T.turned[turned]) : nothing, closes = (event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); };
     if (parts[0].reply || parts[0].message || parts[0].letter) return letter(row, { waits, held, doing, off, wrong, does, closes, where });
     const going = held || state !== "approved" ? null : parts.find((one) => ["waiting", "stopping"].includes(one.state)), lacks = state === "ended" && !list.good ? missing(row) : { said: "", errand: "" };
     const [title, who, small] = saying(row, { held, waits, going, lacks }), sheets = byClient(parts), rows = sheets.map(rowsOf);

@@ -51,7 +51,7 @@ test("a yes that is taken back leaves the change as the agent wrote it, and his 
   assert.deepEqual([going.subject, going.parts[0].text, await kept()], [his.subject, SEVEN, []]);
   assert.equal((await decide(one, "undo")).status, 200);
   const [back] = await lists();
-  assert.deepEqual([back.state, back.subject, back.parts[0].items[0].title, back.parts[0].text, (await kept()).map(({ words }) => words)], ["prepared", TITLE, TITLE, SIX, [{ text: SEVEN, subject: his.subject }]]);
+  assert.deepEqual([back.state, back.subject, back.parts[0].items[0].title, back.parts[0].text, (await kept()).map(({ words }) => words)], ["prepared", TITLE, TITLE, SIX, [{ text: SEVEN, subject: his.subject, at: back.at }]]);
   assert.deepEqual(code(await decide(back, "approve", { subject: TITLE, text: SIX })), [409, "changed"]);
   // He goes back to the ones of the agent, and then they are the ones that go.
   assert.deepEqual((await keep(back, null)).body, { kept: false });

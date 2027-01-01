@@ -273,6 +273,8 @@ export default catalogue({
   discard: "Descartar", understood: "Entendido", busy: "Un momento…",
   moved: "Algo ha cambiado mientras escribías. Tu texto sigue como lo dejaste: mira a quién va antes de decir que sí.",
   // The same, when what changed is what the agent prepared.
+  // What came by itself to the place of what was being read takes no press for a moment (home-view.js), and this is over its button: the same one, that its agent changed or that something changed; or another one.
+  turned: { rewritten: "Tu agente lo ha cambiado. Léelo otra vez antes de decir que sí.", changed: "Algo de esto ha cambiado. Léelo otra vez antes de decir que sí.", other: "Esto es otra cosa: lo que leías ya no está. Léelo antes de decir que sí." },
   rewritten: "Tu agente lo ha cambiado. Aquí siguen tus palabras, y las suyas están en «Volver a las de tu agente». Mira a quién va antes de decir que sí.",
   problems: {
     reply: "Escribe la respuesta en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",

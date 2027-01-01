@@ -85,7 +85,7 @@
 .ok-work .ok-changes-do .ok-btn:hover { background: color-mix(in srgb, var(--on-lead) 13%, transparent); }
 .ok-work .ok-changes-do .ok-btn.is-primary { border-color: transparent; background: var(--on-lead); color: var(--lead); }
 .ok-work .ok-changes-do .ok-btn.is-primary:hover { background: color-mix(in srgb, var(--on-lead) 88%, var(--lead)); }
-.ok-work .ok-changes-do .ok-btn:disabled { opacity: 0.55; }
+.ok-work .ok-changes-do .ok-btn:is(:disabled, [aria-disabled="true"]) { opacity: 0.55; }
 .ok-changes-foot :focus-visible { outline-color: currentColor; }
 /* What has just been done is said over the foot of the page (work.css): the buttons stay above it, and nothing of the list goes on under them. */
 .ok-work .ok-home:has(.ok-done) > .ok-home-lead > .ok-lead.is-whole:has(> .ok-changes) { padding-bottom: 0; }
