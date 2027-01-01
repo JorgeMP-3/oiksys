@@ -126,6 +126,10 @@ Only Slack gets `client_name` to match the channel.
 An inaccessible client and an unknown one give 404. The corresponding agent pass accepts no query.
 The same contacts come from its authorized live call. Both paths check again before delivering anything.
 
+On a [Citas read](oiksys-app-reads-v1.md#next-appointment) the client scope is in `clientes`. A range adds
+`input` with either `period` or both `from_date` and `to_date` from the live call. Only when the portal reads for
+a private page does Citas receive `input: {by_client: true}` instead. A request for one client's next appointment has no `input`.
+
 ```json
 {"schema_version": "oiksys.identity.v1",
  "user": {"id": "<uuid>", "member_type": "team", "email": null, "email_verified": false, "language": "es"},

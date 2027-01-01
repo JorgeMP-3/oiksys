@@ -6,7 +6,7 @@ export const exact = (row, fields) => row && typeof row === "object" && !Array.i
   && Object.keys(row).length === fields.length && fields.every(field => Object.hasOwn(row, field));
 
 /** What a read may ask for. */
-export const INPUTS = ["client", "who", "where", "since"];
+export const INPUTS = ["client", "who", "where", "since", "period", "from_date", "to_date"];
 /** The agent says each thing that the read declares, and no other. Of the ones with `optional`, one at least. */
 export function inputOf(op, given) {
   const some = Object.keys(op.input).filter(name => op.input[name].optional);
@@ -15,7 +15,11 @@ export function inputOf(op, given) {
     const has = Object.hasOwn(given, name), value = given[name], spec = Object.hasOwn(op.input, name) ? op.input[name] : null;
     if (has ? !spec : spec && !spec.optional) invalid();
     if (has && spec.type === "choice") { if (!spec.values.includes(value)) invalid(); continue; }
+    if (has && spec.type === "date") { if (!realDay(value) || !value.startsWith("20")) invalid(); continue; }
     if (has && (typeof value !== "string" || !value.trim() || value.length > spec.maxLength || /[\p{Cc}\p{Cf}]/u.test(value))) invalid();
+  }
+  if (given.from_date !== undefined || given.to_date !== undefined) {
+    if (given.period !== undefined || !given.from_date || !given.to_date || given.from_date > given.to_date) invalid();
   }
 }
 

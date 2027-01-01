@@ -346,7 +346,8 @@ export class AppReads {
     const clients = await this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
       const allowed = await this.access(tx, call);
-      if (op.por_cliente !== false && !allowed.length) hidden();
+      // With both read permissions but no active clients, a calendar is empty. A disabled program is still hidden.
+      if (op.por_cliente !== false && !allowed.length && (!op.input.period || !(await programState(tx, op.dueno)).enabled)) hidden();
       call.programVersion = await requireProgram(tx, op.dueno);
       return allowed;
     });

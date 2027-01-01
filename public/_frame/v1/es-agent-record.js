@@ -32,7 +32,7 @@ const OTHER = { doubt: (clients, n) => one(n, `De un cambio de ${clients} no se 
 const MADE = { made: (n) => one(n, "1 hecho", `${n} hechos`), left: (n) => one(n, "1 sin hacer", `${n} sin hacer`) }, of = (change, personal) => ({ ...MADE, ...OTHER, ...(personal ? MESSAGE : {}), ...CHANGES[change.split("@")[0]] });
 const is = ({ change, personal }, state) => of(change, personal).is?.[state];
 /** What an application was asked for, and what that does not say. */
-const ASKED = { "plane-tasks": phrase`Se sabe que preguntó por las tareas de este cliente, no cuáles vio.`, appointments: phrase`Se sabe que preguntó por la próxima cita de este cliente, no si había alguna.`,
+const ASKED = { "plane-tasks": phrase`Se sabe que preguntó por las tareas de este cliente, no cuáles vio.`, appointments: phrase`Se sabe que consultó las citas de este cliente, no si había alguna.`,
   oiksys: phrase`Se sabe que en su búsqueda salió algo de este cliente, no qué.`, "oiksys-home": phrase`Se sabe que leyó en Inicio algo de este cliente, no qué.` };
 
 export default catalogue({

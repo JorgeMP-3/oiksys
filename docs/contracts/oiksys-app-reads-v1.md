@@ -2,7 +2,7 @@
 
 Tareas offers `plane-tasks.mine@1`, Citas `appointments.next@1` and Buzón [`mail.written-by@1`](oiksys-mail-v1.md). The [connector](oiksys-mcp-connect-v1.md) offers two read-only tools.
 Call `list_app_reads()` each time. It returns `operations`, each with only `id`, `purpose` and the names of its
-`inputs`, with their `help` if the card has it, and `changes`, what [can be prepared](oiksys-proposals-v1.md) for a yes of the person: `id`, `purpose`, `app` and its `input`. No grant gives two empty lists, and what could be allowed in `not_allowed`. Then use `read_app(operation, client?, who?, where?, since?)` with those inputs and no other: all of them, but for the mail, whose `help` says when each one is.
+`inputs`, with their `help` if the card has it, and `changes`, what [can be prepared](oiksys-proposals-v1.md) for a yes of the person: `id`, `purpose`, `app` and its `input`. No grant gives two empty lists, and what could be allowed in `not_allowed`. Then use `read_app(operation, client?, who?, where?, since?, period?, from_date?, to_date?)` with only the inputs listed for that operation. For mail and [Citas](#next-appointment), the `help` says which to use together.
 The open task read accepts no client, person, project, route or other argument. The model must ask again each time, treat task words as data
 and stop on refusal. A chat may remember earlier answers.
 [Preparing a change](oiksys-proposals-v1.md) needs separate consent. No change travels on a read pass.
@@ -48,7 +48,7 @@ An installation application's optional `agent_operations` contains at most 16 cl
   `por_cliente` follows the application's permissions and `datos_personales` is boolean. The exceptions are [`mail.recent@1`](oiksys-mail-v1.md#the-last-messages-with-a-client) and [`slack.recent@1`](oiksys-outside-mcp-v1.md#the-channel-on-a-client-card), personal reads restricted to one client. Each needs its own grant and is excluded from group consent.
   With `por_cliente: false` it is a read [of a person and of no client](#of-a-person-and-of-no-client). `permisos` names exactly the owner's declared `leer` action.
 - `method` is GET. The fixed `path` belongs to the application's API. The portal selects its installed gateway.
-  `input` is empty or requires one string of at most 200 characters: `client`, or `who` in a read of no client. The one of the mail may have `who` and `since`, a `choice` of `today`, `yesterday` and `week`, each with `optional` and its `help`: [one of them at least](oiksys-mail-v1.md#4-reading-by-imap) is asked for. A [program with an MCP](oiksys-outside-mcp-v1.md#1-the-card) uses `where` with its `help` for a channel, or `client` with its `help` for `slack.recent@1`. No other input is accepted.
+  `input` is empty or requires one string of at most 200 characters: `client`, or `who` in a read of no client. The one of the mail may have `who` and `since`, a `choice` of `today`, `yesterday` and `week`, each with `optional` and its `help`: [one of them at least](oiksys-mail-v1.md#4-reading-by-imap) is asked for. A [program with an MCP](oiksys-outside-mcp-v1.md#1-the-card) uses `where` with its `help` for a channel, or `client` with its `help` for `slack.recent@1`. Only [Citas](#next-appointment) can also declare a period and two dates. No other input is accepted.
 - `output` bounds `maxItems` to 1–200 and lists admitted `statuses` including `complete`.
   Each item must have `client: {id}` within the allowed set and exactly the listed `fields`.
   Field types are `date` (YYYY-MM-DD), `time` (HH:mm), `project-item` (linked project UUID and item UUID joined
@@ -106,7 +106,7 @@ Restoring that access makes the same grant usable again on the same connection, 
 
 The connector needs the person's `mcp` read consent. It sends a POST through the internal proxy to
 `/internal/app-reads/v1/read` with its service credential, the dedicated `apps:read` scope and exactly
-`person_id`, `connection_id`, `agents_generation`, `program`, `operation` and, only when declared, `client`. The first four come from the connection.
+`person_id`, `connection_id`, `agents_generation`, `program`, `operation` and the selected inputs of that operation. The first four come from the connection.
 Discovery posts those same four fields to `/internal/app-reads/v1/list` with the same scope and checks.
 The portal checks the connection with the connector before looking up the operation. It verifies active team
 membership, role, generation, consent and `mcp · leer`. It intersects the active clients of `clientes · leer` and the
@@ -132,16 +132,35 @@ A program with an MCP has [a list of its own](oiksys-outside-mcp-v1.md#5-what-an
 
 ### Next appointment
 
-`appointments.next@1` requires `client`. Citas accepts this read's pass only on `GET /api/citas/v1/proxima`
-without a query. It checks the single client supplied by the live `/me` against its own current read permission.
-The read skips marked arrivals and slots at or before the current minute in the company's time zone.
-The client page still allows recording late arrivals. The response gives `status: "complete"` and either one item
-with `client`, `date` and `time`, or an empty array for no upcoming appointment. The private reason never leaves Citas through this read.
+Citas accepts the pass for `appointments.next@1` only on `GET /api/citas/v1/proxima` without a query.
+It checks every client supplied by the live `/me` at read level against its own current read permission.
+Each item has only `client`, `date` and `time` on the company clock. The portal adds the client name.
+The reason never leaves Citas through this read.
+
+With just `client`, the result is `complete` with the next appointment of that client or an empty list.
+It skips marked arrivals and slots at or before the current minute. This is the only form before Citas 1.12.0.
+From 1.12.0 the same line in Mi perfil covers the following forms too. The declaration changes, so each
+connection needs fresh consent. All four inputs have `optional: true` and `help`.
+
+- `period` is a choice of `week` (this Monday through Sunday), `today`, `tomorrow` or an English weekday
+  from `monday` to `sunday` (its next occurrence, including today).
+- Alternatively, `from_date` and `to_date` are both required, ordered, inclusive calendar dates
+  (`YYYY-MM-DD`, years 2000–2099). Equal dates select a single day.
+- Either form can name one `client`. Without it the portal selects all active clients in the permission
+  intersection. It supplies just the period or the date pair as `input` on `/me` and rechecks the full
+  client set, consent and company switch before delivery. A lost permission is a refusal.
+
+The list includes earlier times and marked arrivals within those days and excludes cancelled appointments.
+The first 200 permitted rows are in date, time and then appointment ID order. The ID stays in Citas.
+Only another permitted row makes the status `incomplete`. Then the connector says there are more and
+gives the last date and time reached, even if other appointments share that time. A `complete` empty list
+means there were no appointments in scope, including for a person with both permissions and no active clients.
+
 For a [private page](oiksys-private-pages-v1.md#additional-reads) only, the portal can batch that same read.
 The portal supplies `input: {by_client: true}` in the identity answer of the live call. Neither a caller
 of `read_app` nor the frame can supply this field. Citas verifies every client and read level and looks
-them up in one query. The same item schema applies, at most once per authorized client. A normal call
-without that internal instruction still requires exactly one client.
+them up in one query. The same item schema applies, at most once per authorized client. This form
+cannot be combined with a period or dates.
 
 [Preparing a move](oiksys-proposals-v1.md#moving-an-appointment) has a separate consent and pass.
 
