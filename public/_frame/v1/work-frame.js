@@ -60,7 +60,7 @@ addEventListener("click", (event) => {
 // What is on its way: whoever loads the page again after a question lets it arrive (`wait`).
 const going = new Set();
 const noted = (doing) => { const over = () => going.delete(doing); going.add(doing); doing.then(over, over); return doing; };
-// Mi perfil and the first Inicio already ask for the connections. An empty activity log alone would tell us nothing.
+// Mi perfil and the first Inicio already ask for the connections, and any other page when its menu is opened. An empty activity log alone would tell us nothing.
 let connections = 0;
 async function markAgent(answer) {
   const turn = ++connections;
@@ -149,6 +149,8 @@ function person() {
     const list = $("ul", target);
     if (!list) return;
     if (!target.open) { list.replaceWith(list.cloneNode(false)); return; }
+    // Whoever has none connected reads here how to do it. A page that has asked for them already does not ask again.
+    if (!connections) read("/api/bff/v1/agents").catch(() => {});
     // It may be on its way when the page is left. Below it there is always the way to the whole record.
     const menu = await import("./agent-menu.js").catch(() => null);
     if (menu && list.isConnected && target.open) await menu.showLatest(list, read);

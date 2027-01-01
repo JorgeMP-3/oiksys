@@ -28,6 +28,141 @@ The connector asks the agent to say the name and the place instead of saying tha
 in `operations` or `changes`, with `allowed: false`, no input, and a `purpose` that says after its name that it is off and who allows it, and where. Codex reads an answer with a program that it writes, and shows its model
 only the rows that it looked for: with the name in another list, it told a person that their account had no permission. A portal of before sends neither the field nor its `id`, and then the connector answers as before.
 
+## Who can ask for what
+
+A guest gets nothing. Every row requires a current team connection and `mcp:leer`.
+Preparing changes also takes `mcp:editar`, MCP write consent and read access to that app.
+For client work in the portal the person also needs `clientes:leer` on that active client. Context edits need context read access.
+A question, message or draft needs `mcp:editar` to prepare. No preparation sends or approves anything.
+For requests the asking person can read their own. The answering area needs context edit or confirm rights.
+The walk uses client questions. Office questions without a client are **not looked at yet**.
+
+In **Mi perfil → Tu agente**, Read and Prepare mean the group buttons «Leer» and «Preparar cambios».
+Separate means the person presses that one line. The line is the operation ID unless another is named.
+An app read means at least one of that app's direct reads. A reply needs `mail.written-by@1`.
+Leaving an item in Inicio also needs its source read on this connection. The walk uses a letter.
+Context and MCP levels are chosen when connecting. The last two columns give the company switch
+and whether the walk cuts the connection during the answer. Install means the installation enables the feature.
+None in Switch means there is no separate program to turn off. Pending means **not looked at yet**.
+
+The walk checks guest access and loss of MCP permission on the whole tool list. For `whoami`, `page_guide`,
+`list_my_changes`, `list_client_changes` and `withdraw_change`, these two refusals on direct calls are **not looked at yet**.
+The walk checks change ownership on withdrawal, and the original connection and client on history.
+A shared calendar, a shared mailbox or a team list can legitimately return a colleague’s work.
+
+<!-- agent operations -->
+| Operation | Person | Tu agente | Client | Colleague | Guest | Switch | Cut |
+|---|---|---|---|---|---|---|---|
+| `whoami` | mcp:leer | At connection | No, identity | Own profile | None | None | Pending |
+| `list_my_changes` | mcp:leer | At connection | Per project | Own connection | None | None | Pending |
+| `list_client_changes` | mcp:leer | Source area | Per event | Own scope | None | Install | Pending |
+| `how_to_in_oiksys` | mcp:leer | At connection | No, guides | Own menu | None | None | Checked |
+| `list_app_reads` | mcp:leer | At connection | No, catalogue | Own choices | None | None | Pending |
+| `read_app` | mcp:leer | Read below | By read | By read | None | By row | By row |
+| `prepare_change` | mcp:editar | Change below | By change | By change | None | By row | By row |
+| `withdraw_change` | mcp:editar | MCP write | No, pending ID | Own connection | None | None | Pending |
+| `get_client_context` | context:leer | Context read | Yes | Shared facts | None | None | Pending |
+| `propose_client_facts` | context:editar | Context + MCP write | Yes | Own proposals | None | None | Pending |
+| `ask_area` | context:leer | Context + MCP write | Yes | Unsent is private | None | None | Pending |
+| `my_requests` | context:leer | Context + MCP write | Yes | Own or area | None | None | Pending |
+| `prepare_message` | context:leer | Context + MCP write | Yes | Own turn or area | None | None | Pending |
+| `draft_answer` | context:editar | Context + MCP write | Yes | Answering area | None | None | Pending |
+| `search_oiksys` | mcp:leer | Read oiksys.search@1 | Per source | Own results | None | oiksys | Checked |
+| `my_home` | mcp:leer | Read oiksys-home.read@1 | Per source | Own inbox | None | oiksys-home | Checked |
+| `leave_in_home` | Source read | Read oiksys-home.leave@1 + source | No, personal item | Own item | None | oiksys-home | Pending |
+| `page_guide` | mcp:leer | At connection | No, static guide | Same guide | None | Install | Pending |
+| `list_pages` | mcp:leer | Separate oiksys-pages.draft@1 | No, source | Own drafts | None | Install | Checked |
+| `read_page` | mcp:leer | Separate oiksys-pages.draft@1 | No, source | Own drafts | None | Install | Checked |
+| `write_page` | mcp:leer | Separate oiksys-pages.draft@1 | No, source | Own drafts | None | Install | Pending |
+| `plane-tasks.mine@1` | plane-tasks:leer | Read | Yes | Own assignments | None | plane-tasks | Checked |
+| `plane-tasks.team@1` | plane-tasks:leer | Separate | Yes | Open team tasks | None | plane-tasks | Checked |
+| `plane-tasks.finish@2` | plane-tasks:terminar | Prepare | Yes | Own tasks | None | plane-tasks | Checked |
+| `plane-tasks.handover@2` | plane-tasks:pasar | Prepare | Yes | Own tasks | None | plane-tasks | Checked |
+| `plane-tasks.reschedule@1` | plane-tasks:terminar | Prepare | Yes | Own tasks | None | plane-tasks | Checked |
+| `plane-tasks.copy@1` | plane-tasks:crear | Prepare | Yes | Readable source | None | plane-tasks | Checked |
+| `plane-tasks.give@1` | plane-tasks:crear | Prepare | Yes | Recipient gets no draft | None | plane-tasks | Checked |
+| `plane-tasks.search@1` | plane-tasks:leer | Read oiksys.search@1 + app read | Yes | Own assignments | None | plane-tasks | Checked |
+| `plane-tasks.home@1` | plane-tasks:leer | Read oiksys-home.read@1 + app read | Yes | Own assignments | None | plane-tasks | Checked |
+| `appointments.next@1` | appointments:leer | Read | Yes | Shared calendar | None | appointments | Checked |
+| `appointments.search@1` | appointments:leer | Read oiksys.search@1 + app read | Yes | Shared calendar | None | appointments | Checked |
+| `appointments.home@1` | appointments:leer | Read oiksys-home.read@1 + app read | Yes | Shared calendar | None | appointments | Checked |
+| `appointments.make@1` | appointments:editar | Prepare | Yes | Own draft | None | appointments | Checked |
+| `appointments.move@1` | appointments:editar | Prepare | Yes | Shared slot, own draft | None | appointments | Checked |
+| `campaigns.search@1` | campaigns:leer | Read oiksys.search@1 | Yes | Shared pieces | None | campaigns | Checked |
+| `campaigns.home@1` | campaigns:leer | Read oiksys-home.read@1 | Yes | Own decisions | None | campaigns | Checked |
+| `mail.home@1` | mail:leer + admin | Read oiksys-home.read@1 | No, registration | Admins only | None | mail | Checked |
+| `mail.written-by@1` | mail:leer | Separate | No, personal | Own + shared inboxes | None | mail | Checked |
+| `mail.recent@1` | mail:leer | Separate | Yes | Own mailbox | None | mail | Checked |
+| `mail.reply@1` | mail:responder | Prepare + mail read | No, personal | Own letter | None | mail | Checked |
+| `mail.write@1` | mail:escribir | Prepare | Contact or sender | Own draft | None | mail | Checked |
+| `slack.recent@1` | slack:leer | Separate | Yes | Own channels | None | slack | Checked |
+| `slack.channel@1` | slack:leer | Read | No, channel | Own channels | None | slack | Checked |
+| `slack.say@1` | slack:escribir | Prepare | No, channel | Own channels | None | slack | Checked |
+| `canva.comments@1` | canva:leer | Read | No, design | Own designs | None | canva | Checked |
+| `canva.comment@1` | canva:escribir | Prepare | No, design | Own designs | None | canva | Checked |
+| `telegram.say@1` | telegram:escribir | Prepare | No, teammate | Recipient gets no draft | None | telegram | Checked |
+<!-- end agent operations -->
+
+The optional Anuncios and CRM tools in the example use connection areas, outside the group buttons.
+The person also needs the same action on MCP. Deletion needs explicit consent. Guests get nothing.
+The connector checks consent, loss of permission, a guest, a second client and a permitted call up to a local
+stand-in for the provider. It also checks each tool's switch except for `undo_change`, which uses the original
+connection's record. Other tools share client scope with colleagues. Provider-specific ownership rules
+and disconnection during these calls are **not looked at yet**.
+
+<details>
+<summary>Optional connector tools</summary>
+
+<!-- optional tools -->
+| Operation | Person and area | Scope |
+|---|---|---|
+| `apply_analysis_proposal` | anuncios:editar | Per client |
+| `apply_crm_capture` | crm:editar | Per client |
+| `apply_crm_source_mapping` | crm:editar | Per client |
+| `create_analysis_comment` | anuncios:editar | Per client |
+| `delete_analysis_comment` | anuncios:borrar | Per client |
+| `dismiss_analysis_proposal` | anuncios:editar | Per client |
+| `get_analysis_accuracy` | anuncios:leer | Per client |
+| `get_analysis_ad` | anuncios:leer | Per client |
+| `get_analysis_ad_image` | anuncios:leer | Per client |
+| `get_analysis_ad_link` | anuncios:leer | Per client |
+| `get_analysis_creative_patterns` | anuncios:leer | Per client |
+| `get_analysis_crm_gap_alert` | anuncios:leer | Per client + CRM |
+| `get_analysis_dealer_results` | anuncios:leer | Per client + CRM |
+| `get_analysis_heatmap` | anuncios:leer | Per client |
+| `get_analysis_ingestion_health` | anuncios:leer | Per client |
+| `get_analysis_meta_write_preview` | anuncios:editar | Per client |
+| `get_analysis_series` | anuncios:leer | Per client |
+| `get_analysis_totals` | anuncios:leer | Per client |
+| `get_analysis_verdict_settings` | anuncios:leer | Per client |
+| `get_analysis_wall` | anuncios:leer | Per client |
+| `get_analysis_wall_readings` | anuncios:leer | Per client |
+| `get_analysis_wall_series` | anuncios:leer | Per client |
+| `get_analysis_workspace_wall` | anuncios:leer | Visible clients |
+| `get_winning_ads` | anuncios:leer | Per client |
+| `link_analysis_ad` | anuncios:editar | Per client |
+| `list_analysis_ads` | anuncios:leer | Per client |
+| `list_analysis_clients` | anuncios:leer | Visible clients |
+| `list_analysis_comments` | anuncios:leer | Per client |
+| `list_analysis_history` | anuncios:leer | Per client |
+| `list_analysis_proposals` | anuncios:leer | Per client |
+| `list_crm_service_sources` | crm:editar | Per client |
+| `preview_crm_capture` | crm:editar | Per client |
+| `preview_crm_source_mapping` | crm:editar | Per client |
+| `undo_change` | anuncios:editar or borrar | Own change |
+| `unlink_analysis_ad` | anuncios:borrar | Per client |
+| `update_analysis_comment` | anuncios:editar | Per client |
+| `update_analysis_verdict_settings` | anuncios:editar | Per client |
+<!-- end optional tools -->
+
+</details>
+
+The [walk](../../tests/every-operation.test.mjs) checks the released cards and the table above.
+The [connector](../../mcp/tests/test_every_operation.py) compares the tools it actually offers.
+Run `node test-support/operation-rows.mjs` to refresh the first table after adding a tested row.
+Run the portal walk with `node --test --test-global-setup=test-support/tmp.mjs --test-concurrency=1 tests/every-operation*.test.mjs`.
+The connector's normal pytest run includes `mcp/tests/test_every_operation.py`.
+
 ## Company switches
 
 [Administration](oiksys-config-v1.md#company-switches-for-agents) can disable a program for all agents.
