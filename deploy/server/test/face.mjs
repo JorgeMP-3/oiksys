@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 
 export const faces = tools => async function walk() {
-  const { origin, login, copy, owner, inviteFrom, invitation, follow, withCodes, enroll, arrived, newPage, newTab, signIn, submit, session,
+  const { origin, login, copy, owner, inviteFrom, invitation, follow, withCodes, enroll, arrived, newPage, newTab, signIn, signOutToDoor, submit, session,
     nextCode, seedOf, database, cli, order, row, pictures } = tools;
   const step = label => { tools.step(label); console.log("·", label); };
   const table = "authentik_stages_authenticator_webauthn_webauthndevice";
@@ -108,6 +108,18 @@ export const faces = tools => async function walk() {
     return { password, seed };
   }
   const leaves = page => page.context().clearCookies();
+  const note = async page => (await page.context().cookies(origin)).some(c => c.name === "__Host-nexo-face" && c.value === "1");
+  const person = page => page.evaluate(async () => (await (await fetch("/auth/session")).json()).user.id);
+  // Count the pages actually opened, including any chooser that flashed before the device prompt.
+  function signInPages(page) {
+    const seen = [];
+    page.on("request", request => {
+      if (!request.isNavigationRequest()) return;
+      const url = new URL(request.url());
+      if (url.origin === login && url.pathname.startsWith("/if/flow/")) seen.push(url.pathname.split("/")[3]);
+    });
+    return () => seen.splice(0);
+  }
 
   step("the first owner enters with the face, administers, and the next day the face is enough");
   const admin = await newPage(), phone = await device(admin);
@@ -123,8 +135,10 @@ export const faces = tools => async function walk() {
   await inside(admin, "admin");
   assert.equal(await administers(admin), 200);
   step("signing in again, as the portal asks before what matters, takes the face too");
-  await button(admin, "/auth/oidc/login?reauth=1");
+  const adminPages = signInPages(admin);
+  await admin.goto(origin + "/auth/oidc/login?reauth=1");
   await inside(admin, "admin");
+  assert.deepEqual(adminPages(), ["company-face"]);
   assert.deepEqual(Object.keys(saved()), [owner]);
   step("a slow server does not ask for ever: what the page tells it as it opens may end after the answer of the face");
   let notices = 0;
@@ -234,6 +248,75 @@ export const faces = tools => async function walk() {
   await leaves(blind);
   await blind.goto(origin + "/auth/oidc/login");
   await signIn(blind, ugo, ugoIs.password, ugoIs.seed);
+
+  for (const desktop of [true, false]) {
+    step((desktop ? "computer" : "phone") + ": the last successful method chooses the first page, never the person");
+    const page = await newPage({ desktop });
+    const press = async target => desktop ? target.click() : target.tap();
+    const enter = async () => {
+      await signOutToDoor(page);
+      await press(page.locator("[data-ok-login]"));
+    };
+    const who = desktop ? "Leo" : "Paz";
+    await admin.goto(origin + "/equipo/");
+    const invited = await inviteFrom(admin, who + " Taller", who.toLowerCase() + "@workshop.test", "member");
+    await device(page);
+    await enrol(page, invited.email, "member");
+    assert.ok(await note(page));
+    const pages = signInPages(page);
+    // Let the portal session expire while the provider still knows the person.
+    await page.context().clearCookies({ name: "__Host-nexo" });
+    await page.goto(origin + "/next/");
+    await press(page.locator("[data-ok-login]"));
+    await inside(page, "member");
+    assert.deepEqual(pages(), []);
+    assert.equal(await person(page), invited.user_id);
+
+    await enter();
+    await inside(page, "member");
+    assert.deepEqual(pages(), ["company-face"]);
+    assert.equal(await person(page), invited.user_id);
+
+    // A browser that requires a press on this page declines the first request.
+    await page.addInitScript(() => {
+      const get = navigator.credentials.get.bind(navigator.credentials);
+      navigator.credentials.get = options => navigator.userActivation.isActive ? get(options)
+        : Promise.reject(new DOMException("A press is needed", "NotAllowedError"));
+    });
+    await enter();
+    await failed(page, true);
+    await press(page.locator(".pf-c-form button:visible"));
+    await inside(page, "member");
+    assert.deepEqual(pages(), ["company-face"]);
+
+    // Cancelling the window gives the same answer. The password link must not loop.
+    await enter();
+    await failed(page, true);
+    await press(other(page));
+    await signIn(page, ugo, ugoIs.password, ugoIs.seed);
+    assert.deepEqual(pages(), ["company-face", "company-login"]);
+    assert.equal(await person(page), people.ugo.user_id);
+    assert.equal(await note(page), false);
+
+    await enter();
+    await press(page.locator('a[data-ouia-component-id="passwordless"]:visible'));
+    await failed(page, true);
+    await press(page.locator(".pf-c-form button:visible"));
+    await inside(page, "member");
+    assert.deepEqual(pages(), ["company-login", "company-face"]);
+    assert.equal(await person(page), invited.user_id);
+    assert.ok(await note(page));
+
+    // The same browser can be left without a device API.
+    await signOutToDoor(page);
+    const unsupported = await newTab(page);
+    await unsupported.addInitScript(() => { delete Navigator.prototype.credentials; });
+    await unsupported.goto(origin + "/auth/oidc/login");
+    await failed(unsupported, true);
+    await press(other(unsupported));
+    await unsupported.locator('input[autocomplete="current-password"]:visible').waitFor();
+    await page.context().close();
+  }
 
   step("a key of another company with the same address opens nothing");
   const stranger = await newPage();

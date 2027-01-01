@@ -196,7 +196,13 @@ The [standalone server](../install.md) brings its own gateway, for its Authentik
 
 - **It asks everybody for the second factor**, whatever the role or the person has. `grupo-mfa` is answered and changes
   nothing. A passkey counts as both, because it is a device and the face, the fingerprint or the PIN that opens it. The `amr`
-  is `["webauthn", "mfa"]`.
+  in this release of Authentik is `["user", "mfa"]` for a passkey and `["pwd", "mfa"]` for a password and a code.
+- **The browser remembers only which page to open first.** After a successful passkey sign-in the portal sets
+  `__Host-nexo-face=1` for a year (Secure, HttpOnly, SameSite=Lax, Path=/). It survives sign-out. The next successful
+  sign-in with a password or an unrecognised method removes it. No identity or credential is stored in this cookie.
+  The portal still starts at the provider's authorization endpoint. When `oiksys_face=1` is present the proxy changes
+  only its redirect to the sign-in form, selecting the existing passkey page. An open session, explicit reauthentication,
+  checks, lifetime and attempt limits work as before. The password alternative returns directly to the form.
 - **An enrolment starts with a passkey, and offers a password and codes** on its first page and on the one that asks for the
   face. Each account has one of the two. The passkey is the whole enrolment: it signs the person in.
 - **A device that has not checked the person does not count.** Authentik saves a passkey without looking at that, so the flow

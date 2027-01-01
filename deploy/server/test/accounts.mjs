@@ -117,9 +117,9 @@ function watch(page) {
   return page;
 }
 const newTab = async page => watch(await page.context().newPage());
-async function newPage() {
+async function newPage({ desktop = false } = {}) {
   const context = await browser.newContext({ ignoreHTTPSErrors: !withFace && !new URL(origin).port, locale: "es-ES",
-    ...(withFace ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : sharedBrowser ? devices["iPhone 13"] : { viewport: { width: 1440, height: 960 } }) });
+    ...(withFace && !desktop ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : sharedBrowser ? devices["iPhone 13"] : { viewport: { width: 1440, height: 960 } }) });
   await context.route(/^https?:/, route => {
     const target = new URL(route.request().url()).origin;
     if (target === origin || target === login) return route.continue();
@@ -455,7 +455,7 @@ async function source(page) {
   assert.equal(actual, createHash("sha256").update(await readFile(release + "source.tar.gz")).digest("hex"));
 }
 
-async function signOut(admin) {
+async function signOutToDoor(admin) {
   step = "sign out of both the portal and Authentik";
   // Make a slow profile session deterministic. The button must only become usable once wired.
   await admin.route(origin + "/auth/session", async route => {
@@ -468,6 +468,10 @@ async function signOut(admin) {
   assert.equal((await signedOut).status(), 200);
   await admin.locator("[data-ok-login]").waitFor();
   assert.equal((await session(admin)).status, 401);
+}
+
+async function signOut(admin) {
+  await signOutToDoor(admin);
   await admin.locator("[data-ok-login]").click();
   await loginField(admin).waitFor();
   assert.equal(new URL(admin.url()).origin, login);
@@ -576,7 +580,7 @@ async function inviteFrom(admin, name, email, role) {
 // Whoever has a phone enters with the face, the fingerprint or the PIN. The first owner too.
 async function checkFaces() {
   const walk = faces({ origin, login, copy, owner: settings.FIRST_ADMIN, inviteFrom, invitation, follow, withCodes, enroll, arrived: inside,
-    newPage, newTab, signIn, submit, session, nextCode, seedOf, database, cli, order, row, pictures, step: label => { step = label; } });
+    newPage, newTab, signIn, signOutToDoor, submit, session, nextCode, seedOf, database, cli, order, row, pictures, step: label => { step = label; } });
   await walk();
 }
 
