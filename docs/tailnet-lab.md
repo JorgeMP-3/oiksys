@@ -58,7 +58,7 @@ Ask the server operator to be available until the owner has signed in.
    done
    ```
 
-   On the phone open the inbox at `https://school.music.ts.net:8473/` and tap **Activar mi cuenta** in the
+   On the phone open the inbox at `https://school.music.ts.net:8473/` and tap **Abrir mi cuenta** in the
    owner's message. Sign-in uses port 8472. Follow [First account and invitations](install.md#first-account-and-invitations).
    The portal opens at `https://school.music.ts.net:8471/`. Use **Salir** and sign in again.
 

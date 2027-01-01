@@ -29,11 +29,12 @@ export default {
   words: { label: "¿Cómo llamáis a los clientes?", common: ["cliente", "paciente", "alumno", "socio", "obra", "expediente"], other: "Otra palabra", one: "Uno", many: "Varios", gender: "Se dice", m: (many) => `los ${many}`, f: (many) => `las ${many}`,
     examples: ["Nuevo cliente", "Todos los clientes", "¿De qué cliente es?", "Ningún cliente se llama así."], missing: "Escribe la palabra, para uno y para varios.", invalid: "En minúsculas y solo con letras: paciente, obra nueva." },
   look: {
-    title: name => `Así se ve ${name}`, entry: "Al entrar", heading: "Entra a tu espacio de trabajo", login: "Entrar",
-    // The activation title, invitation button and subject match deploy/server/iam/es.json.
-    invitation: "Cuando entra alguien nuevo", place: name => `Tu cuenta de ${name}`,
+    title: name => `Así se ve ${name}`,
+    // Shown as it is read where somebody arrives, and tests/company-model.test.mjs compares both: the door of every day (es.js, `entry`), or an invitation that carries no name (deploy/server/iam/es.json).
+    entry: "Al entrar", headline: "Todo tu trabajo, bajo un mismo techo.", heading: name => `Entra en ${name}`, text: "Con tu cuenta de siempre.", login: "Entrar",
+    invitation: "Cuando entra alguien nuevo", place: name => `Ya tienes sitio en ${name}`,
     who: name => `Te ha invitado ${name}`, today: hour => `Hoy a las ${hour}`,
-    start: "Entra sin contraseña", unlock: "Usa la cara, la huella o el PIN de este aparato.", open: "Activar mi cuenta",
-    bar: "Arriba, en todas las páginas", reads: "Donde sale la palabra", mail: "En el correo de una invitación", sender: (who, name) => `${who}, de ${name}`, subject: name => `Activa tu cuenta de ${name}`,
+    start: "Entra sin contraseña", unlock: "Este aparato te pedirá lo mismo que al desbloquear la pantalla.", open: "Abrir mi cuenta",
+    bar: "Arriba, en todas las páginas", reads: "Donde sale la palabra", mail: "En el correo de una invitación", sender: (who, name) => `${who}, de ${name}`, subject: name => `Ya puedes entrar en ${name}`,
   },
 };
