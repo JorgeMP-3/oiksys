@@ -51,18 +51,40 @@ for (const { name, context, launch, wide } of browsers().filter(one => one.name.
     await row("Nora Vidal").getByRole("link").click();
     await title.filter({ hasText: "Nora no ve tres clientes" }).waitFor();
     assert.equal(await page.getByRole("button", { name: "Dar La oficina a Nora" }).isEnabled(), true);
+  });
+});
 
-    // The short record uses the same words for sign-in and the server as the full record.
-    const at = Date.now() + 1000;
-    for (const [i, [actor, action]] of [["bff:list", "user_created"], [HUGO, "email_cleared_unverified"], [HUGO, "email_set"], [HUGO, "new_account_event"]].entries()) {
-      await company.db.run("INSERT INTO oiksys_identity_audit (at,actor,action,user_id) VALUES ($1,$2,$3,$4)", [at + i, actor, action, HUGO]);
-    }
-    await page.goto(company.address + "/equipo/?abre=" + HUGO);
+for (const { name, context, launch } of browsers().filter(one => one.name.startsWith("chromium"))) test(`${name}: a person's history and the role that comes back with them`, { timeout: 120_000, skip: !launch }, async t => {
+  const company = await start();
+  t.after(company.close);
+  const browser = await launch();
+  t.after(() => browser.close());
+  await firstWeek(company);
+  const at = Date.now() + 1000;
+  for (const [i, [actor, action]] of [["bff:list", "user_created"], [HUGO, "email_cleared_unverified"], [HUGO, "email_set"], [HUGO, "new_account_event"]].entries()) {
+    await company.db.run("INSERT INTO oiksys_identity_audit (at,actor,action,user_id) VALUES ($1,$2,$3,$4)", [at + i, actor, action, HUGO]);
+  }
+  await openOn(t, { browser, context, origin: company.address, path: "/equipo/?abre=" + HUGO, ready: ".adp-lately" }, async ({ page, api }) => {
     const latest = page.locator(".adp-lately");
     await latest.getByText("Se actualizó el correo de Hugo al entrar").waitFor();
     assert.deepEqual(await latest.locator("li > time + span").allTextContents(), [
       "Hugo hizo un cambio", "Se actualizó el correo de Hugo al entrar", "Se quitó el correo de Hugo al entrar", "Quien lleva el servidor creó la cuenta de Hugo",
     ]);
+
+    const membership = "/api/admin/membership";
+    assert.equal((await api(membership, "PUT", { user_id: HUGO, member_type: "client" })).status, 200);
+    assert.equal((await api(membership)).body.people.find(one => one.user_id === HUGO).stored_role, "member");
+    await page.reload();
+    await page.getByRole("button", { name: "Pasar al equipo" }).click();
+    const dialog = page.getByRole("dialog"), warning = dialog.getByText("Al guardar recuperará el puesto de Equipo y sus accesos personales.");
+    await warning.waitFor();
+    await dialog.getByRole("radio", { name: "De fuera del equipo" }).check();
+    assert.equal(await warning.count(), 0);
+    await dialog.getByRole("radio", { name: "Del equipo", exact: true }).check();
+    await warning.waitFor();
+    await dialog.getByRole("button", { name: "Guardar" }).click();
+    await page.locator(".adp-lin").filter({ hasText: "Equipo." }).waitFor();
+    assert.equal((await api(membership)).body.people.find(one => one.user_id === HUGO).stored_role, undefined);
   });
 });
 

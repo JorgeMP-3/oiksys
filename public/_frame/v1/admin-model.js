@@ -319,7 +319,8 @@ export function peopleOf(answers, { me, issuer = null, local = false, accounts: 
       whatsapp: whatsapp?.state ? whatsapp : null, adopted, waiting: false, ...more });
   };
   for (const user of users) add(user.id, user.display_name, { role: typeof user.role === "string" ? user.role : null, owner: user.is_owner, manages: user.can_manage_roles === true || types.get(user.id)?.owner_only === true, proposed: typeof user.proposal?.proposed_role === "string" ? user.proposal.proposed_role : null });
-  for (const guest of list(answers.guests?.clients)) if (isUuid(guest?.id)) add(guest.id, guest.display_name, { guest: true });
+  // The saved role is only for the question about coming back. It is never a guest's effective role.
+  for (const guest of list(answers.guests?.clients)) if (isUuid(guest?.id)) add(guest.id, guest.display_name, { guest: true, storedRole: types.get(guest.id)?.stored_role });
   // Whoever has an account and has never come in is in no list of people: the accounts and those of Plane know them.
   const accounts = new Map(list(answers.accounts?.identities).map((row) => [row.id, row])), nameIn = (id) => nameOf(types.get(id)?.name) || planeName(plane?.get(id));
   for (const { user_id: id } of list(answers.adopted?.people)) if (isUuid(id) && !rows.has(id)) add(id, nameIn(id), { waiting: true });

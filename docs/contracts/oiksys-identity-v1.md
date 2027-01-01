@@ -186,7 +186,9 @@ Without Plane it is always `1`. Another value stops the start.
 
 - `GET` gives `{"people": [{"user_id", "name", "is_owner", "owner_only", "member_type"}]}`. `member_type` is `null` for somebody not
   classified. `owner_only` marks configured owners and people with a stored administrator role, even while guests.
-  Changing their classification needs an owner (403 `forbidden` otherwise).
+  Changing their classification needs an owner (403 `forbidden` otherwise). A guest with a saved team role also has
+  `stored_role`, the ID of the role that applies again with their personal grants when they rejoin the team.
+  It does not apply while they are a guest.
 - `PUT {"user_id", "member_type"}` classifies: 200 with both. 400 `invalid_membership`, also to make an owner a guest,
   whoever asks; 404 `not_found`; 503 `membership_unavailable` if the accounts service could not require their second
   factor. The errors are `{"error": "<code>"}`. It counts on the next request, and is logged.

@@ -214,6 +214,13 @@ test("whoever has an account and has never come in is in the list, with the mail
   assert.deepEqual([bea.status, groupOf(bea, null), does.adopted, does.role, does.off], ["waiting", "team", true, true, true]);
 });
 
+test("the role shown before a guest returns grants them nothing while they are outside", () => {
+  const [guest] = peopleOf({ guests: { clients: [{ id: ANA, display_name: "Ana" }] },
+    membership: { people: [{ user_id: ANA, member_type: "client", stored_role: "studio" }] } }, agency);
+  assert.deepEqual([guest.storedRole, guest.role, mayDo(guest, boss, all).permit], ["studio", null, false]);
+  assert.deepEqual(listOf(listed(), guest), []);
+});
+
 test("who has come in and nobody has said where they are from waits for somebody to say it, with Plane too", () => {
   const read = { roles: known(), guests: { clients: [] }, accounts: { identities: [{ id: ANA, status: "active", issuer: ISSUER, subject: "2", last_seen: 5 }, { id: NEW, status: "disabled" }] }, membership: { people: [{ user_id: ANA, name: "Ana", is_owner: false, member_type: null }, { user_id: NEW, name: "", member_type: null }] } };
   assert.deepEqual(peopleOf(read, agency).map((one) => [one.name, asks(one, null)]), [["Ana", "unknown"], ["Olga", null]]);

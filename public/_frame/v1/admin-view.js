@@ -206,7 +206,8 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     },
     role: (form) => html`${picks(A.facts.role, admin.givable().map((one) => [one.id, one.label, one.id === form.person.proposed && one.id !== form.person.role ? f.role.proposed : ""]), form.role, (id) => admin.change({ role: id }))}${notGiven()}${opens(form.role)}`,
     level: (form) => html`${picks(A.roles.levelLegend, LEVELS.map((id) => [id, A.levels[id]]), form.level, (id) => admin.change({ level: id }))}<p class="ok-fill-note">${p.affects(form.people.map(name))}</p>`,
-    type: (form) => picks(A.facts.status, [["team", f.type.team], ...(form.person.owner ? [] : [["client", f.type.client]])], form.type, (id) => admin.change({ type: id })),
+    type: (form) => html`${picks(A.facts.status, [["team", f.type.team], ...(form.person.owner ? [] : [["client", f.type.client]])], form.type, (id) => admin.change({ type: id }))}
+      ${form.person.guest && form.type === "team" ? html`<p class="ok-fill-note" role="status">${f.type.back(form.person.storedRole && roleName(form.person.storedRole))}</p>` : nothing}`,
     link: (form) => written(form, "subject", f.link.subject, { max: 40 }), whatsapp: (form) => written(form, "number", f.whatsapp.number, { type: "tel", max: 20, mode: "tel" }),
     permit: (form) => (form.changes ? nothing : permitForm(form)),
   };

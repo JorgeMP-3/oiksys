@@ -8200,6 +8200,10 @@
                             "type": "boolean",
                             "description": "Changing this person's classification requires an owner, including when a guest has a stored administrator role."
                           },
+                          "stored_role": {
+                            "type": "string",
+                            "description": "Only for guests with a saved team role. It applies again on rejoining the team."
+                          },
                           "member_type": {
                             "type": [
                               "string",
