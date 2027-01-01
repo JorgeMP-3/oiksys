@@ -6,6 +6,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import { face } from "./faces.js";
 import { callsIn } from "./proposals-model.js";
 import { wholeBox } from "./whole-box.js";
+import { headOf } from "./yours.js";
 
 export function outsideMessage(list, words, changes, disabled) {
   const [{ message, text, items }] = list.parts, says = message.from ? words.says(message.from) : null;
@@ -15,8 +16,8 @@ export function outsideMessage(list, words, changes, disabled) {
     ${message.from && list.good ? nothing : html`<p>${words.program} ${message.account ? html`<bdi>${message.account}</bdi>` : nothing}</p>`}
     ${message.from ? html`<p class="ok-message-to">${face(items?.[0]?.who[0] ?? { name: message.where }, "l")}<span>${message.place} <strong><bdi>${message.where}</bdi></strong></span></p>` : html`<p>${message.place} <strong><bdi>${message.where}</bdi></strong></p>`}
     ${says ? html`<p class="ok-message-from"><bdi>${says}</bdi></p>` : nothing}
-    ${list.state === "prepared" ? html`<label class="ok-field">${words.words}
-      <textarea class="ok-input" rows="4" maxlength="2048" required ?disabled=${disabled} .value=${changes.draft(list)} @input=${write} ${wholeBox()}></textarea></label>`
+    ${list.state === "prepared" ? html`<div class="ok-field">${headOf(words.words, "ok-own-words", list, changes, disabled)}
+      <textarea id="ok-own-words" class="ok-input" rows="4" maxlength="2048" required ?disabled=${disabled} .value=${changes.draft(list)} @input=${write} ${wholeBox()}></textarea></div>`
       : html`<p class="ok-panel-text">${text}</p>`}
     ${message.adds && list.state === "prepared" ? html`<p class="ok-quiet">${message.adds}</p>` : nothing}
   </section>`;

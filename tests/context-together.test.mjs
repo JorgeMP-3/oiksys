@@ -35,8 +35,13 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=empleado", ready: ".ok-list-area" }, async ({ page: hisPage, api }) => {
       const me = await whoIs(api);
       const parts = (page) => { const known = page.locator('[data-block="context"]'), form = known.locator(".ok-known-new"); return { known, form, texts: known.locator(".ok-known"), one: (title) => known.locator(".ok-known", { hasText: title }), done: page.locator(".ok-done"), press: (label, on = form) => on.getByRole("button", { name: label, exact: true }) }; };
-      const open = async (page) => { await page.goto(address); await parts(page).form.locator("textarea").waitFor(); }, his = parts(hisPage), hers = parts(herPage);
-      const write = async ({ form }, title, text) => { await form.locator("textarea").fill(text); await form.locator("input").fill(title); };
+      const his = parts(hisPage), hers = parts(herPage);
+      const write = async ({ known, form }, title, text) => {
+        await known.getByRole("button", { name: "Apuntar algo" }).click();
+        await form.locator("input").fill(title);
+        await form.locator("textarea").fill(text);
+      };
+      const actions = async () => (await his.form.getByRole("button").allInnerTexts()).map(label => label.replace(/\s+Esc$/, ""));
       /** He comes back to the page, and it reads what the others have done. */
       const reads = async () => { const read = hisPage.waitForResponse((answer) => answer.url().endsWith(at)); await hisPage.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await read; };
       /** What a finger would press: where a button is, and whether that place is still of the same one. */
@@ -46,16 +51,16 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
 
       // Without the permission to confirm there is one button, as always.
       await may(me, ALL.slice(0, 3));
-      await open(hisPage);
+      await hisPage.goto(address);
       await write(his, "Cómo se piden las vacaciones", "Se piden a Jorge, antes del día 20 del mes de antes.");
-      assert.deepEqual(await his.form.getByRole("button").allInnerTexts(), ["Descartar", "Guardar"]);
+      assert.deepEqual(await actions(), ["Guardar", "Dejarlo", "Descartar"]);
       await may(me, ALL);
       await hisPage.reload();
       await his.press(BOTH).waitFor();
-      assert.deepEqual(await his.form.getByRole("button").allInnerTexts(), [BOTH, LATER, "Descartar"], "what was half written is there, and nothing is known yet of this client");
+      assert.deepEqual(await actions(), [BOTH, LATER, "Dejarlo", "Descartar"], "what was half written is there, and nothing is known yet of the office");
 
       // Both at the same moment, each from their page. The first thing of the client, and one press.
-      await open(herPage);
+      await herPage.goto(address);
       await write(hers, "Cómo se reserva la furgoneta", "Te apuntas en la libreta de la entrada.");
       await Promise.all([his.press(BOTH).click(), hers.press(BOTH).click()]);
       for (const [who, title] of [[his, "Cómo se piden las vacaciones"], [hers, "Cómo se reserva la furgoneta"]]) {
@@ -85,7 +90,8 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
       assert.ok(order.indexOf("Quién abre los sábados") > order.indexOf("La impresora grande se para"), order.join(", "));
       if (!phone) await confirm.hover(); else await confirm.scrollIntoViewIfNeeded();
       const his_ = await place(confirm);
-      // She confirms the one that is over his, and it loses its button.
+      assert.equal(await under(his_), "Confirmar: La impresora grande se para");
+      // She confirms two of hers. Neither change should move the button in sight.
       await confirms(first); await confirms(early);
       await reads();
       await his.one("Dónde aparca una visita").getByText(/^Lo confirmó Lucía/).waitFor();
@@ -122,10 +128,11 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
       await last.getByText("Lo confirmaste hoy", { exact: true }).waitFor();
       assert.equal(await last.getByText("Lo último confirmado").count(), 0);
 
-      // The search is over the page of a client, also on a phone, and finds what has just been written.
-      const search = hisPage.locator(".ok-search-open").filter({ visible: true });
+      // The search is in the top bar on a computer and the bottom bar on a phone.
+      const search = hisPage.locator(phone ? ".ok-bar .ok-search-open" : ".ok-topbar .ok-search-open").filter({ visible: true });
       const { y, width: wide, height, x } = await search.boundingBox();
-      assert.ok(y < 80 && x + wide <= width && (!phone || (wide >= 44 && height >= 44)), JSON.stringify({ x, y, wide, height }));
+      const bottom = hisPage.viewportSize().height, inBar = phone ? y + height >= bottom - 80 && wide >= 44 && height >= 44 : y < 80;
+      assert.ok(inBar && x >= 0 && x + wide <= width && y >= 0 && y + height <= bottom, JSON.stringify({ x, y, wide, height }));
       await search.click();
       await hisPage.keyboard.type("cinta roja");
       await hisPage.locator(".ok-search-layer, .ok-search-panel").filter({ visible: true }).getByText("Dónde está la segunda llave").first().waitFor();

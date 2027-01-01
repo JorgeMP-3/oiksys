@@ -172,7 +172,12 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   async function start() {
     if (state.list.kind === "down") set({ list: { kind: "loading", clients: [] } });
     if (state.registered === "down") set({ registered: null });
-    if (await readList()) { readBlocks(); await Promise.all([readBeside(), reason, directory, calendar, officeRead]); }
+    if (await readList()) {
+      // The list is ready independently. A slow block can still need the same names as the list.
+      const blocks = readBlocks();
+      await Promise.all([readBeside(), reason, directory, calendar, officeRead]);
+      return { blocks };
+    }
   }
   // One round at a time; whoever comes back during one gets another, because that one may have asked too early.
   let looking = null, more = false, strict = false;
@@ -225,13 +230,13 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   }
 
   // ── The open client ──
-  /** Reads a block again. What it said stays on screen meanwhile, and an answer that another one overtook is dropped. */
+  /** Reads a block again. Except for current permissions, what it said stays on screen meanwhile, and an answer that another one overtook is dropped. */
   async function readBlock(one, id) {
     const block = reads.block(id);
     if (!block || (one.directoryOnly && !ofAnyClient(id))) return;
     const key = keyOf(one, id), run = Symbol();
     runs.set(key, run);
-    if (!answers.has(key) || answers.get(key).kind === "down") { answers.set(key, { kind: "loading" }); set({}); }
+    if (block.current || !answers.has(key) || answers.get(key).kind === "down") { answers.set(key, { kind: "loading" }); set({}); }
     const answer = await block.read(one, state.period).catch((error) => ({ kind: blockFailure(error, block), refused: [403, 404].includes(error?.status) }));
     if (runs.get(key) !== run) return;
     answers.set(key, answer);

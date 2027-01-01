@@ -211,6 +211,20 @@ test("a list comes alone or as items, and with another page its count is «at le
   assert.equal(byClient(listsOf(several, { now }), [{ id: "cl_1", name: "Uno" }]).get("cl_1")[0].title, "Al menos un anuncio necesita que lo mires");
 });
 
+test("the directory counts just the rows in Inicio, including a shared signal only once per client", () => {
+  const client = { id: "cl_1", name: "Uno" }, other = { id: "cl_2", name: "Dos" };
+  const rows = [
+    { key: "work", source: "tasks", kind: "work", client },
+    { key: "visit", source: "app:visits", kind: "work", client, shows: { hour: "12:00" }, due: "2026-12-26" },
+    { key: "notice", source: "clients", kind: "notice", client, unread: true },
+    { key: "ads", kind: "signal", source: "ads", ads: [{ client }, { client }, { client: other }] },
+  ];
+  const by = byClient(listsOf(rows, { now }), [client, other]);
+  assert.deepEqual(by.get(client.id).filter((row) => row.pending).map((row) => row.key).sort(), ["ads", "work"]);
+  assert.deepEqual(by.get(client.id).filter((row) => !row.pending).map((row) => row.key), ["visit", "notice"]);
+  assert.deepEqual(by.get(other.id).map((row) => row.key), ["ads"]);
+});
+
 const VISITS = { id: "visits", label: "Citas", icon: "apps", href: "/visits/", home: "/api/visits/v1/home" }, sentBy = (...items) => applicationRows({ schema_version: "oiksys-work.v1", items }, VISITS);
 test("a row of an application opens in it, goes with its day and is beside its client with the identifier alone", () => {
   const rows = sentBy({ id: "a/b", title: "09:15 · Clase", due: "2026-12-25", client: { id: "cl_1" }, href: "https://evil.example/", revision: 0 }, { id: "c", title: "Taller", due: null, client: null });

@@ -88,20 +88,26 @@ async function withTasks(t, start, beside) {
     // To the program directly, as only its gateway can.
     if (wire) wire.gate = (path, options) => fetch(app.own + path, options);
     /** What the connector asks for when an agent prepares a change that a program declares. */
-    const prepare = async (connection, input, operation = "plane-tasks.copy@1") => {
+    const prepare = async (connection, input, operation = "plane-tasks.copy@1", more = {}) => {
       const response = await fetch(portal + "/internal/proposals/v1/prepare", { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
-        body: JSON.stringify({ person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id, program: connection.program, operation, input }) });
+        body: JSON.stringify({ person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id, program: connection.program, operation, input, ...more }) });
       return { status: response.status, body: await response.json() };
     };
-    const readApp = async (connection, extra = {}) => {
+    /** And when it takes one back. */
+    const withdraw = async (connection, change, more = {}) => {
+      const response = await fetch(portal + "/internal/proposals/v1/withdraw", { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
+        body: JSON.stringify({ person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id, program: connection.program, change, ...more }) });
+      return { status: response.status, body: await response.json() };
+    };
+    const readApp = async (connection, extra = {}, action = extra === null ? "list" : "read") => {
       const body = { person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id,
         program: connection.program, ...extra === null ? {} : { operation: "plane-tasks.mine@1", ...extra } };
-      const response = await fetch(portal + "/internal/app-reads/v1/" + (extra === null ? "list" : "read"), { method: "POST",
+      const response = await fetch(portal + "/internal/app-reads/v1/" + action, { method: "POST",
         headers: { authorization: "Bearer " + secret, "content-type": "application/json" }, body: JSON.stringify(body) });
       return { status: response.status, body: await response.json() };
     };
     const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { proposalHold: hold, ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
-    return { ...company, visits, readApp, prepare, kinds: (...other) => (other.length ? ([file] = other) : file), listReads: connection => readApp(connection, null), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
+    return { ...company, visits, readApp, prepare, withdraw, kinds: (...other) => (other.length ? ([file] = other) : file), listReads: connection => readApp(connection, null), readHome: connection => readApp(connection, null, "home"), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
       close: async () => { await company.close(); for (const { server } of [app, out, calendarServer].filter(Boolean)) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
   };
 }
@@ -114,8 +120,8 @@ export async function firstTasks(api, grants) {
   yes(await api("/api/admin/permisos", "PUT", { version, changes: grants(a.id, b.id).flatMap((one) => [one, { ...one, app: "clientes" }]) }), "permisos");
   return [a.id, b.id];
 }
-/** Tasks for each day of this week, of one person or both. */
-export function someTasks(day = (n) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10)) {
+/** Tasks for each day of this week, of one person or both. The day is the one of the company: at half past midnight in Madrid it is still yesterday in UTC. */
+export function someTasks(day = (n) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", dateStyle: "short" }).format(Date.now() + n * 86400_000)) {
   const mine = [ownerThere], his = [memberThere], members = { [ownerThere]: 20, [memberThere]: 15 };
   return { [bookshop]: { members, labels: labels(41), tasks: [task(1, { name: "Revisar el presupuesto de la estantería", assignees: mine, target_date: day(0), state: "En curso", priority: "high" }), task(2, { name: "Pedir las fotos nuevas", assignees: mine, target_date: day(2) }),
     task(3, { name: "Llamar al transportista", assignees: his, target_date: day(0) }), task(4, { name: "Factura de noviembre", assignees: mine, target_date: day(-1), priority: "urgent" }), task(5, { name: "Ya está hecha", assignees: mine, state: "Hecha" })] },

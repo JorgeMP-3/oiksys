@@ -6,7 +6,7 @@ export const exact = (row, fields) => row && typeof row === "object" && !Array.i
   && Object.keys(row).length === fields.length && fields.every(field => Object.hasOwn(row, field));
 
 /** What a read may ask for. */
-export const INPUTS = ["client", "who", "where", "since"];
+export const INPUTS = ["client", "who", "where", "since", "period", "from_date", "to_date"];
 /** The agent says each thing that the read declares, and no other. Of the ones with `optional`, one at least. */
 export function inputOf(op, given) {
   const some = Object.keys(op.input).filter(name => op.input[name].optional);
@@ -15,7 +15,11 @@ export function inputOf(op, given) {
     const has = Object.hasOwn(given, name), value = given[name], spec = Object.hasOwn(op.input, name) ? op.input[name] : null;
     if (has ? !spec : spec && !spec.optional) invalid();
     if (has && spec.type === "choice") { if (!spec.values.includes(value)) invalid(); continue; }
+    if (has && spec.type === "date") { if (!realDay(value) || !value.startsWith("20")) invalid(); continue; }
     if (has && (typeof value !== "string" || !value.trim() || value.length > spec.maxLength || /[\p{Cc}\p{Cf}]/u.test(value))) invalid();
+  }
+  if (given.from_date !== undefined || given.to_date !== undefined) {
+    if (given.period !== undefined || !given.from_date || !given.to_date || given.from_date > given.to_date) invalid();
   }
 }
 
@@ -35,6 +39,7 @@ export function clientCalled(rows, given, { part = false } = {}) {
 
 function valid(spec, value, project) {
   if (value === null) return spec.nullable === true;
+  if (spec.type === "names") return Array.isArray(value) && value.every(name => typeof name === "string" && name.trim() && name.length <= 300);
   if (typeof value !== "string" || !value) return false;
   switch (spec.type) {
     case "string": return value.length <= spec.maxLength;
@@ -68,7 +73,8 @@ export async function answerOf(response, also = []) {
 // What somebody from outside wrote goes apart, so that whoever reads it cannot take it for ours.
 export async function resultOf(response, { id, output, por_cliente }, clients) {
   const body = await answerOf(response);
-  if (!exact(body, ["operation", "status", "items"]) || body.operation !== id || !output.statuses.includes(body.status)
+  const partial = id === "plane-tasks.team@1" && body?.status === "incomplete";
+  if (!exact(body, ["operation", "status", "items", ...partial ? ["unread"] : []]) || body.operation !== id || !output.statuses.includes(body.status)
       || !Array.isArray(body.items) || body.items.length > output.maxItems || !["complete", "incomplete"].includes(body.status) && body.items.length) unavailable();
   const byId = new Map(clients.map(one => [one.id, one]));
   const names = Object.keys(output.fields), outside = names.filter(name => output.fields[name].outside), keys = [...por_cliente ? ["client"] : [], ...names];
@@ -81,5 +87,12 @@ export async function resultOf(response, { id, output, por_cliente }, clients) {
       || !Object.entries(output.fields).every(([key, spec]) => valid(spec, row[key], known.project))) unavailable();
     return apart({ ...row, client: { id: known.id, name: known.name } });
   });
-  return { operation: id, status: body.status, items };
+  const result = { operation: id, status: body.status, items };
+  if (partial) {
+    // Missing projects must belong to this call too. Only the portal names them.
+    if (!Array.isArray(body.unread) || !body.unread.length || body.unread.some(client => !byId.has(client))
+      || new Set(body.unread).size !== body.unread.length) unavailable();
+    result.unread = body.unread.map(client => byId.get(client).name);
+  }
+  return result;
 }

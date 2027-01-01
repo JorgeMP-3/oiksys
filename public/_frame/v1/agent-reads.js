@@ -29,7 +29,7 @@ function changeOf(one) {
   const clients = Array.isArray(one?.clients) ? one.clients.map((client) => (clientOf(client) && counts(client) ? { ...clientOf(client), things: client.things, made: client.made, unknown: client.unknown } : null)) : [];
   if (!agent || !app || !clients.length || clients.includes(null) || !DAY.test(one.day) || !STATES.has(one.state) || typeof one.id !== "string" || typeof one.change !== "string" || ![one.prepared_at, one.at].every(moment) || one.yes_at !== null && !moment(one.yes_at)) return null;
   return { id: one.id, day: one.day, agent, app, clients, change: one.change, purpose: typeof one.purpose === "string" ? one.purpose : null, href: typeof one.href === "string" && /^https?:\/\//.test(one.href) ? one.href : null,
-    to: personOf(one.to), prepared: one.prepared_at, yes: one.yes_at, state: one.state, ...(one.closed === true ? { closed: true } : {}), at: one.at, person: personOf(one.person) };
+    to: personOf(one.to), for_you: one.for_you === true, prepared: one.prepared_at, yes: one.yes_at, state: one.state, ...(one.closed === true ? { closed: true } : {}), ...(one.changed === true ? { changed: true } : {}), ...(one.taken === true ? { taken: true } : {}), at: one.at, person: personOf(one.person) };
 }
 /**
  * What is only of the person who looks, as the rest is: the program where it was goes in the place of the client, with `program`, its identifier.

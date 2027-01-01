@@ -24,7 +24,7 @@ test("what another version no longer does is said by its name, and the rest is s
   for (const [fault, names] of [
     [({ path }) => path.endsWith("/project-members-lite/") && 404, ["who may have a task, and the labels", all]],
     [({ path }) => path.endsWith("/states/") && 404, ["finishing a task", "since when a step is finished, and what is open comes first", all]],
-    [({ method }) => method === "PATCH" && 405, ["giving a step to somebody", "the list of a person, and the one of an agent", "finishing a task", "since when a step is finished, and what is open comes first", all]],
+    [({ method }) => method === "PATCH" && 405, ["giving a step to somebody", "moving the day of a task", "the list of a person, and the one of an agent", "finishing a task", "since when a step is finished, and what is open comes first", all]],
     [({ path }) => path === "/api/v1/users/me/" && 404, ["whose a key is", "a key that does not work is refused with the words that the manifest has"]]]) {
     one.fault = (request) => fault(request) || null;
     assert.deepEqual((await failing(one)).names, names);

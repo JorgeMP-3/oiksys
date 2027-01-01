@@ -51,6 +51,7 @@ COPY devkit/bin/es.mjs devkit/bin/prepare.mjs devkit/bin/pack.mjs devkit/bin/
 COPY devkit/client/generate.mjs devkit/client/
 COPY devkit/templates/light-tool/oiksys-modulo.json devkit/templates/light-tool/
 COPY devkit/check devkit/check
+COPY devkit/frame/es.js devkit/frame/
 COPY devkit/catalogue devkit/catalogue
 
 # The only dependencies ever installed for a rebuild come from this release of the kit.
@@ -58,7 +59,24 @@ FROM base AS kit-deps
 COPY devkit/templates/light-tool/package.json devkit/templates/light-tool/pnpm-lock.yaml devkit/templates/light-tool/pnpm-workspace.yaml ./
 RUN corepack pnpm install --frozen-lockfile --ignore-scripts
 
+# Only the fixed kit, prepared once. No repository or caller files enter this template.
+FROM kit-deps AS draft-kit
+COPY devkit/catalogue devkit/catalogue
+COPY devkit/base devkit/base
+COPY devkit/bin/es.mjs devkit/bin/prepare.mjs devkit/bin/
+COPY devkit/installation.mjs devkit/installation.json devkit/default-roles.json devkit/
+COPY devkit/modules devkit/modules
+COPY devkit/client devkit/client
+COPY devkit/ui devkit/ui
+COPY devkit/server devkit/server
+COPY devkit/templates/light-tool/index.html devkit/templates/light-tool/oiksys-modulo.json devkit/templates/light-tool/tsconfig.json devkit/templates/light-tool/package.json draft/
+COPY devkit/templates/light-tool/src/main.tsx devkit/templates/light-tool/src/index.css draft/src/
+COPY deploy/rebuild/draft draft/src
+RUN node --input-type=module -e 'import { prepare } from "./devkit/bin/prepare.mjs"; prepare("draft")' && \
+    echo '@page { size: A4 portrait; margin: 10mm; } @media print { html, body, .ox-app, .ox-main { background: none; min-height: 0; } }' >> draft/src/index.css
+
 FROM base AS rebuilder
+COPY --from=draft-kit /app/draft draft
 COPY --from=kit-deps /app/node_modules node_modules
 COPY LICENSE THIRD_PARTY_NOTICES.md ./
 COPY devkit/LICENSE devkit/

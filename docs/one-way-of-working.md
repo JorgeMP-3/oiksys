@@ -1,6 +1,6 @@
 # One way of working
 
-**Since 30 December 2026 it begins with a single guide,** «how we make an offer», in 2 or 3 hours of [block 3](plan.md#next). The rest of this plan waits for what that guide shows.
+**Since 30 December 2026 it begins with a single guide,** «how we make an offer», in 2 or 3 hours of [block 3](plan.md#the-six-blocks). The rest of this plan waits for what that guide shows.
 
 - In the installed test agency, neither Marta's Claude Code nor Luis's Codex found the [guide](offer.txt) saved and confirmed in «La oficina» → «Lo que sabemos» when asked for a January offer for Cocinas Brizal.
 - With a [hint in the connector](contracts/oiksys-context-v1.md#what-the-agent-gets), both read the guide and the client's terms. In four trials they filled in the same four fields, asked for the missing end date or previous price and held back the ad.

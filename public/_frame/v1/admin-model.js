@@ -1,5 +1,7 @@
 // OikSys frame v1 · the rules of Administración: who there is, what each one can see and why, and what is sent to
 // change it. No DOM, no requests and no text (tests/admin-model.test.mjs). A permission that cannot be read is a no.
+import { isCompany } from "./known-topics.js";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, CLIENT = /^cl_[0-9a-hjkmnp-tv-z]{26}$/;
 export const isUuid = (value) => typeof value === "string" && UUID.test(value);
 const list = (value) => (Array.isArray(value) ? value : []);
@@ -9,7 +11,9 @@ export const nameOf = (value) => (typeof value === "string" && value.trim() && !
 export const same = (a, b) => JSON.stringify(Array.isArray(a) ? [...a].sort() : a ?? null) === JSON.stringify(Array.isArray(b) ? [...b].sort() : b ?? null);
 
 // ── Where the page is ──
-export const VIEWS = ["people", "programs", "agents", "roles", "record", "company", "settings"];
+export const VIEWS = ["people", "programs", "agents", "roles", "record", "company"];
+// Keep the old deep links to a setting. Its tab is now the page that holds it.
+export const homeOf = (topic) => ["programs", "connected", "tokens", "agents"].includes(topic) ? "agents" : ["teamTools", "github", "jev"].includes(topic) ? "programs" : "roles";
 const ASKED = { people: null, programs: "aplicaciones", agents: "agentes", roles: "puestos", record: "registro", settings: "ajustes", company: "empresa" };
 /** The part of the record with what the agents read, as `open`: it is a list of its own, and no panel. */
 export const READS = "agentes";
@@ -17,16 +21,18 @@ export const READS = "agentes";
 export const agentIn = (open) => { const [list, id = ""] = String(open ?? "").split(":"); return list === READS && (!id || isUuid(id)) ? id : null; };
 export function placeOf(search) {
   const params = new URLSearchParams(search);
+  if (params.get("ver") === "ajustes") return { view: params.get("abre") ? "settings" : "roles", open: params.get("abre") || null };
   return { view: VIEWS.find((id) => ASKED[id] === params.get("ver")) ?? "people", open: params.get("abre") };
 }
 export function addressOf({ view, open }) {
   const params = new URLSearchParams();
+  if (view === "settings" && !open) view = "roles";
   if (ASKED[view]) params.set("ver", ASKED[view]);
   if (open) params.set("abre", open);
   return params.size ? "?" + params : "?";
 }
 // The tabs of the page before this one: a kept link still leads to the same thing.
-const TABS = { personas: ["people"], altas: ["people"], permisos: ["people"], acceso: ["roles"], registro: ["record"], ajustes: ["settings"], clientes: ["settings", "guests"], jev: ["settings", "jev"], agentes: ["settings", "connected"], adopcion: ["settings", "adoption"] };
+const TABS = { personas: ["people"], altas: ["people"], permisos: ["people"], acceso: ["roles"], registro: ["record"], ajustes: ["roles"], clientes: ["settings", "guests"], jev: ["settings", "jev"], agentes: ["settings", "connected"], adopcion: ["settings", "adoption"] };
 export function placeOfTab(hash) { const [view, open = null] = TABS[String(hash ?? "").replace(/^#/, "")] ?? []; return view ? { view, open } : null; }
 
 // ── What each application lets do ──
@@ -66,10 +72,77 @@ export function valueOf(permits, target, thing, action) {
   const role = target.kind !== "person" ? [] : target.role ? ownValue(permits, "role", target.role, thing, action) ?? [] : thing.tool ? [] : start();
   return { own, role, value: own ?? role };
 }
+/** One switch per action. An unreadable entry gives nothing, even when the role would. */
+const covers = (a, b) => a === "*" || (b !== "*" && b.every(id => a.includes(id)));
+
+export function permissionLines(permits, one, thing) {
+  return thing.actions.map(action => {
+    const { own, value, role } = valueOf(permits, one, thing, action);
+    const invalid = permits.invalid.has([one.id, thing.id, action].join("|")), now = invalid ? [] : value;
+    return { action, own, value: now, role, invalid, on: Boolean(now.length), same: !invalid && same(now, role), more: covers(now, role), less: covers(role, now) };
+  });
+}
+
+// A broken personal exception denies even if the role grants. A broken template matters
+// only to the people who inherit it. Neither is repaired by handing somebody a client.
+function unreadable(permits, target, app, action) {
+  const broken = id => permits.invalid.has([id, app.id, action].join("|"));
+  return broken(target.id) || (target.role && broken(target.role) && ownValue(permits, target.kind, target.id, app, action) === undefined);
+}
+
+/** What adding this client to the list would unlock. The list itself is the change, so look at
+ * the independent actions before applying its limit. An exception can also deny a role action. */
+export function actionsForClient(permits, target, id) {
+  return permits.apps.flatMap(app => {
+    if (!app.byClient || app.id === LIST || !admits(app, target)) return [];
+    const actions = app.actions.filter(action => {
+      if (unreadable(permits, target, app, action)) return false;
+      const { value } = valueOf(permits, target, app, action);
+      return value === "*" || value.some(each => (permits.owners.get(each) ?? each) === id);
+    });
+    return actions.length ? [{ app, actions }] : [];
+  });
+}
+
+/** The recipient's own actions will apply with just the list. Only offer the difference
+ * from the departed person's stored assignment, inside their list and the recipient's role. */
+export function handoverOptions(permits, from, to, id) {
+  const list = thingOf(permits, LIST), none = { base: [], extra: [] };
+  if (!list || [from, to].some(one => one.kind !== "person" || one.guest || !one.role || unreadable(permits, one, list, "leer"))) return none;
+  const sees = one => { const scope = listOf(permits, one); return scope === "*" || scope.includes(id); };
+  if (!sees(from) || sees(to)) return none;
+  const base = actionsForClient(permits, to, id);
+  const extra = actionsForClient(permits, from, id).flatMap(({ app, actions }) => {
+    if (!admits(app, to)) return [];
+    const given = base.find(row => row.app === app);
+    const missing = actions.filter(action => !given?.actions.includes(action) && !unreadable(permits, to, app, action));
+    return missing.length ? [{ app, actions: missing }] : [];
+  });
+  return { base, extra };
+}
+
+/** One exception per person, application and action, even for several clients. Keep the
+ * entire old scope (including inherited clients and old projects outside today's list). */
+export function handoverChanges(permits, to, rows) {
+  const additions = new Map();
+  function add(app, action, id) {
+    const key = [app.id, action].join("|");
+    if (!additions.has(key)) additions.set(key, { app, action, ids: [] });
+    additions.get(key).ids.push(id);
+  }
+  for (const { client, checked, extra } of rows) {
+    add(thingOf(permits, LIST), "leer", client.id);
+    if (checked) for (const { app, actions } of extra) for (const action of actions) add(app, action, client.id);
+  }
+  return [...additions.values()].map(({ app, action, ids }) =>
+    permitChange(permits, to, app, action, union(valueOf(permits, to, app, action).value, ids)));
+}
+
 /** The list «Clientes» of a person or a role. An agent of the company has none: what it is given is its own. */
 export function listOf(permits, target) { const thing = target.kind !== "agent" && thingOf(permits, LIST); return thing ? valueOf(permits, target, thing, "leer").value : "*"; }
 /** Whether this person has a list of their own: a change of the one of their role does not reach them. */
 export const ownsList = (permits, id) => permits.exceptions[id]?.[LIST]?.leer !== undefined;
+export const followsRoleList = (permits, one) => one.kind === "person" && Boolean(one.role) && !ownsList(permits, one.id);
 /** What is left of a permission inside the list. A project of Plane of no client known here is in no list, and stays. */
 export function withinList({ owners }, value, limit) {
   if (limit === "*") return { value, outside: [] };
@@ -79,7 +152,11 @@ export function withinList({ owners }, value, limit) {
 }
 /** What the list does not let through of a permission: `empty`, all of it; `all`, «every client» is those of the list; `outside`, these ones. */
 export function limitOf(permits, target, thing, value) {
-  const limit = thing.byClient && thing.id !== LIST && some(value) ? listOf(permits, target) : "*", { value: left, outside } = withinList(permits, value, limit);
+  const scoped = thing.byClient && thing.id !== LIST && some(value);
+  const limit = scoped ? listOf(permits, target) : "*", { value: left, outside } = withinList(permits, value, limit);
+  // The template still decides what a new member gets. For the people already here
+  // a personal list replaces it, so no single list describes the whole role.
+  if (scoped && target.kind === "role" && target.people?.some(one => ownsList(permits, one.id))) return { value: left, kind: "each", clients: [] };
   return { value: left, kind: limit === "*" ? null : !limit.length ? "empty" : value === "*" ? "all" : outside.length ? "outside" : null, clients: limit === "*" ? [] : value === "*" ? limit : [...new Set(outside.map((id) => permits.owners.get(id) ?? id))] };
 }
 /**
@@ -98,6 +175,33 @@ export function outsideList(permits, roles, people) {
     }
     return clients.size ? [{ one, clients: clients.has("*") ? ["*"] : [...clients], apps: [...apps] }] : [];
   });
+}
+function seesClient(permits, one, thing, id) {
+  if (unreadable(permits, one, thing, "leer")) return false;
+  const { value } = valueOf(permits, one, thing, "leer");
+  return value === "*" || value.some(each => (permits.owners.get(each) ?? each) === id);
+}
+
+/** A saved list alone cannot confirm a handover. Check the recipient and every client again. */
+export function received({ permits, clients, has }, person, ids) {
+  const thing = thingOf(permits, LIST);
+  return Boolean(thing && has.clients === "ready" && person?.role && !person.guest && !person.unsure &&
+    (person.status === "in" || (person.status === "plane" && person.plane?.active)) &&
+    ids.every(id => clients.some(client => client.id === id) && seesClient(permits, person, thing, id)));
+}
+
+/**
+ * The clients that only this person sees, apart from whoever administers: the ones that nobody would have without them, and who of the
+ * team could be given them. Null while it is not known who administers or which clients there are: nothing is said then. Whoever has been
+ * invited counts from that moment, as in `seen_by` of oiksys.context.v1. A permission that cannot be read gives nothing, and is not written over.
+ */
+export function onlyTheirs(permits, person, { people, clients, admins, ready }) {
+  const thing = thingOf(permits, LIST), team = (one) => one.kind === "person" && !one.guest && !one.unknown && !one.waiting && Boolean(one.role);
+  if (!thing || !admins || !ready) return null;
+  const unread = (one) => unreadable(permits, one, thing, "leer"), sees = (one, id) => seesClient(permits, one, thing, id);
+  const others = people.filter((one) => one.id !== person.id && team(one) && one.status !== "out"), rest = others.filter((one) => !administers(one, admins));
+  const alone = team(person) && !administers(person, admins) ? clients.filter(({ id }) => sees(person, id) && !rest.some((one) => sees(one, id))) : [];
+  return { clients: alone, people: rest.filter((one) => one.status !== "failed" && !unread(one)), admins: others.filter((one) => administers(one, admins) && alone.every(({ id }) => sees(one, id))) };
 }
 const some = (value) => value === "*" || value.length > 0;
 export const union = (a, b) => (a === "*" || b === "*" ? "*" : [...new Set([...a, ...b])].sort());
@@ -156,13 +260,40 @@ export const locked = (me, target, admins) => !me || (!me.owner && target.kind !
 /** The roles that this person may give. */
 export const givable = (roles, me, admins) => roles.filter((role) => role.id !== "client" && !locked(me, { kind: "role", id: role.id }, admins));
 
+/** Only offer the one active office the inviter can read, for a team role they may give. Use the same choice when sending. */
+export function invitationOffice({ clients, revision, permits, roles, admins, has, stale }, { role, me, withOffice = true }) {
+  if (stale || has.invites !== "ready" || has.clients !== "ready" || !Number.isSafeInteger(revision) || !givable(roles, me, admins).some(one => one.id === role)) return null;
+  const offices = clients.filter(one => isCompany(one.name)), target = { kind: "person", ...me };
+  if (offices.length !== 1) return null;
+  const [{ id }] = offices;
+  for (const app of [LIST, "context"]) {
+    const thing = thingOf(permits, app);
+    if (!thing || permits.invalid.has([role, app, "leer"].join("|")) || permits.invalid.has([me.id, app, "leer"].join("|"))) return null;
+    const { value } = valueOf(permits, target, thing, "leer");
+    if (value !== "*" && !value.some(each => (permits.owners.get(each) ?? each) === id)) return null;
+  }
+  return { id, read: withOffice, version: permits.version, revision };
+}
+
+/** The preview and the invitation use the same exceptions. Removing one from "*" keeps the others of today. */
+export function officeChanges(template, { id, read }, active, owners) {
+  const changes = [];
+  for (const app of read ? [LIST, "context"] : [LIST]) {
+    const before = template[app]?.leer ?? [];
+    if (read === (before === "*" || before.some(each => (owners.get(each) ?? each) === id))) continue;
+    const all = before === "*" ? active.map(one => one.id) : before;
+    changes.push({ app, clients: read ? [...all, id] : all.filter(each => each !== id) });
+  }
+  return changes;
+}
+
 // ── People ──
 const OPEN = new Set(["preparada", "enviando", "desconocida", "no_aplicada", "rechazada", "verificar_bff", "reactivada"]);
 const BLOCKS = new Set(["preparada", "enviando", "desconocida", "no_aplicada", "rechazada"]);
 const WAITING = new Set(["prepared", "pending", "sent", "resend_pending", "cancel_pending"]);
 export const accountOf = (rows, id) => {
   const own = list(rows).filter((row) => row?.id === id && ["active", "disabled"].includes(row.status));
-  return own.length ? { status: own[0].status, seen: own.some((row) => row.last_seen), links: own.filter((row) => typeof row.issuer === "string" && typeof row.subject === "string").map(({ issuer, subject, generation }) => ({ issuer, subject, generation: isUuid(generation) ? generation : null })) } : null;
+  return own.length ? { status: own[0].status, seen: own.some((row) => row.last_seen), seenAt: Math.max(...own.map((row) => row.last_seen ?? 0)) || null, links: own.filter((row) => typeof row.issuer === "string" && typeof row.subject === "string").map(({ issuer, subject, generation }) => ({ issuer, subject, generation: isUuid(generation) ? generation : null })) } : null;
 };
 /**
  * One row for each person, from everything that knows something of them. `answers`: the body of each source, or null
@@ -183,12 +314,13 @@ export function peopleOf(answers, { me, issuer = null, local = false, accounts: 
     const link = account?.links?.find((one) => one.issuer === issuer) ?? null, mine = id === me?.id;
     const whatsapp = list(answers.whatsapp?.people).find((one) => one.person_id === id) ?? null;
     const unsure = unread && !mine && !account?.seen && (["in", "none"].includes(status) || (status === "plane" && !plane?.get(id)?.active));
-    rows.set(id, { kind: "person", id, name: nameOf(name), role: null, owner: false, manages: types.get(id)?.owner_only === true, guest: false, proposed: null, mine, status, unsure, invite, link, departures, blocked: departures.some((row) => BLOCKS.has(row.estado)),
+    rows.set(id, { kind: "person", id, name: nameOf(name), role: null, owner: false, manages: types.get(id)?.owner_only === true, guest: false, proposed: null, mine, status, seenAt: account?.seenAt ?? null, unsure, invite, link, departures, blocked: departures.some((row) => BLOCKS.has(row.estado)),
       required: list(answers.factor?.required_people).includes(id), type: types.get(id)?.member_type ?? null, plane: plane ? plane.get(id) ?? null : undefined,
       whatsapp: whatsapp?.state ? whatsapp : null, adopted, waiting: false, ...more });
   };
   for (const user of users) add(user.id, user.display_name, { role: typeof user.role === "string" ? user.role : null, owner: user.is_owner, manages: user.can_manage_roles === true || types.get(user.id)?.owner_only === true, proposed: typeof user.proposal?.proposed_role === "string" ? user.proposal.proposed_role : null });
-  for (const guest of list(answers.guests?.clients)) if (isUuid(guest?.id)) add(guest.id, guest.display_name, { guest: true });
+  // The saved role is only for the question about coming back. It is never a guest's effective role.
+  for (const guest of list(answers.guests?.clients)) if (isUuid(guest?.id)) add(guest.id, guest.display_name, { guest: true, storedRole: types.get(guest.id)?.stored_role });
   // Whoever has an account and has never come in is in no list of people: the accounts and those of Plane know them.
   const accounts = new Map(list(answers.accounts?.identities).map((row) => [row.id, row])), nameIn = (id) => nameOf(types.get(id)?.name) || planeName(plane?.get(id));
   for (const { user_id: id } of list(answers.adopted?.people)) if (isUuid(id) && !rows.has(id)) add(id, nameIn(id), { waiting: true });
@@ -237,7 +369,9 @@ export const found = (people, text) => { const plain = (value) => value.normaliz
 export const rolesOf = (body) => list(body?.roles).filter((role) => typeof role?.id === "string" && typeof role.label === "string").map(({ id, label }) => ({ id, label }));
 /** The others the registry knows, by their identifier: a permission may still name them. */
 export const archivedOf = (body) => new Map(list(body?.clients).filter((one) => one?.state !== "active" && nameOf(one?.name)).map(({ id, name }) => [id, nameOf(name)]));
-export const clientsOf = (body) => list(body?.clients).filter((one) => CLIENT.test(one?.id ?? "") && one.state === "active" && nameOf(one.name)).map(({ id, name }) => ({ id, name })).sort(byName);
+export const clientsOf = (body) => list(body?.clients).filter((one) => CLIENT.test(one?.id ?? "") && one.state === "active" && nameOf(one.name)).map(({ id, name, created_at: since }) => ({ id, name, since: Date.parse(since) || null })).sort(byName);
+/** The office stays in the grants and their editor. Only the client total shown for the role leaves it out. */
+export const clientCount = (clients, limit) => clients.filter(({ id, name }) => !isCompany(name) && (limit === "*" || limit.includes(id))).length;
 /** Which client each project of Plane is of: a permission given before can still name the project. */
 export const ownersOf = (body) => new Map(list(body?.clients).flatMap((one) => list(one?.plane_history).map((project) => [project, one.id])));
 /** How a client of a permission is called: by its name, as archived, or by its identifier. `unread`: the registry did not answer. */

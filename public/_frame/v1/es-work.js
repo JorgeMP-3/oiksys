@@ -11,7 +11,7 @@ export default catalogue({
     all: "Aplicaciones", allShort: "Aplicaciones", applications: "Aplicaciones", agent: "Tu agente", agentAbout: "Lee lo que tú puedes ver y te propone. No aprueba ni envía nada: decides tú.", search: "Buscar", help: "Ayuda", profile: "Mi perfil", logout: "Salir", logoutFailed: "No se pudo salir. Reintenta", light: "Claro", dark: "Oscuro", mode: "Claro u oscuro", person: "Tu cuenta",
     departure: (who, n) => `Falta sacar a ${who} de ${plural(n, "programa", "programas")}`,
     notices: (n) => n === 1 ? "Uno nuevo" : `${["", "", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete", "Ocho", "Nueve", "Diez"][n] ?? n} nuevos`,
-    agentMore: "Lo que ha hecho y lo que le dejas",
+    agentMore: "Lo que ha hecho y lo que le dejas", agentConnect: "Conecta tu agente",
     agentRead: (client, known, questions) => `Ha consultado ${known && questions ? "información y preguntas" : known ? "lo que sabemos" : "preguntas"} de ${client}.`,
     agentAsked: (app, clients) => clients.length ? `Ha preguntado en ${app} por ${clients.length > 2 ? plural(clients.length, "cliente", "clientes") : clients.join(" y ")}.` : `Ha pedido información a ${app}.`,
     agentProposed: (what) => `Ha propuesto ${what.replace(/^./, letter => letter.toLowerCase())}.`,
@@ -57,7 +57,7 @@ export default catalogue({
     // Of what nobody has confirmed only the oldest are in sight: how many are left, and what becomes of the ones that do not come yet.
     unconfirmed: { more: "Ver más", left: (n) => (n === 1 ? "queda 1" : `quedan ${n}`), rest: (n) => `${n === 1 ? "Hay 1 más. Sale" : `Hay ${n} más. Salen`} aquí según confirmas estos textos.` },
     offline: (hour) => `Sin conexión. Lista de las ${hour}.`,
-    missingNames: { changes: "los cambios que han preparado tus agentes", tasks: "tus tareas", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", requests: "las preguntas del equipo", context: "los cambios de «Lo que sabemos»", unconfirmed: "lo que está sin confirmar", proposed: "lo que proponen tus agentes de tus clientes", handed: "las herramientas entregadas", problems: "los problemas que se cuentan en Ayuda" },
+    missingNames: { left: "lo que te ha dejado tu agente", changes: "los cambios que han preparado tus agentes", tasks: "tus tareas", reception: "Recepción", ads: "Anuncios", offers: "las ofertas", ready: "las piezas listas para publicar", notifications: "los avisos de Plane", agents: "los avisos de tus agentes", clients: "los avisos de tus clientes", requests: "las preguntas del equipo", context: "los cambios de «Lo que sabemos»", unconfirmed: "lo que está sin confirmar", proposed: "lo que proponen tus agentes de tus clientes", handed: "las herramientas entregadas", problems: "los problemas que se cuentan en Ayuda" },
     left: (n) => (n === null ? "" : n === 0 ? "No queda nada." : n === 1 ? "Queda una." : `Quedan ${n}.`),
     older: (n) => (n ? `Ver ${plural(n, "conversación más antigua", "conversaciones más antiguas")}` : "Ver conversaciones más antiguas"), olderDown: "No se han podido traer las más antiguas.", allInPlane: (n) => (n ? `Ver todos en Plane: hay ${n} más sin leer` : "Ver todos en Plane"), seen: "Vistos",
     held: { mine: (n, late, urgent = 0) => {
@@ -83,7 +83,7 @@ export default catalogue({
     nameFirst: "Pídele a {who} que indique cuál es tu cuenta de Plane.", who: "Ver la conexión", connect: "Conectar mi cuenta",
     others: "Otras", outside: (n) => n === 1 ? "Se abre aparte, con la cuenta que tienes allí. Aquí no sabemos qué pasa dentro." : "Se abren aparte, con la cuenta que tienes allí. Aquí no sabemos qué pasa dentro.",
     need: "¿Te falta una?", ask: "Cuéntale a tu agente qué necesitas y te ayuda a hacerla.", how: "Cómo hacerla",
-    left: "Quien deja la empresa pierde a la vez las aplicaciones de OikSys.", remove: (names) => `De ${names} hay que quitarlo allí.`, responsible: "Quién lo quita",
+    left: "Quien deja la empresa pierde a la vez las aplicaciones de OikSys.", responsible: "Quién lo quita",
     waiting: (name) => `${name} espera tu sí`, try: "Probarla", withdraw: "Retirarla", ifWithdrawn: (text) => `Si la retiras, ${text[0].toLowerCase()}${text.slice(1)}`, publish: "Que la use el equipo",
     nothing: "Todavía no tienes aplicaciones", incomplete: "Puede faltar algo.", groups: { pages: "OikSys", applications: "Aplicaciones", tools: "Herramientas del equipo" }, tool: "Crear una herramienta", handed: ["Herramientas", "Lo que ha entregado el equipo: publicarlo y retirarlo"],
     kinds: { integrated: "Integrada", connected: "Conectada", link: "Enlace" },
@@ -99,7 +99,7 @@ export default catalogue({
     // The first line of the page of a client. `lacks`: what could not be read, whole or in part, by its name.
     reading: "Leyendo el resto…", lacks: (names) => `Falta por leer: ${names}.`, workMoreOf: "Puede haber más de este cliente.", workReading: "Leyendo el resto… Puede faltar algo junto a cada nombre.",
     workUnclear: agree("Hay algo de uno de los que se llaman igual, y no se sabe de cuál.", "Hay algo de una de las que se llaman igual, y no se sabe de cuál."),
-    archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), none: "No hay nada archivado.", back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
+    archived: { show: agree("Ver archivados", "Ver archivadas"), name: agree("Archivados", "Archivadas"), back: "Recuperar", down: agree("No se han podido leer los archivados.", "No se han podido leer las archivadas.") },
     cols: { client: "Cliente", spend: "Gasto", leads: "Leads", cpl: "Coste por lead", change: "Leads, frente a antes" }, better: "mejor", worse: "peor",
     figures: "Anuncios, últimos 30 días.", synthetic: "Datos de ejemplo",
     figuresDown: "Anuncios no responde: la lista va sin cifras.", total: (currency) => (currency ? `Total en ${currency}` : "Total"), totalOf: (n, failed) => (n === 1 ? phrase`Anuncios de un cliente` : phrase`Anuncios de ${n} clientes`) + (failed ? `, ${failed === 1 ? "falta" : "faltan"} ${failed}` : ""),

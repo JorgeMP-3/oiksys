@@ -3,6 +3,7 @@
 
 /* ── A person, and an agent with the face of its person ─────────────────── */
 .ok-work .ok-face { position: relative; display: inline-grid; flex: none; place-items: center; width: var(--s); height: var(--s); border-radius: 50%; overflow: hidden; background: var(--ok-accent-soft); color: var(--ok-on-accent-soft); font: 700 calc(var(--s) * 0.38) / 1 var(--ok-font); letter-spacing: -0.02em; word-spacing: 0; }
+[data-ok-mode="dark"] .ok-work .ok-face { background: var(--ok-surface-2); color: var(--ok-fg); }
 .ok-work .ok-face > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--ok-surface-2); }
 .ok-work :is(.ok-face, .ok-agent).is-s { --s: 1.5rem; }
 .ok-work :is(.ok-face, .ok-agent).is-m { --s: 2.25rem; }

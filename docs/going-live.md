@@ -1,6 +1,6 @@
 # Will three people come back?
 
-Block 6 of [the plan](plan.md#next). It waits for the memory of that server and for the owner's yes, and for no other block.
+Block 6 of [the plan](plan.md#the-six-blocks). It waits for the memory of that server and for the owner's yes, and for no other block.
 
 **Use the company's own server.** The owner signs in, saves an example and gets it back from a copy kept elsewhere. Only then decide whether to invite three people for two weeks. The people and the dates are open.
 
@@ -19,6 +19,8 @@ Choose a release from `main` and confirm that a backup has been restored. Ask so
 ## How people get in
 
 **Proposed private route for the owner, then three people.** On a machine already in a private Tailscale network, use [Serve](https://tailscale.com/docs/features/tailscale-serve) with its existing `.ts.net` name and two HTTPS ports, one for the portal and one for sign-in. Tailscale handles the name and certificate without separate DNS setup. The certificate's [public record](https://tailscale.com/docs/how-to/set-up-https-certificates) includes the machine name. Leave public sharing (Funnel) off. Allow only the owner at first, then grant the group just those two ports.
+
+**A company pays for that network.** On 1 January 2027 Tailscale's [free plan](https://tailscale.com/pricing) is «only suitable for non-commercial use», and the next one costs $8 per person and month: $32 for the owner and three people. The owner approves it before anybody is invited. The public route below has no such cost.
 
 **[Install privately](install.md#private-access-through-tailscale-serve)** with the two addresses including their ports. Omit `--lab` so invitations and recovery use the [production relay](../deploy/server/iam/relay.py) with authentication and STARTTLS. Check loopback bindings after maintenance. If Serve and Docker run in different environments, provide [local forwarding](https://tailscale.com/docs/reference/tailscale-cli/serve) between them.
 
@@ -39,11 +41,23 @@ Choose a release from `main` and confirm that a backup has been restored. Ask so
 
 In a [two-core lab with 4 GB](https://github.com/JorgeMP-3/oiksys/pull/170), installation with the connector took 17 minutes and peaked at 2.61 GiB. Images, build cache and data took about 6 GB. Backup and an update with no code or dependency changes took eight minutes together. That run did not cover concurrent users, public certificates or real mail.
 
+**Twenty people at once** were measured on 1 January 2027 in a copy of the invented agency, on eight cores of a busy machine. Each opened a page every six seconds or so: half of the pages came in 0.6 s or less, and 95 of 100 in 1.9 s or less. Nobody has measured it on two cores.
+
 **The whole day was rehearsed on 31 December 2026,** from an empty server, by two agents that had only the page of that day. The second got to a restored copy without asking: about 25 minutes of attention and 40 of waiting. OikSys with Citas, Campañas and Tareas, and Plane beside it, took 2.7 GB at most, with three people working. Real mail, a real private network and a real fingerprint were not tried.
+
+## If the power goes
+
+Give the server a few minutes. The portal and agent connector restart on their own. Unexpired sessions still work. [Outage emails](fall-notice.md#when-each-mail-arrives) say **DOWN** after a long stop, then **UP**.
+
+Check **Inicio** before asking again. Approved changes can still go through. If a [private page](contracts/oiksys-private-pages-v1.md#through-the-same-mcp) was being built, ask the agent to retry the saved change.
+
+If the [nightly copy](nightly-copy.md#what-happens-every-night) was interrupted, check `sudo deploy/server/oiksys status`. The last good copy stays. The next is due the following night.
 
 ## The first two weeks
 
 **Once the owner approves the people and dates**, each person privately drafts three answers to recurring office questions. Exclude client data, personal details and secrets. Wait for all nine. Remove the sample, explain **Ayuda** and the totals in the [Friday mail](weekly-count.md), then enable it. Invite the three as **Equipo**. Grant each the same four permissions only for **La oficina**. Help with the first sign-in and answer problems within one working day.
+
+**Each one connects an agent with an account of their own.** A connection made from the web of Claude [belongs to that account](https://support.claude.com/en/articles/11175166-custom-connectors) and not to the computer, so whoever shares it could read as the person who connected it. Its [terms](https://www.anthropic.com/legal/consumer-terms) do not allow sharing the access either. The file and the command that the portal gives stay on one computer, and on 1 January 2027 [every plan of Claude](https://claude.com/pricing), the free one too, can install that file.
 
 - **Week one.** Each writes and confirms their three answers in **Clientes → La oficina → Lo que sabemos**, finds a colleague's answer unaided and corrects stale advice. One explains how to order supplies and another finds the deadline. If the connector is open and approved, compare the answer from an agent.
 - **Week two.** Give no reminders. Let people decide when they need an answer.

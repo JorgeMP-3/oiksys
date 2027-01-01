@@ -179,6 +179,7 @@ Each one is plain HTML with these classes. `node test-support/frame-preview.mjs 
 | A person, an agent and the work, seen | `.ok-face` and `.ok-agent` (`.is-s`, `.is-m`, `.is-l`), `.ok-shot`, `.ok-wall` (`.is-large`), of `pieces.css`; `faces.js` and `wall.js` draw them |
 | The mark and the company | `.ok-brand`, `.ok-brandset` (`.is-beside`, `.is-above`), `.ok-brand-mark`, `.ok-brand-name`, `.ok-brand-company`, `.ok-company-logo`, `.ok-inst`, `.ok-inst-mark`, `.ok-lockup`, `.ok-wordmark`, `.ok-piece-people`, `.ok-piece-agents`, `.ok-piece-apps` |
 | The search | In the bar, `.ok-search-box` and its button `.ok-search-open`. What it opens: `.ok-search-layer`, `.ok-search`, `.ok-search-input`, `.ok-search-close`, `.ok-search-panel`, `.ok-search-list`, `.ok-search-note` and `.ok-search-option`, each with its picture in `.ok-search-look`: `.ok-search-piece`, `.ok-search-logo`, `.ok-search-letter` (a client without a logo), `.ok-search-face` or `.ok-search-tile`. The markup is one for every page (`src/render-search.mjs`) |
+| Search with no matches | `.ok-search-empty` gives the scope of the search and `.ok-search-admin` names whom to ask for access. In `.ok-search-ask`, `.ok-search-places` lists the available destinations with `.is-office` first when present. Choosing one opens `.ok-search-question` with the shared `.ok-fill` form and its `.ok-search-actions` buttons. |
 | One page | `.ok-org`, `.ok-area`, `.ok-new`, `.ok-approval`, `.ok-approval-actions`, `.ok-player`, `.ok-plan-heading`, `.ok-plan-chain`, `.ok-plan-area`, `.ok-tray-mine`, `.ok-tray-body`, `.ok-tray-row`, `.ok-tray-mark`, `.ok-tray-what`, `.ok-tray-line`, `.ok-tray-when`, `.ok-tray-actions` |
 | The map of connections | `.ok-map`, `.ok-dg`, `.ok-dg-wide`, `.ok-dg-tall`, `.ok-dg-node`, `.ok-dg-center`, `.ok-dg-core`, `.ok-dg-core-label`, `.ok-dg-label`, `.ok-dg-sub`, `.ok-dg-start`, `.ok-dg-edge`, `.ok-dg-dashed`, `.ok-dg-head`, `.ok-dg-flow-number`, `.ok-dg-legend`, `.ok-dg-n` |
 | Pages without a menu | `.ok-outside`, `.ok-outside-title`, `.ok-standin-actions` |
@@ -192,7 +193,9 @@ The top scrolls away. On both sizes the agent and the account open downwards. Th
 where Inicio is available, Contar un problema, Ayuda, Administración where allowed, light or dark and sign-out. Updates come only
 from what the page has already read. The agent links to Mi perfil (`?ver=agente`). Only opening this menu asks for the person's
 [own agent record](oiksys-agent-reads-v1.md) to show up to three recent activities. A read or request has the last time of its
-group, a proposal the time it was prepared. Closing the menu discards these rows.
+group, a proposal the time it was prepared. Closing the menu discards these rows. When a page already reads the person's
+connections, an empty list of active agents leaves the mark outlined and offers to connect one if allowed. An empty record
+does not say whether an agent is connected. The phone highlights Aplicaciones inside applications, never for a page of the face.
 
 A page has one sheet under the bar,
 with its margins, and what moves is that sheet; with `sheet: false` it has columns of its own, up to the edges of the window, and the window moves.

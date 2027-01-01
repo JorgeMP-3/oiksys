@@ -1,10 +1,89 @@
-/* OikSys frame v1 · «Registro» in «Administración». */
-.adm-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; align-items: baseline; padding: 0.75rem var(--ok-gutter); border-bottom: 1px solid var(--ok-hair); }
-.adm-entry > span { max-width: 44rem; overflow-wrap: anywhere; }
-.adm-entry small { display: block; margin-top: 0.125rem; color: var(--ok-fg-3); font-size: var(--ok-t-small); }
-/* The two lists of the record, and what is chosen of the one of the agents. */
-.adm-lists { max-width: 26rem; margin: 0.75rem var(--ok-gutter) 0; }
-.adm-lists button { min-height: 2.75rem; padding: 0.25rem 0.5rem; line-height: 1.2; }
-.adm-only { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 0.75rem; max-width: 44rem; padding: 0 var(--ok-gutter) 0.75rem; }
-@media (min-width: 60rem) { .adm-lists button { min-height: var(--ok-h-sm); } }
-.adm-entry time { color: var(--ok-fg-3); font-size: var(--ok-t-small); font-variant-numeric: tabular-nums; }
+/* OikSys frame v1 · «Registro» in «Administración». The same rails and tabs as Aplicaciones. */
+.adm-log .adm-rail { overflow: auto; scrollbar-width: thin; }
+.adm-log-filters { display: flex; flex-wrap: wrap; gap: 0.125rem; padding: 0.625rem 0.5rem 0 calc(var(--pad) - 0.375rem); }
+.adm-log-filters button { min-height: 2.125rem; padding: 0.375rem; border: 0; border-radius: var(--ok-r-ctl); background: transparent; color: var(--ok-fg-2); font: 620 0.9375rem / 1.25 var(--ok-font); cursor: pointer; }
+.adm-log-filters button:hover { color: var(--ok-fg); background: var(--adm-ground); }
+.adm-log-filters button[aria-pressed="true"] { background: var(--ok-fg); color: var(--adm-ground); }
+.adm-log .adm-find { min-height: 3.125rem; }
+.adm-log .adm-find input { padding: 0; font: inherit; }
+.adm-log .adm-find input::placeholder { opacity: 1; color: var(--ok-fg-2); }
+.adm-log .adm-find input:placeholder-shown::-webkit-search-cancel-button { display: none; }
+.adm-log-foot { flex: 1; display: flex; flex-direction: column; padding: 0.875rem 1.5rem 1.25rem var(--pad); }
+.adm-log-foot p { flex: 1; padding-bottom: 1.25rem; }
+.ok-work .adm-log-foot .ok-btn { width: 100%; min-height: 3.125rem; padding: 0.5rem; border: 1.5px solid currentColor; background: transparent; color: var(--ok-link); white-space: normal; font-size: inherit; line-height: 1.2; font-weight: 620; }
+[data-ok-mode="dark"] .ok-work .adm-log-foot .ok-btn { color: var(--ok-fg); border-color: var(--ok-line-strong); }
+.ok-work .adm-log-foot .ok-btn:hover { background: var(--adm-ground); }
+.adm-log .adm-main { display: block; overflow-anchor: none; --ok-around: var(--adm-ground); }
+.adm-log-last { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(1.75rem, 4cqi, 4rem); }
+.ok-work .adm-log-last > :is(.ok-face, .ok-agent) { --s: clamp(9.375rem, 21cqi, 16rem); }
+.ok-work .adm-log-last > .ok-logo { --s: clamp(7.5rem, 17cqi, 16rem); }
+.ok-work .adm-log-last > .ok-agent > .ok-face { --s: clamp(3rem, 7cqi, 5rem); }
+.adm-log .ok-agent > .ok-face:empty { display: none; }
+.ok-work .adm-log-last > .ok-ic { width: clamp(4.5rem, 12cqi, 8rem); height: auto; color: var(--ok-fg-2); }
+.adm-log-last time { display: block; margin-bottom: 0.625rem; }
+.ok-work .adm-log-last h2 { margin: 0 0 0.875rem; font: var(--ok-head-weight) clamp(2.125rem, 6cqi, 6rem) / 0.99 var(--ok-font-head); font-stretch: var(--ok-head-stretch); letter-spacing: var(--ok-head-tracking); text-wrap: balance; }
+.ok-work .adm-log-last[data-long] h2 { font-size: clamp(1.75rem, 4cqi, 4.25rem); }
+.adm-days { margin-top: 2.125rem; }
+.adm-days h3 { padding: 1.375rem 0 0.625rem; font-size: 1.1875rem; break-after: avoid; }
+.adm-entry { display: grid; grid-template-columns: 4.375rem 2.75rem minmax(0, 1fr) 3.25rem; gap: 1rem; align-items: center; padding: 0.8125rem 0; border-top: 1px solid var(--ok-line); break-inside: avoid; }
+.adm-entry:last-child { border-bottom: 1px solid var(--ok-line); }
+.adm-entry small { display: block; margin-top: 0.1875rem; color: var(--ok-fg-2); font-size: 0.875em; }
+.adm-entry b { font-weight: 690; }
+.adm-entry time { font: 500 1rem / 1.4 var(--ok-font-num); }
+.adm-log .adm-log-subject .ok-agent > .ok-face { right: 0; bottom: 0; }
+.adm-log-actor, .adm-log-subject { display: grid; place-items: center; }
+.ok-work .adm-log-actor > .ok-face { --s: 2.75rem; }
+.ok-work .adm-log-actor .ok-ic { width: 1.625rem; height: 1.625rem; color: var(--ok-fg-2); }
+.ok-work .adm-log-subject > :is(.ok-face, .ok-logo, .ok-agent) { --s: 3.25rem; }
+.adm-log .ok-older { margin-inline: 0; font-size: 1rem; }
+@media (min-width: 60rem) {
+  .ok-list-area:has(> .adm-log) { display: flex; flex-direction: column; height: calc(100dvh - var(--ok-topbar-h) - var(--ok-views-h) - var(--ok-strip, 0px)); padding-bottom: 0; }
+  .adm-log { flex: 1; min-height: 0; }
+  .ok-problem ~ .adm-log .adm-rail { margin-top: 0; }
+}
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .adm-log .adm-rail { padding-top: 1.5rem; }
+  .adm-log-filters { padding-top: 1rem; padding-left: calc(var(--pad) - 0.6875rem); }
+  .adm-log-filters button { padding: 0.5625rem 0.6875rem; font-size: 1.0625rem; }
+  .adm-log .adm-find { margin: 1.125rem 1.5rem 0.5rem var(--pad); min-height: 3.5rem; }
+  .adm-log-foot { padding-bottom: 1.875rem; }
+  .ok-work .adm-log-foot .ok-btn { min-height: 3.75rem; font-size: 1.25rem; }
+  .adm-days { columns: 2; column-gap: 5.625rem; margin-top: 1.875rem; }
+  .adm-days h3 { padding-top: 1.875rem; font-size: 1.5rem; }
+  .adm-entry { grid-template-columns: 6.5rem 3.75rem minmax(0, 1fr) 4rem; gap: 1.5rem; padding: 1rem 0; font-size: 1.4375rem; }
+  .adm-entry time { font-size: 1.25rem; }
+  .ok-work .adm-entry :is(.adm-log-actor, .adm-log-subject) > :is(.ok-face, .ok-logo, .ok-agent) { --s: 3.75rem; }
+}
+@media (min-width: 60rem) and (max-width: 85rem) {
+  .adm-log .adm-find { gap: 0.5rem; padding-inline: 0.625rem; }
+  .adm-log .adm-find input { font-size: 1rem; }
+}
+@media (max-width: 59.99rem) {
+  .adm-log .adm-rail { display: contents; }
+  .adm-log-controls, .adm-log-foot { padding-block: 1.25rem; background: var(--rail); }
+  .adm-log-controls { order: -2; }
+  .adm-log-foot { padding-inline: var(--pad); }
+  .adm-log-filters { flex-wrap: nowrap; overflow-x: auto; padding-block: 0.5rem 0.125rem; }
+  .adm-log-filters button { min-height: 2.75rem; padding-inline: 0.5rem; }
+  .adm-log .adm-find { margin: 0.625rem var(--pad) 0; }
+  .adm-log .adm-main { padding-top: 1.5rem; }
+  .adm-log-last { gap: 1rem; }
+  .ok-work .adm-log-last > :is(.ok-face, .ok-logo, .ok-agent) { --s: 4.5rem; }
+  .ok-work .adm-log-last > .ok-agent > .ok-face { --s: 1.75rem; }
+  .ok-work .adm-log-last h2 { margin-bottom: 0; font-size: clamp(1.75rem, 8.5cqi, 2.75rem); }
+  .adm-log-last time { font-size: 1rem; }
+  .adm-days { margin-top: 1rem; }
+  .adm-entry { grid-template-columns: 2.75rem minmax(0, 1fr); gap: 0.25rem 0.875rem; }
+  .adm-entry time { grid-area: 2 / 2; color: var(--ok-fg-2); font-size: 0.875rem; }
+  .adm-log-actor { grid-area: 1 / 1 / 3; }
+  .adm-log-subject { display: none; }
+}
+/* «Qué ha hecho cada agente» keeps the space for the name and up to five days. */
+.is-admin .ok-rec-turn .ok-btn { font-size: 1rem; }
+@container ok-rec (min-width: 130rem) {
+  .is-admin .ok-rec-read table { --days: 5; max-width: calc(16rem + var(--days) * 15.625rem); }
+  .is-admin .ok-rec-read table:has(thead th:only-of-type) { --days: 1; }
+  .is-admin .ok-rec-read table:has(thead th:nth-of-type(2):last-child) { --days: 2; }
+  .is-admin .ok-rec-read table:has(thead th:nth-of-type(3):last-child) { --days: 3; }
+  .is-admin .ok-rec-read table:has(thead th:nth-of-type(4):last-child) { --days: 4; }
+}

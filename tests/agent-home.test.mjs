@@ -211,13 +211,18 @@ test("a task that it prepared for somebody says who will have it and what it is,
   await f.give("luis", [f.clients[shop]], "clientes.leer", "plane-tasks.leer");
   await f.give("marta", "*", "plane-tasks.leer", "plane-tasks.crear");
   const agent = await f.connect("marta", [...Object.values(LINES), GIVE]), own = async body => f.ok(await f.api.marta("/api/bff/v1/proposals", body && "POST", body)), mine = ({ prepared }) => prepared.filter(({ what }) => /^Poner una tarea a Luis/.test(what));
-  const prepare = async title => f.ok(await f.wire.ask(agent, "proposals/v1/prepare", { operation: GIVE, input: { client: shop, to: "Luis", title, due: day, text: "Con el IVA aparte." } }));
+  const prepare = async (title, to = "Luis") => f.ok(await f.wire.ask(agent, "proposals/v1/prepare", { operation: GIVE, input: { client: shop, to, title, due: day, text: "Con el IVA aparte." } }));
   const over = async () => { for (const end = Date.now() + 15_000; (await own()).proposals.some(({ operation, state }) => operation === GIVE && state !== "ended");) { assert.ok(Date.now() < end); await new Promise(done => setTimeout(done, 100)); } };
   await prepare("Enviar el presupuesto");
   const waiting = await answer(agent), row = waiting.waits.find(({ by_agent }) => by_agent), one = (await own()).proposals.find(({ operation }) => operation === GIVE);
   assert.match(row.title, /^Una tarea para Luis[^:]*: «Enviar el presupuesto»$/);
   assert.match(row.says, /^Para el /);
   assert.deepEqual([mine(waiting)[0].waiting, mine(waiting)[0].about, row.client.name], [true, "Enviar el presupuesto", shop]);
+  // She corrects it and has not sent it (oiksys.unsent.v1): the agent hears exactly the same, not even that there is something.
+  const unsent = "/api/bff/v1/unsent", still = ({ waits, prepared, day, count }) => ({ waits, prepared, day, count });
+  await f.ok(await f.api.marta(unsent, "PUT", { thing: "change:" + one.id, mark: randomUUID(), words: { text: "Sin decir el precio.", subject: "Llamar antes que nadie" } }));
+  assert.equal(f.ok(await f.api.marta(unsent)).unsent.length, 1);
+  assert.deepEqual(still(await answer(agent)), still(waiting));
   // Its person corrects it: the agent hears that it is there and for whom, and none of the new words.
   await own({ id: one.id, decision: "approve", seen: one.seen, subject: "Llamar antes que nadie", text: "Sin decir el precio." });
   await over();
@@ -240,6 +245,14 @@ test("a task that it prepared for somebody says who will have it and what it is,
   await own({ id: next.id, decision: "approve", seen: next.seen, subject: "Pedir las fotos", text: "Con el IVA aparte." });
   await over();
   assert.equal(mine(await answer(agent))[0].about, "Pedir las fotos");
+  // One for herself is said as hers, while it waits and once it is over.
+  await prepare("Llamar a la imprenta", "Marta Roble");
+  const hers = await answer(agent), two = (await own()).proposals.find(({ operation, state }) => operation === GIVE && state === "prepared");
+  assert.deepEqual([hers.waits.find(({ by_agent }) => by_agent).title, hers.prepared[0].what, hers.prepared[0].about, hers.prepared[0].waiting], ["Una tarea para ti: «Llamar a la imprenta»", "Apuntarse una tarea", "Llamar a la imprenta", true]);
+  await own({ id: two.id, decision: "approve", seen: two.seen, subject: "Llamar a la imprenta", text: "Con el IVA aparte." });
+  await over();
+  const noted = (await answer(agent)).prepared[0];
+  assert.deepEqual([noted.what, noted.result, noted.waiting], ["Apuntarse una tarea", "Hecho", undefined]);
 });
 
 test("without the client of a change that is over and of one that waits, the rest is read, and of the one that waits only that it cannot be answered", async () => {
@@ -262,7 +275,7 @@ test("without the client of a change that is over and of one that waits, the res
   for (const left of [[school], []]) {
     await has(...left);
     const body = await answer(agent), [lost, ...rest] = body.prepared;
-    assert.deepEqual([body.failed, lost.waiting, lost.clients, lost.by_you, lost.what], [[], undefined, undefined, true, "Poner una tarea a otra persona"]);
+    assert.deepEqual([body.failed, lost.waiting, lost.clients, lost.by_you, lost.what], [[], undefined, undefined, true, "Poner una tarea"]);
     assert.match(lost.answer, /^Ahora no puedes contestar\. Caduca /);
     assert.ok(rest.every(({ answer: said }) => !said.startsWith("Ahora no puedes")));
     nothingOf(body);

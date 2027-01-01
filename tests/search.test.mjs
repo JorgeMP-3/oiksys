@@ -134,13 +134,15 @@ test('HTTP search checks current permissions and publication', async t => {
   assert.equal(await markOf(), before, 'what others are given, or a client they do not see, does not show in it');
   assert.equal((await registry.update(OWNER, unseen.id, {version:unseen.version, state:'archived'}, async () => true)).state, 'archived');
   assert.equal(await markOf(), before, 'nor that it has been archived');
+  // From here on with another session of the same person: each one has its own limit, and a fast computer got the first one to it.
+  const again = await f.signIn(ANA);
   for (const path of ['/api/bff/v1/buscar?q=x','/api/bff/v1/buscar?q='+ 'a'.repeat(101),PATH+'&fuentes=clientes,clientes',PATH+'&bad=1',PATH+'&pregunta=x',PATH+'&pregunta='+'a'.repeat(101),PATH+'&pregunta=ab&pregunta=ab'])
-    assert.equal((await f.request(path,cookie)).status,400);
+    assert.equal((await f.request(path,again)).status,400);
   f.server.permisosStore.clients=async()=>{throw Error('private');};
-  const partial=await (await f.request(PATH,cookie)).json();
+  const partial=await (await f.request(PATH,again)).json();
   assert.deepEqual(partial.fuentes.map(one=>[one.fuente,one.estado]),[['clientes','error'],['contactos','error'],['herramientas','ok'],['respuestas','error'],['personas','ok']]);
   f.server.permisosStore.mark=async()=>{throw Error('private');};
-  const unmarked=await (await f.request(PATH,cookie)).json();
+  const unmarked=await (await f.request(PATH,again)).json();
   assert.ok(!('permisos' in unmarked),'if it cannot be read, it is not said'); assert.equal(from(unmarked,'herramientas').estado,'ok');
 });
 

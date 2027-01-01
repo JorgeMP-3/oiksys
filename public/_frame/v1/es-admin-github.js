@@ -21,7 +21,7 @@ export default {
   end: "Desconectar",
   ask: { title: (name) => `¿Desconectar ${name}?`, text: "Dejan de llegar herramientas nuevas y cambios. Las publicadas siguen como están. La aplicación sigue existiendo en GitHub hasta que la borres allí: al terminar te decimos dónde.", yes: "Desconectar" },
   did: "GitHub desconectado",
-  left: (name) => `La aplicación de ${name} sigue existiendo en GitHub. OikSys ya no tiene su clave. Para borrarla:`, delete: ["Abre ", "su página en GitHub", " y entra en «Advanced»."], deleteThen: "Pulsa «Delete GitHub App» y confirma.",
+  left: (name) => `OikSys ya no tiene la clave de la aplicación de ${name}, así que no ve si sigue en GitHub. Si no la has borrado:`, delete: ["Abre ", "su página en GitHub", " y entra en «Advanced»."], deleteThen: "Pulsa «Delete GitHub App» y confirma.",
   // How the last step went, when it was not well. Each one says what is left and what to do.
   problems: {
     expired: "Esa vuelta de GitHub ya no vale: se usó antes, es de otra sesión o ha pasado más de una hora. No ha cambiado nada. Empieza de nuevo.",

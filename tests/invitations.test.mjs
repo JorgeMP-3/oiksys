@@ -185,6 +185,40 @@ test('the audit of an invitation shows the actor and the person without includin
   assert.ok(!JSON.stringify([audit, page2]).includes('privado@example.test'));
 });
 
+test('the audit of one person has only what was done to them, page by page, and an id that is not one is refused', async t => {
+  const { auditLog, auditQuery } = await import('../src/audit-log.mjs');
+  const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
+  const store = new Invitations({ db, gateway: { async send() { return { subject }; } }, roles, issuer });
+  const ana = (await store.create(owner, { nombre: 'Ana', correo: 'ana@example.test', role: 'paid' }, async () => true)).user_id;
+  const all = await auditLog(db, auditQuery('?limit=200')), about = (id, more = '') => auditLog(db, auditQuery(`?about=${id}${more}`));
+  const hers = all.entries.filter(entry => entry.target?.id === ana);
+  assert.ok(hers.length > 1);
+  assert.deepEqual((await about(ana)).entries, hers);
+  assert.deepEqual((await about(ana.toUpperCase())).entries, hers);
+  const first = await about(ana, '&limit=1'), rest = await about(ana, '&before=' + encodeURIComponent(first.next));
+  assert.deepEqual([...first.entries, ...rest.entries], hers);
+  // Whoever did it is not whom it was done to.
+  assert.deepEqual((await about(owner.id)).entries, []);
+  for (const bad of ['?about=', '?about=ana', `?about=${ana}&about=${ana}`, `?about=${ana}'`]) assert.equal(auditQuery(bad), null, bad);
+});
+
+test('the audit of a linked person finds both original targets by either ID, including across pages', async t => {
+  const { auditLog, auditQuery } = await import('../src/audit-log.mjs');
+  const { IdentityMap } = await import('../src/auth-oidc/identity-map.mjs');
+  const db = await testDb(t), account = '00000000-0000-4000-8000-000000000003', plane = '00000000-0000-4000-8000-000000000004';
+  await db.run("INSERT INTO oiksys_users (id,status,created) VALUES ($1,'active',0)", [account]);
+  await new IdentityMap({ db, now: () => 1 }).linkPlane(account, plane, owner.id);
+  await db.run(`INSERT INTO role_audit (actor_id,target_id,new_role,confirmed_at)
+    VALUES ($1,$2,'paid',2), ($2,$1,'studio',3)`, [owner.id, plane]);
+  for (const id of [account, plane]) {
+    const about = (more = '') => auditLog(db, auditQuery(`?about=${id}${more}`));
+    const all = await about(), first = await about('&limit=1'), last = await about('&before=' + encodeURIComponent(first.next));
+    assert.deepEqual(all.entries.map(entry => [entry.action, entry.target.id]), [['role_confirmed', plane], ['plane_linked', account]]);
+    assert.deepEqual([...first.entries, ...last.entries], all.entries);
+    assert.equal(last.next, null);
+  }
+});
+
 test('an answer with no confirmation does not take an account as cancelled', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let answer = { subject };

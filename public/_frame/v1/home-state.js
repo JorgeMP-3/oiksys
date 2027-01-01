@@ -2,7 +2,7 @@
 // with each row. No DOM and no React: whoever draws it subscribes (tests/home-state.test.mjs).
 // The view and the open row live in the address, so Back, a refresh and a copied link all lead to the same place.
 import T from "./es-work.js";
-import { about, bareOf, cannotWait, isAbsent, isWithdrawn, listed, listsOf, flat, mayWake, nextTo, placeOf, addressOf } from "./home-model.js";
+import { about, bareOf, cannotWait, countOf, isAbsent, isWithdrawn, listed, listsOf, flat, mayWake, nextTo, placeOf, addressOf } from "./home-model.js";
 import { AGAIN, onTheWay, perform, pressOf, LEAVES, TOGETHER } from "./work-actions.js";
 
 /**
@@ -30,17 +30,17 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
   // `last`: the row that is open, or the last one that was, as it was seen: once it has gone, only here is its title.
   let last = null;
   const inFront = () => { last = (state.open && find(state.open)) || last; };
-  /** The row in front: the one that is open or, in «Te toca», the first one. In «Avisos» somebody has to open it: having it in front is having read it. Until the list is shown nobody knows which one is the first. */
-  const front = () => (state.open && find(state.open) ? state.open : state.view === "mine" && state.together ? state.lead : null);
+  /** Showing the first row does not open it in the address or acknowledge a notice. */
+  const front = () => (state.open && find(state.open) ? state.open : state.together ? state.lead : null);
   /** It does not change by itself in front of somebody. When it goes, the next one takes its place. */
   const leading = (before) => {
-    const keys = state.view === "mine" ? flat(lists, "mine").map((row) => row.key) : [], at = before.indexOf(state.lead);
+    const keys = flat(lists, state.view).map((row) => row.key), at = before.indexOf(state.lead);
     if (!state.together || calm() || at < 0) return keys.includes(state.lead) && state.together && !calm() ? state.lead : keys[0] ?? null;
     return [state.lead, ...before.slice(at + 1), ...before.slice(0, at).reverse()].find((key) => keys.includes(key)) ?? keys[0] ?? null;
   };
   const waitsHere = (row) => !state.aside.has(row.key) && !(row.kind !== "notice" && later(row));
   const set = (change) => {
-    const before = flat(lists, "mine").map((row) => row.key);
+    const before = flat(lists, state.view).map((row) => row.key);
     state = { ...state, ...change };
     if (change.sources || change.aside) lists = listsOf(rows().filter(waitsHere), { now: now(), timeZone });
     state = { ...state, lead: leading(before) };
@@ -306,6 +306,8 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     return load(readOf(key));
   }
 
+  /** How many more wait in each view and have not come: conversations and texts without confirming in «Te toca», what is unread in Plane in «Avisos». */
+  const beyond = () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "notifications" ? "arrived" : "mine"] += beyond; return all; }, { mine: 0, arrived: 0 });
   return {
     finished: track(finished), bare, press, front, row: dressed, lost: leftBy,
     /** The rows that this person has left for later: they are not counted, and they can be brought back. */
@@ -314,9 +316,13 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     aside: (key, on) => { const aside = new Set(state.aside); on ? aside.add(key) : aside.delete(key); set({ aside, ...(on ? { gone: null, done: null } : {}) }); },
     again: () => set({ aside: state.aside }),
     start: track(start), load: track(load), fresh, go, act: track(act), check: track(check), find,
+    /** The same row with other words, as the ones that this person writes over it (unsent.js). */
+    rename: (key, words) => { const row = find(key); if (row && Object.entries(words).some(([name, value]) => row[name] !== value)) put(key, words); },
     state: () => state, waits,
     /** The two lists. */
     lists: () => lists,
+    /** The heading, the tab and the installed icon count the same things, including the ones beyond the first page. */
+    mine: () => countOf(lists) + beyond().mine,
     subscribe(tell) { listeners.add(tell); return () => listeners.delete(tell); },
     /** The address changed under the page (Back, Forward). */
     moved: () => {
@@ -329,8 +335,7 @@ export function createHome({ sources, send, address, timeZone, writing = () => f
     lacks, lacking,
     /** What was done since yesterday, of every application that says it, the last one first. */
     recent: () => Object.values(state.sources).flatMap((source) => source.recent ?? []).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
-    /** How many more wait in each view and have not come: conversations and texts without confirming in «Te toca», what is unread in Plane in «Avisos». */
-    beyond: () => Object.entries(state.sources).reduce((all, [id, { beyond = 0 }]) => { all[id === "notifications" ? "arrived" : "mine"] += beyond; return all; }, { mine: 0, arrived: 0 }),
+    beyond,
     /** How many rows of this view came late and wait to be seen, and showing them, with the focus in the first one. */
     late: waiting,
     /** How many of those are past their day, and how many more somebody marked as urgent. */

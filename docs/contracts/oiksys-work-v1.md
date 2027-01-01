@@ -84,9 +84,10 @@ and `data.partial` names what is missing. A page with something missing is not a
 | `role` | Display name of the role or an empty string, while the profile loads | Mi perfil |
 | `time_zone` | The one of the company, `installation.timeZone` of its [site.json](../../deploy/example/README.md#sitejson). **Today is the day it is there**, and not where the browser is: by it a row of Inicio with a day goes in its group and says «hoy» or «mañana», also beside its client in the list of Clientes. A source that says its own day, as the plan of Plane does, keeps it. The hour at which something arrived is the one of the browser | Inicio, Clientes |
 | `sources` | Which reads of Inicio exist for this person. The page asks for no other | Inicio |
-| `can` | What this person may do that does not depend on a row: `clients` (the registry: create, rename, archive), `tools` (creating a tool), `own_permissions` (changing the exceptions of their own: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
+| `can` | What this person may do that does not depend on a row: `clients` (the registry: create, rename, archive), `tools` (creating a tool), `pieces` (uploading one in Campañas, of a client or more: its page asks again for each one), `own_permissions` (changing the exceptions of their own: only an owner, [`oiksys-permisos-v1`](oiksys-permisos-v1.md)) | All |
 | `blocks` | The blocks of a client's page: `context`, `ads`, `crm`, in this order, and one `app:<nombre>` for each [installed application](#installed-applications) that gives one. `href` is where it is opened whole. `endpoint`, only in those of an application, is where it is read. `context` has no `href`: it is there for everybody of the team, and [its own read](oiksys-context-v1.md) says for each client whether this person may see it. Without the permission the page has no such part, and whoever registers clients is told where it is given | Clientes, Ayuda |
 | `notes` | Lines above the list of Inicio: `connect_plane` (the account has no link with Plane), `choose_role` (it can propose its role) | Inicio |
+| `private_pages` | `true` for signed-in team members where private drafts are on. A hint to read the author's list, with no client choice or access decision | Aplicaciones |
 | `guides` | `true` where the build wrote the sheets of the applications and the guides: with Plane, the mail and the passwords. Ayuda is in every company, and does not say it. Without it the search box offers none of them | All |
 | `news` | `true` where the installation has published news. Without it the search box does not offer that view | All |
 | `partial` | Only when something of this page did not arrive in time: `tools`, `order`, `links`, `photo`. Coming back to the tab does not compare it with a page that lacks something else. Aplicaciones says it of the tools and team links, with «Reintentar»; Ayuda, of the answer about them, when somebody looks for it | All |
@@ -116,6 +117,11 @@ the rest of the menu available and sets `partial` with `links`.
 keep Inicio, Clientes, Mi perfil, Ayuda, Contar un problema and, where allowed, Administración. The page keeps
 all permitted applications and tools, the creation guide where available and the administrator's Herramientas link.
 The search still finds the page by «Menú completo». The server writes the catalogue links even without scripts.
+
+An author with `private_pages` also gets [their own pages](oiksys-private-pages-v1.md#finding-and-erasing-a-draft)
+from a separate authenticated read. This section shows the request and title without starting page code.
+The expiry date appears only in the final week. It offers **Abrirla** for a ready preview and **Borrar la mía** with confirmation for all copies.
+Nothing is added to the shared catalogue or search.
 
 Each application with `home` in the catalogue uses its own Inicio read below, except the adverts panel, which
 keeps just its link. A failure or partial answer is local to that application and can be retried on its own.
@@ -179,6 +185,20 @@ again.** Nothing it sends is taken for HTML, nor for a link.
   With another client than the one asked for it is an error. Without items, or with a 403 or a 404, there is no block. Its link opens the page of the
   application with the same `?client=`, and there the application shows what the block says of that client. Beside `items` it can
   bring [the pieces themselves](#the-pieces-of-a-client).
+- **Personal messages** use `interfaz.cliente` on the [card](oiksys-client-card-v1.md) of a single client.
+  `blocks: [{"id":"messages","sources":[{"id":"mail","name":"Buzón","kind":"mail","endpoint":"/api/buzon/v1/mensajes"}]}]`
+  is absent without a source. The page reserves the space, then asks each source independently with its session and
+  `?client=cl_…`. In up to 12 seconds it expects `{schema_version:"oiksys-work.v1", client_id, messages}` for this same client.
+  A message is `{at, mine, people, about, text, opens}` with an ISO timestamp, direction, names from the card, subject,
+  beginning and a link or null. [Mail](oiksys-mail-v1.md#the-last-messages-with-a-client) defines the limits.
+  Buzón 1.9 adds `signature` (`passed`, `failed` or `unknown`) and the words `sender_check` on received mail.
+  Both are null on sent mail. Show the verdict beside the sender, with a failure visible even in the collapsed
+  preview. A missing verdict from an older Buzón means «sin comprobar». Channel rows have no mail check.
+  A second possible source is [Slack](oiksys-outside-mcp-v1.md#the-channel-on-a-client-card),
+  `{"id":"slack","name":"Slack","kind":"channel","endpoint":"/api/slack/v1/mensajes"}`. Its `about` is the channel.
+  Merge by descending `at` and keep five across all sources. A retry asks only the sources that failed.
+  A 403 or 404 withdraws that source. On failure, timeout or `incomplete:true`, name the unreadable source and offer a retry.
+  Only a successful empty answer means there are no messages. Nothing enters search, client facts or history.
 - **`interfaz.busqueda`** with `leer` becomes `search` on the entry of the application in the catalogue: `/api/<path>/v1/buscar`, where the search of
   the portal asks [what it finds](#what-an-application-finds). It does not need Inicio.
 - **Whoever opens its page without permission gets a page.** The menu has the application for anybody with one of its permissions, also without
@@ -478,6 +498,14 @@ confirmed, and it is said there. With six, the six are shown.
 page. What a source sends with only that name is of neither, and says that nobody knows of which. Inicio reads [their clients](oiksys-bff-my-clients-v1.md) for its
 logos and for «Tus clientes», after the rows are in sight.
 
+**Somebody's first days are another Inicio** (`first-day.js`, `first-day-view.js`). For seven days since whoever was invited first came in ([who says it](oiksys-bff-my-arrival-v1.md)), and only while nothing
+waits for them and they see a client, four clients lead by their last work, and beside them are who works there, what was last confirmed of those clients, and their photo and their agent if those are missing.
+As soon as something waits, it is the Inicio of always; what comes late, with the page in their hand, waits behind its line here too, and is never «nothing». What an application asks to connect (`aviso.…` in `id`) does not count as waiting: it stays beside them, without a day, and of `aviso.nombrar` it says who administers.
+It has no rule of its own about who sees what: each sentence comes from a read that this person already had. An appointment that somebody noted for today comes first,
+and otherwise the last thing that each person did, by the `person`, `state` and `since` of [the work of a client](#what-an-item-can-show), or what they wrote or confirmed. «Subió», «aprobó» and «pidió un cambio en» are said by
+the `state`: «Aprobada…» and «Cambio…», and any other one that is not `done` is who uploaded it. Of a state that says none of them, nothing is said of a person. Whoever may have left is not named: only who can be
+asked about those clients, or has a photo, is there. A browser that has been told that somebody is not new does not ask again (`localStorage`, `ok-settled:<person>`).
+
 **A row is its picture, its face or its day, its name and one line**, and the whole row opens: the one that is open leads the page. On a phone it takes the place of the list.
 
 **«Más tarde» leaves a row for another moment,** this afternoon, tomorrow at nine or on Monday, never after the day it is for. It goes to the end, apart, is not counted, and can be brought back. It is only of this person
@@ -488,6 +516,9 @@ their sentence after Intro, with another row already in front: until they press 
 no letter, space or Intro is for the page, and those keys are dimmed.
 
 **A page left open is read again** two minutes after the last time, while it is in sight: what somebody else has done or undone does not stay.
+
+**The installed icon** shows the count of «Te toca» when the browser supports badges. An initial read still in progress gives no count. Zero clears the badge, as do signing out, the end of the session and reaching the sign-in page.
+Only a hidden standalone window with badge support checks in the background, at most every two minutes. It uses the same sources and count as Inicio, also behind another page of the frame. It opens no row, acknowledges nothing and leaves drafts alone. Opening a page adds no request for the badge. There is no push service.
 
 ### The plan, and what is not whole
 
@@ -694,6 +725,7 @@ more than a minute away it is not: it starts empty.
 
 | Part | What is in it |
 |---|---|
+| Who else sees it | [The other current readers](oiksys-context-v1.md#on-a-client-page), between contacts and visits. The most recent activity already visible here comes first, then names in alphabetical order. A face or the compact line opens the full list and the last known action of each. If the read fails the group is absent |
 | Who they are | The logo or the initial, the name, the line and the contacts, with their telephone and their mail, of the [card](oiksys-client-card-v1.md); and the next three visits, or the last one. What can be done with the client is in its menu, `···` |
 | What waits | The first row that Inicio has for this person about it with a picture, or the first of all, in words. «Verlo en grande» opens the piece over the page, with the answers that its application takes ([`oiksys-frame-v1`](oiksys-frame-v1.md)). The other ones that wait are first in the work or, without a picture, in a line |
 | El trabajo | The pieces of [`work`](#the-pieces-of-a-client), 24 and «Ver más», in what is going on and what is finished |

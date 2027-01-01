@@ -40,14 +40,16 @@ Dates are milliseconds. `retryable` says whether `retry` would be accepted.
 
 | Request | What it does |
 |---|---|
-| `POST /api/admin/invitations` with `{"nombre", "correo", "role", "plane"?}` | 202 `{"id", "user_id"}`. The person is already active, with that role, before the mail goes out |
+| `POST /api/admin/invitations` with `{"nombre", "correo", "role", "plane"?, "office"?}` | 202 `{"id", "user_id"}`. The person is already active, with that role, before the mail goes out |
 | `POST /api/admin/invitations/<id>/resend` | 202. Another mail, and the earlier link stops working. Only for a `sent` one whose person is active. For a `prepared` one it is the first mail |
 | `POST /api/admin/invitations/<id>/cancel` | 202. The person is deactivated when the accounts service confirms it, and it refuses if they have already completed the sign-up. A `prepared` one ends at once, here, because that service does not know it |
 | `POST /api/admin/invitations/<id>/retry` | 202. Repeats what failed five times: the invitation, the resend or the cancellation. Not for one that was refused |
 
 - `nombre` has 1 to 150 characters. `correo` is in lower case. `role` is one of the installation. `plane` is only `{}`,
   and only in an installation with Plane.
-- **A guest** is invited with `role: "client"`, only without Plane. They get no role of the team.
+- **A guest** is invited with `role: "client"`, only without Plane. They get no role of the team and cannot be given `office`, even with `read: false`.
+- **«Dar acceso a La oficina»** starts checked in the form for a team role the inviter may give, only when there is one active «La oficina» and they can read its entry and its texts. The form sends the choice as `office: {"id": "cl_…", "read": true, "version": 7, "revision": 3}`. `version` is that of [permissions](oiksys-permisos-v1.md), `revision` that of the client registry. Without `office` the person receives just what their role gives. Neither a resend, an invitation prepared from a list nor an existing account gets a new grant.
+- The server checks who can give the role and manage the new person, both reads of the inviter, the unique active entry and both versions while saving. With `read: true` it adds that entry to `clientes.leer` and `context.leer` where needed. With `false` it removes it from `clientes.leer` if inherited, closing access to the texts too. Each changed list is a personal exception with the other entries of the role. Removing an entry from `*` keeps the other active clients of today, as the form warns. The invitation, person, permissions and their audit records are saved together before any mail goes out.
 - Only an owner can invite someone into a role that administers. For resend, retry and cancellation the server checks
   both the invitation role and today's assignment, including the person currently linked to the account. The same
   owner check applies to resending an adopted administrator's enrolment. Existing invitations remain valid.
@@ -58,10 +60,11 @@ Dates are milliseconds. `retryable` says whether `retry` would be accepted.
 
 | Answer | When |
 |---|---|
-| 400 `{"error": {"code": "invalid_invitation", "field"?}}` | `field` is `nombre`, `correo` or `role` |
+| 400 `{"error": {"code": "invalid_invitation", "field"?}}` | `field` is `nombre`, `correo`, `role` or `office` (also for a guest or a list that would exceed its limit) |
 | 403 `{"error": "forbidden"}` | They do not administer |
 | 403 `{"error": {"code": "mfa_required"}}` | They administer, and signed in without the second factor |
-| 403 `{"error": {"code": "forbidden"}}` | They no longer administer when it is saved, or the operation requires an owner |
+| 403 `{"error": {"code": "forbidden"}}` | They no longer administer when it is saved, the operation requires an owner, or they cannot give that access |
+| 409 `{"error": {"code": "version_conflict"}}` | The office, registry or permissions no longer match the choice on the screen. Read them again |
 | 409 `{"error": {"code": "email_taken"}}` | That address has an invitation that was neither cancelled nor refused, or belongs to somebody who signed in |
 | 409 `{"error": {"code": "invalid_state"}}` | The invitation is not in a state that allows it |
 | 409 `{"error": {"code": "plane_unavailable"}}` | `plane` with something inside, or without Plane |
@@ -117,7 +120,8 @@ the ones verified with the accounts service.
   A pending initial invitation without a confirmed subject is cancelled by its original request ID.
 - If the person needs the second factor and the accounts service does not confirm it, nothing is saved: 503.
 - `GET` of the same address gives `{"schema_version": "oiksys.identidades.v1", "identities"}`: each person with their
-  links, their `status` and their `last_seen`.
+  links, their `status` and their `last_seen`. This is `null` until the link is first used, then a timestamp in
+  milliseconds updated at most once a minute. Every request still checks the link and the active person.
 
 ## The second factor
 

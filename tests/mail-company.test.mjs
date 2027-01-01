@@ -20,7 +20,10 @@ const luis = { operation: READ, who: "Luis" }, none = { status: 404, body: { err
 test("Marta connects her mailbox herself, and her agent tells what Luis has written to her", async (t) => {
   const { db, owner, member, connect, agentOf, ask, mail } = await opened(t, start), before = mail.look();
   assert.equal((await member.api("/api/buzon/_key/me")).status, 403, "nobody has let them yet");
+  assert.equal((await member.api("/api/buzon/v1/inicio")).status, 403);
   await allowMail(owner.api, member.id, owner.id);
+  const home = await member.api("/api/buzon/v1/inicio");
+  assert.deepEqual([home.status, home.body], [200, { schema_version: "oiksys-work.v1", items: [] }]);
   const page = await member.api("/buzon/");
   assert.deepEqual([page.status, page.location], [302, "/buzon/_key/"]);
   assert.match((await member.api("/buzon/_key/")).text, /data-ok-current="mail"/);
@@ -82,7 +85,7 @@ test("the agent of nobody else reaches it, and taking anything away ends it at o
   // The company stops this program for the agents, and lets it go on.
   await db.query("UPDATE settings SET value='false' WHERE key='agent_program.mail'");
   assert.deepEqual((await ask(mine)).body, { operations: [], changes: [], disabled: ["Correo"],
-    not_allowed: [{ app: "Inicio", purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó" }, { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }] });
+    not_allowed: [{ app: "Inicio", purpose: "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó" }, { app: "Inicio", purpose: "Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta" }, { app: "Búsqueda", purpose: "Buscar en OikSys lo mismo que encuentro yo" }] });
   const { reads } = (await member.api("/api/bff/v1/agents")).body.agents.find(one => one.id === mine.id);
   assert.deepEqual(reads.filter(one => one.disabled).map(one => [one.allowed, one.disabled]), [[true, "Correo"]]);
   assert.equal((await ask(mine, luis)).body.error.code, "program_off");

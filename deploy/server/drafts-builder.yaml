@@ -1,0 +1,10 @@
+# Include only when the collector has not already brought the rebuilder.
+services:
+  rebuilder:
+    extends:
+      file: tools.yaml
+      service: rebuilder
+volumes:
+  build-socket:
+    driver: local
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=1m,uid=0,gid=1000,mode=0710"}

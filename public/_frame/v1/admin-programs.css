@@ -76,20 +76,29 @@
 .adm-choice { padding: 0.75rem; }
 .adm-choice > div button { display: grid; justify-items: center; max-width: 8rem; gap: 0.25rem; padding: 0.5rem; background: var(--adm-ground); }
 .adm-choice > div button:is(:hover, [aria-pressed="true"]) { box-shadow: inset 0 0 0 2px var(--ok-link); }
-.adm-program-grid { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap: 0.875rem; }
-.adm-program-card { min-width: 0; padding: 1.625rem 1.75rem; }
-.adm-program-card > header { display: flex; align-items: center; gap: 1.25rem; }
-.adm-program-card .adm-mark { width: 6rem; }
-.adm-program-card h3 { font-size: 2.125rem; }
-.adm-program-card > .ok-btn { width: 100%; margin-block: 1.5rem; min-height: 3.625rem; }
-.adm-program-card[data-off] { box-shadow: inset 0 0 0 2px var(--ok-accent); }
-.adm-program-card[data-off] .ok-agent { filter: grayscale(1); }
-.adm-effects { display: grid; gap: 1.375rem; }
-.adm-effects li { display: grid; grid-template-columns: minmax(0, 42%) 1fr; gap: 1rem; align-items: center; line-height: 1.3; }
+.adm-links > p small { margin-top: 0.625rem; }
+.adm-board .adm-connections a { display: block; padding: 0.75rem var(--pad); min-height: 2.75rem; text-decoration: underline; text-underline-offset: 0.25rem; }
+.adm-ended > summary, .adm-fold > summary { cursor: pointer; min-height: 2.75rem; padding: 0.625rem 0; font-weight: 560; text-decoration: underline; text-underline-offset: 0.1875rem; }
+.adm-ended > summary { padding-inline: var(--pad); }
+.adm-fold > summary { margin-top: 0.5rem; font-size: 1.25rem; }
+.adm-fold .ok-block-of > header:empty { display: none; }
+.adm-program-grid { display: grid; align-items: start; align-content: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.875rem; }
+.adm-program-card { min-width: 0; display: flex; flex-direction: column; padding: 1.625rem 1.75rem; }
+.adm-program-card > header { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.375rem; }
+.adm-program-card .adm-mark { width: 5rem; }
+.adm-program-card > header h3 { font-size: 2.125rem; }
+.adm-program-card > header p { margin-top: 0.25rem; line-height: 1.35; }
+.adm-program-card > .ok-btn { width: 100%; margin-top: auto; }
+.adm-program-card[data-off] { box-shadow: inset 0.3125rem 0 var(--ok-accent); }
+.adm-program-card[data-off] strong { color: var(--ok-link); }
+.adm-board .adm-effects { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1.375rem; padding: 0 0 1.75rem; }
+.adm-effects li { display: flex; align-items: flex-start; flex-direction: column; gap: 0.875rem; line-height: 1.3; }
+.adm-effects li > span { min-width: 0; }
+.adm-effects li small { margin-top: 0.25rem; }
 .adm-effects .adm-faces { margin: 0; gap: 0.375rem; }
 .adm-effects .ok-agent { margin: 0 0.625rem 0.375rem 0; }
 .adm-effects .ok-face.is-l { --s: 2.625rem; }
-.adm-expiry { width: fit-content; text-align: center; background: var(--adm-ground); }
+.adm-expiry { flex: none; width: fit-content; text-align: center; background: var(--ok-surface-2); }
 .adm-expiry span { display: block; background: var(--ok-accent); color: var(--ok-on-accent); font-size: 0.8125rem; }
 .adm-expiry b { display: block; padding: 0.375rem 0.875rem; font-size: 1.375rem; }
 @media (min-width: 60rem) {
@@ -101,16 +110,19 @@
   .adm-main { overflow: auto; scrollbar-width: thin; }
 }
 @media (max-width: 76rem) {
-  .adm-effects li { grid-template-columns: minmax(0,1fr); }
   .adm-program-card > header { flex-wrap: wrap; }
 }
 @media (max-width: 59.99rem) {
   .adm-board { display: flex; flex-direction: column; }
   .adm-main { order: -1; padding-top: 0; }
-  .adm-kinds, .adm-program-grid { grid-auto-flow: row; grid-template-columns: minmax(0,1fr); }
+  .adm-kinds, .adm-program-grid, .adm-board .adm-effects { grid-auto-flow: row; grid-template-columns: minmax(0,1fr); }
+  .adm-effects li { flex-direction: row; align-items: center; }
+  .adm-effects li > div { max-width: 35%; }
+  .adm-effects .ok-agent.is-l, .adm-effects .ok-face.is-l { --s: 2rem; }
   .adm-program-card { padding: 1.25rem; }
+  .adm-program-card > header { flex-wrap: nowrap; gap: 0.875rem; }
   .adm-program-card .adm-mark { width: 4rem; }
-  .adm-program-card h3 { font-size: 1.625rem; }
+  .adm-program-card > header h3 { font-size: 1.625rem; }
 }
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
   .adm-board { font-size: 1.1875rem; }
@@ -130,15 +142,15 @@
   .adm-app .adm-mark { width: clamp(7rem, 6vw, 12.25rem); }
   .adm-app h4 { font-size: 2.125rem; }
   .adm-app .ok-face.is-l { --s: 3.75rem; }
-  .adm-program-grid { gap: 1.25rem; flex: 1; }
-  .adm-program-card { padding: 3.5rem 3.75rem; }
-  .adm-program-card .adm-mark { width: 12.5rem; }
-  .adm-program-card h3 { font-size: 4.5rem; }
-  .adm-program-card > header { gap: 2.75rem; }
-  .adm-program-card > header p, .adm-program-card > .ok-btn { font-size: 1.5rem; }
-  .adm-program-card > .ok-btn { margin-block: 3rem; min-height: 4.5rem; }
-  .adm-effects { gap: 2.75rem; }
-  .adm-effects li { grid-template-columns: 20.625rem minmax(0,1fr); gap: 2.25rem; font-size: 1.625rem; }
+  .adm-program-grid { gap: 1.25rem; }
+  .adm-program-card { padding: clamp(2rem, 1.35vw, 3rem); }
+  .adm-program-card .adm-mark { width: clamp(6.5rem, 4.5vw, 10rem); }
+  .adm-program-card > header h3 { font-size: clamp(2.375rem, 1.8vw, 4rem); }
+  .adm-program-card > header { gap: clamp(1.5rem, 1vw, 2.25rem); margin-bottom: 2.25rem; }
+  .adm-program-card > header p { font-size: 1.5rem; }
+  .adm-board .adm-effects { gap: 2.75rem; padding-bottom: 3rem; }
+  .adm-effects li { flex-direction: row; align-items: center; gap: 1.625rem; font-size: 1.5rem; }
+  .adm-effects li > div { max-width: 42%; }
   .adm-effects small { font-size: 1.25rem; }
   .adm-effects .ok-agent.is-l { --s: 5.5rem; }
   .adm-effects .ok-agent .ok-face { --s: 2.625rem; }
@@ -154,8 +166,34 @@
 .adm-board .adm-program-card[data-off] > .ok-btn { color: var(--ok-on-accent); background: var(--ok-accent); border-color: var(--ok-accent); }
 .adm-board .adm-program-card > .ok-btn:hover { box-shadow: inset 0 0 0 1px currentColor; }
 .adm-effects .adm-faces:empty { display: none; }
-.adm-effects .adm-faces:empty + span { grid-column: 1 / -1; }
+[data-ok-mode="dark"] .adm-board .adm-program-card > .ok-btn,
+[data-ok-mode="dark"] .adm-rail .adm-history a { color: var(--ok-fg); border-color: var(--ok-line-strong); }
+[data-ok-mode="dark"] .adm-board .adm-program-card[data-off] > .ok-btn { background: var(--ok-fg); color: var(--ok-bg); border-color: var(--ok-fg); }
+@media (min-width: 137.5rem) {
+  .adm-program-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (min-width: 137.5rem) and (min-height: 56.25rem) {
   .ok-work .ok-app-root .adm-program-card > .ok-btn { font-size: 1.5rem; min-height: 4.5rem; }
   .adm-board .adm-responsible .adm-text, .adm-board .adm-choice .adm-text { font-size: 1.1875rem; }
+}
+
+/* The bulk form keeps its changes together until the administrator presses Save. */
+/* Keep the space after the last row outside the scrollport padding, so Save sits at its bottom. */
+.ok-split.is-admin > .ok-panel[data-tabs]:has(> .adm-program-settings) { padding-bottom: 0; }
+.ok-panel.is-admin:has(> .adm-program-settings) > :last-child { margin-bottom: 7rem; }
+.adm-program-settings { min-width: 0; }
+.adm-program-settings .adm-program-card { align-self: stretch; padding-block: 1.25rem 0.5rem; }
+.adm-program-settings .adm-program-card > header { margin-bottom: 1rem; }
+.adm-program-settings .adm-program-card > header h3 { margin: 0; line-height: 1.14; }
+.adm-program-settings .adm-program-card > header p { margin-bottom: 0; }
+.adm-program-settings .adm-role-toggle { margin-top: auto; position: relative; }
+.adm-program-settings .adm-role-toggle:has(input:focus-visible) { outline: 2px solid var(--ok-link); }
+.adm-program-settings .adm-save { align-items: center; gap: 1.25rem; padding-block: 1rem; background: var(--adm-ground); }
+.adm-program-settings .adm-save:has([role="status"]) { position: sticky; bottom: var(--ok-on-bar); z-index: 1; border-top: 1px solid var(--ok-line); }
+.adm-program-settings:has([role="status"]) .adm-role-toggle { scroll-margin-bottom: calc(var(--ok-on-bar) + 6rem); }
+[data-ok-mode="dark"] .adm-program-settings .adm-save .ok-btn { color: var(--ok-bg); background: var(--ok-fg); }
+@media (min-width: 137.5rem) and (min-height: 56.25rem) {
+  .adm-program-settings .adm-program-card .adm-mark { width: 6rem; }
+  .adm-program-settings .adm-program-card > header h3 { font-size: 2.5rem; }
+  .adm-program-settings .adm-program-card > header p { font-size: 1.375rem; }
 }

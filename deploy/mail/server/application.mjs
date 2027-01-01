@@ -4,6 +4,7 @@ import { createPublicKey, verify } from "node:crypto";
 import t from "./es.mjs";
 
 const PAGE = "/buzon/", LETTERS = "/api/buzon/v1/cartas", HOME = "/api/buzon/v1/inicio", OPERATION = "mail.written-by@1", HOMES = "mail.home@1";
+const MESSAGES = "/api/buzon/v1/mensajes", RECENT = "mail.recent@1";
 // What an agent prepares and its person sends: the answer to a letter, and a new one. Each has the three addresses of its card (oiksys-modulo.json).
 const SENDS = { "mail.reply@1": ["propuesta", "aprobada", "hecha"], "mail.write@1": ["carta", "carta-aprobada", "carta-hecha"] };
 // The gateway and the portal wait twelve seconds.
@@ -13,10 +14,12 @@ const part = (text) => JSON.parse(Buffer.from(text, "base64url")), refuse = (sta
 const when = (iso) => { const at = new Date(iso), two = (n) => String(n).padStart(2, "0"); return { date: `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`, time: `${two(at.getHours())}:${two(at.getMinutes())}` }; };
 const joined = (names, most) => { const text = names.join(", "); return !text ? null : text.length <= most ? text : text.slice(0, most - 1).replace(/[\uD800-\uDBFF]$/, "") + "…"; };
 
+const checkOf = (check, by) => check === "passed" && by ? t.passed(by) : check === "failed" ? t.failed : t.unknown;
+
 /** A letter as the agent gets it. What somebody from outside wrote says so in the manifest, and the portal puts it apart. */
 export const itemOf = ({ ref, mailbox, at, secret, from, sender_check, signed_by, subject, text, attachments, answered, answered_at }) => ({
   id: ref, mailbox, ...when(at), ...(secret ? { sender_check: t.unknown, note: t.secret, name: null, address: null, subject: null, text: null, attachments: null }
-    : { sender_check: sender_check === "passed" ? t.passed(signed_by) : t[sender_check], note: [text?.truncated && t.truncated, answered && t.answered[answered](answered_at && when(answered_at))].filter(Boolean).join(" ") || null, name: from.name || null, address: from.address || null,
+    : { sender_check: checkOf(sender_check, signed_by), note: [text?.truncated && t.truncated, answered && t.answered[answered](answered_at && when(answered_at))].filter(Boolean).join(" ") || null, name: from.name || null, address: from.address || null,
       subject: subject || null, text: text?.body || null, attachments: joined(attachments, 2048) }) });
 
 /** What Inicio shows to whoever administers, while there is something: a registration of the company that ends in less than a month, or that its provider does not take any more. */
@@ -42,10 +45,32 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
     const { status, letters } = await response.json();
     return { operation: OPERATION, status, items: letters.map(itemOf) };
   }
-  /** Nobody else has anything here, and with nothing to say Inicio is as if Buzón gave it no rows. To an agent, that has no page, it says that there are none. */
-  async function home(req, agent) {
+  /** One live read, two presentations. No mailbox, address, name or search can be supplied here. */
+  async function messages(req, pass) {
+    const agent = pass.canal === "agent" && pass.operation === RECENT && req.url === MESSAGES;
+    const asked = /^\?client=(cl_[0-9a-hjkmnp-tv-z]{26})$/.exec(req.url.slice(MESSAGES.length))?.[1];
+    if (!agent && (pass.canal !== undefined || pass.herramienta !== undefined || !asked)) refuse(403, "forbidden");
+    const response = await fetch(new URL("/recent" + (agent ? "" : "?client=" + asked), mail), {
+      headers: { "X-Oiksys-Identity": req.headers["x-oiksys-identity"] }, redirect: "error", signal: AbortSignal.timeout(READ),
+    });
+    if ([401, 403, 404].includes(response.status)) refuse(404, "not_found");
+    if (!response.ok) throw Error();
+    const { client, status, letters } = await response.json();
+    const messages = letters.map(({ sender_check, signed_by, ...row }) => ({
+      ...row, signature: row.mine ? null : sender_check ?? "unknown", sender_check: row.mine ? null : checkOf(sender_check, signed_by),
+    }));
+    if (agent) return { operation: RECENT, status, items: messages.map(({ at, mine, people, about, text, opens, sender_check }) => ({
+      client: { id: client }, ...when(at), direction: mine ? "sent" : "received", contact: joined(people, 200), sender_check,
+      subject: about || null, text: text || null, open: opens?.href ?? null, opens: opens ? opens.exact ? "message" : "mailbox" : null,
+    })) };
+    if (client !== asked || status === "not_connected") refuse(404, "not_found");
+    if (!["complete", "incomplete"].includes(status)) throw Error();
+    return { schema_version: "oiksys-work.v1", client_id: client, messages, ...(status === "incomplete" ? { incomplete: true } : {}) };
+  }
+  /** The way out gives the same 404 for no notices and for notices this person cannot see. */
+  async function home(req) {
     const response = await fetch(new URL("/home", mail), { headers: { "X-Oiksys-Identity": req.headers["x-oiksys-identity"] }, redirect: "error", signal: AbortSignal.timeout(READ) });
-    if (response.status === 404) return agent ? { schema_version: "oiksys-work.v1", items: [] } : refuse(404, "not_found");
+    if (response.status === 404) return { schema_version: "oiksys-work.v1", items: [] };
     if (!response.ok) throw Error();
     return { schema_version: "oiksys-work.v1", items: (await response.json()).registrations.map(rowOf) };
   }
@@ -72,9 +97,10 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
       if (Object.hasOwn(SENDS, pass.operation ?? "")) return json(...await send(req, pass, path));
       if (!["GET", "HEAD"].includes(req.method)) refuse(405, "method_not_allowed");
       if (path === LETTERS && req.method === "GET") return json(200, await letters(req, pass));
+      if (path === MESSAGES && req.method === "GET") return json(200, await messages(req, pass));
       const agent = pass.canal === "agent" && pass.operation === HOMES && path === HOME;
       if (pass.canal !== undefined && !agent || pass.herramienta !== undefined) refuse(403, "forbidden");
-      if (path === HOME && req.method === "GET") return json(200, await home(req, agent));
+      if (path === HOME && req.method === "GET") return json(200, await home(req));
       if (path === PAGE) return res.writeHead(302, { location: PAGE + "_key/", "cache-control": "private, no-store" }).end();
       if (path === "/api/buzon/v1/buzon") return json(200, { page: PAGE + "_key/" });
       refuse(404, "not_found");

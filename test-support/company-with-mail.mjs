@@ -31,8 +31,8 @@ export async function companyWithMail(t, options = {}) {
   const start = await justInstalled(t, { ...options, applications: [APP], outside: { [APP]: "imaps://mail.example.test" } });
   const { createIdentitySigner, IDENTITY_ISSUER } = await import("../src/identity/jwt.mjs"), { parseServices, tokenHash } = await import("../src/permissions.mjs"), { PUBLIC_ORIGIN } = await import("../src/oauth-client.mjs"), { applicationOf } = await import("../src/modules.mjs");
   /** `wire`: the connector, as connector() of connected-agents.mjs. `domain`, the one of the mailboxes. `others`, more providers of mail, as in invented-providers.mjs. `google`: with an invented Google among them. `microsoft`: with an invented Microsoft. */
-  return async ({ wire, domain, others, google: withIt = false, microsoft: withOffice = false, ...more } = {}) => {
-    const mail = await inventedMail({ domain }), smtp = await submission(mail), { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  return async ({ wire, domain, others, google: withIt = false, microsoft: withOffice = false, sent, ...more } = {}) => {
+    const mail = await inventedMail({ domain, sent }), smtp = await submission(mail), { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     const signer = createIdentitySigner({ privateKey: privateKey.export({ type: "pkcs8", format: "pem" }), kid: "test-key", modules: { [APP]: ["team"], ["clave:" + APP]: ["team"] } });
     const [token, secret] = [1, 2].map(() => randomBytes(40).toString("hex")), folder = mkdtempSync(join(tmpdir(), "company-mail-"));
     const there = withIt ? await inventedGoogle({ domain }) : null, office = withOffice ? await inventedMicrosoft({ domain }) : null;
@@ -59,9 +59,10 @@ export async function companyWithMail(t, options = {}) {
     }
     const services = parseServices(JSON.stringify({ ...(wire ? { mcp: { token_sha256: tokenHash(secret), apps: ["*"], scopes: ["apps:read", "apps:propose"] } } : {}), [APP]: { token_sha256: tokenHash(token), apps: [APP] } }));
     const fetchImpl = (url, options) => {
-      if (!url.startsWith("http://gateway-mail:8080/")) return wire.fetch(url, options);
-      wire.asked?.push("mail " + new URL(url).pathname);
-      return fetch(app.own + url.slice("http://gateway-mail:8080".length), options);
+      if (!url.startsWith("http://gateway-mail:8080/")) return (wire?.fetch ?? fetch)(url, options);
+      wire?.asked?.push("mail " + new URL(url).pathname);
+      const path = url.slice("http://gateway-mail:8080".length);
+      return fetch((KEY.test(path) ? out : app).own + path, options);
     };
     const post = async (connection, path, input) => {
       const response = await fetch(portal + "/internal/" + path, { method: "POST", headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
@@ -69,17 +70,21 @@ export async function companyWithMail(t, options = {}) {
       return { status: response.status, body: await response.json() };
     };
     /** What the connector asks for an agent: `ask(connection)` lists, and `ask(connection, { operation, who })` reads. `home(connection)`, the Inicio of its person. */
-    const ask = (connection, input) => post(connection, ["mail.reply@1", "mail.write@1"].includes(input?.operation) ? "proposals/v1/prepare" : "app-reads/v1/" + (input ? "read" : "list"), input), home = connection => post(connection, "app-reads/v1/home");
+    const ask = (connection, input) => post(connection, ["mail.reply@1", "mail.write@1"].includes(input?.operation) ? "proposals/v1/prepare" : "app-reads/v1/" + (input ? "read" : "list"), input), home = connection => post(connection, "app-reads/v1/home"),
+      /** What it prepared and nobody has said yes to, taken back. */
+      withdraw = (connection, change) => post(connection, "proposals/v1/withdraw", { change }),
+      /** What an agent leaves in the Inicio of its person, and what it has seen answered. */
+      leave = (connection, waiting, answered = []) => post(connection, "app-reads/v1/leave", { waiting, answered });
     /** What the way out says when a mailbox is not connected any more. `as`, with which credential. */
     async function tell(person_id, address, at, as = APP) {
       const response = await fetch(portal + GONE, { method: "POST", headers: { authorization: "Bearer " + ({ [APP]: token, mcp: secret }[as] ?? as), "content-type": "application/json" }, body: JSON.stringify({ person_id, address, at }) });
       return { status: response.status, body: await response.json() };
     }
-    const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
+    const company = await start({ ...more, serve, fetchImpl, config: { ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
     const onward = (address) => address.replace(PUBLIC_ORIGIN, company.address), back = PUBLIC_ORIGIN + "/buzon/_key/return";
     if (there) Object.assign(there, { onward }).registration.back = back;
     if (office) for (const one of Object.values(Object.assign(office, { onward }).apps)) one.back = back;
-    return { ...company, mail, google: there, microsoft: office, smtp, keep, ask, home, tell,
+    return { ...company, mail, google: there, microsoft: office, smtp, keep, ask, home, withdraw, leave, tell,
       /** What the portal answers the gateway of somebody without a session who opens this address: the front of this company would let them in as its owner. */
       stranger: (uri, module) => fetch(portal + "/internal/auth/v1/verify", { redirect: "manual", headers: { accept: "text/html", "sec-fetch-mode": "navigate", "sec-fetch-site": "cross-site", "x-oiksys-module": module, "x-forwarded-method": "GET", "x-forwarded-uri": uri } }),
       keys: () => readdirSync(folder), round: () => way?.round(),

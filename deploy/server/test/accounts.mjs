@@ -510,7 +510,7 @@ async function recover(admin, guest, id) {
 
 async function inviteFrom(admin, name, email, role) {
   step = "invite " + name;
-  await admin.locator('[data-ok-action="invite"]').click();
+  await admin.locator(".adp-put").getByRole("button", { name: "Invitar" }).click();
   const form = admin.getByRole("dialog").locator("form");
   await form.getByLabel("Nombre", { exact: true }).fill(name);
   await form.getByLabel("Correo", { exact: true }).fill(email);
@@ -573,7 +573,11 @@ async function check() {
     return updateApplication({ admin, employee: await enroll(sol.email), origin, cli, database, step: label => { step = label; } });
   }
   await invite("Luz Visita", "luz@workshop.test", "client");
-  await row(admin, "Luz Visita").getByText("De fuera del equipo", { exact: true }).waitFor();
+  // Her row only says that she was invited. That she is from outside is said when she is opened.
+  await row(admin, "Luz Visita").getByRole("link").click();
+  await admin.getByText("Es de fuera del equipo.").first().waitFor();
+  await admin.goto(origin + "/equipo/");
+  await row(admin, "Luz Visita").waitFor();
   await admin.evaluate(() => document.fonts.ready);
   await admin.screenshot({ path: pictures + "/owner.png" });
   console.log("Owner invited a team member and a guest directly");
@@ -613,10 +617,9 @@ async function check() {
   step = "revoke employee";
   await admin.reload();
   await row(admin, "Sol Taller").locator("a").click();
-  await admin.getByRole("button", { name: "Más acciones" }).last().click();
-  await admin.getByRole("menuitem", { name: "Quitar el acceso" }).click();
+  await admin.getByRole("button", { name: "Se va de la empresa" }).click();
   const removed = admin.waitForResponse(r => r.url() === origin + "/api/admin/identities" && r.request().method() === "POST");
-  await admin.getByRole("dialog").getByRole("button", { name: "Quitar el acceso" }).click();
+  await admin.getByRole("button", { name: "Quitarle el acceso" }).click();
   assert.equal((await removed).status(), 200);
   // Do not touch the old browser while disabled. A rejected request alone could clear its cookie.
   assert.equal(await order(admin, { orden: "activar", user_id: sol.user_id }), 200);
@@ -650,7 +653,7 @@ async function check() {
       assert.equal((await session(employee)).status, 401);
       await reload(guest, guest.locator('a[href^="/source/"]'));
       await source(guest);
-      await row(second, "Sol Taller").getByText("Sin acceso", { exact: true }).waitFor();
+      await row(second, "Sol Taller").getByText("No puede entrar", { exact: true }).waitFor();
       // The guest page shows the exact revision in its source link.
       const evidence = ["updated", "rolled-back", "failed-update"].includes(label) ? guest : second;
       await evidence.screenshot({ path: pictures + "/" + label + ".png" });

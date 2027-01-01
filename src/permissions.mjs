@@ -5,6 +5,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { UUID } from "./roles.mjs";
 import { beforeRemoval, rememberRemoval } from "./project-departures.mjs";
 import { CLIENT_ID, allowedClients, clientAllowed, registryIndex } from "./clients.mjs";
+import { COMPANY as OFFICE } from "../public/_frame/v1/es-known-topics.js";
 
 import { availableName } from "../devkit/modules/application.mjs";
 import { CLIENT_NOUN } from "./installation.mjs";
@@ -69,7 +70,7 @@ function put(tree, key, appId, action, value) { ((tree[key] ??= {})[appId] ??= {
 // The registry of clients, as the bridge needs it: each ID, its state and every Plane project it has had.
 // Which project each client has now. The bridge of permissions uses all the ones it ever had.
 const PROJECTS = "SELECT client_id, project_id::text AS project FROM oiksys_client_plane_links WHERE valid_to IS NULL AND project_id IS NOT NULL";
-const REGISTRY = `SELECT c.id, c.state, ARRAY(SELECT o.project_id::text FROM oiksys_plane_owners o WHERE o.client_id = c.id) AS plane_history
+const REGISTRY = `SELECT c.id, c.state, ARRAY(SELECT o.project_id::text FROM oiksys_plane_owners o WHERE o.client_id = c.id) AS plane_history, c.name
   FROM oiksys_clients c`;
 
 export class PermissionsStore {
@@ -216,8 +217,10 @@ export class PermissionsStore {
       const templatesChanged = clean.filter(c => c.kind === "rol").map(c => c.subject);
       if (!await this.roles.mayManage(tx, actor.id, { people: targets, roles: templatesChanged }))
         return { status: 403, body: { error: "own_permissions" } };
-      // Other exceptions can be withdrawn even after the person becomes a guest.
-      const people = clean.filter(c => c.kind === "persona" && (c.herramienta ? c.permitido !== null : c.clients !== null)).map(c => c.subject);
+      // Ordinary withdrawals are possible even for a guest. In a handover, removing an
+      // exception can grant the role's scope, so check every recipient.
+      const people = body.handover !== undefined ? [...new Set(targets)] :
+        clean.filter(c => c.kind === "persona" && (c.herramienta ? c.permitido !== null : c.clients !== null)).map(c => c.subject);
       if (people.length) {
         if (await this.roles.membership?.current(tx) === '1') {
           for (const id of people) if (await this.roles.membership.resolve(id, null, tx, true, '1') !== false) return invalid;
@@ -245,6 +248,8 @@ export class PermissionsStore {
       if (!await this.mayGrantAgents(tx, actor.id, grants))
         return { status: 403, body: { error: "agent_grant_out_of_scope" } };
       const { tree: templates, invalid: ofRoles } = await this.templateRows(tx), { tree: exceptions, invalid: ofPeople } = await this.exceptionRows(tx), unreadable = [...ofRoles, ...ofPeople];
+      if (body.handover !== undefined && !await this.#handover(tx, body.handover, clean, templates, exceptions, unreadable))
+        return { status: 409, body: { error: "version_conflict", version: current } };
       const mfa = this.roles?.mfa ? await this.mfaBefore(tx, clean) : null;
       // A disabled person has no access, but an edit still changes the list they will have on return.
       // Only the withdrawal record compares stored lists. No permission check sees a disabled person's grants.
@@ -261,6 +266,45 @@ export class PermissionsStore {
       return { status: 200, body: { version: await this.version(tx) } };
     });
   }
+  // The panel version covers grants, but not a change of role or of project. Under the same
+  // lock, verify every addition against the departed person's stored, limited assignment.
+  // Never use a disabled person's assignment to authorize a request.
+  async #handover(tx, request, changes, templates, exceptions, invalid) {
+    const { from, roles, revision } = request ?? {};
+    if (typeof from !== "string" || !UUID.test(from) || !roles || !Number.isSafeInteger(revision) ||
+        changes.some(c => c.kind !== "persona" || c.herramienta || !app(c.app).por_cliente || c.subject === from)) return false;
+    const ids = [...new Set([from, ...changes.map(c => c.subject)])];
+    const [{ revision: now }] = await tx.query("SELECT revision FROM oiksys_client_registry");
+    if (Number(now) !== revision) return false;
+    const accounts = await tx.query("SELECT id, plane_user_id, status FROM oiksys_users WHERE id = ANY($1) OR plane_user_id = ANY($1) FOR SHARE", [ids]);
+    const out = new Set(accounts.filter(row => row.status === "disabled").flatMap(row => [row.id, row.plane_user_id]));
+    if (!out.has(from) || changes.some(c => out.has(c.subject))) return false;
+    const admins = await this.roles.adminRoles(tx);
+    const assignments = await tx.query("SELECT user_id, role FROM role_assignments WHERE user_id = ANY($1)", [ids]);
+    if (assignments.length !== ids.length || assignments.some(({ user_id, role }) =>
+      roles[user_id] !== role || this.roles.owners.has(user_id) || admins.includes(role))) return false;
+    const source = await this.#assignment(from, tx, true);
+    if (source?.member_type !== "team" || source.role !== roles[from]) return false;
+
+    const registry = await tx.query(REGISTRY), index = registryIndex(registry);
+    const active = new Set(registry.filter(one => one.state === "active").map(one => one.id));
+    const lists = new Map();
+    for (const c of changes) {
+      const role = roles[c.subject], own = exceptions[c.subject]?.[c.app]?.[c.action];
+      if (!admits(c.app, role) || invalid.some(row => row.app === c.app && row.action === c.action &&
+          (row.user_id === c.subject || (own === undefined && row.role === role)))) return false;
+      const inherited = templates[role]?.[c.app]?.[c.action] ?? [];
+      const before = own ?? inherited, after = c.clients ?? inherited;
+      if (!Array.isArray(before) || !Array.isArray(after) || before.some(id => !after.includes(id))) return false;
+      const added = after.filter(id => !before.includes(id));
+      const had = source.permisos[c.app]?.[c.action];
+      if (!added.length || added.some(id => !active.has(id) || !clientAllowed(had, id, index) || clientAllowed(before, id, index))) return false;
+      if (c.app === "clientes") lists.set(c.subject, new Set(added));
+      c.handover = { from, added };
+    }
+    return changes.every(c => c.handover.added.every(id => lists.get(c.subject)?.has(id)));
+  }
+
   // Granting or removing agente · administrar (person exception or role template) changes who needs the second factor:
   // every person whose requirement changes is queued, in the same transaction, for MfaSync.drain, which tells
   // IAM with its own retries. No IAM call happens inside this write, so an unknown IAM result cannot strand anyone: until
@@ -434,10 +478,12 @@ export class PermissionsStore {
         else await tx.run(`INSERT INTO ${table} VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (${column}, app, action)
           DO UPDATE SET clients=excluded.clients, updated_by=excluded.updated_by, updated_at=excluded.updated_at`,
           [c.subject, c.app, c.action, JSON.stringify(c.clients), actorId, this.now()]);
-        await tx.run(`INSERT INTO permisos_audit (actor_id, scope, role, target_id, app, action, previous_clients, new_clients, changed_at)
-          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [actorId, c.kind, c.kind === "rol" ? c.subject : null, c.kind === "persona" ? c.subject : null,
-          c.app, c.action, before === null ? null : JSON.stringify(before), c.clients === null ? null : JSON.stringify(c.clients), this.now()]);
+        await tx.run(`INSERT INTO permisos_audit (actor_id, scope, role, target_id, app, action, previous_clients, new_clients, changed_at, handover_from, added_clients)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`, [actorId, c.kind, c.kind === "rol" ? c.subject : null, c.kind === "persona" ? c.subject : null,
+          c.app, c.action, before === null ? null : JSON.stringify(before), c.clients === null ? null : JSON.stringify(c.clients), this.now(),
+          c.handover?.from ?? null, c.handover?.added ?? null]);
       }
+      await this.changed?.(tx);
   }
   // What was seeded in advance for somebody who first signs in as a guest: it is withdrawn in the same way as a
   // PUT (write, with its audit and its version). roles.seen calls it with the lock.
@@ -637,8 +683,11 @@ export class PermissionsStore {
       const [{ revision }] = await tx.query("SELECT revision FROM oiksys_client_registry"), registry = await tx.query(REGISTRY);
       const found = await this.person(userId, tx), granted = found?.member_type === "team" ? found.permisos[appId]?.[action] : undefined;
       const allowed = allowedClients(granted, registry), open = new Set(allowed.clientes);
+      // The company's own context needs no Plane project. Identify only a unique office in this person's scope.
+      const offices = projects && appId === "plane-tasks" && action === "leer" ? registry.filter(c => open.has(c.id) && c.name === OFFICE) : [];
       return { ...allowed, registro_version: Number(revision),
         permisos_version: (await tx.query("SELECT count(*)::int AS n FROM permisos_cambios"))[0].n,
+        ...(offices.length === 1 ? { office: offices[0].id } : {}),
         ...(projects ? { proyectos: Object.fromEntries((await tx.query(PROJECTS)).filter(row => open.has(row.client_id)).map(row => [row.client_id, row.project])) } : {}) };
     };
     return tx ? read(tx) : this.snapshot(read);

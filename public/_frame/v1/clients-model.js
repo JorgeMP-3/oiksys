@@ -298,7 +298,18 @@ export function crmCostsOf(body, totals) {
 }
 
 /** Whether a block says something also of a client that this person only has in the list: what is written of it, and the applications. */
-export const ofAnyClient = (id) => ["context", "reads", "card"].includes(id) || id.startsWith("app:");
+export const ofAnyClient = (id) => ["context", "reads", "card", "colleagues"].includes(id) || id.startsWith("app:");
+
+/** Keep the first picture. Fit others at the same height while their combined width stays under 1.95 times that height. */
+export function besideFirst(pictures) {
+  let width = 0;
+  return pictures.filter(({ width: w, height: h }, index) => {
+    const ratio = w / h;
+    if (index && !(width + ratio < 1.95)) return false;
+    width += ratio;
+    return true;
+  });
+}
 
 // What looks like a telephone is one number, as in the portal search. Words must match the same contact.
 export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()) {
@@ -313,13 +324,13 @@ export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()
       matches([description, one.name, one.role, one.email, ...(number ? [] : [one.phone, one.phone?.replace(/\D/g, "")])].map((s) => seen(s ?? "")).join(" ")));
     if (text && !contact && !named) continue;
     const rows = rowsOf(client.id), latest = recent.get(client.id) ?? [];
-    const waits = rows.filter(({ place, row, due, today }) => place === "mine" && (!row.shows?.hour || due === today));
+    const waits = rows.filter((one) => one.pending);
     const group = waits.length ? "waiting" : rows.length || latest.length ? "active" : "others";
     const entry = { client, rows, latest, waits, group, people, contact: named ? null : contact, rank: !text || name.startsWith(words[0]) ? 0 : named ? 1 : 2 };
     groups[group].push(entry);
     results.push(entry);
   }
-  const hour = (one) => one.waits.find((w) => w.row.shows?.hour)?.row.shows.hour ?? "99";
+  const hour = (one) => one.rows.find((w) => w.row.shows?.hour && w.due === w.today)?.row.shows.hour ?? "99";
   if (text) results.sort((a, b) => a.rank - b.rank || b.waits.length - a.waits.length);
   else {
     groups.waiting.sort((a, b) => hour(a).localeCompare(hour(b)) || b.waits.length - a.waits.length);
@@ -327,7 +338,9 @@ export function directoryOf(clients, query, rowsOf, contacts, recent = new Map()
     const next = ({ rows }) => rows[0]?.due ? rows[0].due + (rows[0].row.shows?.hour || "") : "9";
     groups.active.sort((a, b) => next(a).localeCompare(next(b)));
   }
-  return { ...groups, results };
+  // Only the full directory, without the office, can give its waiting cards more room on a wide screen.
+  const count = groups.waiting.length, waitingColumns = text || results.length > 6 || !count ? null : [1, 2, 4].includes(count) ? 2 : 3;
+  return { ...groups, results, waitingColumns };
 }
 
 const comparable = (name) => seen(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean);

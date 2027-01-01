@@ -114,6 +114,8 @@ test("a change that an agent prepares is declared whole, as the contract prints 
     "the name of a read": op => { op.id = "plane-tasks.mine"; }, "somebody else's name": op => { op.id = "crm.copy"; } };
   for (const [why, change] of Object.entries(refused)) assert.throws(() => read(op => { change(op); }), /agent_operations/, why);
   assert.equal(read(op => { list(op).fields.to = { type: "person", help: "Who receives it" }; }).manifest.agent_operations.length, 2);
+  // Outside of a list, without it the change is for whoever asks.
+  assert.equal(read(op => { op.input.to = { type: "person", optional: true }; }).manifest.agent_operations.length, 2);
   // One that changes something of its own does not leave.
   const own = { ...card, id: "cita.move", dueno: "cita", permisos: ["cita:confirmar"], prepare: "/api/citas/v1/propuesta", do: "/api/citas/v1/mover", check: "/api/citas/v1/movida", leaves: false, input: { client: { type: "client", action: "confirmar" } } };
   delete own.salida;
@@ -330,7 +332,7 @@ test("one folder adds and removes a real menu entry, scoped grants, health and a
 
 test("an application says where the search of an agent looks, only at the address where a person already searches in it", async () => {
   const campaigns = JSON.parse(await readFile("deploy/campaigns/oiksys-modulo.json")), change = (work) => { const card = structuredClone(campaigns); work(card.agent_operations.find(({ tipo }) => tipo === "busqueda"), card); return card; };
-  assert.equal(application(campaigns).manifest.agent_operations.length, 2);
+  assert.equal(application(campaigns).manifest.agent_operations.length, 3);
   for (const wrong of [(op) => { op.id = "campaigns.look"; }, (op) => { op.path = "/api/campanas/v1/lista"; }, (op) => { op.path = "/api/citas/v1/buscar"; }, (op) => { op.method = "POST"; }, (op) => { op.permisos = ["campaigns:editar"]; },
     (op) => { op.por_cliente = false; }, (op) => { op.input = {}; }, (op) => { op.output = {}; }, (op) => { op.tipo = "buscar"; }, (op) => { delete op.datos_personales; }, (op, card) => { card.agent_operations.push({ ...op, version: "2" }); },
     (op, card) => { delete card.interfaz.busqueda; }, (op, card) => { card.interfaz.busqueda = ["aprobar"]; }])

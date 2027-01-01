@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
-const { MATRIX } = await import("../src/installation-roles.mjs"), { DAY, company } = await import("../test-support/context-company.mjs");
+const { MATRIX } = await import("../src/installation-roles.mjs"), { RequestStore } = await import("../src/requests.mjs"), { DAY, company } = await import("../test-support/context-company.mjs");
 
 const [OWNER, ASKER, ANSWERER, WRITER, CONFIRMER, READER, STRANGER, GUEST] = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `00000000-0000-4000-8000-00000000000${n}`);
 const NAMES = { [OWNER]: "Luis Pardo", [ASKER]: "Lucía Ramos", [ANSWERER]: "Marta Gil", [WRITER]: "Pedro Salas", [CONFIRMER]: "Nora Vidal", [READER]: "Inés Olmo", [STRANGER]: "Hugo Prado", [GUEST]: "Clara Soto" };
@@ -83,9 +83,24 @@ test("the story: Lucía asks, Marta drafts and approves, whoever may read it rea
   assert.deepEqual((await f.agent(READER, f.bakery)).body.texts, [text], "and so does her agent");
   const answered = (await f.see(ASKER, id)).body.request;
   assert.deepEqual(answered, { ...base, ...QUIET, turn: null, state: "answered", draft: null, can_be_answered: null, may: { ...hers, write: false }, answer: { by: person(ANSWERER), at: later, choice: "new", version: 1, text, deleted: null } });
-  assert.deepEqual([(await f.list(ASKER)).body.mine, (await f.list(ANSWERER)).body.to_answer], [[{ ...row, turn: null, state: "answered", answered: { by: person(ANSWERER), at: later, text_id: text.id } }], []]);
+  assert.deepEqual([(await f.list(ASKER)).body.mine, (await f.list(ANSWERER)).body.to_answer], [[{ ...row, turn: null, state: "answered", answered: { by: person(ANSWERER), at: later, text_id: text.id, read: false } }], []]);
   assert.deepEqual(await f.log(), [["asked", ASKER], ["drafted", ANSWERER], ["approved", ANSWERER]]);
   await outside();
+});
+
+test("that an answer was opened: whoever asked says it, once, and nobody else can say it or is told", async t => {
+  const f = await agency(t), id = await f.drafted(), opened = (who, one = id, body = {}) => f.as(who, "POST", f.at(one, "opened"), body), read = async () => (await f.list(ASKER)).body.mine.map(({ answered }) => answered?.read);
+  assert.deepEqual([refused(await opened(ASKER)), await read()], [[409, "not_answered"], [undefined]], "there is nothing to have opened yet");
+  assert.equal((await f.approve(ANSWERER, id, await f.seen(ANSWERER, id))).status, 200);
+  // Reading it is not opening it in Inicio, and neither is what whoever answered says.
+  assert.deepEqual([(await f.see(ASKER, id)).status, refused(await opened(ANSWERER)), told(await opened(STRANGER)), told(await opened(READER)), told(await opened(ASKER, randomUUID())), (await opened(ASKER, id, { last: null })).status, await read()], [200, [403, "forbidden"], NOBODY, NOBODY, NOBODY, 400, [false]]);
+  const before = await f.log(), seen = (await f.see(ASKER, id)).body;
+  assert.deepEqual([told(await opened(ASKER)), told(await opened(ASKER)), await read()], [[200, seen], [200, seen], [true]], "twice is once");
+  // It is of whoever asked alone: nothing of it is in the question, in the log, nor for whoever answered.
+  assert.deepEqual([await f.log(), (await f.see(ANSWERER, id)).body.request.answer, (await f.db.query("SELECT person, item, turn, opened FROM oiksys_work_notices WHERE turn='answer'"))], [before, seen.request.answer, [{ person: ASKER, item: "requests:" + id, turn: "answer", opened: true }]]);
+  // After the week in which the answer is told, it is erased.
+  const store = new RequestStore(f.db, null, null, [], () => f.clock.now), left = async days => { f.clock.now += days * DAY; await store.prune(); return (await f.db.query("SELECT item FROM oiksys_work_notices WHERE turn='answer'")).length; };
+  assert.deepEqual([await left(6), await left(2)], [1, 0]);
 });
 
 test("who may: each permission alone, the area, and being who asked", async t => {

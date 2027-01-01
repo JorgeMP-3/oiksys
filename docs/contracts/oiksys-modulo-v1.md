@@ -192,6 +192,9 @@ and `dueno` as above, and:
   [can be finished in Inicio](oiksys-work-v1.md#finishing-a-row-of-an-application).
   [Installed applications](oiksys-work-v1.md#installed-applications) says what the first two answer. The portal asks for them only with
   `"menu": true`, because a row opens the page, and for whoever has an action called `leer`. `cliente` also needs `por_cliente`.
+  For Buzón and Slack, [`mail.recent@1`](oiksys-mail-v1.md#the-last-messages-with-a-client) and
+  [`slack.recent@1`](oiksys-outside-mcp-v1.md#the-channel-on-a-client-card) declare the client scope on
+  the read and use that same endpoint for personal messages. The account permission remains personal.
   An update can add either address or both under those conditions. Existing addresses stay in place.
   With `leer` in `busqueda`, the search of the portal asks the application [what it finds](oiksys-work-v1.md#what-an-application-finds)
   at `/api/<path>/v1/buscar`. Any other action there is reserved: nothing reads it yet.
@@ -272,7 +275,7 @@ The standalone server reserves the page path `/source/` for the release archive.
 - A new server tree and `version` alone need no prompt. With explicit terminal confirmation, [`update-app`](../install.md#update-an-application)
   also accepts new places in `interfaz`, display text changes, new entries in `acceso.acciones`, additions to [`servidor.salida`](oiksys-way-out-v1.md#2-what-whoever-installs-accepts)
   and new or changed `agent_operations`: [reads](oiksys-app-reads-v1.md#declarations) and [changes that an agent only
-  prepares](oiksys-proposals-v1.md#1-the-card), [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares) and [what an agent reads in Inicio](oiksys-agent-home-v1.md#what-an-application-declares). Each new or changed one starts off. None may disappear during an update.
+  prepares](oiksys-proposals-v1.md#1-the-card), [where the search of an agent looks](oiksys-agent-search-v1.md#what-an-application-declares), [recent work for an administrator](oiksys-agent-activity-v1.md#applications) and [what an agent reads in Inicio](oiksys-agent-home-v1.md#what-an-application-declares). Each new or changed one starts off. None may disappear during an update.
 - The installer names each new place (`inicio`, `cliente` or `busqueda` with only `leer`), its address and the read permission that applies.
   It warns that the place must stay. For Inicio it explains when a person can finish a row there, and for
   Tareas that enabled agent proposals appear there too. The current client limits still apply.

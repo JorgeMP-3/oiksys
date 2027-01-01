@@ -5,6 +5,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import { face } from "./faces.js";
 import { sender } from "./mail-reply.js";
 import { wholeBox } from "./whole-box.js";
+import { headOf } from "./yours.js";
 
 export function firstLetter(list, words, changes, disabled) {
   const [{ letter, text, question }] = list.parts, { contact, wrote, to, why } = letter, waits = list.state === "prepared", edit = waits && letter.ready && !why && !question;
@@ -20,8 +21,8 @@ export function firstLetter(list, words, changes, disabled) {
         <p>${words.wrote(wrote.name)} <time datetime=${wrote.received_at} title=${wrote.received}>${wrote.received}</time>. ${words.check[wrote.check]}.</p>
         <p>${known ? words.known(known) : words.stranger}</p>`}
     <p class="ok-meta">${sender(words, letter)}</p>
-    ${edit ? html`<label class="ok-field">${words.subject}
-        <textarea class="ok-input is-line" rows="1" maxlength="200" required ?disabled=${disabled} .value=${changes.subject(list)} @keydown=${oneLine} @input=${retitle} ${wholeBox()}></textarea></label>
+    ${edit ? html`<div class="ok-field">${headOf(words.subject, "ok-own-words", list, changes, disabled)}
+        <textarea id="ok-own-words" class="ok-input is-line" rows="1" maxlength="200" required ?disabled=${disabled} .value=${changes.subject(list)} @keydown=${oneLine} @input=${retitle} ${wholeBox()}></textarea></div>
       <label class="ok-field">${words.words}
         <textarea class="ok-input" rows="4" maxlength="2048" required ?disabled=${disabled} .value=${changes.draft(list)} @input=${event => changes.edit(list, event.target.value)} ${wholeBox()}></textarea></label>`
       : html`<p class="ok-message-from"><bdi>${waits ? changes.subject(list) : list.subject}</bdi></p><p class="ok-panel-text">${waits ? changes.draft(list) : text}</p>`}

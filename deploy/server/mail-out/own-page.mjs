@@ -177,7 +177,7 @@ export function ownPages({ keep, open, back, wait, days, room, inTurn, person, a
       if (answer && (answer.question !== before?.id || !chosen)) no(409, "question_over");
       const registration = keep.registration(provider) ?? no(409, "registration_expired");
       const may = () => { const current = keep.connection(one.id); return pageOf(one.provider) === provider && current?.since === one.since && stateOf(current) === "connected"; };
-      const has = holds(key, keep.secrets());
+      const has = holds(key, keep.secrets(one));
       let said;
       try { said = await room(() => provider.question({ account: one.address, key, time: wait.read, days, registration, may, answer: answer && { again: before.again, choice: answer.choice } })); }
       catch ({ code, alone }) {

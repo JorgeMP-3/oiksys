@@ -18,6 +18,7 @@ import { IdentityMap } from "../src/auth-oidc/identity-map.mjs";
 import { PlaneLinkError } from "../src/plane-oidc-link.mjs";
 import { migrationsFrom } from "../test-support/migrations.mjs";
 import { testDb } from "../test-support/pg.mjs";
+import { heldOpen } from "../test-support/held-open.mjs";
 import { IDENTITY_MODULES, createIdentitySigner } from "../src/identity/jwt.mjs";
 import { tempDir } from "../test-support/tmp.mjs";
 import { available, migrate } from "../src/db.mjs";
@@ -455,6 +456,47 @@ test("withdrawing the link or deactivating the person closes the session on the 
     await map.setStatus(PLANE, "active", ADMIN);
     await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
   }
+});
+
+test("the next request cannot use or mark a new link, even when it belongs to the same person", async t => {
+  const { request, login, map, sessionCookie, connect } = await fixture(t);
+  for (const [next, connected] of [[ADMIN, false], [PLANE, false], [PLANE, true]]) {
+    await map.linkPlaneUser(ISSUER, SUB, PLANE, ADMIN);
+    const cookie = sessionCookie(await (await login()).callback());
+    if (connected) assert.equal((await connect(cookie)).status, 303);
+    assert.equal((await request("/auth/session", { headers: { cookie } })).status, 200);
+    await map.unlink(ISSUER, SUB, ADMIN);
+    await map.linkPlaneUser(ISSUER, SUB, next, ADMIN);
+    assert.equal((await request("/auth/session", { headers: { cookie } })).status, 401);
+    assert.equal((await map.list(next))[0].last_seen, null);
+    await map.unlink(ISSUER, SUB, ADMIN);
+  }
+});
+
+test("a withdrawal waits for an authorized PUT of access to commit, even inside the minute", {
+  skip: !process.env.OIKSYS_TEST_PG_URL && "needs independent PostgreSQL connections",
+}, async t => {
+  const { request, login, map, sessionCookie, db, count } = await fixture(t);
+  await map.linkPlaneUser(ISSUER, SUB, OWNER, ADMIN);
+  await db.run("INSERT INTO identities VALUES ($1,'Owner',false)", [OWNER]);
+  const cookie = sessionCookie(await (await login()).callback());
+  const { csrf_token } = await (await request("/auth/session", { headers: { cookie } })).json();
+  const paused = heldOpen(db);
+  const writing = request("/api/admin/access", { method: "PUT", headers: { cookie, origin: "https://oiksys.example",
+    "x-csrf-token": csrf_token, "content-type": "application/json" },
+    body: JSON.stringify({ version: 0, changes: [{ role: "agile", section: "studio", level: "full" }] }) });
+  try {
+    await Promise.race([paused.reached, writing.then(r => assert.fail("early response " + r.status))]);
+    await assert.rejects(db.tx(async tx => {
+      await tx.run("SET LOCAL lock_timeout='300ms'");
+      await new IdentityMap({ db: tx }).unlink(ISSUER, SUB, ADMIN);
+    }), { code: "55P03" });
+    assert.equal(await count("role_access_audit"), 0);
+  } finally { paused.go(); }
+  assert.equal((await writing).status, 200);
+  assert.equal(await count("role_access_audit"), 1);
+  assert.ok(await map.unlink(ISSUER, SUB, ADMIN));
+  assert.equal((await request("/auth/session", { headers: { cookie } })).status, 401);
 });
 
 test("signing out deletes the session without queueing revocations", async t => {
@@ -905,6 +947,16 @@ test('linking with a role coordinates MFA, audited role and Plane link', async t
   assert.deepEqual((await response.json()).plane, [{ op: 'create', user_id: target, ok: true, result: 'created' }]);
 });
 
+// The server checks section access after authentication, before it reads the rest of the body.
+async function cutAfterAuthentication(f, pending, answer, body, cut) {
+  const ready = Promise.withResolvers();
+  f.hold.stall = text => { if (text.includes("FROM role_access")) ready.resolve(); };
+  pending.write(body.slice(0, 10));
+  await Promise.race([ready.promise, answer.then(r => assert.fail("early response " + r.statusCode))]);
+  await cut(f);
+  pending.end(body.slice(10));
+}
+
 // The same race in all its forms: the actor is no longer valid while their POST arrives in parts.
 const ACTOR_CUTS = {
   "their role is taken away": f => f.db.run("UPDATE role_assignments SET role='studio' WHERE user_id=$1", [PLANE]),
@@ -932,21 +984,11 @@ for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`halfway through a PO
   const { csrf_token, user } = await (await request("/auth/session", { headers: { cookie } })).json();
   assert.equal(user.can_manage_roles, true);
   const auditBefore = (await db.query("SELECT count(*)::int AS n FROM oiksys_identity_audit"))[0].n;
-  const [{ last_seen: seenBefore }] = await db.query("SELECT last_seen FROM oiksys_identities WHERE subject=$1", [SUB]);
   const body = JSON.stringify(write.body);
   const pending = httpRequest(new URL(write.path, request.origin), { method: "POST", headers: { cookie, origin: "https://oiksys.example",
     "x-csrf-token": csrf_token, "content-type": "application/json", "content-length": Buffer.byteLength(body) } });
   const answer = new Promise((resolve, reject) => pending.on("response", resolve).on("error", reject));
-  pending.write(body.slice(0, 10));
-  // The BFF has already checked the session (resolve updates last_seen) and waits for the rest of the body.
-  for (let i = 0; i < 100; i++) {
-    const [{ last_seen }] = await db.query("SELECT last_seen FROM oiksys_identities WHERE subject=$1", [SUB]);
-    if (last_seen !== seenBefore) break;
-    await new Promise(resolve => setTimeout(resolve, 20));
-  }
-  await new Promise(resolve => setTimeout(resolve, 150));
-  await cut(f);
-  pending.end(body.slice(10));
+  await cutAfterAuthentication(f, pending, answer, body, cut);
   const response = await answer;
   response.resume();
   assert.equal(response.statusCode, 403, "the actor is checked again on writing");
@@ -1336,20 +1378,11 @@ for (const [name, cut] of Object.entries(ACTOR_CUTS)) test(`halfway through a PU
   if (name.startsWith("with Plane")) assert.equal((await connect(cookie)).status, 303);
   const { csrf_token, user } = await (await request("/auth/session", { headers: { cookie } })).json();
   assert.equal(user.can_manage_roles, true);
-  const [{ last_seen: seenBefore }] = await db.query("SELECT last_seen FROM oiksys_identities WHERE subject=$1", [SUB]);
   const body = JSON.stringify({ version: 0, changes: [{ role: "agile", section: "studio", level: "full" }] });
   const pending = httpRequest(new URL("/api/admin/access", request.origin), { method: "PUT", headers: { cookie, origin: "https://oiksys.example",
     "x-csrf-token": csrf_token, "content-type": "application/json", "content-length": Buffer.byteLength(body) } });
   const answer = new Promise((resolve, reject) => pending.on("response", resolve).on("error", reject));
-  pending.write(body.slice(0, 10));
-  for (let i = 0; i < 100; i++) {
-    const [{ last_seen }] = await db.query("SELECT last_seen FROM oiksys_identities WHERE subject=$1", [SUB]);
-    if (last_seen !== seenBefore) break;
-    await new Promise(resolve => setTimeout(resolve, 20));
-  }
-  await new Promise(resolve => setTimeout(resolve, 150));
-  await cut(f);
-  pending.end(body.slice(10));
+  await cutAfterAuthentication(f, pending, answer, body, cut);
   const response = await answer;
   response.resume();
   assert.equal(response.statusCode, 403, "the actor is checked again on writing");
@@ -2463,7 +2496,7 @@ test("the company changes for everybody on the next page, also before signing in
   const saved = await put();
   assert.equal(saved.status, 200);
   assert.equal((await saved.json()).company.name, "Estudio Añil");
-  assert.match(await entry(), /instalación de Estudio Añil/);
+  assert.match(await entry(), /Entra en Estudio Añil/);
   assert.match(await (await f.request("/next/clientes/", { headers })).text(), /<title>Obras · OikSys<\/title>[^]*Estudio Añil/);
   assert.equal((await f.request("/auth/session", { headers })).status, 200);
   assert.equal((await (await f.request("/healthz")).json()).company, 2);

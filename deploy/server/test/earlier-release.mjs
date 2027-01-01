@@ -188,9 +188,10 @@ async function finds(who, page) {
   const visits = await get(page, `/api/citas/v1/lista?desde=${made}&dias=31`);
   found.appointments = visits.status === 200 ? rows(visits.data.items, "id", "client", "date", "time", "reason", "arrived") : visits.status;
   if (who === "luz") return found;
-  // On screen, not in an answer: it is what this person reads.
+  // On screen, not in an answer: it is what this person reads. Since the page with logos a row begins with the
+  // initials of the client, so the name is read where each release draws it: the two of them are compared here.
   await go(page, "/next/clientes/", ".ok-client, .ok-none");
-  found.clients = (await page.locator(".ok-client").getByRole("link").allInnerTexts()).map((text) => text.split("\n")[0].trim()).sort();
+  found.clients = (await page.locator(".ok-client .ok-row-main > b, .ok-client .ok-directory-name b").allInnerTexts()).map((text) => text.trim()).sort();
   if (who !== "owner") return found;
   found.registry = rows((await get(page, "/api/admin/client-registry")).data.clients, "id", "name", "state", "version");
   found.people = rows((await get(page, "/api/admin/identities")).data.identities, "id", "name", "status", "role");

@@ -337,7 +337,7 @@ export async function invite(browser, owner, name, email, role = "member") {
   const page = await owner.context().newPage(), form = page.getByRole("dialog").locator("form");
   page.setDefaultTimeout(60000);
   await page.goto(portal + "/equipo/");
-  await page.locator('[data-ok-action="invite"]').click();
+  await page.locator(".adp-put").getByRole("button", { name: "Invitar" }).click();
   await form.getByLabel("Nombre", { exact: true }).fill(name);
   await form.getByLabel("Correo", { exact: true }).fill(email);
   await form.locator("select").selectOption(role);

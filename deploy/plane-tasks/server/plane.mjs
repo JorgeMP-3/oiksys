@@ -6,6 +6,9 @@ export class Refused extends Error { constructor(status, code, more = {}) { supe
 const FIELDS = "id,name,target_date,priority,state,assignees,updated_at", QUERY = `expand=state&fields=${FIELDS}`;
 // What the list of a person also reads: of which piece each one is, and since when it is finished. The operation of the agents asks for what its manifest says.
 const AROUND = QUERY + ",parent,completed_at";
+// One page answers both who has each task and where it opens. Do not fetch a directory of the project.
+const TEAM = "expand=state,assignees,project&fields=id,name,target_date,state,assignees,project,sequence_id";
+const ACTIVITY = "expand=state,assignees,project&fields=id,name,completed_at,state,assignees,project,sequence_id";
 const CLOSED = new Set(["completed", "cancelled"]), DAY = /^\d{4}-\d\d-\d\d$/;
 const PAGE = 250, AT_ONCE = 6, MOST = 40, TIME = 8000, KEEP = 30_000;
 /** How long what was read is of use to whoever looks for a task: when they open it, it is read from Plane at that moment. */
@@ -41,6 +44,26 @@ function taskOf(one, project, account) {
     priority: one.priority ?? "none", open: !CLOSED.has(one.state?.group), ...("parent" in one ? { step: one.parent !== null, parent: one.parent } : {}), shared: one.assignees.length > 1, revision: one.updated_at };
 }
 
+/** Only names cross the boundary. An unknown person or date is neither an unassigned task nor a task without a date. */
+function teamTask(one, project, completed, partial) {
+  if (one?.project?.id !== project || !UUID.test(one.id) || typeof one.state?.group !== "string") missing("unread");
+  if (completed ? one.state.group !== "completed" : CLOSED.has(one.state.group)) return null;
+  const at = Date.parse(one.completed_at);
+  if (completed) {
+    // An undated completion could belong to the requested days. Never turn it into a complete, empty answer.
+    if (!Number.isFinite(at) || !/(?:Z|[+-]\d\d:\d\d)$/.test(one.completed_at)) { partial.add(project); return null; }
+    if (at < completed.start || at >= completed.end) return null;
+  }
+  const short = shortOf(one), due = completed ? null : one.target_date;
+  if (!short || typeof one.name !== "string" || !Array.isArray(one.assignees)
+    || due !== null && (!DAY.test(due) || !Number.isFinite(Date.parse(due)) || new Date(due).toISOString().slice(0, 10) !== due)) missing("unread");
+  const assignees = one.assignees.map(person => {
+    const name = [person?.first_name, person?.last_name].filter(part => typeof part === "string").join(" ").trim() || person?.display_name;
+    return typeof name === "string" && /[\p{L}\p{N}]/u.test(name) && name.length <= 300 ? name.trim() : missing("unread");
+  });
+  return { id: `${project}.${one.id}`, title: one.name.trim(), due, short, assignees, ...(completed ? { at } : { open: true }) };
+}
+
 /** How a step is: `over`, whether it is closed, and `at`, since when it is finished: null if it was cancelled, or Plane does not say it. */
 const endOf = ({ id, name, state, completed_at: at }) => ({ id, name: String(name ?? "").trim(), over: CLOSED.has(state?.group), at: state?.group === "completed" && Number.isFinite(Date.parse(at)) ? new Date(at).toISOString() : null });
 
@@ -72,23 +95,29 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
   async function settled(project, work) { for (;;) { const turn = turnOf(project), read = await work(); if (turnOf(project) === turn) return read; } }
 
   /**
-   * @param {{ person: string, account: string, fresh?: boolean, keep?: number, projects: Map<string, string>, ask: (path: string, signal: AbortSignal) => Promise<{ status: number, code?: string, body?: any }> }} o
+   * @param {{ person: string, account: string, fresh?: boolean, team?: boolean, completed?: { start: number, end: number }, keep?: number, projects: Map<string, string>, ask: (path: string, signal: AbortSignal) => Promise<{ status: number, code?: string, wholeProject?: boolean, body?: any }> }} o
    *   `keep`, how old what is kept may be, that for an agent is nothing if it is not said; `projects`, the project of each client; `ask`, a GET inside the projects of the workspace, with the key of this person
    * @returns {Promise<{ client: string, tasks: object[], why: null | "unread" | "outside", some: boolean }[]>}  `some`: something of it was read.
    *   Each task has `around`, if it is not `fresh`: of what was read, the other steps of its piece or, of a piece, its own ones, whoever has them
    */
-  async function list({ person, account, projects, ask, fresh = false, keep = fresh ? 0 : KEEP }) {
+  async function list({ person, account, projects, ask, team = false, completed, fresh = false, keep = fresh ? 0 : KEEP }) {
+    // The team list must neither take nor leave tasks in the personal page and search cache.
+    if (completed) team = true;
+    if (team) { fresh = true; keep = 0; }
+    const partial = new Set();
     const limit = gate(AT_ONCE), end = AbortSignal.timeout(time), began = now();
     let asked = 0, stopped = false;
     for (const [key, { at }] of kept) if (began - at >= LOOK) kept.delete(key);
     const page = (project, cursor) => limit(async () => {
       if (stopped || end.aborted || asked >= MOST) missing("unread");
       asked++;
-      const answer = await ask(`${project}/work-items/?per_page=${PAGE}&order_by=state__group&${fresh ? QUERY : AROUND}${cursor ? "&cursor=" + cursor : ""}`, end).catch(() => missing("unread"));
+      const answer = await ask(`${project}/work-items/?per_page=${PAGE}&order_by=state__group&${completed ? ACTIVITY : team ? TEAM : fresh ? QUERY : AROUND}${cursor ? "&cursor=" + cursor : ""}`, end).catch(() => missing("unread"));
+      // The first page carries the way out's check of this key's view, including when Plane sent no rows.
+      if (team && !cursor && answer.wholeProject !== true) partial.add(project);
       // Plane counts what is asked with a key: asking more only makes it last longer.
       if (answer.status === 429) {
         stopped = true;
-        if (fresh) throw new Refused(429, "try_later");
+        if (fresh && !team) throw new Refused(429, "try_later");
       }
       let body;
       try { body = bodyOf(answer); } catch (error) {
@@ -98,8 +127,8 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       }
       return Array.isArray(body?.results) && Number.isSafeInteger(body.total_count) ? body : missing("unread");
     });
-    /** The open tasks of a project. They come first, so nothing is asked for after a closed one: Plane goes to its database once for each
-     * task, and an old project is mostly closed. It is whole when none came twice and Plane counted the same every time. One that is
+    /** Open tasks come first, so an open list can stop at a closed one. Completed tasks need all the pages.
+     * A list is whole when none came twice and Plane counted the same every time. One that is
      * closed after it was read, with more pages to come, moves another one out of sight until the next reading (the gap of «Seeing», in the contract). */
     async function pass(project) {
       const ids = new Set(), counts = new Set(), tasks = [], steps = new Map();
@@ -108,9 +137,9 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       const take = ({ total_count, results }) => {
         counts.add(total_count);
         for (const one of results) {
-          const task = taskOf(one, project, account), over = CLOSED.has(one.state?.group);
+          const task = team ? teamTask(one, project, completed, partial) : taskOf(one, project, account), over = CLOSED.has(one.state?.group);
           if (closed && !over) missing("unread");
-          if (task?.open && !ids.has(one.id)) tasks.push(task);
+          if (task && (completed || task.open) && !ids.has(one.id)) tasks.push(task);
           if (one.parent && !ids.has(one.id)) steps.set(one.parent, [...(steps.get(one.parent) ?? []), endOf(one)]);
           closed = over; rows++; ids.add(one.id);
         }
@@ -118,24 +147,26 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       for (let n = 0, cursor = ""; ; cursor = `${PAGE}:${++n}:0`) {
         let body;
         try { take(body = await page(project, cursor)); }
-        catch (error) { if (!n || !(error instanceof Missing)) throw error; return said({ failed: error.why }); }
-        if (closed || !body.next_page_results) return said({ whole: counts.size === 1 && ids.size === rows && (closed || counts.has(rows)) });
+        catch (error) { if (!n || !(error instanceof Missing) || team && error.why !== "unread") throw error; return said({ failed: error.why }); }
+        // Only open lists may stop at the first page with a closed task.
+        const enough = closed && !completed;
+        if (enough || !body.next_page_results) return said({ whole: counts.size === 1 && ids.size === rows && (enough || counts.has(rows)) });
         if (!body.results.length) return said({ failed: "unread" });
       }
     }
     async function read([client, project]) {
       const key = keyOf({ person, account }, project), before = kept.get(key), last = forgotten.get(key);
       // What an agent read has nothing around: it is of no use to a page.
-      if (before && began - before.at < keep && (fresh || !before.bare)) return { client, tasks: before.tasks, why: null, some: true };
+      if (!team && before && began - before.at < keep && (fresh || !before.bare)) return { client, tasks: before.tasks, why: null, some: true };
       try {
         const one = await settled(project, async () => {
           const first = await pass(project);
           // What came the first time is still what was read, if the second one does not come.
-          return first.whole || first.failed ? first : pass(project).catch((error) => { if (error.why === "no_key" || !(error instanceof Missing)) throw error; return first; });
+          return first.whole || first.failed ? first : pass(project).catch((error) => { if (team || error.why === "no_key" || !(error instanceof Missing)) throw error; return first; });
         });
         if (one.failed === "no_key") missing("no_key");
         if (keep && one.whole && quiet(project) && forgotten.get(key) === last && !(fresh && kept.has(key))) kept.set(key, { at: began, tasks: one.tasks, bare: fresh });
-        return { client, tasks: one.tasks, why: one.whole ? null : "unread", some: true };
+        return { client, tasks: one.tasks, why: one.whole && !partial.has(project) ? null : "unread", some: true };
       } catch (error) {
         if (!(error instanceof Missing) || error.why === "no_key") throw error;
         return { client, tasks: [], why: error.why === "outside" ? "outside" : "unread", some: false };
@@ -163,13 +194,15 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       throw refusal(error);
     }
   }
-  /** A task as it is at this moment, whoever has it, or null: it is not there. For what an agent prepared, asked with the words that its card declares. */
-  async function current({ project, id, ask, end }) {
+  /** One task now, whoever has it, or null if absent. Only preparation asks for the number printed on the card. */
+  async function current({ project, id, ask, end, preparing = false }) {
     try {
       return await settled(project, async () => {
-        const one = bodyOf(await ask(`${project}/work-items/${id}/?${QUERY},parent`, end).catch(() => missing("unread")));
+        const one = bodyOf(await ask(`${project}/work-items/${id}/?${preparing ? SHORT + FIELDS : QUERY},parent`, end).catch(() => missing("unread")));
         if (one?.id !== id || !Array.isArray(one.assignees) || typeof one.state?.id !== "string" || typeof one.state.group !== "string" || typeof one.updated_at !== "string" || one.parent === undefined) missing("unread");
-        return { title: String(one.name ?? "").trim(), due: DAY.test(one.target_date) ? one.target_date : null, state: one.state.id, open: !CLOSED.has(one.state.group), people: one.assignees, revision: one.updated_at, step: one.parent !== null };
+        const code = one.project?.identifier;
+        const short = one.project?.id === project && one.sequence_id > 0 && typeof code === "string" && code.trim() && !/[\p{Cc}\p{Cf}]/u.test(code) ? shortOf(one) : null;
+        return { title: String(one.name ?? "").trim(), short, due: DAY.test(one.target_date) ? one.target_date : null, state: one.state.id, open: !CLOSED.has(one.state.group), people: one.assignees, revision: one.updated_at, step: one.parent !== null };
       });
     } catch (error) {
       if (error.why === "outside") return null;
@@ -310,7 +343,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       return said;
     } finally { over(known); }
   }
-  async function change({ project, id, body, ask, is, times }) {
+  async function change({ project, id, body, ask, is, times, read = "state,assignees" }) {
     const over = changing(project), path = `${project}/work-items/${id}/`;
     let known = false;
     try {
@@ -318,7 +351,7 @@ export function planeReader({ now = Date.now, time = TIME } = {}) {
       // The way out says these before the change leaves, or once Plane has refused the key. With 502 and 504 nobody knows.
       const refused = code ? ![502, 504].includes(status) && (["no_key", "forbidden"].includes(code) ? code : "unread") : status >= 400 && status < 500 && (status === 403 ? "forbidden" : "unread");
       if (refused) { known = true; return refusal(new Missing(refused)); }
-      const after = await ask(path + "?fields=state,assignees", AbortSignal.timeout(times.after)).then(bodyOf).catch(() => null);
+      const after = await ask(path + "?fields=" + read, AbortSignal.timeout(times.after)).then(bodyOf).catch(() => null);
       known = Boolean(after) && is(after);
       return known ? "done" : "unknown";
     } finally { over(known); }

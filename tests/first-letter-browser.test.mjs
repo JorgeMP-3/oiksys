@@ -62,7 +62,13 @@ test("a new letter says the whole address and who it is, and leaves with the sub
       await boxes[0].waitFor();
       await check("opened");
       await boxes[0].fill(LONG); await boxes[1].fill("Una línea de la carta. ".repeat(80).trim());
-      for (const [width, height] of [...SIZES, [390, 844]]) { await other.setViewportSize({ width, height }); await other.waitForTimeout(100); await check(`${width}, without field-sizing`); if (shots) await other.screenshot({ path: `${shots}/letter-old-${width}.png` }); }
+      for (const [width, height] of [...SIZES, [390, 844]]) {
+        await other.setViewportSize({ width, height });
+        // The resize observer sees the new width on one frame and wholeBox measures the text on the next.
+        await other.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+        await check(`${width}, without field-sizing`);
+        if (shots) await other.screenshot({ path: `${shots}/letter-old-${width}.png` });
+      }
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     // A letter of six lines is read whole over its yes. A longer one goes on under it, and its edge says so until its end is in sight.
@@ -98,6 +104,8 @@ test("a new letter says the whole address and who it is, and leaves with the sub
     // From the words to the button with Tab: Enter while somebody is still writing is no yes (goingOn, work-controls.js).
     await page.keyboard.press("Tab");
     assert.ok(await panel.getByRole("button", { name: "Enviar correo" }).evaluate(button => button === document.activeElement));
+    // It has just changed by itself, so for a moment the button takes no press, and keeps the focus (press-after-a-change.test.mjs).
+    await page.waitForFunction(() => document.activeElement.matches(".ok-change-foot .is-primary:not([aria-disabled])"));
     await page.keyboard.press("Enter");
     await panel.getByText("Tu servidor de correo ha aceptado el correo.").waitFor({ timeout: 20_000 });
     assert.deepEqual([smtp.received.length, smtp.received[0].to, smtp.received[0].text], [1, "ines@obrador-lumbre.example", "Hola, Inés.\n\nVamos el viernes 8 a las diez."]);

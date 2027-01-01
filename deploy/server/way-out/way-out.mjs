@@ -9,8 +9,10 @@ export class Refused extends Error { constructor(status, code) { super(code); Ob
 const no = (status, code) => { throw new Refused(status, code); };
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, EMAIL = /^[^\s@]{1,64}@[^\s@]{1,189}$/, KEY = /^[\x21-\x7e]{1,255}$/;
-const TASKS = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1";
+const TASKS = "plane-tasks.mine@1", SEARCH = "plane-tasks.search@1", TEAM = "plane-tasks.team@1", ACTIVITY = "plane-tasks.activity@1";
 const LIST = "?per_page=250&order_by=state__group&expand=state&fields=id,name,target_date,priority,state,assignees,updated_at";
+const ACTIVITY_LIST = "?per_page=250&order_by=state__group&expand=state,assignees,project&fields=id,name,completed_at,state,assignees,project,sequence_id";
+const TEAM_LIST = "?per_page=250&order_by=state__group&expand=state,assignees,project&fields=id,name,target_date,state,assignees,project,sequence_id";
 const PASS = 15_000, WAIT = 10_000, SHORT = 3000, PORTAL = 3000, MINUTE = 60_000, MOST = 4 * 1024 * 1024, CHANGE = 16 * 1024, AT_ONCE = 16;
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", mjs: "text/javascript", css: "text/css" };
 const FILES = ["page.html", "page.js", "page.css", "es.mjs"].map((name) => [name, TYPES[name.split(".").at(-1)], readFileSync(new URL(name, import.meta.url), "utf8")]);
@@ -79,11 +81,14 @@ function turns() {
  * @returns the function that answers each request, with `round()`, which looks at every key
  */
 export function wayOut({ application, path, issuer, jwk, credential, address, salida, operations = [], keep, base = "http://proxy:8081/internal/", destination = "http://app-" + application + ":8083", calendar, wait = WAIT }) {
-  const taskRead = operations.find(op => op.id + "@" + op.version === TASKS)?.salida;
-  const permitsList = taskRead?.metodo === "GET" && taskRead.accion === "leer" && taskRead.maxPages === 40
-    && taskRead.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + taskRead.query === LIST;
-  // The search of an agent reads that same list and nothing else (docs/contracts/oiksys-agent-search-v1.md).
-  const lists = new Set(permitsList && application === "plane-tasks" ? [TASKS, ...operations.filter((op) => op.tipo === "busqueda").map((op) => op.id + "@" + op.version).filter((id) => id === SEARCH)] : []);
+  // Only the open and completed team lists may expand assignees and project. Search shares the personal list.
+  const lists = new Map();
+  for (const [id, query] of [[TASKS, LIST], [TEAM, TEAM_LIST], [ACTIVITY, ACTIVITY_LIST]]) {
+    const out = operations.find(op => op.id + "@" + op.version === id && op.tipo === (id === ACTIVITY ? "activity" : "lectura"))?.salida;
+    if (application === "plane-tasks" && out?.metodo === "GET" && out.accion === "leer" && out.maxPages === 40
+      && out.ruta === "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/" && "?" + out.query === query) lists.set(id, query);
+  }
+  if (lists.has(TASKS) && operations.some(op => op.tipo === "busqueda" && op.id + "@" + op.version === SEARCH)) lists.set(SEARCH, LIST);
   const cards = new Map(operations.filter((op) => ["accion", "inicio"].includes(op.tipo) && op.salida).map((op) => [op.id + "@" + op.version, cardOf(op, new URL(address).pathname.slice(1))]));
   const { now } = keep, publicKey = createPublicKey({ format: "jwk", key: jwk }), accepted = new URL(address), own = salida.rutas.some(({ ruta }) => ruta.includes("{espacio}"));
   const origin = accepted.origin, routes = routesOf(salida.rutas, own ? accepted.pathname.slice(1) : ""), { cabecera, quien, crear, pasos } = salida.clave;
@@ -118,7 +123,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (claims.member_type !== "team") no(403, "forbidden");
     if (["agent", "approved"].includes(claims.canal)) {
       // An agent reads its list or Inicio, or prepares a change. What its person approved is asked for by the portal, one part with each pass.
-      const does = claims.canal === "approved", list = !does && [TASKS, SEARCH].includes(claims.operation), home = cards.get(claims.operation)?.do === null;
+      const does = claims.canal === "approved", list = !does && [TASKS, SEARCH, TEAM, ACTIVITY].includes(claims.operation), home = cards.get(claims.operation)?.do === null;
       if (!(list ? lists.has(claims.operation) : cards.get(claims.operation)?.[does ? "do" : "prepare"]) || audience !== application
           || !UUID.test(claims.connection_id) || !UUID.test(claims.jti) || claims.herramienta !== undefined || claims.intento !== undefined
           || (does ? !UUID.test(claims.approval) || !UUID.test(claims.approved_part) : claims.approval !== undefined || claims.approved_part !== undefined)
@@ -174,7 +179,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   // minute. Leave 20 of the usual 60 for the person, and stop agents earlier after a busy page.
   const spent = new Map();
   function charge(person, agent = false) {
-    if (!permitsList) return;
+    if (!lists.size) return;
     const at = now();
     for (const [id, times] of spent) if (at - times.at(-1).at >= MINUTE) spent.delete(id);
     const recent = (spent.get(person) ?? []).filter(one => at - one.at < MINUTE);
@@ -207,6 +212,35 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
   const refusedAs = (body) => { try { const said = JSON.parse(body); return quien.rechazo !== undefined && Object.entries(quien.rechazo).every(([field, words]) => said[field] === words); } catch { return false; } };
   // Check only a personal key. A late answer must never retire a replacement, even in the same millisecond.
   const same = (a, b) => a && b && a.since === b.since && a.account === b.account && a.email === b.email && a.generation === b.generation;
+  /** Plane counts only the rows visible to the caller. Even a perfect count of zero can be a guest's view.
+   * Only this check can ask for roles. Never pass the workspace list or the roles to the application. */
+  async function wholeProjects(pass, row, began, signal) {
+    try {
+      const { sub: person, canal } = pass.claims;
+      const me = canal === "agent" ? await live(pass) : null;
+      const projects = me ? new Set(me.clientes.map(({ id }) => me.proyectos[id]))
+        : await once(pass, "projects leer", () => projectsFor(person, "leer"));
+      const current = keep.row(person), time = Math.min(wait - (now() - began), SHORT);
+      if (time <= 0 || signal.aborted || !same(row, current) || current.state !== "connected" || current.until <= now()
+          || (me && (current.generation !== me.agents_generation || current.account !== pass.account))) return null;
+      const key = keep.keyOf(current);
+      if (key === null) return null;
+      charge(person, canal === "agent");
+      const path = "/api/v1/workspaces" + accepted.pathname + "/projects/?per_page=1000&fields=id,member_role,guest_view_all_features";
+      const { status, body, repeats } = await outside(path, key, time, { signal });
+      if (status !== 200 || repeats || !same(row, keep.row(person))) return null;
+      const { results } = JSON.parse(body);
+      if (!Array.isArray(results)) return null;
+      const seen = new Set(), whole = new Set();
+      for (const { id, member_role: role, guest_view_all_features: all } of results) {
+        if (!projects.has(id)) continue;
+        if (seen.has(id)) whole.delete(id);
+        else if (role === 20 || role === 15 || (role === 5 && all === true)) whole.add(id);
+        seen.add(id);
+      }
+      return { row, whole };
+    } catch { return null; }
+  }
   async function owner(row, key, agent = false) {
     const id = row.person, said = await whose(key, SHORT, id, agent), current = keep.row(id);
     if (!same(row, current) || keep.keyOf(current) !== key) no(409, "no_key");
@@ -351,6 +385,8 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       const { change, revision, state, people, to } = approval.seal[there], now_ = pass.looked?.get(task), [field, ...more] = Object.keys(body);
       if (more.length || Object.keys(change).join() !== field || !now_ || now_.revision !== revision || now_.state !== state || !same_(now_.people, people) || !people.includes(pass.account)) wrong();
       if (field === "state") { if (!UUID.test(body.state) || body.state !== change.state) wrong(); return there; }
+      // Another day, and never none: taking it away is not something that anybody can have read.
+      if (field === "target_date") { if (!/^\d{4}-\d{2}-\d{2}$/.test(body.target_date) || body.target_date !== change.target_date) wrong(); return there; }
       // It leaves only for the account that the person chosen by its owner has connected now, and nobody else can lose it.
       const receiver = field === "assignees" && to !== sub && approval.people?.includes(to) ? keep.row(to) : null;
       if (people.length !== 1 || receiver?.state !== "connected" || receiver.until <= now() || !same_(body.assignees, change.assignees) || !same_(body.assignees, [receiver.account])) wrong();
@@ -363,9 +399,9 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     }
     const [own_, at] = String(body.external_id).split(":"), n = Number(at), seen = approval.seal[n];
     if (method !== "POST" || task || body.external_source !== "oiksys" || own_ !== nameOf(sub, part) || String(n) !== at || !seen) wrong();
-    // One task for somebody else: its words are in the seal as its person left them, and it leaves only for the account that whoever was named has connected now.
+    // One new task: its words are in the seal as its person left them, and it leaves only for the account that whoever was named has connected now. If nobody was, for their own.
     if (seen.title !== undefined) {
-      const receiver = seen.to !== sub && approval.people?.includes(seen.to) ? keep.row(seen.to) : null;
+      const receiver = (seen.to === sub ? !approval.people : approval.people?.includes(seen.to)) ? keep.row(seen.to) : null;
       if (approval.seal.length !== 1 || body.name !== seen.title || (body.description_html ?? null) !== (seen.text ? paragraphs(seen.text) : null) || (body.target_date ?? null) !== seen.due || body.labels?.length || body.parent !== undefined
         || seen.by !== pass.account || receiver?.state !== "connected" || receiver.until <= now() || !same_(body.assignees, seen.people) || !same_(body.assignees, [receiver.account])) wrong();
       return n;
@@ -393,7 +429,7 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       if (one.fields) found.fields = Object.fromEntries(one.fields.map((name) => [name, found.fields[name]]));
     } else if (agent) {
       const project = found.match.groups.project;
-      const list = "/api/v1/workspaces/" + accepted.pathname.slice(1) + "/projects/" + project + "/work-items/" + LIST;
+      const list = "/api/v1/workspaces/" + accepted.pathname.slice(1) + "/projects/" + project + "/work-items/" + lists.get(pass.claims.operation);
       if (found.action !== "leer" || found.fields || !UUID.test(project) || !target.startsWith(list)
           || !/^(?:&cursor=250:(?:[1-9]|[12][0-9]|3[0-9]):0)?$/.test(target.slice(list.length))
           || !pass.account || pass.remaining-- <= 0) no(403, "not_declared");
@@ -465,6 +501,14 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     if (!agent && [401, 403].includes(answer.status) && await looked(row, key) !== "connected") no(409, "no_key");
     // An outside that repeats what it receives would give the key to the application.
     if (answer.repeats) no(502, "outside_failed");
+    // One check shared by the first pages of this team read. The page can reuse a pass across several reads.
+    const read = agent ? pass.claims.jti : req.headers["x-oiksys-team-read"], project = found.match.groups.project;
+    const team = agent ? pass.claims.operation : TEAM;
+    if ([TEAM, ACTIVITY].includes(team) && lists.has(team) && UUID.test(read) && req.method === "GET" && found.action === "leer" && answer.status === 200
+        && target === "/api/v1/workspaces" + accepted.pathname + "/projects/" + project + "/work-items/" + lists.get(team)) {
+      const coverage = await once(pass, "team " + read, () => room(() => wholeProjects(pass, row, began, gone)));
+      return { ...answer, whole: same(coverage?.row, row) && coverage.whole.has(project) };
+    }
     // Which task each thing is, for what comes after it. Also after a cut: the outside says it to whoever asks by its identifier.
     if (does && (req.method === "POST" || external) && [200, 201, 409].includes(answer.status)) {
       const made = JSON.parse(answer.body)?.id;
@@ -659,7 +703,10 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
       }
       else if (route === "/_account" && req.method === "GET") out = json(200, await account(passOf(req, application)));
       else if (route === "/_accounts" && req.method === "GET") out = json(200, await accounts(passOf(req, application)));
-      else if (route.startsWith("/out/")) { const { status, type, body, later } = await goOut(req, passOf(req, application), closed.signal); out = { status, type, body, headers: later ? { "retry-after": later } : {} }; }
+      else if (route.startsWith("/out/")) {
+        const { status, type, body, later, whole } = await goOut(req, passOf(req, application), closed.signal);
+        out = { status, type, body, headers: { ...later && { "retry-after": later }, ...whole && { "x-oiksys-whole-project": "yes" } } };
+      }
       else no(404, "not_found");
     } catch (error) {
       const { status, code } = error instanceof Refused ? error : { status: 503, code: "unavailable" };

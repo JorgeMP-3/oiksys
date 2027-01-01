@@ -1,7 +1,7 @@
 // OikSys frame v1 · what Administración remembers: what each source answered, what is open, the form being filled in and
 // what went wrong. No DOM: whoever draws it subscribes (tests/admin-state.test.mjs). What is open lives in the address,
 // so Back, a refresh and a copied link lead to the same place.
-import { LIST, addressOf, agentIn, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
+import { LIST, admits, permissionLines, permitChange, same, homeOf, addressOf, agentIn, agentsOf, archivedOf, asks, clientsOf, found, givable, groupOf, jevOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, peopleOf, permitsOf, placeOf, placeOfTab, rolesOf, settingOf, thingOf, topicsOf, valueOf } from "./admin-model.js";
 import { ACTIONS, URLS, perform } from "./admin-actions.js";
 import { createGithub, saidIn } from "./admin-github.js";
 import { addressesOf, createPrograms } from "./admin-programs.js";
@@ -14,7 +14,7 @@ import { longMoment } from "./work-dates.js";
 const NEEDED = ["roles", "permits", "matrix"], REST = ["access", "config", "clients", "accounts", "factor", "invites", "membership", "guests"], WITH_PLANE = ["whatsapp", "adopted", "departures", "tokens"];
 
 /** What each view needs of what is read: only what it lacks is said there. */
-const SHOWS = { people: [...REST, ...WITH_PLANE], programs: ["config"], agents: ["config"], roles: ["access", "config"], settings: ["config", "guests"], record: ["access", "config", "clients"], company: [] };
+const SHOWS = { people: [...REST, ...WITH_PLANE], programs: ["config"], agents: ["config"], roles: ["access", "config", "clients"], settings: ["config", "guests"], record: ["access", "config", "clients"], company: [] };
 
 /**
  * @param {object} o
@@ -28,7 +28,15 @@ const SHOWS = { people: [...REST, ...WITH_PLANE], programs: ["config"], agents: 
 export function createAdmin({ read, send, address, me, where, kept = { get: () => null, set() {} } }) {
   const listeners = new Set(), { local, uuid = () => crypto.randomUUID() } = where;
   /** An address with a tab of the page before is turned into the one of now, on arriving and with the page already open. */
-  const fromTab = () => { const old = placeOfTab(address.hash()); if (old) address.replace(addressOf(old)); return Boolean(old); };
+  const fromTab = () => {
+    const old = placeOfTab(address.hash());
+    if (old) return address.replace(addressOf(old));
+    const query = new URLSearchParams(address.search());
+    if (query.get("ver") === "ajustes" && !query.get("abre")) {
+      query.set("ver", "puestos");
+      address.replace("?" + query);
+    }
+  };
   fromTab();
   let state = { ...placeOf(address.search()), kind: "loading", filter: "", people: [], inPlane: [], roles: [], clients: [], archived: new Map(), permits: null, access: null, config: null, missing: [], has: {}, plane: undefined, form: null, done: null, focus: null,
     record: { kind: "loading", rows: [], next: null }, reads: { kind: "loading", lines: [], total: 0, asked: { lines: [], total: 0 }, changes: { lines: [], total: 0 }, agents: [], clients: [], agent: "" }, topics: [], tokens: null, jev: null, github: null, programs: {}, connected: null, stale: false, admins: null, agentsPage: false, adoption: null, adoptionBack: false };
@@ -39,11 +47,14 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   /** From the answers to what is drawn. Plane answers last and only adds a word: nothing moves when it comes. */
   function derive(answers) {
     const permits = permitsOf(answers.permits, { local, installed: where.installed, clientsTitle: where.clientsTitle, owners: ownersOf(answers.clients) }), body = (id) => answers[id] ?? null;
-    const people = peopleOf({ ...answers, plane: state.plane }, { me, issuer: where.issuer, local, accounts: state.has.accounts !== "absent", unread: ["down", "denied", "secondFactor"].includes(state.has.invites) }), config = body("config"), known = clientsOf(body("clients"));
+    const people = peopleOf({ ...answers, plane: state.plane }, { me, issuer: where.issuer, local, accounts: state.has.accounts !== "absent", unread: ["down", "denied", "secondFactor"].includes(state.has.invites) }), raw = body("config"), known = clientsOf(body("clients"));
+    // A program opened by an agent is named after its page. Only the departure checklist names the outside service.
+    const programs = new Map([...(answers.matrix?.sections ?? []), ...permits.apps].map(app => ["agent_program." + app.id, app.label]));
+    const config = raw && { ...raw, settings: (raw.settings ?? []).map(one => programs.has(one.key) ? { ...one, label: programs.get(one.key) } : one) };
     // The pages go with the name they have in the menu, whoever looks: the matrix keeps the ones they had before.
     const names = answers.matrix?.menuLabels ?? {}, named = (one) => ({ ...one, label: Object.hasOwn(names, one.label) ? names[one.label] : one.label });
     const access = body("access") && { ...body("access"), sections: (body("access").sections ?? []).filter(one => !Object.hasOwn(RETIRED, one.id)).map(named) };
-    return { kind: "ready", permits, people, projects: new Set(body("clients")?.clients?.filter(one => one.plane?.project_id).map(one => one.id)), inPlane: onlyInPlane(state.plane, people), roles: rolesOf(answers.matrix), clients: known, archived: archivedOf(body("clients")), access, config, sections: answers.matrix?.sections ?? [], admins: settingOf(config, "administran.roles")?.value ?? null, topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, connected: where.agents, github: where.tools }) };
+    return { kind: "ready", permits, people, projects: new Set(body("clients")?.clients?.filter(one => one.plane?.project_id).map(one => one.id)), inPlane: onlyInPlane(state.plane, people), roles: rolesOf(answers.matrix), clients: known, revision: body("clients")?.revision, archived: archivedOf(body("clients")), access, config, sections: answers.matrix?.sections ?? [], admins: settingOf(config, "administran.roles")?.value ?? null, topics: topicsOf({ config, tokens: !local && state.has.tokens !== "absent", local, agents: state.agentsPage, connected: where.agents, github: where.tools }) };
   }
   async function load() {
     const run = ++round, ids = [...NEEDED, ...REST, ...(local ? [] : WITH_PLANE)], answers = await Promise.all(ids.map(settled));
@@ -111,7 +122,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   }
   /** The actions of the programs of outside, that say themselves which ones they have. Their list says that one has changed, without opening it. */
   const programs = createPrograms({ read, send, get: () => state.programs, set: (all) => set({ programs: all }) });
-  const readPrograms = () => { if (["settings", "programs", "agents"].includes(state.view) && [null, "programs"].includes(state.open)) for (const address of addressesOf(state.topics.find(({ id }) => id === "programs")?.settings ?? [])) programs.load(address); };
+  const readPrograms = () => { if (["settings", "programs", "agents", "roles"].includes(state.view) && [null, "programs"].includes(state.open)) for (const address of addressesOf(state.topics.find(({ id }) => id === "programs")?.settings ?? [])) programs.load(address); };
   /** What only one place needs is read when somebody goes there. */
   function readHere() {
     // Without a door for the agents, what they read when there was one is still there: whether there is any is asked too.
@@ -136,22 +147,50 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
 
   // One setting at a time. Keep the saved switch on screen until the fresh read, including on double press.
   let changing = false;
-  async function switchSetting(topic, key, value, version) {
+  async function switchSetting(topic, key, value, version, subject) {
     if (changing || state.stale || state.config?.version !== version || state.form?.saving || state.form?.problem?.kind === "unknown") return;
     changing = true;
     try {
-      ask("config", { topic, values: { [key]: value }, quiet: true });
+      ask("config", { topic, subject, values: { [key]: value }, quiet: true });
+      await save();
+    } finally { changing = false; }
+  }
+
+  /** The version and role are those that the administrator saw. Personal exceptions are never written here. */
+  async function switchRole(role, version, id, action) {
+    const { permits, stale, view, open, form } = state;
+    if (changing || stale || view !== "roles" || open !== role || permits?.version !== version || form?.saving || form?.problem?.kind === "unknown") return;
+    const target = one(), thing = thingOf(permits, id);
+    if (!target || locked(me, target, state.admins) || !thing || !admits(thing, target) || (thing.tool && thing.state !== "published")) return;
+    const lines = permissionLines(permits, target, thing), line = lines.find(each => each.action === action);
+    if (!line || line.invalid) return;
+    // Turning off the first action removes all the active ones in one write. Turning it on gives only itself.
+    const active = lines.filter(each => each.on), affected = line === lines[0] && line.on ? active : [line];
+    let value = line.on ? null : "*";
+    if (!line.on && thing.byClient) {
+      // Only inherit a scope that is unambiguous and already shown. Never widen a named list to every client.
+      if (!active.length || active.some(each => !same(each.value, active[0].value)) || state.has.clients !== "ready") {
+        pick(id, { target, give: false, actions: [action] });
+        return change({ scope: "some" });
+      }
+      value = active[0].value;
+    }
+    changing = true;
+    try {
+      ask("permit", { target, thing: id, actions: affected.map(each => each.action), changes: affected.map(each => permitChange(permits, target, thing, each.action, value)),
+        taking: line.on, give: !line.on, title: `${thing.label}, ${target.label}`, quiet: true });
       await save();
     } finally { changing = false; }
   }
 
   function go(place) {
     const before = state.open;
+    if (place.view === "settings" && !place.open) place = { view: homeOf(state.view === "settings" ? before : null), open: null };
     address.push(addressOf(place));
     set({ ...place, form: null, ...(place.view === state.view ? {} : { filter: "", done: null }), ...(place.open ? {} : { focus: { key: before, at: Date.now() } }) });
     readHere();
   }
-  // Until the last settings have their own page, old links still open the very same controls.
+  // A link to one of the former settings still opens its detail, even after its controls moved to a card.
   const topics = () => state.topics.filter(({ id }) => state.view === "settings" ||
     (state.view === "programs" && ["programs", "teamTools", "github", "jev"].includes(id)) ||
     (state.view === "agents" && ["connected", "agents", "tokens"].includes(id)));
@@ -177,7 +216,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const own = thingOf(state.permits, thing), actions = own ? fixed ?? [own.actions[0]] : [], value = own ? valueOf(state.permits, target, own, actions[0]).value : [];
     const scope = value === "*" ? "all" : value.length || give ? (own?.byClient ? "some" : "all") : "none";
     const input = { target, give, thing, actions, scope, clients: give || value === "*" ? [] : value, starts: !give && thing === LIST && value === "*" };
-    state.form?.action === "permit" ? change(input) : ask("permit", input);
+    state.form?.action === "permit" && !state.form.quiet ? change(input) : ask("permit", input);
   }
   async function save() {
     const form = state.form;
@@ -185,7 +224,9 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const field = ACTIONS[form.action].missing?.(form, state);
     if (field) return set({ form: { ...form, problem: { kind: "missing", field } } });
     set({ form: { ...form, saving: true, problem: null } });
-    const { undo, left } = ACTIONS[form.action], back = { undo: undo?.(form, state), left: left?.(form, state) }, result = await perform(send, form.action, { ...form, me, local, issuer: where.issuer }, state);
+    const { undo, left } = ACTIONS[form.action], back = { undo: undo?.(form, state), left: left?.(form, state) };
+    back.inherited = inheritedBy(back.undo);
+    const result = await perform(send, form.action, { ...form, me, local, issuer: where.issuer }, state);
     if (form.action === "adopted" && !["unknown", "down", "login"].includes(result.problem?.kind)) kept.set(KEPT(form.person), null);
     if (!result.ok) {
       // Somebody was first: what there is now, with its version for the next try, and what was chosen stays.
@@ -200,15 +241,24 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   }
   /** A question can be closed while it is being saved, and another one opened: the answer only touches its own. */
   const isOpen = (form) => state.form?.request === form.request, shut = (form) => (isOpen(form) ? { form: null } : {});
+  // A handover receipt describes current access, including after a lost reply or a refused undo.
+  function withReceipt(done, read) {
+    const { form, note } = done;
+    return form.receipt ? { ...done, form: { ...form, did: form.receipt(read, note) }, note: null } : done;
+  }
+  function completed(form, back, note = null, read = true) {
+    return withReceipt({ action: form.action, form, ...back, note }, read);
+  }
   /** It went wrong, or nobody knows, and its question is no longer there to say it: the bar below does. */
   async function unseen(form, back, problem) {
     const { read, sent, there } = problem.kind === "unknown" ? await look(form, back) : {};
-    set({ done: there ? { action: form.action, form, ...back, note: null } : { action: form.action, form, undo: null, note: null, ...(sent ? {} : { failed: true, problem: read ? { kind: back.left ? "notDone" : "checked" } : problem }) } });
+    set({ done: there ? completed(form, back) : { action: form.action, form, undo: null, note: null, ...(sent ? {} : { failed: true, problem: read ? { kind: back.left ? "notDone" : "checked" } : problem }) } });
   }
   async function done(form, back, { body, note = null }) {
     const waited = isOpen(form);
-    set({ ...shut(form), done: { action: form.action, form, ...back, note } });
-    await load();
+    const read = form.receipt && await load();
+    set({ ...shut(form), done: completed(form, back, note, read) });
+    if (!form.receipt) await load();
     // Whoever has gone on to something else is not taken away from it.
     if (waited && !state.form && form.action === "invite" && body?.user_id) go({ view: "people", open: body.user_id });
     if (form.action === "token") await readTokens();
@@ -228,25 +278,36 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const { form } = state;
     set({ form: { ...form, saving: true } });
     const { read, sent, there } = await look(form, form.back), problem = { kind: !read ? "unknown" : form.back?.left ? "notDone" : "checked" };
-    if (there) return set({ ...shut(form), done: { action: form.action, form, ...form.back, note: null } });
+    if (there) return set({ ...shut(form), done: completed(form, form.back) });
     if (!isOpen(form)) return set({ done: { action: form.action, form, undo: null, note: null, ...(sent ? {} : { failed: true, problem }) } });
     if (sent) { set({ form: null, done: { action: "invite", form, undo: null } }); return go({ view: "people", open: sent.id }); }
     set({ form: { ...state.form, saving: false, problem } });
+  }
+  // Undoing a personal exception with null restores the current role. Check its scope too, even
+  // when the exception itself has not changed. This also covers clients lent after a departure.
+  function inheritedBy(undo) {
+    const { people, permits } = state;
+    return (undo?.[1].changes ?? []).filter(change => change.kind === "persona" && change.clients === null).map(({ user_id, app, action }) => {
+      const person = people.find(one => one.id === user_id), thing = thingOf(permits, app);
+      return person && thing?.byClient ? valueOf(permits, person, thing, action).role : null;
+    });
   }
   /** Takes back what this person did, only while it is still as they left it: what somebody else decided later stays. */
   async function undo() {
     const before = state.done;
     if (!before?.undo) return;
     const [action, input] = before.undo, { needs } = ACTIONS[before.action], doing = { ...before, undo: null, problem: null };
-    const read = () => reread(needs), end = (kind, more) => set({ done: { ...before, undo: more ? before.undo : null, problem: { kind } } });
     set({ done: doing });
-    if (!await read()) return end("undoUnread", true);
-    if (!before.left(state)) return end("undoMoved", false);
+    let fresh = await reread(needs);
+    const end = (problem, more) => set({ done: { ...withReceipt(before, fresh), undo: more ? before.undo : null, problem } });
+    if (!fresh) return end({ kind: "undoUnread" }, true);
+    if (!before.left(state) || inheritedBy(before.undo).some((scope, i) => !same(scope, before.inherited[i]))) return end({ kind: "undoMoved" }, false);
     const result = await perform(send, action, { ...input, me, local }, state);
     if (result.ok) { if (state.done === doing) set({ done: null }); return void await load(); }
-    if (result.problem.kind === "changed") { await load(); return end("undoMoved", false); }
-    if (result.problem.kind === "unknown") return end("undoUnknown", !await read() || before.left(state));
-    set({ done: { ...before, problem: result.problem } });
+    if (["changed", "unknown"].includes(result.problem.kind)) fresh = await reread(needs);
+    if (result.problem.kind === "changed") return end({ kind: "undoMoved" }, false);
+    if (result.problem.kind === "unknown") return end({ kind: "undoUnknown" }, !fresh || before.left(state));
+    end(result.problem, true);
   }
 
   /** The address changed under the page: Back, Forward, or a kept link pasted in the same tab. */
@@ -258,7 +319,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     readHere();
   }
   return {
-    start, go, topics, switchSetting, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, programs, me, local, agentsDoor: where.agents === true, agentSince,
+    start, go, topics, switchSetting, switchRole, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, programs, me, local, agentsDoor: where.agents === true, agentSince,
     readConnected, state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
     /** The list of this view, by groups, with what was written in the filter. */
     groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits, !locked(me, row, state.admins)); of.set(id, [...(of.get(id) ?? []), row]); } return of; },

@@ -54,7 +54,7 @@ const BLOCK = new Set(["address", "article", "blockquote", "div", "dl", "dt", "d
 const hidden = (attrs = []) => attrs.some(({ name, value }) => name === "hidden" || name === "aria-hidden" && value === "true"
   || name === "style" && /(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?![.\d]*[1-9])|font-size\s*:\s*0(?![.\d]*[1-9])|max-height\s*:\s*0(?![.\d]*[1-9]))/i.test(value));
 /** The text that is seen in a page. One after another and not one inside another: a letter can nest thousands. */
-export function textOf(html) {
+export function textOf(html, original = false) {
   const out = [], left = [parse(html)];
   while (left.length) {
     const node = left.pop();
@@ -62,6 +62,8 @@ export function textOf(html) {
     if (node.nodeName === "#text") { out.push(node.value.replace(/\s+/g, " ")); continue; }
     if (node.nodeName === "br") { out.push("\n"); continue; }
     if (SKIP.has(node.nodeName) || hidden(node.attrs)) continue;
+    if (original && (node.nodeName === "blockquote" || node.attrs?.some(({ name, value }) =>
+      ["class", "id"].includes(name) && /\b(?:gmail_quote|gmail_signature|moz-signature|divRplyFwdMsg|yahoo_quoted|signature)\b/i.test(value)))) continue;
     const block = BLOCK.has(node.nodeName);
     if (block) { out.push("\n"); left.push("\n"); }
     if (node.nodeName === "td" || node.nodeName === "th") left.push(" ");
@@ -83,13 +85,18 @@ export function holds(key, more = []) {
   return (one) => same(one) || typeof one === "string" && (copied(one) || /[&<]/.test(one) && copied(textOf(one)));
 }
 
+/** What is given of who wrote a letter and of its subject, to look for a key in it: each thing, and each one followed by the next, because a key can be cut between two. */
+export const headed = ({ name, address }, subject) => [subject, name, address, [name, address, subject].join(" "), [name, subject].join(" ")];
+/** How far ahead of this clock the one of a provider can be. A letter with a later date did not come these days, whatever it says, and is left out of what has. */
+export const AHEAD = 5 * 60_000;
+
 /**
  * The text of a letter: where it comes from (`plain`, or `html` when it was a page), and whether there is more in the mailbox.
  * Null when `has` finds the key in it, looking before it is cut to what is given.
  */
-export function readable(bytes, { type, charset, truncated, has }) {
+export function readable(bytes, { type, charset, truncated, has, original = false }) {
   // Where the mail was cut, the last word is only half of one, and it could be half a key.
-  const raw = decoded(bytes, charset), all = (type === "text/html" ? textOf(raw) : raw).replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n\t]/gu, "").replace(UNSEEN, "")
+  const raw = decoded(bytes, charset), all = (type === "text/html" ? textOf(raw, original) : raw).replace(/\r\n?/g, "\n").replace(/[^\P{Cc}\n\t]/gu, "").replace(UNSEEN, "")
     .replace(/[^\S\n]+/gu, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n"), end = all.slice(-256);
   const text = (all.slice(0, -256) + (truncated ? end.replace(/\S*$/, "") : end)).trim();
   if (has?.(text)) return null;

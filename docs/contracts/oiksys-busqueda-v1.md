@@ -84,6 +84,7 @@ is of the team, and nothing otherwise. A page shows its button only then.
 face or an icon), its name, and a line with what it is and of whom. A telephone is read there, without opening anything.
 
 - Before anything is written it has the clients of the person, read at that moment, and then the pages of their menu.
+  [The office](oiksys-proposed-texts-v1.md#what-is-missing) comes first among the clients and is labelled «Es de la oficina».
 - The order is: pages, clients, contacts, what waits, answers, tools, people and help. Six of each at most, and the line under them
   says where there are more. After the contacts, a group with something called as they wrote, with [all the words that count](#the-words) in its name, or some there and the rest in the line under it, that says of which client it is,
   goes before the ones that only speak of it: with «cartel de reyes», the piece «Cartel de Reyes» goes before a message that says it inside. And what has no other word in its name, before the rest: with
@@ -98,6 +99,11 @@ face or an icon), its name, and a line with what it is and of whom. A telephone 
   has «Cartel de Reyes» at the top. It looks at what is read of each one, its name and its line. For that it waits 0.6 seconds at most for the applications; what answers later goes after, in the same order. An agent does not have this second look: it tries again by itself.
 - A piece of an application, one with its picture, opens in large over the same page, and is answered there if it waits for this person.
   The document says where that comes from (`data-ok-piece`). Without it, or in another tab, its link opens it in its application.
+- **When every source has answered in full and nothing was found**, the work page says where it looked and offers to
+  [ask the team](oiksys-requests-v1.md#in-the-pages) above the link to Ayuda. These are choices for a question and do not count
+  as results. The list comes from a fresh read of [my clients](oiksys-bff-my-clients-v1.md), with the office first only if it is
+  there. The application names refer only to sources of that page. A partial client directory gives no count. Only the names
+  already available in [administrators](oiksys-bff-administrators-v1.md) are suggested for missing access.
 - Closing it empties it. Opening it again asks again.
 
 ## The work of the applications
@@ -115,6 +121,7 @@ its application gives it to, and it does not find what does not wait for them: a
 - A row is found by all [the words that count](#the-words), in any order, in what is read of it: its name, its client, its state and its day. Those that
   have every word as it was written go first, and of them the ones that have them in the name. Six per application, and it says when there were more. Those of an application open in
   it; those of the portal, in Inicio.
+- For a letter left in Inicio or a reply to one, the line includes the signature check of the original letter. The search reads no mailbox.
 - **A key does not ask for these rows.** The sources are read with the first search of a page, and again when somebody searches
   after 30 seconds. Until they answer again, what they had said counts, for five minutes at most since it was asked for. After that
   nothing of it is found, and the line says where it is still looking.

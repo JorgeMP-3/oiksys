@@ -47,22 +47,24 @@ test("every icon the frame asks for has its own drawing", async () => {
   assert.equal(new Set(pages).size, pages.length);
 });
 
-test("a page that has no place of its own at the foot of a phone is under «Aplicaciones», and what the person has under their face marks its own", () => {
-  const one = id => ({ id, label: id, href: `/${id}/`, icon: "home" }), page = { person: { name: "Ana", role: "" }, menu: [], data: { catalogue: [{ id: "pages", items: [one("home"), one("clients")] }] }, foot: [one("all"), one("help")] };
+test("on a phone applications light Aplicaciones and the pages under the face mark only their own link", () => {
+  const one = id => ({ id, label: id, href: `/${id}/`, icon: "home" }), page = { person: { name: "Ana", role: "" }, menu: [], data: { catalogue: [{ id: "pages", items: [one("home"), one("clients")] }] }, foot: [one("all"), one("help"), one("administration")] };
   const marked = current => Array.from(writeFrame(`<body data-ok-current="${current}"><!--ok:foot-->|<!--ok:tabs-->`, page).matchAll(/href="([^"]+)"[^>]* aria-current="page"/g), found => found[1]);
-  assert.deepEqual([marked("clients"), marked("help"), marked("perfil")], [["/clients/"], ["/help/", "/all/"], ["/all/"]]);
-  for (const id of ["guias", "conexiones"]) assert.deepEqual(marked(id), ["/help/", "/all/"], "Ayuda opens it, and it is under it");
+  assert.deepEqual([marked("clients"), marked("help"), marked("perfil"), marked("administration")], [["/clients/"], ["/help/"], [], ["/administration/"]]);
+  for (const id of ["all", "appointments", "campaigns", "plane-tasks"]) assert.deepEqual(marked(id), ["/all/"]);
+  for (const id of ["guias", "conexiones"]) assert.deepEqual(marked(id), ["/help/"], "Ayuda opens it, and it is under it");
 });
 
 test("Recepción and the agents are asked for without the account of Plane, and with it, everything of Inicio", () => {
   const sources = (more, sees = () => true) => personMenu({ matrix: MATRIX, user: { id: ANA, is_guest: false, role: "admin" }, see: sees, readable: new Set(), workspace: "demo", events: true, tools: [], ...more }).data;
-  assert.deepEqual(sources({ connected: true }).sources, ["tasks", "reception", "requests", "proposed", "context", "unconfirmed", "signals", "notifications", "agents", "clients"]);
+  assert.deepEqual(sources({ connected: true, leftWaiting: true }).sources, ["tasks", "reception", "requests", "proposed", "left", "context", "unconfirmed", "signals", "notifications", "agents", "clients"]);
+  assert.ok(!sources({ connected: true }).sources.includes("left"), "without the agent service there is no left-waiting read");
   const ADMIN = { id: ANA, is_guest: false, role: "admin", can_manage_roles: true }, lists = (more) => sources(more).catalogue[0].items.some((item) => item.href === "/next/herramientas/");
   assert.deepEqual([lists({ handedIn: true, user: ADMIN }), lists({ handedIn: true }), lists({ user: ADMIN })], [true, false, false], "only whoever administers, and only in a company with a collector");
   assert.equal(sources({ connected: true, handedIn: true }).sources[1], "handed", "only in a company with a collector, and before what is long");
-  const without = sources({ connected: false });
-  assert.deepEqual([without.sources, without.notes], [["reception", "requests", "proposed", "context", "unconfirmed", "agents", "clients"], ["connect_plane"]]);
-  assert.deepEqual(sources({ connected: true }, id => id !== "home").sources, ["signals"], "whoever does not have Inicio has none of its lists");
+  const without = sources({ connected: false, leftWaiting: true });
+  assert.deepEqual([without.sources, without.notes], [["reception", "requests", "proposed", "left", "context", "unconfirmed", "agents", "clients"], ["connect_plane"]]);
+  assert.deepEqual(sources({ connected: true, leftWaiting: true }, id => id !== "home").sources, ["signals"], "whoever does not have Inicio has none of its lists");
 });
 
 test("Plane, the mail and the passwords are in Menú completo for everybody of the team, also before connecting an account", () => {
@@ -75,11 +77,11 @@ test("Plane, the mail and the passwords are in Menú completo for everybody of t
   }
 });
 
-test("each page lights its own name in the bar once: beside the others, or the menu itself on the page that is called as it is", () => {
+test("the bar lights its pages, and Ayuda stays in the face menu", () => {
   const bar = (current, title) => writeFrame(`<body data-ok-current="${current}"><h1 class="ok-band-title">${title}</h1><nav><!--ok:pages--></nav></body>`, { person: { name: "Ana", role: "Admin" }, menu: [], foot: [{ id: "all", href: "/next/todo/" }],
     data: { catalogue: [{ id: "pages", items: [{ id: "home", label: "Inicio", href: "/next/", icon: "home" }] }, { id: "applications", items: [{ id: "crm", label: "CRM", href: "/crm/", icon: "crm" }] }] } });
   const lit = (html) => Array.from(html.matchAll(/<(a|summary)[^>]* aria-current="page"[^>]*>(?:<svg.*?<\/svg>)?([^<]*)/g), ([, tag, name]) => [tag, name]);
-  assert.deepEqual([lit(bar("home", "Inicio")), lit(bar("help", "Ayuda")), lit(bar("all", "Aplicaciones"))], [[["a", "Inicio"]], [["a", "Ayuda"]], [["a", "Aplicaciones"]]]);
+  assert.deepEqual([lit(bar("home", "Inicio")), lit(bar("help", "Ayuda")), lit(bar("all", "Aplicaciones"))], [[["a", "Inicio"]], [], [["a", "Aplicaciones"]]]);
 });
 
 test("Menú completo says which module does not answer and why the tools are not there, and the pages that hang from Ayuda leave it marked", () => {
@@ -140,7 +142,11 @@ for (const panel of ["0", "sombra", "1"]) test("the page follows the module's id
       assert.deepEqual(scope.map(c => c.id), panel !== "1" ? [project.id] : grant && section === "ads" ? [client.id] : []);
       assert.equal(ids(html).includes(section), scope.length > 0, module);
       if (section !== "boards") assert.equal(data(html).blocks.some(b => b.id === section), scope.length > 0);
-      if (person === ANA && section === "ads") assert.equal(links(html).includes("/anuncios/"), scope.length > 0);
+      if (section === "ads") {
+        assert.ok(links(html).includes("/next/todo/"));
+        const applications = data(html).catalogue.find(group => group.id === "applications");
+        assert.equal(applications.items.some(item => item.href === "/anuncios/"), scope.length > 0);
+      }
     }
   }
   await check(ANA, false);

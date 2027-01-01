@@ -201,6 +201,8 @@ test("what the company writes is read letter by letter, whatever its word: its n
     files[name] = (await readdir(join(dir, "dist"), { recursive: true })).filter(file => /\.(?:html|js|json|webmanifest|css|txt|md)$/.test(file)).sort();
   }
   assert.deepEqual(files.worded, files.plain);
+  const icon = JSON.parse(await readFile(join(dirs.worded, "dist/manifest.webmanifest"), "utf8"));
+  assert.equal(icon.description, "Lo que te espera y tus obras, en tu ordenador y en tu móvil.");
   const found = new Set();
   for (const file of files.plain) {
     const [plain, worded] = await Promise.all(["plain", "worded"].map(name => readFile(join(dirs[name], "dist", file), "utf8")));

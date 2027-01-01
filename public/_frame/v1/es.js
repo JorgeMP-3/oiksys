@@ -50,14 +50,14 @@ export default catalogue({
   notFound: {
     title: "No encontrado · {marca}",
     heading: "Esta página no existe",
-    text: ["La dirección no lleva a ninguna página de {marca}: puede estar mal escrita o ser de algo que ya no está.", "Vuelve a Inicio y entra desde el menú."],
+    text: ["La dirección no lleva a ninguna página de {marca}: puede estar mal escrita o ser de algo que ya no está.", "Vuelve a Inicio."],
     home: "Ir a Inicio",
   },
   // A page of the portal, and not of a module, that the person's permissions do not reach.
   noAccess: {
     title: "Sin acceso · {marca}",
     heading: "No tienes permiso para entrar aquí",
-    text: ["Los permisos los da quien administra {marca}. Pídeselo y vuelve a entrar desde el menú."],
+    text: ["Los permisos los da quien administra {marca}. Pídeselo y vuelve a Inicio."],
     home: "Volver a Inicio",
   },
   menuGuide: (modules, size, admin) => ({
@@ -71,33 +71,35 @@ export default catalogue({
     lede: "{marca} estrena menú y un {home} nuevo. Aquí tienes qué cambia, qué ya no se elige y dónde está ahora cada cosa.",
     card: "Qué cambia y dónde está ahora cada cosa.",
     changesTitle: "Qué cambia",
-    // A third element says when the row is true: "search" (the session has the search box) or "views" (Views are on).
+    // A third element says when the row is true: "search" (the session has the search box).
     // Such a row comes hidden and shell.js shows it (data-ok-if).
     changes: [
-      ["Un menú corto, el de tu trabajo", "En el ordenador está arriba y en el móvil, abajo. En «{all}» ves qué pasa hoy en cada aplicación y tienes las herramientas del equipo. Pulsa tu foto para abrir {profile} o {help}."],
-      ["El menú ya no se agrupa por áreas", "Las áreas que tenía el menú se guardan, pero no se ven. Las aplicaciones de la lista siguen el orden de tu puesto o el que has elegido."],
+      ["Un menú corto, el de tu trabajo", "En el ordenador está arriba y en el móvil, abajo. En «{all}» ves qué pasa hoy en cada aplicación y tienes las herramientas del equipo."],
+      ["El menú ya no se agrupa por áreas", "La barra te lleva a {home}, {clients} y «{all}». Si administras, en el ordenador también tienes «Administración»."],
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero: tus tareas, las conversaciones sin cliente y lo que hay que mirar en los anuncios. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado, sin salir de la lista."],
       ["En {home} ya no se eligen los bloques", "{home} es la misma lista para todo el equipo, y cada persona ve en ella lo suyo. Los bloques que había elegido cada una se guardan, pero no se ven."],
       ["{clients}, con lo que te toca", agree("La lista dice las cifras de cada cliente y lo primero que te toca de él. Abre uno y verás al lado lo que sabe de él cada aplicación.", "La lista dice las cifras de cada cliente y lo primero que te toca de ella. Abre una y verás al lado lo que sabe de ella cada aplicación.")],
       ["Hay un buscador arriba", "Encuentra {found}. Pulsa «/» en cualquier página, escribe al menos dos letras y elige con las flechas e Intro. En el móvil se abre con la lupa.", "search"],
-      ["Lo tuyo está arriba a la derecha", "Pulsa tu foto o tus iniciales: ahí están el modo claro u oscuro, {profile} y «{logout}». En {profile} tienes tu puesto, tus permisos y tu agente."],
+      ["Lo tuyo está arriba a la derecha", "Pulsa tu foto o tus iniciales para abrir {profile} o {help}. Ahí también puedes elegir el modo claro u oscuro y pulsar «{logout}»."],
       ["Las aplicaciones, como estaban", "{applications}"],
     ],
     // The parts of Mi perfil in the order of its page, each with a name and a description.
     profileTitle: "Qué hay en {profile}",
     profile: [
-      ["{role}", "Es la primera línea, con tu nombre. Ahí pides otro puesto o departamento, y lo confirma quien administra {marca}. No cambia tus permisos de Plane."],
-      ["{session}", "El botón está arriba, al lado de tu nombre."],
-      ["{look}", "Claro u oscuro, y los colores de tu empresa si los tiene. Se guarda en este navegador. Debajo salen los ajustes que se abren en otra aplicación."],
-      ["{views}", "Lo pones en orden. No da ni quita acceso: lo que no pongas en él sigue en «{all}».", "views"],
-      ["{permissions}", "Lo que puedes ver, editar y borrar en cada aplicación, tus clientes y tus herramientas."],
-      ["{posts}", "El menú de cada puesto y lo que puede abrir, para consultarlo."],
-      ["{plane}", "Si tu cuenta está conectada y, si no, el botón para conectarla."],
-      ["{agent}", "Cómo conectar tu Claude o tu ChatGPT con tu cuenta, los que tienes conectados, lo que se instala para tu puesto y, si lo tienes, el permiso de WhatsApp."],
-      ["{record}", "Si tienes un agente conectado, qué ha consultado de cada cliente, qué ha pedido cambiar y cómo acabó. Quien administra ve esto mismo."],
-      ["{keys}", "Si tu empresa las usa, para probar una herramienta tuya con tus datos."],
+      ["{role}", "Pulsa el puesto que aparece debajo de tu nombre para pedir un cambio. Lo confirma quien administra {marca}."],
+      ["{photo}", "Si eres del equipo, puedes poner una foto, cambiarla o volver a tus iniciales. Solo la ve el equipo."],
+      ["{look}", "Elige cómo ves {marca}. La elección se guarda solo en este navegador."],
+      ["{myNotices}", "Si tu empresa ofrece avisos, puedes recibirlos por correo o desactivarlos. Si también ofrece Telegram, puedes enlazarlo y elegirlo en vez del correo."],
       ["{secondFactor}", "Si entras con tu cuenta de {marca}, el enlace para añadir o quitar tu app de códigos o tu llave de acceso."],
-      ["{stored}", "Lo que tienes guardado, y cómo borrarlo."],
+      ["{session}", "Cierra tu sesión en este navegador. Si has conectado un agente, sigue conectado hasta que lo cortes."],
+      ["{agent}", "Conecta tu agente, elige qué le dejas leer o preparar y revisa sus propuestas. Aquí puedes cortarlo. También ves lo que se instala para tu puesto y, si lo tienes, el permiso de WhatsApp."],
+      ["{record}", "En «{seeAll}» ves qué consultó tu agente de cada cliente, qué propuso y cómo acabó."],
+      ["{permissions}", "Tus clientes, tus herramientas y lo que puedes ver, editar o borrar en cada aplicación. Aquí ves qué te da tu puesto y qué te han dado a ti."],
+      ["{posts}", "Consulta qué abre cada puesto. Si administras, está en «Administración», en «Puestos»."],
+      ["{plane}", "Comprueba si tu cuenta está conectada. Si falta conectarla, aquí puedes hacerlo."],
+      ["{keys}", "Si tu empresa las usa, crea o retira una clave para probar una herramienta con tus datos."],
+      ["{stored}", "Consulta qué datos se guardan de ti."],
+      ["{previous}", "Si quedan ajustes del portal de antes, puedes revisarlos y borrarlos juntos."],
     ],
     whereTitle: "Dónde está cada cosa",
     whereLede: "A la izquierda, dónde estaba antes; a la derecha, dónde está ahora. Cada nombre abre su página. En «{all}» solo sale lo que tú puedes abrir.",
@@ -106,7 +108,7 @@ export default catalogue({
     columns: ["Antes", "Ahora"],
     // Pages unique to this frame have no earlier address.
     fresh: "No existía",
-    own: "Tu menú",
+    own: "En la barra",
     foot: "En tu cuenta, arriba a la derecha",
     portal: "Portal",
     plane: "Desde Aplicaciones",
@@ -130,7 +132,7 @@ export default catalogue({
     denied: "Verás una página que te dice a quién pedírselo: los permisos los da quien administra {marca}. Lo que ya puedes ver y hacer está en {profile}, en «{permissions}».",
     mobileTitle: "En el móvil",
     // [before the link, the link (the written guide of Guías), after it]
-    mobile: ["Tu menú está abajo, y «{allShort}» reúne tus aplicaciones y herramientas. {marca} también se instala como una app, con su icono: los pasos están en la guía ", "Instala {marca} en tu móvil", "."],
+    mobile: ["La barra está abajo y «{allShort}» reúne tus aplicaciones y herramientas. {marca} también se instala como una app, con su icono. Sigue los pasos de la guía ", "Instala {marca} en tu móvil", "."],
     keysTitle: "Con el teclado",
     keys: [
       ["Tab", "Lo primero que encuentras es «{skip}», que te lleva a la página sin pasar por el menú."],
@@ -143,8 +145,7 @@ export default catalogue({
     missingPlain: "Díselo a quien administra {marca}: qué buscabas y dónde lo encontrabas antes.",
   },
   // The written guide «Tu primer día» (/next/guias/primer-dia/), for the office team. {name} marks are the menu's and
-  // the pages' own names (src/render-frame-first-day.mjs); a third element of an item says when it is true, as in
-  // interfaceGuide.
+  // the pages' own names (src/render-frame-first-day.mjs).
   firstDay: {
     pageTitle: "Tu primer día · {marca}",
     title: "Tu primer día",
@@ -158,16 +159,15 @@ export default catalogue({
     ],
     menuTitle: "El menú",
     menu: [
-      ["Lo de cada día", "Arriba, en el ordenador: {home}, {clients} y «Aplicaciones», que abre las tuyas y las herramientas del equipo."],
+      ["Lo de cada día", "Arriba, en el ordenador: {home}, {clients} y «{all}», que abre las tuyas y las herramientas del equipo."],
       ["{all}", "Qué pasa hoy en cada aplicación y para qué sirve cada herramienta del equipo."],
       ["{help}", "Respuestas cortas y guías. Ahí están también {helpList}."],
-      ["Tu cuenta", "Es tu foto o tus iniciales, arriba a la derecha: {foot}el modo claro u oscuro, {profile} y «{logout}»."],
+      ["Tu cuenta", "En {home}, pulsa tu foto o tus iniciales, arriba a la derecha. Ahí tienes {foot}el modo claro u oscuro, {profile} y «{logout}»."],
     ],
-    menuNote: "En tu menú solo sale lo que tu puesto incluye: no es raro que otra persona vea alguna entrada más o menos que tú.",
-    homeTitle: "{home} y {views}",
+    menuNote: "Las aplicaciones que ves dependen de tu puesto y de tus permisos.",
+    homeTitle: "{home} y {clients}",
     home: [
       ["{home} es una lista", "En «{mine}», lo que espera por ti, lo más urgente primero. En «{arrived}», lo que te dicen otras personas y tus agentes. Cada fila se abre al lado."],
-      ["{views}", "En {profile} › «{views}» lo pones en orden. No da ni quita acceso: lo que no pongas en él sigue en «{all}».", "views"],
       ["{clients}", agree("La lista de clientes a la que tienes acceso. Abre uno y verás al lado el trabajo pendiente y los datos de sus aplicaciones.", "La lista de clientes a la que tienes acceso. Abre una y verás al lado el trabajo pendiente y los datos de sus aplicaciones.")],
     ],
     appsTitle: "Para qué sirve cada aplicación",
@@ -178,9 +178,9 @@ export default catalogue({
     outside: "Se abre en otra pestaña",
     planeLink: "Si una página te dice «{planeTitle}», pulsa «{planeConnect}» una vez y listo. Si no te sale ese botón, pide a quien administra {marca} que vincule tu cuenta de Plane.",
     deniedTitle: "Si ves «Sin acceso»",
-    denied: "Tu puesto ordena tu menú; lo que puedes ver y hacer dentro de cada aplicación lo dan tus permisos, que son aparte. Por eso una aplicación de tu menú puede decirte «Sin acceso», y puedes tener permiso en una que tu menú no muestra: esa se abre desde su nombre, aquí arriba. Si una página te dice que no tienes permiso, pide el puesto o el permiso a quien administra {marca} y vuelve a abrirla.",
+    denied: "Puedes abrir una aplicación y tener acceso solo a una parte. Si te falta acceso a una página, pide el puesto o el permiso a quien administra {marca} y vuelve a abrirla.",
     // In the place of `denied` once the names of who administers are known ({who}: `admins`).
-    deniedNamed: "Tu puesto ordena tu menú; lo que puedes ver y hacer dentro de cada aplicación lo dan tus permisos, que son aparte. Por eso una aplicación de tu menú puede decirte «Sin acceso», y puedes tener permiso en una que tu menú no muestra: esa se abre desde su nombre, aquí arriba. Si una página te dice que no tienes permiso, pídele el puesto o el permiso a {who} y vuelve a abrirla.",
+    deniedNamed: "Puedes abrir una aplicación y tener acceso solo a una parte. Si te falta acceso a una página, pídele el puesto o el permiso a {who} y vuelve a abrirla.",
     deniedMore: "Lo que tus permisos ya te dejan ver y hacer está en {profile} › «{permissions}». Si todavía no tienes puesto, pídelo en {profile} › «{role}».",
     problemTitle: "Si algo falla",
     // [before the link, the link, after it]
@@ -227,15 +227,13 @@ export default catalogue({
   admins: { and: ", ", or: " o ", orBeforeO: " u ", more: " u otra persona que administra {marca}" },
   entry: {
     title: "Entrar · {marca}",
-    headline: ["Todo tu trabajo, bajo un", "mismo techo."],
-    lead: "Una sola cuenta para ti y para tu agente de inteligencia artificial, con los mismos permisos.",
-    pieces: ["Personas", "Agentes", "Aplicaciones"],
-    heading: "Entra a tu espacio de trabajo",
-    text: "Las aplicaciones y los datos de tu equipo, con tu cuenta de siempre.",
+    headline: "Todo tu trabajo, bajo un mismo techo.",
+    heading: name => name ? `Entra en ${name}` : "Entra a tu espacio de trabajo",
+    text: "Con tu cuenta de siempre.",
     login: "Entrar",
+    enterKey: "Intro",
     loginPlane: "Entrar con Plane",
     first: "¿Primera vez? Pide una invitación a quien administra.",
-    foot: "{marca} · instalación de",
     notices: {
       "sin-vinculo": "Esta cuenta no tiene acceso a {marca}. Si crees que debería tenerlo, habla con quien administra.",
       "segundo-factor": "Para administrar, vuelve a entrar y confirma tu segundo factor.",
@@ -305,12 +303,34 @@ export default catalogue({
     groups: { clientes: "Clientes", contactos: "Contactos", herramientas: "Herramientas", respuestas: "Lo que sabemos", personas: "Personas", inicio: "tu Inicio", ayuda: "Ayuda" },
     // The line under each thing: what it is, and of whom.
     said: {
-      client: "Cliente", contact: "Contacto de {client}", role: "{role} de {client}", known: "Lo que sabemos de {client}", confirmed: "Lo último confirmado de {client}",
+      client: "Cliente", office: "Es de la oficina", officeConfirmed: "Es de la oficina. Lo último confirmado", contact: "Contacto de {client}", role: "{role} de {client}", known: "Lo que sabemos de {client}", confirmed: "Lo último confirmado de {client}",
       tool: "Herramienta del equipo", app: "Aplicación", admin: "Administra {marca}", out: "Sin acceso", help: "Ayuda",
       late: "Venció {day}", due: "Vence {day}", at: "{day}, a las {hour}", asks: "{person} {asks}",
       // What an application calls its work, by its id: with its client, and without one. Another one has its name.
       work: { "plane-tasks": ["Tarea de {client}, en Plane", "Tarea, en Plane"], appointments: ["Cita de {client}", "Cita"], campaigns: ["{client}", "Pieza"] },
       other: "{name}. {client}",
+    },
+    noMatch: {
+      title: (words) => `Nada sobre «${words}»`, example: "Vacaciones, impresora, furgoneta, llaves",
+      where: ({ office, count, complete, pieces, visits, known, apps }) => {
+        const places = office ? ["en la oficina"] : [];
+        if (count) {
+          const n = ["", "", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"][count] ?? count;
+          const what = [pieces && "sus piezas", visits && "sus citas", known && (count === 1 ? agree("lo que sabemos de él", "lo que sabemos de ella") : agree("lo que sabemos de ellos", "lo que sabemos de ellas"))].filter(Boolean);
+          const clients = !complete ? phrase`en tus clientes` : count === 1 ? phrase`en tu cliente` : phrase`en tus ${n} clientes`;
+          places.push([clients, new Intl.ListFormat("es").format(what)].filter(Boolean).join(", "));
+        }
+        const rest = apps ? "en las aplicaciones" : "en Ayuda";
+        const line = places.length ? places.join(", ") + (count && (pieces || visits || known) ? ", y " : " y ") + rest : rest;
+        return `Buscado ${line}.` + (!count && complete ? phrase` Aún no tienes clientes.` : "");
+      },
+      ask: "Pregúntaselo al equipo.", write: "Pregúntaselo al equipo, o escríbelo si lo sabes.",
+      choose: "¿Es de la oficina o de un cliente?", which: "¿De qué cliente es?",
+      team: "Pregunta al equipo", about: (name) => `Pregunta sobre ${name}`, back: "Volver",
+      stays: "Lo que te contesten se queda escrito en La oficina.", readers: "Lo que te contesten se queda escrito en «Lo que sabemos».",
+      only: (name) => `Se lo preguntas a ${name}.`, nobody: "Aquí nadie más puede contestar.",
+      sent: "Pregunta enviada", answered: "Ya te han contestado", down: "No se ha podido abrir la pregunta. Vuelve a pulsar.",
+      missing: "Si te falta un cliente o una aplicación, díselo a {who}.", directory: "No se han podido leer tus clientes. ", retry: "Reintentar",
     },
     // When nothing is found: the same words, in the answers of Ayuda.
     inHelp: "Buscar «{text}» en la ayuda",
@@ -382,7 +402,7 @@ export default catalogue({
     failed: "El vídeo no se ha podido cargar. Cierra y vuelve a intentarlo.",
   },
   apps: {
-    pageTitle: "Aplicaciones · {marca}",
+    pageTitle: "Guía de aplicaciones · {marca}",
     // The document title of the sheet of one application ({name}), which several pages would otherwise share with
     // the page of the same name (the guides of the MCP and of Correo).
     sheetTitle: "Ficha de {name}",
@@ -530,8 +550,6 @@ export default catalogue({
       },
     },
   },
-  // Inicio with a view that has no blocks.
-  views: { empty: { title: "Tu vista no tiene bloques", text: "Elige qué quieres ver en Inicio desde Mi perfil.", open: "Ir a Tu menú" } },
   // The notice of Inicio for who has no confirmed role.
   role: {
     notice: {
@@ -677,8 +695,7 @@ export default catalogue({
       retry: "Reintentar",
     },
     updated: (time) => `Actualizado a las ${time}`,
-    // The row under the strip: the applications of the person's areas and their team tools.
-    quick: { title: "Accesos rápidos", text: "lo primero de tu menú" },
+    quick: { title: "Accesos rápidos" },
     notices: {
       title: "Avisos",
       text: "lo que espera, lo más importante primero",

@@ -959,6 +959,64 @@ test("the search of an agent reads the same list and nothing else, and only wher
   }
 });
 
+test("the way out checks coverage once per team read, even when the page reuses the same pass", async t => {
+  const world = await installed(t);
+  await world.ready();
+  const pass = passFor(olga, world.clock), query = READS.find(op => op.id === "plane-tasks.team").salida.query;
+  const check = async (project, read = randomUUID()) => {
+    const got = await world.ask("/out" + LIST(project) + "?" + query, { pass, headers: { "x-oiksys-team-read": read } });
+    assert.equal(got.status, 200);
+    assert.doesNotMatch(got.text, /member_role|guest_view_all_features/);
+    return got.headers.get("x-oiksys-whole-project");
+  };
+  const once = randomUUID(), roles = () => world.plane.asked.filter(req => req.path.endsWith("/projects/"));
+  assert.deepEqual(await Promise.all([check(mill, once), check(bakery, once)]), ["yes", "yes"]);
+  assert.equal(roles().length, 1);
+  assert.ok(roles().every(req => req.key === MARKED));
+  const project = world.plane.projects[mill];
+  project.members = { ...project.members, [olgaThere]: 5 };
+  assert.equal(await check(mill), null, "a demotion invalidates the previous answer even within fifteen seconds");
+  assert.equal(await check(bakery), "yes");
+  project.guest_view_all_features = true;
+  assert.equal(await check(mill), "yes");
+  for (const reported of [{ member_role: undefined }, { member_role: 99 }, { guest_view_all_features: undefined }, { guest_view_all_features: "true" }]) {
+    project.reported = reported;
+    assert.equal(await check(mill), null);
+  }
+  delete project.reported;
+  world.plane.fault = req => req.path.endsWith("/projects/") ? 503 : null;
+  assert.equal(await check(mill), null);
+  const count = roles().length;
+  assert.equal((await world.ask("/out" + roles()[0].path + "?" + roles()[0].query, { pass })).status, 403);
+  assert.equal((await world.out()).headers.get("x-oiksys-whole-project"), null);
+  assert.equal(roles().length, count);
+});
+
+for (const which of ["plane-tasks.team", "plane-tasks.activity"]) test(which + " needs its own installed query, the live project and the personal key", async t => {
+  const team = READS.find(op => op.id === which), url = "/out" + LIST(mill) + "?" + team.salida.query;
+  const me = { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1), clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill } };
+  for (const operations of [READS, READS.filter(op => op !== team), [{ ...team, salida: READS[0].salida }]]) {
+    const world = await installed(t, { operations });
+    await world.ready();
+    world.portal = url => url.pathname === "/identity/v1/me" ? me : null;
+    const pass = operation => passFor(olga, world.clock, { canal: "agent", connection_id: randomUUID(), operation });
+    const token = pass(which + "@1"), status = async (path, more) => (await world.ask(path, { pass: token, ...more })).status;
+    if (operations !== READS) { assert.equal(await status("/_account"), 403); continue; }
+    assert.equal(await status("/_account"), 200);
+    assert.equal(await status(url), 200);
+    const before = world.plane.asked.length;
+    for (const operation of ["plane-tasks.mine@1", "plane-tasks.search@1", "plane-tasks.home@1",
+      which === "plane-tasks.team" ? "plane-tasks.activity@1" : "plane-tasks.team@1"]) {
+      const personal = pass(operation);
+      assert.equal(await status("/_account", { pass: personal }), 200);
+      assert.equal(await status(url, { pass: personal }), 403);
+    }
+    for (const path of ["/_accounts", url + "&cursor=250:40:0", url + ",description", url.replace(mill, bakery), "/out" + LIST(mill) + "?" + READS[0].salida.query]) assert.equal(await status(path), 403);
+    assert.equal(await status(url, { method: "POST" }), 403);
+    assert.equal(world.plane.asked.length, before);
+  }
+});
+
 test("what an agent reads of Inicio leaves only by the addresses of its card, whole, and only to read", async t => {
   const home = READS.find(({ tipo }) => tipo === "inicio"), [list, next, one, labels] = home.salida.map(({ query }) => "?" + query), at = "/out" + LIST(mill), me = { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1), clientes: [{ id: "cl_mill" }], proyectos: { cl_mill: mill } };
   for (const [operations, opens] of [[READS, true], [READS.filter(({ tipo }) => tipo !== "inicio"), false], [READS.map(op => (op === home ? { ...op, version: "2" } : op)), false]]) {
@@ -1094,6 +1152,28 @@ test("a new task for somebody else leaves only with the words of its person, for
   assert.equal(await send(one), 201);
 });
 
+test("a new task for oneself leaves only for their own account, and with nobody named", async (t) => {
+  const world = await installed(t, JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))).servidor);
+  world.may.crear = { cl_bakery: bakery };
+  await world.ready(); await world.ready(hugo, "hugo@example.test", "key-hugo");
+  const [approval, part, connection_id] = [randomUUID(), randomUUID(), randomUUID()], operation = "plane-tasks.give@1", external = createHash("sha256").update(`${olga} ${part}`).digest("hex").slice(0, 32);
+  const own = { title: "Llamar al molino", text: null, due: null, to: olga, by: olgaThere, people: [olgaThere], same: [] };
+  let given = own, people;
+  world.portal = (url) => (url.pathname === "/identity/v1/me" ? { user: { id: olga, member_type: "team" }, authorization_version: "v1", agents_generation: generation(1), clientes: [{ id: "cl_bakery" }], proyectos: { cl_bakery: bakery },
+    approval: { id: approval, part, operation, client: "cl_bakery", project: bakery, seal: [given], ...(people ? { people } : {}) } } : null);
+  const pass = passFor(olga, world.clock, { canal: "approved", operation, approval, approved_part: part, connection_id });
+  assert.equal((await world.ask("/_account", { pass })).body.account, olgaThere);
+  const one = { name: own.title, assignees: [olgaThere], external_source: "oiksys", external_id: external + ":0" }, send = (body) => world.ask("/out" + LIST(bakery), { pass, method: "POST", body }).then(({ status }) => status);
+  // For somebody else, or for both, whatever the seal says of it: nobody was named.
+  for (const [what, body, seal, those] of [["for him", { ...one, assignees: [hugoThere] }, own], ["for both", { ...one, assignees: [olgaThere, hugoThere] }, own], ["for him in the seal", { ...one, assignees: [hugoThere] }, { ...own, people: [hugoThere] }], ["he, and nobody named", { ...one, assignees: [hugoThere] }, { ...own, to: hugo, people: [hugoThere] }], ["somebody named", one, own, [hugo]], ["with another account", one, { ...own, by: hugoThere }]]) {
+    [given, people] = [seal, those];
+    assert.equal(await send(body), 403, what);
+  }
+  assert.equal(went(world).filter(({ method }) => method !== "GET").length, 0);
+  [given, people] = [own, undefined];
+  assert.equal(await send(one), 201);
+});
+
 test("a task that was already there changes only in what its person saw, and only while it is as they saw it", async (t) => {
   const world = await installed(t, JSON.parse(readFileSync(new URL("../deploy/plane-tasks/oiksys-modulo.json", import.meta.url))).servidor);
   world.may.terminar = world.may.pasar = { cl_mill: mill };
@@ -1145,8 +1225,24 @@ test("a task that was already there changes only in what its person saw, and onl
   assert.equal(changes(world).length, 1);
   assert.equal(await hand.send(theirs), 200);
   assert.deepEqual([one.assignees, changes(world).length], [[hugoThere], 2]);
+  // Another day: that one, and nothing else of the task. Its day is never taken away, and somebody else's task keeps its own.
+  Object.assign(one, { assignees: [olgaThere], target_date: "2026-12-30", updated_at: "2026-12-28T11:30:00.000000Z" });
+  const monday = { target_date: "2027-01-04" }, day = await approved("plane-tasks.reschedule@1", monday, { due: one.target_date });
+  assert.equal(await day.send(monday), 403, "nobody has looked at it");
+  assert.equal(await day.look(), 200);
+  await refused(day.send, [["another day", { target_date: "2027-01-05" }], ["none", { target_date: null }], ["an hour too", { target_date: "2027-01-04T10:00" }], ["its state", ended], ["who has it", theirs], ["both things", { ...monday, ...ended }], ["when it begins", { start_date: "2027-01-04" }], ["its name", { name: "x" }], ["another task", monday, { at: uuid(7, 8) }]]);
+  for (const people of [[hugoThere], [olgaThere, hugoThere]]) {
+    Object.assign(one, { assignees: people });
+    assert.deepEqual([await day.look(), await day.send(monday)], [200, 403], "it is of somebody else, or also of somebody else");
+  }
+  Object.assign(one, { assignees: [olgaThere] });
+  // With a seal that says to leave it without a day, neither.
+  const none = await approved("plane-tasks.reschedule@1", { target_date: null }, { due: one.target_date });
+  assert.deepEqual([await none.look(), await none.send({ target_date: null }), changes(world).length], [200, 403, 2]);
+  const again = await approved("plane-tasks.reschedule@1", monday, { due: one.target_date });
+  assert.deepEqual([await again.look(), await again.send(monday), one.target_date, changes(world).at(-1).text], [200, 200, "2027-01-04", JSON.stringify(monday)]);
   // One that is shared is not taken from the others, whatever the program says that was seen.
   Object.assign(one, { assignees: [olgaThere, adaThere], updated_at: "2026-12-28T12:00:00.000000Z" });
   const shared = await approved("plane-tasks.handover@2", theirs, { to: hugo }, [hugo]);
-  assert.deepEqual([await shared.look(), await shared.send(theirs), changes(world).length], [200, 403, 2]);
+  assert.deepEqual([await shared.look(), await shared.send(theirs), changes(world).length], [200, 403, 3]);
 });

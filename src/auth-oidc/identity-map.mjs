@@ -42,11 +42,35 @@ export class IdentityMap {
 
   // Sign-in: only an existing link of an active person. null = there is no session (and nothing is created).
   // `generation` is that of the resolved link: what this sign-in writes afterwards (the address) is tied to it.
-  async resolve(issuer, subject) {
+  async resolve(issuer, subject, { anchor, lock = false } = {}) {
     validKey(issuer, subject);
-    const [row] = await this.db.query(`UPDATE oiksys_identities i SET last_seen = $3 FROM oiksys_users u
-      WHERE u.id = i.user_id AND i.issuer = $1 AND i.subject = $2 AND u.status = 'active' RETURNING u.id, u.plane_user_id, i.generation`, [issuer, subject, this.now()]);
-    return row ? { id: row.id, plane_user_id: row.plane_user_id ?? null, generation: row.generation } : null;
+    // Inside a write, keep the link until commit. A withdrawal (DELETE) conflicts with KEY SHARE.
+    const read = () => this.db.query(`SELECT u.id, u.plane_user_id, i.generation, i.last_seen
+      FROM oiksys_identities i JOIN oiksys_users u ON u.id = i.user_id
+      WHERE i.issuer = $1 AND i.subject = $2 AND u.status = 'active' ${lock ? "FOR KEY SHARE OF i" : ""}`, [issuer, subject]);
+    let [row] = await read();
+    // An old session must not mark the replacement link as used. Earlier sessions only carry the person.
+    if (!row || (anchor && (row.id !== anchor.user_id || (anchor.generation !== undefined && row.generation !== anchor.generation)))) return null;
+    const at = this.now();
+    if (!lock && (row.last_seen === null || at - row.last_seen >= 60_000)) {
+      // The first entry must be recorded before answering. Later, only one request needs the row.
+      // Check the observed timestamp again under the lock, also if a faster request already committed.
+      const [marked] = await this.db.query(`WITH due AS (
+        SELECT i.issuer, i.subject FROM oiksys_identities i JOIN oiksys_users u ON u.id = i.user_id
+        WHERE i.issuer = $1 AND i.subject = $2 AND u.status = 'active' AND i.generation = $4
+          AND i.last_seen IS NOT DISTINCT FROM $5::bigint
+        FOR NO KEY UPDATE OF i ${row.last_seen === null ? "" : "SKIP LOCKED"}
+      )
+      UPDATE oiksys_identities i SET last_seen = $3, first_seen = CASE WHEN i.last_seen IS NULL THEN $3 ELSE i.first_seen END
+      FROM due WHERE i.issuer = due.issuer AND i.subject = due.subject RETURNING i.generation`,
+      [issuer, subject, at, row.generation, row.last_seen]);
+      if (!marked) {
+        const [current] = await read();
+        if (current?.generation !== row.generation) return null;
+        row = current;
+      }
+    }
+    return { id: row.id, plane_user_id: row.plane_user_id, generation: row.generation };
   }
 
   // The address of the link (oiksys.directorio.v1): on each own sign-in, the `email` claim only if the identity

@@ -149,8 +149,9 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     await page.locator("[data-ok-search-input]").waitFor();
   }, { width: 390, height: 844 });
 
-  open("a form is seen from its beginning, though Safari moves it while the keyboard comes up", ...DIALOGS["a new client"].slice(0, 2), async ({ page }) => {
-    await DIALOGS["a new client"][2](page);
+  const [problemPage, problemReady, openProblem] = DIALOGS["a problem"];
+  open("a form is seen from its beginning, though Safari moves it while the keyboard comes up", problemPage, problemReady, async ({ page }) => {
+    await openProblem(page);
     const { own } = form(page);
     await own.locator("input").first().focus();
     // Safari moves it before the keyboard says that it is open, and again just after.
@@ -177,33 +178,38 @@ for (const { name, launch, context } of browsers(["phone"])) describe(name, { sk
     }
   });
 
-  // Under 720 px what is open takes the whole page. The bar goes, or stays where there is nothing to press at the foot:
-  // then it has its own place at the left, and is not over the way back nor over what is read.
+  // Under 720 px the panel takes the page to the right of the bar. A person uses the back link in the
+  // band. A setting keeps the tabs and has its own way back beside its title.
   const NARROW = { width: 664, height: 390 };
-  /** @returns where the bar ends (0 when there is none) and where what is open begins, from the camera. */
-  const placed = async (page) => {
+  open("on its side, the bar is not over a person nor over a setting", "/equipo/?rol=admin", ".adm-row", async ({ page, origin }) => {
     const edge = name.startsWith("chromium") ? 47 : 0; // Only Chromium can be told how much the camera takes.
     if (edge) await (await page.context().newCDPSession(page)).send("Emulation.setSafeAreaInsetsOverride", { insets: { left: edge, right: edge, bottom: 21 } });
-    return async (what) => {
+    const check = async (href, back) => {
+      await page.goto(new URL(href, `${origin}/equipo/`).href);
       await page.waitForSelector(".ok-panel-title");
-      const { bar, from, back, wide } = await page.evaluate(() => {
-        const box = (one) => document.querySelector(one).getBoundingClientRect(), way = box("[data-ok-back]"), over = document.elementFromPoint((way.left + way.right) / 2, (way.top + way.bottom) / 2);
-        return { bar: box(".ok-bar").right, from: Math.min(way.left, box(".ok-panel-title").left), back: Boolean(over?.closest("[data-ok-back]")), wide: document.documentElement.scrollWidth - innerWidth };
+      const { bar, from, reachable, wide } = await back.evaluate(link => {
+        const box = (one) => document.querySelector(one).getBoundingClientRect(), way = link.getBoundingClientRect();
+        const over = document.elementFromPoint((way.left + way.right) / 2, (way.top + way.bottom) / 2);
+        return { bar: box(".ok-bar").right, from: Math.min(way.left, box(".ok-panel-title").left), reachable: link.contains(over), wide: document.documentElement.scrollWidth - innerWidth };
       });
-      assert.ok(back, `${what}: nothing is over the way back`);
-      assert.ok(from >= (bar || edge) && from <= (bar || edge) + 24, `${what}: it begins at ${from}, and the bar ends at ${bar}`);
-      assert.ok(wide <= 0, `${what}: nothing goes out at the side`);
-      return bar > 0;
+      assert.ok(bar > edge, `${href}: the bar stays beside the panel`);
+      assert.ok(reachable, `${href}: nothing is over the way back`);
+      assert.ok(from >= bar && from <= bar + 24, `${href}: it begins at ${from}, and the bar ends at ${bar}`);
+      assert.ok(wide <= 0, `${href}: nothing goes out at the side`);
+      const target = new URL(await back.getAttribute("href"), page.url());
+      await back.tap();
+      await page.locator(".ok-split:not([data-side])").waitFor();
+      assert.equal(new URL(page.url()).search, target.search, `${href}: tapping returns to the list`);
     };
-  };
-  open("on its side, the bar is not over a person nor over a setting", "/equipo/?rol=admin", ".adm-row", async ({ page, origin }) => {
-    const look = await placed(page), stays = new Set(), hrefs = () => page.locator(".ok-list-area a[href*='abre=']").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
-    const some = (await hrefs()).slice(0, 2);
+    const hrefs = () => page.locator(".ok-list-area a[href*='abre=']").evaluateAll((all) => [...new Set(all.map((one) => one.getAttribute("href")))]);
+    const people = (await hrefs()).slice(0, 2);
+    assert.ok(people.length);
     await page.goto(`${origin}/equipo/?rol=admin&ver=ajustes`);
     await page.locator(".ok-row-main[href*='abre=']").first().waitFor();
-    some.push(...await hrefs());
-    for (const href of some) { await page.goto(new URL(href, `${origin}/equipo/`).href); stays.add(await look(href)); }
-    assert.deepEqual([...stays], [true], "the bar stays with actions too");
+    const settings = await hrefs();
+    assert.ok(settings.includes("?ver=ajustes&abre=entry"));
+    for (const href of people) await check(href, page.locator("[data-ok-back]"));
+    for (const href of settings) await check(href, page.locator(".ok-panel-tabs").getByRole("link", { name: "Volver", exact: true }));
   }, NARROW);
 
   // The two heights that the keyboard leaves with the phone on its side, in Safari and in the installed application: what

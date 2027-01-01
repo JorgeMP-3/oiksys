@@ -10,19 +10,37 @@ const transport = new StdioServerTransport();
 const send = message => transport.send({ jsonrpc: "2.0", ...message });
 const safe = error => Object.values(es).includes(error) ? error : es.failed;
 const status = "connection_status";
-let starting, remote, version, instructions, problem = es.pending, shown = false;
+let starting, remote, version, instructions, problem = es.pending, shown = false, remoteStatus = false;
+
+async function changed() {
+  if (!shown) return;
+  shown = false;
+  await send({ method: "notifications/tools/list_changed" });
+}
+
+async function connected(call) {
+  const result = await call({ jsonrpc: "2.0", id: "identity", method: "tools/call", params: { name: "whoami", arguments: {} } });
+  const raw = result.structuredContent?.display_name;
+  const name = typeof raw === "string" && raw.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").trim();
+  if (result.isError || !name) throw es.failed;
+  return es.connected(name);
+}
 
 async function start(message) {
   try {
-    const { address } = JSON.parse(readFileSync(join(__dirname, "company.json"), "utf8"));
-    const request = await connect(address);
-    const hello = await request({ ...message, params: { ...message.params, protocolVersion: version, capabilities: {} } });
-    if (!hello.capabilities?.tools || !SUPPORTED_PROTOCOL_VERSIONS.includes(hello.protocolVersion)) throw es.failed;
-    await request({ jsonrpc: "2.0", method: "notifications/initialized" }, hello.protocolVersion);
-    instructions = hello.instructions;
-    remote = msg => request(msg, hello.protocolVersion);
-  } catch (error) { problem = safe(error); }
-  if (shown) await send({ method: "notifications/tools/list_changed" });
+    const { address, installation } = JSON.parse(readFileSync(join(__dirname, "company.json"), "utf8"));
+    await connect(address, installation, async (request, first) => {
+      const hello = await request({ ...message, params: { ...message.params, protocolVersion: version, capabilities: {} } });
+      if (!hello.capabilities?.tools || !SUPPORTED_PROTOCOL_VERSIONS.includes(hello.protocolVersion)) throw es.failed;
+      await request({ jsonrpc: "2.0", method: "notifications/initialized" }, hello.protocolVersion);
+      const call = msg => request(msg, hello.protocolVersion);
+      const confirmation = first ? await connected(call) : undefined;
+      instructions = hello.instructions;
+      remote = call;
+      return confirmation;
+    });
+  } catch (error) { remote = null; problem = safe(error); }
+  await changed();
 }
 
 // Let Desktop finish installing even if the person still has the browser open.
@@ -36,15 +54,19 @@ async function handle(message) {
     starting = start(message);
     await Promise.race([starting, wait(1000)]);
     return send({ id, result: { protocolVersion: version, capabilities: { tools: { listChanged: true } },
-      serverInfo: { name: "OikSys", version: "1.0.0" }, instructions: instructions || es.instructions } });
+      serverInfo: { name: "OikSys", version: "1.0.2" }, instructions: instructions || es.instructions } });
   }
   if (!starting || !["tools/list", "tools/call"].includes(method))
     return send({ id, error: { code: -32601, message: "Method not found" } });
   if (method === "tools/list" && !remote) await Promise.race([starting, wait(2500)]);
-  if (remote && params?.name === status) return send({ id, result: { content: [{ type: "text", text: es.connected }] } });
   if (remote) {
-    try { return send({ id, result: await remote(message) }); }
-    catch (error) {
+    try {
+      const result = method === "tools/call" && params?.name === status && !remoteStatus
+        ? { content: [{ type: "text", text: await connected(remote) }] } : await remote(message);
+      if (method === "tools/list") remoteStatus = result.tools.some(tool => tool.name === status);
+      await changed();
+      return send({ id, result });
+    } catch (error) {
       problem = safe(error);
       if (problem === es.ended) remote = null;
     }
@@ -59,6 +81,8 @@ async function handle(message) {
 
 const stop = () => process.exit(0);
 process.stdin.on("end", stop);
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);
 process.stdout.on("error", stop);
 transport.onclose = stop;
 transport.onmessage = message => handle(message).catch(stop);

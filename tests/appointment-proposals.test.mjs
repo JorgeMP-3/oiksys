@@ -113,7 +113,7 @@ for (const [lost, reason, revoke] of [
 
 test("what only lacks «Permitir» is named as in Mi perfil, never what the person may not do, and a name allows nothing", async t => {
   const { wire, agent, a, member, put, consent, prepare, turn } = await open(t), READ = "appointments.next@1";
-  const HOME = "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", SEARCH = "Buscar en OikSys lo mismo que encuentro yo", SEE = "Ver la fecha y hora de la próxima cita de un cliente", CHANGE = "Preparar un cambio de día u hora de una cita", MAKING = "Preparar una cita nueva con un cliente";
+  const HOME = "Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó", LEAVES = "Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta", SEARCH = "Buscar en OikSys lo mismo que encuentro yo", SEE = "Ver el día, la hora y el cliente de cada cita que veo en Citas", CHANGE = "Preparar un cambio de día u hora de una cita", MAKING = "Preparar una cita nueva con un cliente";
   const list = async () => (await wire.ask(agent, "app-reads/v1/list")).body, read = operation => wire.ask(agent, "app-reads/v1/read", { operation, client: NAME });
   /** What the agent hears, which has to be what its person sees with «Permitir». */
   const named = async () => {
@@ -122,32 +122,32 @@ test("what only lacks «Permitir» is named as in Mi perfil, never what the pers
     return heard;
   };
   assert.equal((await consent("DELETE")).status, 200);
-  assert.deepEqual(await list(), { operations: [], changes: [], not_allowed: [{ app: "Inicio", purpose: HOME }, { app: "Búsqueda", purpose: SEARCH }, { app: "Citas", purpose: SEE, id: READ, kind: "read" }, { app: "Citas", purpose: CHANGE, id: MOVE, kind: "change" }, { app: "Citas", purpose: MAKING, id: "appointments.make@1", kind: "change" }] });
-  assert.deepEqual(await named(), [HOME, SEARCH, SEE, CHANGE, MAKING]);
+  assert.deepEqual(await list(), { operations: [], changes: [], not_allowed: [{ app: "Inicio", purpose: HOME }, { app: "Inicio", purpose: LEAVES }, { app: "Búsqueda", purpose: SEARCH }, { app: "Citas", purpose: SEE, id: READ, kind: "read" }, { app: "Citas", purpose: CHANGE, id: MOVE, kind: "change" }, { app: "Citas", purpose: MAKING, id: "appointments.make@1", kind: "change" }] });
+  assert.deepEqual(await named(), [HOME, LEAVES, SEARCH, SEE, CHANGE, MAKING]);
   // Asked for all the same, it says which line is off, as the list does. That is before any name is looked at: with one of nobody it is the same.
   assert.deepEqual([await prepare(), await prepare({ client: "Nadie Conocido" }), await read(READ), await read("nobody.has@1")], [lineOff(CHANGE), lineOff(CHANGE), hidden, hidden]);
   // A connection that only reads, a person who may only see, and one who may not even see.
   agent.areas.mcp = "read";
-  assert.deepEqual(await named(), [HOME, SEARCH, SEE]);
+  assert.deepEqual(await named(), [HOME, LEAVES, SEARCH, SEE]);
   // What its list does not name is not said here either.
   assert.deepEqual(await prepare(), hidden);
   agent.areas.mcp = "write";
   await put([grant("editar", [])]);
-  assert.deepEqual(await named(), [HOME, SEARCH, SEE]);
+  assert.deepEqual(await named(), [HOME, LEAVES, SEARCH, SEE]);
   assert.deepEqual(await prepare(), hidden);
   await put([grant("leer", [])]);
-  assert.deepEqual(await named(), [HOME, SEARCH]);
+  assert.deepEqual(await named(), [HOME, LEAVES, SEARCH]);
   await put([grant("leer", [a]), grant("editar", [a])]);
   // Turned off by the company: only with something of it allowed is it said, and apart.
   await turn(false);
-  assert.deepEqual(await named(), [HOME, SEARCH]);
+  assert.deepEqual(await named(), [HOME, LEAVES, SEARCH]);
   assert.doesNotMatch(JSON.stringify(await list()), /Citas/);
   await turn(true);
   assert.equal((await consent("PUT")).status, 200);
-  assert.deepEqual([await named(), (await list()).changes.map(one => one.id)], [[HOME, SEARCH, SEE, MAKING], [MOVE]]);
+  assert.deepEqual([await named(), (await list()).changes.map(one => one.id)], [[HOME, LEAVES, SEARCH, SEE, MAKING], [MOVE]]);
   assert.deepEqual(await read(READ), hidden);
   await turn(false);
-  assert.deepEqual([await named(), (await list()).disabled], [[HOME, SEARCH], ["Citas"]]);
+  assert.deepEqual([await named(), (await list()).disabled], [[HOME, LEAVES, SEARCH], ["Citas"]]);
 });
 
 test("moving even to the same target, cancelling or recording arrival stops the change and says why", async t => {
@@ -198,6 +198,9 @@ test("a whole morning of changes fits, what is full is said with its number, and
   await db.query(`INSERT INTO oiksys_proposals (id, person_id, connection_id, generation, program, grant_id, operation, digest, named, made, decided, result)
     SELECT gen_random_uuid(), person_id, connection_id, generation, program, grant_id, operation, digest, named, made, made, 'discarded'
     FROM (SELECT * FROM oiksys_proposals WHERE connection_id=$1 LIMIT 1) one, generate_series(12, 39)`, [agent.id]);
+  // Each one is written down when it is prepared, and the day is counted there.
+  await db.query(`INSERT INTO oiksys_proposal_log (proposal_id, person_id, connection_id, program, operation, things, event, at)
+    SELECT id, person_id, connection_id, program, operation, 1, 'prepared', made FROM oiksys_proposals l WHERE connection_id=$1 AND NOT EXISTS (SELECT 1 FROM oiksys_proposal_log g WHERE g.proposal_id=l.id)`, [agent.id]);
   assert.equal((await prepare(at(20))).status, 200);
   assert.equal(await already(), 40);
   assert.deepEqual(await prepare(at(21)), full({ reason: "day" }));
@@ -224,6 +227,54 @@ test("a client is read by the part of its name that a person says, whole in the 
   await put([grant("leer", [a, cafe, second], "clientes"), grant("leer", [a, cafe, second])]);
   assert.deepEqual(await read("la Plazuela"), none);
   assert.equal((await read("Café de la Plazuela")).body.client, "Café de la Plazuela");
+});
+
+test("one Citas grant reads all visible appointments in a period, or just the next for one client", async t => {
+  const { wire, agent, member, owner, visits, id, a, b, put, db } = await open(t), operation = "appointments.next@1";
+  agent.areas.mcp = "read";
+  const read = fields => wire.ask(agent, "app-reads/v1/read", { operation, ...fields });
+  const week = { period: "week" }, day = { from_date: TODAY, to_date: TODAY };
+  assert.deepEqual(await read(week), hidden);
+  const lines = (await member(AGENTS)).body.agents[0].reads.filter(one => one.app === "Citas");
+  assert.equal(lines.length, 1);
+  const path = AGENTS + "/" + agent.id + "/reads/" + lines[0].stamp;
+  assert.equal((await member(path, "PUT")).status, 200);
+  const [listed] = (await wire.ask(agent, "app-reads/v1/list")).body.operations;
+  assert.deepEqual(listed.inputs, ["client", "period", "from_date", "to_date"]);
+  assert.match(listed.help.period, /week/);
+  for (const fields of [{}, { from_date: TODAY }, { to_date: TODAY }, { ...day, to_date: "2030-01-07" },
+    { ...day, ...week }, { ...day, to_date: "2030-02-29" }, { period: "all" }, { by_client: true }, { ...week, by_client: true },
+    { ...week, client: null }, { ...week, reason: REASON }, { ...week, who: "Ana" }]) assert.equal((await read(fields)).status, 400, JSON.stringify(fields));
+  assert.deepEqual(await read({ ...week, client: b }), await read({ ...week, client: "Nadie" }));
+  const make = (date, time) => visits.make({ id: randomUUID(), client: a, date, time, reason: REASON }, OWNER);
+  make("2030-01-06", "23:59");
+  make("2030-01-07", "00:00");
+  make(TODAY, "12:30");
+  make("2030-01-13", "23:59");
+  make("2030-01-14", "00:00");
+  visits.cancel({ ...make(TODAY, "13:45"), revision: 0 }, OWNER);
+  visits.arrive({ id, revision: 0, done: true }, OWNER);
+  const slot = (date, time) => ({ date, time, client: { id: a, name: NAME } });
+  const onDay = [slot(TODAY, "10:00"), slot(TODAY, "12:30")];
+  const answer = (items, named = false) => ({ status: 200, body: { operation, status: "complete", items, ...(named && { client: NAME }) } });
+  assert.deepEqual(await read(week), answer([slot("2030-01-07", "00:00"), ...onDay, slot("2030-01-13", "23:59")]));
+  assert.deepEqual(await read(day), answer(onDay));
+  assert.deepEqual(await read({ period: "tuesday" }), answer(onDay));
+  assert.deepEqual(await read({ ...day, client: "Lumbre" }), answer(onDay, true));
+  assert.deepEqual(await read({ client: NAME }), answer([onDay[1]], true));
+  assert.deepEqual(await read({ period: "tomorrow" }), answer([]));
+  const records = await db.query("SELECT clients FROM oiksys_app_reads WHERE operation=$1", [operation]);
+  assert.deepEqual(records.map(row => JSON.parse(row.clients)), Array(6).fill([a]));
+  await put([grant("leer", [a, b], "clientes"), grant("leer", [b])]);
+  assert.deepEqual((await read(day)).body.items.map(row => row.client.id), [b]);
+  await put([grant("leer", [a], "clientes")]);
+  // Disjoint grants remove the permission. An archived client leaves the permission but no active clients.
+  assert.deepEqual(await read(day), hidden);
+  await put([grant("leer", [a])]);
+  assert.equal((await owner("/api/admin/client-registry/" + a, "PATCH", { version: 1, state: "archived" })).status, 200);
+  assert.deepEqual(await read(day), answer([]));
+  assert.equal((await member(path, "DELETE")).status, 200);
+  assert.deepEqual(await read(day), hidden);
 });
 
 test("a newly occupied time stops the move, and only the person sees the clash on a new proposal", async t => {

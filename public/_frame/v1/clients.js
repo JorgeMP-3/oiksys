@@ -7,13 +7,15 @@ import { createClients } from "./clients-state.js";
 import { clientReads } from "./clients-reads.js";
 import { createContext } from "./clients-context.js";
 import { createProposed } from "./proposed-texts.js";
+import { createFirst } from "./client-first.js";
 import { createCard } from "./client-card.js";
-import { createPeople } from "./people.js";
+import { createPeople, openingDirectory } from "./people.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
+import { createUnsent } from "./unsent.js";
 import { createNoteAnswers, sendAnswer } from "./note-answers.js";
 import { perform, problemText, wayOut } from "./work-actions.js";
 import { plain } from "./work-controls.js";
-import { answersRead, createAsking } from "./requests.js";
+import { createAsking, readAnswer } from "./requests.js";
 import { homeReads } from "./home-reads.js";
 import { connectHref } from "./plane-link.js";
 import { namedSentence, readAdministrators } from "./admins-model.js";
@@ -44,12 +46,17 @@ const address = {
     history.replaceState(null, "", archive ? target.replace(/(#.*)?$/, (_, hash) => "#archivados" + (hash ? "&" + hash.slice(1) : "")) : target);
   },
 };
+// What they have written and not sent, in a conversation or over what an agent prepared, is the same as in Inicio.
+const unsent = createUnsent({ read, send, drafts });
+sentOnLeaving(unsent, { out: leaving });
+const directory = openingDirectory(read);
+returned(directory.end);
 // The notices of the agents and the problems people tell are of no client.
-const work = homeReads({ data, read, pages: PAGES });
+const work = homeReads({ data, read: directory.read, pages: PAGES, unsent });
 delete work.sources.agents;
 delete work.sources.problems;
-const reads = clientReads({ read, blocks, work, manages, session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
-const clients = createClients({ reads, blocks, send, drafts, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
+const reads = clientReads({ read: directory.read, blocks, work, manages, session: { installed: { plane: Boolean(data.plane) }, plane_connected: !(data.notes ?? []).includes("connect_plane") } });
+const clients = createClients({ reads, blocks: has("context") ? [...blocks, { id: "colleagues" }] : blocks, send, drafts, address, manages, figures: has("ads"), timeZone: data.time_zone, done: said(() => clients.state().done) });
 // The same six seconds to take a press back as in Inicio. A later form is never submitted by an earlier press.
 const pending = createDecisions({ ready: session, run: async ({ key, form, one, body, version }) => {
   if (key === "request") {
@@ -71,7 +78,7 @@ const context = createContext({ read, send, drafts, me: data.person?.id ?? "", t
 const card = createCard({ read, send, drafts, ready: session, first: () => decisions.flush(), tell: (what, title, id) => { clients.tell(what, title, id); if (what === "card") clients.fresh(); },
   block: { get: (id) => clients.said(id, "card"), put: (id, answer) => clients.say(id, "card", answer), gone: () => clients.fresh() } });
 sentOnLeaving(card, { out: leaving });
-const people = createPeople({ read });
+const people = createPeople(directory);
 // What their agent proposes to be known of it. Without the block of what is known, nothing of this is asked for.
 const known = (id) => clients.client()?.id === id && clients.retry("context");
 const proposed = createProposed({ read, send, drafts, ready: session, stale: known, kept: (id, text) => { clients.tell("written", text.title, id); known(id); clients.ended("context", "unconfirmed"); } });
@@ -79,9 +86,11 @@ sentOnLeaving(proposed.decisions, { out: leaving });
 let proposedDone = null;
 proposed.decisions.subscribe(() => { const last = proposed.decisions.last(); if (last?.kind === "done" && last.key !== proposedDone) { proposedDone = last.key; clients.ended("proposed"); } });
 // What this person asks about a client, from its page.
-const asking = createAsking({ read, send, drafts, done: (...did) => { clients.tell(...did); clients.ended("requests"); }, told: (id) => answersRead(data.person?.id ?? "").add(id), known: (id) => clients.client()?.id === id && clients.retry("context") });
+const asking = createAsking({ read, send, drafts, unsent, done: (...did) => { clients.tell(...did); clients.ended("requests"); }, told: readAnswer(data.person?.id ?? "", send), known: (id) => clients.client()?.id === id && clients.retry("context") });
 
 let drawn = () => {};
+const first = createFirst({ read, send, session, manages, draw: () => drawn() });
+unsent.subscribe(() => drawn());
 // What is decided here waits six seconds, one thing at a time: the answers that come from a note of the client, and the ones about a
 // piece in large (`action`), which can still be taken back once it is closed.
 const notes = createNoteAnswers({ read, tell: () => drawn() }), answer = sendAnswer(send), settled = new Set();
@@ -117,7 +126,6 @@ let fresh = null;
 
 const top = band({ onBack: () => clients.open(null) });
 const backName = document.querySelector(".ok-band-back span");
-const current = document.querySelectorAll('.ok-topnav [aria-current="page"], .ok-bar [aria-current="page"]');
 const show = () => {
   const { list, chosen, registered } = clients.state(), one = clients.client();
   // A zero says that there is none: whoever registers them sees it when the registry says so.
@@ -129,8 +137,7 @@ const show = () => {
   top.open(chosen.kind !== "list");
   const office = isCompany(one?.name);
   if (backName) backName.textContent = office ? T.close : T.titles.clients;
-  for (const link of current) office ? link.removeAttribute("aria-current") : link.setAttribute("aria-current", "page");
-  document.title = office ? `${one.name} · OikSys` : one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
+  document.title = one ? `${one.name} · ${T.titles.clients} · OikSys` : `${T.titles.clients} · OikSys`;
 };
 clients.subscribe(show);
 // With the list read, a page that has been loaded again goes back to what was being written, without waiting for the rest.
@@ -148,11 +155,11 @@ top.offer(false);
 addEventListener("popstate", clients.moved);
 // In the bar at the top, «Clientes» goes back to the list without loading the page again.
 document.querySelector('.ok-topnav [aria-current="page"]')?.addEventListener("click", (event) => { if (plain(event) && clients.state().chosen.kind !== "list") { event.preventDefault(); clients.open(null); } });
-returned((sure) => { if (has("context")) proposed.again(clients.client()?.id); return fresh = clients.fresh(sure); });
-clients.start();
+returned((sure) => { first.refresh(); if (has("context")) proposed.again(clients.client()?.id); return fresh = clients.fresh(sure); });
+clients.start().then((opening) => opening?.blocks).finally(directory.end);
 // With the page left open, whether somebody has answered what this person asked: as Ayuda and Inicio, from time to time, and not in front of something that is being written.
 setInterval(() => { const one = clients.client(); if (one && !document.hidden && !document.querySelector(".ok-ask")) asking.again(one.id); }, 30_000);
-drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, notes, decisions, pending, drafts, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
+drawn = mountClients(document.querySelector("[data-ok-clients]"), { clients, read, first, notes, decisions, pending, drafts, decided, context, proposed, card, people, asks: asking, open: openPiece, data, blocks, costs: reads.costs, manages,
   recipients: async () => (await readAdministrators()).filter((name) => name !== data.person?.name),
   // Nobody asks themselves.
   administrators: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person?.name), T.clients.admins),

@@ -3,11 +3,13 @@
 import { render } from "./lib/lit-html.js";
 import { data, drafts, leaving, PAGES, read, returned, send, session, startFrame } from "./work-frame.js";
 import { homeReads } from "./home-reads.js";
-import { listsOf, flat, ofDay, localDay } from "./home-model.js";
+import { listsOf, flat, ofDay, localDay, isAbsent } from "./home-model.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { perform } from "./work-actions.js";
 import { asking, namedSentence, readAdministrators } from "./admins-model.js";
+import { readDepartureSummary } from "./departure-programs.js";
 import { applicationsView } from "./all-view.js";
+import { myPages } from "./my-pages.js";
 import { teamTools } from "./tools-team.js";
 import T from "./es-work.js";
 
@@ -52,6 +54,7 @@ const decisions = createDecisions({ ready: session, run: ({ key, press, id }) =>
 sentOnLeaving(decisions, { out: leaving });
 const whom = asking({ names: async () => namedSentence("{who}", (await readAdministrators()).filter((name) => name !== data.person.name), T.clients.admins),
   anyone: T.clients.anyone, tell: draw });
+const mine = myPages(draw);
 const team = teamTools({ tools, gallery, draw });
 const visible = (row) => !["held", "sending", "done"].includes(decisions.of(row.key)?.kind);
 async function open(key, back) {
@@ -80,7 +83,7 @@ decisions.subscribe(() => {
 });
 
 function draw() {
-  render(applicationsView({ data, campaign, answered, calendar, tasks: tasks ?? plan, plane, other, outside, state, load, open, visible, decisions, undo, admin, whom, team }), root);
+  render(applicationsView({ data, campaign, answered, calendar, tasks: tasks ?? plan, plane, other, outside, state, load, open, visible, decisions, undo, admin, departure: state.get(admin), whom, team, mine }), root);
 }
 async function work(app) {
   const result = await reads.get(app)();
@@ -98,7 +101,8 @@ async function work(app) {
 }
 function load(app) {
   if (state.get(app)?.down) { state.delete(app); draw(); }
-  const task = work(app).catch(() => ({ down: true })).then((answer) => {
+  // An installed application can open without offering a summary here.
+  const task = work(app).catch(error => isAbsent(error) ? { absent: true } : { down: true }).then((answer) => {
     if (latest.get(app) !== task) return;
     state.set(app, answer);
     if (app === campaign) for (const row of answer.rows ?? []) {
@@ -113,7 +117,16 @@ function load(app) {
 function refresh() {
   day = today();
   clients = null;
-  return Promise.all([...reads.keys()].map(load).concat(team.refresh()));
+  if (admin) {
+    const task = readDepartureSummary(read);
+    latest.set(admin, task);
+    task.then(summary => {
+      if (latest.get(admin) !== task) return;
+      state.set(admin, summary);
+      draw();
+    });
+  }
+  return Promise.all([...reads.keys()].map(load).concat(team.refresh(), mine.refresh()));
 }
 
 root.replaceChildren();

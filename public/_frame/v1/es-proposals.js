@@ -15,6 +15,8 @@ const called = (name, other) => (name ? `«${name}»` : other);
 const ENDS = { done: "Enviado", none: "No enviado", unknown: "No se sabe si salió" };
 // How a letter ended if the provider of the mailbox asked its person before it left, or if the mailbox went before it.
 const ASKED = { mailbox_gone: "Esperaba tu sí, y se borró al desconectarse tu correo. En Buzón verás cuándo y por qué.", denied: "Has respondido que no a la pregunta de tu correo.", question_over: "La pregunta de tu correo ya no valía. Pide a tu agente que lo prepare otra vez." };
+// It is the agent's change that is complete. The appointment may still be days away.
+const MOVED = "Cita movida", BOOKED = "Cita apuntada", UNFINISHED = "Sin terminar";
 const KINDS = {
   // `each`: one thing in each part, so the ones of a client are one list, and each one says what became of it.
   "plane-tasks.finish": {
@@ -41,6 +43,18 @@ const KINDS = {
     part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} tareas` : "No se ha pasado ninguna tarea"),
     outcomes: { done: ["Pasada"], differs: ["Pasada"], unknown: ["No se sabe", "Míralo antes de repetirla"], none: ["Sigue siendo tuya"] },
   },
+  "plane-tasks.reschedule": {
+    each: true, label: "Tareas para cambiar de día",
+    title: (name, _clients, n) => `Cambiar de día ${n === 1 ? called(name, "una tarea") : `${few(n)} tareas`}`,
+    asks: (n, where) => `Tu agente propone cambiar de día ${n === 1 ? "una tarea tuya" : `${few(n)} tareas tuyas`}${where}`,
+    things: (n) => count(n, "tarea", "tareas"), made: (n, all = n) => (n === all ? "" : `${n} de `) + count(all, "tarea cambiada de día", "tareas cambiadas de día"),
+    yes: (n) => (n === 1 ? "Cambiar el día" : `Cambiar de día las ${few(n)} tareas`),
+    will: (n, where) => `Solo cambia ${n === 1 ? "su día" : "el día de cada una"}${where}, con tu nombre. Lo demás queda igual.`,
+    doing: (made, all, where) => (made ? `${made} de ${all} tareas ya tienen su nuevo día` : `Cambiando el día ${all === 1 ? "de la tarea" : `de las ${few(all)} tareas`}${where}`),
+    done: (n) => (n === 1 ? "La tarea ya tiene su nuevo día" : `Las ${few(n)} tareas ya tienen su nuevo día`),
+    part: (made, all) => (made ? `Se ha quedado en ${made} de ${all} tareas` : "No se ha cambiado ningún día"),
+    outcomes: { done: ["Cambiada"], differs: ["Cambiada"], unknown: ["No se sabe", "Míralo antes de repetirla"], none: ["Sin cambiar"] },
+  },
   // One new thing for somebody, whose words are of the person who says yes (own-words.js).
   "plane-tasks.give": {
     each: true, label: "Tarea para otra persona", to: (name) => `Para ${name}`,
@@ -52,6 +66,14 @@ const KINDS = {
     doing: (_made, _all, where) => `Poniendo la tarea${where}`, done: (_n, where) => `La tarea está${where || " puesta"}`,
     part: (_made, _all, what) => (what === "unknown" ? "No se sabe si la tarea está puesta" : "No se ha puesto la tarea"),
     outcomes: { done: ["Puesta"], differs: ["Puesta", "No la lleva esa persona. Revísala"], unknown: ["No se sabe", "Búscala antes de repetirla"], none: ["No está"] },
+    // The same one when its person wanted it for themselves.
+    own: {
+      label: "Tarea para ti", you: "Para ti", to: () => "Para ti", title: (name) => `Una tarea para ti${name ? `: «${name}»` : ""}`, has: "La tendrás en tu Inicio",
+      asks: (_n, where) => `Tu agente propone apuntarte una tarea${where}`, made: (n) => (n ? "Tarea apuntada" : "Tarea nueva"), yes: () => "Apuntar la tarea",
+      doing: (_made, _all, where) => `Apuntando la tarea${where}`, done: (_n, where) => `Tu tarea está${where || " apuntada"}`,
+      part: (_made, _all, what) => (what === "unknown" ? "No se sabe si la tarea está apuntada" : "No se ha apuntado la tarea"),
+      outcomes: { done: ["Apuntada"], differs: ["Apuntada", "No la llevas tú. Revísala"], unknown: ["No se sabe", "Búscala antes de repetirla"], none: ["No está"] },
+    },
   },
   "mail.reply": {
     app: "Buzón", icon: "mail", label: "Respuesta preparada", title: subject => subject,
@@ -73,18 +95,18 @@ const KINDS = {
   },
   "appointments.move": {
     app: "Citas", icon: "calendar", label: "Cambio de cita propuesto", title: (when) => when ? `Mover la cita ${when}` : "Mover una cita",
-    asks: () => "Tu agente propone mover una cita",
-    things: () => "Citas", made: (n) => n ? "Cita movida" : "Cambio de cita", yes: () => "Mover la cita",
+    asks: () => "Tu agente propone mover una cita", ends: { done: MOVED, unknown: UNFINISHED },
+    things: () => "Citas", made: (n) => n ? MOVED : "Cambio de cita", yes: () => "Mover la cita",
     will: () => "El cambio quedará a tu nombre. Puedes volver a mover la cita en Citas.",
-    doing: () => "Moviendo la cita", done: () => "Cita movida", part: (n) => n ? "Cita movida" : "No se ha podido mover la cita",
+    doing: () => "Moviendo la cita", done: () => MOVED, part: (n) => n ? MOVED : "No se ha podido mover la cita",
     outcomes: { done: ["Movida"], differs: ["La cita ha cambiado"], unknown: ["No se sabe", "Comprueba en Citas si se ha movido"], none: ["Sin mover"] },
   },
   "appointments.make": {
     app: "Citas", icon: "calendar", label: "Cita propuesta", title: (when) => when ? `Cita ${when}` : "Una cita nueva",
-    asks: () => "Tu agente propone apuntar una cita",
-    things: () => "Citas", made: (n) => n ? "Cita apuntada" : "Cita nueva", yes: () => "Apuntar la cita",
+    asks: () => "Tu agente propone apuntar una cita", ends: { done: BOOKED, unknown: UNFINISHED },
+    things: () => "Citas", made: (n) => n ? BOOKED : "Cita nueva", yes: () => "Apuntar la cita",
     will: () => "Quedará a tu nombre. Puedes moverla o anularla en Citas.",
-    doing: () => "Apuntando la cita", done: () => "Cita apuntada", part: (n) => n ? "Cita apuntada" : "No se ha podido apuntar la cita",
+    doing: () => "Apuntando la cita", done: () => BOOKED, part: (n) => n ? BOOKED : "No se ha podido apuntar la cita",
     outcomes: { done: ["Apuntada"], differs: ["La cita ha cambiado"], unknown: ["No se sabe", "Comprueba en Citas si está apuntada"], none: ["Sin apuntar"] },
   },
   "plane-tasks.copy": {
@@ -136,8 +158,10 @@ const personKind = ({ program, where, they = where ?? "Esa persona", them = wher
 /** A message for a program of outside. Its names come from the card of that program and, `account` and `where`, from what others wrote there: always between «». Neither is in what became of it. */
 export const messageKind = ({ program, from, account, where }) => (from ? personKind({ program, where }) : {
   app: program, icon: "chat", label: "Mensaje preparado", title: () => `Mensaje para ${quoted(where)}`,
-  program: account ? `En ${program}, con tu cuenta` : `En ${program}, con tu cuenta de allí`, words: "Tu mensaje",
-  yes: (_, calls, everybody) => (everybody ? "Enviar y avisar a todo el mundo" : calls ? "Enviar y avisar" : "Enviar mensaje"), will: () => "Saldrá una sola vez, con tu nombre. OikSys no puede borrarlo después.",
+  // Without a name, OikSys does not know whose account it is: somebody may have come in where a colleague had left theirs open.
+  program: account ? `En ${program}, con tu cuenta` : `En ${program}`, words: "Tu mensaje",
+  yes: (_, calls, everybody) => (everybody ? "Enviar y avisar a todo el mundo" : calls ? "Enviar y avisar" : "Enviar mensaje"),
+  will: () => `Saldrá una sola vez, con ${account ? "tu nombre" : `el nombre de la cuenta con la que entraste en ${program}`}. OikSys no puede borrarlo después.`,
   // The words that call one person or a group are codes of the program, and nothing here says whose they are.
   calls: (words, everybody) => `${list(words.map(quoted))} ${words.length === 1 ? "avisa" : "avisan"} ${everybody ? `a todas las personas de ${quoted(where)}` : `a una persona o a un grupo de ${program}. Aquí no se ve a quién`}.`,
   // In the list: the words, because two messages for the same place are told apart by them.
@@ -183,13 +207,16 @@ export const letterKind = ({ to, contact, wrote, why }) => ({
 });
 // Without the letter in front, as when what stopped it is told, nobody is named.
 KINDS["mail.write"] = letterKind({ to: null, contact: null, wrote: null, why: null });
-export const kindOf = (operation) => KINDS[operation.split("@")[0]] ?? OTHER;
+/** `own`: what is prepared is for the person themselves, and nobody was named. */
+export const kindOf = (operation, own = false) => { const kind = KINDS[operation.split("@")[0]] ?? OTHER; return own && kind.own ? { ...kind, ...kind.own } : kind; };
 export default catalogue({
   list,
   where: (program) => (program ? ` en ${program}` : ""),
-  running: "En marcha", refusing: "No se va a enviar", over: "Terminado", half: "Sin terminar",
+  running: "En marcha", refusing: "No se va a enviar", over: "Terminado", half: UNFINISHED,
   many: (n, things) => (FEW[n] ? first(things.replace(String(n), n === 1 && things.endsWith("o") ? "un" : FEW[n])) : things),
   nobody: "Sin nadie", noDay: "Sin fecha", until: (day) => `Para ${day}`,
+  // The day that it has, or null, and the new one, as it is read before the yes and after it.
+  moves: (was, due) => `${was ? (was.startsWith("el ") ? "Del " + was.slice(3) : `De ${was},`) : "Sin fecha. Pasa"} ${due.startsWith("el ") ? "al " + due.slice(3) : "a " + due}`,
   labelled: (names) => (names.length === 1 ? `Etiqueta «${names[0]}»` : `Etiquetas ${list(names.map((name) => `«${name}»`))}`), hidden: phrase`${agree("Un", "Una")} cliente que ya no ves`,
   compared: phrase`Lo subrayado cambia de ${agree("un", "una")} cliente a ${agree("otro", "otra")}.`,
   // What does not go to the other side.
@@ -226,7 +253,11 @@ export default catalogue({
   // For the agent of this person, in the words of a person: only what is not there.
   errand: { name: "Copiar el encargo para tu agente", done: "Copiado. Pégaselo a tu agente", note: "El encargo pide solo lo que no está.",
     says: (what, lines) => [`De «${what}» no está todo.`, ...lines, "Prepara solo lo que no esté."].join("\n"),
-    none: (name, titles) => `En ${name} falta: ${titles.map((title) => `«${title}»`).join(", ")}.`, unknown: (name, titles) => `En ${name} no se sabe si está: ${titles.map((title) => `«${title}»`).join(", ")}. Compruébalo antes.` },
+    one: (title, day) => `«${title}»${day ? ` (para ${day})` : ""}`, none: (name, them) => `En ${name} falta: ${them.join(", ")}.`, unknown: (name, them) => `En ${name} no se sabe si está: ${them.join(", ")}. Compruébalo antes.` },
+  // An application changed what a permission says, and it has to be given again. `names`: which ones, as Mi perfil calls them. Of something that only waited there was no yes.
+  reworded: (names = []) => (names.length > 1 ? `${first(FEW[names.length] || String(names.length))} permisos de tu agente tienen palabras nuevas y hay que darlos otra vez: ${list(names.map((name) => `«${name}»`))}. Están en Mi perfil, en «Tu agente».`
+    : `Un permiso de tu agente tiene palabras nuevas y hay que darlo otra vez${names.length ? `: «${names[0]}»` : ""}. Está en Mi perfil, en «Tu agente».`) + " Después, pídeselo de nuevo.",
+  waited: "Esperaba tu sí", permits: "Ver sus permisos",
   // Why it stopped.
   stops: {
     appointment_moved: "Alguien ya ha cambiado el día o la hora de la cita.", appointment_cancelled: "Alguien ha anulado la cita.",
@@ -235,10 +266,16 @@ export default catalogue({
     client: phrase`Ya no tienes permiso para esto en ${agree("este", "esta")} cliente, así que no se ha seguido.`, access: "Ya no tienes el permiso, o el agente ya no está conectado, así que no se ha seguido.",
     program_off: (program) => `La empresa desactivó ${program ?? "este programa"} para los agentes y no se ha podido terminar en un día.`, late: "No se ha podido terminar en un día.", unavailable: (program) => `${program ?? "El programa"} no ha respondido en un día.`, no_key: (program) => `Tu cuenta${program ? ` de ${program}` : ""} ha estado un día sin conectar.`,
     outside: (program) => `Ya no estás en ese proyecto${program ? ` de ${program}` : ""}, o ahí solo puedes mirar, así que no se ha seguido. Pide a quien lo administra que te añada.`,
+    withdrawn: "Tu agente lo ha retirado. Esto es lo que habías escrito tú.",
+    not_theirs: "Ya no es tuya, así que no se ha tocado.", is_over: "Ya estaba cerrada, así que no se ha tocado.", other_day: "Alguien le ha puesto otro día después de prepararlo, y se ha quedado con ese.",
     cannot_receive: "Esa persona ya no puede recibirla.", same_title: "Ya hay otra tarea abierta con ese nombre, que no estaba cuando se preparó o que no habías visto. Si quieres las dos, pídeselo a tu agente.", already_copied: "Esta pieza ya se copió aquí después de prepararlo, y no se ha copiado otra vez.", changed: "Algo ha cambiado después de prepararlo. No se ha hecho lo que no habías visto.", other: (program) => `${program ?? "El programa"} no lo ha aceptado.`,
   },
   discard: "Descartar", understood: "Entendido", busy: "Un momento…",
   moved: "Algo ha cambiado mientras escribías. Tu texto sigue como lo dejaste: mira a quién va antes de decir que sí.",
+  // The same, when what changed is what the agent prepared.
+  // What came by itself to the place of what was being read takes no press for a moment (home-view.js), and this is over its button: the same one, that its agent changed or that something changed; or another one.
+  turned: { rewritten: "Tu agente lo ha cambiado. Léelo otra vez antes de decir que sí.", changed: "Algo de esto ha cambiado. Léelo otra vez antes de decir que sí.", other: "Esto es otra cosa: lo que leías ya no está. Léelo antes de decir que sí." },
+  rewritten: "Tu agente lo ha cambiado. Aquí siguen tus palabras, y las suyas están en «Volver a las de tu agente». Mira a quién va antes de decir que sí.",
   problems: {
     reply: "Escribe la respuesta en texto sencillo, sin caracteres ocultos y con un máximo de 2048 caracteres.",
     letter: "Escribe el asunto en una línea y el correo en texto sencillo, sin caracteres ocultos y con un máximo de 200 y 2048 caracteres.",

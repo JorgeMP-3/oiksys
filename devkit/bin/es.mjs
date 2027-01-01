@@ -104,7 +104,7 @@ Al volver a guardarla, subiré los cambios de estos archivos sin preguntarte otr
 ${left.length ? "\nSe quedan en tu ordenador:\n" + left.map((file) => "  " + file).join("\n") + "\n" : ""}
 Comprueba que no haya nombres ni datos de clientes reales. ¿Guardo la copia?
 Todavía no se ha subido nada. Con tu sí, repite la orden con --confirmar ${code}`,
-  saved: "He guardado una copia privada en la empresa para que puedas seguir en otro ordenador, sin entregarla.",
+  saved: "He guardado una copia privada en la organización de GitHub de tu empresa, para que puedas seguir en otro ordenador, sin entregarla.",
   notSaved: "No se ha guardado la copia.",
   // `entregar`
   invalidArchive: "No puedo entregar este archivo. Pide a quien hizo la herramienta que te envíe el ZIP original de la versión actual del kit, sin abrirlo ni modificarlo.",

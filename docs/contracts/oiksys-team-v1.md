@@ -84,7 +84,9 @@ A name that contains `@` comes out empty.
 
 ### The log: `GET /api/admin/audit` (`oiksys.audit.v1`)
 
-`limit`, from 1 to 200, 50 by default, and `before`, the `next` of the previous page. Anything else is 400.
+`limit`, from 1 to 200, 50 by default; `before`, the `next` of the previous page; and `about`, the ID of a person, for
+only what was done to them. When a portal account and its linked Plane person have different IDs, either ID finds
+entries targeting both. Each entry keeps the original `target`. Anything else is 400.
 
 ```json
 {"schema_version": "oiksys.audit.v1", "next": "1761900000000:rol:12", "entries": [
@@ -95,12 +97,17 @@ A name that contains `@` comes out empty.
 From the newest to the oldest, with `at` in milliseconds. `next` is opaque, and `null` on the last page. `actor` and
 `target` may be `null`; their name is the last one known, or empty.
 
+In Administración, `?ver=registro` groups these entries by day on the company clock. The latest stays above the list.
+Filters and word search apply to the pages loaded so far, including the actor's name even for one's own changes.
+«Ver más antiguas» continues with `next` and keeps the filters. [What agents did](oiksys-agent-reads-v1.md) opens separately.
+
 | `kind` | `action` | Fields of its own |
 |---|---|---|
 | `rol` | `role_confirmed` | `before`, `after` |
 | `ajuste` | `setting_changed` | `key`, `before`, `after` |
 | `acceso` | `access_changed` | `role`, `section`, `before`, `after` |
-| `permiso` | `permission_changed` | `scope`, `role?`, `app`, `operation`, `before`, `after` |
+| `permiso` | `permission_changed` | `scope`, `role?`, `app`, `operation`, `before`, `after`, `handover?` |
+| `aplicacion` | `link_added`, `link_removed` or `application_saved` for other program settings | For a link added or removed, `program` is its name at that time or empty when unsafe to display. No URLs, contact details or previous lists. One entry per saved version. |
 | `cliente` | `client_created`, `client_renamed`, `client_archived`, `client_restored`, `plane_linked`, `plane_unlinked` | `client: {id, name}`, `before`, `after` |
 | `lista` | `list_loaded`: the clients and people that came in [from a list](oiksys-lists-v1.md) | `clients`, `people`: how many |
 | `membresia` | `membership_changed` | `before`, `after` |
@@ -110,6 +117,11 @@ From the newest to the oldest, with `at` in milliseconds. `next` is opaque, and 
 | `problema` | `problem_deleted`: who deleted it and whose it was, and nothing of [what it said](oiksys-problems-v1.md#when-somebody-leaves-and-what-is-deleted) | |
 | `identidad` | Below | |
 | `invitacion`, `adopted_resend` | The steps of an invitation, and sending an enrolment again | |
+
+For a [client handover](oiksys-permisos-v1.md#administration), each permission entry adds
+`handover: {from: {id, display_name}, clients: ["cl_…"]}`. The actor gave the target that action
+on exactly those clients because `from` left. The client IDs are the additions at the time, even
+when `before` or `after` is null because the role supplied the grant.
 
 The codes of `identidad` do not change:
 
@@ -153,7 +165,11 @@ Disabling the person stops OikSys using their key. The way out removes it separa
 closes any outside account there and records `done` here. No request goes to the program to check or close
 the account. The card supplies no membership management address, so the reminder has no link.
 
-* GET returns `{schema_version, version, programs, departures, projects, confirmedProjects}`. Each departure has `event` (audit ID as text),
+* GET returns `{schema_version, version, programs, cards, departures, projects, confirmedProjects}`.
+  `programs` is the shared list. `cards` lists the possible `personalKey` reminders for installed programs, with the
+  same four fields as in a departure. These are read-only and imply neither permission nor an outside account.
+  For a particular person, replace `cards` with the result of `?leaving`, never add both.
+  Each departure has `event` (audit ID as text),
   `user_id`, `at` (Unix milliseconds) and its own `programs`. A program has `id`, `kind` (integrated, connected or link),
   a name or the installation's mail/password identifier and, for outside services with known addresses, `url`, `manage` and an optional
   `responsible` (defaults to Administration). When Plane is connected, `application: {id, name, key}` identifies the installed
@@ -163,6 +179,11 @@ the account. The card supplies no membership management address, so the reminder
   the page credits Plane. The list shows open work first and keeps closed rows in the person's detail.
   An open Plane line has `due`: whether the page may look at it by itself now. It is true for whoever may take that person
   out, when nobody has looked in the last five minutes, or in the last one if that look could not tell.
+* GET `?catalogue=1` returns `{schema_version, catalogue, cards}` for the administrator's applications page and guide.
+  `catalogue` projects the same shared list to `id`, `kind` and optional `name`. No assignments, addresses, people or events.
+  `cards` is the same list of possible reminders. This query and `leaving` are mutually exclusive.
+* GET `?leaving=<person>` returns `{schema_version, leaving}`: the reminders with `personalKey` that taking that person out now
+  would leave, which `programs` does not name. The page asks for them before anybody presses. It reads and writes nothing.
 * POST `{action:"save",version,name,url,manage,responsible,responsible_id?,id?}` adds or edits one link. HTTPS only, no credentials,
   query or fragment. The installation's own links only allow changing the responsible person and the manual management
   address. `{action:"remove",version,id}` drops a custom link for future departures. Limits are 50 entries, 60 characters

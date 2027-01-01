@@ -2,13 +2,15 @@
 // goes and what became of it. With OIKSYS_SHOTS, a folder, it leaves pictures of each moment.
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { agency, at, COPY, FINISH, HAND, people, PIECE, work } from "../test-support/agency.mjs";
+import { agency, at, COPY, FINISH, HAND, MOVE, people, PIECE, work } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks } from "../test-support/company-with-tasks.mjs";
 import { task, uuid } from "../test-support/invented-plane.mjs";
 import { browsers, openOn } from "../test-support/work-browser.mjs";
 
 const start = await companyWithTasks({ after }), shots = process.env.OIKSYS_SHOTS;
 const said = async (place) => (await place.innerText()).replace(/\s+/g, " ").trim();
+// A date says its year only when it is not the one of today.
+const YEAR = new Date().getFullYear() === 2027 ? "" : " de 2027";
 const COPIES = [{ client: "Cubiertas Benimar" }, { client: "Canalones Cierzo", due: "2027-02-01", replace: [{ text: "39 €", with: "45 €" }] }];
 
 for (const { name, wide, launch, context } of browsers()) {
@@ -36,10 +38,10 @@ for (const { name, wide, launch, context } of browsers()) {
         await shot("1-list");
         await row.locator(".ok-row-main").click();
         const text = await said(panel);
-        for (const what of ["Tu agente propone crear ocho tareas en Plane", "Cubiertas Benimar Cuatro tareas, sin fecha", "Canalones Cierzo Cuatro tareas, para el lunes 1 de febrero de 2027", "Cartel de otoño Mateo · Etiqueta «Sale en: web»", "Guion · Cartel de otoño Mateo", "Diseño · Cartel de otoño Lucía", "Tejados desde 39 € el metro.", "Tejados desde 45 € el metro.",
+        for (const what of ["Tu agente propone crear ocho tareas en Plane", "Cubiertas Benimar Cuatro tareas, sin fecha", "Canalones Cierzo Cuatro tareas, para el lunes 1 de febrero" + YEAR, "Cartel de otoño Mateo · Etiqueta «Sale en: web»", "Guion · Cartel de otoño Mateo", "Diseño · Cartel de otoño Lucía", "Tejados desde 39 € el metro.", "Tejados desde 45 € el metro.",
           "Revisión · Cartel de otoño Sin nadie. Iria no está en ese proyecto", "La etiqueta «Urgente» no existe allí.", "La imagen del texto.", "Las copias empiezan de cero: no llevan la fecha del original", "Lo subrayado cambia de un cliente a otro.", `Está aquí (${folder}).`, "OikSys no puede deshacerlo después"]) assert.ok(text.includes(what), `${what}\n${text}`);
         const marked = await panel.locator(".ok-apart").allInnerTexts();
-        assert.deepEqual([...new Set(marked)], ["sin fecha", "39 €", "para el lunes 1 de febrero de 2027", "45 €"], "what is not the same for both");
+        assert.deepEqual([...new Set(marked)], ["sin fecha", "39 €", "para el lunes 1 de febrero" + YEAR, "45 €"], "what is not the same for both");
         const inSight = (what) => what.evaluate((one) => { const { top, bottom } = one.getBoundingClientRect(), at = document.elementFromPoint(one.getBoundingClientRect().x + 4, (top + bottom) / 2); return top >= 0 && bottom <= innerHeight && one.contains(at); });
         for (const label of ["Crear las ocho tareas", "Descartar"]) assert.equal(await inSight(panel.getByRole("button", { name: label, exact: true })), true, label + " is in sight without going down");
         const foot = await panel.getByRole("button", { name: "Descartar", exact: true }).evaluate((one) => { const { x, bottom } = one.getBoundingClientRect(); for (let y = bottom + 24; y < innerHeight; y += 8) if (document.elementFromPoint(x, y)?.closest(".ok-changes-sheet")) return false; return true; });
@@ -88,6 +90,31 @@ for (const { name, wide, launch, context } of browsers()) {
       });
     });
 
+    test("the person sees which of two tasks moves and that the day changes for everyone sharing it", { timeout: 90_000 }, async (t) => {
+      const projects = work(), project = projects[bookshop], shared = project.tasks.find(one => one.id === uuid(7, 72));
+      project.short = "OBRA";
+      project.tasks.push({ ...shared, id: uuid(7, 74), created: 74 });
+      const { company, agent, until } = await agency(t, start, { projects, hold: 400 });
+      const prepare = (n, more) => company.prepare(agent, { tasks: [{ item: at(bookshop, n), due: "2027-01-04" }] }, MOVE, more);
+      const first = await prepare(72);
+      assert.equal(first.status, 200);
+      await openOn(t, { browser, context, origin: company.address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page }) => {
+        const panel = page.locator(".ok-panel.is-changes"), row = panel.locator("ol > li").filter({ hasText: shared.name }), shot = pictures(page);
+        await page.locator('[data-key^="changes:"] .ok-row-main').first().click();
+        await row.getByText("OBRA-72 · Nuevo día para todos").waitFor();
+        const before = await said(row);
+        await shot("move-first");
+        assert.equal((await prepare(74, { replaces: first.body.id })).status, 200);
+        await page.reload();
+        await row.getByText("OBRA-74 · Nuevo día para todos").waitFor();
+        assert.equal(await said(row), before.replace("-72 · ", "-74 · "));
+        await shot("move-second");
+        await panel.getByRole("button", { name: "Cambiar el día", exact: true }).click();
+        await until(({ state }) => state === "ended");
+        assert.deepEqual(company.plane.projects[bookshop].tasks.filter(one => one.name === shared.name).map(one => one.target_date), [null, "2027-01-04"]);
+      });
+    });
+
     test("the tasks of each client are finished with one yes, which can be taken back for some seconds, and then two go to somebody", { timeout: 120_000 }, async (t) => {
       const { company, owner, agent, connect, until } = await agency(t, start, { projects: work(), hold: 6000 }), { plane } = company, changed = () => plane.asked.filter(({ method }) => method !== "GET").length;
       await connect(owner, people[0]);
@@ -99,7 +126,7 @@ for (const { name, wide, launch, context } of browsers()) {
         await row.waitFor();
         has(await said(row), "Terminar dos tareas 2 tareas");
         await row.locator(".ok-row-main").click();
-        has(await said(panel), "Tu agente propone terminar dos tareas en Plane", "Tejados Alameda Dos tareas", "Medir el alero Para el viernes 8 de enero de 2027 Pasos sin terminar: Subir la escalera", "Pedir la chapa Sin fecha", "Quedan terminadas en Plane para todo el equipo, con tu nombre.");
+        has(await said(panel), "Tu agente propone terminar dos tareas en Plane", "Tejados Alameda Dos tareas", `Medir el alero Para el viernes 8 de enero${YEAR} P301-70 en Plane Pasos sin terminar: Subir la escalera`, "Pedir la chapa Sin fecha P301-71 en Plane", "Quedan terminadas en Plane para todo el equipo, con tu nombre.");
         await shot("5-finish");
         // The second press of a double click is not for «Deshacer», which comes to the same place.
         await panel.getByRole("button", { name: "Terminar las dos tareas", exact: true }).dblclick();

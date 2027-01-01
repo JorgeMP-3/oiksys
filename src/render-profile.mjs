@@ -8,7 +8,7 @@ import { workDocument } from "./render-layout.mjs";
 import { framed } from "./render-frame.mjs";
 import { sourceLink } from "./source-link.mjs";
 import { installationUrl } from "./plugins-manifest.mjs";
-import { COMPANY_THEME, INSTALLATION } from "./installation.mjs";
+import { INSTALLATION } from "./installation.mjs";
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -37,12 +37,12 @@ export function rolesOf(matrix) {
  */
 export function profilePage({ site, lockup, matrix = { roles: [], sections: [] }, plugins = null, local = false, guides = true }) {
   const about = {
-    local, company: site.installation?.name, themes: COMPANY_THEME ? ["oiksys", "company"] : null, roles: rolesOf(matrix), second: INSTALLATION.secondFactor ?? null,
+    local, company: site.installation?.name, roles: rolesOf(matrix), second: INSTALLATION.secondFactor ?? null,
     sections: matrix.sections.filter((section) => !["home", "administration"].includes(section.id) && currentSection(section)).map((section) => [section.id, nameIn(matrix)(section)]),
     preferences: matrix.sections.filter((section) => currentSection(section) && section.preferences).map((section) => ({ id: section.id, icon: section.icon ?? section.id, name: sectionName(matrix, section), label: section.preferences.label, href: section.preferences.href })),
     guides: guides ? P.agent.guides.map(([href, title, text]) => ({ href: framed(href), title, text })) : null,
     plugins: guides && plugins ? { href: installationUrl(plugins.source), roles: Object.fromEntries(Object.entries(plugins.manifest.roles).map(([id, { install = [], pending = [] }]) => [id, { install, pending }])) } : null,
   };
-  return workDocument({ site, lockup, current: "perfil", title: P.title, script: "/_frame/v1/profile.js", styles: ["/_frame/v1/profile.css", "/_frame/v1/pieces.css", "/_frame/v1/agent-record.css"],
+  return workDocument({ site, lockup, current: "perfil", sheet: false, title: P.title, script: "/_frame/v1/profile.js", styles: ["/_frame/v1/pieces.css", "/_frame/v1/agent-record.css", "/_frame/v1/profile.css"],
     main: `<div class="ok-app-root" data-ok-profile="${esc(JSON.stringify(about))}"></div>\n<template data-ok-source>${sourceLink()}</template>` });
 }

@@ -1,0 +1,61 @@
+{
+  "schema": "oiksys-modulo.v1",
+  "nombre": "diary",
+  "tipo": "aplicacion",
+  "version": "1.0.0",
+  "titulo": "Calendario de prueba",
+  "descripcion": "Pregunta a tu agente qué hay esta semana en uno de tus calendarios.",
+  "ruta": "/diary/",
+  "dueno": { "nombre": "OikSys", "correo": "diary@oiksys.example" },
+  "capacidades": [],
+  "permisos": [],
+  "agent_operations": [{
+    "id": "diary.week", "version": "1", "dueno": "diary", "tipo": "lectura",
+    "purpose": "Ver los eventos de esta semana, de lunes a domingo, en un calendario por su nombre",
+    "permisos": ["diary:leer"], "por_cliente": false, "datos_personales": true,
+    "method": "GET", "path": "/api/diary/v1/week",
+    "input": { "where": { "type": "string", "maxLength": 200, "help": "The calendar name itself, as given by the person." } },
+    "output": {
+      "maxItems": 40,
+      "statuses": ["complete", "incomplete", "no_match", "several", "not_connected", "reconnect", "not_ready", "action_closed", "try_later", "unreachable"],
+      "fields": {
+        "date": { "type": "date" }, "time": { "type": "time", "nullable": true },
+        "endDate": { "type": "date" }, "endTime": { "type": "time", "nullable": true },
+        "note": { "type": "string", "maxLength": 200, "nullable": true },
+        "where": { "type": "string", "maxLength": 200, "outside": true },
+        "name": { "type": "string", "maxLength": 400, "nullable": true, "outside": true },
+        "status": { "type": "string", "maxLength": 40, "nullable": true, "outside": true }
+      }
+    },
+    "mcp": {
+      "find": { "action": "list_calendars", "say": {}, "list": "calendars", "id": "id", "name": "summary", "more": "nextPageToken", "next": "pageToken",
+        "incomplete": ["hasMore", "next_page_token"] },
+      "read": { "action": "list_events",
+        "say": { "calendarId": "{id}", "startTime": "{weekStart}", "endTime": "{weekEnd}", "timeZone": "{timeZone}", "orderBy": "startTime" },
+        "list": "events", "more": "nextPageToken", "incomplete": ["hasMore", "next_page_token"],
+        "week": { "time": "start.dateTime", "date": "start.date", "endTime": "end.dateTime", "endDate": "end.date" },
+        "fields": { "name": "summary", "status": "status" }, "cancelled": "cancelled" }
+    }
+  }],
+  "datos_propios": null,
+  "publicacion": { "nivel": "general" },
+  "servidor": {
+    "salud": "/api/diary/salud", "protegida": "/api/diary/v1/account", "timeout_s": 12,
+    "mcp": {
+      "programa": "Calendario de prueba", "place": "Calendario", "everybody": [],
+      "sign_in": {
+        "authorize": "/o/oauth2/v2/auth", "token": "/token", "fixed": { "access_type": "offline" },
+        "scope": "https://www.googleapis.com/auth/calendar.readonly",
+        "optional_account": true,
+        "answer": { "access": "access_token", "refresh": "refresh_token", "expires": "expires_in", "account": "user_id" }
+      },
+      "actions": {
+        "list_calendars": { "words": "Ver los nombres de tus calendarios", "writes": false },
+        "list_events": { "words": "Leer los eventos de un calendario", "writes": false }
+      },
+      "steps": ["Crea una aplicación en el calendario de prueba y copia la dirección de vuelta."]
+    }
+  },
+  "acceso": { "por_cliente": false, "acciones": { "leer": "Conectar una cuenta y consultar sus calendarios" } },
+  "interfaz": { "menu": true }
+}

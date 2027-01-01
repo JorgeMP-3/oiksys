@@ -81,6 +81,17 @@ test("one approval sends the corrected message to the author alone, in the same 
   const [one] = await list();
   assert.equal(one.parts[0].reply.ready, true);
   const text = "Sí, el martes a las doce.\n.\nGracias, Luis.\nMarta";
+  const cards = "/api/bff/v1/proposal-card", path = cards + "?id=" + one.id;
+  assert.deepEqual((await member.api(cards)).body, { schema_version: "oiksys.proposal-card.v1", available: [one.id] });
+  assert.deepEqual((await owner.api(cards)).body.available, []);
+  const denied = await owner.api(path);
+  assert.deepEqual([denied.status, denied.body], [404, { error: { code: "not_found" } }]);
+  assert.deepEqual((await owner.api(cards + "?id=00000000-0000-4000-8000-000000000000")).body, denied.body);
+  for (const url of [cards + "?id=bad", path + "&id=" + one.id, path + "&person=" + member.id]) assert.equal((await owner.api(url)).status, 400);
+  assert.equal((await member.api(path, "POST", {})).status, 405);
+  const card = { schema_version: "oiksys.proposal-card.v1", id: one.id, operation: REPLY, subject: one.subject, decision: "unanswered",
+    parts: [{ to: one.parts[0].reply.to, text: ANSWER, result: null }] };
+  assert.deepEqual((await member.api(path)).body, card);
   assert.equal((await approve(one, text, owner)).status, 404);
   assert.equal((await approve(one, text, member, { to: "other@example.test" })).status, 400);
   assert.equal((await approve(one, text, member, { seen: "different" })).status, 409);
@@ -89,6 +100,9 @@ test("one approval sends the corrected message to the author alone, in the same 
   assert.deepEqual((await Promise.all([approve(one, text), approve(one, text)])).map(x => x.status).sort(), [200, 404]);
   const part = await result(one.id);
   assert.deepEqual([part.text, part.outcome], [text, ["done"]], JSON.stringify(part));
+  assert.deepEqual((await member.api(path)).body, { ...card, decision: "yes", parts: [{ ...card.parts[0], text, result: "done" }] });
+  assert.equal((await owner.api(path)).status, 404);
+  assert.doesNotMatch((await member.api("/api/bff/v1/agent-reads")).text, /martes|Gracias|panaderia-sol/i);
   const [letter] = smtp.received;
   assert.equal(smtp.received.length, 1);
   assert.deepEqual([letter.from, letter.to, letter.text], [mail.mail.marta, "luis@panaderia-sol.example", text]);
@@ -100,6 +114,8 @@ test("one approval sends the corrected message to the author alone, in the same 
   assert.equal(keep.claim(id, member.id, "again"), false);
   assert.equal((await member.api(LIST, "POST", { id: one.id, decision: "read" })).status, 200);
   assert.deepEqual((await db.query("SELECT body, shown, seals FROM oiksys_proposal_parts WHERE id=$1", [id]))[0], { body: null, shown: null, seals: null });
+  assert.deepEqual((await member.api(cards)).body.available, []);
+  assert.equal((await member.api(path)).status, 404);
   // In the record, its person has the reply and that the mail was read. Whoever administers has neither.
   const { personal } = (await member.api("/api/bff/v1/agent-reads")).body, record = await owner.api("/api/admin/agent-reads"), { total, asked, changes, agents } = record.body;
   assert.deepEqual([personal.asked.lines.map(one => [one.app.name, one.read]), personal.changes.lines.map(one => [one.app.name, one.change, one.state])], [[["Buzón", READ]], [["Buzón", REPLY, "done"]]]);
@@ -308,6 +324,27 @@ test("a yes that was on its way when another one was taken back sends nothing, a
   assert.equal(smtp.received.length, 1);
 });
 
+test("the signature warning stays with a reply in both parts of my_home, and goes with the subject", async t => {
+  const { mine, mail, home, letHome, read, prepare, list, send, withdraw } = await mailAgency(t, start);
+  await letHome();
+  await send();
+  mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: new Date(), raw: [
+    "Authentication-Results: localhost; dkim=fail; dmarc=fail", "From: Ines <ines@lumbre.example>", "To: " + mail.mail.marta,
+    "Subject: Cambio de cuenta", "Message-ID: <cambio@lumbre.example>", "", "Pagad a este otro numero de cuenta.",
+  ].join("\r\n") });
+  const [forged] = await read("Ines");
+  assert.equal(forged.sender_check, "la firma no es válida");
+  const { body: { id } } = await prepare({ ref: forged.id });
+  assert.equal((await list())[0].parts[0].reply.check, "failed");
+  const { body } = await home(mine);
+  for (const [one] of [body.waits, body.prepared]) {
+    assert.deepEqual([one.wrote[0].text, one.checked], ["Re: Cambio de cuenta", "La firma no es válida"]);
+  }
+  assert.doesNotMatch(JSON.stringify(body), /@|Pagad/);
+  assert.equal((await withdraw(mine, id)).status, 200);
+  assert.doesNotMatch(JSON.stringify((await home(mine)).body), /Cambio de cuenta|checked/);
+});
+
 test("the agent of whoever reads their mail is told which letter each answer is for and how it begins, and never the address nor what was corrected", async t => {
   const agency = await mailAgency(t, options => start({ ...options, hold: 1500 })), { member, mine, home, letHome, agentOf, read, prepare, list, send, approve, result } = agency;
   await letHome();
@@ -326,16 +363,17 @@ test("the agent of whoever reads their mail is told which letter each answer is 
   const sorted = all => all.map(one => JSON.stringify(one)).sort();
   assert.deepEqual(sorted(first.prepared.map(({ waiting, about, says, wrote }) => [waiting, about, says, wrote])), sorted([low, high].map(({ id }) => [true, undefined, "«Sí, adelante.»", wrote(id)])));
 
-  // Another agent of the same person that only reads their mail is told the same, and one without that line, that there is something.
+  // Another agent of the same person that only reads their mail is told the same, but for what changes it or takes it back, which is only for the one that prepared it. One without that line, that there is something.
   const reader = await agentOf(member), other = await agentOf(member, true);
   await letHome(reader); await letHome(other);
-  assert.deepEqual((await look(reader)).waits, first.waits);
+  assert.deepEqual(first.waits.map(({ change, text }) => [change, text]).sort(), [low, high].map(({ id }) => [id, "Sí, adelante."]).sort());
+  assert.deepEqual((await look(reader)).waits, first.waits.map(({ change, text, ...one }) => one));
   assert.equal((await member.api(other.consent, "DELETE")).status, 200);
   const closed = await look(other);
   assert.deepEqual([closed.waits, closed.prepared, closed.not_allowed.includes("Buzón")], [[], [], true]);
   assert.doesNotMatch(JSON.stringify(closed), /Presupuesto|adelante/);
 
-  // Corrected and taken back, and corrected and sent: which letter it answers, and not how it begins.
+  // Corrected and taken back: its own words, which are the ones that wait again. Corrected and sent: which letter it answers, and not how it begins.
   assert.equal((await approve(low, hers)).status, 200);
   assert.equal((await member.api(LIST, "POST", { id: low.id, decision: "undo" })).status, 200);
   assert.equal((await approve(high, hers)).status, 200);
@@ -346,6 +384,7 @@ test("the agent of whoever reads their mail is told which letter each answer is 
   assert.equal((await approve(whole)).status, 200);
   assert.deepEqual((await result(whole.id)).outcome, ["done"]);
   const last = await look();
-  assert.deepEqual([by(last, low.id).says, by(last, low.id).wrote], [undefined, wrote(low.id)]);
-  assert.deepEqual(sorted(last.prepared.map(({ waiting, says, wrote: [{ text }], result }) => [waiting, says, text, result])), sorted([[undefined, "Enviada · «Sí, el martes a las doce.»", "Re: Reunión del martes", "Tu servidor de correo ha aceptado la respuesta."], [undefined, "Enviada", "Re: Presupuesto", "Tu servidor de correo ha aceptado la respuesta."], [true, undefined, "Re: Presupuesto", "Aún no ha salido"]]));
+  assert.deepEqual(last.prepared.map(one => one.checked), Array(3).fill("Remitente sin comprobar"));
+  assert.deepEqual([by(last, low.id).says, by(last, low.id).wrote], ["«Sí, adelante.»", wrote(low.id)]);
+  assert.deepEqual(sorted(last.prepared.map(({ waiting, says, wrote: [{ text }], result }) => [waiting, says, text, result])), sorted([[undefined, "Enviada · «Sí, el martes a las doce.»", "Re: Reunión del martes", "Tu servidor de correo ha aceptado la respuesta."], [undefined, "Enviada", "Re: Presupuesto", "Tu servidor de correo ha aceptado la respuesta."], [true, "«Sí, adelante.»", "Re: Presupuesto", "Aún no ha salido"]]));
 });

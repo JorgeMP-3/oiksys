@@ -62,12 +62,12 @@ test("the agent says that the hour has another one before preparing, and only of
   // Of a client that this person does not see, only they read it. The agent has the same answer as if there was none, whatever it says.
   visits.make({ id: secret, client: b, date: DAY, time: "12:00", reason: "Privada" }, OWNER);
   const [taken, free] = [await prepare({ time: "12:00" }), await prepare({ time: "13:00" })];
-  assert.deepEqual({ ...taken.body, until: null, subject: taken.body.subject.replace("12:00", "13:00") }, { ...free.body, until: null });
+  assert.deepEqual({ ...taken.body, id: null, until: null, subject: taken.body.subject.replace("12:00", "13:00") }, { ...free.body, id: null, until: null });
   const [warned, clean] = await lists();
   assert.deepEqual([warned.parts[0].items[0].notes, clean.parts[0].items[0].notes], [["Coincidirá con otra cita a las 12:00, que no puedes ver en Citas."], undefined]);
   for (const what of ["Privada", OTHER, b, secret]) assert.equal(JSON.stringify([taken, warned]).includes(what), false);
   await member(LIST, "POST", { id: warned.id, decision: "discard" });
-  assert.deepEqual({ ...(await prepare({ time: "12:00", both_at: "12:00" })).body, until: null }, { ...taken.body, until: null });
+  assert.deepEqual({ ...(await prepare({ time: "12:00", both_at: "12:00" })).body, id: null, until: null }, { ...taken.body, id: null, until: null });
   // With one of each, it says so because of the one that they see.
   visits.make({ id: randomUUID(), client: a, date: DAY, time: "12:00", reason: REASON }, OWNER);
   assert.deepEqual(await prepare({ time: "12:00", reason: "Otra cosa" }), refused);

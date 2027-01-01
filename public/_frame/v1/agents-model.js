@@ -26,6 +26,8 @@ export function agentOf(value) {
     && areas && typeof areas === "object" && Object.values(areas).every((level) => LEVELS.includes(level)) && typeof deletes === "boolean"
     && Number.isSafeInteger(since) && moment(used) && typeof connected === "boolean" && moment(ended) && (connected ? ended === null : by === null || typeof by === "string");
   const choices = (rows, proposal) => Array.isArray(rows) ? rows.filter(r => Boolean(r?.proposal) === proposal && typeof r?.purpose === "string"
+    && (r.id === undefined || typeof r.id === "string")
+    && (r.app === undefined || typeof r.app === "string" && r.app.length > 0)
     && (r.disabled === undefined || typeof r.disabled === "string" && r.disabled.length > 0)
     && typeof r.allowed === "boolean" && typeof r.stamp === "string" && /^[a-f0-9]{64}$/.test(r.stamp)) : [];
   const reads = [...choices(value?.reads, false), ...choices(value?.proposals, true)];
@@ -33,10 +35,10 @@ export function agentOf(value) {
 }
 
 /**
- * What is allowed apart, and never among other things: reading one's mail. An operation starts with the name of its application, and one
+ * Reading one's mail, a client's channel or colleagues' tasks, or writing private pages needs a separate yes. An operation starts with the name of its application, and one
  * without a name does not go among others either.
  */
-export const apart = ({ id, proposal }) => !proposal && (typeof id !== "string" || id.startsWith("mail."));
+export const apart = ({ id, proposal }) => !proposal && (typeof id !== "string" || id.startsWith("oiksys-activity.") || id.startsWith("mail.") || id.startsWith("oiksys-pages.") || id === "slack.recent@1" || id.startsWith("plane-tasks.team@"));
 const given = (reads, name) => reads.some((read) => read.allowed && read.id?.startsWith(name + "@"));
 /** An answer to a letter that is allowed, by whoever has not let their agent read the mail: it is not offered to the agent until then (`list` in app-reads.mjs). */
 export const lacksMail = ({ id, allowed, disabled }, reads) => allowed && !disabled && id?.startsWith("mail.reply@") === true && !given(reads, "mail.written-by");
@@ -47,6 +49,17 @@ export const lacksMail = ({ id, allowed, disabled }, reads) => allowed && !disab
 export function missing(rows) {
   const together = rows.filter((read) => !apart(read));
   return together.length > 1 ? together.filter((read) => !read.allowed) : [];
+}
+
+/** Keep the programs apart even if two applications have the same visible name. An older server may only name the operation. */
+export function programsOf(rows) {
+  const programs = new Map();
+  for (const row of rows) {
+    const id = row.id?.split(".")[0] || row.stamp;
+    if (!programs.has(id)) programs.set(id, { id, name: t.program(id, row.app ?? row.disabled ?? id), rows: [] });
+    programs.get(id).rows.push(row);
+  }
+  return [...programs.values()];
 }
 
 /**

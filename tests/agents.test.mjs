@@ -59,7 +59,7 @@ test("each person of the team sees and ends their own agents, and nobody else's"
   assert.equal(status, 200);
   // What the Core offers to every agent is there from the first day, and waits for its person's yes.
   const [{ reads }] = body.agents;
-  assert.deepEqual(reads.map(read => [read.id, read.allowed]), [["oiksys-home.read@1", false]]);
+  assert.deepEqual(reads.map(read => [read.id, read.allowed]), [["oiksys-home.read@1", false], ["oiksys-home.leave@1", false]]);
   assert.deepEqual(body, { schema_version: "oiksys.bff-agents.v1", address: ADDRESS, may_connect: true, agents: [{ id: mine.id, program: "Claude Code", reads,
     verified: false, goes_to: null, areas: AREAS, allow_delete: false, created_at: 1_800_000_000, last_used_at: 1_800_000_100, connected: true, ended_at: null, ended_by: null }] });
   assert.deepEqual((await ask("nadie", "/api/bff/v1/agents")).body.agents, []);
@@ -181,10 +181,19 @@ test("the Claude bundle has the company address and no access, even when the age
     assert.match(response.headers.get("cache-control"), /no-store/);
     return response.bytes();
   }));
-  for (const file of files) assert.deepEqual(file, files[0]);
   const zip = unzipSync(files[0]), manifest = JSON.parse(strFromU8(zip["manifest.json"]));
   assert.deepEqual(Object.keys(zip).sort(), ["LICENSE", "company.json", "manifest.json", "sdk-LICENSE", "server.cjs", "zod-LICENSE"]);
-  assert.deepEqual(JSON.parse(strFromU8(zip["company.json"])), { address: ADDRESS });
+  const marks = new Set();
+  for (const file of files) {
+    const contents = unzipSync(file), config = JSON.parse(strFromU8(contents["company.json"]));
+    assert.deepEqual(Object.keys(config), ["address", "installation"]);
+    assert.equal(config.address, ADDRESS);
+    assert.match(config.installation, /^[0-9a-f-]{36}$/);
+    marks.add(config.installation);
+    assert.deepEqual(contents["manifest.json"], zip["manifest.json"]);
+    assert.deepEqual(contents["server.cjs"], zip["server.cjs"]);
+  }
+  assert.equal(marks.size, files.length);
   assert.equal(manifest.display_name, "Empresa Ejemplo");
   assert.deepEqual(manifest.compatibility.platforms, ["darwin", "win32"]);
   assert.equal(manifest.server.entry_point, "server.cjs");
@@ -193,7 +202,7 @@ test("the Claude bundle has the company address and no access, even when the age
   assert.notEqual(second.name, manifest.name);
   assert.equal(second.display_name, "Otra Agencia");
   assert.deepEqual(other["server.cjs"], zip["server.cjs"]);
-  assert.deepEqual(JSON.parse(strFromU8(other["company.json"])), { address });
+  assert.equal(JSON.parse(strFromU8(other["company.json"])).address, address);
 });
 
 test("taking the permission away from a person, or from their role, is what stops them from connecting", async t => {

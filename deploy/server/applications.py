@@ -325,7 +325,8 @@ def describe_read(key, op):
     text = way_out.TEXT
     fields = op["output"]["fields"]
     count = op["output"]["maxItems"]
-    scope = text["ofPerson"] if not op["por_cliente"] else text["oneClient"] if "client" in op["input"] else text["allClients"]
+    one = "client" in op["input"] and not op["input"]["client"].get("optional")
+    scope = text["ofPerson"] if not op["por_cliente"] else text["oneClient"] if one else text["allClients"]
     rows = text["oneRow"] if count == 1 else text["rows"].format(count=count)
     limits = [text["fieldLength"].format(field=name, limit=spec["maxLength"])
               for name, spec in fields.items() if spec["type"] == "string"]
@@ -352,15 +353,16 @@ def describe_search(key, op):
     way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
 
 
-def describe_home(key, op):
-    """The agent of a person reads what this application sends to Inicio (docs/contracts/oiksys-agent-home-v1.md)."""
+def describe_rows(key, op):
+    """The lines an application sends to Inicio or the company record."""
     text = way_out.TEXT
-    way_out.package_line(text["home"].format(purpose=visible(op["purpose"]), key=key))
-    way_out.package_line(text["homeHow"])
+    activity = op["tipo"] == "activity"
+    way_out.package_line(text["activity" if activity else "home"].format(purpose=visible(op["purpose"]), key=key))
+    way_out.package_line(text["activityHow" if activity else "homeHow"])
     way_out.package_line(text["readFrom"].format(path=op["path"], data=text["personal"] if op["datos_personales"] else text["notPersonal"]))
     if "salida" in op:
         way_out.package_line(text["homeLeaves"])
-        for route in op["salida"]:
+        for route in ([op["salida"]] if activity else op["salida"]):
             way_out.package_line(f"      {route['metodo']} {route['ruta']} {route['query']}")
 
 
@@ -418,7 +420,7 @@ def describe_operations(operations, manifest, previous=None, before=None):
         if op["tipo"] == "accion":
             describe_change(key, op, whole)
         else:
-            {"busqueda": describe_search, "inicio": describe_home}.get(op["tipo"], describe_read)(key, op)
+            {"busqueda": describe_search, "inicio": describe_rows, "activity": describe_rows}.get(op["tipo"], describe_read)(key, op)
 
     for key, op in operations.items():
         if previous and key in previous:
@@ -427,7 +429,7 @@ def describe_operations(operations, manifest, previous=None, before=None):
             print(text["afterRead"])
         describe(key, op, manifest)
     kinds = {op["tipo"] for op in operations.values()}
-    for kind, line in (("lectura", "optIn"), ("busqueda", "searchOptIn"), ("inicio", "homeOptIn"), ("accion", "changeOptIn")):
+    for kind, line in (("lectura", "optIn"), ("busqueda", "searchOptIn"), ("inicio", "homeOptIn"), ("activity", "activityOptIn"), ("accion", "changeOptIn")):
         if kind in kinds:
             print(text[line], flush=True)
 

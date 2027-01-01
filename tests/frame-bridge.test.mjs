@@ -23,7 +23,9 @@ test("pre.js announces the rail outside a frame, and shell.css keeps its place w
   const sheet = strip(await text("public/_shell/v1/shell.css")), frame = strip(await text("public/_frame/v1/frame.css"));
   const [, railWidth] = (await text("public/_frame/v1/tokens.css")).match(/--ok-rail-w: ([\d.]+rem);/);
   const [, barHeight] = frame.match(/\.ok \.ok-top \{[^}]*min-height: ([\d.]+rem);/);
-  const [, drawerAt] = frame.match(/@media \(max-width: ([\d.]+rem)\) \{\s*[^}]*\}[\s\S]*?\.ok \.ok-rail \{ position: fixed;/);
+  // The earlier phone rule is for the search. Read the breakpoint of the block that actually fixes the rail.
+  const widths = [...frame.matchAll(/@media \(max-width: ([\d.]+rem)\) \{([\s\S]*?)\n\}/g)];
+  const [, drawerAt] = widths.find(([, , rules]) => rules.includes(".ok .ok-rail { position: fixed;"));
   assert.ok(sheet.includes(`.ox-app.ox-app { display: grid; grid-template-columns: var(--ox-rail, ${railWidth}) minmax(0, 1fr);`), "the width of the rail is --ok-rail-w");
   const [, narrowAt, narrow] = sheet.match(/@media \(max-width: ([\d.]+rem)\) \{\s*(\.ox-app\.ox-app \{ display: block; \}[\s\S]*?\n)\}/);
   assert.equal(narrowAt, drawerAt, "it is cut where the frame puts its drawer");

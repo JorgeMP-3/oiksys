@@ -21,8 +21,9 @@ export function largeProject(size, mine = [], open = size) {
 }
 
 /**
- * @param {{ workspace?: string, people?: { id: string, name?: string, email?: string, key: string }[], projects: Record<string, { members: Record<string, number>, left?: string[], tasks: object[], states?: string[], labels?: Record<string, string>, normally?: string }>, perMinute?: number, now?: () => number }} o
- *   `members`, the role of each account: 20, 15 or 5, the guest, who only sees what they created and changes nothing; `left`, those of them who
+ * @param {{ workspace?: string, people?: { id: string, name?: string, email?: string, key: string }[], projects: Record<string, { members: Record<string, number>, guest_view_all_features?: boolean, reported?: object, left?: string[], tasks: object[], states?: string[], labels?: Record<string, string>, normally?: string }>, perMinute?: number, now?: () => number }} o
+ *   `members`, the role of each account: 20, 15 or 5, the guest, who only sees what they created unless `guest_view_all_features` is true.
+ *   `reported` changes only what Plane says in the project list. `left`, those of them who
  *   are no longer active, whom Plane goes on giving; `states`, by their names; `labels`, the identifier of each one by its name; `normally`, the account that
  *   gets what is created without anybody; `builds`, its version, if projects and labels can also be made and taken away in it. Of the people, `bot`, and `whole`, the name that is not the one that is seen
  */
@@ -40,6 +41,11 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     counted.set(key, [...recent, now()]);
     if (recent.length >= perMinute) return [429, { detail: "Request was throttled.", error_code: 5900 }];
     if (path === "/api/v1/users/me/") return [200, { id: person.id, email: person.email, display_name: person.name }];
+    if (method === "GET" && path === "/api/v1/workspaces/" + workspace + "/projects/" && query.get("fields") === "id,member_role,guest_view_all_features") {
+      const results = Object.entries(projects).filter(([, p]) => p.members[person.id] && !p.left?.includes(person.id))
+        .map(([id, p]) => ({ id, member_role: p.members[person.id], guest_view_all_features: p.guest_view_all_features ?? false, ...p.reported }));
+      return [200, { results, next_page_results: false, total_count: results.length }];
+    }
     if (path === "/api/v1/workspaces/" + workspace + "/members-lite/" && method === "GET") {
       const results = people.map(({ id, email, active = true }) => ({ id, email, is_active: active }));
       return [200, { results, next_page_results: false, total_count: results.length }];
@@ -53,7 +59,12 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     if (space !== workspace || !role) return [403, { detail: "You do not have permission to perform this action." }];
     const fields = query.get("fields")?.split(",").filter(Boolean), expands = query.get("expand")?.split(",") ?? [];
     const named = Object.entries(project.labels ?? {});
-    const drawn = ({ created, archived, state, external, ...rest }) => { const all = { parent: null, completed_at: null, description_html: "<p></p>", ...rest, sequence_id: created, project: expands.includes("project") ? { id, identifier: project.short ?? shortName(id) } : id, labels: (rest.labels ?? []).map((name) => (expands.includes("labels") ? { id: project.labels[name], name, color: "#60646C" } : project.labels[name])), state: state && (expands.includes("state") ? { id: stateId(state), name: state, color: "#60646C", group: GROUPS[state] } : stateId(state)) }; return fields ? Object.fromEntries(Object.entries(all).filter(([name]) => fields.includes(name))) : all; };
+    const assignee = (id) => {
+      const { name = "", whole = name, email = "" } = people.find(one => one.id === id) ?? {};
+      return { id, first_name: whole, last_name: "", display_name: name, email, avatar: "", avatar_url: null };
+    };
+    const drawn = ({ created, archived, state, external, ...rest }) => { const all = { parent: null, completed_at: null, description_html: "<p></p>", ...rest,
+      assignees: expands.includes("assignees") ? rest.assignees.map(assignee) : rest.assignees, sequence_id: created, project: expands.includes("project") ? { id, identifier: project.short ?? shortName(id) } : id, labels: (rest.labels ?? []).map((name) => (expands.includes("labels") ? { id: project.labels[name], name, color: "#60646C" } : project.labels[name])), state: state && (expands.includes("state") ? { id: stateId(state), name: state, color: "#60646C", group: GROUPS[state] } : stateId(state)) }; return fields ? Object.fromEntries(Object.entries(all).filter(([name]) => fields.includes(name))) : all; };
     if (what === "states") { const all = project.states ?? STATES; return [200, { grouped_by: null, total_count: all.length, next_page_results: false, results: all.map((name) => ({ id: stateId(name), name, group: GROUPS[name], default: name === "Pendiente" })) }]; }
     if (what === "labels") return [200, { grouped_by: null, total_count: named.length, next_page_results: false, results: named.map(([name, id]) => ({ id, name, color: "#60646C" })) }];
     if (what === "project-members-lite") { const all = Object.entries(project.members); return [200, { grouped_by: null, total_count: all.length, next_page_results: false, results: all.map(([account, one]) => { const { name = "", whole = name, email = "", bot = false } = people.find(({ id }) => id === account) ?? {}; return { id: account, first_name: whole, last_name: "", email, avatar: "", avatar_url: null, display_name: name, role: one, is_active: active(account) > 0, is_bot: bot }; }) }]; }
@@ -73,7 +84,7 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
     }
     const outer = !one && query.get("external_id");
     if (outer) { const found = project.tasks.find(({ external }) => external === query.get("external_source") + " " + outer); return found ? [200, drawn(found)] : [404, { error: "The requested resource does not exist." }]; }
-    const seen = project.tasks.filter((each) => !each.archived && (role !== 5 || each.created_by === person.id));
+    const seen = project.tasks.filter((each) => !each.archived && (role !== 5 || project.guest_view_all_features === true || each.created_by === person.id));
     if (one) {
       const found = seen.find((each) => each.id === one);
       if (!found) return [404, { error: "The requested resource does not exist." }];
@@ -84,7 +95,7 @@ export async function inventedPlane(t, { workspace = "demo", people = [], projec
       const strangers = (change.assignees ?? []).filter((account) => active(account) < 15);
       if (strangers.length) return [400, { non_field_errors: [`Assignees ${JSON.stringify(strangers)} are not active members of this project`] }];
       // The date moves with each change.
-      Object.assign(found, { state, ...("state" in change ? { completed_at: GROUPS[state] === "completed" ? new Date(now()).toISOString() : null } : {}), updated_at: `2026-12-28T11:00:00.${String(++changes).padStart(6, "0")}Z`, updated_by: person.id, ...("assignees" in change ? { assignees: change.assignees } : {}) });
+      Object.assign(found, { state, ...("state" in change ? { completed_at: GROUPS[state] === "completed" ? new Date(now()).toISOString() : null } : {}), updated_at: `2026-12-28T11:00:00.${String(++changes).padStart(6, "0")}Z`, updated_by: person.id, ...("assignees" in change ? { assignees: change.assignees } : {}), ...("target_date" in change ? { target_date: change.target_date } : {}) });
       return [200, drawn(found)];
     }
     const per = Number(query.get("per_page") ?? 1000), [size, page = 0] = (query.get("cursor") ?? `${per}:0:0`).split(":").map(Number);
@@ -146,6 +157,8 @@ export async function standInWayOut(t, plane, accounts) {
     if (!answer) return own(res, 502, "outside_failed");
     // The real one asks whose the key is when Plane says no, once a minute at most: here, when the test says so.
     if (answer.status === 403 && one.notices) { one.state = "refused"; return own(res, 409, "no_key"); }
-    res.writeHead(answer.status, { "content-type": "application/json" }).end(Buffer.from(await answer.arrayBuffer()));
+    const project = plane.projects[req.url.split("/projects/")[1]?.split("/")[0]], role = project?.members[one.account];
+    const whole = role === 20 || role === 15 || (role === 5 && project.guest_view_all_features === true);
+    res.writeHead(answer.status, { "content-type": "application/json", ...whole && { "x-oiksys-whole-project": "yes" } }).end(Buffer.from(await answer.arrayBuffer()));
   }));
 }

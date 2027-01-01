@@ -4,7 +4,7 @@
 import { onePress } from "./twice.js";
 import PAGES from "./pages.js";
 import { read as get } from "./dom.js";
-import { ask, draftsOf, forget, keepPlace, openSession } from "./session.js";
+import { ask, clearBadge, draftsOf, forget, keepPlace, openSession } from "./session.js";
 import { signedOut } from "./session-model.js";
 import { sender } from "./work-actions.js";
 import { opensSearch } from "./search-open.js";
@@ -60,7 +60,28 @@ addEventListener("click", (event) => {
 // What is on its way: whoever loads the page again after a question lets it arrive (`wait`).
 const going = new Set();
 const noted = (doing) => { const over = () => going.delete(doing); going.add(doing); doing.then(over, over); return doing; };
-export const read = (...asked) => noted(get(...asked)).catch(async (error) => {
+// Mi perfil and the first Inicio already ask for the connections, and any other page when its menu is opened. An empty activity log alone would tell us nothing.
+let connections = 0;
+async function markAgent(answer) {
+  const turn = ++connections;
+  const body = await answer.catch(() => null);
+  if (!body || turn !== connections) return;
+  const model = await import("./agents-model.js").catch(() => null);
+  if (!model) return;
+  const view = model.agentsView({ status: 200, body });
+  if (turn !== connections || view.kind !== "ready") return;
+  for (const menu of $$(".ok-agent-menu")) {
+    menu.toggleAttribute("data-ok-unconnected", !view.connected.length);
+    const link = $(".ok-who-menu a", menu);
+    if (link) link.textContent = !view.connected.length && view.may ? T.frame.agentConnect : T.frame.agentMore;
+  }
+}
+function reading(...asked) {
+  const answer = noted(get(...asked));
+  if (asked[0] === "/api/bff/v1/agents") markAgent(answer);
+  return answer;
+}
+export const read = (...asked) => reading(...asked).catch(async (error) => {
   if (error.status === 401 && await ended()) return closed;
   const wait = left + LEAVING - performance.now();
   if (error.status || wait <= 0) throw error;
@@ -89,6 +110,38 @@ export const drafts = {
 const WHO = "ok:person", ENDED = "ended";
 const whose = () => { try { return localStorage.getItem(WHO) ?? ""; } catch { return null; } };
 const sign = (id) => { try { localStorage.setItem(WHO, id); } catch { /* private mode: it is asked on coming back */ } };
+
+// Only an installed window keeps counting while it is behind. No page asks for anything extra on opening.
+export const HOME_REFRESH = 120_000;
+let badgeTimer, lastBadge;
+export async function showBadge(home) {
+  if (!badgeTimer || !home.state().together) return;
+  const count = home.mine();
+  if (count === lastBadge || (!count && home.left() === null)) return;
+  lastBadge = count;
+  try { if (count) await navigator.setAppBadge(count); else await clearBadge(); } catch { /* Optional, even when present. */ }
+}
+function watchBadge() {
+  if (!data.person?.id || !data.sources || !navigator.setAppBadge || !navigator.clearAppBadge || !matchMedia("(display-mode: standalone)").matches) return;
+  let reading = false;
+  badgeTimer = setInterval(async () => {
+    if (!document.hidden || reading) return;
+    reading = true;
+    try {
+      const { backgroundHome } = await import("./home-badge.js");
+      if (!document.hidden || !badgeTimer) return;
+      const home = await backgroundHome({ data, read, pages: PAGES });
+      if (document.hidden) showBadge(home);
+    } catch { /* A missed read leaves the last count alone. */ }
+    finally { reading = false; }
+  }, HOME_REFRESH);
+}
+function stopBadge() {
+  clearInterval(badgeTimer);
+  badgeTimer = null;
+  clearBadge();
+}
+
 /** What could still be undone (`flush`, `drop`): it is sent with their session, before they sign out, or never. */
 export const leaving = new Set();
 const dropped = () => { for (const one of leaving) one.drop(); };
@@ -99,6 +152,7 @@ async function leave(button) {
   const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": token ?? "" } }).catch(() => null);
   // The session may still be open: it says so, and the button is there to try again.
   if (!signedOut(response)) { button.disabled = false; button.textContent = T.frame.logoutFailed; return; }
+  stopBadge();
   dropped();
   forget();
   sign("");
@@ -128,8 +182,11 @@ function person() {
     const list = $("ul", target);
     if (!list) return;
     if (!target.open) { list.replaceWith(list.cloneNode(false)); return; }
-    const menu = await import("./agent-menu.js");
-    if (list.isConnected && target.open) await menu.showLatest(list, read);
+    // Whoever has none connected reads here how to do it. A page that has asked for them already does not ask again.
+    if (!connections) read("/api/bff/v1/agents").catch(() => {});
+    // It may be on its way when the page is left. Below it there is always the way to the whole record.
+    const menu = await import("./agent-menu.js").catch(() => null);
+    if (menu && list.isConnected && target.open) await menu.showLatest(list, read);
   }, true);
   document.addEventListener("oiksys:theme", mark);
   mark();
@@ -140,7 +197,7 @@ function search() {
   const box = $("[data-ok-search]");
   if (!box || data.search === false) return box?.remove();
   // Keep the same input, results and keyboard shortcuts when the window changes size.
-  const phone = matchMedia("(max-width: 59.99rem)"), band = box.parentElement;
+  const phone = matchMedia("(max-width: 59.99rem)"), band = box.parentElement, layer = $("[data-ok-search-layer]", box);
   const place = () => {
     if (!box.isConnected) return; // A new frame may have replaced it while a draft is open.
     const foot = $("[data-ok-find]");
@@ -149,7 +206,9 @@ function search() {
   };
   place();
   phone.addEventListener("change", place);
-  addEventListener("keydown", opensSearch(box, () => ({ work: { data, read, session, returned }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups })));
+  addEventListener("keydown", opensSearch(box, () => ({ layer, work: { data, read, send, drafts, session, returned }, sheets: data.guides === true, menu: Promise.resolve({ catalogue: data.catalogue ?? [], news: data.news === true }), groups: T.all.groups })));
+  // Moving an open dialog out of the document takes it out of the top layer. Only the button changes bars.
+  document.body.append(layer);
 }
 
 /**
@@ -192,7 +251,7 @@ let named = "";
 const hold = () => { if (document.title !== "OikSys") { named = document.title; document.title = "OikSys"; } }, titles = new MutationObserver(hold);
 const untitle = () => { named = document.title; hold(); titles.observe($("title"), { childList: true }); };
 /** Nothing of this page is seen again, its title included: the server is asked for the page that goes here now. */
-function blank() { dropped(); turn++; document.body.hidden = true; untitle(); location.reload(); }
+function blank() { stopBadge(); dropped(); turn++; document.body.hidden = true; untitle(); location.reload(); }
 
 let covered = null, turn = 0;
 /** What the page had read is not seen; its frame is. What was being written stays where it was, and so does the focus. */
@@ -353,7 +412,7 @@ function keyboard(signal) {
     // Brought closer with two fingers, less is seen as well: there the browser moves the page by itself.
     const open = seen.scale < 1.05 && root.clientHeight - seen.height > KEYBOARD, field = document.activeElement === document.body ? null : document.activeElement;
     // What is searched for has its own place, with the results under it.
-    const low = open && seen.height < LOW && !field?.closest(".ok-search-box");
+    const low = open && seen.height < LOW && !field?.closest("[data-ok-search-layer]");
     open ? root.setAttribute("data-ok-keyboard", low ? "low" : "") : root.removeAttribute("data-ok-keyboard");
     for (const [name, value] of [["--ok-seen", seen.height], ["--ok-seen-top", Math.max(0, seen.offsetTop)]]) open ? root.style.setProperty(name, `${value}px`) : root.style.removeProperty(name);
     const changes = open && seen.height !== height, opens = open && (!height || side), was = side;
@@ -368,9 +427,9 @@ function keyboard(signal) {
   };
   for (const change of ["resize", "scroll"]) seen.addEventListener(change, tell, { signal });
   addEventListener("focusin", ({ target }) => { if (!root.hasAttribute("data-ok-keyboard")) return; tell(); if (isSide()) bring(target); }, { signal });
-  // A button that is pressed takes the focus from the field before it is told so: the keyboard closes, on its side the
+  // A button that is pressed takes the focus from the field before it is told so: the keyboard closes, the
   // whole form moves, and the press falls outside the button. So the field keeps the focus until the press has arrived.
-  const pressed = ({ target }) => isSide() && target.closest?.(":is(.ok-writes, .ok-writes-in) button");
+  const pressed = ({ target }) => root.hasAttribute("data-ok-keyboard") && target.closest?.(isSide() ? ":is(.ok-writes, .ok-writes-in) button" : ".ok-ask.ok-writes button");
   addEventListener("mousedown", (event) => { if (pressed(event)) event.preventDefault(); }, { signal });
   addEventListener("click", (event) => { if (pressed(event)) document.activeElement?.blur(); }, { signal, capture: true });
   // The filter of a list has already filtered: there its key only puts the keyboard away.
@@ -380,15 +439,21 @@ function keyboard(signal) {
 }
 
 // On a phone an offline navigation can leave the page in place without any feedback.
-// Keep the current work visible and explain what the menu needs.
+// Keep the current work visible and explain what the menu needs. A browser may say that it is offline with the server of the
+// company beside it, where nothing goes out to the internet. So the server has the last word: if it answers, the page opens.
 function menuConnection() {
-  let notice, timer;
+  let notice, timer, presses = 0;
   const clear = () => { clearTimeout(timer); notice?.remove(); };
-  document.addEventListener("click", event => {
+  document.addEventListener("click", async event => {
     if (navigator.onLine !== false || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (!event.target.closest(".ok-topbar a[href], .ok-bar a[href], .ok-all-group a[href], a.ok-brand[href], .ok-who a[href]")) return;
+    const link = event.target.closest(".ok-topbar a[href], .ok-bar a[href], .ok-all-group a[href], a.ok-brand[href], .ok-who a[href]");
+    // Another window says it by itself.
+    if (!link || link.target === "_blank") return;
     event.preventDefault();
     clear();
+    const press = ++presses, there = await theirs().then(() => true, () => false);
+    if (press !== presses) return;
+    if (there) { left = performance.now(); location.assign(link.href); return; }
     notice = Object.assign(document.createElement("div"), { className: "ok-done-place", role: "alert" });
     notice.append(Object.assign(document.createElement("p"), { className: "ok-done", textContent: T.frame.offline }));
     document.body.append(notice);
@@ -415,7 +480,7 @@ function day() {
  *   not written the page (mount.js)
  */
 export function startFrame({ back = renew } = {}) {
-  openSession(over); person(); search(); guard(); menuConnection(); health(); returned(back); keyboard(); onePress(); day();
+  openSession(over); person(); search(); guard(); menuConnection(); health(); returned(back); keyboard(); onePress(); day(); watchBadge();
   if (location.pathname !== PAGES.all && !location.pathname.startsWith(PAGES.guias)) drafts.set(LAST, location.pathname);
 }
 export { PAGES, T };

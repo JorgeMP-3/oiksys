@@ -13,7 +13,12 @@ const CHANGES = {
     what: (n, to) => `Pasar ${one(n, "una tarea", `${n} tareas`)} a ${to || "otra persona"}`, doubt: (clients, n, to) => one(n, `De una tarea de ${clients} no se sabe si ha pasado a ${to || "otra persona"}`, `De ${n} tareas de ${clients} no se sabe si han pasado a ${to || "otra persona"}`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
     made: (n) => one(n, "1 pasada", `${n} pasadas`), left: (n) => one(n, "1 sin pasar", `${n} sin pasar`),
   },
-  "plane-tasks.give": { what: (_n, to) => `Poner una tarea a ${to || "otra persona"}`, doubt: (clients, _n, to) => `De una tarea para ${to || "otra persona"}, de ${clients}, no se sabe si está en Plane`, look: "Buscarla en Plane" },
+  "plane-tasks.reschedule": {
+    what: (n) => `Cambiar de día ${one(n, "una tarea", `${n} tareas`)}`, doubt: (clients, n) => one(n, `De una tarea de ${clients} no se sabe si ha cambiado de día`, `De ${n} tareas de ${clients} no se sabe si han cambiado de día`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
+    made: (n) => one(n, "1 cambiada", `${n} cambiadas`), left: (n) => one(n, "1 sin cambiar", `${n} sin cambiar`),
+  },
+  // `own`: whoever asked for it is who has it. Of one that was discarded nobody knows for whom it was.
+  "plane-tasks.give": { what: (_n, to, own) => (own ? "Apuntarse una tarea" : `Poner una tarea${to ? ` a ${to}` : ""}`), doubt: (clients, _n, to) => `De una tarea ${to ? `para ${to}, ` : ""}de ${clients}${to ? "," : ""} no se sabe si está en Plane`, look: "Buscarla en Plane" },
   "plane-tasks.copy": {
     what: (n) => one(n, "Crear una tarea", `Crear ${n} tareas`), doubt: (clients, n) => one(n, `De una tarea de ${clients} no se sabe si está en Plane`, `De ${n} tareas de ${clients} no se sabe si están en Plane`), look: (n) => one(n, "Buscarla en Plane", "Buscarlas en Plane"),
     made: (n) => one(n, "1 está", `${n} están`), left: (n) => one(n, "1 no está", `${n} no están`),
@@ -31,19 +36,20 @@ const OTHER = { doubt: (clients, n) => one(n, `De un cambio de ${clients} no se 
 const MADE = { made: (n) => one(n, "1 hecho", `${n} hechos`), left: (n) => one(n, "1 sin hacer", `${n} sin hacer`) }, of = (change, personal) => ({ ...MADE, ...OTHER, ...(personal ? MESSAGE : {}), ...CHANGES[change.split("@")[0]] });
 const is = ({ change, personal }, state) => of(change, personal).is?.[state];
 /** What an application was asked for, and what that does not say. */
-const ASKED = { "plane-tasks": phrase`Se sabe que preguntó por las tareas de este cliente, no cuáles vio.`, appointments: phrase`Se sabe que preguntó por la próxima cita de este cliente, no si había alguna.`,
-  oiksys: phrase`Se sabe que en su búsqueda salió algo de este cliente, no qué.`, "oiksys-home": phrase`Se sabe que leyó en Inicio algo de este cliente, no qué.` };
+const ASKED = { "plane-tasks": phrase`Se sabe que preguntó por las tareas de este cliente, no cuáles vio.`, appointments: phrase`Se sabe que consultó las citas de este cliente, no si había alguna.`,
+  oiksys: phrase`Se sabe que en su búsqueda salió algo de este cliente, no qué.`, "oiksys-activity": phrase`Leyó en Actividad algo de este cliente, no se sabe qué.`, "oiksys-home": phrase`Se sabe que leyó en Inicio algo de este cliente, no qué.` };
 
 export default catalogue({
   list,
   whose: (name) => `El agente de ${name || nobody}`, yours: "Tu agente",
-  what: ({ change, personal, purpose, app, things, to }) => of(change, personal).what?.(things, to) ?? purpose ?? `Un cambio en ${app}`,
+  what: ({ change, personal, purpose, app, things, to, for_you: own }) => of(change, personal).what?.(things, to, own) ?? purpose ?? `Un cambio en ${app}`,
   doubt: ({ change, personal, clients, count, to }) => of(change, personal).doubt(list(clients), count, to), look: (change, n) => { const { look } = of(change); return typeof look === "string" ? look : look(n); },
   // `who`: the name of its person, or null when it is whoever looks.
   yes: {
     yes: (who) => (who === null ? "Dijiste que sí" : `${first(who || nobody)} dijo que sí`), no: (who) => (who === null ? "Dijiste que no" : `${first(who || nobody)} dijo que no`),
-    waiting: (who) => (who === null ? "Falta tu sí" : `Falta el sí de ${who || nobody}`), again: (who) => (who === null ? "Falta otro sí tuyo" : `Falta otro sí de ${who || nobody}`), closed: () => "Ahora no puedes contestar", expired: () => "Nadie contestó", withdrawn: () => "Nadie contestó",
+    waiting: (who) => (who === null ? "Falta tu sí" : `Falta el sí de ${who || nobody}`), again: (who) => (who === null ? "Falta otro sí tuyo" : `Falta otro sí de ${who || nobody}`), closed: () => "Ahora no puedes contestar", expired: () => "Nadie contestó", withdrawn: () => "Nadie contestó", taken: (who) => `Lo retiró ${who === null ? "tu" : "su"} agente`,
   },
+  changed: (who, at) => `Lo cambió ${who === null ? "tu" : "su"} agente ${at}`,
   when: { waiting: (at) => `Caduca ${at}`, again: (at) => `Caduca ${at}`, closed: (at) => `Caduca ${at}`, expired: (at) => `Caducó ${at}`, withdrawn: (at) => `Dejó de valer ${at}` },
   result: {
     waiting: (o) => is(o, "waiting") ?? "Aún no se ha hecho", doing: (o) => is(o, "doing") ?? (o.things > 1 ? `En marcha: ${o.made} de ${o.things}` : "Aún no consta si se ha hecho"), done: (o) => is(o, "done") ?? "Hecho", refused: (o) => is(o, "refused") ?? "No se hizo",
@@ -62,16 +68,16 @@ export default catalogue({
   logos: "Cada logo es un cliente.", today: "Hoy", before: "Días anteriores", after: "Días siguientes", every: (n) => `Ver los ${n} agentes`, all: (n) => `Ver los ${n} cambios`,
   tones: { all: "Todo", open: "Sin terminar", done: "Hecho", no: "No se hizo" }, which: "Cuáles se ven", search: "Un cliente, una persona, una tarea…", searchName: "Buscar en lo que han pedido cambiar", noMatch: "Nada con eso.",
   own: {
-    title: "Lo que ha hecho tu agente", last: (when) => `La última vez, ${when}`, nothing: "Nada en los últimos 30 días", read: "Lo que ha consultado", asked: "Lo que ha pedido cambiar", note: "Quien administra ve esto mismo.",
+    title: "Lo que ha hecho tu agente", last: (when) => `La última vez, ${when}`, nothing: "Nada en los últimos 30 días", read: "Lo que ha consultado", asked: "Lo que ha pedido cambiar", note: "Quien administra ve el resultado. Solo tú puedes abrir la propuesta.",
     closed: "Ahora no se pueden conectar agentes desde aquí. Lo que hizo el tuyo sigue a la vista.",
     // `clients`, `alone`: whether there is something of a client, and something that is only of this person.
     seen: (clients, alone) => [clients && (alone ? "Cada logo es un cliente, y quien administra también lo ve." : "Cada logo es un cliente. Quien administra ve esto mismo."), alone && "Cada icono es algo solo tuyo, y quien administra no lo ve."].filter(Boolean).join(" "),
-    alone: "Solo lo ves tú", lost: "De un cliente que ya no ves", apart: "Quien administra ve lo de los clientes. Lo que es solo tuyo, no.",
+    alone: "Solo lo ves tú", mail: "Desde tu buzón", lost: "De un cliente que ya no ves", apart: "Quien administra ve los resultados de los cambios en clientes. Solo tú puedes abrir las propuestas.",
     none: "Nada en los últimos 30 días, de los clientes que ves ahora. Lo que haga saldrá aquí. Quien administra verá lo de los clientes, y no lo que es solo tuyo.",
     older: "Hay más de estos 30 días que no cabe aquí.", down: "No se ha podido leer qué ha hecho tu agente.",
   },
   everybody: {
-    mode: "Lo que hacen los agentes", read: "Lo que han consultado", asked: "Lo que han pedido cambiar", note: "Solo salen los clientes que tú puedes ver.",
+    read: "Lo que han consultado", asked: "Lo que han pedido cambiar", note: "Solo salen los clientes que tú puedes ver.",
     none: ["Ningún agente ha hecho nada", "En los últimos 30 días, de los clientes que tú puedes ver en cada aplicación."],
     older: "Hay más de estos 30 días que no cabe aquí. Abre un agente para verlo.", down: "No se ha podido leer qué han hecho los agentes.",
     gone: ["Nada de este agente", "En los últimos 30 días, de los clientes que tú puedes ver."],

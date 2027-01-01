@@ -268,6 +268,17 @@ test('my permissions over HTTP: own data only, guests 403, fails closed with 503
   // No names, emails, person ids (their own included), role or grant source.
   for (const body of [mine, other])
     assert.doesNotMatch(JSON.stringify(body), new RegExp(`${USER}|${OTHER}|${OWNER}|Persona|@|paid|admin|role|user_id|fuente|source`, 'i'));
+  const explain = '/api/bff/v1/profile-permissions';
+  assert.equal((await f.as(GUEST, explain)).status, 403);
+  assert.equal((await f.as(USER, explain + '?person=' + OTHER)).status, 400);
+  const own = await (await f.as(USER, explain)).json(), theirs = await (await f.as(OTHER, explain)).json();
+  assert.deepEqual(scope(own, 'plane', 'leer'), { all: false, clients: [f.B], origin: { kind: 'personal', by: 'Persona', at: Date.parse('2026-11-06T10:00:00Z') } });
+  assert.deepEqual(scope(own, 'clientes', 'leer').origin, { kind: 'role' });
+  assert.equal(scope(own, 'crm', 'leer').origin, undefined);
+  assert.equal(scope(theirs, 'crm', 'leer').origin.kind, 'personal');
+  assert.doesNotMatch(JSON.stringify(own), new RegExp(`${OWNER}|${OTHER}|Otra Persona|@|paid`));
+  await f.db.run('UPDATE identities SET name=$1 WHERE user_id=$2', ['missing@example.test', OWNER]);
+  assert.equal(scope(await (await f.as(USER, explain)).json(), 'plane', 'leer').origin.by, null);
   // Revocation shows at once; an unreadable exception is a no and an unreadable table is 503, never an assumed grant.
   await f.put([{ kind: 'persona', user_id: USER, app: 'anuncios', action: 'leer', clients: [] }]);
   assert.deepEqual(scope(await (await f.as(USER, path)).json(), 'anuncios', 'leer'), { all: false, clients: [] });

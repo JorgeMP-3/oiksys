@@ -69,6 +69,11 @@ From an allowed device check `https://school.music.ts.net:8471/auth/metodos` and
 
 Keep [agents](#the-door-for-agents) closed at first. To open them later, use `sudo deploy/server/oiksys open-agents school.music.ts.net:8473` (or `--agents school.music.ts.net:8473` at install). Check for the extra `8085/tcp -> 127.0.0.1:8473`, restrict access and run `sudo tailscale serve --bg --https=8473 http://127.0.0.1:8473`. Remove that route with `sudo tailscale serve --https=8473 off` before `close-agents`. If Serve runs outside the container, [take the port away](#when-serve-runs-outside-the-container) after it.
 
+The [recovery of a lost agent renewal](contracts/oiksys-mcp-connect-v1.md#a-renewal-whose-answer-was-lost)
+uses the same device address check as sign-in. Keep the third port limited to the host and use Serve directly.
+With a missing or invalid address, or a proxy from an earlier release, a repeated renewal ends the connection.
+Programs running on the server itself are inside this trust boundary. Do not expose the connector container.
+
 **For every maintenance command** use a checkout containing `deploy/server/tailnet.yaml`. Running `start` from the last checkout before private support removes the private listeners and takes the company offline. To bring it back, run `sudo deploy/server/oiksys start` from the compatible checkout. This took about a minute in testing.
 
 The installer refuses a release without private support before switching or restoring it. Keep the same name and ports when restoring. Serve routes and network permissions live outside the backup. Repeat the binding and HTTPS checks after maintenance.
@@ -130,11 +135,11 @@ sudo deploy/server/forward --remove 8473        # inside the container
 - With more than a few clients or people, [load them from a list](#fill-the-company-from-a-list).
 - In Inicio, press **Añade tu primer cliente**. The first owner of a new company sees that client in **Clientes** and **Inicio**. Open it and under **Lo que sabemos** press **Escribir**, save the text and confirm it.
 - The installer records [four personal permissions](contracts/oiksys-permisos-v1.md#the-first-owner-of-a-new-company) for all current and future clients. Find them under the owner's name in **Administración** and their history in **Registro**. An owner can change or withdraw them. An update, a restore or a restart preserves the company's choices. A later owner receives no automatic access. When changing owners, review the former owner's personal permissions too, because those remain. With them, somebody who stays as an administrator can still give an agent of the company every client.
-- The rest of the team starts without access to any client. To share the list, open **Administración**, choose a person, or a role in **Puestos**, press **Dar un permiso** and give **Clientes**, for all the clients or some of them. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, press **Cambiar** beside **Clientes**, choose **Solo estos clientes** and untick it. From then on, a client that is registered later has to be ticked for them.
-- Open **Administración** at `/equipo/` and press **Invitar**. Enter a name, address and the least privileged role needed: the page calls it **puesto**. The person receives their own invitation, which stops working when they finish. The same second factor is required for every role. Confirm delivery in the list, under **Aún no han entrado**. In the page of that person you can resend or cancel an unfinished invitation.
+- The rest of the team starts without access to any client. To share the list, open **Administración**, choose a person and press each client they are to see, or **Cambiar la lista** for all of them. For a whole role, open it in **Puestos**, press **Dar un permiso** and give **Clientes**. **This list is the limit of every application by client:** nobody has in one a client that is not here, so taking it from here takes it from all of them at once. To take one from somebody who has all, press it in their page: it says from where it disappears before you confirm. From then on, a client that is registered later has to be ticked for them.
+- Open **Administración** at `/equipo/` and write the address at the foot of the list and press **Invitar** (on a phone, also **+** at the top). Enter a name and the least privileged role needed: the page calls it **puesto**. The person receives their own invitation, which stops working when they finish. The same second factor is required for every role. Confirm delivery in the list, under **Aún no han entrado**. In the page of that person you can resend or cancel an unfinished invitation.
 - Only an owner can appoint, invite or remove an administrator, change their permissions or choose which roles administer. Existing administrators and grants stay in place after an update.
-- Choose **De fuera del equipo** directly for a guest. In the page of a person, **Cambiar si es del equipo o de fuera**, under **Más acciones**, changes an existing account on its next request.
-- Use **Quitar el acceso**, under **Más acciones**, and confirm. The portal closes the person's sessions and asks Authentik to sign them out and invalidate any unfinished enrolment. If Authentik is unavailable, the portal keeps the person disabled and retries. Reactivation waits for confirmation. It requires a fresh sign-in or, for an unfinished enrolment, a new invitation link. The account and audit history remain.
+- Choose **De fuera del equipo** directly for a guest. In the page of a person, **Cambiar si es del equipo o de fuera**, under the three dots, changes an existing account on its next request.
+- In the page of a person, press **Se va de la empresa**. It says what closes at once and what stays open until somebody closes it there. **Quitarle el acceso** does it. The portal closes the person's sessions and asks Authentik to sign them out and invalidate any unfinished enrolment. If Authentik is unavailable, the portal keeps the person disabled and retries. Reactivation waits for confirmation. It requires a fresh sign-in or, for an unfinished enrolment, a new invitation link. The account and audit history remain.
 - Nobody can disable or unlink the owner or their own account through administration. The server checks this on every order.
 - In **Mi perfil**, **Código fuente de esta versión** downloads the committed source. Guests have the same link on their page. The archive excludes the installation directory and Git history.
 - Use **Salir** on shared computers. A successful sign-out ends both the portal and Authentik sessions in that browser. If the portal reports a failure, retry before leaving.
@@ -574,7 +579,7 @@ closes. Repair the named route and repeat the missed backup.
 Then, in this order:
 
 1. In **Administración**, whoever is going to see their tasks needs **Tareas → Ver mis tareas** and **Clientes → Ver**, for the same clients.
-   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas** as well, they finish theirs from Inicio.
+   A client that is not in their list «Clientes» gives no tasks, and the same page says who is missing one. With **Terminar mis tareas y cambiar su día** as well, they finish theirs from Inicio, and their agent can prepare both things.
    With **Pasar mis tareas a otra persona**, they hand over one that is only theirs, from its page. Whoever receives it needs to have connected their account, to be in that project of Plane and to see that client in Tareas.
    With **Crear y copiar tareas**, they create in the clients where they also have **Ver mis tareas**, once there is [a file with the kinds](#the-kinds-of-piece-in-tareas).
 2. In **Tareas**, whoever administers links each client to its project of Plane, with **Enlazar con Plane** in the notice that says how many have none. It asks for the address of the project, as the browser shows it in Plane.
@@ -644,6 +649,9 @@ An installation that already has Tareas gets the one of a new release in this or
 
 The release includes **Buzón** (`mail`) in `deploy/mail`. Each person connects their own mailbox in `/buzon/` and can ask their agent «¿Qué me han escrito hoy?», «¿Qué me ha escrito Luis?», «Dile que sí» and «Escribe a Inés que las fotos son el viernes».
 IMAP never marks a message as read. The original body is never stored. A reply is a personal draft in Inicio until approved. Buzón needs [the door for agents](#the-door-for-agents) open.
+
+From 1.8 each person can see the [last five exchanges](contracts/oiksys-mail-v1.md#the-last-messages-with-a-client) with contacts on a client card.
+IMAP needs the special-use flag `\Sent` to find sent mail. Shared mailboxes are excluded. Grant `mail.recent@1` separately in **Mi perfil → Tu agente** to let that agent see both directions. Existing inbox grants keep their scope.
 **It has been tested with invented mail servers and never with a real account.** Without a password, see [Google](#the-mail-of-google-without-a-password) and [Microsoft 365](#the-mail-of-microsoft-365).
 
 It reads through IMAP and sends through SMTP on port 465, both with TLS from the first byte, with the address and one password of each person. This is separate from the invitation relay.
@@ -719,7 +727,7 @@ To choose who may connect their mailbox, in **Enterprise applications** each reg
 
 An agent can read and write in a program of outside that has an MCP, with the account of each person and after their yes. The package is **only a card**, one `oiksys-modulo.json` with no `server/`: what runs is of the release.
 [The contract](contracts/oiksys-outside-mcp-v1.md) says what a card has. It needs [the door for agents](#the-door-for-agents) open.
-**It has been tested with invented programs, and never with a real one.** The release brings one card, [the one of Slack](#slack).
+**It has been tested with invented programs, and never with a real one.** The release brings cards for [Slack](#slack) and [Canva](#canva).
 
 ```sh
 deploy/server/oiksys review-app /root/canales
@@ -762,15 +770,17 @@ Then, in this order:
    ```json
    { "display_information": { "name": "OikSys" },
      "oauth_config": { "redirect_urls": ["https://PORTAL/slack/_key/return"],
-       "scopes": { "user": ["channels:read", "groups:read", "channels:history", "groups:history", "chat:write"] } },
+       "scopes": { "user": ["channels:read", "groups:read", "channels:history", "groups:history", "chat:write", "users:read", "users:read.email"] } },
      "settings": { "is_mcp_enabled": true, "token_rotation_enabled": true } }
    ```
 
    The name is what everybody reads under each message that leaves by OikSys. In **Agents**, look that **Slack Model Context Protocol (MCP) Server** is on. In **Basic Information** are the **Client ID** and the **Client Secret**. If the workspace approves its applications one by one, somebody has to approve this one too.
 3. They open **Slack** in **Aplicaciones**, in the portal, paste the two and press **Guardar**.
 4. **Conectar con Slack**, there too. Slack shows the five permissions, and the person says yes.
-5. In **Administración → Ajustes → Programas para agentes** they turn on the three actions.
+5. In **Administración → Ajustes → Programas para agentes** they turn on listing channels, reading and sending as needed.
 6. Each person connects their own account in the same page, and allows their agent in **Mi perfil → Tu agente**.
+
+**Optional, for client cards.** Only this feature needs the last two scopes in the manifest. On an existing Slack registration add those two before enabling it. Whoever administers turns on the membership action too. Each person chooses **Ver mensajes en las fichas** on their Slack page and signs in again with that same account. Their agent needs a separate permission for `slack.recent@1`. Ordinary channel reads and sending keep working without this choice. [What a client card needs from Slack](contracts/oiksys-outside-mcp-v1.md#the-channel-on-a-client-card) includes profile addresses. Where Slack gives only member IDs, this source reports that it could not be read.
 
 | What is seen | What it is |
 |---|---|
@@ -784,6 +794,32 @@ Then, in this order:
 **Taking it away.** A person, with **Desconectar** in the page of Slack, or whoever administers, by taking their permission away: their agent stops at once, and the key is erased within the hour. **In Slack, OikSys is still authorized by that person,** although nobody has the key any more, and the last one ends in 12 hours at most. To take that away too, in Slack: **Tools & settings → Manage apps → Installed Apps → OikSys → App Details → Configuration**, and there **Revoke** for one person or **Remove App** for all.
 
 A release from before this does not open with it installed: `sudo deploy/server/oiksys remove-app slack --keep-data` comes first.
+
+### Canva
+
+An agent reads the first comment of each thread on a design and proposes a new comment. The person checks the design and the words in **Inicio**. The card comes with the release. **Rehearsed only with [invented Canva](contracts/oiksys-outside-mcp-v1.md#canva).** Open [the door for agents](#the-door-for-agents) first.
+
+```sh
+sudo deploy/server/oiksys backup /root/before-canva.tar.gz
+sudo deploy/server/oiksys add-app deploy/canva --roles admin member \
+  --outside https://api.canva.com/connect/v1/mcp \
+  --sign-in https://www.canva.com https://api.canva.com
+```
+
+1. In **Administración → Personas**, open your own entry, then **Lo que no abres → Canva → Cambiar**. Turn on **Conectar una cuenta y leer comentarios con un agente**. Writing also needs **Comentar en esos diseños tras revisar cada texto** and **Tu agente → Cambiar → Proponerte cambios**. For another tester look under **Lo que no abre** and **Su agente → Cambiar → Proponerle cambios**.
+2. Open **Aplicaciones → Canva**. Copy its HTTPS return address, including any port and `/canva/_key/return`. In [Your apps](https://www.canva.com/developers/apps) choose **Create an app**. For a free test choose **Anyone on Canva** and leave it in draft. The audience cannot be changed later. Do not submit or release it. [Canva's instructions](https://www.canva.dev/docs/apps/quickstart/).
+3. **Outside Canva → Start integrating → Configuration → Integration methods**. Enable **Canva MCP** only. Save the return address under **Redirect URLs**. In **Configuration → Credentials** copy **Client ID**, press **Generate secret** and paste both into the portal. **Guardar**. The secret appears only once.
+4. **Conectar con Canva** as the maker first. Check the account and scope before agreeing. Expect design metadata and reading and writing comments. Stop if asked for more, payment or review. Each person must use their own account. OikSys cannot check which one it is.
+5. Under **Elegir qué acciones pueden usar los agentes → Qué pueden hacer en Canva**, open **Cómo la explica Canva → Pide** for each action. Check for `query`, then `design_id` and `limit`, then `design_id` and `message_plaintext`. If the search is deprecated for this connection, an argument differs or a required field is missing from the card, leave it off. Otherwise press **Activar** on each. Each person connects and allows the two Canva operations under **Mi perfil → Tu agente**.
+6. Start with a unique, short design title, two invented comments in separate threads and no mentions. Compare the answer with Canva. Ask for a new comment, check **Inicio** and press **Enviar mensaje**. Look for one new thread under the right name. Replies are out of scope. [Canva's usage policy](https://www.canva.dev/docs/apps/mcp/usage-policy/) limits reuse. The agent receives the comments and its chat may retain them. Keep model training off.
+
+| What happens | What to check |
+|---|---|
+| The maker cannot connect, or another person cannot | Check the exact return address and the MCP switch. A draft may restrict testers. `invalid_scope` points to the requested permissions. `failed: keys` with `invalid_client` may mean a registration error or a different way of sending the secret. |
+| No design, unexpected fields, no recent comment, or «No sabemos si salió» | Check the full title and Canva itself before writing or retrying. Only the first search page and first 100 threads are read, and at most 40 from 30 days reach the agent. Order on long designs is unverified. |
+| A tool differs or the answer cannot be read | Before replacing the card, inspect `sudo docker logs oiksys-app-canva-1` for [covered diagnostics](contracts/oiksys-outside-mcp-v1.md#what-the-log-says-to-whoever-corrects-the-card). Compare `offers`, `failed`, `not_understood` and `not_confirmed` with [the known differences](contracts/oiksys-outside-mcp-v1.md#canva). [Update the card](#update-an-application) and recheck actions and agent permissions. |
+
+**Desconectar** removes the person's key here. Revoke authorization in Canva as well. To remove the application use `sudo deploy/server/oiksys remove-app canva --keep-data` before returning to a release that cannot read it.
 
 ### Telegram, notices and messages by a bot of the company
 
@@ -978,6 +1014,28 @@ grants. Repeat any later removals before opening the restored host to the team.
 
 ## The door for agents
 
+**Private page drafts are off by default.** With the agent door open, run `sudo deploy/server/oiksys open-drafts`.
+Check `sudo deploy/server/oiksys status` for «Borradores privados activados» and a running rebuilder.
+In Mi perfil → Tu agente each person selects their connection and enables **Borradores** individually.
+The networkless compiler runs alone. Published tools, collector and publisher stay off unless enabled separately.
+In a five-application lab a cold start took 167 s and 1.37 GiB of disk including build cache. Allow a brief portal restart (about 4 s here).
+The services used 642 MiB before, 679 MiB idle with drafts and 1,215 MiB at peak during two successive 20 s builds.
+These working sets exclude about 0.9 GiB already in swap. The compiler alone used 16 MiB idle and peaked at 503 MiB (1 GiB limit).
+Run `sudo deploy/server/oiksys close-drafts` to hide previews and agent operations and stop the drafts-only compiler.
+Repeating either command preserves the setting. Closing and a normal update keep grants and saved drafts, including the previous preview.
+The [expiry and removal on departure](contracts/oiksys-private-pages-v1.md) still apply. An interrupted build can be retried.
+
+**Trying a draft with the author's own clients is separately off by default.** With drafts open,
+`sudo deploy/server/oiksys open-draft-clients` allows **Con mis clientes** on new builds whose
+writing connection can read client context. Check `sudo deploy/server/oiksys status` for
+«Puedes probar tus borradores con tus clientes». Read the [browser limit](contracts/oiksys-caja-v1.md#known-limit)
+before enabling it. The page sees at most the ids and names the agent can already read.
+`sudo deploy/server/oiksys close-draft-clients` returns previews to invented people. These commands
+keep the setting across updates, preserve drafts and restart the portal when drafts are open.
+The author’s choice is remembered only for that version and grant. Older drafts without a known writer
+remain private and use only invented people until rebuilt. The author finds and removes pages in Aplicaciones.
+An unused draft expires after seven days. Once used with the author's clients it lasts 60 days from each opening.
+
 People connect their own agent, such as Claude Code or Codex, to the company. The agent enters as that person and does
 nothing that they cannot do. **The door has an address of its own and is closed until you give it one.** While it is closed
 nothing of it runs, no address answers and no page speaks of it. It needs no application and no Plane.
@@ -1031,19 +1089,26 @@ for that connection and ask «¿Qué tareas tengo?». The [read](contracts/oiksy
 Plane token for the agent. Withdraw it with «Quitar permiso». Consent survives sign-out and restarts. A new connection or changed declaration starts off.
 The agent may remember earlier answers.
 
-**Reading the next appointment.** Update Citas to 1.2.0 or later. Give the same connection its separate permission
-for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
-contains the date and time in the company zone. The reason remains private.
+**Reading appointments.** Update the portal and connector, then Citas to 1.12.0 or later. In **Mi perfil → Tu agente**
+allow «Ver el día, la hora y el cliente de cada cita que veo en Citas» on the connection. Anyone who allowed
+only the next appointment must allow this wider read again. Ask «¿Qué citas tengo esta semana?» or
+«¿Cuándo viene la panadería?». The answer gives the client, date and time in the company zone. The reason remains private.
 
 **Finding what the person finds.** In **Mi perfil → Tu agente** choose «Permitir» beside «Buscar en OikSys lo mismo que encuentro yo», on each
 connection. Ask «¿Está aprobado ya el cartel de Reyes?» or «¿Qué cliente pide el número de pedido en la factura?». It answers with where it opens, and
 [only finds what that person may see](contracts/oiksys-agent-search-v1.md) at that moment. It works without any application. What is in Citas and in Campañas is found
 from 1.6.0 of each on, and the open tasks of the person from Tareas 1.14.0. Until you update one of them, the agent does not look there, and says so. Citas and Tareas need one of their own lines allowed too. **Administración → Ajustes → Programas para agentes** starts with «Búsqueda» on. Without it no agent searches.
 
+**Where something is done.** Nothing to allow: once the portal, the connector and the `Caddyfile` of this version are in place, ask «¿Cómo doy de alta un cliente?». It answers with the steps and the link of
+[the guides that this person has in Ayuda](contracts/oiksys-agent-guides-v1.md). Whoever may not add one hears who does.
+
 **What waits in Inicio.** In **Mi perfil → Tu agente** choose «Permitir» beside «Leer lo que me espera en Inicio y qué ha pasado con lo que me preparó», on each connection.
 Ask «¿Qué tengo hoy?», «¿Qué citas tengo hoy?» or «¿Qué ha pasado con lo que me preparaste?». It answers with [what that person has in Inicio](contracts/oiksys-agent-home-v1.md), in the same order and words, and changes nothing there.
 The rows of Citas and Campañas are read from 1.8.0 of each on, and those of Tareas from 1.15.0: until you update one of them, the agent says that it cannot read it. Citas and Tareas need one of their own lines allowed too.
 **Administración → Ajustes → Programas para agentes** starts with «Inicio» on. Without it no agent reads it.
+
+**What waits outside.** On the same page choose «Permitir» beside «Dejar en mi Inicio, solo para mí, lo que lee y espera mi respuesta», and beside the line that reads your mail or the channels.
+Ask «¿Cómo está todo?». What the agent finds there that waits for your answer is [in your Inicio](contracts/oiksys-left-waiting-v1.md) too, five things at most, until you press «Hecho» or seven days go by. Nobody else sees it.
 
 **Moving an appointment.** Update [Citas](#citas-the-first-application) to 1.4.2 or later. Give the person **Agentes → Editar**
 and permission to see and edit that client's appointments. On a connection that can write, allow «Preparar un cambio de día u hora
@@ -1057,9 +1122,16 @@ If that hour already has another one that the person sees, the agent says so and
 and what it is for in **Inicio**. Only «Apuntar la cita» there [makes it](contracts/oiksys-proposals-v1.md#making-an-appointment).
 
 **Giving somebody a task.** Update Tareas to 1.16.0 or later. Give the person **Agentes → Editar** and «Crear y copiar tareas» in Tareas. Whoever will have the task needs to see Tareas of that client,
-to be in its project of Plane and to have connected their account. On a connection that can write, allow «Preparar una tarea nueva para otra persona» in **Mi perfil**: it is a line of its own, and starts off.
+to be in its project of Plane and to have connected their account. On a connection that can write, allow «Preparar una tarea nueva, para mí o para otra persona» in **Mi perfil**: it is a line of its own, and starts off.
 Ask «Ponle a Luis una tarea en Cocinas Brizal: enviar el presupuesto, para el viernes». If that client already has an open one with that name, the agent says so and asks. Check the person, the client, the day and the words in **Inicio**,
 where the title and the text can be corrected. Only «Poner la tarea» there [creates it in Plane](contracts/oiksys-proposals-v1.md#giving-somebody-a-task), under that person's name. OikSys does not take it back afterwards: it is deleted in Plane.
+
+**Noting a task for oneself.** From Tareas 1.17.0 the same line does it. Update OikSys first: a portal of before does not take that package. Its words are new, so **whoever had allowed it has to allow it again,** and what was waiting because of it says so in **Inicio**. Ask «Apúntame que llame a Cocinas Brizal el jueves». **Inicio**
+says «Una tarea para ti», and «Apuntar la tarea» there creates it in Plane. It is [in their tasks and in Inicio](contracts/oiksys-proposals-v1.md#for-oneself), by its day. There is no other reminder, and a thing of no client has no place here.
+
+**Another day for their tasks.** Update OikSys first, and then Tareas to 1.18.0 or later: a portal of before does not take that package. The permission that finishes their tasks is called «Terminar mis tareas y cambiar su día» from then on, and whoever had it has both things.
+Their agent still does nothing new by itself: «Preparar un cambio de día de tareas mías» is a line of its own in **Mi perfil**, and starts off. Ask «Pásame la más urgente al lunes» or «Todo lo de hoy, a mañana». **Inicio** has each task with the day that it has and the new one,
+and only the yes there [changes it in Plane](contracts/oiksys-proposals-v1.md#another-day), under that person's name. A task of somebody else or a piece of Campañas is not moved like this.
 
 **What ends a connection, for good.** Its person or an administrator ends it in the portal. «Quitar el acceso» and `recover`
 end all those of that person, and [restoring a backup](#back-up-and-restore) ends everybody's. The next call of that

@@ -1,4 +1,4 @@
-import { programs, personalPrograms, teamLinks, handleDepartures } from "./departures.mjs";
+import { programs, personalPrograms, teamLinks, handleDepartures, leavingQuery } from "./departures.mjs";
 import { personCache } from "./person-cache.mjs";
 import { homeTiming, homeTimingRoute } from "./home-timing.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -35,6 +35,7 @@ import { Membership } from "./membership.mjs";
 import { sectionParams } from "./sections.mjs";
 import { CSP, REPORTING_ENDPOINTS, publicAssets, staticResponse } from "./serve.mjs";
 import { createIdentityHandler, withdrawClients } from './identity/routes.mjs';
+import { mailContacts } from './mail-reply.mjs';
 import { CONFIGURED, publicRoles } from "./installation-roles.mjs";
 import { IDENTITY_MODULES, CLIENT_MODULES, INSTALLED } from './modules.mjs';
 import { connect, ready } from "./db.mjs";
@@ -52,10 +53,14 @@ import { availableCapabilities, packagedCatalogue, readCatalogue } from "./capab
 import { myPermissions } from "./my-permissions.mjs";
 import { myName, myTeam } from "./my-team.mjs";
 import { myPieces } from "./my-pieces.mjs";
+import { myArrival } from "./my-arrival.mjs";
 import { myClients } from "./my-clients.mjs";
 import { createPersonalTokens } from "./personal-tokens.mjs";
+import { AgentActivity } from "./agent-activity.mjs";
 import { AgentHome } from "./agent-home.mjs";
+import { LeftWaiting, handleLeft, leftRoute } from "./left-waiting.mjs";
 import { AgentSearch } from "./agent-search.mjs";
+import { AgentGuides } from "./agent-guides.mjs";
 import { AppReads, createAppReadService } from "./app-reads.mjs";
 import { homePortal } from "./home-portal.mjs";
 import { Agents, agentsRoute, CLAUDE, connectorClient, handleAgents, readConsent } from "./agents.mjs";
@@ -64,8 +69,10 @@ import { Proposals, createListService, createMailGoneService, handleList, listRo
 import { holdsAddress } from "./characters.mjs";
 import { ContextError, ContextStore, contextRoute, createContextService, handleContext } from "./context.mjs";
 import { CARD_BODY, ClientCards, cardRoute, handleCard } from "./client-card.mjs";
+import { messageBlocks } from "./client-messages.mjs";
 import { PHOTO_BODY, handlePhoto, photoRoute, photosOf } from "./photos.mjs";
 import { RequestStore, handleRequests, requestsRoute } from "./requests.mjs";
+import { Unsent, handleUnsent, unsentRoute } from "./unsent.mjs";
 import { WorkNotices } from "./work-notices.mjs";
 import { posterSource } from "./poster-notices.mjs";
 import { telegramNotices } from "./telegram-notices.mjs";
@@ -84,6 +91,8 @@ import { createMcpPersonService } from "./identity/mcp-person.mjs";
 import { createDirectoryService } from "./directory.mjs";
 import { JevStore, createJevService } from "./jev.mjs";
 import { EventsStore, createEventsService } from "./events.mjs";
+import { PrivatePages, createDraftService, pruneDrafts } from "./private-pages.mjs";
+import { preview } from "./private-preview.mjs";
 import { PEOPLE, inventedAnswer, inventedBox, inventedPerson, inventedRoute, unanswered } from "./invented.mjs";
 import HANDED from "../public/_frame/v1/es-handed-in.js";
 import { HandedIn, TURN, accessOf, handedInRoute, handleHandedIn, trialAddress } from "./handed-in.mjs";
@@ -250,15 +259,28 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const appReads = agents && new AppReads({ context, agents, signer: config.identity?.signer, fetchImpl, noun: () => company.live().noun });
   if (agents) agents.reads = appReads;
   if (appReads && config.search) appReads.search = new AgentSearch(appReads, { now, waits: config.searchWaits, adapters: () => searchAdapters({ permissions, context, tools: publishedTools, toolPermission }) });
+  // The guides of Ayuda that are for that person, decided as in their page.
+  if (appReads) appReads.guides = new AgentGuides(appReads, { now, dist: () => company.live().dist, session: identity => ({ views: Boolean(config.views), capabilities: sessionGives(identity) }),
+    page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: config.search, views: null }) });
+  if (appReads) appReads.left = new LeftWaiting(appReads, { key: config.key, timeZone: TIME_ZONE, now });
+  // In the transaction of each permission and each role: what somebody has lost goes with it.
+  if (appReads) permissions.changed = tx => appReads.left.lost(tx);
   // What each read of Inicio is answered to an agent: the same as to the page, for the same person. Nothing of a session is here, and nothing that writes.
-  if (appReads) appReads.home = new AgentHome(appReads, { now, timeZone: TIME_ZONE, did: agentReads,
+  if (appReads) appReads.activity = new AgentActivity(appReads, { did: agentReads, requests, membership, timeZone: TIME_ZONE });
+  if (appReads) appReads.home = new AgentHome(appReads, { now, timeZone: TIME_ZONE, did: agentReads, requests,
     page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }),
-    portal: homePortal({ db, membership, permissions, context, requests, proposedTexts, problems, changes: () => changes, handedIn: () => handedIn }) });
+    portal: homePortal({ db, membership, permissions, context, requests, proposedTexts, problems, changes: () => changes, left: () => appReads.left, handedIn: () => handedIn }) });
+  if (appReads && config.pageDrafts) appReads.pages = new PrivatePages(appReads, { origin: PUBLIC_ORIGIN,
+    page: identity => pageFor({ user: identity, plane_connected: SERVICES.plane, search: false, views: null }) });
+  const draftService = createDraftService({ store: appReads?.pages, pace: config.draftPace, services: config.permissions?.services,
+    isProxy: config.identity?.isInternalRequest });
   // A list of changes of any program that declares them (oiksys.proposals.v1).
   const changes = appReads?.actions.size ? new Proposals(appReads, { hold: config.proposalHold, requests }) : null;
+  // What each person has written in Inicio and not sent (oiksys.unsent.v1). No service of an agent has it.
+  const unsentWords = new Unsent({ requests, changes });
   const listService = createListService({ store: changes, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
-  const mailGoneService = createMailGoneService({ store: changes, services: config.permissions?.services ?? null,
+  const mailGoneService = createMailGoneService({ store: changes, left: appReads?.left, services: config.permissions?.services ?? null,
     isProxy: config.identity?.isInternalRequest ?? null });
   // Finish the upgrades to membership, client lists and read consent before answering anyone.
   const membershipReady = membership.prepare().then(() => permissions.prepareList()).then(() => company.open())
@@ -459,22 +481,23 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     return wantedPlaneLinks(rows, config.planeLink.appIssuer);
   }
 
-  async function anchorPerson(tokens, map = identities) {
-    const anchor = tokens.oidc ?? { issuer: tokens.issuer, subject: tokens.subject, user_id: tokens.user?.id };
-    const person = map && await map.resolve(anchor.issuer, anchor.subject);
-    return person && person.id === anchor.user_id && (!tokens.oidc || person.plane_user_id === tokens.user?.id) ? person : null;
+  async function anchorPerson(tokens, transactionMap) {
+    const map = transactionMap ?? identities;
+    const anchor = tokens.oidc ?? { issuer: tokens.issuer, subject: tokens.subject, user_id: tokens.user?.id, generation: tokens.linkGeneration };
+    const person = map && await map.resolve(anchor.issuer, anchor.subject, { anchor, lock: Boolean(transactionMap) });
+    return person && (!tokens.oidc || person.plane_user_id === tokens.user?.id) ? person : null;
   }
   // Who a session is in OikSys. With only Plane's sign-in, the person that account is linked to; null if there is none.
-  async function ownId({ user, tokens }) {
-    const [person] = await db.query(tokens.provider === OIDC || tokens.oidc || tokens.provider === "emergency"
+  async function ownId({ user, tokens }, handle = db) {
+    const [person] = await handle.query(tokens.provider === OIDC || tokens.oidc || tokens.provider === "emergency"
       ? "SELECT id FROM oiksys_users WHERE id=$1 AND status='active'"
       : "SELECT id FROM oiksys_users WHERE plane_user_id=$1 AND status='active' AND plane_link_generation IS NOT NULL", [user.id]);
     return person?.id ?? null;
   }
   // A session that is only Plane's has no anchor.
-  async function anchorHolds(tokens, map = identities) {
-    if (tokens.provider === "emergency") return Boolean(await emergencyPerson(map?.db ?? db, roles, tokens.user?.id));
-    return (tokens.provider !== OIDC && !tokens.oidc) || Boolean(await anchorPerson(tokens, map));
+  async function anchorHolds(tokens, transactionMap) {
+    if (tokens.provider === "emergency") return Boolean(await emergencyPerson(transactionMap?.db ?? db, roles, tokens.user?.id));
+    return (tokens.provider !== OIDC && !tokens.oidc) || Boolean(await anchorPerson(tokens, transactionMap));
   }
   // Whoever sends an enrolment mail proves the second factor in an OikSys sign-in, also with Plane connected. A session
   // that only comes from Plane, or an emergency one, carries no proof.
@@ -610,7 +633,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   async function connectRefusal(session) {
     if (session.user.is_guest && await connectBlocked(session.user.id)) return [403, "clients_disabled"];
     if (session.tokens.provider !== OIDC) return [409, "plane_already_connected"];
-    const person = await identities.resolve(session.tokens.issuer, session.tokens.subject);
+    const person = await anchorPerson(session.tokens);
     return person?.plane_user_id ? null : [409, "plane_not_linked"];
   }
   // An identity.v1 assertion already issued to an OIDC session looks at the map again before it is used: a
@@ -742,6 +765,14 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       const person = await permissions.person(userId, tx);
       return person?.member_type === "team" && Object.hasOwn(person.permisos, app);
     }),
+    clientMessages: (person, client, app) => permissions.snapshot(async tx => {
+      if (!(await permissions.check(person, app, "leer", null, tx)).permitido
+          || !(await permissions.check(person, "clientes", "leer", client, tx)).permitido) return null;
+      const [user] = await tx.query("SELECT agents_generation FROM oiksys_users WHERE id=$1", [person]);
+      const [row] = await tx.query("SELECT name FROM oiksys_clients WHERE id=$1 AND state='active'", [client]);
+      if (!row) return null;
+      return { agents_generation: user.agents_generation, contacts: await mailContacts(tx, client), ...(app === "slack" ? { client_name: row.name } : {}) };
+    }),
     clientsPanel: config.clientsPanel ?? '0', panelClients: (...args) => permissions.identityClients(...args),
     personalTokenActive: activeToken, appReads, changes,
     capabilities: async userId => {
@@ -812,6 +843,11 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   }
   // An outage prevents reading projects on this request. It does not remove a session's Plane credentials.
   const planeConnected = session => SERVICES.plane && session.tokens.provider !== OIDC && session.tokens.provider !== "emergency";
+  // What the session says that this person may do in Ayuda and in Mi perfil. Their agent is told by the same.
+  const sessionGives = identity => ({ invitations: Boolean(invitations),
+    // Present only while they are on: the page asks for the person's tokens on this signal.
+    ...(config.personalTokens && !identity.is_guest ? { personal_tokens: true } : {}),
+    ...(agents && identity.is_guest === false ? { agents: true } : {}) });
   // Same signals as /auth/session. AccessStore.forRole has a legacy fallback to the installation seed.
   // Never apply that fallback to a personal document after an administrator may have closed a section.
   async function pageFor({ user, plane_connected, search, views: useViews }) {
@@ -833,11 +869,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
       () => teamLinks(db), undefined,
       async () => (await photosOf(db, [user.id])).get(user.id) ?? null);
     return personMenu({ matrix, user, see: id => roles.canSee(user, id, levels), readable, applications,
-      connected: plane_connected, workspace: config.workspace, search, teamTasks: grants["plane-tasks"]?.leer === "*",
-      events: config.events, gallery: Boolean(publishedTools), changes: Boolean(changes), handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
+      connected: plane_connected, workspace: config.workspace, search, teamTasks: grants["plane-tasks"]?.leer === "*", pieces: [grants.campaigns?.editar ?? []].flat().length > 0,
+      events: config.events, gallery: Boolean(publishedTools), changes: Boolean(changes), leftWaiting: Boolean(appReads?.left),
+      handedIn: Boolean(handedIn), noun: company.live().noun, ...own });
   }
-  const pageOf = session => pageFor({ user: session.user, plane_connected: planeConnected(session),
-    views: config.views, search: config.search });
+  const pageOf = async session => {
+    const page = await pageFor({ user: session.user, plane_connected: planeConnected(session), views: config.views, search: config.search });
+    if (page && config.pageDrafts && session.user.is_guest === false && session.user.role !== "client" && (session.tokens.provider === OIDC || session.tokens.oidc)) page.data.private_pages = true;
+    return page;
+  };
   async function staticFile(req, res, path, team = false, session = null) {
     // The recordings are not written again with the company: they are the ones of the installation.
     const { dist, assets } = path.endsWith(".mp4") ? company.base : company.live(), root = await realpath(dist);
@@ -890,6 +930,12 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     res.writeHead(status, { "content-type": "text/html; charset=utf-8", "content-length": page.length, "cache-control": "private, no-store" });
     res.end(req.method === "HEAD" ? undefined : page);
   }
+  const drafts = config.pageDrafts && preview({ db, now, origin: PUBLIC_ORIGIN, catalogue: currentBoxCatalogue,
+    pages: config.draftClients && config.mcpPerson && ["context:read", "identidad:person"].every(scope => config.permissions?.services?.get("mcp")?.scopes.includes(scope)) ? appReads?.pages : null,
+    sessionOf: pageSession, sheet: sheetOfPaper, render: async (session, fill) => {
+      const page = await pageOf(session), built = page && await readFile(join(company.live().dist, "_frame/v1/tool.html"), "utf8").catch(() => null);
+      return built && renderFrame(fill(built), page);
+    } });
   // /m/<name>/: the page with the box (session and permission of whoever is looking), in the new frame for the team;
   // /m/<name>/<file>.html: the document of the tool (the same); the rest of its files, public like the code of the
   // shell. Everything of the tool goes with its isolated CSP (sandbox, no network). What is not published, or they may
@@ -897,6 +943,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   async function serveTool(req, res, url, name, rest) {
     const notFound = () => !rest || rest === "/" ? errorPage(req, res, 404)
       : res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("No encontrado");
+    if (drafts && name.startsWith("~draft-")) return drafts.serve(req, res, url, name, rest, notFound);
     if (!publishedTools || !name) return notFound();
     if (handedIn && name.startsWith("~")) return serveTrial(req, res, name.slice(1), rest, notFound);
     const active = await publishedTools.active(name);
@@ -948,10 +995,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     return res.end(req.method === "HEAD" ? undefined : file.data);
   }
   // The empty sheet that a page of that folder is printed on: ours, with none of the tool's files. For whoever may open the page.
-  function sheetOfPaper(req, res, name) {
+  function sheetOfPaper(req, res, name, html = paperPage) {
     for (const [header, value] of Object.entries({ "Content-Security-Policy": paperCsp(PUBLIC_ORIGIN, name), "X-Content-Type-Options": "nosniff", ...NO_LOOKUPS })) res.setHeader(header, value);
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(paperPage) });
-    return res.end(req.method === "HEAD" ? undefined : paperPage);
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-length": Buffer.byteLength(html) });
+    return res.end(req.method === "HEAD" ? undefined : html);
   }
   // /m/~<digest>/: a version that has been handed in, for whoever administers to open it before publishing it. The
   // same box and the same policies, with the permissions of whoever is looking, and no actions. Nothing leads here from
@@ -1000,10 +1047,19 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   const server = createServer((req, res) => {
     // A request target that cannot be read as a URL (a raw «GET //») is not an address: 400 before any service
     // parses it. Every handler below may then build its URL from req.url.
-    try { new URL(req.url ?? "", "http://localhost"); }
+    let pathname;
+    try { pathname = new URL(req.url ?? "", "http://localhost").pathname; }
     catch { return res.writeHead(400, { "cache-control": "private, no-store" }).end(); }
     const host = requestHost(req);
     if (INSTALLATION.vistaHost && host === INSTALLATION.vistaHost) return previewGone(res);
+    if (drafts && (req.method === "GET" || req.method === "HEAD")) {
+      try { if (pathname.includes("%")) pathname = decodeURIComponent(pathname); }
+      catch { return res.writeHead(400, { "cache-control": "private, no-store" }).end(); }
+      if (/^\/m\/~draft-[^/]+\/.+/.test(pathname) && portalHost(host)) {
+        const status = drafts.refuseFile(pathname, req.headers);
+        if (status) return res.writeHead(status, { "cache-control": "private, no-store" }).end();
+      }
+    }
     const target = req.method === "GET" && /^\/(?:auth\/session|roles\.json|api\/profile|api\/herramientas\/v1|api\/sections\/(?:notices|notifications|inbox|plan|paid)|api\/bff\/v1\/buscar)(?:\?|$)/.test(req.url ?? "");
     const timing = target ? { start: performance.now(), entries: [] } : null;
     if (timing) {
@@ -1033,6 +1089,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
     if (req.url?.split("?")[0] === "/internal/client-registry/v1/clients") return internalRegistry(req, res);
     if (await permissionsService(req, res)) return;
     if (await appReadService(req, res)) return;
+    if (await draftService(req, res)) return;
     if (await listService(req, res)) return;
     if (await mailGoneService(req, res)) return;
     if (await contextService(req, res)) return;
@@ -1184,10 +1241,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
               // person.
               const current = await store.get(cookies(req).get(COOKIE));
               if (!current || current.id !== flow.connect || current.tokens.provider !== OIDC || current.expires <= now()) throw new OAuthError(401, "session_changed");
-              const { issuer, subject, user } = current.tokens, person = identities && await identities.resolve(issuer, subject);
-              if (!person || person.id !== user.id) throw new OAuthError(401, "identity_changed");
+              const { issuer, subject } = current.tokens, person = await anchorPerson(current.tokens);
+              if (!person) throw new OAuthError(401, "identity_changed");
               if (person.plane_user_id !== identity.id) throw new OAuthError(403, "plane_mismatch");
-              tokens.oidc = { issuer, subject, user_id: person.id, mfa: current.tokens.mfa === true, ...(current.tokens.reauthenticatedAt ? { reauthenticatedAt: current.tokens.reauthenticatedAt } : {}) };
+              tokens.oidc = { issuer, subject, user_id: person.id, generation: person.generation, mfa: current.tokens.mfa === true, ...(current.tokens.reauthenticatedAt ? { reauthenticatedAt: current.tokens.reauthenticatedAt } : {}) };
               if (await store.update(current.id, tokens) !== 1) throw new OAuthError(401, "session_changed");
               seen = { ...identity, id: person.id };
             } else seen = identity;
@@ -1294,7 +1351,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           // The local name is for display only. Keep the legacy guest flag closed.
           if (!SERVICES.plane) await tx.run("INSERT INTO identities (user_id,name,is_guest) VALUES ($1,$2,true) ON CONFLICT (user_id) DO NOTHING",
             [person.id, claims.name ?? ""]);
-          return sessions.create({ provider: OIDC, issuer: claims.issuer, subject: claims.subject,
+          return sessions.create({ provider: OIDC, issuer: claims.issuer, subject: claims.subject, linkGeneration: person.generation,
             ...(claims.sid ? { sid: claims.sid } : {}),
             user: { id: person.id }, name: claims.name, mfa: claims.mfa === true, ...(config.personalTokens && claims.reauthenticated_at !== null ? { reauthenticatedAt: claims.reauthenticated_at } : {}), ...(attempt ? { planeAutolinkAttempted: true } : {}) });
         });
@@ -1456,13 +1513,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           ...(handedIn && !identity.is_guest && identity.can_manage_roles ? { handed_in: true } : {}),
           ...(config.planeAutolink ? { plane_autolink_attempted: Boolean(session.tokens.planeAutolinkAttempted) } : {}),
           login_propio: session.tokens.provider === OIDC || Boolean(session.tokens.oidc),
-          capabilities: { invitations: Boolean(invitations), format_approvals: false,
+          capabilities: { ...sessionGives(identity), format_approvals: false,
             eventos_avisos: Boolean(config.events && see("home") && !identity.is_guest),
             herramientas: Boolean(publishedTools && !identity.is_guest),
-            // Present only while they are on: the page asks for the person's tokens on this signal.
-            ...(config.personalTokens && !identity.is_guest ? { personal_tokens: true } : {}),
-            ...(notices && !identity.is_guest && (session.tokens.provider === OIDC || session.tokens.oidc) ? { work_notices: true } : {}),
-            ...(agents && identity.is_guest === false ? { agents: true } : {}) } });
+            ...(notices && !identity.is_guest && (session.tokens.provider === OIDC || session.tokens.oidc) ? { work_notices: true } : {}) } });
         // The agents people have connected (oiksys.agent-connections.v1).
         if (agentsRoute(path)) {
           try {
@@ -1481,17 +1535,20 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            return json(res, 200, await handleList(changes, { method: req.method, search: url.search, person: await ownId(session), body: () => requestBody(req, 16_384) }));
+            const person = await ownId(session);
+            return json(res, 200, await handleList(changes, { path, method: req.method, search: url.search, person, looking: identity.id,
+              authorized: async tx => await ownId(session, tx) === person && (await tx.query("SELECT 1 FROM sessions WHERE id=$1 AND expires>$2", [session.id, now()])).length === 1,
+              body: () => requestBody(req, 16_384) }));
           } catch (error) {
             if (error instanceof ContextError) return json(res, error.status, { error: { code: error.code } });
             throw error;
           }
         }
-        if (contextRoute(path) || requestsRoute(path) || proposedTextsRoute(path)) {
+        if (contextRoute(path) || requestsRoute(path) || proposedTextsRoute(path) || unsentRoute(path) || leftRoute(path)) {
           if (session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
           res.setHeader("Cache-Control", "private, no-store");
           try {
-            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : [handleContext, context];
+            const [handle, store] = requestsRoute(path) ? [handleRequests, requests] : unsentRoute(path) ? [handleUnsent, unsentWords] : proposedTextsRoute(path) ? [handleProposedTexts, proposedTexts] : leftRoute(path) ? [handleLeft, appReads?.left] : [handleContext, context];
             const result = await handle(store, { path, search: url.search, method: req.method, identity, personId: () => ownId(session), body: () => requestBody(req),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) });
             if (store === requests && result.request && req.method === "GET") await notices?.opened(identity.id, result.request);
@@ -1509,6 +1566,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             const [handle, store, most] = cardRoute(path) ? [handleCard, cards, CARD_BODY] : [handlePhoto, { db, permissions, now }, PHOTO_BODY];
             const result = await handle(store, { path, search: url.search, method: req.method, identity, planeKnown: session.planeIdentity === true, body: () => requestBody(req, most),
               authorized: tx => currentPerson(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))) });
+            if (result.contacts && identityHandler) {
+              const blocks = await messageBlocks(result, identity.id, permissions, app => identityHandler.issueForConnection(req, res, session, app), fetchImpl);
+              if (blocks.length) result.blocks = blocks;
+            }
             if (!result.image) return json(res, 200, result);
             return res.writeHead(200, { "content-type": "image/png", "content-security-policy": "default-src 'none'; sandbox", "cross-origin-resource-policy": "same-origin" }).end(result.image);
           } catch (error) {
@@ -1587,6 +1648,16 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }
+        // Who invited this person and who gave them their clients, only to themselves (docs/contracts/oiksys-bff-my-arrival-v1.md).
+        if (path === "/api/bff/v1/my-arrival") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          let result;
+          try { result = await myArrival({ permissions, membership, roles, now }, identity, session.planeIdentity === true); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
         if (path === "/api/bff/v1/my-contacts") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (url.search) throw new OAuthError(400, "invalid_request");
@@ -1648,6 +1719,15 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, result);
         }
+        if (path === "/api/bff/v1/profile-permissions") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          if (identity.is_guest !== false || session.tokens.provider === "sonda") throw new OAuthError(403, "forbidden");
+          let result;
+          try { result = await myPermissions(permissions, identity.id, { explain: true }); } catch { throw new OAuthError(503, "unavailable"); }
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, result);
+        }
         if (path === "/api/bff/v1/buscar") {
           if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
           if (!allowSearch(session.id)) {
@@ -1680,8 +1760,9 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         if (path === "/api/admin/departures") {
           if (identity.is_guest !== false || !identity.can_manage_roles) throw new OAuthError(403, "forbidden");
           if (!["GET", "POST"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
-          if (url.search) throw new OAuthError(400, "invalid_request");
-          const result = await handleDepartures({ db, permissions, actor: identity.id, now, fetchImpl,
+          const asked = req.method === "GET" ? leavingQuery(url.search) : url.search ? null : {};
+          if (!asked) throw new OAuthError(400, "invalid_request");
+          const result = await handleDepartures({ db, permissions, actor: identity.id, now, fetchImpl, ...asked,
             input: req.method === "GET" ? undefined : await requestBody(req, 4096),
             authorized: tx => currentActor(tx, roles, identity, session.id, now(), () => anchorHolds(session.tokens, new IdentityMap({ db: tx, now }))),
             issue: target => identityHandler.issueForMembership(req, res, session, target) });
@@ -1884,6 +1965,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
             const admins = await roles.adminRoles();
             return json(res, 200, { people: (await membership.list()).map(row => ({
               user_id: row.user_id, name: holdsAddress(row.name) ? '' : row.name, is_owner: membership.owners.has(row.user_id),
+              ...(row.member_type === "client" && row.role ? { stored_role: row.role } : {}),
               owner_only: membership.owners.has(row.user_id) || admins.includes(row.role), member_type: row.member_type })) });
           }
           if (req.method !== 'PUT') throw new OAuthError(405, 'method_not_allowed');
@@ -2051,6 +2133,26 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
           res.setHeader("Cache-Control", "private, no-store");
           return json(res, 200, await handedIn.turn(identity));
         }
+        if (drafts && path === "/api/bff/v1/private-pages") {
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          if (url.search) throw new OAuthError(400, "invalid_request");
+          const list = await drafts.list(session);
+          if (!list) throw new OAuthError(404, "not_found");
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, 200, list);
+        }
+        if (drafts && path.startsWith("/api/bff/v1/private-pages/")) {
+          if (req.method === "DELETE") {
+            const [, id, revision] = /^([a-f0-9-]+)\/([a-f0-9-]+)$/.exec(path.slice("/api/bff/v1/private-pages/".length)) ?? [];
+            if (url.search || !id || !await drafts.erase(session, id, revision)) throw new OAuthError(404, "not_found");
+            return json(res, 200, { deleted: true });
+          }
+          if (req.method !== "GET") throw new OAuthError(405, "method_not_allowed");
+          const answer = await drafts.answer(session, path, url.search, req.headers["x-private-draft-view"], req.headers["x-private-draft-offer"]);
+          if (!answer) throw new OAuthError(404, "not_found");
+          res.setHeader("Cache-Control", "private, no-store");
+          return json(res, answer.status, answer.body);
+        }
         // What a version reads while it is tried as an invented person: only invented answers, and only for whoever administers.
         const invented = inventedRoute(path);
         if (invented) {
@@ -2199,9 +2301,10 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
         }
         throw new OAuthError(404, "not_found");
       }
-      if (!["GET", "HEAD"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
       const enM = path.match(/^\/m\/([^/]*)(\/.*)?$/);
-      if (publishedTools && (enM || path === "/m")) return await serveTool(req, res, url, enM?.[1] ?? "", enM?.[2] ?? "");
+      const openOwn = drafts && config.draftClients && req.method === "POST" && enM?.[1].startsWith("~draft-") && enM[2] === "/";
+      if (!openOwn && !["GET", "HEAD"].includes(req.method)) throw new OAuthError(405, "method_not_allowed");
+      if ((publishedTools || drafts) && (enM || path === "/m")) return await serveTool(req, res, url, enM?.[1] ?? "", enM?.[2] ?? "");
       // It is decided on the path already normalized: «/x/..%2Froles.json» is «/roles.json».
       const clean = posix.normalize(path), local = await store.get(cookies(req).get(COOKIE)), live = Boolean(local && local.expires > now());
       const portalPage = !extname(clean) || extname(clean) === ".html", home = clean === "/" || clean === "/index.html";
@@ -2292,7 +2395,8 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // The pruning of the notices of Eventos goes here, without looking at the flag: when it is off, what was received
   // earlier expires after 30 days too.
   const timer = setTimer(() => { flushRevocations().catch(() => {}); invitations?.drain().catch(() => {}); adoptedResends?.drain().catch(() => {}); if (mfa?.gateway) mfa.drain().catch(() => {});
-    notices?.drain().catch(() => {}); proposedTexts.prune().catch(() => {});
+    pruneDrafts(db, now()).catch(() => {});
+    notices?.drain().catch(() => {}); requests.prune().catch(() => {}); proposedTexts.prune().catch(() => {}); appReads?.left.prune().catch(() => {});
     changes?.prune().catch(() => {}); changes?.follow().catch(() => {});
     events.prune().catch(() => {}); teamActions?.recoverPending().catch(() => {}); homeTimes.tick(); company.catchUp().catch(() => {}); if (consentStore) { consentStore.expireUnassigned().catch(() => {}); consentStore.scrubTerminals().catch(() => {}); } }, 30_000).unref();
   // What somebody had said yes to goes on when the portal opens again.

@@ -73,7 +73,8 @@ export function createTalk({ now, amend, send, addressOf, problemOf, drafts, sho
     if (!ready()) return;
     const { box } = now(), problem = ["noMessage", "longMessage", "invalid"].includes(box.problem?.kind) ? null : box.problem, next = { ...box, id: box.id ?? uuid(), text, typed: true, edit: true, problem };
     keep(next);
-    amend({ box: next }, problem === box.problem);
+    // From the first letter they are theirs, and the box says it.
+    amend({ box: next }, problem === box.problem && box.typed);
   }
   /** What their agent prepared takes the place of what they were writing. */
   function use() {
@@ -93,6 +94,7 @@ export function createTalk({ now, amend, send, addressOf, problemOf, drafts, sho
     const message = box.id ?? uuid(), own = { ...box, id: message, problem: null };
     keep(own);
     amend({ busy: "saying", box: own });
+    await drafts.ready?.(key(id));
     const answer = await send(addressOf(id, `/messages/${message}`), { text, last: drawn.last }, "PUT").catch(() => null);
     if (answer?.status >= 200 && answer.status < 300) {
       drafts.set(key(id), null);
@@ -101,6 +103,12 @@ export function createTalk({ now, amend, send, addressOf, problemOf, drafts, sho
     }
     if (now()?.id !== id) return;
     const kind = problemOf(answer);
+    // They have written others in another page: they are read, and they are in the box.
+    if (kind === "corrected") {
+      await drafts.load?.().catch(() => {});
+      if (now()?.id === id) amend({ busy: null, box: { ...boxOf(now().request), problem: { kind } } });
+      return;
+    }
     // That identifier is of a message that was sent with other words, or that their agent has taken back: these words are another one.
     if (["different", "taken"].includes(kind)) {
       if (now().box.typed) { const next = { ...now().box, id: uuid() }; keep(next); amend({ box: next }); }
@@ -151,5 +159,5 @@ export function createTalk({ now, amend, send, addressOf, problemOf, drafts, sho
   }
   /** The question is answered or out of reach: what they were writing does not go anywhere. */
   function forget() { const { id, box } = now() ?? {}; if (!box) return; drafts.set(key(id), null); inBox({ id: null, text: "", typed: false, open: false, problem: null }); }
-  return { boxOf, open, edit, type, use, say, seen, drop, forget, half: (id) => Boolean(half(id)) };
+  return { boxOf, open, edit, type, use, say, seen, drop, forget, half: (id) => Boolean(half(id)), unkept: () => Boolean(now() && drafts.failed?.(key(now().id))), again: () => drafts.again?.(key(now().id)) };
 }

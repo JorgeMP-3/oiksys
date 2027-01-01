@@ -2753,11 +2753,12 @@ class Installation(unittest.TestCase):
                     self.assertIn("client, date, time, from_date, from_time", read_text)
                     self.assertIn("appointments.make@1", read_text)
                     self.assertIn("client, date, time, reason, both_at", read_text)
-                    self.assertIn("debe indicar un cliente", read_text)
-                    self.assertIn("una fila", read_text)
+                    self.assertIn("Sin indicar un cliente", read_text)
+                    self.assertIn("200 filas", read_text)
+                    self.assertIn("from_date", read_text)
                     self.assertIn("Sin texto libre", read_text)
                     self.assertIn("Todos los campos deben tener valor.", read_text)
-                    self.assertIn("Respuestas posibles: completa.", read_text)
+                    self.assertIn("Respuestas posibles: completa, incompleta.", read_text)
                 self.assertIn("Mi perfil", details)
                 command = ["oiksys", "add-app", str(directory), "--digest", digest.strip(), "--roles", *args.roles]
                 if name == "plane-tasks":
@@ -2789,7 +2790,7 @@ class Installation(unittest.TestCase):
         self.assertNotIn("Lectura para agentes", said)
         # Installed from before, without it: it is something new to confirm, and starts with an identity of its own.
         policy, before = {"roles": args.roles}, {name: value for name, value in manifest.items() if name != "agent_operations"}
-        self.assertEqual(list(module.prepare_reads(policy, manifest, before)), ["campaigns.search@1", "campaigns.home@1"])
+        self.assertEqual(list(module.prepare_reads(policy, manifest, before)), ["campaigns.search@1", "campaigns.home@1", "campaigns.activity@1"])
         self.assertRegex(policy["read_instances"]["campaigns.search@1"], "^[0-9a-f]{32}$")
 
     @patch("os.fchown")
@@ -2808,6 +2809,11 @@ class Installation(unittest.TestCase):
                 for expected in (f"Inicio para agentes «{op['purpose']}» ({name}.home@1)", op["path"], unwrapped(text["homeHow"]).strip(), unwrapped(text["homeOptIn"])):
                     self.assertIn(expected, said)
                 self.assertEqual(unwrapped(text["homeLeaves"]).strip() in said, leaves)
+                activity = next(one for one in manifest["agent_operations"] if one["tipo"] == "activity")
+                for expected in (activity["path"], activity["purpose"], name + ".activity@1", unwrapped(text["activityHow"]).strip(), unwrapped(text["activityOptIn"])):
+                    self.assertIn(expected, said)
+                if leaves:
+                    self.assertIn(activity["salida"]["query"], said)
                 for route in op.get("salida", []):
                     self.assertIn(unwrapped(f"{route['metodo']} {route['ruta']}"), said)
                 # An update from the card of before asks only for this one, and it starts off.
@@ -2823,6 +2829,14 @@ class Installation(unittest.TestCase):
         args.directory = self.state.parent / "visits"
         shutil.copytree(REPO / "deploy/appointments", args.directory)
         file = args.directory / module.MANIFEST
+        # Start with the one-client read of Citas 1.11.0.
+        original = module.read(file)
+        original["version"] = "1.11.0"
+        previous = original["agent_operations"][0]
+        previous["purpose"] = "Ver la fecha y hora de la próxima cita de un cliente"
+        previous["input"] = {"client": {"type": "string", "maxLength": 200}}
+        previous["output"].update(maxItems=1, statuses=["complete"])
+        file.write_text(json.dumps(original))
         args.digest = module.digest(file.read_bytes(), args.directory / "server")
         with redirect_stdout(StringIO()) as install:
             module.prepare(self.state, "test", args)
@@ -2840,6 +2854,10 @@ class Installation(unittest.TestCase):
         pending = self.state / ".application-change"
         self.assertNotIn("additions", module.read(pending / "plan"))
         self.assertEqual(module.policy(pending / "site"), module.policy(self.site))
+        # The real upgrade replaces just this read. The fixture below also checks a change of fields and path.
+        current = module.read(REPO / "deploy/appointments" / module.MANIFEST)
+        policy = module.policy(self.site)["appointments"]
+        self.assertEqual(list(module.prepare_reads(policy, current, original)), ["appointments.next@1"])
         op["input"] = {}
         op["path"] = "/api/citas/v1/lista"
         op["output"]["maxItems"] = 200
@@ -2890,14 +2908,14 @@ class Installation(unittest.TestCase):
                          "item, copies (client, title, due, replace (text, with))", card["input"]["copies"]["fields"]["replace"]["fields"]["text"]["help"], "título, de quién, para cuándo, etiquetas, texto. Como máximo, 40",
                          "Sale a Plane", "no lo puede deshacer", "/api/tareas/v1/hecha", "description_html, target_date", "autorizar en Mi perfil que su agente prepare",
                          "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ assignees",
-                         "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1", "tasks (item, to)", "The name of who receives it", "plane-tasks.give@1", "client, to, title, due, text, same_title", "The name of who will have it", "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ state"):
+                         "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.reschedule@1", "tasks (item, due)", "plane-tasks.search@1", "tasks (item, to)", "The name of who receives it", "plane-tasks.give@1", "client, to, title, due, text, same_title", "Leave it out if it is for the person themselves", "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ state"):
             self.assertIn(expected, said)
         prepared, done = said.split("Con el sí, lee y escribe:")[:2]
         self.assertNotIn("POST", prepared[prepared.index("Al prepararlo solo lee:"):])
         self.assertIn("POST", done)
         policies = {"read_instances": {"plane-tasks.mine@1": "a" * 32}}
         changed = module.prepare_reads(policies, manifest, previous)
-        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.give@1", "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1", "plane-tasks.home@1"])
+        self.assertEqual(list(changed), ["plane-tasks.copy@1", "plane-tasks.give@1", "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.reschedule@1", "plane-tasks.search@1", "plane-tasks.home@1", "plane-tasks.team@1", "plane-tasks.activity@1"])
         self.assertEqual(policies["read_instances"]["plane-tasks.mine@1"], "a" * 32)
         first = policies["read_instances"]["plane-tasks.copy@1"]
         # A card that asks for something else starts again without anybody's consent, and the old one is read beside it.
@@ -3871,7 +3889,7 @@ class Installation(unittest.TestCase):
         with redirect_stdout(StringIO()) as output:
             self.way_out.describe(module.read(args.directory / module.MANIFEST))
             module.prepare(state, "test", args)
-        for text in ("https://plane.example.test/demo", "GET /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/ (leer)", "(state: terminar, assignees: pasar)", "su propia clave de Plane"):
+        for text in ("https://plane.example.test/demo", "GET /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/ (leer)", "(state: terminar, assignees: pasar, target_date: terminar)", "su propia clave de Plane"):
             self.assertIn(text, unwrapped(output.getvalue()))
         module.apply(state, lambda *cmd: calls.append(cmd))
         identity = state / "identity"

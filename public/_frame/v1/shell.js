@@ -7,7 +7,7 @@ import ICONS from "./icons.js";
 import PAGES from "./pages.js";
 import { halves, menuFor, readableApps } from "./menu-model.js";
 import { menuWithView, toolPathsOf, toolsNeeded } from "./views-model.js";
-import { forget, keepPlace, openSession } from "./session.js";
+import { clearBadge, forget, keepPlace, openSession } from "./session.js";
 import { sessionProblem, signedOut } from "./session-model.js";
 import { el, icon, read } from "./dom.js";
 import { opensSearch } from "./search-open.js";
@@ -114,6 +114,7 @@ function stop(title, text, action) {
 // left is the way to sign in again, which comes back to this address. The server only takes the path back, so the rest
 // of the address (a client, a filter) waits in this tab until pre.js puts it again.
 function sessionEnded() {
+  clearBadge();
   if (rail.hasAttribute("data-open")) drawer(false, { focus: false });
   for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
   // What the person typed or read is taken out, not hidden: the search box with its results, and the dialogs, which keep
@@ -137,7 +138,7 @@ function clearModule() {
   own.replaceChildren();
   if (own.classList.contains("ok-bridge-notice")) for (const node of [...own.parentElement.children]) if (node !== own && !node.classList.contains("ok-bridge")) node.remove();
 }
-const unavailable = () => stop(t.down[0], t.down[1], el("a", { class: "ok-btn", href: location.href, text: t.retry }));
+const unavailable = (text) => stop(t.down[0], text, el("a", { class: "ok-btn", href: location.href, text: t.retry }));
 
 // The role matrix of the installation, read once per page; a failure is not remembered, so a retry asks again.
 let matrixRead;
@@ -207,12 +208,14 @@ async function loadMenu(session) {
  */
 export async function startFrame({ session: known, signal } = {}) {
   if (written) {
-    const frame = await import("./work-frame.js");
+    // A reload can interrupt the import. If the page stays, offer a retry without saying the session is open.
+    const frame = await import("./work-frame.js").catch(() => null);
+    if (!frame) { unavailable(); return null; }
     // It knows who the person is and how this page is emptied when their session ends: session.js tells it.
     frame.startFrame();
   } else wire(signal);
   let session;
-  try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(); return null; }
+  try { session = known ?? await read("/auth/session"); } catch (error) { sessionProblem(error) === "ended" ? sessionEnded() : unavailable(t.down[1]); return null; }
   const user = session.user;
   if (!written) openSession(sessionEnded);
   working = true;
@@ -239,6 +242,7 @@ export async function startFrame({ session: known, signal } = {}) {
     const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": session.csrf_token } }).catch(() => null);
     // The session may still be open: say so and leave the button to try again.
     if (!signedOut(response)) return void (logout.textContent = t.logoutFailed);
+    clearBadge();
     location.assign(HOME);
   });
   // The profile can be painted before the session and its CSRF token arrive.

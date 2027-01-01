@@ -20,7 +20,7 @@ export function programIcon(sign, label) {
   if (sign !== "apps" && Object.hasOwn(ICONS, sign)) return icon(sign);
   const name = String(label ?? "").trim(), word = name.toLocaleLowerCase("es");
   for (const [key, title] of Object.entries(T.programSigns)) if (title.toLocaleLowerCase("es") === word) return icon(key);
-  return name ? [...name][0].toLocaleUpperCase("es") : icon("apps");
+  return name ? html`<span class="ok-program-letter" aria-hidden="true">${[...name][0].toLocaleUpperCase("es")}</span>` : icon("apps");
 }
 /** @param {{ label: string, click?: (event: Event) => void, variant?: "primary" | "quiet", icon?: string, only?: boolean, type?: string, disabled?: boolean, popup?: string, about?: string, name?: string, keys?: string }} o  `only`: the icon alone, with the label for who cannot see it; `about`: which row it is of, for who hears the button without its row; `keys`: the letter that also presses it, which is drawn in the label, and then `name` is the label without it */
 export const button = ({ label: name, click, variant, icon: sign, only = false, type = "button", disabled = false, popup, about, name: heard = name, keys }) => html`<button
@@ -92,7 +92,9 @@ const HELD = ":is(a, button, input, select, textarea, summary, .ok-known):hover"
  */
 export function inHand(place, parts) {
   const { activeElement: focus } = document, topOf = (one) => one.getBoundingClientRect().top, sees = (one) => { const { top, bottom } = one.getBoundingClientRect(); return bottom > 0 && top < innerHeight; };
-  const one = [inField(focus) && focus, [...place.querySelectorAll(HELD)].at(-1), focus].find((each) => each && place.contains(each) && sees(each)) ?? [...place.querySelectorAll(parts)].find((each) => { const top = topOf(each); return top >= 0 && top < innerHeight; });
+  // A phone can keep :hover at the last tap, even after its button is gone.
+  const hovered = matchMedia("(hover: hover)").matches && [...place.querySelectorAll(HELD)].at(-1);
+  const one = [inField(focus) && focus, hovered, focus].find((each) => each && place.contains(each) && sees(each)) ?? [...place.querySelectorAll(parts)].find((each) => { const top = topOf(each); return top >= 0 && top < innerHeight; });
   const was = one && topOf(one);
   return () => {
     const pushed = one?.isConnected ? topOf(one) - was : 0;
@@ -151,9 +153,9 @@ const TYPED = ':is(textarea, input:is(:not([type]), [type="text"], [type="search
  * Only a touch that starts and ends on the dark ground closes it: neither its own empty space nor a selection that is let
  * go outside. With something written, the cross, Escape and the ground ask before losing it; «Cancelar» does not. A form
  * that keeps what is written in it says so with [data-ok-kept], and what is shown only once with [data-ok-once].
- * @param {{ title: string | (() => string), text?: string, body: (close: () => void) => unknown, giveBack?: () => boolean, closed?: () => void }} o
+ * @param {{ title: string | (() => string), text?: string | (() => string), portrait?: () => unknown, body: (close: () => void) => unknown, giveBack?: () => boolean, closed?: () => void }} o
  */
-export function ask({ title, text = "", body, giveBack = () => true, closed }) {
+export function ask({ title, text = "", portrait, body, giveBack = () => true, closed }) {
   const box = document.createElement("dialog"), id = `ok-ask-${++asked}`, close = () => box.close();
   const typed = new Map(), written = (kept = false) => [...typed].some(([field, before]) => field.isConnected && field.value !== before && (kept || !field.closest("[data-ok-kept]")));
   const outside = ({ target, clientX: x, clientY: y }) => { const { left, right, top, bottom } = box.getBoundingClientRect(); return target === box && (x < left || x > right || y < top || y > bottom); };
@@ -179,7 +181,11 @@ export function ask({ title, text = "", body, giveBack = () => true, closed }) {
     if (giveBack() && document.activeElement === document.body) (document.querySelector(".ok-panel-title") ?? document.querySelector(".ok-band-title"))?.focus({ preventScroll: true });
   });
   const draw = () => {
-    render(html`<h2 class="ok-ask-title" id=${id}>${typeof title === "function" ? title() : title}</h2>${text ? html`<p class="ok-ask-text" id="${id}-text">${text}</p>` : nothing}${leaving ? problemLine(T.leave.lost, html`<button type="button" @click=${close}>${T.leave.yes}</button>`) : nothing}${body(close)}
+    render(html`<header class="ok-ask-heading">${portrait?.()}<div>
+      <h2 class="ok-ask-title" id=${id}>${typeof title === "function" ? title() : title}</h2>
+      ${text ? html`<p class="ok-ask-text" id="${id}-text">${typeof text === "function" ? text() : text}</p>` : nothing}
+    </div></header>
+      ${leaving ? problemLine(T.leave.lost, html`<button type="button" @click=${close}>${T.leave.yes}</button>`) : nothing}${body(close)}
       <span class="ok-ask-close">${button({ label: T.close, icon: "close", only: true, variant: "quiet", click: leave })}</span>`, box);
     // It stays so: while it is being saved, its fields are only to be read.
     if (box.querySelector(TYPED)) box.classList.add("ok-writes");
@@ -205,14 +211,19 @@ export function detailRow({ key, sign, title, href, open, toggle, context, when,
 }
 
 /** Keep Escape available to the control being edited or played. */
-export function detailPanel({ section, kind, sign, title, actions = nothing, body, close }) {
+export function detailPanel({ section, kind, sign, title, actions = nothing, body, close, tabs, statement = nothing }) {
   const id = "ok-" + section + "-title";
   function escape(event) {
     if (event.key === "Escape" && !event.defaultPrevented && !event.target.closest("input, select, textarea, video")) close();
   }
-  return html`<article class="ok-panel is-${section}" ?data-do=${actions !== nothing} aria-labelledby=${id} @keydown=${escape}>
-    <header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(close)}</header>
-    <h2 class="ok-panel-title" id=${id} tabindex="-1">${title}</h2>
+  const follow = go => event => { if (plain(event)) { event.preventDefault(); go?.(); } };
+  return html`<article class="ok-panel is-${section}" ?data-tabs=${Boolean(tabs)} ?data-do=${actions !== nothing} aria-labelledby=${id} @keydown=${escape}>
+    ${tabs ? html`<nav class="ok-panel-tabs" aria-label=${tabs.label}>
+      <a href=${tabs.back} @click=${follow(close)}>${tabs.text}</a>
+      <h2 class="ok-panel-title" id=${id} tabindex="-1"><a href=${tabs.current} aria-current="page" @click=${follow(tabs.here)}>${title}</a></h2>
+    </nav>` : html`<header class="ok-panel-top"><p class="ok-panel-kind">${icon(sign)}${kind}</p>${closeButton(close)}</header>
+      <h2 class="ok-panel-title" id=${id} tabindex="-1">${title}</h2>`}
+    ${statement}
     ${actions === nothing ? nothing : html`<div class="ok-panel-do">${actions}</div>`}
     ${body}
   </article>`;
@@ -223,7 +234,8 @@ export function facts(items) {
   const known = items.filter(([, value]) => value);
   return known.length ? html`<dl class="ok-about">${known.map(([name, value, late]) => html`<div><dt>${name}</dt><dd ?data-late=${late}>${value}</dd></div>`)}</dl>` : nothing;
 }
-export const askEnd = (close, yes) => html`<div class="ok-ask-end">${button({ label: T.cancel, click: close })}${yes}</div>`;
+// Keep the way out first for initial focus, especially when confirming a deletion. The primary action is drawn on the left.
+export const askEnd = (close, yes, label = T.cancel) => html`<div class="ok-ask-end">${button({ label, variant: "quiet", click: close })}${yes}</div>`;
 
 const narrow = matchMedia("(max-width: 45rem)");
 /** Whether this is a screen of one column, as a phone has. */

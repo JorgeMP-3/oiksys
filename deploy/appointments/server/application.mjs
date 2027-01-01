@@ -14,7 +14,7 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 // The gateway waits five seconds for an answer (`timeout_s`). The questions to the portal of one request share what there is
 // before that: on a busy machine one of them can take more than two, and what is not answered was not saved.
 const LIMIT = 4500;
-const NEXT = "appointments.next@1", MOVE = "appointments.move@1", MAKE = "appointments.make@1", SEARCH = "appointments.search@1", HOME = "appointments.home@1";
+const NEXT = "appointments.next@1", MOVE = "appointments.move@1", MAKE = "appointments.make@1", SEARCH = "appointments.search@1", ACTIVITY = "appointments.activity@1", HOME = "appointments.home@1";
 // What an agent prepares here and its person says yes to.
 const CHANGES = [MOVE, MAKE];
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -53,10 +53,11 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       return { check: pass.approved_part, person: pass.sub };
     const next = agent && pass.operation === NEXT && req.method === "GET" && req.url === "/api/citas/v1/proxima";
     const search = agent && pass.operation === SEARCH && req.method === "GET" && req.url.split("?")[0] === "/api/citas/v1/buscar";
+    const activity = agent && pass.operation === ACTIVITY && req.method === "GET" && req.url === "/api/citas/v1/activity";
     const home = agent && pass.operation === HOME && req.method === "GET" && req.url === "/api/citas/v1/inicio";
     const prepare = agent && CHANGES.includes(pass.operation) && req.method === "POST" && req.url === "/api/citas/v1/propuesta";
     const execute = approved && req.method === "POST" && req.url === "/api/citas/v1/aprobada";
-    if (pass.canal !== undefined && !next && !search && !home && !prepare && !execute) throw new Refused(403, "forbidden");
+    if (pass.canal !== undefined && !next && !search && !activity && !home && !prepare && !execute) throw new Refused(403, "forbidden");
     // Read the whole request before asking again about the consent, company switch and permissions.
     const body = prepare || execute ? await bodyOf(req) : null;
     // The clients are the ones of now: the pass may have been made some seconds before the last one was registered.
@@ -66,8 +67,24 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     // Only /me rechecks the whole approval. Nothing else may be in flight between that check and the change.
     const me = execute ? await identify() : identity;
     if (me.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
+    if (activity) {
+      if (!Array.isArray(me.clientes) || me.clientes.some(one => one.nivel !== "read" || !clientes.includes(one.id))
+          || !Number.isSafeInteger(me.input?.start) || !Number.isSafeInteger(me.input.end)) throw new Refused(403, "forbidden");
+      return { activity: me.input, clients: me.clientes };
+    }
     // The search of the portal and Inicio, for an agent (docs/contracts/oiksys-agent-search-v1.md, oiksys-agent-home-v1.md): only the clients for which the portal has let it ask.
     if (search || home) return { person: pass.sub, reads: new Set(me.clientes.map(({ id }) => id).filter((id) => clientes.includes(id))), waiting: null };
+    if (next && me.input !== undefined) {
+      // A missing client would make a complete list untrue. The portal checks the same set again before delivery.
+      if (!Array.isArray(clientes) || !Array.isArray(me.clientes) || !me.input || typeof me.input !== "object" || Array.isArray(me.input))
+        throw new Refused(403, "forbidden");
+      const visible = new Set(clientes);
+      if (me.clientes.some(one => one?.nivel !== "read" || !visible.has(one.id))) throw new Refused(403, "forbidden");
+      const clients = me.clientes.map(one => one.id);
+      // Only a private page asks for one next slot per client. Its input cannot also select a range.
+      if (isDeepStrictEqual(me.input, { by_client: true }) && clients.length) return { nextFor: clients };
+      return { clients, range: me.input };
+    }
     if (agent || approved) {
       const client = me.clientes?.[0];
       if (!Array.isArray(me.clientes) || me.clientes.length !== 1 || client?.nivel !== "read"
@@ -172,6 +189,14 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
       const opens = url.pathname === "/citas/" && ["GET", "HEAD"].includes(req.method);
       const who = await whoAsks(req.headers["x-oiksys-identity"], signal, req).catch((error) => { if (opens && error.status === 403) return null; throw error; });
       if (!who) return res.writeHead(302, { location: `/_shell/sin-acceso/${app}/` }).end();
+      if (who.activity) {
+        const { start, end } = who.activity;
+        const items = who.clients.flatMap(({ id: client }) => {
+          const rows = visits.record(client).work.filter(one => one.last);
+          return rows.map(({ id, title, due, last }) => ({ id, title, client, due, by: last.person.id, action: last.did, at: Date.parse(last.at) }));
+        }).filter(({ at }) => at >= start && at < end).sort((a, b) => b.at - a.at);
+        return json(200, { operation: ACTIVITY, items: items.slice(0, 100), more: items.length > 100, partial: false });
+      }
       if (who.check) return json(200, { items: visits.receipt(who.check, who.person) ? ["done"] : [] });
       if (who.prepare) {
         const made = who.operation === MAKE, seal = made ? visits.prepareMake(who.prepare, who.reads) : visits.prepareMove(who.prepare), { change } = seal, found = seal.busy && visits.sees(change, who.reads);
@@ -187,6 +212,8 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
         visits[operation === MAKE ? "approvedMake" : "approvedMove"](part, who.person, client, seal[0]);
         return json(200, { done: true, items: ["done"] });
       }
+      if (who.nextFor) return json(200, { operation: NEXT, status: "complete", items: visits.nextFor(who.nextFor) });
+      if (who.range) return json(200, { operation: NEXT, ...visits.times(who.clients, who.range) });
       if (who.next) {
         const next = visits.next(who.next);
         return json(200, { operation: NEXT, status: "complete", items: next ? [{ ...next, client: { id: who.next } }] : [] });

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createHelp } from "../public/_frame/v1/help-state.js";
 import { guidesFor, hasOf, matching, meantBy, placeOf } from "../public/_frame/v1/help-model.js";
 import T from "../public/_frame/v1/es-help.js";
+import { clientText } from "../public/_frame/v1/client-words.js";
 
 function page({ write, issues = [], kept = new Map(), from = "id", admin = false } = {}) {
   const sent = [], place = { search: "" };
@@ -226,8 +227,9 @@ test("a company without the module of the problems is offered none: no answer se
 test("the answers use the words of each company, and nobody reads about what they do not have", () => {
   const names = { who: "Ana", clients: "Pacientes", all: "Menú", me: "tu nombre", mine: "Te toca", arrived: "Avisos" };
   const said = (has) => guidesFor({ guides: [], tools: {} }, new Set(has), names).flatMap((group) => group.items.flatMap((one) => [one.title, one.about, ...one.steps, one.open?.[0]])).join(" ");
-  const clinic = said(["problems", "search", "clients", "administration", "tools", "tool"]);
-  assert.match(clinic, /Pacientes/);
+  // The build puts the word of the company where a text says «cliente».
+  const clinic = clientText(said(["problems", "search", "clients", "can:clients", "blocks", "administration", "tools", "tool"]), { singular: "paciente", plural: "pacientes", gender: "m" });
+  assert.match(clinic, /Pacientes.*Abre Pacientes y pulsa «Nuevo paciente»/);
   assert.doesNotMatch(clinic, /\{[a-z]+\}|\b(?:clientes?|piezas?|proyectos?|plane|leads?|gasto|concesionarios?)\b/i);
   assert.match(said(["keys", "connect_plane"]), /Plane/);
   assert.doesNotMatch(said(["approve"]), /Aprobar una pieza/);
@@ -245,7 +247,7 @@ test("each one is told how they get a permission, and nobody is sent to ask them
   for (const who of ["otra persona que administra", "quien administra"]) assert.match(last({ own: false, who }, "falta"), new RegExp(`Pídeselo a ${who}\\.$`));
   // That nobody has given it to them is not known: the company may not have it.
   assert.match(last({ own: true, who: null }, "falta"), /puede que no tengas permiso/);
-  assert.match(last({ own: true, who: null }, "alta"), /Para dar o quitar acceso, abre Administración/);
+  assert.match(last({ own: true, who: null }, "alta"), /Para que lo vea alguien más, dáselo en Administración/);
 });
 
 test("that each part of a client says which application it comes from is told where there is one", () => {
@@ -265,6 +267,19 @@ test("the first day is told with the menu of today, in every company", () => {
   const whole = { "primer-dia": "/next/guias/primer-dia/" }, given = guidesFor({ guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }], tools: {}, whole }, new Set(["guides"]), names)[0].items;
   assert.deepEqual(given.filter((one) => one.href).map((one) => [one.id, one.href]), [["primer-dia", whole["primer-dia"]]]);
   assert.doesNotMatch(T.answers["primer-dia"].flat(2).join(" "), /Bandeja|Estudio|Paid Media|Incidencias|\brol\b/);
+});
+
+test("the first guides name only the tools and controls the person can see", () => {
+  for (const wide of [true, false]) for (const tool of [true, false]) {
+    const about = { guides: [], tools: {}, wide }, data = { catalogue: [{ items: [{ id: tool ? "tool:x" : "home" }] }] };
+    const first = guidesFor(about, hasOf(data, about), { arrived: "Avisos" })[0].items;
+    const steps = id => first.find(one => one.id === id).steps.join(" ");
+    for (const id of ["primer-dia", "sitios", "falta"]) assert.equal(steps(id).includes("herramienta"), tool, id);
+    assert.equal(steps("sitios").includes("campana"), wide);
+    assert.equal(steps("sitios").includes("«Avisos», en Inicio"), !wide);
+    assert.match(steps("buscar"), wide ? /Pulsa «Buscar», arriba/ : /Pulsa «Buscar», abajo/);
+    assert.deepEqual(first.slice(-3).map(one => one.id), ["iphone", "android", "ordenador"]);
+  }
 });
 
 test("the addresses of before open what they opened, and #pedir asks for a tool", () => {
@@ -297,8 +312,14 @@ test("connecting an agent, saying yes to what it prepares and taking somebody ou
   assert.deepEqual([ids(), ids({}, { agents: true }), ids({ sources: ["changes"] }), ids(admin)], [[], ["agente"], ["aprobar"], ["baja"]]);
   // Where the agents are stopped for everybody is said to whoever can do it, and the guides of an installation to whoever has them.
   const last = (id, data, about) => of(data, about).find((one) => one.id === id).steps.join(" ");
-  assert.deepEqual([/Ajustes/.test(last("aprobar", { sources: ["changes"] })), /«Ajustes», «Programas para agentes»/.test(last("aprobar", { ...admin, sources: ["changes"] }))], [false, true]);
-  assert.deepEqual([/Conectarlo/.test(last("agente", {}, { agents: true })), /Conectarlo/.test(last("agente", {}, { agents: true, guides: [{ id: "x", group: "first", title: "", about: "", steps: [] }] }))], [false, true]);
+  assert.match(last("baja", admin), /Quien haya recibido sus clientes conserva el acceso\./);
+  assert.deepEqual([/Administración, en «Agentes»/.test(last("aprobar", { sources: ["changes"] })), /Administración, en «Agentes»/.test(last("aprobar", { ...admin, sources: ["changes"] }))], [false, true]);
+  // The profile opens in both companies. Only one has the browser instructions for ChatGPT.
+  const connect = (guides) => of({}, { agents: true, guides }).find((one) => one.id === "agente");
+  const without = connect([]), withGuide = connect([{ id: "x", group: "first", title: "", about: "", steps: [] }]);
+  for (const answer of [without, withGuide]) assert.deepEqual(answer.open, ["Abrir Tu agente", "/next/perfil/?ver=agente"]);
+  assert.doesNotMatch(without.steps.join(" "), /ChatGPT|«Ver los pasos»/);
+  assert.ok(withGuide.steps.some((step) => /ChatGPT.*«Ver los pasos»/.test(step)));
   // Until a permission is given an agent reads nothing of the applications: it is said where there is one to give. And where a task ends, only where there are tasks.
   assert.deepEqual([/«Permitir»/.test(last("agente", { sources: ["changes"] }, { agents: true })), /«Permitir»/.test(last("agente", {}, { agents: true }))], [true, false]);
   // One press gives a whole list, except the mail, that only whoever has it here reads about.

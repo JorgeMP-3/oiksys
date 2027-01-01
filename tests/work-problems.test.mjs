@@ -24,6 +24,8 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
         await mate.locator("[data-ok-who]:visible summary").click();
         await mate.getByRole("link", { name: /^Contar un problema/ }).click();
         await box(mate).getByLabel("Qué ha pasado").fill(TITLE);
+        await box(mate).getByText("Le llega a Lucía Roble. No sale de OikSys.").waitFor();
+        assert.equal(await box(mate).locator(".ok-ask-heading .ok-face").textContent(), "LR");
         assert.match(await box(mate).locator(".ok-also small").innerText(), /^Clientes · (Chrome|Safari) \d+/, "what is sent besides, as it is sent");
         await box(mate).locator('input[type="file"]').setInputFiles({ name: "capture.png", mimeType: "image/png", buffer: png({ width: 5000, height: 1000 }) });
         await box(mate).getByRole("img", { name: "La captura que se enviará" }).waitFor();
@@ -35,8 +37,10 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
 
         await as(t, "dueno", async ({ page: boss }) => {
           await row(boss).getByText("Lo cuenta").waitFor();
+          await boss.route("**/api/bff/v1/people?ids=*", (route) => route.abort());
           await go(boss, `${PROBLEMS}&abrir=${id}`);
           await boss.locator(".ok-said-picture img").evaluate((image) => image.decode());
+          assert.ok(await boss.locator(".ok-said[data-waits] .ok-face").textContent(), "the author keeps initials if photos are down");
           const [wide, tall] = await boss.locator(".ok-said-picture img").evaluate((image) => [image.naturalWidth, image.naturalHeight]);
           assert.ok(wide > 3500 && wide * tall <= 2_560_000 && Math.abs(wide / tall - 5) < 0.02, `drawn again, only as much smaller as it has to be: ${wide} × ${tall}`);
           await boss.getByLabel(/^Contestar a /).fill("Ya se puede.");
@@ -83,6 +87,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
     test("who answers second reads the first before sending, and what they wrote is still there", (t) => as(t, "empleado", async ({ page: own, api }) => {
       const { body: { item } } = await api("/api/problems/v1", "POST", { request_id: crypto.randomUUID(), kind: "problem", title: "Falta un botón", text: "", page: null, device: null, picture: null });
       await go(own, `${PROBLEMS}&abrir=${item.id}`);
+      await own.getByRole("button", { name: "Añadir algo" }).click();
       await own.getByLabel("Añadir algo").fill("En el móvil");
       await as(t, "dueno", async ({ api: admin }) => { assert.equal((await admin(`/api/problems/v1/${item.id}/messages`, "POST", { request_id: crypto.randomUUID(), revision: 1, text: "¿Cuál?", picture: null, state: null })).status, 201); });
       await own.getByRole("button", { name: "Enviar" }).click();
@@ -91,8 +96,16 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       assert.equal(await own.getByLabel("Añadir algo").inputValue(), "En el móvil");
       await own.getByRole("button", { name: "Enviar" }).click();
       await own.locator(".ok-said").getByText("En el móvil").waitFor();
-      const under = await own.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); const done = document.querySelector(".ok-done").getBoundingClientRect(), send = document.querySelector(".ok-answer [type=submit]").getBoundingClientRect(); return { covered: send.bottom > done.top && send.top < done.bottom && send.right > done.left, below: innerHeight - done.bottom }; });
-      if (!wide) assert.deepEqual(under, { covered: false, below: 0 }, "what has just been done covers nothing that cannot be brought out");
+      await own.getByRole("button", { name: "Añadir algo" }).waitFor();
+      if (!wide) {
+        const { send, top, bottom, bar } = await own.evaluate(() => {
+          scrollTo(0, document.documentElement.scrollHeight);
+          const box = (selector) => document.querySelector(selector).getBoundingClientRect(), { top, bottom } = box(".ok-done");
+          return { send: box(".ok-answer-actions button").bottom, top, bottom, bar: box(".ok-bar").top };
+        });
+        assert.ok(send <= top, "the last action can be brought above the confirmation");
+        assert.equal(bottom, bar, "the confirmation is just above the phone bar");
+      }
       if (wide) assert.equal(await own.getByRole("button", { name: "Más acciones" }).count(), 0, "somebody has answered: they cannot delete it any more");
     }));
   });

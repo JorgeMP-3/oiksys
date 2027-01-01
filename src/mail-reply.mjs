@@ -4,7 +4,9 @@ import { legible } from "./characters.mjs";
 import { UUID } from "./roles.mjs";
 import { fail, invalid, written } from "./context.mjs";
 
-export const REPLY = "mail.reply@1", LETTERS = "mail.written-by@1";
+export const REPLY = "mail.reply@1", LETTERS = "mail.written-by@1", RECENT = "mail.recent@1";
+/** Only for a client whose live permission was checked in this transaction. Never take names or addresses from the caller. */
+export const mailContacts = (tx, client) => tx.query("SELECT name, email FROM oiksys_client_contacts WHERE client_id=$1 AND email IS NOT NULL ORDER BY id", [client]);
 /** An address that the way out takes (deploy/server/mail-out/mail-out.mjs has the same one). */
 export const mailAddress = value => typeof value === "string" && value.length <= 254 && !value.includes("..")
   && /^[a-z0-9_+-][a-z0-9._+-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(value);

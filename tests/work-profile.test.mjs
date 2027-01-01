@@ -6,10 +6,10 @@ import { browsers, openOn } from "../test-support/work-browser.mjs";
 import { startExample } from "../deploy/example/server.mjs";
 import { PARTS } from "../public/_frame/v1/profile-rows.js";
 
-const LIST = ".ok-list-area:not([aria-busy]) .ok-row-main";
+const LIST = ".ok-profile:not([aria-busy]) .ok-profile-access";
 
 for (const { name, launch, context, wide } of browsers()) describe(name, { skip: launch ? false : "the engine is not installed" }, () => {
-  // One company for each browser: a menu or a key left behind would change what the next one finds.
+  // One company for each browser: a key left behind would change what the next one finds.
   let browser, demo;
   before(async () => { demo = await startExample({ port: 0, signIn: true }); browser = await launch(); });
   after(async () => { await browser?.close(); await demo?.close(); });
@@ -17,110 +17,95 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
   const panel = (page) => page.locator(".ok-panel"), title = (page) => page.locator(".ok-panel-title"), press = (place, label) => place.getByRole("button", { name: label, exact: true }).click();
   const confirm = (page, label) => press(page.locator("dialog[open]"), label);
 
-  open("each part opens, touched in the list and loaded with its own address", "/next/perfil/?rol=paid", LIST, async ({ page, origin }) => {
-    const rows = await page.locator(".ok-list-area .ok-row-main[href*='ver=']").evaluateAll((all) => all.map((row) => row.getAttribute("href")));
-    assert.deepEqual(rows.map((href) => new URLSearchParams(href.split("?")[1]).get("ver")).sort(), PARTS.filter((id) => id !== "registro").sort(), "the record of the agents is there for whoever has something in it (tests/agent-record-page.test.mjs)");
+  open("each part opens, touched in the profile and loaded with its own address", "/next/perfil/?rol=paid", LIST, async ({ page, origin }) => {
+    const rows = await page.locator(".ok-profile [data-part]").evaluateAll(all => [...new Set(all.map(row => row.dataset.part))]);
+    assert.deepEqual(rows.sort(), PARTS.filter(id => !["registro", "agente", "guardado"].includes(id)).sort());
+    assert.equal(await page.getByRole("link", { name: "Lo que se guarda de ti" }).count(), 0);
+    await page.locator(".ok-my-account").getByRole("button", { name: "Salir", exact: true }).waitFor();
     for (const href of rows) {
       await page.goto(origin + "/next/perfil/");
-      await page.locator(`.ok-row-main[href="${href}"]`).click();
+      await page.locator(`[data-part="${href}"]`).first().click();
       await title(page).waitFor();
       const said = await title(page).innerText();
+      assert.equal(await panel(page).locator("nav [aria-current=page]").innerText(), said);
+      assert.equal(await panel(page).locator(".ok-panel-kind, .ok-panel-close").count(), 0);
+      if (href === "permisos") {
+        assert.equal(said, "Qué puedes ver y por qué");
+        await panel(page).locator(".ok-my-clients a b").first().waitFor();
+        await panel(page).locator(".ok-my-programs li").first().waitFor();
+      }
       await page.reload();
       await title(page).filter({ hasText: said }).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${href}: no sideways scroll`);
     }
     await page.goto(origin + "/next/perfil/#mi-vista");
-    await title(page).filter({ hasText: "Tu menú" }).waitFor();
+    await page.waitForURL(url => url.pathname === "/next/todo/");
+    await page.goto(origin + "/next/perfil/#agente");
+    await page.locator(".ok-profile-agent").waitFor();
+    assert.equal(await page.locator(".ok-order, .ok-profile [data-ok-theme-set]").count(), 0);
   });
 
-  open("the menu is put in order, the foot stays in place, and the one of the post comes back", "/next/perfil/?rol=studio&ver=menu", ".ok-order li", async ({ page }) => {
-    const order = () => page.locator(".ok-order").first().locator("li[data-menu] b").allInnerTexts(), // The same three links for everyone.
-      menu = () => page.locator("nav.ok-bar a").allTextContents();
-    const first = await order(), before = await menu(), save = panel(page).getByRole("button", { name: "Guardar", exact: true });
-    assert.equal(first[0], "Inicio");
-    assert.equal(await save.isDisabled(), true, "there is nothing to save yet");
-    await press(panel(page), `Bajar ${first[1]}`);
-    assert.deepEqual((await order()).slice(0, 3), [first[0], first[2], first[1]]);
-    assert.deepEqual(await menu(), before, "nothing changes until it is saved");
-    await press(panel(page), `Quitar ${first[2]} del menú`);
-    await save.click();
-    await page.getByText("Tu menú, guardado").waitFor();
-    assert.deepEqual(await menu(), before);
-    await page.reload();
-    await page.locator(".ok-order li").first().waitFor();
-    assert.equal((await order())[1], first[1]);
-    assert.ok(!(await order()).includes(first[2]));
-    assert.deepEqual(await menu(), before);
-    await press(panel(page), "Volver al de tu puesto");
-    await page.getByText("Vuelves al menú de tu puesto").waitFor();
-    assert.deepEqual(await menu(), before);
-    assert.deepEqual(await order(), first);
-  });
-
-  open("a saved menu is shared, another person follows it or takes a copy, and only its owner deletes it", "/next/perfil/?rol=accounts&ver=menu", ".ok-order li", async ({ page, origin }) => {
-    const others = page.locator("details", { hasText: "Menús guardados" }), of = (text) => others.locator("li", { hasText: text }), what = wide ? "menuitem" : "button";
-    // The row first comes into sight: a list of things to do closes if the page moves under it.
-    const things = async (row) => { const opener = row.getByRole("button", { name: /^Más de/ }); await opener.scrollIntoViewIfNeeded(); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); await opener.click(); };
-    const more = async (row, label) => { await things(row); await page.getByRole(what, { name: label, exact: true }).click(); };
-    const second = await page.locator(".ok-order").first().locator("li[data-menu] b").nth(1).innerText();
-    await press(panel(page), `Quitar ${second} del menú`);
-    await press(panel(page), "Guardar");
-    await page.getByText("Tu menú, guardado").waitFor();
-    await others.locator("summary").click();
-    await more(of("Mi menú"), "Cambiar el nombre");
-    await page.locator("dialog[open]").getByLabel("Nombre", { exact: true }).fill("El de Cuentas");
-    await confirm(page, "Guardar");
-    await of("El de Cuentas").waitFor();
-    await more(of("El de Cuentas"), "Compartir con el equipo");
-    await panel(page).getByText("Este menú lo ve también tu equipo").waitFor();
-
-    await page.goto(origin + "/next/perfil/?rol=studio&ver=menu");
-    await others.locator("summary").click();
-    await things(of("El de Cuentas"));
-    assert.deepEqual(await page.locator('.ok-menu-list:visible [role="menuitem"], .ok-choices-list button').allInnerTexts(), ["Copiar a los míos"], "it is of somebody else");
-    await page.keyboard.press("Escape");
-    await press(of("El de Cuentas"), "Usar");
-    await panel(page).getByText("Usas «El de Cuentas».").waitFor();
-
-    await page.goto(origin + "/next/perfil/?rol=accounts&ver=menu");
-    await others.locator("summary").click();
-    await more(of("El de Cuentas"), "Borrar");
-    await confirm(page, "Borrar");
-    await page.getByText("Menú borrado").waitFor();
-    await page.goto(origin + "/next/perfil/?rol=studio&ver=menu");
-    await panel(page).getByText("Es el de tu puesto.").waitFor();
+  open("a person chooses the part of the photo the team sees and can keep it instead of initials", "/next/perfil/?rol=studio", LIST, async ({ page }) => {
+    const photo = page.locator(".ok-my-photo"), dialog = page.locator("dialog[open]");
+    await photo.getByRole("button", { name: /Poner una foto|Cambiar la foto/ }).click();
+    const png = await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 400, height: 200 });
+      const brush = canvas.getContext("2d");
+      brush.fillStyle = "red"; brush.fillRect(0, 0, 200, 200);
+      brush.fillStyle = "blue"; brush.fillRect(200, 0, 200, 200);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await dialog.locator("input[type=file]").setInputFiles({ name: "test.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    await dialog.getByLabel("Izquierda y derecha").press("End");
+    assert.deepEqual(await dialog.locator("canvas").evaluate(canvas => Array.from(canvas.getContext("2d").getImageData(20, 20, 1, 1).data)), [0, 0, 255, 255]);
+    const sent = page.waitForRequest(request => request.url().endsWith("/my-photo") && request.method() === "PUT");
+    await confirm(page, "Guardar la foto");
+    assert.ok((await sent).postDataJSON().png);
+    await dialog.waitFor({ state: "hidden" });
+    await press(photo, "Mejor, mis iniciales");
+    await press(page.locator(".ok-done"), "Deshacer");
+    await page.locator(".ok-profile-me > .ok-face img").waitFor();
   });
 
   open("a key is made with one press, shown once, and withdrawn", "/next/perfil/?rol=studio", LIST, async ({ page }) => {
-    const row = page.locator(".ok-row-main[href*='ver=claves']");
+    const row = page.locator("[data-part=claves]");
     await row.click();
+    await panel(page).getByText("No tienes ninguna clave activa").waitFor();
     await press(panel(page), "Crear clave");
     const secret = page.locator(".ok-secret code");
     await secret.waitFor();
     assert.match(await secret.innerText(), /^oks_pat_[\w-]{20,}$/);
     // The key is shown first, and the list is read again after it.
     await panel(page).getByRole("button", { name: "Retirar", exact: true }).waitFor();
+    await panel(page).getByText("Tienes una clave activa").waitFor();
     // It is not said again: neither when the part is closed and opened, nor when the page is loaded.
-    if (wide) await press(panel(page), "Cerrar"); else await page.goBack();
+    if (wide) await panel(page).getByRole("link", { name: "Mi perfil", exact: true }).click(); else await page.goBack();
     await row.click();
     await panel(page).getByRole("button", { name: "Retirar", exact: true }).waitFor();
     assert.equal(await secret.count(), 0);
     await press(panel(page), "Retirar");
     await page.getByText("Clave retirada").waitFor();
     await panel(page).getByText("Anteriores").waitFor();
+    await panel(page).getByText("No tienes ninguna clave activa").waitFor();
     assert.equal(await panel(page).getByRole("button", { name: "Retirar", exact: true }).count(), 0);
   });
 
   open("a post is asked for and waits, and what is stored is read whole and deleted only when it is confirmed", "/next/perfil/?rol=studio&ver=puesto", ".ok-panel-title", async ({ page, api, origin }) => {
-    await panel(page).getByText("Ahora eres").waitFor();
+    await panel(page).getByText("Tu puesto es Estudio").waitFor();
     await panel(page).getByText("Pedir otro puesto").click();
     await panel(page).getByRole("combobox", { name: "Puesto", exact: true }).selectOption({ label: "Cuentas" });
     await press(panel(page), "Pedir el cambio");
-    await panel(page).getByText("Has pedido Cuentas.").waitFor();
+    await panel(page).getByText("Has pedido Cuentas", { exact: true }).waitFor();
 
-    await page.goto(origin + "/next/perfil/?ver=guardado");
+    await page.goto(origin + "/next/perfil/");
+    await page.getByRole("link", { name: "Lo que elegiste en el portal de antes" }).click();
+    await page.waitForURL(url => url.searchParams.get("ver") === "guardado");
+    await page.reload();
     const asked = [], stored = async () => (await api("/api/profile")).body.profile;
     await panel(page).getByText("Puesto pedido", { exact: true }).waitFor();
+    const end = panel(page).locator(":scope > :last-child");
+    assert.equal(await end.locator("button").innerText(), "Borrar todo");
+    assert.equal(await end.evaluate(node => getComputedStyle(node).position), "static", "the action follows the whole list even on a phone");
     assert.match(await panel(page).innerText(), /Puesto pedido\s+Cuentas/);
     await page.route("**/api/profile", (route) => (route.request().method() === "DELETE" ? (asked.push("DELETE"), asked.length === 1 ? route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }) : route.fallback()) : route.fallback()));
     await press(panel(page), "Borrar todo");
@@ -132,11 +117,11 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     assert.equal((await stored()).proposed_role, "accounts");
     await press(panel(page), "Borrar todo");
     await confirm(page, "Borrar todo");
-    await panel(page).getByText("No hay nada guardado.").waitFor();
+    await panel(page).getByText("No queda nada de lo que elegiste en el portal de antes.").waitFor();
     assert.equal(await stored(), null);
     // The post who administers gave is as it was.
     await page.goto(origin + "/next/perfil/?ver=puesto");
-    await panel(page).getByText("Ahora eres Estudio.").waitFor();
+    await panel(page).getByText("Tu puesto es Estudio").waitFor();
   });
 
   open("what each post sees is for anybody of the team to read, without asking Administración", "/next/perfil/?rol=paid&ver=puestos", ".ok-panel select", async ({ page }) => {
@@ -145,7 +130,9 @@ for (const { name, launch, context, wide } of browsers()) describe(name, { skip:
     const options = await panel(page).locator("option").allInnerTexts();
     for (const post of options) {
       await panel(page).locator("select").selectOption({ label: post });
-      assert.match(await panel(page).innerText(), /Su menú\s+Inicio/, post);
+      assert.ok((await panel(page).locator(".ok-profile-statement").innerText()).startsWith(post + " "));
+      assert.equal(await panel(page).locator(".ok-role-doors li > span:last-child").first().innerText(), "Inicio", post);
+      assert.ok(await panel(page).locator(".ok-role-doors .ok-profile-sign").count());
     }
     assert.deepEqual(asked.filter((path) => /admin/.test(path)), []);
   });

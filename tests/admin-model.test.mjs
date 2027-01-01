@@ -1,7 +1,7 @@
 // Administración: who somebody is, what they can see and why, and what a change sends. Rules only, without a page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, onlyInPlane, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
+import { handoverOptions, handoverChanges, actionsForClient, addressOf, admits, adoptionOf, agentsOf, archivedOf, asks, clientCount, clientNamed, clientsOf, givable, groupOf, limitOf, listOf, locked, mayDo, officeChanges, onlyInPlane, onlyTheirs, outsideList, ownersOf, ownsList, peopleOf, permitBack, permitChange, permitsOf, placeOf, placeOfTab, reasons, received, roleScopes, seen, settingChanges, thingOf, topicsOf, valueOf, withinList } from "../public/_frame/v1/admin-model.js";
 import A from "../public/_frame/v1/es-admin.js";
 import { sentenceOf } from "../public/_frame/v1/admin-record.js";
 import { ACTIONS, departureOf, perform, permitValues, whyNot } from "../public/_frame/v1/admin-actions.js";
@@ -15,6 +15,15 @@ const permitsWith = (exceptions) => permitsOf({
 const ISSUER = "https://login.example/", all = { invites: true, accounts: true, factor: true, membership: true, whatsapp: true, adopted: true, departures: true, local: false };
 const permits = permitsWith({ crm: { leer: [NORTH, SOUTH] }, tableros: { editar: [SOUTH] } });
 const ana = { kind: "person", id: ANA, name: "Ana", role: "studio", status: "in", departures: [] };
+
+test("the invitation preview and the server change only the lists needed for the office", () => {
+  const project = id(7), owners = new Map([[project, NORTH]]), clients = [{ id: NORTH }, { id: SOUTH }];
+  const changes = (read, listed, known) => officeChanges({ clientes: { leer: listed }, context: { leer: known } }, { id: NORTH, read }, clients, owners);
+  assert.deepEqual(changes(true, [SOUTH], [project]), [{ app: "clientes", clients: [SOUTH, NORTH] }]);
+  assert.deepEqual(changes(true, "*", [SOUTH]), [{ app: "context", clients: [SOUTH, NORTH] }]);
+  assert.deepEqual(changes(false, "*", "*"), [{ app: "clientes", clients: [SOUTH] }]);
+  assert.deepEqual(changes(false, [SOUTH], "*"), []);
+});
 
 test("what somebody sees says why: theirs, by their role, or taken away", () => {
   const why = reasons(permits, ana);
@@ -205,6 +214,13 @@ test("whoever has an account and has never come in is in the list, with the mail
   assert.deepEqual([bea.status, groupOf(bea, null), does.adopted, does.role, does.off], ["waiting", "team", true, true, true]);
 });
 
+test("the role shown before a guest returns grants them nothing while they are outside", () => {
+  const [guest] = peopleOf({ guests: { clients: [{ id: ANA, display_name: "Ana" }] },
+    membership: { people: [{ user_id: ANA, member_type: "client", stored_role: "studio" }] } }, agency);
+  assert.deepEqual([guest.storedRole, guest.role, mayDo(guest, boss, all).permit], ["studio", null, false]);
+  assert.deepEqual(listOf(listed(), guest), []);
+});
+
 test("who has come in and nobody has said where they are from waits for somebody to say it, with Plane too", () => {
   const read = { roles: known(), guests: { clients: [] }, accounts: { identities: [{ id: ANA, status: "active", issuer: ISSUER, subject: "2", last_seen: 5 }, { id: NEW, status: "disabled" }] }, membership: { people: [{ user_id: ANA, name: "Ana", is_owner: false, member_type: null }, { user_id: NEW, name: "", member_type: null }] } };
   assert.deepEqual(peopleOf(read, agency).map((one) => [one.name, asks(one, null)]), [["Ana", "unknown"], ["Olga", null]]);
@@ -226,6 +242,14 @@ test("without accounts of its own everybody comes in with Plane: that is known, 
 test("what somebody without access will have is changed before they come back", () => {
   const may = mayDo({ ...ana, status: "out", link: { issuer: ISSUER } }, boss, all);
   assert.deepEqual([may.role, may.permit, may.on, may.off], [true, true, true, false]);
+});
+
+test("role totals leave out the office by its exact name, while it remains available to grant", () => {
+  const clients = clientsOf({ clients: [NORTH, SOUTH, client("c")].map((id, i) => ({ id, name: ["La oficina", "La Oficina", "La oficina del barrio"][i], state: "active" })) });
+  assert.equal(clients.length, 3);
+  assert.equal(clientCount(clients, "*"), 2);
+  assert.equal(clientCount(clients, [NORTH, SOUTH]), 1);
+  assert.equal(clientCount(clients, [NORTH]), 0);
 });
 
 test("a client of a permission has its name, says it is archived, and is never invented", () => {
@@ -275,6 +299,21 @@ test("the list «Clientes» is the limit of the others, and the page says it as 
   assert.deepEqual(seen(reasons(listed({ templates: { studio: { crm: { leer: "*" } } } }), ana)), []);
   assert.deepEqual([...ownersOf({ clients: [{ id: NORTH, plane_history: [PROJECT] }, { id: SOUTH }] })], [[PROJECT, NORTH]]);
   assert.equal(clientNamed({ clients: [{ id: NORTH, name: "Norte" }], archived: new Map(), has: { clients: "ready" }, permits: read }, PROJECT)[1], "Norte");
+});
+
+test("a role with personal lists describes each person's scope without giving a new member their clients", () => {
+  for (const id of ["studio", "admin"]) {
+    const role = { kind: "role", id, people: [{ ...ana, role: id }] };
+    const read = listed({ templates: { [id]: { crm: { leer: "*" } } }, exceptions: { [ANA]: { clientes: { leer: [NORTH] } } } });
+    const [list, crm, , agent] = read.apps;
+    assert.equal(limitOf(read, role, crm, "*").kind, "each");
+    assert.equal(limitOf(read, role, crm, [NORTH]).kind, "each");
+    assert.equal(limitOf(read, role, list, "*").kind, null);
+    assert.equal(limitOf(read, role, agent, "*").kind, null);
+    assert.deepEqual(limitOf(read, role.people[0], crm, "*").value, [NORTH]);
+    assert.deepEqual(outsideList(read, [role], role.people), []);
+    assert.deepEqual(limitOf(read, { kind: "role", id }, crm, "*"), { kind: "empty", value: [], clients: [] });
+  }
 });
 
 test("who has a client outside their list is named, once: the role, and each person with something of their own", () => {
@@ -330,8 +369,8 @@ test("a list that is too long says how long it may be", () => {
 
 test("the record says what the update wrote and what was done with the agents", () => {
   const read = { permits: listed(), who: (one, nobody) => one?.display_name || nobody, roleName: (role) => role, scope: (thing, value) => (value.length ? "de Norte" : ""), verb: (thing, action) => action };
-  assert.equal(sentenceOf({ kind: "permiso", action: "permission_changed", actor: { id: "bff:clients-list", display_name: null }, target: null, scope: "rol", role: "studio", app: "clientes", operation: "leer", before: null, after: [NORTH] }, read), "La actualización del portal cambió Clientes (leer) del puesto studio: antes, nada; ahora, Norte");
-  assert.equal(sentenceOf({ kind: "agente", action: "agent_ended", program: "Codex", actor: { id: ME, display_name: "Olga" }, target: { id: ANA, display_name: "Ana" } }, read), "Olga desconectó «Codex», el agente de Ana");
+  assert.deepEqual(sentenceOf({ kind: "permiso", action: "permission_changed", actor: { id: "bff:clients-list", display_name: null }, target: null, scope: "rol", role: "studio", app: "clientes", operation: "leer", before: null, after: [NORTH] }, read), { text: "La actualización del portal cambió lo que el puesto studio puede leer en Clientes", detail: "Antes, nada. Ahora, de Norte" });
+  assert.equal(sentenceOf({ kind: "agente", action: "agent_ended", program: "Codex", actor: { id: ME, display_name: "Olga" }, target: { id: ANA, display_name: "Ana" } }, read).text, "Olga desconectó «Codex», el agente de Ana");
 });
 
 test("the program and agent tabs have their own addresses and keep old settings links", () => {
@@ -340,4 +379,85 @@ test("the program and agent tabs have their own addresses and keep old settings 
     assert.deepEqual(placeOf(url), { view, open });
     assert.equal(addressOf({ view, open }), url);
   }
+});
+
+test("a saved client list only confirms access after a fresh read of an active person and all the clients", () => {
+  const view = { permits: listed(), clients: [{ id: NORTH }, { id: SOUTH }, { id: EAST }], has: { clients: "ready" } };
+  assert.equal(received(view, ana, [NORTH, SOUTH]), true);
+  assert.equal(received(view, ana, [NORTH, EAST]), false);
+  for (const person of [undefined, { ...ana, status: "out" }, { ...ana, guest: true }, { ...ana, status: "unknown" }]) assert.equal(received(view, person, [NORTH]), false);
+  assert.equal(received({ ...view, has: { clients: "down" } }, ana, [NORTH]), false);
+  assert.equal(received({ ...view, clients: [] }, ana, [NORTH]), false);
+  view.permits.invalid.add("studio|clientes|leer");
+  assert.equal(received(view, ana, [NORTH]), false);
+});
+
+test("the clients that only somebody who leaves can see, and to whom of the team they can be given", () => {
+  const list = (which) => ({ clientes: { leer: which } }), person = (n, more = {}) => ({ kind: "person", id: id(n), name: "P" + n, role: "studio", status: "in", departures: [], ...more });
+  const from = (exceptions, invalid = []) => permitsOf({ schema_version: "oiksys.permisos.v1", version: 4, actions: ["leer"], apps: [{ id: "clientes", label: "Clientes", por_cliente: true }], templates: { studio: list([]), admin: list("*") }, exceptions, invalid });
+  const people = [person(1, { role: "admin" }), person(2), person(4), person(5, { status: "out" }), person(6, { guest: true })], clients = [{ id: NORTH }, { id: SOUTH }], all = { people, clients, admins: ["admin"], ready: true };
+  const found = (exceptions, more = {}, who = people[1], invalid) => { const one = onlyTheirs(from(exceptions, invalid), who, { ...all, ...more }); return one && { clients: one.clients.map((each) => each.id), people: one.people.map((each) => each.id), admins: one.admins.length }; };
+  // Neither whoever administers, nor whoever has already left, counts as somebody who has them.
+  assert.deepEqual(found({ [id(2)]: list([NORTH, SOUTH]), [id(4)]: list([SOUTH]), [id(5)]: list("*") }), { clients: [NORTH], people: [id(4)], admins: 1 });
+  assert.deepEqual(found({ [id(2)]: list([NORTH]), [id(4)]: list("*") }).clients, []);
+  // A list that cannot be read gives nothing, and is not written over.
+  assert.deepEqual(found({ [id(2)]: list([NORTH]), [id(4)]: list("*") }, {}, people[1], [{ user_id: id(4), app: "clientes", action: "leer" }]), { clients: [NORTH], people: [], admins: 1 });
+  // Whoever administers leaves nobody without them, and without knowing who does, nothing is said.
+  assert.deepEqual(found({}, {}, people[0]).clients, []);
+  assert.equal(found({ [id(2)]: list([NORTH]) }, { admins: null }), null);
+  assert.equal(found({ [id(2)]: list([NORTH]) }, { ready: false }), null);
+});
+
+test("a handover exposes only the actions that apply to that client and recipient", () => {
+  const app = (id, roles) => ({ id, label: id, roles, por_cliente: true });
+  const permits = permitsOf({
+    schema_version: "oiksys.permisos.v1", version: 4, actions: ["leer", "editar", "aprobar"],
+    apps: [app("clientes"), app("campaigns"), app("visits"), app("other", ["admin"]), { id: "global", label: "Global" }],
+    templates: { studio: { campaigns: { leer: "*", editar: "*" }, visits: { leer: [SOUTH] }, other: { leer: "*" }, global: { leer: "*" } } },
+    exceptions: { [ANA]: { clientes: { leer: [] }, campaigns: { editar: [], aprobar: [NORTH] } } },
+  });
+  const actions = (client) => actionsForClient(permits, ana, client).map(({ app, actions }) => [app.id, actions]);
+  assert.deepEqual(actions(NORTH), [["campaigns", ["leer", "aprobar"]]]);
+  assert.deepEqual(actions(SOUTH), [["campaigns", ["leer"]], ["visits", ["leer"]]]);
+  permits.invalid.add([ANA, "campaigns", "leer"].join("|"));
+  assert.deepEqual(actions(client("c")), []);
+});
+
+test("whoever leaves loses the access first, and giving their clients never holds it back", async () => {
+  const lending = { version: 4, changes: [{ kind: "persona", user_id: ANA, app: "clientes", action: "leer", clients: [NORTH] }] }, sent = [];
+  const does = (off, put) => { sent.length = 0; return perform(async (url, body, method) => { sent.push([url, method ?? "POST"]); const answer = method === "PUT" ? put : off; if (!answer) throw new Error("cut"); return answer; }, "off", { person: ana, lending }, {}); };
+  const yes = { status: 200, body: { resultado: true } };
+  assert.equal((await does(yes, { status: 200, body: {} })).note, "given");
+  assert.deepEqual(sent, [["/api/admin/identities", "POST"], ["/api/admin/permisos", "PUT"]]);
+  // It was not given: the access has been taken away all the same. Of an answer that was lost, nothing is said.
+  assert.deepEqual([(await does(yes, { status: 409, body: {} })).ok, (await does(yes, { status: 409, body: {} })).note], [true, "moved"]);
+  assert.deepEqual([(await does(yes, null)).ok, (await does(yes, null)).note], [true, null]);
+  // Without the access taken away, nothing is given.
+  for (const off of [{ status: 503, body: {} }, { status: 200, body: { resultado: false } }]) { assert.equal((await does(off, { status: 200, body: {} })).ok, false); assert.equal(sent.length, 1); }
+});
+
+test("an unticked handover adds the list alone and a tick adds only the missing actions of that client", () => {
+  const app = (id, roles) => ({ id, label: id, roles, por_cliente: true });
+  const third = client("c"), project = id(8), other = id(9), from = { ...ana, id: NEW, role: "writer", status: "out" };
+  const permits = permitsOf({
+    schema_version: "oiksys.permisos.v1", version: 5, actions: ["leer", "editar"],
+    apps: [app("clientes"), app("tasks"), app("notes"), app("onlyFrom", ["writer"]), app("onlyTo", ["studio"]), { id: "mcp", label: "MCP" }],
+    templates: { writer: { clientes: { leer: [NORTH, SOUTH] }, tasks: { leer: "*", editar: "*" }, notes: { leer: [project] },
+      onlyFrom: { leer: "*" }, onlyTo: { leer: "*" }, mcp: { leer: "*" } },
+      studio: { tasks: { leer: [other], editar: "*" } } },
+    exceptions: { [NEW]: { tasks: { editar: [SOUTH] } }, [ANA]: { clientes: { leer: [third] }, tasks: { editar: [] } } },
+  }, { owners: new Map([[project, NORTH], [other, third]]) });
+  const row = (id, checked = false) => ({ client: { id }, checked, ...handoverOptions(permits, from, ana, id) });
+  const changes = (...rows) => handoverChanges(permits, ana, rows).map(({ app, action, clients }) => [app, action, clients]);
+  const list = ["clientes", "leer", [NORTH, SOUTH, third]];
+  assert.deepEqual(changes(row(NORTH), row(SOUTH)), [list]);
+  assert.deepEqual(changes(row(NORTH, true), row(SOUTH)), [list, ["tasks", "leer", [other, NORTH]], ["notes", "leer", [NORTH]]]);
+  assert.deepEqual(changes(row(NORTH, true), row(SOUTH, true)), [list, ["tasks", "leer", [other, NORTH, SOUTH]], ["notes", "leer", [NORTH]], ["tasks", "editar", [SOUTH]]]);
+  for (const to of [{ ...ana, guest: true }, { ...ana, kind: "agent" }, { ...ana, role: null }]) assert.deepEqual(handoverOptions(permits, from, to, NORTH).extra, []);
+  assert.deepEqual(row(client("d")).extra, []);
+  permits.templates.studio.notes = { leer: [project] };
+  permits.invalid.add("writer|tasks|leer");
+  permits.invalid.add(ANA + "|tasks|editar");
+  assert.deepEqual(changes(row(NORTH, true), row(SOUTH, true)), [list]);
+  assert.deepEqual(row(NORTH).base.map(({ app }) => app.id), ["notes"]);
 });

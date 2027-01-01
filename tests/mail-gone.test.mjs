@@ -92,6 +92,8 @@ test("whoever loses their mailbox because the company took its provider off is t
   assert.equal((await send()).status, 200);
   for (const one of [await prepare({ text: "First" }), await write()]) assert.equal(one.status, 200, JSON.stringify(one.body));
   const ids = (await list()).map(({ id }) => id), before = Date.now();
+  const cards = "/api/bff/v1/proposal-card";
+  assert.deepEqual(new Set((await member.api(cards)).body.available), new Set(ids));
   assert.equal((await owner.api(own, "DELETE")).status, 200);
   await round();
   const { lost, state } = (await member.api(ME)).body;
@@ -99,6 +101,8 @@ test("whoever loses their mailbox because the company took its provider off is t
   // The two of Inicio say that they waited and are not there any more, and nothing else of them is kept.
   const rows = await list();
   assert.deepEqual([rows.map(({ id }) => id).sort(), rows.map(({ state: how, parts: [{ state: part, outcome, reason }] }) => [how, part, outcome, reason])], [ids.sort(), Array(2).fill(["ended", "stopped", ["none"], "mailbox_gone"])]);
+  assert.deepEqual((await member.api(cards)).body.available, []);
+  for (const id of ids) assert.equal((await member.api(cards + "?id=" + id)).status, 404, "an erasure notice is not the card");
   assert.doesNotMatch(await keptOf(db, ids), said);
   assert.deepEqual(changeRows({ proposals: rows }, "Europe/Madrid").map(({ title, context, label, over }) => [title, context, label, over]).sort(), [["Un correo que esperaba tu sí", "No enviado", "No enviado", true], ["Una respuesta que esperaba tu sí", "No enviada", "No enviada", true]]);
   // Her agent hears that it ended, and not that she never connected it.
@@ -132,7 +136,7 @@ test("another application that keeps mailboxes too deletes nothing that was prep
 // In an installed company what keeps the mailboxes has no other way to the portal. The rest of these tests speak to the portal without them.
 test("the two gateways of an installed company let through what the way out of the mail asks the portal, and only so", async () => {
   const at = (path) => readFile(new URL("../deploy/server/" + path, import.meta.url), "utf8"), program = await at("mail-out/mail-out.mjs");
-  const asked = [...program.matchAll(/portal\("([\w/-]+)"( \+ id)?, \{[^}]*\}(, \{)?/g)].map(([, path, one, body]) => [body ? "POST" : "GET", "/internal/" + path + (one ? "x" : "")]);
+  const asked = [...program.matchAll(/portal\("([\w/-]+)"(?: \+ (id|query))?, \{[^}]*\}(, \{)?/g)].map(([, path, more, body]) => [body ? "POST" : "GET", "/internal/" + path + (more === "id" ? "x" : "")]);
   assert.deepEqual([...new Set(asked.map(String))].sort(), ["GET,/internal/identity/v1/me", "GET,/internal/permisos/v1/personas/x", "POST,/internal/proposals/v1/mail-gone"]);
   assert.equal(asked.length, program.match(/await portal\(|\[portal\(/g).length, "one that is written another way is not read here");
   for (const file of ["Gatewayfile", "Caddyfile"]) {

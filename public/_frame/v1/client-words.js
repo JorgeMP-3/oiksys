@@ -9,7 +9,7 @@ const feminine = {
   "todos los": "todas las", "ninguno de tus": "ninguna de tus",
 };
 // Nothing inside an address: neither «cliente.example», nor «correo@cliente.example», nor a path.
-const group = new RegExp(`(?<![\\p{L}\\p{N}_/?#@.-])(?:([yo]) (?=cliente)|(${Object.keys(feminine).join("|")}) )?(clientes?)(?: ((?:archivad|activ|cread|invitad|nuev|seleccionad|asignad|eliminad|registrad)os?))?(?![\\p{L}\\p{N}_/=@-]|\\.[\\p{L}\\p{N}])`, "giu");
+const group = new RegExp(`(?<![\\p{L}\\p{N}_/?#@.-])(?:([yo]) (?=cliente)|(${Object.keys(feminine).join("|")}) )?(clientes?)(?: ((?:archivad|activ|cread|invitad|nuev|elegid|seleccionad|asignad|eliminad|registrad)os?))?(?![\\p{L}\\p{N}_/=@-]|\\.[\\p{L}\\p{N}])`, "giu");
 // «El aula», «del aula» and «ningún aula», but «la academia», «esta aula» and «las aulas».
 const KEPT = ["el", "al", "del", "un", "algún", "ningún"];
 /** Whether a word begins with an «a» that is said stronger than the rest. */

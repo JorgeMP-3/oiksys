@@ -1,6 +1,6 @@
 # Retiring the old portal pages
 
-On 30 December 2026 the owner accepted [the removal](https://github.com/JorgeMP-3/oiksys/issues/364). The four steps were joined that day, in [block 1 of the plan](plan.md#now). Plane handles the work. It does not depend on use of Campañas or on building replacements.
+On 30 December 2026 the owner accepted [the removal](https://github.com/JorgeMP-3/oiksys/issues/364). The four steps were joined that day, in [block 1 of the plan](plan.md). Plane handles the work. It does not depend on use of Campañas or on building replacements.
 
 | Order | What leaves | What stays |
 |---|---|---|

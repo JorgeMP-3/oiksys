@@ -37,6 +37,52 @@ for (const { name, wide, launch, context } of browsers()) {
       await use(tools);
     }));
 
+    if (wide) open("the directory tabs fit inside the coloured column with three or four names", "/next/clientes/?rol=admin", async ({ page, origin }) => {
+      const tabs = page.locator(".ok-topnav > ul > li"), lead = page.locator(".ok-directory-lead"), right = node => node.getBoundingClientRect().right;
+      for (const count of [4, 3]) {
+        if (count === 3) await page.goto(origin + "/next/clientes/?rol=accounts");
+        await lead.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        assert.equal(await tabs.count(), count);
+        for (const [width, height] of [[1280, 720], [1440, 900], [3440, 1409]]) {
+          await page.setViewportSize({ width, height });
+          assert.ok(await tabs.last().evaluate(right) <= await lead.evaluate(right), `${count} tabs at ${width}`);
+        }
+      }
+    });
+
+    if (!wide) open("the office strip aligns the empty message and the latest note under its name on a phone", "/next/clientes/", async ({ page }) => {
+      const office = { id: "cl_office", name: "La oficina" }, texts = [], strip = page.locator(".ok-directory-office");
+      await page.route("**/api/bff/v1/my-clients", async route => {
+        const response = await route.fetch(), body = await response.json();
+        await route.fulfill({ response, json: { ...body, clients: [...body.clients, office] } });
+      });
+      await page.route("**/api/bff/v1/clients/cl_office/context", route => route.fulfill({ json: { schema_version: "oiksys.context.v1", client: office, texts } }));
+      const check = async words => {
+        await page.reload();
+        const title = strip.locator(".ok-directory-office-title b"), line = strip.locator(".ok-directory-office-title small"), detail = strip.getByText(words, { exact: true });
+        await detail.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        for (const width of [390, 360]) {
+          await page.setViewportSize({ width, height: 844 });
+          const text = node => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            // One box for each line: WebKit gives one for each word.
+            return [...range.getClientRects()].map(({ x, top, bottom }) => ({ x, top, bottom })).filter(({ top }, i, all) => !i || top !== all[i - 1].top);
+          };
+          const name = await title.evaluate(text), sub = await line.evaluate(text), next = await detail.evaluate(text);
+          assert.equal(name.length, 1);
+          assert.deepEqual([sub[0].x, next[0].x], [name[0].x, name[0].x]);
+          assert.ok(next[0].top >= sub.at(-1).bottom);
+        }
+      };
+      await check("Se llena con lo que preguntáis");
+      texts.push({ id: "note", version: 1, title: "Cómo se piden las vacaciones", text: "Por correo.", written_by: { id: "olga", display_name: "Olga Ejemplo" }, written_at: new Date().toISOString() });
+      await check(texts[0].title);
+      await strip.locator(".ok-face").waitFor();
+    });
+
     open("the list has the figures of each client, and what is not known is not a zero", "/next/clientes/", async ({ page }) => {
       assert.equal(await page.locator(".ok-client").count(), 5);
       await withFigures(page);
@@ -53,8 +99,9 @@ for (const { name, wide, launch, context } of browsers()) {
       const said = async (sentence) => { await page.reload(); await page.getByText(sentence, { exact: true }).waitFor(); };
       // Nobody is told to ask themselves.
       await said("No tienes acceso a Anuncios, así que la lista va sin sus cifras. Si lo necesitas, pídeselo a Berta Prueba u Olga Prueba.");
-      assert.ok(await page.locator(".ok-client").count() > 0);
-      assert.equal(await page.locator(".ok-client-head, .ok-client-total").count(), 0, "no columns without figures");
+      // On a phone the warning may arrive before the first group of clients.
+      await page.locator("[data-client-row]").first().waitFor();
+      assert.equal(await page.locator(".ok-directory-foot summary, .ok-client-head, .ok-client-total").count(), 0, "no figures or way to open them");
       await page.route("**/api/bff/v1/my-clients", (route) => route.fulfill(clients));
       await said("Tu cuenta no tiene acceso a los clientes. Si lo necesitas, pídeselo a Berta Prueba u Olga Prueba.");
       clients = { json: { schema_version: "oiksys.bff-my-clients.v1", plane_membership_known: true, clients: [] } };
@@ -157,7 +204,8 @@ for (const { name, wide, launch, context } of browsers()) {
         await down.waitFor({ state: "attached" });
         await page.locator(".ok-covered").waitFor({ state: "detached" });
       };
-      const again = async () => { await page.unroute(LIST); await down.getByRole("button", { name: "Reintentar" }).click(); await page.locator(".ok-client").first().waitFor({ state: "attached" }); };
+      // The first retry returns to the directory. The second opens the renamed client, without a list behind it.
+      const again = async () => { await page.unroute(LIST); await down.getByRole("button", { name: "Reintentar" }).click(); await down.waitFor({ state: "detached" }); };
       await page.getByRole("button", { name: "Nuevo cliente" }).click();
       await field.fill("Flores Estrella");
       await away();
@@ -231,7 +279,7 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await top(), y, "nothing moves under a finger");
       await page.mouse.up();
       if (wide) {
-        await page.locator(".ok-directory-say h1", { hasText: "Panadería Calamiga" }).waitFor();
+        await page.locator(".ok-directory-say h2", { hasText: "Panadería Calamiga" }).waitFor();
         await page.locator("[data-visit]").click();
       }
       await page.locator("#ok-client-title").getByText("Panadería Calamiga").waitFor();
@@ -298,6 +346,8 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.waitForFunction((title) => document.querySelector("#ok-client-title")?.textContent === title, alba);
       for (const again of [true, false]) {
         await act(page, wide, "Archivar");
+        const cancel = page.getByRole("dialog").getByRole("button", { name: "Cancelar" });
+        assert.ok(await cancel.evaluate((button) => document.activeElement === button), "the first Enter cannot archive a client");
         await page.getByRole("dialog").getByRole("button", { name: "Archivar" }).click();
         await client(page, alba).waitFor({ state: "detached" });
         if (!again) break;
@@ -348,6 +398,8 @@ for (const { name, wide, launch, context } of browsers()) {
         // Its cross is at the end of the first line.
         const [all, did, cross] = await Promise.all([line, line.getByText("Archivado"), line.getByRole("button", { name: "Cerrar" })].map((one) => one.boundingBox()));
         assert.ok(all.x + all.width - cross.x - cross.width < 40 && Math.abs(cross.y + cross.height / 2 - did.y - did.height / 2) < 12, `${where}: the cross, ${JSON.stringify(cross)}, beside ${JSON.stringify(did)}`);
+        // On a small phone Undo can be under the finger that just confirmed Archive. Wait out the double tap.
+        if (!wide) await page.waitForTimeout(600);
         await line.getByRole("button", { name: "Deshacer" }).click();
         await line.getByText("No se sabe si se ha guardado.").waitFor();
         assert.deepEqual(await clear(`${where}, two sentences`), []);
@@ -497,7 +549,7 @@ for (const { name, wide, launch, context } of browsers()) {
     const firstLine = async (page, words) => {
       const line = page.locator(".ok-now", { hasText: words });
       await line.waitFor();
-      const box = await line.boundingBox(), first = await page.locator(".ok-cl-do > :not(.ok-now)").first().boundingBox();
+      const box = await line.boundingBox(), first = await page.locator(".ok-cl-do > :not(.ok-now), .ok-first-start h3").first().boundingBox();
       assert.ok(box.y >= 0 && (!first || box.y + box.height <= first.y + 1), `${words}: ${JSON.stringify(box)} over ${JSON.stringify(first)}`);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
       return line;

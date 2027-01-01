@@ -3,6 +3,7 @@
 // (tests/home-state.test.mjs). A request is sent once: when nobody knows whether it was saved, it says so and the
 // person checks; it is never sent again by itself.
 import { ask } from "./session.js";
+import { LEFT } from "./left-home.js";
 import T from "./es-work.js";
 
 // Each source answers when it can. What arrives in this time is shown at once, so that nothing moves under a finger, and
@@ -28,7 +29,7 @@ export function onTheWay() {
 const REQUESTS = {
   // The module of the agents and the problems have their own route for this, and it cannot be taken back. Of a problem, up to
   // the message that was seen: one that has come since is still new.
-  seen: (row) => (row.source === "problems" ? [`/api/problems/v1/${encodeURIComponent(row.id)}/seen`, { last: row.last }] : [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}]),
+  seen: (row) => (row.source === "problems" ? [`/api/problems/v1/${encodeURIComponent(row.id)}/seen`, { last: row.last }] : row.source === "left" ? [LEFT, { id: row.id, done: true }] : [`/api/agentes/v2/notices/${encodeURIComponent(row.id)}/read`, {}]),
   // To the application of the row, where its rows are read (oiksys-work.v1, «Finishing a row of an application»).
   finish: (row) => [row.finish.url, { id: row.id, revision: row.finish.revision, done: true }],
   // To the same place, one of the answers that it offers («Answering a row of an application»). `press`: pressOf().

@@ -42,7 +42,7 @@ test("a standalone owner can grant an application without a menu its first clien
   await owner.goto("/equipo/?ver=puestos&abre=carpentry");
   const panel = owner.locator(".ok-panel"), dialog = owner.locator("dialog[open]"), pick = (name) => dialog.getByLabel(name, { exact: true });
   assert.doesNotMatch(await panel.innerText(), /Plane|Anuncios|CRM|Tableros|Citas/);
-  await panel.getByRole("button", { name: "Dar un permiso" }).click();
+  await panel.getByRole("button", { name: "Dar otra aplicación" }).click();
   const thing = dialog.locator("select");
   await thing.waitFor();
   const things = await thing.locator("option").allInnerTexts();
@@ -67,24 +67,16 @@ test("a standalone owner can grant an application without a menu its first clien
   await employee.goto("/next/perfil/?ver=permisos");
   const own = employee.locator(".ok-panel"), place = own.locator(".is-places li").filter({ hasText: "Citas" });
   await place.waitFor();
-  assert.match(await place.textContent(), /Leer/);
-  assert.doesNotMatch(await place.textContent(), /Confirmar/);
-  assert.ok((await place.locator("details").textContent()).includes(initial[0].name));
+  assert.match(await place.textContent(), /Puedes leer/);
+  assert.doesNotMatch(await place.textContent(), /confirmar/i);
+  assert.equal(await place.locator(".ok-my-scope").count(), 0, "the only client is already beside the permission");
+  await own.locator(".ok-my-clients").getByRole("link", { name: initial[0].name, exact: true }).waitFor();
   assert.doesNotMatch(await own.textContent(), /Plane|Anuncios|CRM|Tableros|MCP/);
 
-  // They put their menu in order here too, and the foot stays in place; there are no keys nor Plane to speak of.
-  await employee.goto("/next/perfil/?ver=menu");
-  const names = () => employee.locator("nav.ok-bar a").allTextContents(), before = await names();
-  assert.deepEqual(before.slice(0, 2), ["Inicio", "Clientes"]);
-  await own.getByRole("button", { name: "Quitar Clientes del menú" }).click();
-  await own.getByRole("button", { name: "Guardar", exact: true }).click();
-  await employee.getByText("Tu menú, guardado").waitFor();
-  assert.deepEqual(await names(), before);
-  await own.getByRole("button", { name: "Poner Clientes en el menú" }).waitFor();
-  await own.getByRole("button", { name: "Volver al de tu puesto" }).click();
-  await own.getByRole("button", { name: "Quitar Clientes del menú" }).waitFor();
-  assert.deepEqual(await names(), before);
-  assert.equal(await employee.locator(".ok-row-main[href*='ver=claves'], .ok-row-main[href*='ver=plane'], .ok-row-main[href*='ver=asistente']").count(), 0);
+  // There are no keys nor Plane to speak of.
+  await employee.goto("/next/perfil/");
+  await employee.locator(".ok-profile:not([aria-busy]) .ok-profile-access").waitFor();
+  assert.equal(await employee.locator("[data-part=claves], [data-part=plane], [data-part=menu]").count(), 0);
 
   // A link kept from the previous interface goes to its page here too (local-home.js), and Inicio alone stays.
   for (const [kept, page] of [["/shell/#perfil", "/next/perfil/"], ["/movil/?pwa=1#cliente", "/next/clientes/"], ["/shell/", "/next/"]]) {

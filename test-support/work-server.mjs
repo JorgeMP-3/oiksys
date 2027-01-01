@@ -55,7 +55,7 @@ export async function workServer(name, more = {}) {
     if (Object.hasOwn(pages, path)) {
       // The build gives this link a version (src/build.mjs). Without one it is a page of a module, which asks for its frame (pre.js).
       const html = pages[path]({ site: company.site, lockup }).replaceAll('"/_frame/v1/pre.js"', '"/_frame/v1/pre.js?v=example"');
-      const data = { schema_version: "oiksys-page.v1", person: { id: me, name: person }, plane: company.plane, workspace: "demo", catalogue: [], ...company.data };
+      const data = { schema_version: "oiksys-page.v1", person: { id: me, name: person }, plane: company.plane, workspace: "demo", catalogue: [{ id: "pages", items: [HOME, CLIENTS] }], ...company.data };
       return res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", "content-security-policy": CSP }).end(writeFrame(html, { person: { name: person, role: company.role }, menu: company.menu, foot: FOOT, search: true, data }));
     }
     if (path === "/auth/session") return json(200, { user: { id: me }, csrf_token: "example" });

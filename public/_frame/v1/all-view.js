@@ -88,10 +88,11 @@ function plan(app, plane, answer, status, whom) {
   </section>`;
 }
 
-export function applicationsView({ data, campaign, answered, calendar, tasks, plane, other, outside, state, load, open, visible, decisions, undo, admin, whom, team }) {
+export function applicationsView({ data, campaign, answered, calendar, tasks, plane, other, outside, state, load, open, visible, decisions, undo, admin, departure, whom, team, mine }) {
   const status = (app) => {
     const answer = state.get(app);
     if (!answer) return html`<p role="status">${T.loading}</p>`;
+    if (answer.absent) return !other.includes(app) && app.about ? html`<p>${app.about}</p>` : nothing;
     if (!answer.down && !answer.partial) return nothing;
     return html`<p class="ok-app-failed" role="status">${answer.down ? T.clients.blockDown(app.label) : t.incomplete}
       <button type="button" @click=${() => load(app)}>${T.retry}</button></p>`;
@@ -101,7 +102,6 @@ export function applicationsView({ data, campaign, answered, calendar, tasks, pl
     undo: decisions.held() ? undo : null, dismiss: decisions.held() ? decisions.flush : decisions.dismiss } : {};
   const waiting = state.get(campaign), rows = waiting?.rows?.filter(visible) ?? [], visits = state.get(calendar);
   const latest = !rows.length && !waiting?.partial ? waiting?.latest ?? [] : [];
-  const apart = [...new Set([...(tasks ? [t.plane] : []), ...outside.map((app) => app.label)])];
   return html`<div class="ok-applications ok-all-group" data-ok-all-group ?data-admin=${Boolean(admin)}>
     ${campaign ? html`<section class="ok-campaign">
       <div class="ok-campaign-words">${title(campaign, campaign.responsible && H.responsible(campaign.responsible))}${status(campaign)}
@@ -110,6 +110,7 @@ export function applicationsView({ data, campaign, answered, calendar, tasks, pl
     ${calendar ? html`<section class="ok-appointments">${title(calendar, calendar.responsible && H.responsible(calendar.responsible))}${status(calendar)}
       ${visits?.rows && (visits.rows.length || !visits.partial) ? html`<h2>${t.visits(visits.rows.length && I.dates(visits.rows.length))}</h2>${appointments(visits.rows, data.time_zone)}` : nothing}</section>` : nothing}
     <div class="ok-app-more-work">
+      ${mine.view()}
       ${tasks ? plan(tasks, plane, state.get(tasks), status, whom) : nothing}
       ${team.view(mark)}
       ${other.length ? html`<section class="ok-other-apps" aria-label=${t.others}>${other.map((app) => html`<div>
@@ -119,7 +120,7 @@ export function applicationsView({ data, campaign, answered, calendar, tasks, pl
       ${outside.length ? html`<section class="ok-app-outside">${outside.map((app) => title(app))}<small>${t.outside(outside.length)}</small></section>` : nothing}
       ${data.partial?.includes("links") ? again(t.linksDown) : nothing}
       ${!data.catalogue.some((group) => group.id !== "pages" && group.items.length) && !data.partial?.length ? html`<h2>${t.nothing}</h2>` : nothing}
-      ${admin && apart.length ? html`<p class="ok-app-left">${t.left} ${t.remove(H.list(apart))} <a href=${admin.href + "?ver=aplicaciones"}>${t.responsible}</a></p>` : nothing}
+      ${admin && (departure || departure === null) ? html`<p class="ok-app-left">${t.left} ${departure ?? nothing} <a href=${admin.href + "?ver=aplicaciones"}>${t.responsible}</a></p>` : nothing}
     </div>
   </div>${doneLine(notice)}`;
 }

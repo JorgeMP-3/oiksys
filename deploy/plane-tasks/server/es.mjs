@@ -23,6 +23,18 @@ export default {
   day,
   // Any of them is found by it in the search of the portal.
   kind: "tarea",
+  team: {
+    looking: "Mirando si el equipo lleva retraso…", open: "Todas las tareas en Plane",
+    error: "No se ha podido comprobar si el equipo lleva retraso.",
+    missing: (names) => `Falta por leer el trabajo de ${names}.`,
+    say({ late, assignees, unassigned }) {
+      if (!late) return "El equipo no tiene tareas atrasadas en tus proyectos.";
+      const what = late === 1 ? "Una tarea del equipo va con retraso" : `${late} tareas del equipo van con retraso`;
+      const who = new Intl.ListFormat("es").format(assignees);
+      if (!who) return what + (late === 1 ? " y está sin asignar." : " y están sin asignar.");
+      return what + ", de " + who + (unassigned ? " o sin asignar." : ".");
+    },
+  },
   readOnly: "Puedes consultar tus tareas. Ahora no se pueden guardar cambios ni ver las tareas que se quedaron a medias. Avisa a quien administra OikSys.",
   // A step whose turn has come, in Inicio: where its piece goes out, since when it waits, and its day. A phone shows one line, so what matters most goes first. With `most`, only the places that fit, and it is said that there are more.
   ready({ since, where }, due, today, most = Infinity) {
@@ -30,6 +42,7 @@ export default {
   },
   readyShort: ({ since, where }, today) => ["Te espera " + sinceWhen(since, today), and(where)].filter(Boolean).join(" · "),
   waits: (steps) => `Espera a ${and(steps)}`, left: (steps) => `Pasos sin terminar: ${and(steps)}`, more: (n) => `${n} más`, several: "Es de varias personas",
+  inPlane: (number) => `${number} en Plane`, sharedDay: (number) => `${number} · Nuevo día para todos`,
   // Before the yes to a copy. With its day and never «hoy»: a list may be read the day after it was prepared.
   copied: ({ at, made, total }, today) => `Ya se copió aquí el ${day(onDay(new Date(at)), today)} a ${hours(new Date(at))}${made < total ? `, con ${made} de sus ${total} tareas` : ""}. Si dices que sí, habrá otra copia.`,
   // Before the yes to a new one for somebody else.

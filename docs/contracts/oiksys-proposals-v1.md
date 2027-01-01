@@ -4,7 +4,7 @@ A connected agent can leave a change **prepared** in any program that declares i
 everything that is going to be done and says yes **once**. OikSys then does it, piece by piece, and finishes what
 was cut without asking again. An agent never says yes, by any way.
 
-**State:** Tareas 1.11.1 offers copying a piece with its steps, [saying when it was already copied](#the-same-copy-again), and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over); 1.16.0, [giving somebody a new one](#giving-somebody-a-task). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment), and 1.10.0, [making one](#making-an-appointment). (T) marks what a test proves, in
+**State:** Tareas 1.11.1 offers copying a piece with its steps, [saying when it was already copied](#the-same-copy-again), and [finishing tasks or handing them over](#finishing-tasks-and-handing-them-over); 1.18.0, [another day for them](#another-day); 1.16.0, [giving somebody a new one](#giving-somebody-a-task). Citas 1.4.0 offers [moving an appointment](#moving-an-appointment), and 1.10.0, [making one](#making-an-appointment). (T) marks what a test proves, in
 `tests/proposals-company.test.mjs` unless another one is named.
 
 ## 1. The card
@@ -71,7 +71,7 @@ steps, to other clients:
 name or the identifier of a client, and `project-item`, the identifier of a task as a read gives it, have `action`:
 the permission that the person needs there, `leer` or the one of the change. At least one of the two is needed, and
 neither can be optional. `person` is somebody of the company, by the name that the person says, who has to reach the clients named in the
-same fields: it needs a `client` or a `project-item` beside it and cannot be optional either. `optional: true` says that the rest may be missing. `help`, up to 200 characters, tells the agent what a name alone does not say.
+same fields: it needs a `client` or a `project-item` beside it. With `optional: true`, that is not accepted inside a `list` nor in a program that writes to people, a change without that name is [for whoever asks](#for-oneself). In the rest, `optional: true` says that it may be missing. `help`, up to 200 characters, tells the agent what a name alone does not say.
 Whoever installs reads it too.
 
 `review-app`, `add-app` and `update-app` show all of it before asking. Each change gets its random identifier in
@@ -117,15 +117,16 @@ program reads what there is **now** and answers what would be done. What the age
 A **part** is what is done in one go, in one client. `do` and `seal` are of the program: the portal keeps them and
 gives them back as they were. `seal` says what each thing has to be, so that the program and its way out can tell
 whether it is still what was seen. `without` says what does not go: `person`, `label`, `pictures`, `mentions` and `links`.
+`was`, only when the day is what changes, is the day that it has now, or null, and `due` the new one. It is from 1 January 2027: a portal of before does not take it, so OikSys is updated before the program.
 `notes`, that a thing may have, is up to three sentences of the program that its person should read before the yes: «Es de varias personas».
 In `who`, `name` is how the program calls that person and `person` is who they are in OikSys, or null when it does not know. When the
 input names people, each part also has `people`, the identifiers of the ones that it is for, only among the ones that were named for that client.
 
-The agent gets `{"result": "prepared", "operation", "subject", "things", "until", "clients": [{"name", "things", "without"}]}`. There
+The agent gets `{"result": "prepared", "id", "operation", "subject", "things", "until", "clients": [{"name", "things", "without"}]}`. With `id` it can [change it or take it back](#changing-it-and-taking-it-back). There
 `without` is only yes or no: who does not go, by name, is for its person, and so are the `notes`.
 
 **A name of a person.** Accents and capitals do not matter, and whole words of a name are enough when they are of only one person of the
-company: «Lucía». The whole name is read before the yes. A name is of nobody, with one same 404, `no_person`, when it is of the person who asks, when
+company: «Lucía». The whole name is read before the yes. A name is of nobody, with one same 404, `no_person`, when it is of the person who asks, unless the card lets it be [for oneself](#for-oneself), when
 somebody else is called the same or would look the same on a screen (an accent, a letter of another alphabet, a character that is not seen),
 or when that person does not reach the client in that program. The limits of lists, and then what is asked for, are looked at before any name: their refusals are
 the same whoever is named, and nothing is counted. Only when all of that is right a name is said to be of nobody, and then each one counts: six in one call are six. A right one
@@ -140,10 +141,15 @@ A no to a person is not the end of it: with `no_person` and with `cannot_receive
 
 - **Only [colleagues who see that client](oiksys-context-v1.md#who-else-sees-a-client), told to somebody who sees the same,** in the same form. Whoever asks and does not read what is known of the client gets no `instead`,
   and neither does an agent that its person has not allowed to read it (the [area `context`](oiksys-mcp-connect-v1.md#areas)). The refusal is written down as always, without the names that were told.
-- **And only who can be given it now:** the program says that they can (`able`), they reach that client in it, and their name is of them alone, so that this same change finds them. A name that leads to another no is not said.
+- Count only colleagues who can receive the task now. The program includes them in `able` and they still have access to that client in the program.
+  Suggest only names that identify a single person. Include the rest in `more`, along with those beyond the first 20 names.
+- Optional `same_name` counts those **within** `more` who share a usable name with another eligible colleague on this client.
+  For two colleagues called Nora Campos and nobody else, both name lists are empty, `more` is 2 and `same_name` is 2.
+  The agent explains that the names coincide. The person can choose in «Tareas» if the names there differ.
+  Otherwise the names in OikSys need to be distinct, for example with a second surname. No address or identifier is given.
 - It is the same whatever name was refused, so it does not say which of the reasons of `no_person` it was. What is asked for, the limits and the names that count are as before.
-- **Empty is that nobody else can.** Without `instead` it is not known: a program from before does not say it.
-- The permissions are read again after the program has answered. Whoever has lost the client meanwhile gets the 404 of a client that is not theirs, without names.
+- Only two empty name lists **and** `more: 0` mean that nobody else can. Without `instead` it is unknown.
+- The portal checks permissions and the connection again after the program answers. Losing the client or ending the connection gives 404 `not_found` without names, even if the requested name matched nobody.
 
 The program says it beside its refusal, only when a list is prepared: `{"error": {"code": "cannot_receive"}, "able": [{"client": {"id": "cl_…"}, "people": ["<uuid>"]}]}`, with a client only if
 it was named, and up to 500 people in each. Those identifiers do not go out of the portal. What is not like that counts as not said. (T, `tests/give-a-task.test.mjs`, `tests/proposals-tasks.test.mjs`.)
@@ -165,6 +171,25 @@ connection and twenty for each person, and then nothing else is prepared until t
 with its reason and without a word of what was asked for. `no_key`, `no_kinds`, `kinds_unreadable` and `sending_off` are not counted: they are of something still to be set up, and say
 nothing of what there is. Nor are `no_project` and `no_permission`, which only name clients that this person sees (T, `tests/proposals-twice.test.mjs`).
 
+### Changing it and taking it back
+
+Nobody corrects a letter only once. **While nobody has said yes, the agent that prepared something changes it, or takes it back.** «Más corto» leaves one letter, the new one, and «mejor no» leaves none (T, `tests/mail-changed.test.mjs`, `tests/proposals-changed.test.mjs`).
+
+- **Changing it** is preparing it again with one thing more, `replaces`, its `id`: `prepare_change(operation, input, replaces)`. It can be another change: a task that was going to be finished is handed over. `input` is all of it, as the first time, and it is looked at in the same way.
+  The new one takes the place of the old one in the same step in which it is kept, **with the same `id`**. So when it is refused (a name of two, an hour that is taken, a permission, the same words as before) the old one waits as it was; a yes to the old one, from a page that was open,
+  is 409 `changed` and shows the new one; and its day begins again. **A press meant for the old one is not a yes to the new one either:** when what is in front changes by itself, because an agent changed it or because what was there is gone and the next one comes up, the card says so
+  over its buttons, and for three seconds they take no press, of mouse, finger or key. Each one that comes in that time asks for a little more, and it is counted only while the page is in sight (T, `tests/press-after-a-change.test.mjs`). While it waits it has `changed: true`. It is not one more that waits, and it is one more of the day.
+- **Taking it back** is `withdraw_change(change)`. The connector posts `change`, the `id`, to `/internal/proposals/v1/withdraw`, with the same service and the four fields of the connection, and gets `{"result": "withdrawn", "operation"}`. Nothing is done and none of its words is kept.
+  Of one whose words its person can correct, who it was for stays until its day is over, seen by nobody, for [what they were writing at that moment](oiksys-unsent-v1.md#when-the-agent-changes-it-or-takes-it-back).
+- **Only the same connection,** and only if it may still write. What another agent of that person prepared is 404 `not_found` with `reason: "no_change"`, as if it was not there.
+- **After a yes nothing is touched,** also in its six seconds and while [a program asks its person](#when-the-program-asks-its-person). It is 409 `decided`, and `became` says what there was: `yes`, `asked`, `no`, `withdrawn`, by the agent itself, or `over`, it expired or its permission was taken away.
+  Of a change that this agent may not prepare any more, 404. A yes that is taken back leaves it waiting, and then it can be changed again.
+- **An agent never says yes,** and its taking back is not the no of its person: [the record](oiksys-agent-reads-v1.md#the-changes-that-it-proposed) says which of the two it was.
+- **What its person corrected by hand over the old one is not lost without a word** ([`oiksys-unsent-v1`](oiksys-unsent-v1.md#when-the-agent-changes-it-or-takes-it-back)). A change [with words that they can correct](#words-that-its-person-can-correct) is not replaced by one that has none, nor one
+  with a subject or a title of theirs by one without, as a letter by an answer to another: 409 `refused`, `other_kind`, whether they had written any or not, because no agent hears that they did. It is prepared apart, and the old one taken back after.
+
+[A question for an area](oiksys-requests-v1.md) and [a text about a client](oiksys-proposed-texts-v1.md) are kept apart and have ways of their own.
+
 ## 3. The yes
 
 Only in the browser, with the session, the origin and the CSRF check: `GET` and `POST /api/bff/v1/proposals`
@@ -176,7 +201,9 @@ If the person loses a client of the list, the permission or the agent, the list 
 While the company has the program turned off for agents, the list is shown with `disabled: true`, a yes is 409 `program_off` and it can be discarded (T).
 
 `GET` gives the lists that wait, the ones that are being done and the ones whose result has not been read. `POST` takes
-`{"id", "decision": "approve", "seen"}`, and `undo`, `discard` or `read` without `seen`. Whoever administers is nobody here: the list of another
+`{"id", "decision": "approve", "seen"}`, `{"id", "decision": "discard", "at"}`, and `undo` or `read` with the `id` only. **A no is for what was on the screen too:** `at` is the one of the list, when that was prepared, and if the agent has changed it since
+it is 409 `changed`, nothing is thrown away and the new one is shown. It needs no connection, so what an agent that is cut left can still be thrown away. Without `at`, as from a page that was open before this, the no is good for one that never changed, and 409 `changed` for the others.
+`undo` only stops, and `read` is of what is over, that nobody changes: neither says more (T, `tests/words-after-a-change.test.mjs`). Whoever administers is nobody here: the list of another
 person is 404 (T). In Inicio everything comes before the button, that is always in sight:
 a list has one yes. Each client has its sheet, with one row for each thing and what does not go under them. When the same is done for several clients,
 what is not the same for all of them is marked. A double click or a key held down says yes once, and a press of Intro
@@ -186,7 +213,7 @@ In `items`, each one of `who` has `name`, as it was read, and `id` and `photo` w
 the page draws the initials. Whoever sees the list is of the team, which already sees those photos.
 
 **Taking it back.** The yes is kept at once and nothing begins until six seconds later. The list says both moments: `yes_at` and `begins_at`. Until then `undo`,
-from any page of that person, leaves the list as it was, waiting for a yes. It is the server that waits, so closing the page changes nothing. From
+from any page of that person, leaves the list as it was, waiting for a yes. If the yes had other words than the ones that there were, the list has the ones that there were again, and theirs are over them, [not sent](oiksys-unsent-v1.md). It is the server that waits, so closing the page changes nothing. From
 `begins_at` on it is 409 `begun`, and nothing is undone, also while a part waits for something else: a program that is off, an answer that was lost.
 An `undo` and the first part cannot both win (T, `tests/proposals-tasks.test.mjs`).
 What is not done 24 hours after `yes_at` stops.
@@ -214,7 +241,9 @@ Nothing else in the card says so, so a portal from before reads the same card. W
   Any other change with one of the two is 400.
 - They are saved in the transaction of the yes, in the subject, in what is shown and in the `seal`, whose `title` and `text` have to be the ones that were read when it was prepared: a program that puts others there prepares nothing.
   So what is done is what its person left written, and the way out compares it with that.
-- For whom, for which client and by when are not corrected here: they are of the agent's input, and to change one its person says no and asks again.
+- **What they have corrected and not sent is there when they come back,** in any page of theirs, and the card says whose the words are: [`oiksys-unsent-v1`](oiksys-unsent-v1.md). It is so for [a personal change](#a-personal-change) too. While it is there, a yes with
+  the words of the agent is 409 `changed` and nothing is done (T, `tests/unsent.test.mjs`, `tests/unsent-browser.test.mjs`).
+- For whom, for which client and by when are not corrected here: they are of the agent's input, and to change one its person asks for it, and the agent [changes it](#changing-it-and-taking-it-back).
 - If one of the two changed, [its agent](oiksys-agent-home-v1.md#which-one-it-is) hears that it is done and for whom, and not the words (T, `tests/give-a-task.test.mjs`, `tests/agent-home.test.mjs`).
 
 ## 4. Doing it
@@ -251,7 +280,7 @@ was lost meanwhile (T, `tests/appointment-proposals.test.mjs`).
 - If whoever said yes is no longer in that project of Plane, or only looks at it, a copy or a task for somebody that has not begun stops with `outside`: to wait would not mend it (T,
   `tests/give-a-task.test.mjs`, `tests/proposals-put-back.test.mjs`).
 - If the person loses a client that a part needs, that part stops with `client`. If they lose the permission, the consent or the agent, all that is left stops with
-  `access` (T).
+  `access` (T). If only the words of a permission of their agent changed, with [`words_changed`](#when-a-permission-has-new-words).
 
 The pass has `canal: "approved"`, the operation, the list and the part. It only exists while that part is being
 asked for, and every request asks `/me` again. There the portal gives `approval`: `id`, `part`, `operation`, `client`, `project`, `seal`, what
@@ -275,6 +304,19 @@ Inicio says, in the same sheets, which things are done, which are not, and which
 OikSys does not ask again by itself for what is missing. The page gives the person a text to copy for their agent, with what is not there by client. The list
 that the agent prepares from it needs a yes of its own.
 Of a client that they no longer have it only says how many things there were and what became of them (T).
+
+### When a permission has new words
+
+An application that changes the declaration of a line has to be [allowed again](oiksys-app-reads-v1.md), whichever line it is: the one of the change, or the one of [the letters](oiksys-mail-v1.md#preparing-a-reply) that it answers. What an agent had
+prepared before that can never be done, and its person is told so instead of finding that it is not there:
+
+- What waited for a yes ends with `words_changed` in every part, nothing of it done. It stays in Inicio with its words, so that they can copy them, until it is read or a week later. The list says `waited: true`: `yes_at` is then only when it ended.
+- What had its yes and had not begun, or was half done, stops with the same reason.
+- Each part has `lines`: what those permissions say now, as Mi perfil shows them. Inicio names them and leads there.
+
+It is said only if that is all that is missing. What its person took off, or lost with a client, a permission or the agent, goes without a word, as before. Nothing leaves because of it, and a yes from an Inicio that was open is the same 404. It is looked at when
+Inicio is asked for and just before the new words are allowed, so whoever allows them first is told too. In the log it is `expired`, or `stopped` if it had its yes, with that reason. Installing an application again gives its lines another identity, and says the same
+(T, `tests/reworded.test.mjs`, `tests/reworded-tasks.test.mjs`).
 
 ### The same copy again
 
@@ -316,6 +358,22 @@ A task that OikSys finished and somebody opens again afterwards stays open, also
 who has a task, so somebody who is added to it in that moment loses it.
 When nobody knows whether Plane saved a change, it is looked at every three seconds and not sent again for 30. A second one, that was not needed, would close again
 a task that somebody had opened meanwhile (T).
+
+### Another day
+
+[`plane-tasks.reschedule@1`](../../deploy/plane-tasks/oiksys-modulo.json), from Tareas 1.18.0, moves tasks that are already of its person to another day: «Pásame la más urgente al lunes», «Todo lo de hoy, a mañana».
+It needs `plane-tasks:terminar`, that now says «Terminar mis tareas y cambiar su día», and its own consent, that starts off: the one of finishing does not give it (T).
+The input is `{"tasks": [{"item", "due"}]}`, up to 15, each one with its day. All of it is as in [finishing](#finishing-tasks-and-handing-them-over), one part for each task, with these differences (T, `tests/move-the-day.test.mjs`, `tests/way-out.test.mjs`):
+
+| What | How |
+|---|---|
+| What its person reads | Each item has `was`, the day that the task has now or null, beside the new one in `due`: «Del viernes 8 de enero al lunes 4 de enero», and «Sin fecha. Pasa al lunes 4 de enero». One that more people have says it, because it moves for all of them |
+| It is not prepared | `not_theirs`, `is_over` and `repeated`, as there, and `same_day` if it has that day already. Without a day, or with an hour, it is 400: a day is never taken away |
+| `seal` | Also `due`, the day that was seen. `change` is `target_date` and nothing else |
+| It changed before the yes, or before it leaves | That part stops and the others go on. `other_day`, somebody has given it another one; `is_over`; `not_theirs`, they do not have it any more; `changed`, anything else of it, as its title |
+| What can leave | `PATCH` with `target_date` alone. The way out compares it with the one of the seal, and refuses null |
+
+Somebody else's task, a piece of Campañas and an appointment are not in it. The connector tells the agent where the day of each one is changed. A day that has passed already is not refused: its person reads it, with its year if it is another one.
 
 ### Moving an appointment
 
@@ -376,6 +434,7 @@ Asking again for the same part makes nothing, also if somebody has cancelled it,
 From 1.16.0, [`plane-tasks.give@1`](../../deploy/plane-tasks/oiksys-modulo.json) needs `plane-tasks:crear` and its own consent, off at first. The other cards of Tareas are the same ones, so nobody loses the consent that they gave
 for finishing, handing over or copying, and none of those is good for this. An agent calls `prepare_change` with that operation and e.g.
 `{"client": "Cocinas Brizal", "to": "Luis", "title": "Enviar el presupuesto", "due": "2030-01-18"}`: one task, for one person, for each yes. `due` and `text`, without any format, are only there if they were said.
+From 1.17.0 `to` may be left out too: then it is [for whoever asks](#for-oneself). The words of its permission say so, so whoever had allowed it allows it again.
 It creates a task of Plane like any other, with the account of whoever says yes. Neither its state nor its labels are chosen.
 
 It says what is wrong in this order, so that nothing that it says of a task depends on the name of a person:
@@ -390,7 +449,7 @@ It says what is wrong in this order, so that nothing that it says of a task depe
 Each refusal counts among the ones of the day, so an agent does not go through the names of the tasks or the people by asking.
 If there was another one with that name, its person reads it in `notes`, that the agent never gets: «Ya hay otra tarea abierta con ese nombre. Si dices que sí, habrá dos.»
 
-The `seal` has `title`, `text`, `due`, `to`, who receives it, `people`, with their account, `by`, the account of whoever asked, and `same`, which open ones had that name already.
+The `seal` has `title`, `text`, `due`, `to`, who will have it, `people`, with their account, `by`, the account of whoever asked, and `same`, which open ones had that name already.
 [The title and the text can be corrected](#words-that-its-person-can-correct) with the yes.
 
 **Two yeses for the same make one task.** Just before creating it Tareas reads that project again, one task at a time for each project. It stops with `same_title` if there is an open one with that name that is not in `same`: another list of the
@@ -402,9 +461,24 @@ Whoever receives it is in the same request that creates it, and Plane tells nobo
 
 *Not covered:* a task that somebody writes in Plane by hand in the moment between that last reading and the creation. Then there are two, as there would be without OikSys.
 
+#### For oneself
+
+«Apúntame que llame a Cocinas Brizal el jueves» is the same change without `to`. So it is with the name of whoever asks, said by them or by their agent: both are one same change, and that name does not count among
+the ones that are of nobody. If a colleague is called the same, it is of nobody, as always, and the agent is told that it can leave it out.
+
+- The answer to the agent and the list in Inicio have `for_you: true`, so that whoever shows it says «Una tarea para ti». The part that the program prepares has no `people`, because nobody was named.
+- The task is created in Plane by that person and for them. [The way out](oiksys-way-out-v1.md) lets it leave only for the account that they have connected, and only if the approval names nobody.
+- **All that is looked at before is the same,** and there is no other way round it: the client, the permission to create there, their account of Plane, their place in that project and the open ones with that name. The agent says what to do next in each
+  case, and that a client is not found is said with the same words whether it is not there, it is not theirs or they may not create tasks in it.
+- A thing of no client is not prepared, 400 with `field: "client"`: the agent says so and where it can be written. OikSys keeps no list of its own for that.
+- Nothing else reminds them: it is in Inicio as any other of their tasks, by its day, and there is no alarm.
+
+(T, `tests/give-a-task.test.mjs`, `tests/way-out.test.mjs`.)
+
 ## 5. What is kept
 
-The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. After that, only who, with which connection, which change, in which
+The list with its words, until it is discarded, expires or its result is read, or for a week after it ends. If the yes had other words, the ones that there were go with it, for whoever takes it back. Of one that its agent took back, who it was for, until its day is over. After that, only who, with which connection, which change, in which
 clients, how many things, who received it and what became of them, without any word of theirs, in `oiksys_proposal_log`, which can only be added to (T). Of its words there is only a digest, that says whether [a new letter](oiksys-mail-v1.md#writing-first) is the same as one that left, and cannot be read back. There is also each one that a program refused to prepare, with its reason.
+When the agent itself changed what waited, the log has `prepared` once more with `changed` as its reason, and when it took it back, `expired` with `withdrawn`. They are events that the version before knows: it reads one that waits, or one that stopped being valid.
 Its person and whoever administers [read it](oiksys-agent-reads-v1.md#the-changes-that-it-proposed), of the clients that they see. A personal change, only its person.
 What was prepared from a mailbox goes before that, [when it is disconnected](oiksys-mail-v1.md#disconnecting) (T, `tests/mail-gone.test.mjs`). If its person did not do it, what waited says so until they read it, with the reason `mailbox_gone` and without a word of what it was.

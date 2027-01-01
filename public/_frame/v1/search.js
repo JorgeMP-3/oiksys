@@ -8,6 +8,7 @@ import T from "./es.js";
 import { el, read } from "./dom.js";
 import { ask } from "./session.js";
 import { lookOf } from "./search-look.js";
+import { noMatch } from "./search-empty.js";
 import PAGES from "./pages.js";
 import { mostOf, namesOf, seen, shareOf } from "./search-words.js";
 import { MOST, PAGES_GROUP, TIMEOUT, WAIT, byTurns, clientsOf, count, fill, inHelp, inPlace, isNothing, noteOf, pagesFor, pagesOf, queryOf, resultsOf, retryDelay, searchUrl, step, together, withoutPages } from "./search-model.js";
@@ -19,16 +20,16 @@ const WAITS = 600;
 /**
  * Gives life to the layer the build left in the bar.
  * @param {Element} box  the [data-ok-search] element
- * @param {{ menu?: Promise<object>, groups?: object, sheets?: boolean, work?: { data: object, read: Function, session: Function, returned: Function } }} [o]  menu: this person's menu,
+ * @param {{ layer?: HTMLDialogElement, menu?: Promise<object>, groups?: object, sheets?: boolean, work?: { data: object, read: Function, send: Function, drafts: object, session: Function, returned: Function } }} [o]  menu: this person's menu,
  *   once known (menuReady of shell.js); groups: the titles of the menu's groups; work: what the server wrote for this person and the reads
  *   of the page, for what waits for them and for the help; a page that the server did not write has neither;
  *   sheets: false where the installation has no sheets nor guides, so none of them is found.
  * @returns {{ opened: () => void }}  to say that the layer has just been opened
  */
-export function startSearch(box, { menu = null, groups = {}, sheets = true, work = null } = {}) {
-  const part = (name) => box.querySelector(`[data-ok-search-${name}]`);
+export function startSearch(box, { layer: mounted = null, menu = null, groups = {}, sheets = true, work = null } = {}) {
+  const part = (name) => (mounted ?? box).querySelector(`[data-ok-search-${name}]`);
   // A page opened before an update has no place for what is said before the results: they are shown without it.
-  const input = part("input"), note = part("note"), lead = part("lead") ?? {}, list = part("list"), layer = part("layer");
+  const input = part("input"), note = part("note"), lead = part("lead") ?? {}, list = part("list"), layer = mounted ?? part("layer");
   // timer: the wait after the last key, or before the one retry of a 429 (never both: there is one timer);
   // flight: the request in the air; shown: the query the BFF's results on screen answer (null: none, they were
   // kept from an older query or could not be asked).
@@ -52,13 +53,14 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
   let known = null, guides = null, pages = pagesOf(null, addresses, t, groups);
   // With nothing to look for yet, the clients of this person, and then what they have first in their menu. `first`: those clients,
   // read each time it opens, because they may have lost one; null, that they have not come, and nothing moves under whoever is about to press.
-  let first = work ? null : [];
+  let first = work ? null : [], directory = null, empty = null;
   const find = (query) => (query ? pagesFor(pages, query) : first ? [...first, ...pages].slice(0, MOST) : []);
   function clients() {
     if (!work) return;
-    const mine = first = null, late = new Promise((done) => { setTimeout(done, WAITS, null); });
-    Promise.race([work.read("/api/bff/v1/my-clients").catch(() => null), late]).then((body) => {
-      if (first !== mine) return;
+    first = null;
+    const mine = directory = work.read("/api/bff/v1/my-clients").catch(() => null);
+    Promise.race([mine, new Promise((done) => { setTimeout(done, WAITS, null); })]).then((body) => {
+      if (directory !== mine) return;
       first = clientsOf(body, PAGES.clients, t);
       if (layer.open && !queryOf(input.value)) typed();
     });
@@ -117,7 +119,9 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     note.classList.toggle("ok-sr", quiet);
   }
   // What was found: the pages first, then the rest, one under another. With nothing, only the line that says why. `before`: what is read first.
-  function paint(found = [], before = "") {
+  function paint(found = [], before = "", askHere = false) {
+    if (!askHere) { empty?.remove(); empty = null; }
+    else empty ??= noMatch(work, list, shown, answered.known);
     there = found;
     lead.textContent = before;
     const all = [...(here.length ? [{ id: PAGES_GROUP, items: here }] : []), ...there].map((group) => ({ group, text: JSON.stringify(group) }));
@@ -148,8 +152,11 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     const line = noteOf(held ? { ...found, total: count(ordered) + mine.length } : found, t);
     placed = offer ? [] : ordered.map((group) => group.ids ?? group.id);
     late = Boolean(found.pending?.length);
-    paint(ordered, alone && found.total ? fill(t.fewer, { word: alone }) : "");
-    say(line.text, line.quiet);
+    // Ayuda is still the last option. The places to ask are never themselves search hits, even for Enter.
+    const askHere = work && !unread && offer && isNothing(found) && !found.more.length && answered.directory;
+    paint(ordered, alone && found.total ? fill(t.fewer, { word: alone }) : "", askHere);
+    // The title above the places to ask has already announced the empty result.
+    say(askHere ? "" : line.text, line.quiet);
     // Nothing else is on its way: what comes another time does not open by itself. And an offer is not what was looked for.
     if (eager && options[0] && !offer) go(options[0]);
     if (!late) eager = false;
@@ -177,6 +184,7 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     if (!layer.open) return;
     const query = queryOf(input.value);
     settle();
+    empty?.remove(); empty = null;
     clients();
     if (!query) return;
     own?.refresh();
@@ -204,6 +212,7 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     alone = "";
     eager = chosen = false;
     here = [];
+    directory = null;
     input.value = "";
     paint();
     mark(-1);
@@ -233,7 +242,10 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
         return say(t.busy);
       }
       if (!response.ok) throw new Error("http_" + response.status);
-      const found = resultsOf(await response.json(), { clients: PAGES.clients }, t, word ? shareOf(query) : null);
+      const body = await response.json(), found = resultsOf(body, { clients: PAGES.clients }, t, word ? shareOf(query) : null);
+      const searched = (id) => body.fuentes.some((source) => source?.fuente === id && source.estado === "ok");
+      found.directory = searched("clientes");
+      found.known = searched("respuestas");
       // What has more of the question goes first, whoever finds it: the ones that are about to answer are waited for, a moment.
       if (word && own && help && flight === mine) await new Promise((done) => {
         const late = setTimeout(done, WAITS);
@@ -273,7 +285,7 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
     // The pages found are shown at once, above what the BFF had answered, which stays while the new answer comes.
     const before = there.filter(({ id }) => id !== "offer");
     keeping(() => paint(before));
-    list.scrollTop = 0;
+    part("panel").scrollTop = 0;
     list.setAttribute("aria-busy", "true");
     // With pages found, the line of the last answer no longer counts what is on screen: it gives way, for who
     // cannot see the list. With nothing on screen it says the search is on its way.
@@ -303,7 +315,7 @@ export function startSearch(box, { menu = null, groups = {}, sheets = true, work
   layer.addEventListener("pointerdown", (event) => { outside = event.target === layer; });
   layer.addEventListener("click", (event) => { if (outside && event.target === layer) layer.close(); });
   // The mouse on the list does not take the focus out of the field.
-  part("panel").addEventListener("mousedown", (event) => event.preventDefault());
+  part("panel").addEventListener("mousedown", (event) => { if (!event.target.closest(".ok-search-empty")) event.preventDefault(); });
   // What is found on this same page takes them there, and the layer is not left over it.
   addEventListener("hashchange", () => layer.open && layer.close());
 

@@ -54,9 +54,12 @@ since the program gets its first token. Each one:
 | `program`, `verified`, `goes_to` | The name the program gave itself, whether somebody backs it, and the host the access went to, or `null` if it is a device |
 | `areas`, `allow_delete` | What the person allowed, as in the [consent](oiksys-mcp-connect-v1.md#areas). A connection from before `context` existed says `none` in it |
 | `created_at`, `last_used_at`, `ended_at` | Whole seconds, or `null`. `last_used_at` can be five minutes behind |
+| `draft_clients` | Only in the internal list for one person with private drafts enabled. True only while this connection can effectively read both MCP and client context under the current policy. Missing means denied. Never sent to a browser or agent |
 | `ended_by` | `person`, `administrator`, `access` (the access of the person ended), `program` (it signed itself out, or used a token already spent) or `expired` (90 days without coming in). `null` while it is connected |
 
 Ended ones stay in the list for 30 days. No token, code or content of a call is ever in an answer or in a log.
+Recovering [a lost renewal response](oiksys-mcp-connect-v1.md#a-renewal-whose-answer-was-lost) never starts a
+second connection or extends its expiry. The repeat is recorded separately. A reuse that ends it still says `program`.
 
 | Answer | When |
 |---|---|
@@ -72,8 +75,8 @@ With the session of the portal; the writes carry `Origin` and `X-CSRF-Token`.
 | Route | Who | What it does |
 |---|---|---|
 | `GET /api/bff/v1/agents` | The team | Their own, and the address to connect one |
-| `GET /api/bff/v1/agents/claude.mcpb` | Team session with current `mcp · leer` | [The unsigned Desktop extension](oiksys-mcp-connect-v1.md#claude-desktop) for the installation. Attachment, no store, no query parameters, no credentials. Available even during a connector outage |
-| `PUT /api/bff/v1/agents/<id>/reads/<stamp>`, `DELETE` there | The team | [Allow one declared read or withdraw it](oiksys-app-reads-v1.md#consent). Only the person’s own list may include `reads`, with `id`, `purpose`, `stamp`, `allowed` and optionally the program name `disabled` for each choice |
+| `GET /api/bff/v1/agents/claude.mcpb` | Team session with current `mcp · leer` | [The unsigned Desktop extension](oiksys-mcp-connect-v1.md#claude-desktop) with a new installation ID per download. Attachment, no store, no query parameters, no credentials. Available even during a connector outage |
+| `PUT /api/bff/v1/agents/<id>/reads/<stamp>`, `DELETE` there | The team | [Allow one declared read or withdraw it](oiksys-app-reads-v1.md#consent). Only the person’s own list may include `reads`, with `id`, `app` (program name), `purpose`, `stamp`, `allowed` and optionally the program name `disabled` for each choice |
 | `PUT /api/bff/v1/agents/<id>/proposals/<stamp>`, `DELETE` there | The team | [Allow proposals or withdraw consent](oiksys-proposals-v1.md#2-consent-and-preparation) on one's own connection. Only its own list may include `proposals`, with the same fields as `reads` and `proposal: true` |
 | `DELETE /api/bff/v1/agents/<id>` | The team | Ends one of their own |
 | `GET /api/admin/agents` | Whoever administers | Everybody's, with the name of each person |

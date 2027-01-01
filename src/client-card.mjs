@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { exactly, fail, invalid, iso, written } from "./context.mjs";
 import { LOOK, lookOf, seenClients } from "./my-clients.mjs";
 import { drawInTurn, pixelPng } from "./pixel-png.mjs";
+import { sharing } from "./client-sharing.mjs";
 import { UUID } from "./roles.mjs";
 import { MOST, colourOf, goodEmail, goodPhone } from "../public/_frame/v1/client-card-model.js";
 import { groundOf } from "../public/_frame/v1/company-logo.js";
@@ -148,7 +149,7 @@ export class ClientCards {
   }
 }
 
-const ROUTE = /^\/api\/bff\/v1\/clients\/([^/]+)\/(?:card|contacts\/([^/]+)|logo\/([^/]+)\.png)$/;
+const ROUTE = /^\/api\/bff\/v1\/clients\/([^/]+)\/(?:card|sharing|contacts\/([^/]+)|logo\/([^/]+)\.png)$/;
 export const cardRoute = path => ROUTE.test(path);
 /** What the body of a write may weigh: the largest logo in base64, and the words. */
 export const CARD_BODY = Math.ceil(LOGO.bytes / 3) * 4 + 4096;
@@ -159,6 +160,7 @@ export async function handleCard(cards, { path, search, method, body, identity, 
   if (identity.is_guest !== false) fail(403, "forbidden");
   if (search) invalid();
   if (!(contact ? ["PUT", "DELETE"] : logo ? ["GET"] : ["GET", "PUT"]).includes(method)) fail(405, "method_not_allowed");
+  if (!contact && path.endsWith("/sharing")) return sharing(cards, viewer, clientId, method === "GET" ? undefined : await body() ?? invalid(), authorized);
   if (logo) return { image: await cards.logo(viewer, clientId, logo) };
   if (method === "GET") return cards.page(viewer, clientId);
   if (contact && !UUID.test(contact)) invalid();

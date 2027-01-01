@@ -113,7 +113,21 @@ function drawList({ list, names, links }, ...notes) {
       : first ? task(first, { ...show, large: true }) : whole ? el("div", { class: "tar-first" }, el("h2", { class: "tar-say" }, t.none)) : null];
   const others = [...halves.map((one) => el("div", { class: "tar-half" }, el("p", {}, t.piece.half(one.title, one.made, one.of), " ", t.piece.halfAbout), decide(one))),
     rest.length ? el("h2", {}, half ? t.count(items.length) : t.after) : null, rest.length ? el("ul", { class: "tar-list" }, ...rest.map((one) => el("li", {}, task(one, show)))) : null].filter(Boolean);
+  if (list.team) lead.push(el("p", { class: "tar-foot tar-team" }, el("span", { "data-team": true, role: "status" }, t.team.looking), " ",
+    el("a", { class: "ok-link", href: list.team, target: "_blank", rel: "noopener noreferrer" }, t.team.open)));
   return others.length ? page(lead, [...others, foot]) : page([...lead, foot]);
+}
+/** The personal list already works. The team can change even when nothing of mine has changed. */
+async function teamLine(names, mine) {
+  const line = host.querySelector("[data-team]");
+  if (!line) return;
+  const result = await read(API + "equipo", false).catch(() => null);
+  if (mine !== turn || !line.isConnected) return;
+  if (result?.status === "complete") line.textContent = t.team.say(result);
+  else {
+    const gap = result?.unread?.length && result.unread.every(id => names.has(id)) ? t.team.missing(joined(result.unread, names)) : t.team.error;
+    line.textContent = result?.status === "incomplete" && result.late > 0 ? t.team.say(result) + " " + gap : gap;
+  }
 }
 const button = (text, onclick, look = "", more = {}) => el("button", { type: "button", class: `ok-btn ${look}`.trim(), onclick, ...more }, text);
 /** Writes a new piece, or a copy of `from`. */
@@ -211,9 +225,12 @@ async function load(quiet = false, note = null) {
   if (!quiet) host.setAttribute("aria-busy", "true");
   try {
     const now = await look(), text = JSON.stringify([now, [...now.names]]);
-    if (mine !== turn || (quiet && text === shown)) return;
-    shown = text;
-    now.one ? drawOne(now, note) : drawList(now, now.gone ? alert(now.gone) : note);
+    if (mine !== turn) return;
+    if (!quiet || text !== shown) {
+      shown = text;
+      now.one ? drawOne(now, note) : drawList(now, now.gone ? alert(now.gone) : note);
+    }
+    if (now.list?.team) teamLine(now.names, mine);
   } catch (error) {
     if (mine !== turn) return;
     // Refused is not a failure: what is there is no longer theirs to see. The portal says why, when the page is opened again.
@@ -222,7 +239,13 @@ async function load(quiet = false, note = null) {
       loading();
       return location.reload();
     }
-    if (quiet && shown) { if (!host.querySelector("[data-old]")) host.querySelector(".ok-ph")?.after(el("p", { class: "ok-alert is-warn", role: "status", "data-old": true }, t.old)); shown = "old"; return; }
+    if (quiet && shown) {
+      const team = host.querySelector("[data-team]");
+      if (team) team.textContent = t.team.error;
+      if (!host.querySelector("[data-old]")) host.querySelector(".ok-ph")?.after(el("p", { class: "ok-alert is-warn", role: "status", "data-old": true }, t.old));
+      shown = "old";
+      return;
+    }
     page([note, el("div", { class: "tar-first", role: "alert" }, el("h2", { class: "tar-say" }, t.unread), el("div", { class: "tar-do" }, button(t.retry, () => load(), "is-primary")))]);
   }
   host.removeAttribute("aria-busy");

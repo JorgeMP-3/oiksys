@@ -1,8 +1,8 @@
 // Reads by the agent of a person. Neither end of the call takes an address from the agent.
-import { LETTERS, REPLY } from "./mail-reply.mjs";
+import { LETTERS, RECENT, REPLY, mailContacts } from "./mail-reply.mjs";
 import { createHash } from "node:crypto";
 import { agentDoor, connected, ContextError, fail } from "./context.mjs";
-import { OURS, programs, programState, requireProgram } from "./agent-programs.mjs";
+import { OURS, programLabel, programState, requireProgram } from "./agent-programs.mjs";
 import { ACTION_LABELS, INSTALLED } from "./modules.mjs";
 import { clientCalled, INPUTS, inputOf, resultOf } from "./app-read-schema.mjs";
 
@@ -10,6 +10,10 @@ const LIST = "/internal/app-reads/v1/list";
 const READ = "/internal/app-reads/v1/read";
 const FIND = "/internal/app-reads/v1/search";
 const LOOK = "/internal/app-reads/v1/home";
+const LEAVE = "/internal/app-reads/v1/leave";
+const ACTIVITY = "/internal/app-reads/v1/activity";
+const GUIDES = "/internal/app-reads/v1/guides";
+const CHANNEL = "slack.recent@1";
 const hidden = () => fail(404, "not_found");
 export const version = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
@@ -38,16 +42,22 @@ const lacksLine = (who, op, one, granted) => permitted(who, op) && mayPropose(wh
 // finds with that search and an agent does not, because the installed card is of before or nobody confirmed that when it was installed. `homes` and
 // `unhomed`: the same of what it sends to Inicio.
 function catalogue(signer) {
-  const reads = new Map(), actions = new Map(), searches = new Map(), unsearched = [], homes = new Map(), unhomed = [];
+  const activitySources = new Map(), reads = new Map(), actions = new Map(), searches = new Map(), unsearched = [], homes = new Map(), unhomed = [];
   for (const app of INSTALLED.values()) {
     if (!signer?.allowsMember(app.id, "team")) continue;
     for (const op of app.manifest.agent_operations ?? []) {
       const id = op.id + "@" + op.version, instance = app.readInstances[id];
       if (!instance) continue;
-      const stamp = version([instance, ordered(op), app.outside]), gateway = "http://gateway-" + app.id + ":8080";
+      // The client read also depends on the way this channel is found and read.
+      const recipe = id === CHANNEL ? [ordered(app.manifest.agent_operations.find(one => one.id + "@" + one.version === op.mcp.channel).mcp)] : [];
+      const stamp = version([instance, ordered(op), app.outside, ...recipe]), gateway = "http://gateway-" + app.id + ":8080";
       if (op.tipo === "accion") {
         actions.set(id, { ...op, id, stamp, gateway, program: app.program, app: app.program ?? app.label, outsideMcp: app.mcp, bot: app.bot, permission: op.permisos[0].split(":")[1],
           listed: { id, purpose: op.purpose, app: app.label, input: op.input } });
+        continue;
+      }
+      if (op.tipo === "activity") {
+        activitySources.set(app.id, { ...op, id, stamp, url: gateway + op.path, app });
         continue;
       }
       if (op.tipo === "busqueda") {
@@ -58,29 +68,33 @@ function catalogue(signer) {
         homes.set(app.id, { ...op, id, url: gateway + op.path, app: { id: app.id, label: app.label, menu: app.manifest.interfaz.menu !== false } });
         continue;
       }
-      const previousStamp = version([instance, op, app.outside]), helped = Object.entries(op.input).filter(([, { help }]) => help);
+      const previousStamp = id === CHANNEL ? stamp : version([instance, op, app.outside]), helped = Object.entries(op.input).filter(([, { help }]) => help);
       reads.set(id, { ...op, id, stamp, previousStamp, url: gateway + op.path,
         listed: { id, purpose: op.purpose, inputs: Object.keys(op.input), ...(helped.length ? { help: Object.fromEntries(helped.map(([name, { help }]) => [name, help])) } : {}) } });
     }
     if (app.manifest.interfaz?.busqueda && !searches.has(app.id)) unsearched.push({ dueno: app.id, label: app.label });
     if (app.manifest.interfaz?.inicio && !homes.has(app.id)) unhomed.push({ dueno: app.id, label: app.label, por_cliente: app.perClient });
   }
-  return { reads, actions, searches, unsearched, homes, unhomed };
+  return { activitySources, reads, actions, searches, unsearched, homes, unhomed };
 }
 
 export class AppReads {
   #calls = new Map();
+  activity = null; // What was done, for whoever administers (agent-activity.mjs).
   search = null; // The search of the portal for an agent (agent-search.mjs), where it is on.
   home = null; // Inicio, for an agent (agent-home.mjs).
+  guides = null; // The guides of Ayuda, for an agent (agent-guides.mjs).
+  left = null; // What an agent leaves there for its person (left-waiting.mjs).
   granting = new Set(); // Pending PUTs in this portal, registered before even looking up the session.
+  rewording = async () => {}; // What waits because of the words that a line had before (proposals.mjs), where agents prepare changes.
 
   constructor({ context, agents, signer, fetchImpl, noun = () => null }) {
     Object.assign(this, { context, agents, signer, fetchImpl, noun });
     Object.assign(this, catalogue(signer));
   }
-  /** What the portal itself reads for an agent. Neither is in the list of what it can ask: each one has a tool of its own. */
-  get #ours() { return [this.home, this.search].filter(Boolean).map(({ op }) => op); }
-  /** What a person allows apart from the changes: Inicio, the search of the portal, and what each program reads. */
+  /** What the portal itself does for an agent. None is in the list of what it can ask: each one has a tool of its own. */
+  get #ours() { return [this.home, this.left, this.search, this.pages, this.activity].filter(Boolean).map(({ op }) => op); }
+  /** What a person allows apart from the changes: Inicio, what is left there, the search of the portal, and what each program reads. */
   get readable() { return [...this.#ours, ...this.reads.values()]; }
 
   // A wildcard or a stale grant can have no active client behind it. Neither discloses a switch
@@ -111,12 +125,18 @@ export class AppReads {
     });
   }
 
+  // The company record is only offered to whoever administers, even if somebody else knows its stamp.
+  async mayRead(tx, person, op) {
+    return op !== this.activity?.op || this.activity.administers(tx, person);
+  }
+
   // Even if a permission was lost, its person can still remove a stored consent.
   async offered(person) {
     const choices = [...this.readable, ...this.actions.values()];
     if (!choices.length) return () => [];
     return this.context.permissions.snapshot(async tx => {
       const who = await this.context.permissions.person(person, tx);
+      const manages = await this.activity?.administers(tx, person);
       const grants = await tx.query("SELECT connection_id, generation, stamp FROM oiksys_app_read_grants WHERE person_id=$1", [person]);
       const off = new Set();
       for (const id of new Set(choices.filter(op => permitted(who, op)).map(op => op.dueno))) {
@@ -125,9 +145,9 @@ export class AppReads {
       const disabled = await this.#visiblePrograms(tx, person, off);
       return (one, may) => choices.flatMap(op => {
         const allowed = grants.some(g => g.connection_id === one.id && g.generation === one.agents_generation && g.stamp === op.stamp);
-        const readsProgram = may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op);
-        return allowed || readsProgram && mayPropose(who, op, one) ? [{ id: op.id, purpose: op.purpose, stamp: op.stamp, allowed,
-          ...(readsProgram && disabled.has(op.dueno) ? { disabled: programs.get(op.dueno).label } : {}),
+        const readsProgram = (op !== this.activity?.op || manages) && may && ["read", "write"].includes(one.areas.mcp) && permitted(who, op);
+        return allowed || readsProgram && mayPropose(who, op, one) ? [{ id: op.id, app: programLabel(op.dueno), purpose: op.purpose, stamp: op.stamp, allowed,
+          ...(readsProgram && disabled.has(op.dueno) ? { disabled: programLabel(op.dueno) } : {}),
           ...(op.tipo === "accion" ? { proposal: true } : {}) }] : [];
       });
     });
@@ -165,7 +185,10 @@ export class AppReads {
       [clientes.filter(id => open.has(id))]);
     if (given.client !== undefined) {
       // The same names as to prepare a change. Of nobody, of two or not theirs is one answer. Here the read itself is allowed, so it can be told from what is not.
-      return [clientCalled(rows, given.client, { part: true }) ?? fail(404, "not_found", { reason: "no_client" })];
+      const client = clientCalled(rows, given.client, { part: true }) ?? fail(404, "not_found", { reason: "no_client" });
+      // The contacts are part of the live authorization version too, but never of the read record.
+      if ([RECENT, CHANNEL].includes(op.id)) client.contacts = await mailContacts(tx, client.id);
+      return [client];
     }
     return rows.map(row => ({ ...row, project: proyectos?.[row.id] ?? null }));
   }
@@ -173,7 +196,8 @@ export class AppReads {
   async consent(personId, attempt, allow) {
     const { id, stamp } = attempt;
     const choices = attempt.proposal ? [...this.actions.values()] : this.readable;
-    const op = choices.find(one => one.stamp === stamp) ?? hidden();
+    // What its person takes off is taken off also from a page that was open while the application changed: that line has other words now, and the consent to the ones of before is still kept.
+    const op = choices.find(one => one.stamp === stamp) ?? (allow ? hidden() : null);
     const person = await personId() ?? fail(403, "forbidden");
     if (!allow) {
       for (const pending of this.granting) {
@@ -188,13 +212,17 @@ export class AppReads {
     return this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
       if (!one) {
-        await tx.run("DELETE FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND stamp=$3", [person, id, stamp]);
+        const gone = await tx.run("DELETE FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND stamp=$3", [person, id, stamp]);
+        if (!op && !gone) hidden();
+        // What was left in Inicio with that line goes in the same step: allowed again, it does not come back.
+        await this.left?.taken(tx, person, id);
       } else {
         const who = await this.holder(tx, { ...one, connection_id: id });
         // Once we own the lock a later DELETE must follow this write. A completed one already marked it.
-        if (withdrawn.has(person) || !permitted(who, op) || !mayPropose(who, op, one)) hidden();
+        if (withdrawn.has(person) || !await this.mayRead(tx, person, op) || !permitted(who, op) || !mayPropose(who, op, one)) hidden();
         // A changed definition or a new connection generation must get a new id. A waiting
-        // change remembers both grant ids and must not survive a fresh consent.
+        // change remembers both grant ids and must not survive a fresh consent. Its person is told why.
+        await this.rewording(tx, person, [one]);
         await tx.run(`DELETE FROM oiksys_app_read_grants WHERE person_id=$1 AND connection_id=$2 AND operation=$3
           AND (generation<>$4 OR stamp<>$5)`, [person, id, op.id, one.agents_generation, stamp]);
         await tx.run(`INSERT INTO oiksys_app_read_grants (person_id, connection_id, generation, operation, stamp, at)
@@ -245,6 +273,8 @@ export class AppReads {
       // Of whom, since when or of which place the person asks. The program hears it from here, and neither from the agent nor in an address.
       ...(call.asks ? { input: call.asks } : asked.length ? { input: Object.fromEntries(asked.map(name => [name, call.given[name]])) } : {}),
       ...(ofCompany ? { capabilities: { manage_people: manages } } : {}),
+      ...([RECENT, CHANNEL].includes(call.op.id) ? { contacts: clients[0].contacts } : {}),
+      ...(call.op.id === CHANNEL ? { client_name: clients[0].name } : {}),
       agents_generation: call.given.agents_generation, clientes: clients.map(({ id }) => ({ id, nivel: "read" })),
       proyectos: Object.fromEntries(clients.filter(one => one.project).map(one => [one.id, one.project])) };
   }
@@ -254,7 +284,7 @@ export class AppReads {
     const who = await this.holder(tx, given), grants = await tx.query(`SELECT operation, stamp FROM oiksys_app_read_grants
       WHERE person_id=$1 AND connection_id=$2 AND generation=$3`, [given.person_id, given.connection_id, given.agents_generation]);
     const granted = op => grants.some(g => g.operation === op.id && g.stamp === op.stamp), op = ops.find(own => !granted(own));
-    return op && lacksLine(who, op, one, granted) && (await programState(tx, op.dueno)).enabled ? { app: programs.get(op.dueno).label, purpose: op.purpose } : null;
+    return op && lacksLine(who, op, one, granted) && (await programState(tx, op.dueno)).enabled ? { app: programLabel(op.dueno), purpose: op.purpose } : null;
   }
 
   async list(given) {
@@ -267,7 +297,8 @@ export class AppReads {
           WHERE person_id=$1 AND connection_id=$2 AND generation=$3`, [given.person_id, given.connection_id, given.agents_generation]);
         const changes = [...this.actions.values()], granted = op => grants.some(g => g.operation === op.id && g.stamp === op.stamp);
         // What this person may allow to this connection: the same as Mi perfil offers.
-        const may = [...this.readable, ...changes].filter(op => permitted(who, op) && mayPropose(who, op, one));
+        const manages = await this.activity?.administers(tx, given.person_id);
+        const may = [...this.readable, ...changes].filter(op => (op !== this.activity?.op || manages) && permitted(who, op) && mayPropose(who, op, one));
         const allowed = may.filter(op => !OURS.has(op.dueno) && granted(op)
           && (op.id !== REPLY || grants.some(g => g.operation === LETTERS && g.stamp === this.reads.get(LETTERS)?.stamp)));
         const ids = new Set(allowed.map(op => op.dueno));
@@ -275,7 +306,7 @@ export class AppReads {
         const enabled = new Set(), disabled = new Set();
         for (const id of new Set(may.map(op => op.dueno))) {
           if ((await programState(tx, id)).enabled) enabled.add(id);
-          else if (visible.has(id)) disabled.add(programs.get(id).label);
+          else if (visible.has(id)) disabled.add(programLabel(id));
         }
         const result = { operations: [], changes: [] };
         for (const op of allowed) if (enabled.has(op.dueno)) {
@@ -285,7 +316,7 @@ export class AppReads {
         // What only lacks «Permitir», with the name that it has in Mi perfil. Neither the name nor the `id` allows anything, and no input goes with them: whoever looks for one of these
         // among the operations or the changes finds there that it is off, and not that it does not exist. The search and Inicio are no operation: they have a tool each.
         const waiting = may.filter(op => enabled.has(op.dueno) && lacksLine(who, op, one, granted));
-        if (waiting.length) result.not_allowed = waiting.map(op => ({ app: programs.get(op.dueno).label, purpose: op.purpose, ...(OURS.has(op.dueno) ? {} : { id: op.id, kind: op.tipo === "accion" ? "change" : "read" }) }));
+        if (waiting.length) result.not_allowed = waiting.map(op => ({ app: programLabel(op.dueno), purpose: op.purpose, ...(OURS.has(op.dueno) ? {} : { id: op.id, kind: op.tipo === "accion" ? "change" : "read" }) }));
         // A missing personal permission is different from consent withheld on this connection.
         // Only give labels for a program the agent can already use. No targets or callable inputs.
         const missing = changes.filter(op => enabled.has(op.dueno) && visible.has(op.dueno)
@@ -324,32 +355,37 @@ export class AppReads {
 
   async read(given) {
     await this.active({ given });
-    const op = this.reads.get(given.operation), call = { given, op };
+    const op = this.reads.get(given.operation), call = { given, op }, began = this.context.now();
     const clients = await this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
       const allowed = await this.access(tx, call);
-      if (op.por_cliente !== false && !allowed.length) hidden();
+      // With both read permissions but no active clients, a calendar is empty. A disabled program is still hidden.
+      if (op.por_cliente !== false && !allowed.length && (!op.input.period || !(await programState(tx, op.dueno)).enabled)) hidden();
       call.programVersion = await requireProgram(tx, op.dueno);
       return allowed;
     });
     this.check(call);
     const result = await this.ask(call, clients, op.url, null, response => resultOf(response, op, clients));
     await this.active(call);
-    await this.context.db.tx(async tx => {
+    const items = await this.context.db.tx(async tx => {
       await this.context.permissions.lock(tx);
       await this.current(tx, call);
       await tx.run("INSERT INTO oiksys_app_reads (person_id, connection_id, program, operation, clients, at) VALUES ($1,$2,$3,$4,$5,$6)",
         [given.person_id, given.connection_id, given.program, op.id, JSON.stringify(clients.filter(one => !op.salida || one.project).map(one => one.id)), this.context.now()]);
+      return this.left ? this.left.marked(tx, given, op, result.items, began) : result.items;
     });
     this.check(call);
     // With a part of the name, whose it is has to be said, also when there is nothing.
     const noun = this.noun(), named = given.client === undefined ? {} : { client: clients[0].name };
-    return { ...result, ...named, ...(noun ? { client_noun: noun } : {}) };
+    return { ...result, items, ...named, ...(noun ? { client_noun: noun } : {}) };
   }
 }
 
 export const createAppReadService = ({ store, ...door }) => agentDoor({ ...door, scope: "apps:read", most: 4096,
   routes: path => path === LIST ? body => store ? store.list(connected(body)) : { operations: [], changes: [] }
     : path === FIND ? body => store?.search ? store.search.find(connected(body, "words")) : hidden()
+    : path === GUIDES ? body => store?.guides ? store.guides.find(connected(body, "words")) : hidden()
+    : path === ACTIVITY ? body => store?.activity ? store.activity.look(connected(body, "filter")) : hidden()
     : path === LOOK ? body => store?.home ? store.home.look(connected(body)) : hidden()
+    : path === LEAVE ? body => store?.left ? store.left.leave(connected(body, "waiting", "answered")) : hidden()
     : path === READ && (body => store ? store.read(connected(body, "operation", ...INPUTS.filter(name => Object.hasOwn(body ?? {}, name)))) : hidden()) });

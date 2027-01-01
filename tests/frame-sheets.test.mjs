@@ -28,6 +28,7 @@ test("every application of the catalogue and every written guide has its page, w
     assert.deepEqual([noSession.status, noSession.headers.get("location")], [302, "/next/?" + new URLSearchParams({ next: address })]);
     const served = await f.request(address, cookie), html = await served.text(), main = mainOf(html);
     assert.equal(served.status, 200, address);
+    assert.doesNotMatch(main, /tu menú|menú completo/i, address);
     // The usual address (/apps/<id>/, /guias/<id>/) leads here.
     const usual = await f.request(address.slice("/next".length), cookie, { redirect: "manual" });
     assert.deepEqual([usual.status, usual.headers.get("location")], [302, address]);

@@ -74,7 +74,9 @@ portal checks who may manage roles before serving it. Where there is Plane, the 
 - `/agentes/` also needs a sign-in with the second factor from whoever has `agente · administrar`.
 - The portal gives the same pass to the requests of one session and module while it has at least 3 seconds left, and
   never makes it longer. Signing out, a removal, and a change of classification or of who administers count on the next
-  request.
+  request. On each request with the company's own sign-in the portal checks that the person is active and the link
+  still belongs to them. New sessions also keep the generation of the link. Withdrawing and creating it again ends
+  those sessions even if the person is the same.
 
 ## The pass
 
@@ -117,6 +119,18 @@ their session. It lets the portal finish it, or find out how it ended.
 
 `GET http://proxy:8081/internal/identity/v1/me`, with the pass in `X-Oiksys-Identity`. It needs no other credential: only
 a server that is a peer of the module of `aud` gets an answer.
+
+For the [recent exchange](oiksys-mail-v1.md#the-last-messages-with-a-client) only, an installed mailbox or
+[Slack](oiksys-outside-mcp-v1.md#the-channel-on-a-client-card) with this endpoint accepts `?client=cl_…` on a browser pass.
+The portal checks both the application's `leer` and `clientes · leer` for the active client.
+It gives just that entry in `clientes`, `agents_generation` and `contacts: [{name, email}]` for contacts with an address.
+Only Slack gets `client_name` to match the channel.
+An inaccessible client and an unknown one give 404. The corresponding agent pass accepts no query.
+The same contacts come from its authorized live call. Both paths check again before delivering anything.
+
+On a [Citas read](oiksys-app-reads-v1.md#next-appointment) the client scope is in `clientes`. A range adds
+`input` with either `period` or both `from_date` and `to_date` from the live call. Only when the portal reads for
+a private page does Citas receive `input: {by_client: true}` instead. A request for one client's next appointment has no `input`.
 
 ```json
 {"schema_version": "oiksys.identity.v1",
@@ -174,7 +188,9 @@ Without Plane it is always `1`. Another value stops the start.
 
 - `GET` gives `{"people": [{"user_id", "name", "is_owner", "owner_only", "member_type"}]}`. `member_type` is `null` for somebody not
   classified. `owner_only` marks configured owners and people with a stored administrator role, even while guests.
-  Changing their classification needs an owner (403 `forbidden` otherwise).
+  Changing their classification needs an owner (403 `forbidden` otherwise). A guest with a saved team role also has
+  `stored_role`, the ID of the role that applies again with their personal grants when they rejoin the team.
+  It does not apply while they are a guest.
 - `PUT {"user_id", "member_type"}` classifies: 200 with both. 400 `invalid_membership`, also to make an owner a guest,
   whoever asks; 404 `not_found`; 503 `membership_unavailable` if the accounts service could not require their second
   factor. The errors are `{"error": "<code>"}`. It counts on the next request, and is logged.

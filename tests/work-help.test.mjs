@@ -31,6 +31,33 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await page.locator(".ok-needs").count(), 0, "nothing on the page waits for something that does not exist");
     });
 
+    open("the guide to the bar shows the marks on this screen and goes back to its own line", "/next/guias/", async ({ page }) => {
+      const link = page.locator('[data-key="sitios"] .ok-row-main');
+      await link.click();
+      await page.locator(".ok-steps").waitFor();
+      assert.deepEqual(await page.locator(".ok-step-mark > *").evaluateAll((marks) => marks.map((one) => one.classList[0])), wide ? ["ok-ic", "ok-agent", "ok-face"] : ["ok-agent", "ok-face"]);
+      const steps = await page.locator(".ok-steps").innerText();
+      assert.match(steps, wide ? /En la campana/ : /En «Avisos», en Inicio/);
+      assert.match(steps, await page.locator("[data-ok-who]:visible summary img").count() ? /En tu foto/ : /En tus iniciales/);
+      assert.equal(new URL(page.url()).searchParams.get("abrir"), "sitios");
+      await page.keyboard.press("Escape");
+      await page.locator(".ok-panel").waitFor({ state: "detached" });
+      assert.equal(await link.evaluate((one) => one === document.activeElement), true);
+    });
+
+    open("the question takes the words of an empty search but keeps a draft in preference", "/next/guias/", async ({ page }) => {
+      const draft = page.getByLabel("Qué ha pasado");
+      await page.getByLabel("Buscar en la ayuda").fill("plotter");
+      await page.locator(".ok-none button").waitFor();
+      await page.locator("[data-ok-action]").click();
+      assert.equal(await draft.inputValue(), "plotter");
+      await draft.fill("Tinta del plotter");
+      await page.getByRole("button", { name: "Cancelar" }).click();
+      await page.getByLabel("Buscar en la ayuda").fill("dibujo desconocido");
+      await page.locator(".ok-none button").click();
+      assert.equal(await draft.inputValue(), "Tinta del plotter");
+    });
+
     open("a problem is told with one line, it says who gets it, and one that was shared is read", "/next/guias/", async ({ page, writes }) => {
       await page.locator("[data-ok-action]").click();
       await page.getByRole("button", { name: "Enviar" }).click();
@@ -63,7 +90,7 @@ for (const { name, wide, launch, context } of browsers()) {
       await page.locator(".ok-panel .ok-wait").waitFor();
       assert.equal(await gone.count(), 0);
       letGo();
-      await page.locator(".ok-panel-title", { hasText: "Ordenar tu menú" }).waitFor();
+      await page.locator(".ok-panel-title", { hasText: "Consultar tus permisos" }).waitFor();
       // One that never existed says so at once. When the session cannot be read, nobody knows whether this one is for them.
       await page.goto(new URL("/next/guias/?abrir=nada", page.url()).href);
       await gone.waitFor();
@@ -74,12 +101,12 @@ for (const { name, wide, launch, context } of browsers()) {
       assert.equal(await gone.count(), 0);
       await page.unroute(session);
       await page.locator(".ok-panel").getByRole("button", { name: "Reintentar" }).click();
-      await page.locator(".ok-panel-title", { hasText: "Ordenar tu menú" }).waitFor();
+      await page.locator(".ok-panel-title", { hasText: "Consultar tus permisos" }).waitFor();
     });
 
     open("while the session has not said whose some answers are, the list says that it is not whole, and a search does not say that there is nothing", "/next/guias/", async ({ page }) => {
       let letGo;
-      const held = new Promise((done) => { letGo = done; }), nothing = page.getByText("Nada con esas palabras"), area = page.locator(".ok-list-area"), menu = row(page, "Ordenar tu menú"), session = "**/auth/session";
+      const held = new Promise((done) => { letGo = done; }), nothing = page.getByText("Nada con esas palabras"), area = page.locator(".ok-list-area"), menu = row(page, "Consultar tus permisos"), session = "**/auth/session";
       await page.route(session, async (route) => { await held; await route.continue(); });
       await page.goto(new URL("/next/guias/", page.url()).href);
       await row(page, "Ponerlo en claro o en oscuro").waitFor();
@@ -322,7 +349,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await go("/next/guias/?tipo=incidencias");
       await panel(page).locator(".ok-panel-title", { hasText: "Contar un problema y seguirlo" }).waitFor();
       assert.equal(new URL(page.url()).search, "?abrir=problema");
-      const menu = row(page, "Ordenar tu menú"), all = async (views) => { change("/auth/session", ({ views: before, ...own }) => ({ ...own, ...(views ? { views } : {}) })); await go("/next/guias/"); await page.locator(".ok-list-area:not([aria-busy])").waitFor(); };
+      const menu = row(page, "Consultar tus permisos"), all = async (views) => { change("/auth/session", ({ views: before, ...own }) => ({ ...own, ...(views ? { views } : {}) })); await go("/next/guias/"); await page.locator(".ok-list-area:not([aria-busy])").waitFor(); };
       await all(true);
       await menu.waitFor();
       await all(false);
@@ -710,11 +737,11 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
     });
 
     if (!wide) open("what has just been done is at the foot of a phone, or over the buttons there are, and leaves with the next thing", "admin", async ({ page, go }) => {
-      const done = page.locator(".ok-done"), box = async (place) => { const { y, height } = await place.boundingBox(); return { top: Math.round(y), bottom: Math.round(y + height) }; }, foot = await page.evaluate(() => innerHeight);
+      const done = page.locator(".ok-done"), box = async (place) => { const { y, height } = await place.boundingBox(); return { top: Math.round(y), bottom: Math.round(y + height) }; }, foot = async () => (await box(page.locator(".ok-bar"))).top;
       await go("/next/guias/?ver=problemas&abrir=persona-p-ana");
       await panel(page).getByRole("button", { name: "Guardar permisos" }).click();
       await done.getByText("Permisos guardados").waitFor();
-      assert.equal((await box(done)).bottom, foot, "nothing of the page is seen under it");
+      assert.equal((await box(done)).bottom, await foot(), "the confirmation meets the phone bar");
       // The last field can be brought out from under it.
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
       assert.ok((await box(panel(page).getByRole("button", { name: "Dar a leer" }))).bottom <= (await box(done)).top);
@@ -728,7 +755,7 @@ for (const { name, launch, context, wide } of browsers().filter(({ name }) => ["
       await done.getByText("Compartido").waitFor();
       // The button goes when the page has read that it is shared: both are measured at once.
       const [bottom, top] = await page.evaluate(() => [document.querySelector(".ok-done").getBoundingClientRect().bottom, document.querySelector(".ok-panel .ok-panel-do")?.getBoundingClientRect().top ?? null].map((one) => one === null ? null : Math.round(one)));
-      if (top === null) assert.equal(bottom, foot); else assert.ok(bottom <= top + 1);
+      if (top === null) assert.equal(bottom, await foot()); else assert.ok(bottom <= top + 1);
     });
 
     if (!wide) open("the three views fit on a phone, also when there are more problems to read", "ok", async ({ page, change, go }) => {

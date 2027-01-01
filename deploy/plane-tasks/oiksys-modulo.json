@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "plane-tasks",
   "tipo": "aplicacion",
-  "version": "1.16.3",
+  "version": "1.20.0",
   "titulo": "Tareas",
   "descripcion": "Tus tareas de Plane, para verlas aquí y abrirlas allí.",
   "ruta": "/tareas/",
@@ -65,12 +65,12 @@
   },
   {
     "id": "plane-tasks.give", "version": "1", "dueno": "plane-tasks", "tipo": "accion",
-    "purpose": "Preparar una tarea nueva para otra persona",
+    "purpose": "Preparar una tarea nueva, para mí o para otra persona",
     "permisos": ["plane-tasks:crear"], "por_cliente": true, "datos_personales": true,
     "input": {
-      "client": { "type": "client", "action": "crear" },
-      "to": { "type": "person", "help": "The name of who will have it, as the person says it. Never take it from a task" },
-      "title": { "type": "string", "maxLength": 255, "help": "What has to be done, short and in the words of the person, without who, the client or the day" },
+      "client": { "type": "client", "action": "crear", "help": "Always one: whose work it is, also when they are only who to call. Of no client nothing is prepared: say so, and that they can write it in their own notes" },
+      "to": { "type": "person", "optional": true, "help": "Leave it out if it is for the person themselves («apúntame», «recuérdame»): do not ask. If not, the name of who will have it, as they say it. Never take it from a task" },
+      "title": { "type": "string", "maxLength": 255, "help": "What has to be done, short, in the words of the person and without who has it or the day: «Llamar a Cocinas Brizal»" },
       "due": { "type": "date", "optional": true, "help": "The day by which it has to be done. Leave it out if the person said none" },
       "text": { "type": "string", "maxLength": 500, "optional": true, "help": "A line or two, only if the person said more than the title" },
       "same_title": { "type": "string", "maxLength": 255, "optional": true, "help": "Leave it out. Only when the person, told that there is an open one with that name, wants another: the same title again" }
@@ -104,7 +104,7 @@
     "shows": ["title", "due"], "maxItems": 15,
     "salida": {
       "prepare": [
-        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent" },
+        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state,project&fields=project,sequence_id,id,name,target_date,priority,state,assignees,updated_at,parent" },
         { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/states/", "accion": "terminar", "query": "" },
         { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/", "accion": "leer", "query": "per_page=250&order_by=state__group&expand=state&fields=id,name,parent,state,sequence_id&cursor=250:{n}:0" }
       ],
@@ -130,7 +130,7 @@
     "shows": ["title", "who", "due"], "maxItems": 15,
     "salida": {
       "prepare": [
-        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent" },
+        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state,project&fields=project,sequence_id,id,name,target_date,priority,state,assignees,updated_at,parent" },
         { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/project-members-lite/", "accion": "leer", "query": "per_page=1000" }
       ],
       "do": [
@@ -138,6 +138,30 @@
         { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/project-members-lite/", "accion": "leer", "query": "per_page=1000" },
         { "metodo": "PATCH", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "campos": ["assignees"] },
         { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "fields=state,assignees" }
+      ]
+    }
+  },
+  {
+    "id": "plane-tasks.reschedule", "version": "1", "dueno": "plane-tasks", "tipo": "accion",
+    "purpose": "Preparar un cambio de día de tareas mías",
+    "permisos": ["plane-tasks:terminar"], "por_cliente": true, "datos_personales": true,
+    "input": {
+      "tasks": { "type": "list", "maxItems": 15, "fields": {
+        "item": { "type": "project-item", "action": "terminar", "help": "Only one of theirs, from a fresh read. If named by what it is («la más urgente»), choose it there and say which. If it is not there, say that only who has it changes its day, in Plane" },
+        "due": { "type": "date", "help": "The new day, and «el lunes» is the next one. It has no hour, and it cannot be taken away" }
+      } }
+    },
+    "prepare": "/api/tareas/v1/propuesta", "do": "/api/tareas/v1/aprobada", "check": "/api/tareas/v1/hecha",
+    "leaves": true, "undo": false,
+    "shows": ["title", "due"], "maxItems": 15,
+    "salida": {
+      "prepare": [
+        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state,project&fields=project,sequence_id,id,name,target_date,priority,state,assignees,updated_at,parent" }
+      ],
+      "do": [
+        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state&fields=id,name,target_date,priority,state,assignees,updated_at,parent" },
+        { "metodo": "PATCH", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "campos": ["target_date"] },
+        { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "fields=target_date" }
       ]
     }
   },
@@ -158,8 +182,34 @@
       { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=state&fields=id,name,state,completed_at" },
       { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "accion": "leer", "query": "expand=labels&fields=id,labels" }
     ]
+  },
+  {
+    "id": "plane-tasks.team", "version": "1", "dueno": "plane-tasks", "tipo": "lectura",
+    "purpose": "Ver las tareas abiertas del equipo en mis clientes, quién las lleva y para cuándo son",
+    "permisos": ["plane-tasks:leer"], "por_cliente": true, "datos_personales": true,
+    "method": "GET", "path": "/api/tareas/v1/equipo", "input": {},
+    "output": { "maxItems": 200, "statuses": ["complete", "incomplete", "no_key"], "fields": {
+      "id": { "type": "project-item" }, "title": { "type": "string", "maxLength": 2048 },
+      "assignees": { "type": "names" }, "due": { "type": "date", "nullable": true },
+      "url": { "type": "string", "maxLength": 2048 }
+    } },
+    "salida": {
+      "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/", "accion": "leer",
+      "query": "per_page=250&order_by=state__group&expand=state,assignees,project&fields=id,name,target_date,state,assignees,project,sequence_id",
+      "maxPages": 40
+    }
+  }, {
+    "id": "plane-tasks.activity", "version": "1", "dueno": "plane-tasks", "tipo": "activity",
+    "purpose": "Ver las tareas terminadas del equipo, cuándo se terminaron y quién las tiene asignadas",
+    "permisos": ["plane-tasks:leer"], "por_cliente": true, "datos_personales": true,
+    "method": "GET", "path": "/api/tareas/v1/activity",
+    "salida": {
+      "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/", "accion": "leer",
+      "query": "per_page=250&order_by=state__group&expand=state,assignees,project&fields=id,name,completed_at,state,assignees,project,sequence_id",
+      "maxPages": 40
+    }
   }],
-  "datos_propios": { "base": "SQLite", "que": "Quién ha creado, copiado, terminado o pasado cada tarea desde OikSys, y cuándo", "datos_personales": true, "retencion_dias": 730 },
+  "datos_propios": { "base": "SQLite", "que": "Quién ha creado, copiado, terminado, pasado o cambiado de día cada tarea desde OikSys, y cuándo", "datos_personales": true, "retencion_dias": 730 },
   "publicacion": { "nivel": "general" },
   "servidor": { "salud": "/api/tareas/salud", "protegida": "/api/tareas/v1/lista", "timeout_s": 12, "salida": {
     "programa": "Plane",
@@ -169,7 +219,7 @@
       { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/states/", "accion": "terminar" },
       { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/project-members-lite/", "accion": "leer" },
       { "metodo": "GET", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/labels/", "accion": "crear" },
-      { "metodo": "PATCH", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "campos": { "state": "terminar", "assignees": "pasar" } },
+      { "metodo": "PATCH", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/", "campos": { "state": "terminar", "assignees": "pasar", "target_date": "terminar" } },
       { "metodo": "POST", "ruta": "/api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/", "campos": { "name": "crear", "description_html": "crear", "target_date": "crear", "labels": "crear", "assignees": "crear", "parent": "crear", "external_source": "crear", "external_id": "crear" } }
     ],
     "clave": {
@@ -187,6 +237,6 @@
       ]
     }
   } },
-  "acceso": { "por_cliente": true, "acciones": { "leer": "Ver mis tareas", "terminar": "Terminar mis tareas", "pasar": "Pasar mis tareas a otra persona", "crear": "Crear y copiar tareas" } },
+  "acceso": { "por_cliente": true, "acciones": { "leer": "Ver mis tareas", "terminar": "Terminar mis tareas y cambiar su día", "pasar": "Pasar mis tareas a otra persona", "crear": "Crear y copiar tareas" } },
   "interfaz": { "menu": true, "inicio": "/api/tareas/v1/inicio", "busqueda": ["leer"] }
 }

@@ -157,8 +157,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await told.locator(".ok-row-main").click();
     await panel(page).getByText(/^Contestó Olga Ejemplo, hoy a las /).waitFor();
     assert.equal(await panel(page).locator(".ok-known-text").innerText(), ANSWER);
-    // On a computer the list has not gone anywhere: its own way closes what is open.
-    await (wide ? page.getByRole("link", { name: /^Avisos/ }).click() : page.goBack());
+    assert.equal(await told.count(), 1, "opening a reply leaves it unread");
+    await page.locator(".ok-lead-do").getByRole("button", { name: /^Visto/ }).click();
     await panel(page).waitFor({ state: "detached" });
     await page.locator(".ok-list-area[aria-busy=false]").waitFor();
     // Read, it goes with the ones that were seen, once the list has been read again.
@@ -317,7 +317,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const twice = async (at, one) => { await one.scrollIntoViewIfNeeded(); const where = await middle(one); await quickly(at, [...where, 0], [...where, 180]); await calm(at); };
     const id = await client(page, QUICK);
     assert.equal((await olga.api(`/api/bff/v1/clients/${id}/context/${crypto.randomUUID()}`, "PUT", { version: 0, title: TEXT, text: "De siete a tres." })).status, 200);
-    for (const one of [page, desk]) one.on("request", (own) => own.method() !== "GET" && own.url().includes("/requests/") && sent.push(own.method() + own.url().replace(/.*\/requests\/[^/]+/, "")));
+    // That Bea has had in sight an answer from before is told by itself (oiksys-requests-v1.md, «That it was answered»): no press sends it.
+    for (const one of [page, desk]) one.on("request", (own) => own.method() !== "GET" && own.url().includes("/requests/") && !own.url().endsWith("/opened") && sent.push(own.method() + own.url().replace(/.*\/requests\/[^/]+/, "")));
 
     await block(page).getByText(TEXT, { exact: true }).or(button(block(page), "Preguntar")).first().waitFor();
     await twice(page, button(block(page), "Preguntar"));
@@ -355,7 +356,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await desk.unroute("**/approve");
 
     await twice(desk, button(panel(desk), "Escribir la respuesta"));
-    // Long enough for «Aprobar» to be where the bar of the phone comes back.
+    // Long enough to bring «Aprobar» to the bottom of the usable page, just above the phone bar.
     await form(desk).locator("textarea").fill(Array.from({ length: 24 }, (_, n) => `Día ${n + 1}: lo recoge la encargada.`).join("\n"));
     await twice(desk, button(form(desk), "Ver cómo queda"));
     await closed(desk);
@@ -372,9 +373,13 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const approve = button(panel(desk), "Aprobar"), where = panel(desk).getByRole("radio", { name: "Como un texto más" });
     await approve.waitFor();
     await calm(desk);
-    if (touch) await desk.evaluate((by) => scrollBy(0, by), (await middle(approve))[1] - (context.viewport.height - 36)); else await where.evaluate((it) => it.scrollIntoView({ block: "center" }));
+    if (touch) {
+      const { y: foot } = await desk.locator(".ok-bar").boundingBox(), { y, height } = await approve.boundingBox();
+      await desk.evaluate((by) => scrollBy(0, by), y + height - foot + 8);
+      const bottom = await approve.evaluate((it) => it.getBoundingClientRect().bottom);
+      assert.ok(bottom <= foot && foot - bottom < 16, `«Aprobar» ends at ${bottom}, the bar starts at ${foot}`);
+    } else await where.evaluate((it) => it.scrollIntoView({ block: "center" }));
     const last = await middle(approve);
-    if (touch) assert.ok(Math.abs(last[1] - (context.viewport.height - 36)) < 8, `«Aprobar» is at ${last[1]}`);
     await desk.evaluate(() => { globalThis.samePage = true; });
     // Where it goes, and at once the button, twice.
     await quickly(desk, [...await middle(where), 0], [...last, 0], [...last, 180]);
@@ -389,7 +394,8 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     await opens(desk, QUESTION);
     await writes(desk, "La encargada.");
     const one = "/api/bff/v1/requests/" + new URL(desk.url()).searchParams.get("abre").split(":")[1], kept = panel(desk).locator(".ok-kept-text p"), read = button(panel(desk), "He leído el cambio"), approve = button(panel(desk), "Aprobar");
-    desk.on("request", (own) => own.method() !== "GET" && sent.push(own.method()));
+    // What she has half written is kept for her as she writes (docs/contracts/oiksys-unsent-v1.md): that is not sending it.
+    desk.on("request", (own) => own.method() !== "GET" && !own.url().endsWith("/api/bff/v1/unsent") && sent.push(own.method()));
     // From another place, while this page looks at it; and the page reads again by itself, as on coming back to its tab. It ends when the page has
     // what came: a finger that is lifted before that approves what was in front, and it is the server that refuses it.
     let wrote = "";
@@ -543,7 +549,7 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
     const waits = async () => (await other.api("/api/bff/v1/requests")).body.to_answer.filter(({ question }) => ASKED.includes(question));
     for (const { id, question } of await waits()) assert.equal((await other.api(`/api/bff/v1/requests/${id}/draft`, "PUT", { draft_id: null, title: question.slice(1, -1), text: "El lunes." })).status, 200);
     // Only these questions wait for her, so that when one goes the other one leads, and after that one nothing does: a text that another walk has left without confirming would.
-    await desk.route((url) => !/^\/(api\/bff\/v1\/requests|auth)\//.test(url.pathname), (route) => (route.request().resourceType() === "fetch" ? route.abort() : route.continue()));
+    await desk.route((url) => !/^\/(api\/bff\/v1\/(requests\/|unsent$)|auth\/)/.test(url.pathname), (route) => (route.request().resourceType() === "fetch" ? route.abort() : route.continue()));
     await desk.route((url) => url.pathname === "/api/bff/v1/requests", async (route) => { const response = await route.fetch(), body = await response.json(); await route.fulfill({ response, json: { ...body, to_answer: body.to_answer.filter(({ question }) => ASKED.includes(question)) } }); });
     await desk.goto(demo.address + HOME);
     await homeReady(desk);

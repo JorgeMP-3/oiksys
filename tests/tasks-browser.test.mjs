@@ -33,6 +33,55 @@ for (const { name, wide: computer, launch, context } of browsers()) {
     const field = (page) => page.getByLabel("Pega aquí la clave"), press = (page, name) => page.getByRole("button", { name, exact: true }).click(), alerts = (page) => page.locator(".way .ok-alert");
     const paste = async (page, key) => { await field(page).fill(key); await press(page, "Conectar"); };
 
+    if (computer) open("the team line keeps known late work, names a missing project and leaves out the office", async ({ company, page, owner, api, name, connect, go }) => {
+      assert.equal((await api("/api/admin/client-registry", "POST", { name: "La oficina" })).status, 201);
+      await name(owner, people[0].email);
+      await connect(people[0].key);
+      const { plane } = company;
+      const coffee = plane.projects[cafe];
+      coffee.tasks = [task(22, { name: "Reservar el local", target_date: "2020-06-01", created_by: memberThere })];
+      const wait = Promise.withResolvers();
+      await page.route("**/api/tareas/v1/equipo", async route => { await wait.promise; await route.continue(); }, { times: 1 });
+      await go("/tareas/");
+      const line = page.locator("[data-team]"), link = page.getByRole("link", { name: "Todas las tareas en Plane" });
+      assert.match(await said(line), /Mirando/);
+      assert.ok(await page.getByText("Factura de noviembre").isVisible());
+      assert.equal(await link.getAttribute("href"), plane.address + "/demo/workspace-views/all-issues/");
+      wait.resolve();
+      await line.filter({ hasText: /2 tareas del equipo/ }).waitFor();
+      const all = "2 tareas del equipo van con retraso, de Lucía o sin asignar.";
+      assert.equal(await said(line), all);
+      const capture = async state => {
+        if (process.env.AGENTS_SCREENSHOTS) await page.screenshot({ path: `${process.env.AGENTS_SCREENSHOTS}/team-${state}.png` });
+      };
+      await capture("office");
+      const refresh = async expected => {
+        const answer = page.waitForResponse(r => r.url().endsWith("/api/tareas/v1/equipo"));
+        await page.evaluate(() => dispatchEvent(new Event("online")));
+        await answer;
+        await line.filter({ hasText: expected }).waitFor();
+        assert.equal(await said(line), expected);
+      };
+      const gap = "Falta por leer el trabajo de Café de la Plazuela.";
+      const some = "Una tarea del equipo va con retraso, de Lucía. " + gap;
+      plane.fault = request => request.project === cafe && request.query.includes("expand=state,assignees") ? 503 : null;
+      await refresh(some);
+      await capture("unavailable");
+      plane.fault = () => null;
+      await refresh(all);
+      coffee.members = { ...coffee.members, [ownerThere]: 5 };
+      await page.emulateMedia({ colorScheme: "dark" });
+      await refresh(some);
+      await capture("guest");
+      plane.projects[bookshop].tasks = [];
+      await refresh(gap);
+      coffee.guest_view_all_features = true;
+      await refresh("Una tarea del equipo va con retraso y está sin asignar.");
+      coffee.tasks = [];
+      await refresh("El equipo no tiene tareas atrasadas en tus proyectos.");
+      assert.equal(await wide(page), 0);
+    });
+
     open("an administrator sees why a changed Plane account was disconnected, even with a warm list", async ({ api, page, owner, name, connect, go }) => {
       const account = people[0], email = account.email;
       await name(owner, email);
@@ -65,11 +114,12 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await allow.click();
       const stop = page.getByRole("button", { name: "Quitar permiso · Ver mis tareas abiertas con cliente, estado y fecha" });
       await stop.waitFor();
-      const notice = page.getByRole("group", { name: "La empresa ha desactivado Plane para agentes." });
+      const notice = page.getByRole("group", { name: "La empresa ha desactivado Tareas para agentes." });
       const change = async enabled => {
         const path = "/api/admin/config", { version } = (await api(path)).body;
         assert.equal((await api(path, "PUT", { version, values: { "agent_program.plane-tasks": enabled } })).status, 200);
         await go("/next/perfil/?ver=agente");
+        await page.locator(".ok-let:not([data-prepare]) summary").click();
         await stop.waitFor();
       };
       await change(false);
@@ -87,6 +137,7 @@ for (const { name, wide: computer, launch, context } of browsers()) {
       await go("/next/");
       for (const { title } of result.body.items) await page.locator(".ok-row", { hasText: title }).first().waitFor();
       await go("/next/perfil/?ver=agente");
+      await page.locator(".ok-let:not([data-prepare]) summary").click();
       await stop.click();
       await allow.waitFor();
       assert.equal((await company.readApp(mine)).status, 404);

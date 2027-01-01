@@ -46,7 +46,7 @@ export function meantBy(hash, search = "") {
 /** What this person has, from what the server wrote of them: an answer with `when` waits for it. What they may do has «can:» before: seeing the clients is not adding one. */
 export function hasOf(data, about) {
   const items = (data.catalogue ?? []).flatMap((group) => group.items), can = data.can ?? [];
-  return new Set([...can, ...can.map((id) => "can:" + id), ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []),
+  return new Set([...can, ...can.map((id) => "can:" + id), ...(data.notes ?? []), ...items.map((item) => item.id), ...(items.some((item) => item.id.startsWith("tool:")) ? ["tool"] : []), ...(items.some((item) => item.teamProjects) ? ["teamTasks"] : []),
     ...(data.search !== false ? ["search"] : []), ...(about.guides?.length ? ["guides"] : []), ...(data.blocks?.some(({ id }) => id !== "context") ? ["blocks"] : []), ...(about.issues ? ["problems", "shared"] : []), ...(about.kit ? ["kit"] : []), ...(data.news ? ["news"] : []),
     ...(data.sources ?? []).map((id) => "from:" + id), ...["views", "keys", "invitations", "noInvitations", "agents", "wide"].filter((id) => about[id] === true)]);
 }

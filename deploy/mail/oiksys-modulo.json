@@ -2,9 +2,9 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "mail",
   "tipo": "aplicacion",
-  "version": "1.7.0",
+  "version": "1.9.1",
   "titulo": "Buzón",
-  "descripcion": "Lee tu correo con tu agente, revisa lo que te prepara y envíalo desde tu buzón.",
+  "descripcion": "Consulta tus últimos correos con cada cliente en su ficha. Lee tu correo con tu agente, revisa lo que te prepara y envíalo desde tu buzón.",
   "ruta": "/buzon/",
   "dueno": { "nombre": "OikSys", "correo": "correo@oiksys.example" },
   "capacidades": [],
@@ -61,6 +61,26 @@
     "purpose": "Leer lo que esta aplicación pone en Inicio: a quien administra, que se acaba el registro del correo de la empresa",
     "permisos": ["mail:leer"], "por_cliente": false, "datos_personales": false,
     "method": "GET", "path": "/api/buzon/v1/inicio"
+  }, {
+    "id": "mail.recent", "version": "1", "dueno": "mail", "tipo": "lectura",
+    "purpose": "Ver en tu buzón el asunto y el principio de los últimos 5 correos recibidos y enviados con los contactos de un cliente en las últimas 4 semanas",
+    "permisos": ["mail:leer"], "por_cliente": true, "datos_personales": true,
+    "method": "GET", "path": "/api/buzon/v1/mensajes",
+    "input": { "client": { "type": "string", "maxLength": 200 } },
+    "output": {
+      "maxItems": 5,
+      "statuses": ["complete", "incomplete", "not_connected", "reconnect", "not_allowed", "registration_expired", "try_later", "needs_confirmation", "unreachable"],
+      "fields": {
+        "direction": { "type": "string", "maxLength": 8 },
+        "sender_check": { "type": "string", "maxLength": 300, "nullable": true },
+        "contact": { "type": "string", "maxLength": 200, "outside": true },
+        "date": { "type": "date" }, "time": { "type": "time" },
+        "subject": { "type": "string", "maxLength": 300, "nullable": true, "outside": true },
+        "text": { "type": "string", "maxLength": 160, "nullable": true, "outside": true },
+        "opens": { "type": "string", "maxLength": 7, "nullable": true },
+        "open": { "type": "string", "maxLength": 2048, "nullable": true }
+      }
+    }
   }],
   "datos_propios": null,
   "publicacion": { "nivel": "general" },
@@ -74,5 +94,5 @@
     ]
   } },
   "acceso": { "por_cliente": false, "acciones": { "leer": "Conectar mi correo y leerlo con mi agente", "responder": "Responder desde mi buzón tras revisar cada respuesta", "escribir": "Escribir desde mi buzón tras revisar cada correo" } },
-  "interfaz": { "menu": true, "inicio": "/api/buzon/v1/inicio" }
+  "interfaz": { "menu": true, "inicio": "/api/buzon/v1/inicio", "cliente": "/api/buzon/v1/mensajes" }
 }

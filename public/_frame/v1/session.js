@@ -12,6 +12,11 @@ const never = new Promise(() => {});
 const KEY = Symbol.for("oiksys.frame.session"), alone = { state: "closed" };
 const sessionHere = () => (globalThis.document ? (document[KEY] ??= { state: "closed" }) : alone);
 
+/** Signing out from a browser tab clears the installed icon too. The computer may be shared. */
+export async function clearBadge() {
+  try { await navigator.clearAppBadge?.(); } catch { /* The browser may not allow badges. */ }
+}
+
 // The sign-in only brings back the path. The rest of the address (a client, a filter) waits in this tab, until pre.js puts
 // it again and somebody is working there.
 const PLACE = "ok:place";

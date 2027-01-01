@@ -6,15 +6,17 @@ import { isCompany } from "./known-topics.js";
 import Client from "./es-client.js";
 import { ago, callsOf } from "./client-model.js";
 import { face } from "./faces.js";
-import Q from "./es-requests.js";
+import Q, { shownNames } from "./es-requests.js";
 import L from "./es-talk.js";
 import PAGES from "./pages.js";
 import { ask, askEnd, button, closeButton, facts, icon, linkButton, loading, problemLine } from "./work-controls.js";
 import { clientPageOf } from "./client-id.js";
 import { momentOf } from "./clients-context.js";
 import { frontOf, lineOf, sourceOf, titleOf } from "./requests.js";
+import { capital, replyPaper } from "./reply-paper.js";
 import { lastOf } from "./talk.js";
 import { talkView } from "./talk-view.js";
+import { unkept } from "./yours.js";
 
 export const quiet = (text) => html`<p class="ok-quiet">${text}</p>`;
 const box = (name, { title, text }, more = nothing) => html`<div class="ok-known-before">${name ? html`<span class="ok-quiet">${name}</span>` : nothing}<b>${title}</b><span class="ok-known-text">${text}</span>${more}</div>`;
@@ -72,10 +74,10 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
   const told = ({ problem, changed }) => (changed ? quiet(Q.kept.above) : problem && !CHANGED.includes(problem) ? problemLine(Q.acted[problem] ?? Q.acted.down) : nothing);
   /** The way to say that a note already answers, under its words. */
   const answersIt = (one, { busy, front }) => html`<span class="ok-known-do">${button({ label: busy === one.id ? Q.kept.approving : Q.known.answers, about: one.title, disabled: Boolean(busy), click: () => answers.approve({ choice: "still_right", text_id: one.id }, front) })}</span>`;
-  function known({ review, may }, state) {
+  function known({ client, review, may }, state) {
     const texts = review?.texts ?? [];
     if (!review) return nothing;
-    if (!texts.length) return quiet(Q.known.none);
+    if (!texts.length) return quiet(isCompany(client.name) ? Q.known.office : Q.known.none);
     return html`<section class="ok-block-of" aria-labelledby="ok-already"><header><h3 id="ok-already">${Q.known.name}</h3></header>
       ${texts.map((one) => box("", one, may.approve.still_right ? answersIt(one, state) : nothing))}
       ${may.draft ? nothing : quiet(Q.known.only)}</section>`;
@@ -108,7 +110,7 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
   /** What will be kept, word by word, whose it is, who will read it and what is already there: all of it before the button. */
   function drafted(request, state) {
     const { client, draft, drafted_by: author, drafted_at: at, drafted_program: program, may: could, review } = request, said = Boolean(request.messages?.length);
-    const { busy, place, front, changed } = state, may = changed ? NOTHING : could, several = review?.texts.length > 0 && may.approve.replaces;
+    const { busy, place, front, changed } = state, own = answers.half(request.id), may = changed ? NOTHING : could, several = review?.texts.length > 0 && may.approve.replaces;
     // With the very words of the note that it comes from there is nothing to write, nor to choose.
     const already = !changed && place?.choice === "still_right" ? sourceOf(request) : null, approving = busy === "approving" || Boolean(already && busy === already.id);
     const office = inPage && !said && isCompany(client.name);
@@ -116,14 +118,14 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
     if (office && reviewId !== draft.id) { reviewId = draft.id; readyAt = performance.now() + 500; }
     const answer = office ? Client.office.answer(callsOf([whoOf(request.asked_by)])(whoOf(request.asked_by))) : Q.kept.approve;
     const note = several && !already ? sourceOf(request) : null, source = from(client, draft.source, note ? html`<div class="ok-kept-note"><p class="ok-known-text">${Q.kept.now} ${note.text}</p>${may.approve.still_right ? answersIt(note, state) : nothing}</div>` : nothing);
-    const simple = office && !changed && !draft.source && !program && author?.id === me && place?.choice === "new" && may.approve.new && review;
+    const simple = office && !own && !changed && !draft.source && !program && author?.id === me && place?.choice === "new" && may.approve.new && review;
     const change = () => {
       answers.write(front, null, Boolean(simple));
       if (simple) document.querySelector(".ok-office-reply input")?.focus();
     };
     const acts = [
       (may.approve.new || may.approve.replaces) && button({ label: said ? (approving ? L.kept.approving : L.kept.approve) : approving ? Q.kept.approving : answer, variant: "primary", disabled: Boolean(busy), click: ({ target }) => { if (office && performance.now() < readyAt) return; answers.approve(undefined, front); if (several && !place) shows(target); } }),
-      may.draft && button({ label: answers.half(answers.state().id) ? Q.resume : said ? L.change : Q.kept.change, disabled: Boolean(busy), click: change }),
+      may.draft && button({ label: said ? L.change : Q.kept.change, disabled: Boolean(busy), click: change }),
       may.discard && button({ label: busy === "discarding" ? Q.kept.discarding : Q.kept.discard, variant: "quiet", disabled: Boolean(busy), click: () => askDiscard(draft, front) }),
       talk.opens(request, state, "quiet"),
     ].filter(Boolean);
@@ -141,11 +143,18 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
         <div class="ok-kept-text"><b>${draft.title}</b><p class="ok-known-text">${draft.text}</p></div>
         ${quiet(author?.id === me ? Q.kept.yours(when(at), program) : Q.kept.wrote(whoOf(author), when(at), program))}
         ${source}
-        ${review ? html`<p>${Q.kept.where(client.name, review.readers)}${office ? " " + Client.office.keeps : nothing}</p>` : nothing}`, rest = html`
-      ${already ? html`<p>${Q.kept.already(already.title)}</p>` : several ? placed(request, may.approve, state) : known({ review, may: { ...may, draft: true } }, state)}
+        ${review ? html`<p>${Q.kept.where(client.name, review.readers)}${office ? " " + Client.office.keeps : nothing}</p>` : nothing}`, rest = own ? mine(request, state, own) : html`
+      ${already ? html`<p>${Q.kept.already(already.title)}</p>` : several ? placed(request, may.approve, state) : known({ client, review, may: { ...may, draft: true } }, state)}
       ${could.approve.new || could.approve.replaces ? nothing : quiet(Q.kept.stuck)}
       ${/* What is wrong goes with the buttons, which stay in sight in the sheet of Inicio (home.css). */ acts.length ? html`<div class="ok-known-do">${told(state)}${acts}</div>` : told(state)}`;
     return said ? html`<section class="ok-talk-paper is-kept" aria-labelledby="ok-kept">${kept}${rest}</section>` : html`<section class="ok-kept" aria-labelledby="ok-kept">${kept}</section>${rest}`;
+  }
+  /** They have half written another answer, in this page or in another one. The one that there is waits until they say what becomes of theirs. */
+  function mine(request, state, own) {
+    const { busy, front, changed } = state, doing = Boolean(busy);
+    return html`<section class="ok-known-before" id="ok-yours" aria-label=${Q.mine.name}><span class="ok-quiet">${Q.mine.name}</span>${own.title.trim() ? html`<b>${own.title}</b>` : nothing}${own.text.trim() ? html`<span class="ok-known-text">${own.text}</span>` : nothing}</section>
+      ${unkept(answers.unkept(request.id), () => answers.keep(request.id))}${told(state)}
+      <div class="ok-known-do">${request.may.draft && !changed ? button({ label: Q.resume, variant: "primary", disabled: doing, click: () => answers.write(front) }) : nothing}${button({ label: Q.mine.drop, variant: "quiet", disabled: doing, click: () => answers.drop() })}</div>`;
   }
   const askDiscard = (draft, front) => ask({ title: Q.discard.title, text: Q.discard.text, body: (shut) => html`${box("", draft)}${askEnd(shut, button({ label: Q.discard.yes, variant: "primary", click: () => { shut(); answers.discard(front); } }))}` });
   function waiting(request, state) {
@@ -178,8 +187,11 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
     // What their agent prepared to say goes before the answer. Without it, the answer there is goes first.
     return html`${differs(state)}${said}${drafts && !state.box?.ready ? html`${drafted(request, state)}${talk.box(request, state)}` : talked && !drafts ? talk.box(request, state, waiting(request, state)) : html`${talk.box(request, state)}${drafts ? drafted(request, state) : waiting(request, state)}`}`;
   }
-  function panel(row) {
+  /** Over what waits in Inicio, the answer to a question of theirs is only that: its words, and what was said before them. */
+  const over = (reply, view, request) => Boolean(reply) && view === "mine" && request?.state === "answered";
+  function panel(row, view) {
     const state = answers.open(row.id), { request } = state, talked = Boolean(request?.messages?.length);
+    if (over(row.reply, view, request)) return html`<article class="ok-panel ok-left is-reply" data-of=${row.id} aria-label=${row.reply}>${replyPaper(row, request, { when, whoOf, seen: (person) => (people ? people.of(person) : { name: whoOf(person) }) })}${talked ? talk.whole(request) : nothing}</article>`;
     return html`<article class="ok-panel is-request" data-of=${request ? row.id : nothing} ?data-talk=${talked} aria-labelledby="ok-panel-title" @keydown=${(event) => { if (event.key === "Escape" && !event.defaultPrevented) close(); }}>
       <header class="ok-panel-top"><p class="ok-panel-kind">${icon(row.icon)}${row.label}</p>${closeButton(close)}</header>
       <h2 class="ok-panel-title" id="ok-panel-title" tabindex="-1">${row.title}</h2>
@@ -200,33 +212,45 @@ export function answersView({ answers, me, name, timeZone, people, close, inPage
       ${problem ? saidIn(problem.kind === "draft" ? (request.drafted_by?.id !== me ? Q.problems.draft(whoOf(request.drafted_by)) : request.drafted_program ? Q.problems.draft(Q.agent) : Q.problems.own) : wordsOf(Q.problems[problem.kind] ?? Q.problems.down, problem.over), CHANGED.includes(problem.kind)) : nothing}
       ${problem?.kind === "draft" && request?.draft ? box("", request.draft, changed ? html`<span class="ok-known-do">${button({ label: Q.kept.read, click: () => answers.accept(frontOf(request)) })}</span>` : nothing) : nothing}
       <p class="ok-quiet">${request ? Q.form.about : nothing} ${Q.form.keeps}</p>
-      <div class="ok-ask-end">${button({ label: T.close, click: shut })}${request ? button({ label: saving ? Q.form.looking : Q.form.look, type: "submit", variant: "primary", disabled: saving || changed }) : nothing}</div>
+      ${unkept(answers.unkept(answers.state().id), () => answers.keep(answers.state().id))}
+      ${askEnd(shut, request ? button({ label: saving ? Q.form.looking : Q.form.look, type: "submit", variant: "primary", disabled: saving || changed }) : nothing, T.close)}
     </form>`;
   }
   // Without the question, that is out of their reach, only what they wrote is there.
   const form = dialog({ form: () => { const now = answers.state(); return now?.form && !now.form.inline ? { ...now, problem: now.form.problem } : null; }, title: ({ request }) => (request ? Q.form.title(whoOf(request.asked_by)) : Q.form.yours), fields, closed: answers.close });
   return { panel, inside: ({ id }) => inside(answers.open(id)), talk,
     /** Of the one that is open, once something was said: the face of whom they speak with, whose turn it is and since when. For whoever draws its name. */
-    turn({ id }) { const { request } = answers.state() ?? {}; return request?.id === id && request.turn && request.messages.length ? [talk.faceOf(talk.otherOf(request), "l"), ...talk.turnOf(request)] : null; },
+    turn({ id, reply }, view) { const { request } = answers.state() ?? {}; if (over(reply, view, request) && request.id === id) return [face(people.of({ id: me, display_name: name }), "l"), Q.reply.asked, capital(when(request.asked_at))]; return request?.id === id && request.turn && request.messages.length ? [talk.faceOf(talk.otherOf(request), "l"), ...talk.turnOf(request)] : null; },
     follow: () => { form(); lookAt(answers.eyes()); talk.follow(); } };
 }
 
 export const namesOf = (people, nobody) => Q.ask.names(people.map(({ display_name: name }) => name), nobody);
+// A face only for a name that is shown and identifies one person. Do not guess which of two namesakes it is.
+export function facesOf(list = [], portrait) {
+  if (!portrait) return nothing;
+  const shown = shownNames(list.map((one) => one.display_name));
+  const named = shown.map((name) => list.filter((one) => one.display_name === name)).filter((same) => same.length === 1 && same[0].id);
+  return named.length ? html`<span class="ok-whom-faces" aria-hidden="true">${named.map(([person]) => portrait(person))}</span>` : nothing;
+}
 /** What is asked and to whom, to send it. `acts`: whoever keeps it (`type`, `areas`, `submit`). `words`: its problems and its button. */
-export const questionForm = (acts, words) => ({ question, areas, area, busy, problem }, shut) => {
+export const questionForm = (acts, words, { actions, portrait } = {}) => ({ question, areas, area, busy, problem }, shut) => {
   const none = areas.kind === "ready" && !areas.list.length, away = areas.kind === "away";
   function whom() {
     if (areas.kind === "loading") return html`<p class="ok-quiet" role="status">${Q.ask.reading}</p>`;
     if (areas.kind === "down") return problemLine(Q.ask.areasDown, retry(() => acts.areas()));
     if (none) return quiet(Q.ask.none);
-    return areas.list.map((one) => html`<label class="ok-pick"><input type="radio" name="ok-whom" .checked=${one.id === area} ?disabled=${busy} @change=${() => acts.type({ area: one.id })}><span>${namesOf(one.people ?? [], one.name)}${one.people?.some(({ display_name: name }) => name) ? html`<small>${one.name}</small>` : nothing}</span></label>`);
+    return areas.list.map((one) => html`<label class="ok-pick"><input type="radio" name="ok-whom" .checked=${one.id === area} ?disabled=${busy} @change=${() => acts.type({ area: one.id })}><span><strong>${namesOf(one.people ?? [], one.name)}</strong>${one.people?.some(({ display_name: name }) => name) ? html`<small>${one.name}</small>` : nothing}</span>
+      ${facesOf(one.people, portrait)}</label>`);
   }
-  return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); acts.submit(); }}>
-    <label><span>${Q.ask.question}</span><textarea rows="4" autofocus ?readonly=${busy} .value=${question} placeholder=${Q.ask.example} aria-invalid=${["noQuestion", "longQuestion"].includes(problem?.kind) ? "true" : nothing} aria-describedby=${problem ? "ok-said" : nothing} @input=${(event) => acts.type({ question: event.target.value })}></textarea></label>
-    ${away ? nothing : html`<fieldset><legend>${Q.ask.whom}</legend>${whom()}</fieldset>`}
+  // Inside the search the one recipient already chosen is named in the heading. A choice lost since a draft still needs a press.
+  const choosing = areas.kind !== "ready" || areas.list.length > 1 || (areas.list.length === 1 && !area);
+  const send = away ? nothing : button({ label: busy ? words.sending : words.send, type: "submit", variant: "primary", disabled: busy || none });
+  return html`<form class="ok-fill" data-ok-kept novalidate @submit=${(event) => { event.preventDefault(); if (!none) acts.submit(); }}>
+    <label><span class=${actions ? "ok-sr" : nothing}>${Q.ask.question}</span><textarea rows=${actions ? 3 : 4} autofocus ?readonly=${busy} .value=${question} placeholder=${Q.ask.example} aria-invalid=${["noQuestion", "longQuestion"].includes(problem?.kind) ? "true" : nothing} aria-describedby=${problem ? "ok-said" : nothing} @input=${(event) => acts.type({ question: event.target.value })}></textarea></label>
+    ${away || (actions && !choosing) ? nothing : html`<fieldset><legend>${Q.ask.whom}</legend>${whom()}</fieldset>`}
     ${problem ? saidIn(wordsOf(words.problems[problem.kind] ?? words.problems.down, problem.over)) : nothing}
-    ${away ? nothing : html`<p class="ok-quiet">${Q.ask.about}</p>`}
-    <div class="ok-ask-end">${button({ label: T.close, click: shut })}${away ? nothing : button({ label: busy ? words.sending : words.send, type: "submit", variant: "primary", disabled: busy || none })}</div>
+    ${away || actions ? nothing : html`<p class="ok-quiet">${Q.ask.about}</p>`}
+    ${actions ? actions(send, busy, none) : askEnd(shut, send, T.close)}
   </form>`;
 };
 
@@ -289,7 +313,7 @@ export function askingView({ asking, me = "", name = "", timeZone, people, nameO
   const withdraw = (client, one) => ask({ title: Q.withdraw.title, text: Q.withdraw.text, body: (shut) => html`<div class="ok-known-before"><span class="ok-known-text">${one.question}</span></div>${askEnd(shut, button({ label: Q.withdraw.yes, variant: "primary", click: () => { shut(); asking.withdraw(client, one); } }))}` });
 
   // ── The form ──
-  const fields = questionForm(asking, { problems: Q.ask.problems, send: Q.ask.send, sending: Q.ask.sending });
+  const fields = questionForm(asking, Q.ask, { portrait: people && ((person) => face(people.of(person))) });
   const form = dialog({ form: asking.form, title: ({ client }) => Q.ask.title(nameOf(client)), fields, closed: asking.close });
   // Only an actual, visible question reserves a place for its answer. The agent's unsent suggestions are elsewhere.
   function first(client) {
@@ -302,7 +326,12 @@ export function askingView({ asking, me = "", name = "", timeZone, people, nameO
   }
   return { under, own, talks, first, office: officeQuestions(asking, here, people, when), waits: (client) => { const { waiting, talks: all } = asking.of(client); return waiting.length + all.length > 0; }, follow: () => { form(); lookAt(asking.eyes()); here.follow(); watch(); },
     /** `first`: there is nothing else to do there. With nobody else to answer there is no button, but for what was already half written. */
-    button: (client, first = false, words = "") => asking.alone(client) && !asking.half(client) ? null : button({ label: asking.half(client) ? Q.resume : words ? Client.office.ask : asking.of(client).waiting.length + asking.of(client).talks.length ? Q.ask.more : Q.ask.open, variant: first ? "primary" : undefined, click: () => asking.ask(client, words) }),
+    button: (client, first = false, words = "", label = null) => {
+      if (asking.alone(client) && !asking.half(client)) return null;
+      const { waiting, talks } = asking.of(client);
+      return button({ label: asking.half(client) ? Q.resume : label ?? (waiting.length + talks.length ? Q.ask.more : Q.ask.open),
+        variant: first ? "primary" : undefined, click: () => asking.ask(client, words) });
+    },
     /** Said where they would press, before they write: that nobody else can answer, and how it is solved. */
     alone: (client) => !asking.alone(client) ? nothing : html`<details class="ok-known-alone"><summary>${Q.alone.name}</summary>${quiet(alone(client))}${administration ? linkButton({ label: Q.alone.open, href: administration }) : nothing}</details>` };
 }
@@ -325,6 +354,7 @@ function officeQuestions(asking, here, people, when) {
         @keydown=${(event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing && matchMedia("(hover: hover)").matches) send(event); }}></textarea>
       ${button({ label: busy ? Q.form.looking : html`${Q.form.look}<kbd aria-hidden="true">${t.enter}</kbd>`, type: "submit", variant: "primary", disabled: Boolean(busy), keys: "Enter" })}
       <p>${t.keeps}</p>
+      ${unkept(answers.unkept(id), () => answers.keep(id))}
     </form>`;
   }
   return (client) => {
