@@ -46,7 +46,7 @@ The [OpenAPI operation](../../openapi/bff.v1.json) has the full shapes.
 | Source | What can go in a line |
 | --- | --- |
 | [Registro](../../src/audit-log.mjs) | Its sentence, without setting values, permission lists or import totals. Client events require a visible client. A client filter excludes company-wide changes. |
-| [Qué ha hecho cada agente](oiksys-agent-reads-v1.md) | Preparation, the person's approval and the outcome separately. With `other_agents`, also daily client consultations, at the last recorded time. Asking says nothing about the answer. No personal entries, recipients, mail, conversations, proposal words or counts. |
+| [Qué ha hecho cada agente](oiksys-agent-reads-v1.md) | Preparation, the person's approval and the outcome separately. The title matches Registro. It says what kind of change the agent prepared, how many items it covers and who receives them when known. It never includes task names, the text the agent prepared, mail, conversations, personal entries or figures comparing people. With `other_agents`, also daily client consultations, at the last recorded time. Asking says nothing about the answer. |
 | [Lo que sabemos](oiksys-context-v1.md) | The title, writer and time of the current version and the title, person and time of the latest confirmation. Each link opens that version. |
 | [Peticiones](oiksys-requests-v1.md) | The area, who asked, last spoke or answered and when, from the person's own requests and those they can answer. No question, answer or draft text. |
 | Campañas and Citas | The latest upload or decision on a visible piece, and the latest dated move or cancellation shown on the client card. A scheduled day alone proves no visit. |
