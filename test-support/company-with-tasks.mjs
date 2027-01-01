@@ -99,15 +99,15 @@ async function withTasks(t, start, beside) {
         body: JSON.stringify({ person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id, program: connection.program, change, ...more }) });
       return { status: response.status, body: await response.json() };
     };
-    const readApp = async (connection, extra = {}) => {
+    const readApp = async (connection, extra = {}, action = extra === null ? "list" : "read") => {
       const body = { person_id: connection.person_id, agents_generation: connection.agents_generation, connection_id: connection.id,
         program: connection.program, ...extra === null ? {} : { operation: "plane-tasks.mine@1", ...extra } };
-      const response = await fetch(portal + "/internal/app-reads/v1/" + (extra === null ? "list" : "read"), { method: "POST",
+      const response = await fetch(portal + "/internal/app-reads/v1/" + action, { method: "POST",
         headers: { authorization: "Bearer " + secret, "content-type": "application/json" }, body: JSON.stringify(body) });
       return { status: response.status, body: await response.json() };
     };
     const company = await start({ ...more, serve, ...(wire ? { fetchImpl } : {}), config: { proposalHold: hold, ...(wire ? { agents: AGENTS } : {}), identity: { signer, isInternalRequest: async (req, purpose) => purpose === applicationOf(purpose) }, permissions: { services } } });
-    return { ...company, visits, readApp, prepare, withdraw, kinds: (...other) => (other.length ? ([file] = other) : file), listReads: connection => readApp(connection, null), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
+    return { ...company, visits, readApp, prepare, withdraw, kinds: (...other) => (other.length ? ([file] = other) : file), listReads: connection => readApp(connection, null), readHome: connection => readApp(connection, null, "home"), plane, keep, written, received, signer, authorization: "Bearer " + token, besides: "Bearer " + other, keys: () => readdirSync(folder), round: () => way?.round(),
       close: async () => { await company.close(); for (const { server } of [app, out, calendarServer].filter(Boolean)) { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } rmSync(folder, { recursive: true, force: true }); } };
   };
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { agency, at, COPY, FINISH, GIVE, grant, HAND, MOVE, people, PIECE, work } from "../test-support/agency.mjs";
+import { agency, at, colleagues, COPY, FINISH, GIVE, grant, HAND, MOVE, people, PIECE, work } from "../test-support/agency.mjs";
 import { bookshop, cafe, companyWithTasks } from "../test-support/company-with-tasks.mjs";
 import { rows } from "../test-support/operation-rows.mjs";
 import { allow, ok, refused, walk } from "../test-support/walk-operations.mjs";
@@ -96,4 +96,80 @@ for (const group of ["tasks", "task-updates", "task-creation"]) test("Every oper
       },
     });
   }
+});
+
+test("Every operation · a handover counts both eligible colleagues with the same name", async t => {
+  const pair = colleagues("Nora Campos", "Nora Campos");
+  const { company, member, agent, a, join, set, lists } = await agency(t, start, { projects: work(), people: [...people, ...pair.map(one => one.plane)] });
+  await set([grant(member.id, [a], "leer", "context")]);
+  for (const one of pair) await join(one, id => ["clientes", "context", "plane-tasks"].map(app => grant(id, [a], "leer", app)), bookshop);
+  const hand = to => company.prepare(agent, { tasks: [{ item: at(bookshop, 70), to }] }, HAND);
+  const answer = await hand("Nora Campos");
+  assert.equal(answer.status, 404);
+  assert.equal(answer.body.reason, "no_person");
+  assert.deepEqual(answer.body.instead, [{ client: "Tejados Alameda", names: [], administer: [], more: 2, same_name: 2 }]);
+  assert.deepEqual(await hand("Desconocida"), answer, "the alternatives never explain why the name was refused");
+  // Only one can still receive it. A namesake outside the client is neither counted nor announced.
+  await set([grant(pair[1].id, [], "leer", "clientes")]);
+  assert.deepEqual((await hand("Nora")).body.instead, [{ client: "Tejados Alameda", names: [], administer: [], more: 1 }]);
+  assert.deepEqual(await lists(), []);
+  // Once the names shown in the portal are different, the exact choice can be prepared for approval.
+  await set([grant(pair[1].id, [a], "leer", "clientes")]);
+  await company.db.run("UPDATE identities SET name=$1 WHERE user_id=$2", ["Nora Campos Gil", pair[0].id]);
+  assert.equal(ok(await hand("Nora Campos Gil")).result, "prepared");
+  assert.equal((await lists())[0].parts[0].items[0].who[0].name, "Nora Campos Gil");
+});
+
+test("Every operation · Inicio names a task recipient only when the agent can read what is known of the client", async t => {
+  const { company, member, owner, agent, a, b, set, connect, lists } = await agency(t, start, { projects: work() });
+  await connect(owner, people[0]);
+  await set([member, owner].map(one => grant(one.id, [a], "leer", "context")));
+  await allow(member.api, agent, "oiksys-home.read@1");
+  agent.areas.context = "none";
+  const give = ok(await company.prepare(agent, { client: a, to: "Lucía", title: "Llamar a la fábrica" }, GIVE));
+  const hand = ok(await company.prepare(agent, { tasks: [{ item: at(bookshop, 70), to: "Lucía" }] }, HAND));
+  const read = async () => {
+    const body = ok(await company.readHome(agent));
+    assert.deepEqual(body.failed, []);
+    return [give, hand].map(({ id }) => {
+      const row = body.waits.find(one => one.change === id), change = body.prepared.find(one => one.change === id);
+      assert.ok(row && change?.waiting, id);
+      return [row, change];
+    });
+  };
+  const without = await read();
+  assert.match(without[0][0].title, /Llamar a la fábrica/);
+  assert.doesNotMatch(JSON.stringify(without), /Lucía|Roble/);
+  assert.match(JSON.stringify(await lists()), /Lucía Roble/, "the person still sees the recipient before approval");
+  agent.areas.context = "read";
+  for (const [row, change] of await read()) {
+    assert.match(row.title, /Lucía Roble/);
+    assert.match(change.what, /Lucía Roble/);
+  }
+  await set([grant(member.id, [b], "leer", "context")]);
+  assert.doesNotMatch(JSON.stringify(await read()), /Lucía|Roble/);
+});
+
+test("Every operation · ending the connection during a refusal leaves no names", async t => {
+  const { company, member, owner, agent, a, set, connect, wire, lists } = await agency(t, start, { projects: work() });
+  await connect(owner, people[0]);
+  await set([member, owner].map(one => grant(one.id, [a], "leer", "context")));
+  const give = () => company.prepare(agent, { client: a, to: "Desconocida", title: "Preparar el pedido" }, GIVE);
+  assert.match(JSON.stringify((await give()).body.instead), /Lucía Roble/);
+  let disconnect = false;
+  wire.gateway = async (...args) => {
+    const response = await fetch(...args);
+    assert.equal(response.status, 409);
+    if (disconnect) Object.assign(agent, { ended_at: 1_800_000_501, ended_by: "person" });
+    else agent.areas.context = "none";
+    return response;
+  };
+  const hidden = { status: 404, body: { error: { code: "not_found" } } };
+  assert.deepEqual(await give(), { status: 404, body: { ...hidden.body, reason: "no_person" } });
+  agent.areas.context = "read";
+  disconnect = true;
+  assert.deepEqual(await give(), hidden);
+  assert.ok(agent.ended_at);
+  assert.deepEqual(await give(), hidden);
+  assert.deepEqual(await lists(), []);
 });

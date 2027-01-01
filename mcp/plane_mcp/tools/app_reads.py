@@ -66,9 +66,11 @@ NO_PERSON_BUT = ('No change prepared. The client, the rest of it and what the pe
                  'Never say that the colleague does not exist or does not have it. ' + THEMSELVES)
 CANNOT_RECEIVE = ('No change prepared. That colleague cannot be given a task there: they are not in the project of that client in Plane, have not connected their account in «Tareas» or do not see those tasks, '
                   'and nobody can tell you which. The client and the rest are right.')
-# Somebody who can, or that nobody can. A name that is not here would be refused too.
-CAN = (' Say it in one sentence and, in the same answer, who can be given it now, of the colleagues who see that client: {who}. They are the only ones: name them all, whoever administers apart, and ask which one. '
-       'Do not choose for the person nor say that one is in charge of the client. When they have said which, call prepare_change again with that whole name and the rest as it was.')
+# Alternatives are the same for every refusal. An unnamed colleague can receive a task, but cannot be chosen here by name.
+CAN = (' Say it in one sentence and, in the same answer, who can be given it now, of the colleagues who see that client: {who}. Name only the people listed, whoever administers apart, and ask which one. '
+       'Do not choose for the person nor say that one is in charge of the client. Only retry prepare_change with a whole name from the list that the person chose and the rest as it was.')
+UNNAMED = (' Say that {who}. Do not guess or ask for an address or identifier. If the person can tell them apart by their visible names in «Tareas», they can choose there. '
+           'Otherwise ask for distinct names in OikSys, for example by adding a second surname, before trying again.')
 NOBODY_CAN = (' None of the other colleagues who see {where} can be given one there now: say so, and do not try or suggest other names. '
               'Somebody can once they see that client and its tasks, are in its project in Plane and have connected their account in «Tareas»: whoever administers arranges it.')
 LATER = ' Before you speak of it again, call my_home: it says whether it still waits.'
@@ -262,19 +264,31 @@ def instead(body):
             raise ValueError
         return [name(one) for one in some]
     try:
-        able, unable = [], []
+        able, unnamed, unable = [], [], []
         for one in body['instead']:
-            client, more = name(one['client']), one['more']
+            client, more, shared = name(one['client']), one['more'], one.get('same_name', 0)
             names, administrators = named(one['names']), named(one['administer'])
             if type(more) is not int or not 0 <= more < 10_000 or len(names) + len(administrators) > 20:
+                raise ValueError
+            if type(shared) is not int or (shared != 0 and not 2 <= shared <= more):
                 raise ValueError
             who = ', '.join(names)
             if administrators:
                 who = (f'{who}; and, because they administer, ' if who else 'only who administers, ') + ', '.join(administrators)
-            able.append(f'for {client}, {who}' + (f', and {more} more' if more else '')) if who else unable.append(client)
+            if who:
+                able.append(f'for {client}, {who}' + (f', and {more} more' if more else ''))
+            elif not more:
+                unable.append(client)
+            if shared:
+                explanation = 'share a name' if shared == 2 else 'each have the same name as another eligible colleague'
+                unnamed.append(f'for {client}, {shared} eligible colleagues {explanation}')
+            if not who and more > shared:
+                count = more - shared
+                unnamed.append(f'for {client}, {count} eligible colleague' + (' has' if count == 1 else 's have') + ' no usable name here')
     except (KeyError, TypeError, ValueError):
         return ''
-    return (CAN.format(who='; '.join(able)) if able else '') + (NOBODY_CAN.format(where=', '.join(unable)) if unable else '')
+    return ((CAN.format(who='; '.join(able)) if able else '') + (UNNAMED.format(who='; '.join(unnamed)) if unnamed else '')
+            + (NOBODY_CAN.format(where=', '.join(unable)) if unable else ''))
 
 
 def register(server, bridge):
