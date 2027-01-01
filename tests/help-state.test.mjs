@@ -312,6 +312,7 @@ test("connecting an agent, saying yes to what it prepares and taking somebody ou
   assert.deepEqual([ids(), ids({}, { agents: true }), ids({ sources: ["changes"] }), ids(admin)], [[], ["agente"], ["aprobar"], ["baja"]]);
   // Where the agents are stopped for everybody is said to whoever can do it, and the guides of an installation to whoever has them.
   const last = (id, data, about) => of(data, about).find((one) => one.id === id).steps.join(" ");
+  assert.match(last("baja", admin), /Quien haya recibido sus clientes conserva el acceso\./);
   assert.deepEqual([/Administración, en «Agentes»/.test(last("aprobar", { sources: ["changes"] })), /Administración, en «Agentes»/.test(last("aprobar", { ...admin, sources: ["changes"] }))], [false, true]);
   // The profile opens in both companies. Only one has the browser instructions for ChatGPT.
   const connect = (guides) => of({}, { agents: true, guides }).find((one) => one.id === "agente");

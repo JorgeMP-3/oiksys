@@ -273,6 +273,22 @@ test("what somebody else changed after me is not taken back, and it is said", as
   assert.deepEqual([other.admin.state().done, other.server.exceptions[ANA]], [null, {}]);
 });
 
+test("the receipt reflects a change during undo, a lost reply or an unreadable result", async () => {
+  for (const [fail, problem, expected] of [["conflict", "undoMoved", [SOUTH]], ["lost", "undoUnknown", []], ["unread", "undoUnread", null]]) {
+    const down = [], { admin, server } = page({ down });
+    await admin.start(); give(admin, [NORTH]);
+    admin.change({ receipt: read => read ? admin.state().permits.exceptions[ANA]?.crm?.leer ?? [] : null });
+    await admin.save();
+    assert.deepEqual(admin.state().done.form.did, [NORTH]);
+    if (fail === "unread") down.push("/api/admin/permisos");
+    else server.fail = fail;
+    await admin.undo();
+    const { done } = admin.state();
+    assert.deepEqual([done.problem.kind, done.form.did], [problem, expected]);
+    assert.equal(server.writes.length, fail === "unread" ? 1 : 2);
+  }
+});
+
 test("without knowing how things are now nothing is taken back, and it can be tried again", async () => {
   const down = [], { admin, server } = page({ down });
   await admin.start(); give(admin, [NORTH]); await admin.save();

@@ -241,11 +241,13 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
   }
   /** A question can be closed while it is being saved, and another one opened: the answer only touches its own. */
   const isOpen = (form) => state.form?.request === form.request, shut = (form) => (isOpen(form) ? { form: null } : {});
-  // Some confirmations depend on who can still see a client after the write. Use the
-  // same fresh reading when recovering a lost answer, including a closed question.
+  // A handover receipt describes current access, including after a lost reply or a refused undo.
+  function withReceipt(done, read) {
+    const { form, note } = done;
+    return form.receipt ? { ...done, form: { ...form, did: form.receipt(read, note) }, note: null } : done;
+  }
   function completed(form, back, note = null, read = true) {
-    if (form.receipt) return { action: form.action, form: { ...form, did: form.receipt(read, note) }, ...back, note: null };
-    return { action: form.action, form, ...back, note };
+    return withReceipt({ action: form.action, form, ...back, note }, read);
   }
   /** It went wrong, or nobody knows, and its question is no longer there to say it: the bar below does. */
   async function unseen(form, back, problem) {
@@ -295,15 +297,17 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     const before = state.done;
     if (!before?.undo) return;
     const [action, input] = before.undo, { needs } = ACTIONS[before.action], doing = { ...before, undo: null, problem: null };
-    const read = () => reread(needs), end = (kind, more) => set({ done: { ...before, undo: more ? before.undo : null, problem: { kind } } });
     set({ done: doing });
-    if (!await read()) return end("undoUnread", true);
-    if (!before.left(state) || inheritedBy(before.undo).some((scope, i) => !same(scope, before.inherited[i]))) return end("undoMoved", false);
+    let fresh = await reread(needs);
+    const end = (problem, more) => set({ done: { ...withReceipt(before, fresh), undo: more ? before.undo : null, problem } });
+    if (!fresh) return end({ kind: "undoUnread" }, true);
+    if (!before.left(state) || inheritedBy(before.undo).some((scope, i) => !same(scope, before.inherited[i]))) return end({ kind: "undoMoved" }, false);
     const result = await perform(send, action, { ...input, me, local }, state);
     if (result.ok) { if (state.done === doing) set({ done: null }); return void await load(); }
-    if (result.problem.kind === "changed") { await load(); return end("undoMoved", false); }
-    if (result.problem.kind === "unknown") return end("undoUnknown", !await read() || before.left(state));
-    set({ done: { ...before, problem: result.problem } });
+    if (["changed", "unknown"].includes(result.problem.kind)) fresh = await reread(needs);
+    if (result.problem.kind === "changed") return end({ kind: "undoMoved" }, false);
+    if (result.problem.kind === "unknown") return end({ kind: "undoUnknown" }, !fresh || before.left(state));
+    end(result.problem, true);
   }
 
   /** The address changed under the page: Back, Forward, or a kept link pasted in the same tab. */

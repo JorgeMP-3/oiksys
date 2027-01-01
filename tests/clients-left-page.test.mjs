@@ -88,7 +88,8 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     assert.equal(await tick.isChecked(), false);
     await tick.check();
     // Another administrator saves first. No part of the transfer survives, including the tick.
-    const moved = await api("/api/admin/permisos", "PUT", { version: (await read()).version, changes: [{ ...own(BEA, [id(BOOKS)]), app: "plane-tasks", action: "terminar" }] });
+    const finishBooks = { ...own(BEA, [id(BOOKS)]), app: "plane-tasks", action: "terminar" };
+    const moved = await api("/api/admin/permisos", "PUT", { version: (await read()).version, changes: [finishBooks] });
     assert.equal(moved.status, 200);
     await give.click();
     await page.getByText(/Alguien lo ha cambiado antes/).waitFor();
@@ -116,6 +117,8 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     await face(sample.people.nora).click();
     await scope(alone, /Nora.*podrá/);
     await warning.waitFor();
+    const keeps = "Quien haya recibido sus clientes conserva el acceso.";
+    assert.ok((await page.locator(".adp-leaves .adp-foot").innerText()).includes(keeps));
     await alone.locator('[aria-pressed="true"]').getByText("Nora").waitFor();
     assert.equal(given(), before);
     assert.equal(await listOf(NORA), null);
@@ -129,6 +132,16 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     assert.deepEqual(await listOf(NORA), [id(BOOKS), inherited].sort());
     assert.deepEqual((await read()).exceptions[NORA]["plane-tasks"], had["plane-tasks"]);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing goes over the side");
+
+    // Both people keep the bookshop when Bea comes back.
+    const back = page.locator(".adp-note").filter({ hasText: "Si vuelve" });
+    assert.ok((await back.innerText()).includes(keeps));
+    await back.getByRole("button", { name: "Devolverle el acceso" }).click();
+    assert.ok((await dialog.innerText()).includes(keeps));
+    await dialog.getByRole("button", { name: "Devolver el acceso" }).click();
+    await done.getByText("Acceso devuelto").waitFor();
+    assert.deepEqual(await listOf(BEA), [id(BOOKS)]);
+    assert.deepEqual(await listOf(NORA), [id(BOOKS), inherited].sort());
 
     // Somebody else takes away the chosen person's access before the press.
     const disable = async user_id => assert.equal((await api("/api/admin/identities", "POST", { orden: "desactivar", user_id })).status, 200);
@@ -152,5 +165,22 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     await done.getByText(CAFE + " sigue sin nadie", { exact: false }).waitFor();
     assert.doesNotMatch(await done.innerText(), /Nora ya ve/);
     assert.ok((await listOf(NORA)).includes(id(CAFE)), "a stored list is not proof of access");
+    await page.unroute("**/api/admin/permisos");
+
+    // Another administrator takes back just one action. Undo leaves that decision alone and describes what remains.
+    await page.goto(origin + "/equipo/?abre=" + HUGO);
+    await face(sample.people.bea).click();
+    await tick.check();
+    await alone.getByRole("button", { name: "Dar " + CAFE + " a Bea" }).click();
+    await done.getByText(/terminar sus tareas/).waitFor();
+    assert.equal((await api("/api/admin/permisos", "PUT", { version: (await read()).version, changes: [finishBooks] })).status, 200);
+    before = given();
+    await done.getByText("Deshacer").click();
+    await done.getByText(/Esto es lo que hay ahora/).waitFor();
+    assert.equal(given(), before);
+    const receipt = await done.innerText();
+    assert.match(receipt, /Tareas \(ver sus tareas\)/);
+    assert.doesNotMatch(receipt, /terminar sus tareas/);
+    assert.deepEqual(await listOf(BEA), [id(BOOKS), id(CAFE)].sort());
   });
 });
