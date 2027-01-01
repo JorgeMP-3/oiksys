@@ -9,9 +9,9 @@ Proposal of 29 December 2026, built by the 30th, with invented data only. [The s
 1. **4 hours.** Marta allows this connection ten minutes of task reads in «Mi perfil». Keep consent in memory. Give `read_app` one fixed operation, `plane-tasks.mine@1`. Reuse [the portal's checks and record pattern](../src/context.mjs).
 2. **4 hours.** Apply the pass and key restrictions below to `GET /api/tareas/v1/inicio`. Return task rows without buttons. Compare with Inicio, revoke the client within ten minutes and repeat. Stop here if the lists differ or the next call reveals even a count.
 
-## Version 1 · add Citas without changing the connector
+## Version 1 · add Citas through the same two tools
 
-Install Citas. Marta allows «Ver la fecha y hora de la próxima cita de un cliente» on the same connection. «¿Cuándo viene la panadería?» gets the date and time on the bakery's page. Luis asks Codex. Without this client he learns nothing, even by ID. Remove the bakery from Marta in «Clientes» and her next call gets the same refusal. Her program can remember earlier answers.
+Install Citas. Marta allows «Ver el día, la hora y el cliente de cada cita que veo en Citas» on the same connection. «¿Cuándo viene la panadería?» gets the date and time on the bakery's page. Luis asks Codex. Without this client he learns nothing, even by ID. Remove the bakery from Marta in «Clientes» and her next call gets the same refusal. Her program can remember earlier answers.
 
 ### Two tools for any number of applications
 
@@ -33,7 +33,7 @@ Add optional `agent_operations` to the manifest. Reuse the catalogue's versioned
 
 ### What each application adds
 
-**`appointments.next@1`** uses [the client page's selection](../deploy/appointments/server/book.mjs) for one client. Return the date and time in the company zone or explicit absence. Omit the private reason.
+**`appointments.next@1`** uses [the client page's selection](../deploy/appointments/server/book.mjs) for the next appointment of one client. For «¿Qué citas tengo esta semana?» it reads the [whole period](contracts/oiksys-app-reads-v1.md#next-appointment) once across the person's clients. Return the client, date and time in the company zone or explicit absence. Omit the private reason.
 
 **`plane-tasks.mine@1`** uses [the Tareas reader](../deploy/plane-tasks/server/plane.mjs) across allowed clients, bypassing its 30-second cache. Plane checks project membership. Tareas filters by assignee and open state, preserving IDs and revisions. Distinguish incomplete lists, unavailable service and missing keys from no tasks.
 

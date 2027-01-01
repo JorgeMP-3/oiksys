@@ -298,7 +298,36 @@ def test_the_next_appointment_is_said_to_be_only_the_next_one(client, ask, monke
     monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(lambda _: answers.pop(0))))
     said = [rpc(client, ask.pair, 'tools/call', name='read_app', arguments={'operation': operation, 'client': 'Brizal'}).json()['result']['structuredContent']['message']
             for operation in ('appointments.next@1', 'appointments.next@1', 'plane-tasks.mine@1')]
-    assert ['only the next one' in one and 'search_oiksys' in one for one in said] == [True, False, False]
+    assert ['only the next one' in one and 'period' in one for one in said] == [True, False, False]
+
+
+def test_appointments_for_a_period_take_one_read_and_say_where_an_incomplete_list_ends(client, ask, monkeypatch):
+    seen = []
+    visits = [{'date': '2030-01-08', 'time': time, 'client': {'id': SHOP, 'name': 'Cocinas Brizal'}} for time in ('11:00', '12:30')]
+    operation = 'appointments.next@1'
+
+    def portal(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={'operation': operation, 'status': 'incomplete' if len(seen) == 1 else 'complete',
+                                         'items': visits if len(seen) <= 2 else []})
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(portal)))
+
+    def read(**fields):
+        return rpc(client, ask.pair, 'tools/call', name='read_app', arguments={'operation': operation, **fields}).json()['result']
+
+    dates = {'from_date': '2030-01-01', 'to_date': '2030-01-08'}
+    for fields in ({'period': 'all'}, {'period': 'week', **dates}, {'period': 'week', 'client': None}, {'to_date': '2030-01-07'},
+                   {'by_client': True}, {'operation': 'plane-tasks.mine@1', **dates}, {'who': 'Marta', **dates}):
+        assert read(**fields)['isError']
+    assert not seen
+    for n, fields in enumerate(({'period': 'week'}, {**dates, 'client': 'Brizal'}, {'period': 'tuesday'})):
+        result = read(**fields)['structuredContent']
+        assert len(seen) == n + 1 and seen[-1].items() >= fields.items()
+        assert ('client' in seen[-1]) == ('client' in fields)
+        assert 'only the next one' not in result['message']
+        assert ('there are more' in result['message'] and '2030-01-08 12:30' in result['message']) == (n == 0)
+        assert result['items'] == (visits if n < 2 else [])
 
 
 def test_the_instructions_begin_with_when_to_call_it():

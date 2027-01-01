@@ -1089,9 +1089,10 @@ for that connection and ask «¿Qué tareas tengo?». The [read](contracts/oiksy
 Plane token for the agent. Withdraw it with «Quitar permiso». Consent survives sign-out and restarts. A new connection or changed declaration starts off.
 The agent may remember earlier answers.
 
-**Reading the next appointment.** Update Citas to 1.2.0 or later. Give the same connection its separate permission
-for the next appointment. Ask «¿Cuándo viene la panadería?» using the name as listed in Clientes. The answer
-contains the date and time in the company zone. The reason remains private.
+**Reading appointments.** Update the portal and connector, then Citas to 1.12.0 or later. In **Mi perfil → Tu agente**
+allow «Ver el día, la hora y el cliente de cada cita que veo en Citas» on the connection. Anyone who allowed
+only the next appointment must allow this wider read again. Ask «¿Qué citas tengo esta semana?» or
+«¿Cuándo viene la panadería?». The answer gives the client, date and time in the company zone. The reason remains private.
 
 **Finding what the person finds.** In **Mi perfil → Tu agente** choose «Permitir» beside «Buscar en OikSys lo mismo que encuentro yo», on each
 connection. Ask «¿Está aprobado ya el cartel de Reyes?» or «¿Qué cliente pide el número de pedido en la factura?». It answers with where it opens, and
