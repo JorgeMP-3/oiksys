@@ -29,7 +29,7 @@ export async function problems({ admin, employee, guest, origin, newPage, invite
     await phone.getByRole("link", { name: /^Contar un problema/ }).tap();
     await form.getByLabel("Qué ha pasado").fill(TITLE);
     await form.getByLabel("Más detalle, si ayuda").fill("Pulso Guardar y no pasa nada.");
-    await form.locator('input[type="file"]').setInputFiles({ name: "capture.png", mimeType: "image/png", buffer: png({ width: 780, height: 1688 }) });
+    await form.locator('input[type="file"]').setInputFiles({ name: "capture.png", mimeType: "image/png", buffer: png({ width: 1600, height: 3200 }) }); // Twice the dots that are kept.
     await form.getByRole("img", { name: "La captura que se enviará" }).waitFor();
     let arrived;
     await phone.route(origin + API, async (route) => {
@@ -68,7 +68,7 @@ export async function problems({ admin, employee, guest, origin, newPage, invite
     await go(admin, `${LIST}&abrir=${id}`);
     const image = admin.locator(".ok-said-picture img");
     await image.evaluate((image) => image.decode());
-    assert.equal(await image.evaluate((image) => image.naturalWidth), 739, "Not drawn again at its size");
+    assert.equal(await image.evaluate((image) => image.naturalWidth), 1131, "Not drawn again at its size");
     await admin.getByLabel("Contestar a Sol Taller").fill(ANSWER);
     await shot(admin, "4-answer");
     await admin.getByRole("button", { name: "Está resuelto" }).click();
