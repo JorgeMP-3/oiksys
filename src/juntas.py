@@ -12,7 +12,7 @@ OUT, PORTAL, HOME = AQUI.parent, AQUI.parent.parent, pathlib.Path.home()
 T = {x["abre"]: x for g in ("nuestra", "ensenar", "clientes", "administracion", "primer-dia", "agentes", "equipo", "mensajes", "ayuda") for x in json.loads((AQUI / f"{g}.json").read_text(encoding="utf-8"))}
 CL = "img/pc-light-cliente.png"
 # Decided by the Home chat on 31 December, at 19:20, inside «de forma autónoma, sin depender de mí»: they were built that night as they are drawn. In the agency since 7:32 on 1 January.
-CUANDO = {"6": ("Una idea para ti. No se construye sin tu sí", []), "7": ("Otra idea para ti. No se construye sin tu sí", []), "1": ("En la agencia desde hoy a las 7:30", []), "2": ("En la agencia desde hoy a las 7:30", []), "3": ("En la agencia, menos el correo de invitación y abrir la cuenta. Esas dos están hechas y falta revisarlas", []),
+CUANDO = {"6": ("Una idea para ti. No se construye sin tu sí", []), "7": ("Otra idea para ti. No se construye sin tu sí", []), "1": ("En la agencia desde hoy a las 7:30", []), "2": ("En la agencia desde hoy a las 7:30", []), "3": ("En la agencia. El correo de invitación y abrir la cuenta están construidos y entran hoy a las 14:00", []),
           "4": ("En la agencia desde el 31 de diciembre", []), "5": ("En la agencia desde hoy. Lo echaron en falta tres agentes que pasaron un día como Marta, Bea y Nora, y otro que miró todas las páginas seguidas", [])}
 # group, its place in CUANDO, and its screens: (page, its other states, the picture of today when it is not the one of the list)
 G = [
@@ -67,6 +67,14 @@ VA = {"nuestra-compartir.html": "<strong>La pregunta para ti:</strong> ¿te pare
 # What is really in the agency that Jorge opens: its address there (null if no address opens it for him) and, if it is not seen at once, what has to happen before. Opened one by one at 7:34 to 8:05 on 1 January.
 AG, _YA = "https://development.tail225518.ts.net:8491", AQUI / "en-la-agencia.json"
 YA = json.loads(_YA.read_text(encoding="utf-8")) if _YA.exists() else {}
+# Built and joined, and not in the agency until its next update (#700, joined on 1 January at 8:29). Then they go to en-la-agencia.json and this is left empty.
+PRONTO = {"correo.html": "<strong>Construido.</strong> Entra en la agencia hoy a las 14:00. Abajo lo ves como llega de verdad, en una prueba con otra empresa inventada.",
+          "cuenta.html": "<strong>Construida.</strong> Entra en la agencia hoy a las 14:00, y solo la ve quien recibe una invitación. Todavía no es para personas de verdad: falta revisar si alguien podría usar un enlace que no es suyo."}
+# How those two came out, photographed in the trial of whoever built them: (picture in img/juntas, its size, title, what to know)
+HECHAS = {"correo.html": [("hecha-correo", (1440, 900), "El correo que llega", "En el móvil se lee igual. Falta lo que el dibujo ya dejaba para después: que Marta escriba una línea y que salga su foto.")],
+          "cuenta.html": [("hecha-cuenta", (3440, 1409), "Abrir la cuenta", "Con la cara, la huella o el PIN."),
+                          ("hecha-sin-cara", (3440, 1409), "Su ordenador no puede", "Con una contraseña y un código del móvil."),
+                          ("hecha-usado", (3440, 1409), "El enlace ya no sirve", "El botón dice «Entrar en el portal», sin el nombre de la empresa.")]}
 slug = lambda a: re.sub(r"[^a-z0-9]+", "-", a.replace(".html", "").replace("%C3%B3", "o").replace("%20", "-").lower()).strip("-")
 G = [(g, s, [(a, [o for o in otros if o in T], h or T[a].get("hoy")) for a, otros, h in ps if a in T]) for g, s, ps in G]
 PARES = [(g, s, *p) for g, s, ps in G for p in ps]
@@ -88,7 +96,7 @@ if sys.argv[1:] == ["lista"]:
 N = len(PARES)
 img = lambda n, alt: f'<img src="img/juntas/{n}.webp" alt="{alt}" width="1720" height="704" loading="lazy">'
 cuando = lambda s: "".join(f'<p class="cuando"><time>{d}</time><time>{h}</time><span>{q}</span></p>' for d, h, q in CUANDO[s][1])
-mapa = "".join(f'<section><div><h2 class="h2">{g}</h2><p>{CUANDO[s][0]}</p>{cuando(s)}</div><ul>' + "".join(f'<li><a href="#{slug(a)}">{img(slug(a), "")}<b>{T[a]["titulo"]}</b>{"<small>Ya en la agencia</small>" if a in YA else ""}</a></li>' for a, _, _ in ps) + "</ul></section>" for g, s, ps in G)
+mapa = "".join(f'<section><div><h2 class="h2">{g}</h2><p>{CUANDO[s][0]}</p>{cuando(s)}</div><ul>' + "".join(f'<li><a href="#{slug(a)}">{img(slug(a), "")}<b>{T[a]["titulo"]}</b>{"<small>Ya en la agencia</small>" if a in YA else "<small>Entra hoy a las 14:00</small>" if a in PRONTO else ""}</a></li>' for a, _, _ in ps) + "</ul></section>" for g, s, ps in G)
 
 
 def par(i, g, s, a, otros, h):
@@ -96,13 +104,15 @@ def par(i, g, s, a, otros, h):
     ir = lambda j, t: f'<a href="#{slug(PARES[j][2])}">{t}</a>' if 0 <= j < N else ""
     antes = f'<a href="img/juntas/{hoy(h)}.png">{img(hoy(h), "Antes" if a in YA else "Hoy")}</a>' if h else f'<p class="nada">{x["por_que"]}</p>'
     mas = "".join(f'<li><a href="{o}">{img(slug(o), "")}<b>{T[o]["titulo"]}</b><small>{T[o]["cambia"]}</small></a></li>' for o in otros)
-    return f'''<section class="par" id="{slug(a)}"><header><div><p class="donde">{g} · {i + 1} de {N}</p><h2 class="big">{x["titulo"]}</h2><p>{x["cambia"]}</p>{f'<p class="va">{VA[a]}</p>' if a in VA else ""}{f'<p class="va"><strong>En la agencia.</strong> {YA[a][1]}</p>' if a in YA and YA[a][1] else ""}</div><nav>{ir(i - 1, "Anterior")}{ir(i + 1, "Siguiente")}<a href="#todas">Todas</a>{f'<a href="{a}">Abrir el dibujo</a><a class="btn p" href="{AG}{YA[a][0]}" target="agencia">Abrirla en la agencia</a>' if a in YA and YA[a][0] else f'<a class="btn p" href="{a}">Abrirla y probarla</a>'}</nav></header>
-<div class="dos"><figure><figcaption>{"Construida, el 31 por la mañana" if s == "4" else "Antes" if a in YA else "Hoy"}</figcaption>{antes}</figure><figure><figcaption>Dibujada</figcaption><a href="{a}">{img(slug(a), "Dibujada")}</a></figure></div>{f'<ul class="mas">{mas}</ul>' if mas else ""}</section>'''
+    hechas = "".join(f'<li><a href="img/juntas/{n}.png"><img src="img/juntas/{n}.png" alt="" width="{w}" height="{al}" loading="lazy"><b>{t}</b><small>{q}</small></a></li>' for n, (w, al), t, q in HECHAS.get(a, []))
+    return f'''<section class="par" id="{slug(a)}"><header><div><p class="donde">{g} · {i + 1} de {N}</p><h2 class="big">{x["titulo"]}</h2><p>{x["cambia"]}</p>{f'<p class="va">{VA[a]}</p>' if a in VA else ""}{f'<p class="va"><strong>En la agencia.</strong> {YA[a][1]}</p>' if a in YA and YA[a][1] else ""}{f'<p class="va">{PRONTO[a]}</p>' if a in PRONTO else ""}</div><nav>{ir(i - 1, "Anterior")}{ir(i + 1, "Siguiente")}<a href="#todas">Todas</a>{f'<a href="{a}">Abrir el dibujo</a><a class="btn p" href="{AG}{YA[a][0]}" target="agencia">Abrirla en la agencia</a>' if a in YA and YA[a][0] else f'<a class="btn p" href="{a}">{"Abrir el dibujo" if a in PRONTO else "Abrirla y probarla"}</a>'}</nav></header>
+<div class="dos"><figure><figcaption>{"Construida, el 31 por la mañana" if s == "4" else "Antes" if a in YA else "Hoy"}</figcaption>{antes}</figure><figure><figcaption>Dibujada</figcaption><a href="{a}">{img(slug(a), "Dibujada")}</a></figure></div>{f'<h3>Así ha quedado</h3><ul class="mas">{hechas}</ul>' if hechas else ""}{"<h3>Cómo se dibujó lo demás</h3>" if hechas and mas else ""}{f'<ul class="mas">{mas}</ul>' if mas else ""}</section>'''
 
 
 FALTAN = [a for _, s, a, _, _ in PARES if a not in YA and s not in "67"]
 assert len(YA) + len(FALTAN) == N - 5 and set(YA) <= {x[2] for x in PARES}, "a screen of en-la-agencia.json is not seen large"
-ENTRA = f"{len(YA)} de estas {N} pantallas ya están en la agencia: lo pone debajo de cada una. <strong>Entra primero en <a href=\"{AG}/\" target=\"agencia\">la agencia</a></strong>, y cada enlace te lleva justo a la suya. Las cinco primeras son dos ideas sin construir. Las otras dos, el correo de invitación y abrir la cuenta, están hechas y falta revisarlas."
+assert set(PRONTO) == set(FALTAN), "a screen that is not in the agency does not say when"
+ENTRA = f"{len(YA)} de estas {N} pantallas ya están en la agencia: lo pone debajo de cada una. <strong>Entra primero en <a href=\"{AG}/\" target=\"agencia\">la agencia</a></strong>, y cada enlace te lleva justo a la suya. Las cinco primeras son dos ideas sin construir. Las otras dos, el correo de invitación y abrir la cuenta, están construidas y entran hoy a las 14:00."
 body = f'''<main class="jt"><div id="todas"><header><div><h1 class="big">Lo que faltaba del portal</h1><p>{ENTRA}</p></div><p>Pulsa una y la ves al lado de como era antes. Con las flechas ← → pasas a otra.<br>Desde ahí la abres en la agencia.</p><p class="pide"><strong>¿Algo no te gusta?</strong><br>Dilo en la ficha de Orca o en el chat, y se cambia.</p></header>{mapa}</div>
 {"".join(par(i, *p) for i, p in enumerate(PARES))}<p class="pie">También: <a href="aprendido.html">lo que he copiado de otros</a> y <a href="antes.html">lo de antes</a>.</p></main>
 <script>addEventListener('keydown',e=>{{const d={{ArrowRight:1,ArrowLeft:-1}}[e.key];if(!d||e.altKey||e.ctrlKey||e.metaKey)return;const s=[document.getElementById('todas'),...document.querySelectorAll('.par')],y=scrollY+60;let i=s.findLastIndex(x=>x.offsetTop<=y);i=Math.max(0,Math.min(s.length-1,i+d));e.preventDefault();s[i].scrollIntoView()}})</script>'''
@@ -112,7 +122,7 @@ html{scroll-padding-top:var(--top)}#todas li small{display:block;font-size:15px;
 #todas>section{display:grid;grid-template-columns:calc(var(--c1) - var(--pad)) 1fr;gap:20px 36px;padding:18px 0 20px;border-top:1px solid var(--line)}#todas section p{color:var(--ink2);margin-top:6px}#todas .cuando{display:grid;grid-template-columns:52px 50px 1fr;gap:0 6px;font-size:16px;line-height:1.3;margin-top:7px}#todas .cuando time{font:500 14px/1.5 var(--mono)}#todas .cuando span{color:var(--ink)}#todas ul{display:grid;grid-template-columns:repeat(6,1fr);gap:18px 24px}#todas b{display:block;margin-top:9px;font-weight:620;line-height:1.25}
 .par{padding:30px 0 40px;border-top:1px solid var(--line);min-height:calc(100vh - var(--top))}.par>header{display:flex;align-items:end;gap:16px 48px;flex-wrap:wrap;margin-bottom:22px}.par>header>div{margin-right:auto}.par h2{font-size:clamp(32px,1.9vw,64px);margin:6px 0 8px}.par header p{font-size:21px;color:var(--ink2);max-width:120ch}.par .donde{font-size:16px}.par header .va{color:var(--ink);margin-top:4px}.par nav{display:flex;align-items:center;gap:26px;font-weight:620}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:24px}.par figcaption{font-weight:700;padding-bottom:9px}.dos figure>a,.dos .nada{display:block;aspect-ratio:3440/1409;background:var(--soft);overflow:hidden}.dos figure>a img{height:100%;object-fit:contain;object-position:left top}.dos .nada{display:grid;place-items:center;text-align:center;text-wrap:balance;font-size:25px;color:var(--ink2);padding:0 14%}.dos figure:last-child>a{outline:2px solid var(--blue);outline-offset:-1px}
-.pie{padding:26px 0 60px;border-top:1px solid var(--line);color:var(--ink2)}.pie a{text-decoration:underline;text-underline-offset:4px}.mas{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:26px}.mas b{display:block;margin-top:10px;font-weight:650;font-size:18px}.mas small{display:block;margin-top:2px;max-width:60ch}
+.pie{padding:26px 0 60px;border-top:1px solid var(--line);color:var(--ink2)}.pie a{text-decoration:underline;text-underline-offset:4px}.par h3{font-size:23px;font-weight:700;margin-top:30px}.par h3+.mas{margin-top:14px}.mas{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:26px}.mas b{display:block;margin-top:10px;font-weight:650;font-size:18px}.mas small{display:block;margin-top:2px;max-width:60ch}
 @media (max-width:1700px){#todas ul{grid-template-columns:repeat(3,1fr)}#todas>section{grid-template-columns:1fr}}@media (max-width:820px){#todas ul,.dos,.mas{grid-template-columns:1fr}.par nav a:not(.btn){display:none}}
 """
 pc.page("juntas.html", "Lo que faltaba del portal · OikSys", body, extra=" ", css=CSS)
