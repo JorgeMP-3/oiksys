@@ -10,6 +10,7 @@ import { GROUPS, LIST, groupOf, isUuid, reasons, thingOf, valueOf } from "./admi
 import { agentFace, face } from "./faces.js";
 import { goneView } from "./admin-gone.js";
 import { personView } from "./admin-person.js";
+import { actorOf } from "./admin-record.js";
 import { directoryOf } from "./profile-rows.js";
 import { problemWords } from "./admin-more.js";
 import { wayOut } from "./work-actions.js";
@@ -54,7 +55,7 @@ export function peopleView({ admin, data, name, roleName, clientName, listLabel,
     }
     return records.get(one.id).rows;
   }
-  const whoDid = ({ actor, kind }) => (actor ? firstWord(personOf(actor.id)?.name || actor.display_name || A.record.someone) : kind === "identidad" ? A.record.host : A.record.system);
+  const whoDid = entry => actorOf(entry, (actor, fallback) => actor ? firstWord(personOf(actor.id)?.name || actor.display_name || A.record.someone) : fallback);
   /** Whoever loses the button they had pressed finds the focus on the same thing, or on the title of what there is now. */
   async function settle(doing, key) {
     await doing;

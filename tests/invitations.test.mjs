@@ -202,6 +202,23 @@ test('the audit of one person has only what was done to them, page by page, and 
   for (const bad of ['?about=', '?about=ana', `?about=${ana}&about=${ana}`, `?about=${ana}'`]) assert.equal(auditQuery(bad), null, bad);
 });
 
+test('the audit of a linked person finds both original targets by either ID, including across pages', async t => {
+  const { auditLog, auditQuery } = await import('../src/audit-log.mjs');
+  const { IdentityMap } = await import('../src/auth-oidc/identity-map.mjs');
+  const db = await testDb(t), account = '00000000-0000-4000-8000-000000000003', plane = '00000000-0000-4000-8000-000000000004';
+  await db.run("INSERT INTO oiksys_users (id,status,created) VALUES ($1,'active',0)", [account]);
+  await new IdentityMap({ db, now: () => 1 }).linkPlane(account, plane, owner.id);
+  await db.run(`INSERT INTO role_audit (actor_id,target_id,new_role,confirmed_at)
+    VALUES ($1,$2,'paid',2), ($2,$1,'studio',3)`, [owner.id, plane]);
+  for (const id of [account, plane]) {
+    const about = (more = '') => auditLog(db, auditQuery(`?about=${id}${more}`));
+    const all = await about(), first = await about('&limit=1'), last = await about('&before=' + encodeURIComponent(first.next));
+    assert.deepEqual(all.entries.map(entry => [entry.action, entry.target.id]), [['role_confirmed', plane], ['plane_linked', account]]);
+    assert.deepEqual([...first.entries, ...last.entries], all.entries);
+    assert.equal(last.next, null);
+  }
+});
+
 test('an answer with no confirmation does not take an account as cancelled', async t => {
   const db = await testDb(t), roles = new RoleStore(db, matrix, [owner.id]);
   let answer = { subject };

@@ -85,7 +85,8 @@ A name that contains `@` comes out empty.
 ### The log: `GET /api/admin/audit` (`oiksys.audit.v1`)
 
 `limit`, from 1 to 200, 50 by default; `before`, the `next` of the previous page; and `about`, the ID of a person, for
-only what was done to them: the entries that have that person as `target`. Anything else is 400.
+only what was done to them. When a portal account and its linked Plane person have different IDs, either ID finds
+entries targeting both. Each entry keeps the original `target`. Anything else is 400.
 
 ```json
 {"schema_version": "oiksys.audit.v1", "next": "1761900000000:rol:12", "entries": [

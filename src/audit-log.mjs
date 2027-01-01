@@ -54,7 +54,13 @@ export async function auditLog(db, { limit, before, about, activity }) {
   if (activity) asked.push(activity.start, activity.end, activity.clients, activity.only);
   const window = activity && `at >= $2 AND at < $3 AND kind <> 'lista' AND
     (CASE WHEN kind = 'cliente' THEN key = ANY($4) ELSE NOT $5::boolean END)`;
-  const where = [window, before && "(at, kind, id) < ($2::bigint, $3::text, $4::bigint)", about && `target = $${asked.length + 1}`].filter(Boolean).join(" AND ");
+  // The account and the linked Plane person can have different IDs. Match both
+  // before paginating, keeping the original target on each entry.
+  const aboutId = `$${asked.length + 1}`;
+  const targets = about && `target IN (SELECT ${aboutId}::text
+    UNION ALL SELECT id FROM oiksys_users WHERE plane_user_id = ${aboutId}
+    UNION ALL SELECT plane_user_id FROM oiksys_users WHERE id = ${aboutId})`;
+  const where = [window, before && "(at, kind, id) < ($2::bigint, $3::text, $4::bigint)", targets].filter(Boolean).join(" AND ");
   const rows = await db.query(`SELECT * FROM (
       SELECT confirmed_at AS at, 'rol' AS kind, id, actor_id AS actor, target_id AS target, 'role_confirmed' AS action,
         NULL AS key, previous_role AS before, new_role AS after, NULL AS role, NULL AS alias, NULL AS scope, NULL AS operation FROM role_audit

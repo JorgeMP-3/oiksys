@@ -141,10 +141,15 @@ A no to a person is not the end of it: with `no_person` and with `cannot_receive
 
 - **Only [colleagues who see that client](oiksys-context-v1.md#who-else-sees-a-client), told to somebody who sees the same,** in the same form. Whoever asks and does not read what is known of the client gets no `instead`,
   and neither does an agent that its person has not allowed to read it (the [area `context`](oiksys-mcp-connect-v1.md#areas)). The refusal is written down as always, without the names that were told.
-- **And only who can be given it now:** the program says that they can (`able`), they reach that client in it, and their name is of them alone, so that this same change finds them. A name that leads to another no is not said.
+- Count only colleagues who can receive the task now. The program includes them in `able` and they still have access to that client in the program.
+  Suggest only names that identify a single person. Include the rest in `more`, along with those beyond the first 20 names.
+- Optional `same_name` counts those **within** `more` who share a usable name with another eligible colleague on this client.
+  For two colleagues called Nora Campos and nobody else, both name lists are empty, `more` is 2 and `same_name` is 2.
+  The agent explains that the names coincide. The person can choose in «Tareas» if the names there differ.
+  Otherwise the names in OikSys need to be distinct, for example with a second surname. No address or identifier is given.
 - It is the same whatever name was refused, so it does not say which of the reasons of `no_person` it was. What is asked for, the limits and the names that count are as before.
-- **Empty is that nobody else can.** Without `instead` it is not known: a program from before does not say it.
-- The permissions are read again after the program has answered. Whoever has lost the client meanwhile gets the 404 of a client that is not theirs, without names.
+- Only two empty name lists **and** `more: 0` mean that nobody else can. Without `instead` it is unknown.
+- The portal checks permissions and the connection again after the program answers. Losing the client or ending the connection gives 404 `not_found` without names, even if the requested name matched nobody.
 
 The program says it beside its refusal, only when a list is prepared: `{"error": {"code": "cannot_receive"}, "able": [{"client": {"id": "cl_…"}, "people": ["<uuid>"]}]}`, with a client only if
 it was named, and up to 500 people in each. Those identifiers do not go out of the portal. What is not like that counts as not said. (T, `tests/give-a-task.test.mjs`, `tests/proposals-tasks.test.mjs`.)

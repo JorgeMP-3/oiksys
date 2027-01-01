@@ -14,7 +14,7 @@ import { LETTERS, questionOf, REPLY } from "./mail-reply.mjs";
 import { corrected, ownWords, sealed, textOf, titleOf } from "./own-words.mjs";
 import { personalOf, wordsOf } from "./personal-change.mjs";
 import { keepsMail } from "./permissions.mjs";
-import { personCalled } from "./person-called.mjs";
+import { personCalled, sharingName } from "./person-called.mjs";
 import { photosOf } from "./photos.mjs";
 import { proposalCards } from "./proposal-card.mjs";
 import { byName } from "./requests.mjs";
@@ -213,26 +213,34 @@ export class Proposals {
     return who?.member_type === "team" && sees.permitido && clientes.includes(id) && (!op.leaves || proyectos?.[id] === project);
   }
   /** Whom this person can name instead, in each client where the program refused somebody (`able`: whom it can give it to there). **Only colleagues who see that client, as for any
-   * question of their agent** (`colleagues`, requests.mjs), and only by a name that this same change would find: one that leads to another refusal is worse than none.
+   * question of their agent** (`colleagues`, requests.mjs). Count everyone eligible, but suggest only names that this same change would find.
    * It is asked after the refusal, and only for whoever still may do this there. Without an answer it is not known, and that is not nobody. `known`: this agent may read what is known of a client. */
   async #instead(call, able, named, known) {
     const { given: { person_id: person }, op } = call;
     if (!able || !known || !this.requests) return {};
-    return this.requests.turns.few(() => this.permissions.snapshot(async tx => {
+    const answer = await this.requests.turns.few(() => this.permissions.snapshot(async tx => {
       await this.reads.current(tx, call);
       const all = await this.#everybody(tx), names = new Map(all.map(({ id, name }) => [id, name])), instead = [];
       for (const { client: { id: client }, people } of able) {
-        const theirs = [], others = await this.requests.colleagues(tx, person, client);
+        const theirs = [], unnamed = [], others = await this.requests.colleagues(tx, person, client);
         // They see the client and not what is known of it: whoever does is not told to them.
         if (!others) return {};
         for (const one of others) {
+          if (!people.includes(one.id) || !await this.#reaches(tx, one.id, op, named.get(client))) continue;
           const name = names.get(one.id);
-          if (people.includes(one.id) && name && personCalled(all, name)?.id === one.id && await this.#reaches(tx, one.id, op, named.get(client))) theirs.push({ ...one, name });
+          if (name && personCalled(all, name)?.id === one.id) theirs.push({ ...one, name });
+          else unnamed.push(name);
         }
-        instead.push({ client: named.get(client).name, ...byName(theirs) });
+        const choices = byName(theirs), same_name = sharingName(unnamed);
+        choices.more += unnamed.length;
+        instead.push({ client: named.get(client).name, ...choices, ...(same_name ? { same_name } : {}) });
       }
       return { instead };
     }));
+    // A name that matched nobody can return normally from the application, without its refusal check.
+    const { areas } = await this.reads.active(call);
+    if (areas.mcp !== "write") hidden();
+    return areas.context !== "none" ? answer : {};
   }
   /** The people that an agent named, `[{ id, name, client }]`, and in `nobody` how many of the names are of nobody that can be: those go as null. */
   async #found(tx, person, op, asked) {

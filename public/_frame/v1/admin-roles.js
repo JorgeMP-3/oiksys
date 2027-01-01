@@ -6,7 +6,7 @@ import { roleMenu } from "./profile-rows.js";
 import Profile from "./es-profile.js";
 import T from "./es-work.js";
 import R from "./es-admin-roles.js";
-import { LIST, clientCount, reasons, levelOf, listOf, settingOf, thingOf } from "./admin-model.js";
+import { LIST, clientCount, reasons, levelOf, listOf, ownsList, settingOf, thingOf, withinList } from "./admin-model.js";
 import { roleDetail } from "./admin-role.js";
 import { facts } from "./work-controls.js";
 
@@ -57,13 +57,15 @@ export function rolesView(options) {
     <small>${people.length ? A.list(people.map(named)) : A.roles.people(0)}</small></div>`;
   function card(one) {
     const { permits: all, clients, has } = state(), limit = listOf(all, one);
+    const personal = one.people.some(person => ownsList(all, person.id));
     const count = has.clients === "ready" && thingOf(all, LIST) ? clientCount(clients, limit) : null;
     const why = reasons(all, one);
-    const opens = ({ thing, limit }) => thing.id !== LIST && (thing.id !== "mcp" || admin.agentsDoor) && limit.value.length;
+    const opens = ({ thing, limit, value }) => thing.id !== LIST && (thing.id !== "mcp" || admin.agentsDoor) &&
+      (limit.kind === "each" ? one.people.some(person => withinList(all, value, listOf(all, person)).value.length) : limit.value.length);
     const apps = [...new Set(why.given.filter(opens).map(line => line.thing))];
     return html`<section class="adm-role-card adm-row" data-role=${one.id} data-key=${one.id}>
       <h3>${one.label}</h3>${faces(one.people)}
-      <h4>${R.opens(count, apps.length, limit === "*")}</h4>
+      <h4>${R.opens(count, apps.length, limit === "*", personal)}</h4>
       <div class="adm-role-apps">${apps.map(app => html`<span>${mark(app.id, app.label)}<small>${app.label}</small></span>`)}</div>
       ${why.taken.length ? html`<p class="ok-problem">${A.asks.invalid}</p>` : nothing}
       <div class="adm-role-decisions">

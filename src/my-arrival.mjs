@@ -24,7 +24,7 @@ async function givers(tx, me) {
     WHERE scope='persona' AND target_id=$1 AND action='leer' AND app IN ('clientes', 'anuncios', 'crm') ORDER BY id`, [me])) {
     const given = written === null ? [] : [JSON.parse(written)].flat(), before = lists.get(app) ?? new Map();
     // Whoever writes a list again with one more client only gave that one.
-    lists.set(app, new Map(given.map(client => [client, before.get(client) ?? { by, at }])));
+    lists.set(app, new Map(given.map(client => [client, before.get(client) ?? before.get('*') ?? { by, at }])));
   }
   const first = (client) => [...lists.values()].flatMap(list => list.get(client) ?? list.get('*') ?? []).sort((a, b) => a.at - b.at)[0];
   return first;

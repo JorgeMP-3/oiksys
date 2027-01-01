@@ -8,7 +8,7 @@ import T from "./es-work.js";
 import A from "./es-admin.js";
 import { departurePanel } from "./admin-departures.js";
 import { drafts, leaving, read, send } from "./work-frame.js";
-import { LEVELS, LIST, admits, agentIn, clientNamed, homeOf, invitationOffice, levelOf, limitOf, officeChanges, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
+import { LEVELS, LIST, admits, agentIn, clientNamed, followsRoleList, homeOf, invitationOffice, levelOf, limitOf, officeChanges, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { wayOut } from "./work-actions.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, focusRow, programIcon, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { moreOf, problemWords } from "./admin-more.js";
@@ -86,7 +86,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
       text: group === "idle" ? (target.kind === "role" ? p.takeIdleRole : p.takeIdle) : group === "taken" ? p.gives(whose, says(line.thing, line.actions, line.role)) : [stays, target.kind === "role" && f.take.of(target.people.filter((one) => !own.includes(one)).map(name)), end].filter(Boolean).join(" ") });
     if (group === "taken") admin.save();
   }
-  const limited = ({ kind, clients }) => ({ empty: () => A.limit.empty(listLabel()), all: () => A.limit.all(listLabel(), clients.length).replace(/^./, (letter) => letter.toUpperCase()) + ".", outside: () => A.limit.outside(listLabel(), names(clients)) }[kind]?.() ?? "");
+  const limited = ({ kind, clients }) => ({ each: () => A.limit.each, empty: () => A.limit.empty(listLabel()), all: () => A.limit.all(listLabel(), clients.length).replace(/^./, (letter) => letter.toUpperCase()) + ".", outside: () => A.limit.outside(listLabel(), names(clients)) }[kind]?.() ?? "");
   /** The same in a line of the page, where the clients that do not fit open and are named. */
   const told = (thing, actions, value, which = scope(thing, value)) => (thing.byClient && Array.isArray(value) && value.length > 4 && which === scope(thing, value) && state().has.clients === "ready" ? html`${says(thing, actions, value, "de")} ${namedList(names(value))}` : says(thing, actions, value, which));
   function lineOf(target, line, group, fixed) {
@@ -175,9 +175,9 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   function limits({ target, scope: chosen, give, clients, actions }, thing) {
     const all = state().permits, value = chosen === "all" ? "*" : chosen === "none" ? [] : give ? union(valueOf(all, target, thing, actions[0] ?? thing.actions[0]).value, clients) : clients;
     const own = thing.id === LIST && target.kind === "role" ? target.people.filter((one) => ownsList(all, one.id)) : [];
-    // In their list and in no application of theirs, a client is only a name: it is said before it is given.
+    // A new client can open just the card, and the new list can stop following the role.
     const has = thing.id === LIST ? valueOf(all, target, thing, "leer").value : "*", fresh = has === "*" ? [] : state().clients.filter(({ id }) => !has.includes(id) && (value === "*" || value.includes(id))), bare = fresh.filter(({ id }) => !showing(all, target, id).length).map((one) => one.name);
-    return [thing.id === LIST && chosen === "some" && A.limit.later, bare.length > 0 && (bare.length === 1 && fresh.length === 1 ? P.clients.only : P.clients.onlyOf(bare)), limited(limitOf(all, target, thing, value)), own.length > 0 && A.limit.own(own.map(name))].filter(Boolean).map((text) => html`<p class="ok-fill-note" role="status">${text}</p>`);
+    return [thing.id === LIST && chosen === "some" && A.limit.later, fresh.length && followsRoleList(all, target) && P.clients.separate(name(target), target.mine), bare.length > 0 && (bare.length === 1 && fresh.length === 1 ? P.clients.only : P.clients.onlyOf(bare)), limited(limitOf(all, target, thing, value)), own.length > 0 && A.limit.own(own.map(name))].filter(Boolean).map((text) => html`<p class="ok-fill-note" role="status">${text}</p>`);
   }
   function permitForm(form) {
     const { permits: all, clients } = state(), { target } = form, thing = thingOf(all, form.thing), now = thing ? valueOf(all, target, thing, form.actions[0] ?? thing.actions[0]) : null;
@@ -185,10 +185,11 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     const can = (one) => (target.kind === "agent" ? one.agents : admits(one, target)), left = target.kind === "agent" ? [] : all.apps.filter((one) => !can(one)).map((one) => one.label), had = form.give && thing ? clients.map((one) => one.id).filter(has) : [], full = form.give && thing && form.actions.length > 0 && form.actions.every((action) => valueOf(all, target, thing, action).value === "*"), ids = [...had, ...form.clients.filter((id) => !had.includes(id))], missing = ids.filter((id) => !clients.some((one) => one.id === id));
     const option = (one) => html`<option value=${one.id} .selected=${one.id === form.thing}>${one.label}</option>`, tools = target.kind === "agent" ? [] : all.tools.filter((tool) => tool.state === "published");
     const whose = target.kind === "person" && target.role ? roleName(target.role) : null;
+    const every = full && thing.byClient && limitOf(all, target, thing, "*").kind === null;
     return html`${!form.give ? nothing : html`<label><span>${p.thing}</span><span class="ok-select"><select aria-invalid=${form.problem?.field === "thing" ? "true" : nothing} @change=${(event) => admin.pick(event.target.value)}><option value="" disabled .selected=${!form.thing}>${p.pickThing}</option><optgroup label=${p.apps}>${all.apps.filter(can).map(option)}</optgroup>${tools.length ? html`<optgroup label=${p.tools}>${tools.map(option)}</optgroup>` : nothing}</select></span></label>${left.length ? html`<p class="ok-fill-note">${(target.kind === "role" ? p.notForRole : target.role ? p.notFor : p.noRoleYet)(left)}</p>` : nothing}`}
       ${!thing ? nothing : html`${noteOf(thing) ? html`<p class="ok-fill-note">${noteOf(thing)}</p>` : nothing}
         ${form.give && thing.actions.length > 1 && target.kind !== "agent" ? picks(p.what, thing.actions.map((action) => [action, verb(thing, action)]), form.actions, (id, on) => admin.change({ actions: toggle(form.actions, id, on) }), "checkbox") : nothing}
-        ${thing.byClient && state().has.clients !== "ready" ? problemLine(p.registry, html`<button type="button" @click=${admin.start}>${T.retry}</button>`) : thing.byClient ? html`${full ? html`<p class="ok-fill-note">${p.already(p.all)}</p>` : html`${picks(p.scope, [["some", p.scopes.some], ["all", p.scopes.all], ...(form.give ? [] : [["none", p.scopes.none]])], form.scope, (id) => admin.change({ scope: id }))}
+        ${thing.byClient && state().has.clients !== "ready" ? problemLine(p.registry, html`<button type="button" @click=${admin.start}>${T.retry}</button>`) : thing.byClient ? html`${full ? html`<p class="ok-fill-note">${p.already(every ? p.all : "")}</p>` : html`${picks(p.scope, [["some", p.scopes.some], ["all", p.scopes.all], ...(form.give ? [] : [["none", p.scopes.none]])], form.scope, (id) => admin.change({ scope: id }))}
           ${form.scope === "some" ? html`<div class="adm-clients">${picks(html`<span class="ok-sr">${p.scopes.some}</span>`, [...clients.map((one) => [one.id, one.name, had.includes(one.id) ? p.had : "", had.includes(one.id)]), ...missing.map((id) => [id, clientName(id)])], ids, (id, on) => admin.change({ clients: toggle(form.clients, id, on) }), "checkbox")}${clients.length ? nothing : quiet(p.noClients)}</div>` : nothing}`}${limits(form, thing)}` : full ? html`<p class="ok-fill-note">${p.already("")}</p>` : nothing}
         ${whose ? html`<p class="ok-fill-note">${now.role.length ? p.roleGives(whose, scope(thing, now.role)) : p.roleNot(whose)}</p>` : target.kind === "role" ? html`<p class="ok-fill-note">${p.affects(target.people.filter((one) => form.actions.some((action) => valueOf(all, one, thing, action).own === undefined)).map(name))}</p>` : nothing}`}`;
   }
@@ -206,7 +207,8 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     },
     role: (form) => html`${picks(A.facts.role, admin.givable().map((one) => [one.id, one.label, one.id === form.person.proposed && one.id !== form.person.role ? f.role.proposed : ""]), form.role, (id) => admin.change({ role: id }))}${notGiven()}${opens(form.role)}`,
     level: (form) => html`${picks(A.roles.levelLegend, LEVELS.map((id) => [id, A.levels[id]]), form.level, (id) => admin.change({ level: id }))}<p class="ok-fill-note">${p.affects(form.people.map(name))}</p>`,
-    type: (form) => picks(A.facts.status, [["team", f.type.team], ...(form.person.owner ? [] : [["client", f.type.client]])], form.type, (id) => admin.change({ type: id })),
+    type: (form) => html`${picks(A.facts.status, [["team", f.type.team], ...(form.person.owner ? [] : [["client", f.type.client]])], form.type, (id) => admin.change({ type: id }))}
+      ${form.person.guest && form.type === "team" ? html`<p class="ok-fill-note" role="status">${f.type.back(form.person.storedRole && roleName(form.person.storedRole))}</p>` : nothing}`,
     link: (form) => written(form, "subject", f.link.subject, { max: 40 }), whatsapp: (form) => written(form, "number", f.whatsapp.number, { type: "tel", max: 20, mode: "tel" }),
     permit: (form) => (form.changes ? nothing : permitForm(form)),
   };
@@ -251,7 +253,7 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
     // What was not done, or nobody knows, goes with what was asked: «Acceso quitado» would not be true.
     if (done.failed) return { name: wordsOf(done.form).title, title: "" };
     const thing = done.action === "permit" ? thingOf(state().permits, done.form.thing)?.label : "", [title, what] = (!done.failed && done.form.did) || A.did[done.action](done.form, roleName, thing);
-    return { name: title, title: done.note ? done.form.notes?.[done.note] ?? A.didNote[done.note] ?? A.departures[done.note] ?? what : what };
+    return { name: title, title: done.note ? A.didNote[done.note] ?? A.departures[done.note] ?? what : what };
   }
 
   // ── The page ──────────────────────────────────────────────────────────────

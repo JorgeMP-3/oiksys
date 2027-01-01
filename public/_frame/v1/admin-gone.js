@@ -5,7 +5,7 @@ import { html, nothing } from "./lib/lit-html.js";
 import { repeat } from "./lib/directives/repeat.js";
 import { button, icon, problemLine } from "./work-controls.js";
 import { logo } from "./faces.js";
-import { handoverChanges, handoverOptions, onlyTheirs } from "./admin-model.js";
+import { actionsForClient, followsRoleList, handoverChanges, handoverOptions, onlyTheirs, received } from "./admin-model.js";
 import { departurePrograms, outside } from "./departure-programs.js";
 import A from "./es-admin.js";
 import D from "./es-departures.js";
@@ -89,14 +89,12 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
     const roles = Object.fromEntries([one, ...plans.map(plan => plan.who)].map(person => [person.id, person.role]));
     return { version: permits.version, handover: { from: one.id, roles, revision }, changes: plans.flatMap(({ who, rows }) => handoverChanges(permits, who, rows)) };
   }
-  // Combine clients only if the actions are the same. The confirmation includes the
-  // additions, while the preview keeps them beside their own unticked box.
+  // Combine clients only if the actions are the same. After saving, name what
+  // actually opens now, including any additions made since the preview.
   function effects({ who, rows }, done = false, alone = false) {
     const groups = new Map();
-    for (const { client, base, extra, checked } of rows) {
-      const byApp = new Map(base.map(({ app, actions }) => [app, actions]));
-      if (done && checked) for (const { app, actions } of extra) byApp.set(app, [...(byApp.get(app) ?? []), ...actions]);
-      const access = [...byApp].map(([app, actions]) => ({ app, actions }));
+    for (const { client, base } of rows) {
+      const access = done ? actionsForClient(state().permits, who, client.id) : base;
       const key = JSON.stringify(access.map(({ app, actions }) => [app.id, actions]));
       if (!groups.has(key)) groups.set(key, { access, names: [] });
       groups.get(key).names.push(client.name);
@@ -104,12 +102,28 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
     return [...groups.values()].map(({ access, names }) =>
       W.access(alone && groups.size === 1 ? null : firstOf(who), access.map(describe), names, groups.size > 1, done));
   }
-  const summary = plans => html`<span class="adp-effects">${plans.flatMap(plan => effects(plan, true, plans.length === 1)).join(" ")}</span>`;
+  function receipt(one, found, plans, leaving) {
+    const ids = found.clients.map(client => client.id);
+    return (read, note) => {
+      const gone = W.gone(firstOf(one), admin.agentsDoor), { has } = state();
+      const known = read && has.accounts === "ready" && has.clients === "ready";
+      const seen = known ? plans.map(plan => ({ ...plan, who: personOf(plan.who.id) })).filter(plan => received(state(), plan.who, ids)) : [];
+      if (seen.length && !["moved", "notGiven"].includes(note)) {
+        const summary = html`<span class="adp-effects">${seen.flatMap(plan => effects(plan, true, seen.length === 1)).join(" ")}</span>`;
+        return leaving ? [gone, html`${W.given(found.names, seen.map(({ who }) => firstOf(who)))}. ${summary}`] : [W.did(firstOf(seen[0].who), found.names), summary];
+      }
+      const source = personOf(one.id), left = known && source && alone(source);
+      const still = left && ids.every(id => left.clients.some(client => client.id === id));
+      const message = [still && W.notGiven(found.names), note === "moved" && W.moved].filter(Boolean).join(" ") || W.unconfirmed;
+      return leaving ? [gone, message] : [message, ""];
+    };
+  }
 
   function nobody(one, found, leaving = false) {
     const { form } = state(), n = found.names.length, off = Boolean(form?.saving) || form?.problem?.kind === "unknown";
     const pressed = (leaving || (form?.action === "lend" && form.person.id === one.id)) ? form.chosen ?? [] : [];
     const plans = choices(one, found, pressed);
+    const still = !leaving && form?.action === "lend" && form.problem?.kind === "changed" && !plans.length && !state().stale;
     const mark = who => {
       const remove = pressed.includes(who.id);
       if (!leaving) return remove ? admin.closeForm() : admin.ask("lend", { person: one, chosen: [who.id], quiet: true });
@@ -118,14 +132,15 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
     };
     const give = () => {
       const first = firstOf(plans[0].who);
-      admin.change({ ...lending(one, plans), title: W.offer(first, found.names), did: [W.did(first, found.names), summary(plans)] });
+      admin.change({ ...lending(one, plans), title: W.offer(first, found.names), receipt: receipt(one, found, plans, false) });
       settle(admin.save());
     };
     const tick = (key, checked) => admin.change({ copy: checked ? [...(form.copy ?? []), key] : form.copy.filter(value => value !== key) });
     return html`<section class="adp-alone" aria-labelledby="adp-alone"><p class="adp-alone-of">${found.clients.slice(0, SEEN).map((each) => client(each, "l"))}${n > SEEN ? html`<b>${W.more(n - SEEN)}</b>` : nothing}</p>
-      <h3 id="adp-alone">${W.title(found.names)}</h3><p>${n > 1 ? P.list(found.names) + ". " : ""}${leaving ? W.before(firstOf(one), n, found.admins) : W.after(n, found.admins)}${found.people.length ? " " + W.whom(n) : ""}</p>
+      <h3 id="adp-alone">${still ? W.notGiven(found.names) : W.title(found.names)}</h3><p>${n > 1 ? P.list(found.names) + ". " : ""}${leaving ? W.before(firstOf(one), n, found.admins) : W.after(n, found.admins)}${found.people.length ? " " + W.whom(n) : ""}</p>
       ${found.people.length ? html`<div class="adp-faces" role="group" aria-label=${W.faces}>${repeat(found.people, ({ id }) => id, (who) => html`<button type="button" data-key=${who.id} aria-pressed=${String(pressed.includes(who.id))} ?disabled=${off} @click=${() => mark(who)}>${portrait(who, "l")}<small>${firstOf(who)}</small></button>`)}</div>` : nothing}
-      ${repeat(plans, plan => plan.who.id, plan => html`<p role="status">${effects(plan).map(text => html`<span class="adp-effects">${text}</span>`)}</p>
+      ${repeat(plans, plan => plan.who.id, plan => html`<p role="status">${effects(plan).map(text => html`<span class="adp-effects">${text}</span>`)}
+        ${followsRoleList(state().permits, plan.who) ? html`<span class="adp-effects">${P.clients.separate(firstOf(plan.who))}</span>` : nothing}</p>
         ${repeat(plan.rows.filter(row => row.extra.length), row => row.key, ({ client, extra, checked, key }) => html`
           <label class="adp-copy"><input type="checkbox" .checked=${checked} ?disabled=${off} @change=${event => tick(key, event.target.checked)}>
             <span><b>${W.copy(firstOf(one), n > 1 ? client.name : null, plans.length > 1 ? firstOf(plan.who) : null)}</b>
@@ -137,8 +152,7 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
   /** Taking the access away never waits for the other. What was chosen goes behind it, and each thing is said only when the server has said it. */
   function takeAway(one, found, pressed) {
     const plans = found ? choices(one, found, pressed) : [];
-    admin.change(plans.length ? { lending: lending(one, plans), did: [W.gone(firstOf(one), admin.agentsDoor), ""],
-      notes: { given: html`${W.given(found.names, plans.map(({ who }) => firstOf(who)))}. ${summary(plans)}`, notGiven: W.notGiven(found.names), moved: W.moved } } : { lending: null, did: null, notes: null });
+    admin.change(plans.length ? { lending: lending(one, plans), receipt: receipt(one, found, plans, true) } : { lending: null, receipt: null });
     settle(admin.save());
   }
 

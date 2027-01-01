@@ -64,16 +64,29 @@ export function sentenceOf(entry, state) {
   return typeof result === "string" ? { text: result } : result;
 }
 
-function describe(entry, state) {
-  const { config, access, permits, who, roleName, scope, verb, me } = state;
-  // The installer's initial grants, the lists written by the update (docs/contracts/oiksys-permisos-v1.md) and what whoever has the server loads (oiksys-lists-v1.md).
-  const actor = entry.actor?.id === "bff:install" ? r.install : entry.actor?.id === "bff:clients-list" ? r.update : entry.actor?.id === "bff:list" ? r.host : who(entry.actor, entry.kind === "identidad" ? r.host : r.system), target = who(entry.target);
-  const by = me && entry.actor?.id === me ? null : actor;
-  const change = (what, before, after) => ({ text: r.changed(by, what), detail: r.values(before, after) });
+/** The installer, the update and the person loading a list from the server have no entry in Personas. */
+export function actorOf({ actor, kind }, who) {
+  if (actor?.id === "bff:install") return r.install;
+  if (actor?.id === "bff:clients-list") return r.update;
+  if (actor?.id === "bff:list") return r.host;
+  return who(actor, kind === "identidad" ? r.host : r.system);
+}
+
+/** Actions shared with the short history of a person. Only the full record spells out an unknown action. */
+export function personAction(entry, by, target, other = r.other) {
   // What the server does by itself when somebody comes in, or when an application is tried.
   if (Object.hasOwn(r.probe, entry.action)) return r.probe[entry.action];
   if (entry.action === "email_set") return r.emailSet(target);
   if (entry.action?.startsWith("email_cleared_")) return r.emailCleared(target);
+  if (Object.hasOwn(r.agents, entry.action)) return r.agents[entry.action](by, entry.program ? quoted(programName(entry.program)) : r.someone, target);
+  if (entry.action === "problem_deleted" && entry.actor?.id && entry.actor.id === entry.target?.id) return r.deleted(by);
+  return Object.hasOwn(r.verbs, entry.action) ? r.said(by, r.verbs[entry.action], target) : other(by, entry.action, entry.target ? target : "");
+}
+
+function describe(entry, state) {
+  const { config, access, permits, who, roleName, scope, verb, me } = state;
+  const by = me && entry.actor?.id === me ? null : actorOf(entry, who), target = who(entry.target);
+  const change = (what, before, after) => ({ text: r.changed(by, what), detail: r.values(before, after) });
   if (entry.kind === "rol") return entry.before ? change(r.role(target), roleName(entry.before), roleName(entry.after)) : r.firstRole(by, target, roleName(entry.after));
   const level = (id) => (A.levels[id] ?? id ?? A.levels.none).toLowerCase();
   if (entry.kind === "ajuste") return change(quoted(settingName(entry.key, config)), plainValue(entry.before, roleName), plainValue(entry.after, roleName));
@@ -87,7 +100,6 @@ function describe(entry, state) {
     const name = entry.client?.name || r.someone;
     return Object.hasOwn(r.clientVerbs, entry.action) ? r.said(by, r.clientVerbs[entry.action], name) : r.other(by, entry.action, name);
   }
-  if (Object.hasOwn(r.agents, entry.action)) return r.agents[entry.action](by, entry.program ? quoted(programName(entry.program)) : r.someone, target);
   if (entry.kind === "lista") return r.list(by, entry.clients, entry.people);
   if (entry.kind === "aplicacion" && Object.hasOwn(r.applications, entry.action)) return r.applications[entry.action](by, entry.program ? quoted(entry.program) : null);
   if (entry.kind === "github" && Object.hasOwn(r.github, entry.action)) return r.github[entry.action](by, entry.organisation);
@@ -107,6 +119,5 @@ function describe(entry, state) {
     const what = action.includes(" ") ? r.permission(thing.label, quoted(action), whose) : r.what(thing.label, action.toLowerCase(), whose);
     return change(what, value(entry.before), value(entry.after));
   }
-  if (entry.action === "problem_deleted" && entry.actor?.id && entry.actor.id === entry.target?.id) return r.deleted(by);
-  return Object.hasOwn(r.verbs, entry.action) ? r.said(by, r.verbs[entry.action], target) : r.other(by, entry.action, entry.target ? target : "");
+  return personAction(entry, by, target);
 }

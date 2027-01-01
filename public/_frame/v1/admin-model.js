@@ -142,6 +142,7 @@ export function handoverChanges(permits, to, rows) {
 export function listOf(permits, target) { const thing = target.kind !== "agent" && thingOf(permits, LIST); return thing ? valueOf(permits, target, thing, "leer").value : "*"; }
 /** Whether this person has a list of their own: a change of the one of their role does not reach them. */
 export const ownsList = (permits, id) => permits.exceptions[id]?.[LIST]?.leer !== undefined;
+export const followsRoleList = (permits, one) => one.kind === "person" && Boolean(one.role) && !ownsList(permits, one.id);
 /** What is left of a permission inside the list. A project of Plane of no client known here is in no list, and stays. */
 export function withinList({ owners }, value, limit) {
   if (limit === "*") return { value, outside: [] };
@@ -151,7 +152,11 @@ export function withinList({ owners }, value, limit) {
 }
 /** What the list does not let through of a permission: `empty`, all of it; `all`, «every client» is those of the list; `outside`, these ones. */
 export function limitOf(permits, target, thing, value) {
-  const limit = thing.byClient && thing.id !== LIST && some(value) ? listOf(permits, target) : "*", { value: left, outside } = withinList(permits, value, limit);
+  const scoped = thing.byClient && thing.id !== LIST && some(value);
+  const limit = scoped ? listOf(permits, target) : "*", { value: left, outside } = withinList(permits, value, limit);
+  // The template still decides what a new member gets. For the people already here
+  // a personal list replaces it, so no single list describes the whole role.
+  if (scoped && target.kind === "role" && target.people?.some(one => ownsList(permits, one.id))) return { value: left, kind: "each", clients: [] };
   return { value: left, kind: limit === "*" ? null : !limit.length ? "empty" : value === "*" ? "all" : outside.length ? "outside" : null, clients: limit === "*" ? [] : value === "*" ? limit : [...new Set(outside.map((id) => permits.owners.get(id) ?? id))] };
 }
 /**
@@ -171,6 +176,20 @@ export function outsideList(permits, roles, people) {
     return clients.size ? [{ one, clients: clients.has("*") ? ["*"] : [...clients], apps: [...apps] }] : [];
   });
 }
+function seesClient(permits, one, thing, id) {
+  if (unreadable(permits, one, thing, "leer")) return false;
+  const { value } = valueOf(permits, one, thing, "leer");
+  return value === "*" || value.some(each => (permits.owners.get(each) ?? each) === id);
+}
+
+/** A saved list alone cannot confirm a handover. Check the recipient and every client again. */
+export function received({ permits, clients, has }, person, ids) {
+  const thing = thingOf(permits, LIST);
+  return Boolean(thing && has.clients === "ready" && person?.role && !person.guest && !person.unsure &&
+    (person.status === "in" || (person.status === "plane" && person.plane?.active)) &&
+    ids.every(id => clients.some(client => client.id === id) && seesClient(permits, person, thing, id)));
+}
+
 /**
  * The clients that only this person sees, apart from whoever administers: the ones that nobody would have without them, and who of the
  * team could be given them. Null while it is not known who administers or which clients there are: nothing is said then. Whoever has been
@@ -179,7 +198,7 @@ export function outsideList(permits, roles, people) {
 export function onlyTheirs(permits, person, { people, clients, admins, ready }) {
   const thing = thingOf(permits, LIST), team = (one) => one.kind === "person" && !one.guest && !one.unknown && !one.waiting && Boolean(one.role);
   if (!thing || !admins || !ready) return null;
-  const unread = (one) => unreadable(permits, one, thing, "leer"), sees = (one, id) => { const value = unread(one) ? [] : valueOf(permits, one, thing, "leer").value; return value === "*" || value.some((each) => (permits.owners.get(each) ?? each) === id); };
+  const unread = (one) => unreadable(permits, one, thing, "leer"), sees = (one, id) => seesClient(permits, one, thing, id);
   const others = people.filter((one) => one.id !== person.id && team(one) && one.status !== "out"), rest = others.filter((one) => !administers(one, admins));
   const alone = team(person) && !administers(person, admins) ? clients.filter(({ id }) => sees(person, id) && !rest.some((one) => sees(one, id))) : [];
   return { clients: alone, people: rest.filter((one) => one.status !== "failed" && !unread(one)), admins: others.filter((one) => administers(one, admins) && alone.every(({ id }) => sees(one, id))) };
@@ -300,7 +319,8 @@ export function peopleOf(answers, { me, issuer = null, local = false, accounts: 
       whatsapp: whatsapp?.state ? whatsapp : null, adopted, waiting: false, ...more });
   };
   for (const user of users) add(user.id, user.display_name, { role: typeof user.role === "string" ? user.role : null, owner: user.is_owner, manages: user.can_manage_roles === true || types.get(user.id)?.owner_only === true, proposed: typeof user.proposal?.proposed_role === "string" ? user.proposal.proposed_role : null });
-  for (const guest of list(answers.guests?.clients)) if (isUuid(guest?.id)) add(guest.id, guest.display_name, { guest: true });
+  // The saved role is only for the question about coming back. It is never a guest's effective role.
+  for (const guest of list(answers.guests?.clients)) if (isUuid(guest?.id)) add(guest.id, guest.display_name, { guest: true, storedRole: types.get(guest.id)?.stored_role });
   // Whoever has an account and has never come in is in no list of people: the accounts and those of Plane know them.
   const accounts = new Map(list(answers.accounts?.identities).map((row) => [row.id, row])), nameIn = (id) => nameOf(types.get(id)?.name) || planeName(plane?.get(id));
   for (const { user_id: id } of list(answers.adopted?.people)) if (isUuid(id) && !rows.has(id)) add(id, nameIn(id), { waiting: true });
