@@ -55,5 +55,39 @@
     "cambia": "Lee dónde se ha buscado y lo pregunta sin salir de ahí. Siempre se ve a quién le llega la pregunta.",
     "hoy": "~/oiksys/notes/plan-2026-12-30/portal/direcciones/img/agencia-05-buscar-una-tarea-sin-resultados.png",
     "abre": "primer-dia.html#b=plotter"
+  },
+  {
+    "titulo": "Entrar cada día",
+    "cambia": "La página que hay entre la puerta y tu Inicio. Pide lo mismo que hoy, con el aspecto de las demás, y dice qué hacer si has perdido la contraseña o el móvil.",
+    "hoy": "hoy/entrar-d.png",
+    "abre": "entrar.html"
+  },
+  {
+    "titulo": "Te pide la cara",
+    "cambia": "La ventana la pone tu ordenador. Detrás está la otra forma de entrar.",
+    "hoy": null,
+    "por_que": "Hoy es la misma página, con el aspecto de antes.",
+    "abre": "entrar.html#cara"
+  },
+  {
+    "titulo": "No te ha reconocido",
+    "cambia": "Vuelves a intentarlo o usas la contraseña.",
+    "hoy": null,
+    "por_que": "Hoy es la misma página, con el aspecto de antes.",
+    "abre": "entrar.html#no"
+  },
+  {
+    "titulo": "La contraseña no es esa",
+    "cambia": "Lo lees debajo de la casilla, y tu correo sigue escrito.",
+    "hoy": null,
+    "por_que": "Hoy es la misma página, con el aspecto de antes.",
+    "abre": "entrar.html#mal"
+  },
+  {
+    "titulo": "Las 6 cifras",
+    "cambia": "Solo si entras con contraseña.",
+    "hoy": null,
+    "por_que": "Hoy es la misma página, con el aspecto de antes.",
+    "abre": "entrar.html#codigo"
   }
 ]
