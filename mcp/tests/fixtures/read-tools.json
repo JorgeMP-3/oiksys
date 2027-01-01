@@ -3758,7 +3758,7 @@
   },
   {
     "name": "list_app_reads",
-    "description": "Find what I allow now: `operations` to read, and `changes` to prepare for my approval, also a message to send by Telegram or in another program. One with `allowed` false is off for you, not for me: its `purpose` says how I allow it, and you tell me that. Call again for each live question.",
+    "description": "Find what I allow now: `operations` to read, and `changes` to prepare for my approval, also a message to send by Telegram or in another program, or a task for me or for somebody («apúntame…»). One with `allowed` false is off for you, not for me: its `purpose` says how I allow it, and you tell me that. Call again for each live question.",
     "inputSchema": {
       "properties": {},
       "title": "list_app_readsArguments",
