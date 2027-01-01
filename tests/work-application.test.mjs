@@ -44,7 +44,7 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     await page.route("**/api/citas/**", (route) => {
       const url = new URL(route.request().url());
       app.asked.push(url.pathname + url.search);
-      return url.pathname === CLIENT ? reply(route, { client_id: url.searchParams.get("client"), items: app.blocks }) : reply(route, { items: app.items, incomplete: app.incomplete });
+      return url.pathname === CLIENT ? reply(route, { client_id: url.searchParams.get("client"), items: app.blocks, work: app.work }) : reply(route, { items: app.items, incomplete: app.incomplete });
     });
     const go = async (items, where, first = ".ok-row") => { app.items = items; await page.goto(origin + where); await page.waitForSelector(first); await page.waitForLoadState("networkidle"); };
     const clients = (await tools.api("/api/bff/v1/my-clients")).body.clients;
@@ -78,6 +78,25 @@ for (const { name, launch, context } of browsers()) describe(name, { skip: launc
     await go(app.items, "/next/?abre=app:cita:luna", ".ok-lead");
     await page.locator(".ok-lead", { hasText: client.name }).waitFor();
     assert.equal(await visit("luna").count(), 1);
+  }));
+
+  test("Inicio and Clientes each ask once for the list and the same person in an application and its block", (t) => open(t, async ({ page, app, go, clients }) => {
+    const [client] = clients, person = { id: "11111111-1111-4111-8111-111111111111" };
+    const rows = [{ ...luna, client: { id: client.id }, person }], asked = [];
+    app.blocks = [{ label: "Próxima cita", text: luna.title }];
+    app.work = [{ ...luna, person, state: "Pendiente" }];
+    page.on("request", (request) => asked.push(new URL(request.url())));
+    for (const [where, ready] of [["/next/", '.ok-row[data-key="app:cita:luna"]'], ["/next/clientes/?cliente=" + client.id, "#ok-client-title"]]) {
+      asked.length = 0;
+      await go(rows, where, ready);
+      if (where.includes("clientes")) assert.ok(app.asked.includes(`${CLIENT}?client=${client.id}`));
+      assert.equal(asked.filter((url) => url.pathname === "/api/bff/v1/my-clients").length, 1, where);
+      assert.equal(asked.filter((url) => url.pathname === "/api/bff/v1/people" && url.searchParams.get("ids").split(",").includes(person.id)).length, 1, where);
+      if (process.env.OIKSYS_SHOTS) for (const mode of ["dark", "light"]) {
+        await page.emulateMedia({ colorScheme: mode });
+        await page.screenshot({ path: join(process.env.OIKSYS_SHOTS, `${where.includes("clientes") ? "clients" : "home"}-${context.viewport.width}-${mode}.png`) });
+      }
+    }
   }));
 
   test("an application whose answer is not whole says it in Inicio, on the page of a client and in the list", (t) => open(t, async ({ page, app, go, visit, clients }) => {

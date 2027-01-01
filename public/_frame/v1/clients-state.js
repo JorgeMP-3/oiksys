@@ -172,7 +172,12 @@ export function createClients({ reads, blocks, send, address, manages = false, f
   async function start() {
     if (state.list.kind === "down") set({ list: { kind: "loading", clients: [] } });
     if (state.registered === "down") set({ registered: null });
-    if (await readList()) { readBlocks(); await Promise.all([readBeside(), reason, directory, calendar, officeRead]); }
+    if (await readList()) {
+      // The list is ready independently. A slow block can still need the same names as the list.
+      const blocks = readBlocks();
+      await Promise.all([readBeside(), reason, directory, calendar, officeRead]);
+      return { blocks };
+    }
   }
   // One round at a time; whoever comes back during one gets another, because that one may have asked too early.
   let looking = null, more = false, strict = false;

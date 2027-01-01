@@ -87,14 +87,14 @@ test("a client that is only in the registry has the blocks of the applications, 
 test("each block fails alone, and an answer that another one overtook is dropped", async () => {
   const waiting = [];
   const { clients } = setup({ search: "?cliente=" + ID(1), block: { ads: () => new Promise((done, fail) => waiting.push({ done, fail })) } });
-  await clients.start();
+  const opening = await clients.start();
   assert.equal(clients.answer("ads").kind, "loading");
   assert.equal(clients.answer("context").kind, "empty");
   clients.retry("ads");
   waiting[1].done({ kind: "ready", figures: 2 });
   await tick();
   waiting[0].done({ kind: "ready", figures: 1 });
-  await tick();
+  await opening.blocks;
   assert.equal(clients.answer("ads").figures, 2);
   clients.retry("ads");
   waiting[2].fail(Object.assign(new Error(), { status: 503 }));

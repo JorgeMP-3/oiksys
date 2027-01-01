@@ -7,7 +7,7 @@ import { homeReads } from "./home-reads.js";
 import { connectHref } from "./plane-link.js";
 import { mountHome } from "./home-view.js";
 import { isStacked } from "./work-controls.js";
-import { createPeople } from "./people.js";
+import { createPeople, openingDirectory } from "./people.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
 import { createLater } from "./later.js";
 import { createUnsent } from "./unsent.js";
@@ -39,7 +39,9 @@ const may = (what) => (data.can ?? []).includes(what);
 const unsent = createUnsent({ read, send, drafts, over: (key) => { if (key.startsWith("change:")) home.load("changes").catch(() => {}); } });
 // The answers to their questions that they have opened since this page is: they stay where they were until Inicio is opened again.
 const openedHere = new Set();
-const { sources } = homeReads({ data, read, pages: PAGES, held: () => answers?.held() ?? null, kept: (id) => openedHere.has(id), unsent });
+const directory = openingDirectory(read);
+returned(directory.end);
+const { sources } = homeReads({ data, read: directory.read, pages: PAGES, held: () => answers?.held() ?? null, kept: (id) => openedHere.has(id), unsent });
 const address = { search: () => location.search, push: (query) => history.pushState(null, "", location.pathname + query), replace: (query) => history.replaceState(null, "", location.pathname + query) };
 let calm = true;
 for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "scroll"]) addEventListener(type, () => { calm = false; }, { once: true, capture: true, passive: true });
@@ -108,7 +110,7 @@ const notes = await Promise.all((data.notes ?? []).filter((id) => Object.hasOwn(
 const place = document.querySelector("[data-ok-home]"), { okNewInterface: until, okNewGuide: guide } = place.dataset;
 // The first days of the new interface: one line with the way to the written guide, until the person closes it.
 if (until) await import("./new-interface.js").then(({ stillNew, closedBy, close }) => { const user = data.person; if (user?.id && stillNew(until) && !closedBy(user)) notes.unshift({ id: "new_interface", href: guide, close: () => close(user) }); }).catch(() => { /* Inicio works without it */ });
-const me = data.person?.id ?? "", people = createPeople({ read });
+const me = data.person?.id ?? "", people = createPeople(directory);
 const kept = { read, send, drafts: unsent, finished: (id, what, title) => home.finished(OWN + id, what, title), left: (id) => { home.bare(OWN + id); return home.load("requests"); } };
 sending = createSending(kept);
 const readIt = readAnswer(me, send);
@@ -144,10 +146,11 @@ home.subscribe(() => {
   for (const [own, one] of [["context:", changed], ["unconfirmed:", pending]]) if (one.state()?.kind === "ready" && open === own + one.state().id) one.look();
 });
 const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, name: data.person?.name, people, ...o }), toSend = sendingView({ sending, people, ...o });
-const shown = mountHome(place, { home, data, read, notes: notes.filter(Boolean), administrators, decisions, later, told, open, people, markHere, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
+const shown = mountHome(place, { home, data, read: directory.read, notes: notes.filter(Boolean), administrators, decisions, later, told, open, people, markHere, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
   handed: handedView({ handed, ...o }),
   changes: { ...changesView({ changes, me: data.person, ...o }), whole: true },
   requests: { panel: (row, view) => (row.prepared ? toSend : toAnswer).panel(row, view), turn: (row, view) => (row.prepared ? null : toAnswer.turn(row, view)), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
+started.finally(directory.end);
 // The question in front has the same words in its panel, in its title and in its row.
 for (const one of [sending, unsent]) one.subscribe(() => { const row = home.find(OWN + sending.state()?.id); if (row) home.rename(row.key, { title: askedAsTheirs(row, unsent).title }); });
 for (const one of [answers, sending, changed, pending, handed, changes, people, unsent]) one.subscribe(shown.draw);
