@@ -158,7 +158,8 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
   await verify();
   step("open the application from the menu");
   await employee.goto(origin + "/next/");
-  await employee.locator('a[href="/cortes/"]:visible').first().click();
+  await employee.locator("nav").getByRole("link", { name: "Aplicaciones", exact: true }).click();
+  await employee.locator('.ok-all a[href="/cortes/"]').click();
   await employee.locator("h1").filter({ hasText: "Cortes" }).waitFor();
   console.log("Two sessions saw different clients, and revocation applied to the very next request");
 
@@ -226,8 +227,8 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
     for (let retry = 0; retry < 20 && (await readAgain(admin, health)).status !== 200; retry++) await wait(250);
     await verify(readAgain);
     await afterMaintenance(() => admin.goto(origin + "/next/clientes/"));
-    await admin.locator("h1").filter({ hasText: "Alumnos" }).waitFor();
-    await admin.getByText("Taller Añil").first().waitFor();
+    await admin.locator("nav").getByRole("link", { name: "Alumnos", exact: true }).waitFor();
+    await admin.getByRole("link", { name: /Taller Añil/ }).waitFor();
     await park();
   };
   cli("company", "--name", "Taller Añil", "--client-noun", "alumno", "alumnos", "m");
@@ -251,8 +252,9 @@ export async function applications({ admin, employee, guest, origin, newPage, cl
     assert.ok(!existsSync("/var/lib/oiksys/" + path));
   const retired = "/var/lib/oiksys/retired/";
   assert.ok(readdirSync(retired).some(name => name.startsWith("cuts-") && existsSync(retired + name + "/cuts.db")));
-  await admin.goto(origin + "/next/");
-  await admin.locator('a[href="/equipo/"]:visible').first().waitFor();
+  await admin.goto(origin + "/next/todo/");
+  await admin.locator("[data-ok-who]:visible summary").click();
+  await admin.locator('[data-ok-who][open] a[href="/equipo/"]').waitFor();
   assert.equal(await admin.locator('a[href="/cortes/"]').count(), 0);
   assert.ok(!(await request(admin, panel)).data.apps.some(app => app.id === "cuts"));
   console.log("Retired cuts, removed grants, services and credentials, retained only its private data and audit");
@@ -271,6 +273,7 @@ export async function updateApplication({ admin, employee, origin, cli, database
   old.descripcion = "Las citas del taller.";
   delete old.interfaz.inicio;
   delete old.interfaz.cliente;
+  old.agent_operations = old.agent_operations.filter(op => op.tipo !== "inicio");
   writeFileSync(dir + file, JSON.stringify(old));
   const reviewed = () => cli("review-app", dir).match(/^SHA-256 ([0-9a-f]{64})$/m)[1];
   cli("add-app", dir, "--roles", "admin", "member", "--digest", reviewed());
@@ -291,8 +294,10 @@ export async function updateApplication({ admin, employee, origin, cli, database
   await give([...all(role), { ...person, app: "clientes", action: "leer", clients: [first] }]);
   assert.equal((await request(employee, list)).status, 403, "seeing the client alone gives no access to Citas");
   const date = (await readAgain(admin, list)).data.today;
-  const yesterday = new Date(Date.parse(date) - 86400000).toISOString().slice(0, 10);
-  for (const [client, reason, day] of [[first, "Primera visita", date], [second, "Revisión", date], [first, "Clase anterior", yesterday]]) {
+  // Home shows today's visit. Pino's card shows the next visit and the last unmarked one, even after 15:00.
+  const offset = days => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
+  const yesterday = offset(-1);
+  for (const [client, reason, day] of [[first, "Primera visita", offset(1)], [second, "Revisión de Roble", date], [first, "Clase anterior", yesterday]]) {
     const body = { id: crypto.randomUUID(), client, date: day, time: "15:00", reason };
     assert.equal((await request(admin, list, { method: "POST", write: true, body })).status, 201);
   }
@@ -309,15 +314,16 @@ export async function updateApplication({ admin, employee, origin, cli, database
     const data = JSON.parse(await page.locator("#ok-data").textContent());
     assert.equal(data.sources.includes("app:appointments"), visible);
     assert.equal(data.blocks.some(block => block.id === "app:appointments"), visible);
-    const row = page.locator(".ok-row", { hasText: "Primera visita" });
-    if (visible) await row.waitFor();
-    else assert.equal(await row.count(), 0);
+    const visit = page.locator("[data-ok-home]").getByText(/Revisión de Roble/);
+    if (visible) await visit.filter({ visible: true }).first().waitFor();
+    else assert.equal(await visit.count(), 0);
     await page.goto(origin + "/next/clientes/?cliente=" + first);
-    const block = page.locator('[data-block="app:appointments"]');
+    await page.locator("#ok-client-title").waitFor();
+    const visits = page.locator('.ok-cl-next a[href^="/citas/"]');
     if (visible) {
-      await block.getByText(/Primera visita/).waitFor();
-      await block.getByText(/Clase anterior/).waitFor();
-    } else assert.equal(await block.count(), 0);
+      await visits.getByText(/Primera visita/).waitFor();
+      await visits.getByText(/Clase anterior/).waitFor();
+    } else assert.equal(await visits.count(), 0);
   };
   await places(admin, false);
   await places(employee, false);
@@ -352,6 +358,7 @@ export async function updateApplication({ admin, employee, origin, cli, database
   next.servidor.salida = { programa: "Agenda", rutas: [{ metodo: "GET", ruta: "/{proyecto}/dates", accion: "remind" }],
     clave: { de: "persona", cabecera: "X-Api-Key", quien: { ruta: "/me", id: "id", nombre: "name", correo: "email" },
       crear: "/settings", pasos: ["Abre Agenda y crea una clave."] } };
+  next.agent_operations.find(op => op.tipo === "inicio").salida = [{ ...next.servidor.salida.rutas[0], query: "" }];
   writeFileSync(dir + file, JSON.stringify(next));
   const args = ["update-app", name, dir, "--outside", "https://agenda.example.test", "--digest", reviewed()];
   assert.throws(() => cli(...args), error => error.stderr.includes("Sin confirmación"));
@@ -390,14 +397,15 @@ ops["main"]()
   assert.equal((await readAgain(admin, "/api/citas/_key/me")).data.program, "Agenda");
   step("grant only Pino to the member role in Administración");
   await admin.goto(origin + "/equipo/?ver=puestos&abre=member");
-  const button = "Dar un permiso", dialog = admin.locator("dialog[open]");
-  await admin.locator(".ok-panel").getByRole("button", { name: button }).click();
-  await dialog.locator("select").selectOption(name);
+  await admin.getByRole("button", { name: "Dar otra aplicación", exact: true }).click();
+  const dialog = admin.getByRole("dialog");
+  await dialog.getByRole("combobox").selectOption(name);
   await dialog.getByLabel("Enviar recordatorios", { exact: true }).check();
   await dialog.getByLabel("Ver citas", { exact: true }).uncheck();
   await dialog.getByLabel("Pino", { exact: true }).check();
-  await dialog.getByRole("button", { name: button }).click();
+  await dialog.getByRole("button", { name: "Dar un permiso", exact: true }).click();
   await admin.getByText("Permiso dado", { exact: true }).waitFor();
+  assert.deepEqual((await request(admin, panel)).data.templates.member[name], { remind: [first] });
   assert.deepEqual((await actions(employee)).remind, { all: false, clients: [first] });
   assert.deepEqual((await actions(admin)).remind, none);
   console.log("Only the explicit grant in Administración enabled reminders, for one client and one role");
