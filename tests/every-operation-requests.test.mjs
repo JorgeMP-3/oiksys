@@ -80,4 +80,26 @@ test("Every operation · client facts and questions between two areas", async t 
         assert.equal(ok(await read(other, waiting)).request.draft, null);
       } },
   });
+
+  await t.test("ask_area · a question about the office waits for its person", async () => {
+    // The portal stores the office as an internal workspace with its own client ID.
+    const office = await f.client("La oficina"), question = "¿Dónde pedimos vacaciones?";
+    refused(await ask(agent, office, question));
+    refused(await ask(guest, office, question));
+    for (const id of [reader, writer, peer])
+      await f.give(id, [a, office], "clientes.leer", "context.leer", "context.editar", ...(id === writer ? [] : ["context.confirmar"]));
+    const prepared = ok(await ask(agent, office, question)).request;
+    assert.equal(prepared.state, "prepared");
+    assert.equal(prepared.client.id, office);
+    refused(await read(other, prepared.id));
+    const sent = ok(await f.as(writer, "PUT", "/api/bff/v1/requests/" + prepared.id,
+      { client_id: office, area: "studio", question, about: null })).request;
+    assert.equal(sent.state, "waiting");
+    const received = ok(await read(other, prepared.id)).request;
+    assert.equal(received.question, question);
+    assert.equal(received.client.id, office);
+    assert.doesNotMatch(JSON.stringify(received), /Obrador Lumbre|Cocinas Brizal/);
+    await permission(owner, reader, "clientes:leer", [a]);
+    refused(await read(other, prepared.id));
+  });
 });

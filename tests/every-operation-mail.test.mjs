@@ -63,6 +63,12 @@ test("Every operation · two mailboxes and a company registration", async t => {
         }
         return waiting(who);
       },
+      prepareCut: async fresh => {
+        await allow(member.api, fresh, READ);
+        const letter = ok(await letters(fresh)).items[0].item;
+        assert.ok(letter);
+        return () => leave(fresh, [{ item: letter, due: null, about: "Revisar el pedido" }]);
+      },
       lost: unknown, colleague: async () => unknown(await waiting(other)),
       allowed: body => assert.deepEqual(body.items, [{ item: mark, state: "left" }]),
     },
