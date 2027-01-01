@@ -135,7 +135,7 @@ export function apartIn(text, others) {
 const wordsIn = (words_, waits, parts, subject) => (words_ === undefined ? null : waits && parts.length === 1 && parts[0].items?.length === 1 && [words_?.title, words_?.text].every((most) => whole(most) && most) && subject ? { title: words_.title, text: words_.text } : invalid());
 /** How a list ended if not all of it is there, or null: it waits, it is on its way or it is there. */
 const cutOf = ({ state, good, parts }) => (state === "ended" && !good ? parts[0].outcome?.[0] ?? "unknown" : null);
-const wordsFor = ({ operation, parts: [{ message, letter }] }) => (message ? messageKind(message) : letter ? letterKind(letter) : kindOf(operation));
+const wordsFor = ({ operation, for_you: own, parts: [{ message, letter }] }) => (message ? messageKind(message) : letter ? letterKind(letter) : kindOf(operation, own));
 /** What waited when somebody else ended its mailbox: nothing is left of it but that (oiksys-mail-v1.md, «Disconnecting»). */
 const isWiped = ({ state, parts: [{ reason }] }) => state === "ended" && reason === "mailbox_gone";
 /** The line of what goes to one person or place, without its address: first how it ended, if it did. Without `own`, only that and by which program. */
@@ -168,7 +168,7 @@ export function changeRows(body, timeZone) {
   return body.proposals.map((one) => {
     const waits = one?.state === "prepared";
     if (!words(one?.id) || !words(one.operation) || !words(one.program) || !STATES.includes(one.state) || !moment(one.at) || waits && !words(one.seen) || !Array.isArray(one.parts) || !one.parts.length || !waits && !(moment(one.yes_at) && moment(one.begins_at))) invalid();
-    const parts = one.parts.map((part, n) => ({ n, ...partOf(part, waits, one.operation === "mail.reply@1", timeZone) })), { message, letter } = parts[0], kind = wordsFor({ operation: one.operation, parts }), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
+    const parts = one.parts.map((part, n) => ({ n, ...partOf(part, waits, one.operation === "mail.reply@1", timeZone) })), { message, letter } = parts[0], for_you = one.for_you === true, kind = wordsFor({ operation: one.operation, for_you, parts }), all = parts.reduce((n, part) => n + part.things, 0), made = parts.reduce((n, part) => n + part.made, 0);
     const over = one.state === "ended", good = over && parts.every((part) => part.state === "done" && part.outcome?.every((what) => what === "done")), running = one.state === "approved";
     const names = [...new Set(parts.map(({ client }) => client?.name).filter(Boolean))], ids = new Set(parts.map(({ client }) => client?.id ?? null));
     // One for each client, also when two have the same name, and an empty one for whoever is not in sight.
@@ -176,7 +176,7 @@ export function changeRows(body, timeZone) {
     if (one.operation === "mail.reply@1" && (all !== 1 || !words(one.subject)) || (message || letter) && all !== 1 || one.operation === "mail.write@1" && !letter || letter && letter.why !== "client" && !words(one.subject)) invalid();
     const leaves = one.leaves ? clean(one.leaves) : null, disabled = waits && one.disabled === true, reply = parts[0].reply, subject = words(one.subject) ? drawn(one.subject) : null;
     const own = wordsIn(one.words, waits, parts, subject), due = parts[0].items?.[0].due ?? null;
-    const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, subject, leaves, disabled, parts, all, made, good, words: own, waited: one.waited === true };
+    const list = { id: one.id, state: one.state, seen: one.seen ?? null, yes: one.yes_at ?? null, begins: running ? one.begins_at : null, operation: one.operation, for_you, subject, leaves, disabled, parts, all, made, good, words: own, waited: one.waited === true };
     const named = (mine) => {
       const its = mine ? { ...list, subject: typeof mine.subject === "string" ? drawn(mine.subject) : subject, parts: [{ ...parts[0], text: lines(mine.text) }, ...parts.slice(1)] } : list;
       return { title: isWiped(list) ? T.wiped[letter ? "letter" : "reply"] : kind.title(its.subject, clients, all, people),

@@ -43,16 +43,18 @@ NO_CLIENT = ('Nothing was read. Among the clients of this person there, none is 
              'Tell the person that you do not find it among their clients. Do not send them to look at permissions. '
              'Ask for the whole name, or look for it with search_oiksys and read again with the name that it gives.')
 # What waits now may be sent, changed or thrown away in an hour, and nobody tells it to the agent.
+# Two may be called like the person who asks, and then their own name is of nobody: a new task for them needs none.
+THEMSELVES = 'If it was for the person themselves, no name is needed: a new task, once more without `to`. One that they already have needs nothing.'
 # Everything else has been looked at and is right, so there is one thing to say and one to do. Why that name is of nobody, the portal does not say.
 NO_PERSON = ('No change prepared. The client, the rest of it and what the person may do there are right: never give them as a possible cause. '
              'Among those who have that client, no one person is found by the name of whoever would receive it, and nobody can tell you why. '
              'Say that in one sentence, and what they can do next: that whoever administers looks in the portal whether that colleague has that client, and gives them the client if not, or that they tell you somebody else. '
              'Never say that the colleague does not exist or does not have it, and do not ask for the whole name: only if they answer that the colleague does have it, because two may be called the same. '
-             'Do not try other names. If it is the name of the person themselves, say that nothing is prepared for oneself from here.')
+             'Do not try other names. ' + THEMSELVES)
 # The same, when the portal says whom they can name instead: then there is somebody to say, and nobody to send them to.
 NO_PERSON_BUT = ('No change prepared. The client, the rest of it and what the person may do there are right: never give them as a possible cause. '
                  'Among those who have that client, no one person is found by the name of whoever would receive it, and nobody can tell you why. '
-                 'Never say that the colleague does not exist or does not have it. If it is the name of the person themselves, say that nothing is prepared for oneself from here.')
+                 'Never say that the colleague does not exist or does not have it. ' + THEMSELVES)
 CANNOT_RECEIVE = ('No change prepared. That colleague cannot be given a task there: they are not in the project of that client in Plane, have not connected their account in «Tareas» or do not see those tasks, '
                   'and nobody can tell you which. The client and the rest are right.')
 # Somebody who can, or that nobody can. A name that is not here would be refused too.
@@ -104,6 +106,21 @@ CHANGE_REFUSALS = {
 }
 # Their company, a year or their own mail ended it.
 MAIL_ENDED = ('Their mail was connected and is not any more: never say that they had not connected it. «Buzón», in the portal, says what happened and whether they can connect it again there.')
+# A new task (docs/contracts/oiksys-proposals-v1.md, «Giving somebody a task»). Each one says what the person can do next, and none that a client exists.
+GIVE = 'plane-tasks.give@1'
+GIVE_REFUSALS = {
+    'no_client': ('No change prepared. Among the clients where this person can have a task made, no single one is found by that name: it may be another name, fit more than one, not be theirs, or be one where they may not create tasks, and nobody can tell you which. '
+                  'Say that you do not find it among their clients, and always the two things that they can do next: give you the whole name, and, if it is that one, ask whoever administers for that client and for permission to create tasks in it. Do not try other names.'),
+    'of_none': ('No change prepared. A task here is always of one client. If the person named one, call again with that name in `client`. If what they want is of no client, do not choose one nor ask for one: '
+                'say in one sentence that from here only things of a client can be noted, and that they can write this one in Plane, if they have a project there that is of no client, or in their own notes.'),
+    'outside': ('The person is not in the project of that client in Plane, or can only look at it, so nobody can make a task there in their name. Say so, and what they can do next: ask whoever administers Plane to add them to that project, as somebody who can work in it, and then ask you again. Do not ask for other names.'),
+    'no_project': 'That client has no project in Plane yet, so there is nowhere to have the task. Say so, and what they can do next: ask whoever administers to link it in «Clientes», and then ask you again.',
+    'no_key': 'The person has not connected their account of Plane, and the task is made with it. They do it themselves in «Tareas», in the portal, and then they can ask you again.',
+    'no_permission': 'The person sees that client but may not create tasks there. Say so, and what they can do next: ask whoever administers for that permission, and then ask you again. Do not ask for other names.',
+}
+# What happens once they say yes, so that nobody waits for another reminder.
+THEIR_OWN = ('The task is for the person themselves, and it is NOT in Plane yet. They can correct its words there. Once they say yes it is one of their tasks, and «Inicio» has it from that moment, with its day if it has one: '
+             'nothing else reminds them, so never promise an alarm or a message.')
 # A new letter (docs/contracts/oiksys-mail-v1.md, «Writing first»). Nobody learns by asking who is a contact of a client that the person does not see.
 WRITE_FIRST = 'mail.write@1'
 LETTER_REFUSALS = {
@@ -316,7 +333,7 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=READ)
     async def list_app_reads() -> dict[str, Any]:
-        """Find what I allow now: `operations` to read, and `changes` to prepare for my approval, also a message to send by Telegram or in another program. One with `allowed` false is off for you, not for me: its `purpose` says how I allow it, and you tell me that. Call again for each live question."""
+        """Find what I allow now: `operations` to read, and `changes` to prepare for my approval, also a message to send by Telegram or in another program, or a task for me or for somebody («apúntame…»). One with `allowed` false is off for you, not for me: its `purpose` says how I allow it, and you tell me that. Call again for each live question."""
         return await request('list')
 
     @server.tool(structured_output=True, annotations=READ)
@@ -333,6 +350,8 @@ def register(server, bridge):
         error = body.get('error') if isinstance(body.get('error'), dict) else {}
         code, reason, field = (value if isinstance(value, str) else '' for value in (error.get('code'), body.get('reason'), body.get('field')))
         if status == 400:
+            if operation == GIVE and field == 'client':
+                return GIVE_REFUSALS['of_none']
             where = f' Look at `{field}`.' if re.fullmatch(r'[a-z0-9_.]{1,80}', field) else ''
             return f'No change prepared. The input is not the one that `list_app_reads` gives for this change.{where} Correct it once.'
         if status == 404 and reason == 'no_person':
@@ -343,6 +362,8 @@ def register(server, bridge):
         app, purpose = (value if isinstance(value, str) and 0 < len(value) <= 300 else '' for value in (body.get('app'), body.get('purpose')))
         if status == 404 and reason == 'not_allowed' and app and purpose:
             return line_off(app, purpose)
+        if status in (403, 404) and operation == GIVE:
+            return GIVE_REFUSALS['no_client']
         if status in (403, 404):
             return ('No change prepared. Explain all possibilities without guessing: no single client, task or item that this person has matches, '
                     'or permission is missing. Ask for the full name. Do not try other names.')
@@ -368,6 +389,8 @@ def register(server, bridge):
             return 'The same change already waits in «Inicio», or is being done. Do not retry.'
         if status == 409 and operation in (WRITE_FIRST, 'mail.reply@1') and reason in LETTER_REFUSALS:
             return 'No change prepared. ' + LETTER_REFUSALS[reason]
+        if status == 409 and operation == GIVE and reason in GIVE_REFUSALS:
+            return 'No change prepared. ' + GIVE_REFUSALS[reason]
         if status == 409:
             return 'No change prepared. ' + (ACCOUNT.get(reason) or CHANGE_REFUSALS.get(reason, 'It cannot be done like that. Suggest doing it in the application.'))
         return LOOK
@@ -384,7 +407,7 @@ def register(server, bridge):
 
     @server.tool(structured_output=True, annotations=WRITE)
     async def prepare_change(operation: str, input: dict[str, Any]) -> dict[str, Any]:
-        """Send a message by Telegram or in a channel of another program, answer a letter or write a new mail, finish or hand over tasks, give somebody a new task, make or move an appointment, copy a piece: prepare it here for the person's approval.
+        """Send a message by Telegram or in a channel of another program, answer a letter or write a new mail, finish or hand over tasks, give somebody a new task, note one for me («apúntame que…», «recuérdame…»), make or move an appointment, copy a piece: prepare it here for the person's approval.
         Only on their explicit request, and only what `list_app_reads` gives now in `changes`: call it first. This sends and changes nothing.
         `input` has the fields that `list_app_reads` gives for it, and `help` explains some. A `project-item` is the id of a task from a fresh read, or
         PROJECT.ITEM with the two identifiers of a Plane address that the person gives. A `client` or a `person` is the name that they used. A `date` is YYYY-MM-DD.
@@ -422,8 +445,9 @@ def register(server, bridge):
             if not clients:
                 # A personal change: where it goes is written in the program, so it is only for its person.
                 return {'result': 'prepared', 'things': 1, 'message': 'A message waits in Inicio for 24 hours. Nothing sent. The person alone reads there where it goes and its words, corrects them and says yes.' + LATER}
-            effect = {'appointments.move@1': 'The appointment has NOT moved yet.', 'appointments.make@1': 'The appointment has NOT been made yet.',
-                      'plane-tasks.give@1': 'The task is NOT in Plane yet, and nobody has been told. They can correct its words there.'}.get(operation, 'NOTHING has been done yet.')
+            own = operation == GIVE and body.get('for_you') is True
+            effect = THEIR_OWN if own else {'appointments.move@1': 'The appointment has NOT moved yet.', 'appointments.make@1': 'The appointment has NOT been made yet.',
+                      GIVE: 'The task is NOT in Plane yet, and nobody has been told. They can correct its words there.'}.get(operation, 'NOTHING has been done yet.')
             message = ('Waiting for the person to read and approve it in «Inicio», all of it with one yes. '
                        f'It waits there for 24 hours. {effect} Say the whole name of each client.')
             if any(one['without'] for one in clients):

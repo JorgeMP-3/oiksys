@@ -2890,7 +2890,7 @@ class Installation(unittest.TestCase):
                          "item, copies (client, title, due, replace (text, with))", card["input"]["copies"]["fields"]["replace"]["fields"]["text"]["help"], "título, de quién, para cuándo, etiquetas, texto. Como máximo, 40",
                          "Sale a Plane", "no lo puede deshacer", "/api/tareas/v1/hecha", "description_html, target_date", "autorizar en Mi perfil que su agente prepare",
                          "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ assignees",
-                         "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1", "tasks (item, to)", "The name of who receives it", "plane-tasks.give@1", "client, to, title, due, text, same_title", "The name of who will have it", "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ state"):
+                         "plane-tasks.finish@2", "plane-tasks.handover@2", "plane-tasks.search@1", "tasks (item, to)", "The name of who receives it", "plane-tasks.give@1", "client, to, title, due, text, same_title", "Leave it out if it is for the person themselves", "PATCH /api/v1/workspaces/{espacio}/projects/{proyecto}/work-items/*/ state"):
             self.assertIn(expected, said)
         prepared, done = said.split("Con el sí, lee y escribe:")[:2]
         self.assertNotIn("POST", prepared[prepared.index("Al prepararlo solo lee:"):])
