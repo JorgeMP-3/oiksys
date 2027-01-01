@@ -49,7 +49,9 @@ export function beforeClients({ place, data, people, pending, drafts, draw }) {
     const sent = arrival?.before?.sent || pending.of("request")?.kind === "done", locked = sent || ["held", "sending"].includes(pending.last()?.kind);
     const inviter = arrival?.invited?.by, giver = arrival?.ask;
     const picture = (name) => giver?.id && name === giver.name && names.indexOf(name) === names.lastIndexOf(name) ? people.of(giver) : { name };
-    const apps = data.catalogue?.find(({ id }) => id === "applications")?.items ?? [];
+    const listed = (group) => data.catalogue?.find(({ id }) => id === group)?.items ?? [];
+    // What somebody made for the team needs no client, so it goes before what every company has.
+    const apps = [...listed("tools").slice(0, 2), ...listed("applications")].slice(0, 3);
     const save = (text) => { copied = false; own.changed = true; own.text = text; drafts.set(requestKey, JSON.stringify(own)); };
     return html`<div class="ok-directory-empty">
       <section><div>
@@ -70,7 +72,7 @@ export function beforeClients({ place, data, people, pending, drafts, draw }) {
         </div></section>
       <aside><h2>${L.meanwhile}</h2>${office}
         ${home ? html`<a href=${data.guides ? PAGES.guias + "primer-dia/" : PAGES.guias + "?abrir=primer-dia"}>${icon("help")}<b>${E.firstDay.title}</b></a>` : nothing}
-        ${apps.slice(0, 3).map((app) => html`<a href=${app.href}>${icon(app.icon)}<b>${app.label}</b></a>`)}
+        ${apps.map((app) => html`<a href=${app.href}>${icon(app.icon)}<b>${app.label}</b></a>`)}
         <a href=${PAGES.perfil}>${face(me, "l")}<span><b>${me.photo ? L.profile : L.photo}</b>${me.photo ? nothing : html`<small>${L.initial}</small>`}</span></a>
         ${(home ? agent : data.guides) ? html`<a href=${PAGES.perfil + "?ver=agente"}>${agentFace(me, "l")}<span><b>${agent === "connected" ? L.connected : L.agent}</b><small>${L.agentAbout}</small></span></a>` : nothing}
         ${notes}${repairs.length ? html`<ul class="ok-rows">${repairs}</ul>` : nothing}
