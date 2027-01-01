@@ -60,3 +60,20 @@ test("«Escríbele a Inés», «más corto», «mejor no lo mandes»: one letter
   const { available } = good(await member.api("/api/bff/v1/proposal-card"));
   assert.ok(!available.includes(second), "what he had written is only in Inicio");
 });
+
+test("a letter is not replaced by an answer, that has no subject of its person, and the very words that its person had put are no others", limit, async (t) => {
+  const { member, ask, mine, list, yes, letHome, send, read } = await writingAgency(t, letters), keep = (one, words) => member.api("/api/bff/v1/unsent", "PUT", { thing: "change:" + one.id, mark: randomUUID(), words: { seen: one.seen, ...words } });
+  await letHome();
+  assert.equal((await send()).status, 200);
+  const write = (input, replaces) => ask(mine, { operation: "mail.write@1", input: { ...PHOTOS, ...input }, ...(replaces === undefined ? {} : { replaces }) });
+  const { id } = good(await write()), [old] = await list(), [{ id: ref }] = await read();
+  // On the card his subject would be over the one of the letter that is answered, which is the one that arrives.
+  good(await keep(old, { subject: "Otro asunto", text: SHORT }));
+  assert.deepEqual(code(await ask(mine, { operation: "mail.reply@1", input: { ref, text: "El viernes a las tres." }, replaces: id })), [409, "refused", "other_kind"]);
+  assert.deepEqual([(await list()).map(({ id: one, operation }) => [one, operation])], [[[id, "mail.write@1"]]]);
+  // His agent writes what he had already put. What is on the screen is the same for both, and one yes sends it.
+  good(await keep(old, { subject: PHOTOS.subject, text: SHORT }));
+  good(await write({ text: SHORT }, id));
+  const [now] = await list();
+  assert.deepEqual(code(await yes(now)).slice(0, 2), [200, null]);
+});
