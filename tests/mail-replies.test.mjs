@@ -342,10 +342,11 @@ test("the agent of whoever reads their mail is told which letter each answer is 
   const sorted = all => all.map(one => JSON.stringify(one)).sort();
   assert.deepEqual(sorted(first.prepared.map(({ waiting, about, says, wrote }) => [waiting, about, says, wrote])), sorted([low, high].map(({ id }) => [true, undefined, "«Sí, adelante.»", wrote(id)])));
 
-  // Another agent of the same person that only reads their mail is told the same, and one without that line, that there is something.
+  // Another agent of the same person that only reads their mail is told the same, but for what changes it or takes it back, which is only for the one that prepared it. One without that line, that there is something.
   const reader = await agentOf(member), other = await agentOf(member, true);
   await letHome(reader); await letHome(other);
-  assert.deepEqual((await look(reader)).waits, first.waits);
+  assert.deepEqual(first.waits.map(({ change, text }) => [change, text]).sort(), [low, high].map(({ id }) => [id, "Sí, adelante."]).sort());
+  assert.deepEqual((await look(reader)).waits, first.waits.map(({ change, text, ...one }) => one));
   assert.equal((await member.api(other.consent, "DELETE")).status, 200);
   const closed = await look(other);
   assert.deepEqual([closed.waits, closed.prepared, closed.not_allowed.includes("Buzón")], [[], [], true]);
