@@ -113,14 +113,19 @@ test("what Microsoft did not do ends as not sent, and what nobody knows is never
 
 test("Inicio tells whoever administers that a registration ends, and is as it was for everybody else", async (t) => {
   const { owner, member } = await withMicrosoft(t), day = (days) => new Date(Date.now() + days * 86400_000).toISOString().slice(0, 10), register = (until) => owner.api(KEY + "providers/microsoft/registration", "PUT", { ...REGISTRATIONS.read, what: "read", until });
-  assert.deepEqual([(await owner.api(HOME)).status, (await member.api(HOME)).status], [404, 404]);
+  async function empty(person) {
+    const { status, body } = await person.api(HOME);
+    assert.deepEqual([status, body], [200, { schema_version: "oiksys-work.v1", items: [] }]);
+  }
+  await empty(owner);
+  await empty(member);
   assert.equal((await register(day(20))).status, 200);
   const { status, body } = await owner.api(HOME);
   assert.deepEqual([status, body.schema_version, body.items.length, Object.keys(body.items[0]).sort()], [200, "oiksys-work.v1", 1, ["context", "due", "id", "title"]]);
   assert.deepEqual([body.items[0].title, body.items[0].due], ["Cambiar el secreto con el que se lee el correo de Microsoft 365", day(20)]);
-  assert.equal((await member.api(HOME)).status, 404);
+  await empty(member);
   const { applicationRows, asksToRepair } = await import("../public/_frame/v1/home-model.js"), [row] = applicationRows(body, { id: "mail", name: "Buzón", href: "/buzon/", home: HOME });
   assert.deepEqual([row.title, asksToRepair(row)], [body.items[0].title, true], "Inicio takes it for something to repair");
   assert.equal((await register(day(600))).status, 200);
-  assert.equal((await owner.api(HOME)).status, 404);
+  await empty(owner);
 });

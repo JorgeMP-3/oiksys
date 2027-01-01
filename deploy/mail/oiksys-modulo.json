@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "mail",
   "tipo": "aplicacion",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "titulo": "Buzón",
   "descripcion": "Consulta tus últimos correos con cada cliente en su ficha. Lee tu correo con tu agente, revisa lo que te prepara y envíalo desde tu buzón.",
   "ruta": "/buzon/",

@@ -20,7 +20,10 @@ const luis = { operation: READ, who: "Luis" }, none = { status: 404, body: { err
 test("Marta connects her mailbox herself, and her agent tells what Luis has written to her", async (t) => {
   const { db, owner, member, connect, agentOf, ask, mail } = await opened(t, start), before = mail.look();
   assert.equal((await member.api("/api/buzon/_key/me")).status, 403, "nobody has let them yet");
+  assert.equal((await member.api("/api/buzon/v1/inicio")).status, 403);
   await allowMail(owner.api, member.id, owner.id);
+  const home = await member.api("/api/buzon/v1/inicio");
+  assert.deepEqual([home.status, home.body], [200, { schema_version: "oiksys-work.v1", items: [] }]);
   const page = await member.api("/buzon/");
   assert.deepEqual([page.status, page.location], [302, "/buzon/_key/"]);
   assert.match((await member.api("/buzon/_key/")).text, /data-ok-current="mail"/);

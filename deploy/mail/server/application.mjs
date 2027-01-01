@@ -67,10 +67,10 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
     if (!["complete", "incomplete"].includes(status)) throw Error();
     return { schema_version: "oiksys-work.v1", client_id: client, messages, ...(status === "incomplete" ? { incomplete: true } : {}) };
   }
-  /** Nobody else has anything here, and with nothing to say Inicio is as if Buzón gave it no rows. To an agent, that has no page, it says that there are none. */
-  async function home(req, agent) {
+  /** The way out gives the same 404 for no notices and for notices this person cannot see. */
+  async function home(req) {
     const response = await fetch(new URL("/home", mail), { headers: { "X-Oiksys-Identity": req.headers["x-oiksys-identity"] }, redirect: "error", signal: AbortSignal.timeout(READ) });
-    if (response.status === 404) return agent ? { schema_version: "oiksys-work.v1", items: [] } : refuse(404, "not_found");
+    if (response.status === 404) return { schema_version: "oiksys-work.v1", items: [] };
     if (!response.ok) throw Error();
     return { schema_version: "oiksys-work.v1", items: (await response.json()).registrations.map(rowOf) };
   }
@@ -100,7 +100,7 @@ export function mailbox({ app, issuer, jwk, authorization, base = "http://proxy:
       if (path === MESSAGES && req.method === "GET") return json(200, await messages(req, pass));
       const agent = pass.canal === "agent" && pass.operation === HOMES && path === HOME;
       if (pass.canal !== undefined && !agent || pass.herramienta !== undefined) refuse(403, "forbidden");
-      if (path === HOME && req.method === "GET") return json(200, await home(req, agent));
+      if (path === HOME && req.method === "GET") return json(200, await home(req));
       if (path === PAGE) return res.writeHead(302, { location: PAGE + "_key/", "cache-control": "private, no-store" }).end();
       if (path === "/api/buzon/v1/buzon") return json(200, { page: PAGE + "_key/" });
       refuse(404, "not_found");
