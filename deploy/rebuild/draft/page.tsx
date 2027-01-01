@@ -7,21 +7,22 @@ import { cn } from "@oiksys/ui";
 import "./page.css";
 export { usePageRead } from "./reads";
 
-// What is inside takes its largest size, from a quarter to the whole, at which it fits. The letters go first and then the places
+// What is inside takes its largest size, from a quarter to `top`, at which it fits. The letters go first and then the places
 // of a sheet, because a smaller letter can be enough.
 const letters = new Set<() => void>(), places = new Set<() => void>();
-function useSize(all: Set<() => void>, measure: () => ((size: number) => boolean) | undefined, box: { current: HTMLElement | null }) {
+type Measure = { top: number; fits: (size: number) => boolean };
+function useSize(all: Set<() => void>, measure: () => Measure | undefined, box: { current: HTMLElement | null }) {
   useLayoutEffect(() => {
     const fit = () => {
-      const fits = measure();
-      if (!fits || fits(1)) return;
-      let small = 0.25, large = 1;
-      for (let i = 0; i < 7; i++) {
+      const now = measure();
+      if (!now || now.fits(now.top)) return;
+      let small = 0.25, large = now.top;
+      for (let i = 0; i < 9; i++) {
         const half = (small + large) / 2;
-        if (fits(half)) small = half; else large = half;
+        if (now.fits(half)) small = half; else large = half;
       }
       // A little less, because the printer breaks a line a hair before the screen does.
-      fits(small * 0.98);
+      now.fits(small * 0.98);
     };
     fit();
     all.add(fit);
@@ -47,19 +48,21 @@ addEventListener("beforeprint", () => {
   sheets.forEach(one => { one.style.zoom = ""; });
 });
 
-/** As large as its class says, and smaller only when it does not fit its box. */
-export function Fit({ className, children }: { className?: string; children: ReactNode }) {
+/** As large as its class says, and smaller only when it does not fit its box. With `full`, as large as its box allows. */
+export function Fit({ className, full, children }: { className?: string; full?: boolean; children: ReactNode }) {
   const box = useRef<HTMLSpanElement>(null);
   useSize(letters, () => {
     const outer = box.current, inner = outer?.firstElementChild, place = outer?.closest(".pg-place");
     if (!outer?.getClientRects().length || !(inner instanceof HTMLElement)) return;
     const text = document.createRange();
     text.selectNodeContents(inner);
-    return size => {
+    // One line cannot be taller than the box, so that is where the search of the largest one starts.
+    const top = full ? Math.max(1, (place ?? outer).clientHeight / parseFloat(getComputedStyle(outer).fontSize)) : 1;
+    return { top, fits: size => {
       inner.style.fontSize = size === 1 ? "" : size + "em";
       const room = outer.getBoundingClientRect(), most = place ? place.getBoundingClientRect().height * 0.92 : Infinity;
       return text.getBoundingClientRect().width <= room.width + 1 && inner.getBoundingClientRect().height <= Math.min(room.height, most) + 1;
-    };
+    } };
   }, box);
   return <span className={cn("pg-fit", className)}><span className="pg-fit-box" ref={box}><span className="pg-fit-text">{children}</span></span></span>;
 }
@@ -70,10 +73,10 @@ function Place({ children }: { children: ReactNode }) {
   useSize(places, () => {
     const outer = box.current, inner = outer?.firstElementChild;
     if (!outer?.getClientRects().length || !(inner instanceof HTMLElement)) return;
-    return size => {
+    return { top: 1, fits: size => {
       inner.style.zoom = size === 1 ? "" : String(size);
       return outer.scrollHeight <= outer.clientHeight + 1 && outer.scrollWidth <= outer.clientWidth + 1;
-    };
+    } };
   }, box);
   return <div className="pg-place" ref={box}><div>{children}</div></div>;
 }

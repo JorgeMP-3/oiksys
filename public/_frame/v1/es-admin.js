@@ -5,7 +5,8 @@ import G from "./es-admin-github.js";
 import { agree, catalogue, clientText, phrase } from "./client-words.js";
 
 const plural = (n, one, many) => `${n} ${clientText(n === 1 ? one : many)}`;
-const list = (names) => (names.length < 2 ? names[0] ?? "" : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`);
+const and = new Intl.ListFormat("es");
+const list = (names) => and.format(names);
 /** Who can: an owner of the portal, with the names of the ones there are. */
 const owners = (names) => ["un propietario", ...(names.length ? [new Intl.ListFormat("es", { type: "disjunction" }).format(names)] : [])].join(": ");
 const first = (names, max, one = 1) => (names.length > max ? `${names.slice(0, max).join(", ")} y ${names.length - max === 1 ? one : names.length - max} más` : list(names));
