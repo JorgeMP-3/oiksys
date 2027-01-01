@@ -86,7 +86,7 @@ const ON_PAGE = [
   ["/equipo/?abre&ver=aplicaciones", /^Gastado$/], // the budget
   ["/equipo/?ver=empresa", /^Cuando entra alguien nuevo$/],
   ["/equipo/?abre&ver=puestos", /^Los puestos, uno al lado de otro$/],
-  ["/equipo/?ver=agentes", /^(Cortados|Qué ha hecho cada uno|Si paras uno, ningún agente entra en él|Parar (Búsqueda|Inicio) para todos los agentes)$/],
+  ["/equipo/?ver=agentes", /^(Cortados|Qué ha hecho cada uno|Si paras uno, ningún agente entra en él|Parar (Actividad|Búsqueda|Inicio) para todos los agentes)$/],
   ["/equipo/?abre&ver=registro", /^(Todos los agentes|Desconectarlo|Deja de leer y de proponer, y lo que hizo sigue aquí\. Para que vuelva, Luis Pardo tiene que conectarlo otra vez\.)$/],
 ];
 export function knownOnPage(where, text) {
