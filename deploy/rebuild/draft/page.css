@@ -108,6 +108,18 @@ button.pg-row { cursor: pointer; }
 .pg-sheet > div { flex: 1; display: grid; min-height: 0; }
 .pg-place { min-width: 0; min-height: 0; overflow: hidden; }
 .pg-place > div { height: 100%; }
+/* A sheet must show the whole number, both on screen and on the copy sent to print.
+   A clipped child hides overflow from Place, so let the text wrap before it measures.
+   Layered important rules also win over important utility classes. Fit measures its own words. */
+@layer base {
+  .pg-sheet > header, .pg-sheet > header *, .pg-place * {
+    overflow: visible !important; text-overflow: clip !important; -webkit-line-clamp: unset !important;
+    white-space: pre-line !important; text-wrap: balance !important; min-width: 0 !important;
+  }
+  .pg-sheet > header, .pg-sheet > header *, .pg-place :not(.pg-fit-text, .pg-fit-text *) {
+    overflow-wrap: anywhere !important;
+  }
+}
 /* Rows and lists that somebody puts on a sheet are those of paper: ink, a thin line and a letter that does not grow. */
 .pg .pg-sheet :is(.pg-rows, .pg-groups) { display: block; min-height: 0; height: auto; }
 .pg .pg-sheet .pg-row.pg-row { min-height: 40px; padding: 4px 0; border-bottom: 1px solid #0b0b0f; font-size: 20px; }
