@@ -241,12 +241,12 @@ export class AgentHome extends AgentLook {
     const { result, waits } = await this.#read(given, false);
     if (Buffer.byteLength(JSON.stringify(result)) > 500_000) fail(503, "unavailable");
     const show = client => !client || visible.has(client.id);
-    const items = result.waits.flatMap(({ title, from, client, says, wrote, withdrawn }, i) => {
+    const items = result.waits.flatMap(({ title, from, client, says, wrote, checked, withdrawn }, i) => {
       if (!show(client)) return [];
       // Only a change request quoted on the row, never the body of a letter or a proposal.
       const back = waits[i].shows?.back;
       const quote = back && wrote?.some(one => one.text === back) ? I.words(back) : "";
-      return [{ title, from, client: client?.name ?? "", says: (says ?? client?.name ?? "") + quote, withdrawn: Boolean(withdrawn) }];
+      return [{ title, from, client: client?.name ?? "", says: [(says ?? client?.name ?? "") + quote, checked].filter(Boolean).join(" · "), withdrawn: Boolean(withdrawn) }];
     });
     const day = result.day.flatMap(({ time, title, client, past }) =>
       show(client) ? [{ time, title, client: client?.name ?? "", past: Boolean(past) }] : []);
@@ -259,7 +259,7 @@ export class AgentHome extends AgentLook {
     const before = await this.held(given, (_, scope) => scope), { data } = await this.page(before.identity) ?? hidden(), seen = await this.#inicio(given, before, data);
     const { lists, words, became, names } = seen, today = localDay(new Date(this.now()), this.timeZone), all = listed(lists, "mine"), count = countOf(lists) + seen.beyond, waits = all.slice(0, MOST.waits);
     const at = (one, view = "mine") => PAGES.home + addressOf("", { view, open: one.key }), clientOf = ({ client }) => (client?.name ? only({ id: client.id, name: client.name }) : null);
-    const letterTo = list => contactOf(list, before.known), which = one => (!one ? {} : one.told ? { about: one.told.title, says: one.told.says, wrote: one.told.wrote } : { about: ofNobody(one) ? "" : one.subject });
+    const letterTo = list => contactOf(list, before.known), which = one => (!one ? {} : one.told ? { about: one.told.title, says: one.told.says, wrote: one.told.wrote, checked: one.told.checked } : { about: ofNobody(one) ? "" : one.subject });
     // By this name its own agent changes it or takes it back (oiksys.proposals.v1), only while nobody has said yes: what the provider of a mailbox asks comes after one.
     const change = id => { const { mine, state, parts } = names.get(id) ?? {}; return mine && state === "prepared" && !parts[0].question ? id : undefined; };
     // To write it again, in another conversation, it has to have the whole of what it wrote: «más corto» of a letter that it sees by its first words would lose the rest.
@@ -267,7 +267,7 @@ export class AgentHome extends AgentLook {
     const line = (one, view) => {
       const letter = one.list?.parts[0].letter, own = Boolean(one.list) && ofNobody(one.list), { told, purpose } = names.get(one.id) ?? {}, says = own ? told?.says : words.toldOf(one), said = words.talkOf(one);
       return only({ title: own ? told?.title || purpose || labelOf(one) : nameOf(one), says, asks: isGone(one) || one.left ? "" : said.filter(({ text, quote }) => text && !quote && text !== says).map(({ text }) => text).join(" · "), from: labelOf(one), client: clientOf(one), for_day: one.due, late: one.urgency === "late", urgent: one.urgent, withdrawn: isGone(one),
-        wrote: [...said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), ...(told?.wrote ?? [])], text: written(one) || (one.shows?.picture ? "" : cut(one.body, MOST.text)), since: words.since(one.shows?.since ?? one.at), by_agent: names.get(one.id)?.program ?? one.proposal?.program ?? one.left?.program, change: change(one.id), checked: one.left?.check,
+        wrote: [...said.filter(({ quote }) => quote).map(({ person, quote, small }) => only({ by: person?.name, text: quote, when: small })), ...(told?.wrote ?? [])], text: written(one) || (one.shows?.picture ? "" : cut(one.body, MOST.text)), since: words.since(one.shows?.since ?? one.at), by_agent: names.get(one.id)?.program ?? one.proposal?.program ?? one.left?.program, change: change(one.id), checked: one.left?.check || told?.checked,
         // A letter that can only be discarded says so while it waits, and names nobody.
         ...(one.list ? { why: letter?.why ? whyIn(kindOf(one.list.operation), letter.why) : "", ...this.#ending({ operation: one.list.operation, personal: ofNobody(one.list), program: one.list.leaves, parts: one.list.parts }) } : {}), url: at(one, view) });
     };

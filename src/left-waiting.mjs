@@ -36,9 +36,12 @@ function wordsIn(text) {
   const all = bare((text ?? "").replace(/^\s*[^\n]{1,40}[:,]\s*\n\s*(?=\S)/u, "")).replace(/\s+/g, " ").trim();
   return !all ? null : all.length <= MAX_WORDS ? all : all.slice(0, MAX_WORDS - 1).replace(/[\uD800-\uDBFF]$/, "").replace(/[\s,;:]+\S*$/, "") + "…";
 }
-// OikSys with any signs between its letters, or with others that look like them, and the agent of a person, as the pages call it.
-const OURS = /oiksys|^(?:tu|mi)agente$|^elagentede/;
-const passesForOurs = text => OURS.test(sameLook(text).replace(/0/g, "o").replace(/[1l|!]/g, "i").replace(/[5$]/g, "s").replace(/[^\p{L}\p{N}]/gu, ""));
+// In OikSys a sign can stand for a letter or separate two. Compare the agent's name separately to keep the l of «El agente».
+const BRAND = new RegExp(["[o0]", "[i1l|!]", "k", "[s5$]", "y", "[s5$]"].join("[^\\p{L}\\p{N}]*"), "u");
+function passesForOurs(text) {
+  const name = sameLook(text);
+  return BRAND.test(name) || /^(?:tu|mi)agente$|^elagentede/.test(name.replace(/[^\p{L}\p{N}]/gu, ""));
+}
 /** A name that somebody gave of themselves: one that could pass for something of ours, or that holds an address of mail, is no name. */
 const nameIn = name => { const text = cut(name, 80); return text && !passesForOurs(text) ? claimed(text) : null; };
 

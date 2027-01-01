@@ -121,6 +121,7 @@ its application gives it to, and it does not find what does not wait for them: a
 - A row is found by all [the words that count](#the-words), in any order, in what is read of it: its name, its client, its state and its day. Those that
   have every word as it was written go first, and of them the ones that have them in the name. Six per application, and it says when there were more. Those of an application open in
   it; those of the portal, in Inicio.
+- For a letter left in Inicio or a reply to one, the line includes the signature check of the original letter. The search reads no mailbox.
 - **A key does not ask for these rows.** The sources are read with the first search of a page, and again when somebody searches
   after 30 seconds. Until they answer again, what they had said counts, for five minutes at most since it was asked for. After that
   nothing of it is found, and the line says where it is still looking.

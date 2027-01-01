@@ -20016,7 +20016,7 @@
                           "wrote": { "type": "array", "description": "What somebody wrote, in their very words", "items": { "type": "object", "additionalProperties": false, "required": ["text"], "properties": { "by": { "type": "string" }, "text": { "type": "string" }, "when": { "type": "string" } } } },
                           "text": { "type": "string" },
                           "since": { "type": "string" },
-                          "by_agent": { "type": "string" }, "change": { "type": "string", "format": "uuid", "description": "Only of what this same agent prepared and nobody has said yes to: with it, it is changed or taken back (oiksys-proposals-v1.md)" }, "checked": { "type": "string", "description": "How the signature of the letter was, only of one that an agent left there" },
+                          "by_agent": { "type": "string" }, "change": { "type": "string", "format": "uuid", "description": "Only of what this same agent prepared and nobody has said yes to: with it, it is changed or taken back (oiksys-proposals-v1.md)" }, "checked": { "type": "string", "description": "Signature check of a letter left in Inicio or being answered" },
                           "result": { "type": "string", "description": "How a change ended, as its page says it" },
                           "why": { "type": "string", "description": "What stopped what was not done. Of what nobody knows there is none" },
                           "url": { "type": "string", "description": "Where it opens, in the portal" }
@@ -20100,7 +20100,7 @@
                           "wrote": { "type": "array", "description": "What somebody wrote, in their very words", "items": { "type": "object", "additionalProperties": false, "required": ["text"], "properties": { "by": { "type": "string" }, "text": { "type": "string" }, "when": { "type": "string" } } } },
                           "text": { "type": "string" },
                           "since": { "type": "string" },
-                          "by_agent": { "type": "string" }, "change": { "type": "string", "format": "uuid", "description": "Only of what this same agent prepared and nobody has said yes to: with it, it is changed or taken back (oiksys-proposals-v1.md)" }, "checked": { "type": "string", "description": "How the signature of the letter was, only of one that an agent left there" },
+                          "by_agent": { "type": "string" }, "change": { "type": "string", "format": "uuid", "description": "Only of what this same agent prepared and nobody has said yes to: with it, it is changed or taken back (oiksys-proposals-v1.md)" }, "checked": { "type": "string", "description": "Signature check of a letter left in Inicio or being answered" },
                           "result": { "type": "string", "description": "How a change ended, as its page says it" },
                           "why": { "type": "string", "description": "What stopped what was not done. Of what nobody knows there is none" },
                           "url": { "type": "string", "description": "Where it opens, in the portal" }
@@ -20127,6 +20127,7 @@
                           "why": { "type": "string" },
                           "about": { "type": "string", "description": "Which one it was. Of what goes to one person or place, who it is for, never with an address" },
                           "says": { "type": "string", "description": "Of what goes to one person or place, its line in the page: how it begins, unless its person corrected it" },
+                          "checked": { "type": "string", "description": "Signature check of the original letter while its subject is visible" },
                           "wrote": { "type": "array", "description": "The subject of the letter that it answers, in the words of whoever wrote it", "items": { "type": "object", "additionalProperties": false, "required": ["text"], "properties": { "by": { "type": "string" }, "text": { "type": "string" }, "when": { "type": "string" } } } }
                         }
                       }

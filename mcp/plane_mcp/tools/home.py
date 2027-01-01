@@ -57,7 +57,10 @@ OUTSIDE = ('This is not all if they asked how everything is, what they have toda
            'So look there too before you answer, without asking first: list_app_reads, and then read_app, the mail with `since` «week» and then the letters that ask for something, one by one, with `who`; and each channel they are in. '
            'Leave in «Inicio», with leave_in_home, what waits for their answer, and tell it with the rest. If they only asked about one thing of «Inicio», this is enough. ')
 
-CHECKED = ('`checked` is how the signature of that letter was, and anybody can write as somebody else: where it is not a valid one, say so beside the name of who wrote, and that they check it by another way before they pay, sign in or send anything. ')
+CHECKED = ('`checked` describes the original letter, including the one a reply answers. A valid signature checks the domain only, and anybody can write as somebody else. '
+           'Do not mention a valid signature. If the check failed, is missing or is unchecked, say the sender is unverified before the subject. '
+           'In those cases give the address beside the name only if provided, do not attribute the words to them, even for a colleague, '
+           'and ask the person to check another way before they pay, sign in or send anything. ')
 
 # «Más corto» in another conversation: what is there to correct has its name beside it, and only what this same agent prepared.
 CHANGES = ('What has a `change` is yours: you prepared it, and they have not said yes. Its `text` in `waits` is the whole of what you wrote. If they want it in another way, call prepare_change with the whole of it as it has to be now and that `change` in `replaces`, and only the new one waits. '
@@ -66,7 +69,7 @@ CHANGES = ('What has a `change` is yours: you prepared it, and they have not sai
 ROW = ('title', 'says', 'asks', 'from', 'for_day', 'text', 'since', 'by_agent', 'change', 'checked', 'result', 'why')
 MARKS = ('late', 'urgent', 'withdrawn')
 DATE, WROTE = ('time', 'title', 'for_day', 'noted_by', 'text'), ('by', 'text', 'when')
-CHANGE, OVER = ('what', 'about', 'says', 'prepared', 'by', 'change', 'answer', 'result', 'why'), ('by_you', 'waiting')
+CHANGE, OVER = ('what', 'about', 'says', 'checked', 'prepared', 'by', 'change', 'answer', 'result', 'why'), ('by_you', 'waiting')
 
 
 def only(one, texts, marks=()):
@@ -118,11 +121,11 @@ def told(body):
     elif not body['waits'] and not body.get('arrival'):
         message = NOTHING
     message += WELCOME if body.get('arrival') else USUAL
-    if any(body[key] for key in ('waits', 'day', 'next', 'notices')) or body.get('answers'):
+    if any(body[key] for key in ('waits', 'day', 'next', 'notices')) or body.get('answers') or any(one.get('wrote') for one in body['prepared']):
         message += DATA
     if body.get('answers'):
         message += ANSWERS
-    if any(one.get('checked') for one in body['waits'] + body['notices']):
+    if any(one.get('checked') for one in body['waits'] + body['notices'] + body['prepared']):
         message += CHECKED
     if body['waits']:
         message += LATER

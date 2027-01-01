@@ -91,14 +91,14 @@ export function createWaiting({ data, read, pages, changed, now = Date.now }) {
   }
 
   /** The line under a row: what it is and of whom, what is asked of this person, and for when. */
-  function lineOf({ source, client, label, context, due, urgency, today, shows }) {
+  function lineOf({ source, client, label, context, due, urgency, today, shows, left, checked }) {
     const app = groupOf(source) === OWN ? null : source.slice(4), name = label ?? t.sources[source] ?? "", whose = client?.name ?? "";
     const [of, alone] = s.said.work[app] ?? [s.said.other, name];
     // Of a request, who makes it says it better than its state.
     const asked = shows?.person?.name && shows.asks ? fill(s.said.asks, { person: shows.person.name.split(" ")[0], asks: shows.asks }) : context.split(" · ").filter((part) => part && part !== whose).join(". ");
     const day = due && (["ayer", "hoy", "mañana"].find((one) => one === shortDay(due, today)) ?? (due < today ? pastDay(due, today) : namedDay(due, today)));
     const when = !day ? "" : shows?.hour ? fill(s.said.at, { day, hour: shows.hour }) : fill(urgency === "late" ? s.said.late : s.said.due, { day });
-    return [whose ? fill(of, { name, client: whose }) : alone, asked, when].filter(Boolean).map(capital).join(". ");
+    return [whose ? fill(of, { name, client: whose }) : alone, left?.check || checked, asked, when].filter(Boolean).map(capital).join(". ");
   }
   /** What is seen of a row; and `also`, what it is found by besides. */
   const itemOf = (row, view) => ({ title: visible(row.shows?.hour ? row.shows.name : row.title), context: visible(lineOf(row)), also: visible([row.title, row.context, row.label ?? t.sources[row.source] ?? ""].join(" ")),

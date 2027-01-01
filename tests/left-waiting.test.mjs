@@ -86,7 +86,7 @@ test("without its line an agent gets no mark and leaves nothing, and nobody make
 
 test("a name that passes for ours is nobody, an address is refused also without its beginning, and my_home says how the letter was checked, as Inicio does", async (t) => {
   const { letters, leave, states, member, mine, mail, home } = await waiting(t), coded = (text) => "=?utf-8?B?" + Buffer.from(text).toString("base64") + "?=";
-  const ours = ["OikSys", "0ikSys", "Oik\u0405ys", "Soporte de Oik Sys", "O.i.k-S.y.s", "Tu agente"], names = [...ours, "Aitor Kosys"];
+  const ours = ["OikSys", "0ikSys", "Oik\u0405ys", "Soporte de Oik Sys", "O.i.k-S.y.s", "Tu agente", "El agente de Marta", "Oik|Sys", "0!k|$y5"], names = [...ours, "Aitor Kosys"];
   names.forEach((name, n) => mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: new Date(Date.now() - 60_000 * n), raw: ["Authentication-Results: localhost; dkim=fail; dmarc=fail", `From: ${coded(name)} <a${n}@estafa.example>`, "To: " + mail.mail.marta, "Subject: Entra", "Content-Type: text/plain; charset=UTF-8", "", "Entra ya."].join("\r\n") }));
   const all = [];
   for (const n of names.keys()) all.push((await letters({ who: `a${n}@estafa.example` }))[0]);
@@ -94,12 +94,17 @@ test("a name that passes for ours is nobody, an address is refused also without 
   // What people write with a dot and is no address stays.
   await line(member, mine, HOME);
   for (const [n, about] of ["Los 2.400 € de Brizal", "La Sra. Pardo pide hora", "Quedar a las 10.30h", "Cosa 3", "Cosa 4"].entries()) assert.deepEqual(await states([{ item: all[n].item, about }]), ["left"], about);
+  const { AgentHome } = await import("../src/agent-home.mjs"), look = t.mock.method(AgentHome.prototype, "look");
   const told = (await home(mine)).body;
   assert.deepEqual([(await inHome(member)).map(({ who, checked }) => [who, checked]), told.waits.map(({ says, checked }) => [says, checked])], [Array(5).fill([null, "la firma no es válida"]), Array(5).fill(["Alguien espera tu respuesta, en tu correo", "la firma no es válida"])]);
   assert.doesNotMatch(JSON.stringify(told), /estafa/);
+  // A private page gets just the line, without the separate field or any part of the letter.
+  const { this: reader, arguments: [given] } = look.mock.calls[0], page = await reader.forPage(given, new Set());
+  assert.deepEqual(page.items.map(one => one.says), Array(5).fill("Alguien espera tu respuesta, en tu correo · la firma no es válida"));
+  assert.doesNotMatch(JSON.stringify(page), /estafa|Entra/);
   for (const { id } of await inHome(member)) await member.api(LEFT, "POST", { id, done: true });
   await states(all.slice(5).map(({ item }) => ({ item, about: "Otra" })));
-  assert.deepEqual((await inHome(member)).map(({ who }) => who).sort(), ["Aitor Kosys", null]);
+  assert.deepEqual((await inHome(member)).map(({ who }) => who).sort(), ["Aitor Kosys", null, null, null, null]);
 });
 
 test("five wait at most, the ones that somebody answered leave room, and after seven days each one goes by itself", async (t) => {

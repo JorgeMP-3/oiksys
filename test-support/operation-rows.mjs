@@ -37,7 +37,7 @@ row("requests", "draft_answer", "context:editar", questions, "Yes", "Answering a
 row("desk", "search_oiksys", "mcp:leer", search, "Per source", "Own results", "oiksys", "last check");
 const activity = "oiksys-activity.read@1";
 row("activity", "what_was_done", "mcp:leer", activity, "Per source", "Admins only", "oiksys-activity", "last check");
-row("desk", "my_home", "mcp:leer", home, "Per source", "Own inbox", "oiksys-home", "last check");
+row("desk", "my_home", "mcp:leer", home, "Per source", "Own inbox and reply checks", "oiksys-home", "last check");
 row("waiting", "leave_in_home", "mail:leer", "oiksys-home.leave@1", "No, personal item", "Own item", "oiksys-home", "after access");
 row("connector", "page_guide", "mcp:leer", direct, "No, static guide", "Same guide", "installation", "identity");
 for (const id of ["list_pages", "read_page", "write_page"]) row("pages", id, "mcp:leer", pages, "No, source", "Own drafts", "installation", id === "write_page" ? "in queue" : "last check");

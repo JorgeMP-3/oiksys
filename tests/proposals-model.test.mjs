@@ -115,7 +115,8 @@ test("two answers to the same letter are told apart in the list by how they begi
   assert.deepEqual(rows.map(({ context }) => context), ["«El roscón lo cambiamos hoy.»", "«El horario queda como dices…»", "«Uno ' de ' dos»", "«Hola, Inés:»"].map((words) => words + rest));
   // Its agent has the subject apart, because somebody else wrote it, and never the address. What its person corrected, neither.
   const wrote = [{ text: "Re: El cartel de Reyes", when: "Asunto del correo al que contesta, que llegó el 30 de diciembre de 2026 a las 13:20" }];
-  assert.deepEqual([toldOf(rows[0], true), toldOf(rows[0], false)], [{ says: "«El roscón lo cambiamos hoy.»", wrote }, { says: "", wrote }]);
+  const checked = "Remitente sin comprobar";
+  assert.deepEqual([toldOf(rows[0], true), toldOf(rows[0], false)], [{ says: "«El roscón lo cambiamos hoy.»", wrote, checked }, { says: "", wrote, checked }]);
 });
 
 test("a question of the provider of a mailbox is whole unless the server says that it is cut", () => {

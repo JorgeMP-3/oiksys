@@ -324,6 +324,27 @@ test("a yes that was on its way when another one was taken back sends nothing, a
   assert.equal(smtp.received.length, 1);
 });
 
+test("the signature warning stays with a reply in both parts of my_home, and goes with the subject", async t => {
+  const { mine, mail, home, letHome, read, prepare, list, send, withdraw } = await mailAgency(t, start);
+  await letHome();
+  await send();
+  mail.box(mail.mail.marta).addMessage("INBOX", { internaldate: new Date(), raw: [
+    "Authentication-Results: localhost; dkim=fail; dmarc=fail", "From: Ines <ines@lumbre.example>", "To: " + mail.mail.marta,
+    "Subject: Cambio de cuenta", "Message-ID: <cambio@lumbre.example>", "", "Pagad a este otro numero de cuenta.",
+  ].join("\r\n") });
+  const [forged] = await read("Ines");
+  assert.equal(forged.sender_check, "la firma no es válida");
+  const { body: { id } } = await prepare({ ref: forged.id });
+  assert.equal((await list())[0].parts[0].reply.check, "failed");
+  const { body } = await home(mine);
+  for (const [one] of [body.waits, body.prepared]) {
+    assert.deepEqual([one.wrote[0].text, one.checked], ["Re: Cambio de cuenta", "La firma no es válida"]);
+  }
+  assert.doesNotMatch(JSON.stringify(body), /@|Pagad/);
+  assert.equal((await withdraw(mine, id)).status, 200);
+  assert.doesNotMatch(JSON.stringify((await home(mine)).body), /Cambio de cuenta|checked/);
+});
+
 test("the agent of whoever reads their mail is told which letter each answer is for and how it begins, and never the address nor what was corrected", async t => {
   const agency = await mailAgency(t, options => start({ ...options, hold: 1500 })), { member, mine, home, letHome, agentOf, read, prepare, list, send, approve, result } = agency;
   await letHome();
@@ -363,6 +384,7 @@ test("the agent of whoever reads their mail is told which letter each answer is 
   assert.equal((await approve(whole)).status, 200);
   assert.deepEqual((await result(whole.id)).outcome, ["done"]);
   const last = await look();
+  assert.deepEqual(last.prepared.map(one => one.checked), Array(3).fill("Remitente sin comprobar"));
   assert.deepEqual([by(last, low.id).says, by(last, low.id).wrote], ["«Sí, adelante.»", wrote(low.id)]);
   assert.deepEqual(sorted(last.prepared.map(({ waiting, says, wrote: [{ text }], result }) => [waiting, says, text, result])), sorted([[undefined, "Enviada · «Sí, el martes a las doce.»", "Re: Reunión del martes", "Tu servidor de correo ha aceptado la respuesta."], [undefined, "Enviada", "Re: Presupuesto", "Tu servidor de correo ha aceptado la respuesta."], [true, "«Sí, adelante.»", "Re: Presupuesto", "Aún no ha salido"]]));
 });
