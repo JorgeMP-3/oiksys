@@ -87,7 +87,7 @@ createServer(async (req, res) => {
 }).listen(SOCKET);
 
 let ready;
-dress(sim, new Promise((resolve) => { ready = resolve; }));
+dress(sim, new Promise((resolve) => { ready = resolve; }), process.env.PAGE_DOOR && (await import("./bridge.mjs")).bridge);
 
 for (const name of pagesShown()) {
   // Whatever happened to one page, the others are there. A last version that does not start gives way to the one before.

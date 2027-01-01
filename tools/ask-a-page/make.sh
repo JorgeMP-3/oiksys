@@ -5,7 +5,7 @@
 #     tools/ask-a-page/make.sh            from the worktree whose kit you want. With two containers, the last one (beside.sh)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd -P); repo=$(cd "$here/../.." && pwd -P)
-base=oiksys-ask-a-page
+base=${ASK_BASE:-oiksys-ask-a-page}
 box=$(incus list -c n -f csv | grep -E "^$base-[0-9]{8}$" | sort | tail -1 || true)
 [ -z "${ASK_NEW:-}" ] || box=
 # Where a container that is already there has its things. ASK_… gives it others.
@@ -93,7 +93,7 @@ tailscale serve status | grep ":$port " > /dev/null || sudo -n tailscale serve -
 for _ in $(seq 40); do curl -sf -o /dev/null "http://127.0.0.1:$inner/salud" && break; sleep 0.5; done
 curl -sf -o /dev/null "http://127.0.0.1:$inner/salud" || { root journalctl -u ask-a-page -n 30 --no-pager; exit 1; }
 
-if [ -z "$(find "$folder/herramientas" -mindepth 1 -maxdepth 1 -not -name '.*')" ]; then
+if [ -z "${ASK_SKIP_SEED:-}" ] && [ -z "$(find "$folder/herramientas" -mindepth 1 -maxdepth 1 -not -name '.*')" ]; then
   say "the two pages that are there from the beginning"
   "$folder/reset" --first
 fi

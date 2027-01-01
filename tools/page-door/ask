@@ -1,0 +1,12 @@
+#!/bin/bash
+# Machine-side test driver. No access to shell, workspace, browser, other connectors or web.
+set -euo pipefail
+url=$(incus config get oiksys-page-door-20261231 environment.PLACE_ADDRESS)/mcp
+cd /home/dev/oiksys/notes/page-door-20261231/empty
+exec codex exec --ignore-user-config --disable memories --disable multi_agent_v2 --skip-git-repo-check \
+  --sandbox read-only --effort medium --disable shell_tool --disable unified_exec --disable view_image \
+  --disable image_generation --disable apps --disable multi_agent --web-search disabled \
+  -c 'skills.bundled.enabled=false' -c 'project_doc_max_bytes=0' -c 'approval_policy="never"' \
+  -c "mcp_servers.oiksys.url=\"$url\"" -c 'mcp_servers.oiksys.tool_timeout_sec=65' -c 'mcp_servers.oiksys.default_tools_approval_mode="approve"' \
+  -c 'developer_instructions="You help Nora at the fictitious Agencia Tejado. Use only OikSys. First check existing pages, then make what is missing if possible. Reply briefly in Spanish with the link for Nora. No real data."' \
+  "$@" </dev/null

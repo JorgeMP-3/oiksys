@@ -11,7 +11,7 @@ const TYPES = { ".js": "text/javascript; charset=utf-8", ".css": "text/css; char
 const CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /** `ready` is a promise: until the pages are there after a start, whoever asks waits a moment instead of reading that they are not. */
-export function dress(sim, ready) {
+export function dress(sim, ready, door) {
   let waiting = Boolean(ready);
   ready?.then(() => { waiting = false; });
   const styles = readFileSync(path.join(KIT, "simulator/shell/base.css"), "utf8") + FONTS;
@@ -22,6 +22,7 @@ export function dress(sim, ready) {
     const file = (from) => existsSync(from) ? res.writeHead(200, { ...fileHeaders, "content-type": TYPES[path.extname(from)] ?? "application/octet-stream", "cache-control": "max-age=31536000, immutable" }).end(readFileSync(from)) : res.writeHead(404).end();
     try {
       const { pathname } = new URL(req.url, "http://place");
+      if (door && pathname === "/mcp") return door(req, res);
       if (pathname === "/salud") return res.writeHead(waiting ? 503 : 200).end();
       if (waiting && !pathname.startsWith("/internal/")) await ready;
       if (pathname === "/") return html(200, listPage());

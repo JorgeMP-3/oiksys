@@ -55,7 +55,9 @@ if (back) {
 
 const now = stateOf(name)?.shown.at(-1);
 if (again && !now) { console.error(es.missing.title); process.exit(2); }
-const work = again ? folderOf(name, now) : path.join(WORK, name);
+// The MCP trial supplies a fresh, fixed template and only browser source. Never execute it as a test.
+const sourceOnly = process.env.PLACE_SOURCE_ONLY;
+const work = again ? folderOf(name, now) : path.join(sourceOnly || WORK, name);
 if (!existsSync(path.join(work, "oiksys-modulo.json"))) { console.error(es.noFolder(name)); process.exit(2); }
 
 class Failed extends Error { constructor(step, output) { super(step); this.output = output; } }
@@ -78,8 +80,8 @@ function tryAndBuild(folder, full) {
   return [
     run("types", folder, bin("tsc"), ["-p", ".", "--incremental", "--tsBuildInfoFile", path.join(CACHE, `${name}.tsbuildinfo`)]),
     // The light page's tests now start a database in beforeAll when storage has been added.
-    run("tests", folder, bin("vitest"), ["run", "--reporter=dot", ...(full ? ["--hookTimeout=30000"] : [])]),
-    ...(full && !existsSync(passed) ? [run("server", folder, "sh", ["-c", SERVER_TESTS]).then(() => writeFileSync(passed, ""))] : []),
+    ...(!sourceOnly ? [run("tests", folder, bin("vitest"), ["run", "--reporter=dot", ...(full ? ["--hookTimeout=30000"] : [])])] : []),
+    ...(!sourceOnly && full && !existsSync(passed) ? [run("server", folder, "sh", ["-c", SERVER_TESTS]).then(() => writeFileSync(passed, ""))] : []),
     run("build", folder, process.execPath, [path.join(import.meta.dirname, "build.mjs"), folder]),
   ];
 }
@@ -173,7 +175,7 @@ async function look(folder, full, again) {
       } finally { await context.close(); }
     };
     const owner = PEOPLE.find((p) => p.name === cardOf(manifest).owner) ?? PEOPLE.find((p) => p.alias === COMPANY.default);
-    if (existsSync(path.join(folder, "steps.mjs"))) {
+    if (!sourceOnly && existsSync(path.join(folder, "steps.mjs"))) {
       const context = await contextOf(DESK);
       try { await timed("steps", follow(folder, context, address, owner)); }
       catch (error) { if (heard.size && error instanceof Failed) error.output += `\n${es.console}\n${[...heard].join("\n")}`; throw error; }
@@ -181,6 +183,7 @@ async function look(folder, full, again) {
     }
     const queue = [...PEOPLE.map((p) => [p, SCREENS[p.alias] ?? DESK, `${p.alias}.png`]), [owner, { ...DESK, viewport: { width: 390, height: 780 } }, "phone.png"], [owner, DESK, "list.png", true]];
     await timed("look", Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await open(...queue.shift()); })));
+    if (sourceOnly && heard.size) problems.push(es.console);
     if (problems.length) throw new Failed("look", [...problems, ...(heard.size ? [es.console, ...heard] : [])].join("\n"));
   } catch (error) {
     // The browser fell in the middle: once more, with the new one.
@@ -207,7 +210,7 @@ mkdirSync(CACHE, { recursive: true });
 
 async function show() {
   const installed = path.join(work, "node_modules/.modules.yaml"), wanted = path.join(work, "pnpm-lock.yaml");
-  if (!existsSync(installed) || statSync(wanted).mtimeMs > statSync(installed).mtimeMs) await run("install", work, "pnpm", ["install", "--frozen-lockfile", "--prefer-offline"]);
+  if (!sourceOnly && (!existsSync(installed) || statSync(wanted).mtimeMs > statSync(installed).mtimeMs)) await run("install", work, "pnpm", ["install", "--frozen-lockfile", "--prefer-offline"]);
   rmSync(folder, { recursive: true, force: true });
   // A copy of this moment: what the agent goes on writing does not get in.
   cpSync(work, folder, { recursive: true, filter: (from) => !["node_modules", "dist", ".git", "pictures"].includes(path.relative(work, from)) });
