@@ -56,7 +56,8 @@ test("a daily sheet has Inicio's rows, in order, and loses them with the writer'
   assert.ok(vera.items.length && vera.day.length && !vera.message);
   assert.ok((await bar.innerText()).includes(words.details.my_home));
   const snapshot = async () => [await ask("read", { id }), (await ask("list")).drafts,
-    await f.db.query("SELECT id FROM oiksys_app_reads WHERE connection_id=$1 AND operation <> 'oiksys-pages.draft@1' ORDER BY id", [writer.id])];
+    await f.db.query("SELECT id FROM oiksys_app_reads WHERE connection_id=$1 AND operation <> 'oiksys-pages.draft@1' ORDER BY id", [writer.id]),
+    await f.db.query("SELECT id FROM oiksys_context_reads WHERE connection_id=$1 ORDER BY id", [writer.id])];
   const before = await snapshot();
   await bar.locator("[data-with-clients]").click();
   await bar.locator("button[aria-pressed=true]").waitFor();
@@ -71,6 +72,7 @@ test("a daily sheet has Inicio's rows, in order, and loses them with the writer'
 
   // The missing appointments are unknown, even when a different connection can read them.
   await f.connect("marta", Object.values(LINES));
+  await page.goto("about:blank");
   await f.consent(writer, LINES.next, "DELETE");
   await page.goto(path);
   const partial = await read();
@@ -106,6 +108,7 @@ test("a daily sheet has Inicio's rows, in order, and loses them with the writer'
   await bar.locator("[data-with-clients]").click();
   await bar.locator("button[aria-pressed=true]").waitFor();
   assert.deepEqual(await read(), { today: f.visits.today(), items: [], day: [], message: "" });
+  await page.goto("about:blank");
   await f.consent(other, LINES.next, "DELETE");
   await page.goto(own);
   assert.deepEqual(await read(), { today: f.visits.today(), items: [], day: [], message: words.partial.my_home });
