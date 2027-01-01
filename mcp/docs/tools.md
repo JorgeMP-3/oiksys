@@ -19,6 +19,9 @@ there are and what is not obvious from it.
   See [what an agent proposes](../../docs/contracts/oiksys-proposed-texts-v1.md).
 - Call `list_app_reads` and then `read_app` on each live question. A refusal ends the lookup. A person grants
   Tareas and Citas separately on the connection. See [the read contract](../../docs/contracts/oiksys-app-reads-v1.md).
+  For `appointments.next@1` use `client` alone for the next appointment. When listed, use `period` (e.g. `week` or
+  `tuesday`) or both `from_date` and `to_date` for all appointments in those days. Omit `client` to cover all
+  permitted clients in one read. For an incomplete list say there are more and give the last day and time returned.
   For a requested change in `missing_permissions`, name the application and permission exactly and explain
   that an administrator grants it. Only entries in `changes` can be prepared.
   What is in `not_allowed` only lacks the «Permitir» of the person: say its name and that they allow it in «Mi perfil», «Tu agente», and never that it does not exist.

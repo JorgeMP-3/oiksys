@@ -2753,11 +2753,12 @@ class Installation(unittest.TestCase):
                     self.assertIn("client, date, time, from_date, from_time", read_text)
                     self.assertIn("appointments.make@1", read_text)
                     self.assertIn("client, date, time, reason, both_at", read_text)
-                    self.assertIn("debe indicar un cliente", read_text)
-                    self.assertIn("una fila", read_text)
+                    self.assertIn("Sin indicar un cliente", read_text)
+                    self.assertIn("200 filas", read_text)
+                    self.assertIn("from_date", read_text)
                     self.assertIn("Sin texto libre", read_text)
                     self.assertIn("Todos los campos deben tener valor.", read_text)
-                    self.assertIn("Respuestas posibles: completa.", read_text)
+                    self.assertIn("Respuestas posibles: completa, incompleta.", read_text)
                 self.assertIn("Mi perfil", details)
                 command = ["oiksys", "add-app", str(directory), "--digest", digest.strip(), "--roles", *args.roles]
                 if name == "plane-tasks":
@@ -2823,6 +2824,14 @@ class Installation(unittest.TestCase):
         args.directory = self.state.parent / "visits"
         shutil.copytree(REPO / "deploy/appointments", args.directory)
         file = args.directory / module.MANIFEST
+        # Start with the one-client read of Citas 1.11.0.
+        original = module.read(file)
+        original["version"] = "1.11.0"
+        previous = original["agent_operations"][0]
+        previous["purpose"] = "Ver la fecha y hora de la próxima cita de un cliente"
+        previous["input"] = {"client": {"type": "string", "maxLength": 200}}
+        previous["output"].update(maxItems=1, statuses=["complete"])
+        file.write_text(json.dumps(original))
         args.digest = module.digest(file.read_bytes(), args.directory / "server")
         with redirect_stdout(StringIO()) as install:
             module.prepare(self.state, "test", args)
@@ -2840,6 +2849,10 @@ class Installation(unittest.TestCase):
         pending = self.state / ".application-change"
         self.assertNotIn("additions", module.read(pending / "plan"))
         self.assertEqual(module.policy(pending / "site"), module.policy(self.site))
+        # The real upgrade replaces just this read. The fixture below also checks a change of fields and path.
+        current = module.read(REPO / "deploy/appointments" / module.MANIFEST)
+        policy = module.policy(self.site)["appointments"]
+        self.assertEqual(list(module.prepare_reads(policy, current, original)), ["appointments.next@1"])
         op["input"] = {}
         op["path"] = "/api/citas/v1/lista"
         op["output"]["maxItems"] = 200

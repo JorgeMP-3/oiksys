@@ -58,8 +58,8 @@ export async function pageScope(tx, reads, given, held, requested, clients) {
     const state = op?.dueno === apps[id].owner && op.tipo === "lectura" && op.por_cliente === true
       && held.has(op) && permitted(held.who, op) && await programState(tx, op.dueno);
     if (!state?.enabled) { missing.push(words.missing[id]); mark.push([id, null]); continue; }
-    // Only this internally constructed call can batch the one-client operation.
-    // read_app itself still validates its original required client input.
+    // Only this internally constructed call can ask for one next slot per client.
+    // read_app requires a client, a period or a date pair.
     const call = { given, op, programVersion: state.version };
     if (id === NEXT) {
       call.op = { ...op, input: {} };

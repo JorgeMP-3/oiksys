@@ -2,7 +2,7 @@
   "schema": "oiksys-modulo.v1",
   "nombre": "appointments",
   "tipo": "aplicacion",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "titulo": "Citas",
   "descripcion": "Quién viene cada día, a qué hora y para qué.",
   "ruta": "/citas/",
@@ -11,11 +11,16 @@
   "permisos": [],
   "agent_operations": [{
     "id": "appointments.next", "version": "1", "dueno": "appointments", "tipo": "lectura",
-    "purpose": "Ver la fecha y hora de la próxima cita de un cliente",
+    "purpose": "Ver el día, la hora y el cliente de cada cita que veo en Citas",
     "permisos": ["appointments:leer"], "por_cliente": true, "datos_personales": true,
     "method": "GET", "path": "/api/citas/v1/proxima",
-    "input": { "client": { "type": "string", "maxLength": 200 } },
-    "output": { "maxItems": 1, "statuses": ["complete"], "fields": {
+    "input": {
+      "client": { "type": "string", "maxLength": 200, "optional": true, "help": "Alone for this client's next appointment. For a day, week or date range leave it out for all clients, or name just one." },
+      "period": { "type": "choice", "values": ["week", "today", "tomorrow", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"], "optional": true, "help": "week (this Monday through Sunday), today, tomorrow or a weekday in English (e.g. tuesday, the next such day including today), on the company clock. No dates with this." },
+      "from_date": { "type": "date", "optional": true, "help": "First day, YYYY-MM-DD. Always give to_date too." },
+      "to_date": { "type": "date", "optional": true, "help": "Last day inclusive, YYYY-MM-DD. Use the same date twice for a single day." }
+    },
+    "output": { "maxItems": 200, "statuses": ["complete", "incomplete"], "fields": {
       "date": { "type": "date" }, "time": { "type": "time" }
     } }
   }, {

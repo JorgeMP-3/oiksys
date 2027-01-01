@@ -51,8 +51,8 @@ CRM_INSTRUCTIONS = ("Use preview_crm_source_mapping before apply_crm_source_mapp
 # What has to be found from there ends before that (test_client_context.py), and the rest is for the other programs.
 APP_READS = (
     '"¿Qué tengo hoy?", what became of what you prepared: my_home. '
-    'Live data (tareas: mine or team): list_app_reads, read_app. '
-    'No client: search_oiksys. '
+    'Live data (tareas, citas by day/week): list_app_reads, read_app. '
+    'By words: search_oiksys. '
     'Keep facts: propose_client_facts. '
     'Telegram, new task, make/move appointments: prepare_change. '
     'Mail `since` or `who`, channel `where`. Last exchange: each allowed *.recent@1 with `client`. '
@@ -557,8 +557,15 @@ class CompactMCPServer(MCPServer):
             raise ToolError('Only operation and input are accepted.')
         if name == 'list_app_reads' and arguments:
             raise ToolError('No inputs accepted.')
-        if name == 'read_app' and (not isinstance(arguments, dict) or set(arguments) - {'operation'} not in (set(), {'client'}, {'who'}, {'where'}, {'since'}, {'who', 'since'}) or 'operation' not in arguments):
-            raise ToolError('Only operation and one of client, who, where or since are accepted. In the mail, also who and since together.')
+        if name == 'read_app':
+            if not isinstance(arguments, dict) or 'operation' not in arguments:
+                raise ToolError('Give the listed operation.')
+            fields = set(arguments) - {'operation'}
+            if arguments['operation'] == 'appointments.next@1':
+                if fields not in ({'client'}, {'period'}, {'client', 'period'}, {'from_date', 'to_date'}, {'client', 'from_date', 'to_date'}) or any(arguments[k] is None for k in fields):
+                    raise ToolError('Give client alone for the next appointment, or period or both dates with an optional client.')
+            elif fields not in (set(), {'client'}, {'who'}, {'where'}, {'since'}, {'who', 'since'}):
+                raise ToolError('Only operation and one of client, who, where or since are accepted. In the mail, also who and since together.')
         if name == 'my_home' and arguments:
             raise ToolError('No inputs accepted: it is all of the «Inicio» of this person.')
         if name == 'search_oiksys' and (not isinstance(arguments, dict) or set(arguments) != {'words'}):
