@@ -101,6 +101,8 @@ nothing of its own: neither the address of the network nor the `User-Agent` are 
 
 - **`request_id` is a UUID that the page makes with the form** and keeps with what was written until the server says yes, also
   after a reload. It belongs to the person. Two sends of the same one keep one problem and give one notice, also at the same time.
+- For a [new team member](oiksys-bff-my-arrival-v1.md) asking for their first clients, Inicio and Clientes use the sender's own UUID as `request_id`.
+  Both pages show confirmation for a receipt, including `already_sent` when the other page sent a different draft first.
 - **The same `request_id` with another content is 409 `already_sent`**, with the `item` that was kept: the first one had
   arrived. The page opens it and leaves what was written after as an answer to be sent. Nothing is lost or repeated.
 - **The receipt is looked at before the `revision`,** which is not part of the content: the retry of an answer that did arrive is 200, and not

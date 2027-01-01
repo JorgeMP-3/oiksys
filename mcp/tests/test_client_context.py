@@ -628,7 +628,8 @@ def test_discovery_changes_in_the_same_chat_without_refreshing_tool_names(client
             args = {'operation': found['id'], **{key: BAKERY for key in found['inputs']}}
             assert call('read_app', **args)['structuredContent']['items'] == items
         operations.clear()
-        assert call('list_app_reads')['structuredContent']['operations'] == []
+        empty = call('list_app_reads')['structuredContent']
+        assert empty['operations'] == [] and 'my_home' in empty['message'] and 'Mi perfil' not in empty['message']
         assert call('read_app', **args)['isError']
     allow(ask.connection, mcp='none')
     assert call('list_app_reads')['isError']

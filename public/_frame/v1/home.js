@@ -9,6 +9,7 @@ import { mountHome } from "./home-view.js";
 import { isStacked } from "./work-controls.js";
 import { createPeople, openingDirectory } from "./people.js";
 import { createDecisions, sentOnLeaving } from "./decisions.js";
+import { sendClientRequest } from "./before-clients.js";
 import { createLater } from "./later.js";
 import { createUnsent } from "./unsent.js";
 import { askedAsTheirs, createAnswers, readAnswer } from "./requests.js";
@@ -58,7 +59,8 @@ document.addEventListener("visibilitychange", () => (document.hidden ? told.leav
 const home = createHome({ sources, send, address, timeZone: data.time_zone, calm: () => calm && !isStacked(), later: later.is, writing: (key) => key.startsWith(OWN) && [answers, sending].some((one) => one?.writing(key.slice(OWN.length))) });
 
 /** Six seconds to take back an answer: until then its row is apart. What its application says is said by the row, that comes back. */
-const decisions = createDecisions({ ready: session, run: async ({ key, action, press, title }) => {
+const decisions = createDecisions({ ready: session, run: async ({ key, action, press, title, body }) => {
+  if (key === "request") return sendClientRequest(send, drafts, body);
   // It may have gone from the list in those six seconds, handed over or of a client that they no longer see: nothing is sent, and it is said.
   if (!home.find(key)) home.lost({ key, title });
   else if (await home.act(action, key, press)) return { ok: true };
@@ -68,7 +70,7 @@ const decisions = createDecisions({ ready: session, run: async ({ key, action, p
 } });
 decisions.subscribe(() => {
   const last = decisions.last(), aside = home.state().aside;
-  if (!last?.key) return;
+  if (!last?.key || last.key === "request") return;
   if (last.kind === "held") { home.aside(last.key, true); if (home.state().open === last.key) home.go({ open: null }, { replace: true }); }
   else if (last.kind !== "sending" && aside.has(last.key)) home.aside(last.key, false);
   // One that is taken back is in front again. On a phone that would open its page under the layer.
@@ -146,7 +148,7 @@ home.subscribe(() => {
   for (const [own, one] of [["context:", changed], ["unconfirmed:", pending]]) if (one.state()?.kind === "ready" && open === own + one.state().id) one.look();
 });
 const shut = () => home.go({ open: null }), o = { timeZone: data.time_zone, close: shut }, toAnswer = answersView({ answers, me, name: data.person?.name, people, ...o }), toSend = sendingView({ sending, people, ...o });
-const shown = mountHome(place, { home, data, read: directory.read, notes: notes.filter(Boolean), administrators, decisions, later, told, open, people, markHere, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
+const shown = mountHome(place, { home, data, read: directory.read, notes: notes.filter(Boolean), administrators, decisions, drafts, later, told, open, people, markHere, panels: { context: changedView({ changed, ...o }), unconfirmed: unconfirmedView({ pending, me, ...o }),
   handed: handedView({ handed, ...o }),
   changes: { ...changesView({ changes, me: data.person, ...o }), whole: true },
   requests: { panel: (row, view) => (row.prepared ? toSend : toAnswer).panel(row, view), turn: (row, view) => (row.prepared ? null : toAnswer.turn(row, view)), follow: () => { toAnswer.follow(); toSend.follow(); } } } });
@@ -170,6 +172,7 @@ let waiting = 0;
 addEventListener("storage", (event) => { if (later.changed(event.key)) home.again(); });
 let since = Date.now(), did = null;
 setInterval(() => {
+  if (!document.hidden && place.querySelector(".ok-directory-empty")) shown.readClients();
   const { done } = home.state();
   if (done !== did) { did = done; since = Date.now(); }
   if (document.hidden || Date.now() - since < HOME_REFRESH || document.querySelector(".ok-ask")) return;

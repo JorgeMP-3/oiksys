@@ -142,6 +142,8 @@
 .ok-directory-similar { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--ok-line); }
 .ok-directory-similar b, .ok-directory-similar small { display: block; }
 .ok-directory-empty { display: grid; grid-template-columns: minmax(0, 1fr) 23.25rem; min-height: var(--height); }
+.ok-home.is-directory { display: block; flex: 1; height: auto; margin: 0; }
+.ok-directory-empty .ok-directory-inviter { margin-bottom: 1.25rem; font-size: 1.25rem; }
 .ok-work:has(.ok-directory-empty) { --ok-topbar-cols: minmax(0, 1fr) 23.25rem; }
 .ok-directory-empty > section { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 48%); gap: 3rem; align-items: center; padding: 2.5rem var(--pad); background: var(--ok-hero); color: var(--ok-on-hero); }
 .ok-directory-empty .ok-directory-title { font-size: clamp(2.625rem, 5.6cqi, 5.25rem); }

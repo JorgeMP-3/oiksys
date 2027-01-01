@@ -21,6 +21,8 @@ import { saidOf } from "../public/_frame/v1/agent-record.js";
 import { readsOf } from "../public/_frame/v1/agent-reads.js";
 import { clientPageOf } from "../public/_frame/v1/client-id.js";
 import E from "../public/_frame/v1/es.js";
+import F from "../public/_frame/v1/es-first-day.js";
+import { isCompany } from "../public/_frame/v1/known-topics.js";
 import { calmFor, confirmedOf, givenOf, inFront, teamOf } from "../public/_frame/v1/first-day.js";
 import { addressOf, countOf, listed, localDay, notedBy, ofDay } from "../public/_frame/v1/home-model.js";
 import { homeReads } from "../public/_frame/v1/home-reads.js";
@@ -215,11 +217,18 @@ export class AgentHome extends AgentLook {
    * application already gave Inicio. Its pass cannot open a separate work block on the client's page. */
   async #welcome(tx, scope, data, day, recent, known) {
     const all = givenOf(scope.clients).sort(byName);
-    if (!all.length) return null;
     const { context } = this.reads, { roles } = context.permissions, { identity } = scope;
     const first = await arrivalIn(tx, { roles, membership: roles.membership, now: this.now, clients: () => all, requests: this.requests }, identity);
     if (!first) return null;
-    const { askable, ask, invited, given } = first, able = new Set(askable.map(one => one.id)), by = new Map(given.map(one => [one.client, one.by?.name]));
+    const welcome = { ...only({ invited_by: first.invited.by?.name }),
+      guide: { title: E.firstDay.title, url: data.guides ? FIRST_DAY_GUIDE : PAGES.guias + "?abrir=primer-dia" } };
+    if (first.before_clients) {
+      const { givers, sent } = first.before_clients, office = scope.clients.find(one => isCompany(one.name));
+      return { ...welcome, clients: [], more: 0, team: givers.slice(0, 2).map(name => ({ name, line: F.gives })),
+        request: { url: PAGES.home, state: sent ? "sent" : data.can?.includes("problems") ? "ready" : "copy" },
+        ...(office ? { office: { id: office.id, name: office.name, url: clientPageOf(office.id, PAGES.clients) } } : {}) };
+    }
+    const { askable, ask, given } = first, able = new Set(askable.map(one => one.id)), by = new Map(given.map(one => [one.client, one.by?.name]));
     const clients = inFront(all, day), texts = new Map(), works = new Map(), timeZone = this.timeZone, now = new Date(this.now());
     for (const { id } of clients) works.set(id, recent.filter(one => one.client?.id === id).map(one => ({ ...one, since: one.at, done: true })));
     if (scope.known) {
@@ -232,9 +241,8 @@ export class AgentHome extends AgentLook {
     const clock = new Intl.DateTimeFormat("sv-SE", { timeZone, hour: "2-digit", minute: "2-digit" }).format(now);
     const team = teamOf({ clients, today: day, works, texts, ask, here: person => able.has(person.id) || Boolean(person.photo), askable, me: identity.id, now, clock, timeZone });
     for (const { text, client } of team) if (text) known.push({ client, id: text.id, version: text.version });
-    return { ...only({ invited_by: invited.by?.name }), clients: clients.map(({ id, name }) => only({ id, name, by: by.get(id), url: clientPageOf(id, PAGES.clients) })),
-      more: all.length - clients.length, team: team.map(({ person, line }) => ({ name: person.name, line })),
-      guide: { title: E.firstDay.title, url: data.guides ? FIRST_DAY_GUIDE : PAGES.guias + "?abrir=primer-dia" } };
+    return { ...welcome, clients: clients.map(({ id, name }) => only({ id, name, by: by.get(id), url: clientPageOf(id, PAGES.clients) })),
+      more: all.length - clients.length, team: team.map(({ person, line }) => ({ name: person.name, line })) };
   }
 
   async look(given) {
@@ -290,7 +298,7 @@ export class AgentHome extends AgentLook {
       if (!record) return;
       const known = out.filter(({ source, client }) => ["unconfirmed", "context"].includes(source) && client?.id).map(({ id, version: which, client }) => ({ client: client.id, id, version: which }));
       const first = calmFor(lists, data.person, seen.beyond) ? await this.#welcome(tx, after, data, day, seen.recent, known) : null;
-      await this.record(tx, given, [...(first?.clients ?? []).map(one => one.id), ...out.flatMap(({ client, list }) => [client?.id, letterTo(list)?.client.id, ...(list?.parts ?? []).map(part => part.client?.id)]), ...(became?.rows ?? []).flatMap(({ id, clients = [] }) => [letterTo(names.get(id))?.client.id, ...clients.map(one => one.id)])], known);
+      await this.record(tx, given, [first?.office?.id, ...(first?.clients ?? []).map(one => one.id), ...out.flatMap(({ client, list }) => [client?.id, letterTo(list)?.client.id, ...(list?.parts ?? []).map(part => part.client?.id)]), ...(became?.rows ?? []).flatMap(({ id, clients = [] }) => [letterTo(names.get(id))?.client.id, ...clients.map(one => one.id)])], known);
       return first;
     });
     this.reads.check({ given });
