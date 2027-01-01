@@ -153,6 +153,8 @@ export async function toolsWalk({ admin, employee, origin, step }) {
     const published = await publishing;
     assert.equal(published.status(), 200);
     const { id } = await published.json();
+    // A colleague finds it in Aplicaciones, which the bar of every page opens.
+    const everything = origin + "/next/todo/", link = page => page.locator('a[href="' + tool + '"]:visible').first();
     let waiting = null;
     /** The tools off: nobody has what waits, and the published page is as it was ordered. */
     async function off(label, keep) {
@@ -170,7 +172,9 @@ export async function toolsWalk({ admin, employee, origin, step }) {
         assert.equal((await owner(api + path, method, body)).status, 404, path);
       assert.equal((await owner(waiting.open)).status, 404);
       assert.equal((await member(menu)).status, keep ? 200 : 404);
-      assert.equal(await employee.locator('a[href="' + tool + '"]').count() > 0, keep);
+      await employee.goto(everything);
+      if (keep) await link(employee).waitFor({ timeout: 15_000 });
+      else assert.equal(await link(employee).count(), 0);
       assert.equal((await employee.goto(origin + tool)).status(), keep ? 200 : 404);
       if (keep) await rendered(employee);
       assert.match(status, keep ? /siguen abiertas/ : /están cerradas/);
@@ -194,7 +198,8 @@ export async function toolsWalk({ admin, employee, origin, step }) {
       assert.equal((await owner(menu)).body.herramientas.length, 0);
       assert.equal((await member(api)).status, 403);
       assert.equal((await member(menu)).body.herramientas[0].ruta, tool);
-      await employee.locator('a[href="' + tool + '"]:visible').first().click({ timeout: 15_000 });
+      await employee.locator("nav").getByRole("link", { name: "Aplicaciones", exact: true }).click({ timeout: 15_000 });
+      await link(employee).click({ timeout: 15_000 });
       await rendered(employee);
       isolated(key);
       // It reads, and as an application it also exchanges its code and asks for its passes. The rest are the pages that a person presses.
