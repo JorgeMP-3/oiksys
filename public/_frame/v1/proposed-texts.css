@@ -90,8 +90,8 @@
 .ok-pt-lacks ul { display: grid; gap: 0.5rem; list-style: none; }
 .ok-work .ok-pt-lacks li > button { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; min-height: 3.25rem; padding: 0.5rem 1rem; border: 2px dashed var(--ok-fg-3); border-radius: 0; background: none; color: var(--ok-fg); font: 400 1.0625rem / 1.2 var(--ok-font); text-align: start; cursor: pointer; }
 .ok-pt-lacks li b { font-weight: 720; }
-.ok-pt-lacks li span { display: flex; align-items: center; gap: 0.5rem; color: var(--ok-link); font-weight: 620; }
-.ok-pt-lacks li span .ok-ic { width: 1.125rem; height: 1.125rem; }
+.ok-pt-lacks li span { display: flex; align-items: center; gap: 0.5rem; color: light-dark(var(--ok-link), var(--ok-fg)); font-weight: 620; }
+.ok-pt-lacks li span .ok-ic { width: 1.125rem; height: 1.125rem; color: var(--ok-link); }
 .ok-pt-lacks li > button:hover { border-style: solid; }
 .ok-pt-lacks li > button:focus-visible { outline: 2px solid var(--ok-focus); outline-offset: 2px; }
 .ok-pt-lacks > p { color: var(--ok-fg-2); font-size: 0.9375rem; }
