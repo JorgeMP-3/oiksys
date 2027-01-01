@@ -101,8 +101,9 @@ for (const { name, wide, launch, context } of ENGINES) describe(name, { skip: la
   open("what is half written stays: the page loaded again, no network, going back and Escape", "admin", async ({ page }) => {
     await client(page, OPTICIAN);
     const half = async () => { await named(page).waitFor(); return [await said(page).inputValue(), await named(page).inputValue()]; };
-    // The gym has no work or notes. Its first note gets a title from a cue and is confirmed separately.
-    const first = await block(page).locator(".ok-first-quick").count();
+    // The gym has no work or notes. Its first note gets a title from a cue and is confirmed separately. Which of the two it is is known here, and not
+    // counted on the page: it says so only when it has read everything, and until then it shows the other form, with the same words in it.
+    const first = wide;
     if (first) await button(block(page), "Cómo pagan").click();
     await noted(page, "A 45 días", "Cómo paga");
     await page.reload();
