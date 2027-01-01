@@ -24,6 +24,20 @@ for (const { name, launch, context } of browsers(["computer"])) {
     after(() => browser?.close());
     const open = (title, path, use) => test(title, (t) => openOn(t, { browser, context, origin: demo.address, path, ready: ".ok-band" }, use));
 
+    open("resizing an open search keeps its words, keyboard and way back to the button", "/equipo/", async ({ page }) => {
+      const button = page.locator("[data-ok-search-open]"), field = page.locator("[data-ok-search-input]");
+      await button.click();
+      await field.fill("nortelia");
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.locator((width < 960 ? ".ok-bar" : ".ok-topbar") + " [data-ok-search-open]").waitFor();
+        assert.deepEqual(await field.evaluate(node => [node.closest("dialog").matches(":modal"), document.activeElement === node, node.value]), [true, true, "nortelia"]);
+      }
+      await page.keyboard.press("Escape");
+      await field.waitFor({ state: "hidden" });
+      assert.ok(await button.evaluate(node => document.activeElement === node));
+    });
+
     open("the title and the search are in the same place in every page and width, and nothing overflows", "/next/", async ({ page, origin }) => {
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 });
