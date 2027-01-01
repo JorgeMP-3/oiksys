@@ -10,6 +10,8 @@ and stop on refusal. A chat may remember earlier answers.
 
 [Company activity](oiksys-agent-activity-v1.md) has its own tool, route and administrator-only consent.
 An application declares a source for it with `tipo: "activity"`. These operations cannot be called through `read_app`.
+The activity grant covers all three sources. Each also needs its own program on and its reader permission.
+Client texts and questions in that answer also need context read access on the connection.
 
 When a person lacks an application permission for a change, discovery may add `missing_permissions`.
 Each entry contains only the application's display name `app`, the change's `purpose` and the exact
@@ -68,6 +70,7 @@ A shared calendar, a shared mailbox or a team list can legitimately return a col
 | `prepare_message` | context:leer | Context + MCP write | Yes | Own turn or area | None | None | Pending |
 | `draft_answer` | context:editar | Context + MCP write | Yes | Answering area | None | None | Pending |
 | `search_oiksys` | mcp:leer | Read oiksys.search@1 | Per source | Own results | None | oiksys | Checked |
+| `what_was_done` | mcp:leer + admin | Separate oiksys-activity.read@1 | Per source | Admins only | None | oiksys-activity | Checked |
 | `my_home` | mcp:leer | Read oiksys-home.read@1 | Per source | Own inbox | None | oiksys-home | Checked |
 | `leave_in_home` | Source read | Read oiksys-home.leave@1 + source | No, personal item | Own item | None | oiksys-home | Pending |
 | `page_guide` | mcp:leer | At connection | No, static guide | Same guide | None | Install | Pending |
@@ -90,6 +93,9 @@ A shared calendar, a shared mailbox or a team list can legitimately return a col
 | `appointments.move@1` | appointments:editar | Prepare | Yes | Shared slot, own draft | None | appointments | Checked |
 | `campaigns.search@1` | campaigns:leer | Read oiksys.search@1 | Yes | Shared pieces | None | campaigns | Checked |
 | `campaigns.home@1` | campaigns:leer | Read oiksys-home.read@1 | Yes | Own decisions | None | campaigns | Checked |
+| `plane-tasks.activity@1` | plane-tasks:leer + admin | Separate oiksys-activity.read@1 | Yes | Visible completions | None | plane-tasks | Checked |
+| `appointments.activity@1` | appointments:leer + admin | Separate oiksys-activity.read@1 | Yes | Shared changes | None | appointments | Checked |
+| `campaigns.activity@1` | campaigns:leer + admin | Separate oiksys-activity.read@1 | Yes | Shared decisions | None | campaigns | Checked |
 | `mail.home@1` | mail:leer + admin | Read oiksys-home.read@1 | No, registration | Admins only | None | mail | Checked |
 | `mail.written-by@1` | mail:leer | Separate | No, personal | Own + shared inboxes | None | mail | Checked |
 | `mail.recent@1` | mail:leer | Separate | Yes | Own mailbox | None | mail | Checked |
