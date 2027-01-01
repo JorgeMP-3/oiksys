@@ -654,7 +654,7 @@ ak-flow-executor:is([slug="company-login"], [slug="company-face"], [slug="compan
     text-decoration: none;
   }
   form .pf-c-button:is(a, button)::after { border: 0; }
-  form .pf-c-button:is(a, button)::before { font-size: var(--ok-action); }
+  form.pf-c-form .pf-c-button.pf-m-block:is(a, button)::before { font-size: var(--ok-action); }
   form.pf-c-form .pf-c-button.pf-m-block:is(a, button):hover { background: light-dark(#0039cc, white); }
   form :is(a, button):focus-visible { outline: 3px solid var(--ok-focus); outline-offset: 3px; }
   form.pf-c-form a.pf-c-button.pf-m-block[data-ouia-component-id="passwordless"] { width: 100%; gap: 12px; }
