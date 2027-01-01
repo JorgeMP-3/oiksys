@@ -815,6 +815,56 @@ def test_agent_can_only_leave_a_list_of_changes_for_its_person(client, ask, monk
     assert sent == [{'person_id': MARTA, 'connection_id': ask.connection, 'agents_generation': FIRST, 'program': 'Claude Code', 'operation': COPY, 'input': COPIES}] * 5
 
 
+def test_what_an_agent_prepared_is_changed_or_taken_back_by_its_name(client, ask, monkeypatch):
+    change, sent, answers = '0f000000-0000-4000-8000-000000000001', [], []
+
+    def route(request):
+        sent.append((request.url.path.rsplit('/', 1)[1], json.loads(request.content)))
+        if not answers:
+            raise httpx.ReadTimeout('no reply')
+        return answers.pop(0)
+
+    monkeypatch.setattr(mcp, '_apps', httpx.AsyncClient(base_url='http://portal.invalid', transport=httpx.MockTransport(route)))
+
+    def call(name, *replies, **arguments):
+        answers[:] = [httpx.Response(status, json=body) for status, body in replies]
+        result = rpc(client, ask.pair, 'tools/call', name=name, arguments=arguments).json()['result']
+        return result['content'][0]['text'] if result['isError'] else result['structuredContent']
+
+    def prepare(*replies, **extra):
+        return call('prepare_change', *replies, operation=COPY, input=COPIES, **extra)
+
+    def withdraw(*replies, **extra):
+        return call('withdraw_change', *replies, **{'change': change, **extra})
+
+    assert isinstance(withdraw(), str) and sent == [], 'the connection only reads'
+    allow(ask.connection, mcp='write')
+    # What is prepared has its name, and the answer says what to do with it. A portal of before gives none, and then nothing is said of it.
+    first, before = prepare((200, {**PREPARED, 'id': change})), prepare((200, PREPARED))
+    assert first['change'] == change and '`replaces`' in first['message'] and 'withdraw_change' in first['message'] and 'took the place' not in first['message']
+    assert 'change' not in before and 'replaces' not in before['message']
+    for operation in ('mail.reply@1', 'mail.write@1', 'telegram.say@1'):
+        said = call('prepare_change', (200, {**PREPARED, 'operation': operation, 'clients': [], 'id': change}), operation=operation, input={})
+        assert said['change'] == change and 'withdraw_change' in said['message']
+    sent.clear()
+    assert 'took the place' in prepare((200, {**PREPARED, 'id': change}), replaces=change)['message']
+    assert withdraw((200, {'result': 'withdrawn', 'operation': COPY}))['result'] == 'withdrawn'
+    given = {'person_id': MARTA, 'connection_id': ask.connection, 'agents_generation': FIRST, 'program': 'Claude Code'}
+    assert sent == [('prepare', {**given, 'operation': COPY, 'input': COPIES, 'replaces': change}), ('withdraw', {**given, 'change': change})]
+    # After a yes nothing is changed, and what became of it is told.
+    for became, words in (('yes', 'already said yes'), ('asked', 'asks them something'), ('no', 'already said no'), ('withdrawn', 'already taken it back'), ('over', 'does not wait any more')):
+        refusal = (409, {'error': {'code': 'decided'}, 'became': became})
+        assert words in prepare(refusal, replaces=change) and words in withdraw(refusal), became
+    nothing = (404, {'error': {'code': 'not_found'}, 'reason': 'no_change'})
+    assert 'Look in my_home' in prepare(nothing, replaces=change) and 'Look in my_home' in withdraw(nothing) and 'Look in my_home' in withdraw((400, {'error': {'code': 'invalid_request'}, 'field': 'change'}))
+    assert 'the one before still waits' in prepare((409, {'error': {'code': 'refused'}, 'reason': 'other_kind'}), replaces=change)
+    # Without an answer nobody knows, and it is not said that it is done.
+    for reply in ((), ((503, {}),), ((200, {'result': 'other'}),), ((409, {'error': {'code': 'decided'}, 'became': 'x'}),)):
+        assert 'Nobody knows' in withdraw(*reply)
+    sent.clear()
+    assert isinstance(withdraw(more=1), str) and isinstance(prepare(approve=True), str) and sent == []
+
+
 def test_a_mail_reply_is_just_a_draft_and_no_outside_words_come_back(client, ask, monkeypatch):
     allow(ask.connection, mcp='write')
     arguments = {'operation': 'mail.reply@1', 'input': {'ref': 'letter', 'text': 'Yes, at twelve.'}}
