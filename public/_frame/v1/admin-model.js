@@ -142,7 +142,7 @@ export function handoverChanges(permits, to, rows) {
 export function listOf(permits, target) { const thing = target.kind !== "agent" && thingOf(permits, LIST); return thing ? valueOf(permits, target, thing, "leer").value : "*"; }
 /** Whether this person has a list of their own: a change of the one of their role does not reach them. */
 export const ownsList = (permits, id) => permits.exceptions[id]?.[LIST]?.leer !== undefined;
-export const followsRoleList = (permits, one) => one.kind === "person" && one.role && !ownsList(permits, one.id);
+export const followsRoleList = (permits, one) => one.kind === "person" && Boolean(one.role) && !ownsList(permits, one.id);
 /** What is left of a permission inside the list. A project of Plane of no client known here is in no list, and stays. */
 export function withinList({ owners }, value, limit) {
   if (limit === "*") return { value, outside: [] };

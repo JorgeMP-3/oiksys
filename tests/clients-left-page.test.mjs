@@ -19,7 +19,11 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     const ME = (await api("/auth/session")).body.user.id;
     // Nobody of the team sees any client, except Hugo, one, and Bea, another. Whoever looks administers and sees all of them.
     const now = await read(), own = (user_id, list) => ({ kind: "persona", user_id, app: "clientes", action: "leer", clients: list }), others = Object.keys(now.exceptions).filter((one) => now.exceptions[one].clientes && ![ME, HUGO, BEA, NORA].includes(one));
-    const wrote = await api("/api/admin/permisos", "PUT", { version: now.version, changes: [{ kind: "rol", role: "member", app: "clientes", action: "leer", clients: [] }, own(HUGO, [id(CAFE)]), { ...own(HUGO, [id(CAFE)]), app: "plane-tasks", action: "terminar" }, own(BEA, [id(BOOKS)]), own(NORA, null), ...others.map((one) => own(one, []))] });
+    const wrote = await api("/api/admin/permisos", "PUT", { version: now.version, changes: [
+      ...["member", "admin"].map(role => ({ kind: "rol", role, app: "clientes", action: "leer", clients: [] })),
+      own(ME, "*"), own(HUGO, [id(CAFE)]), { ...own(HUGO, [id(CAFE)]), app: "plane-tasks", action: "terminar" },
+      own(BEA, [id(BOOKS)]), own(NORA, null), ...others.map(one => own(one, [])),
+    ] });
     assert.equal(wrote.status, 200, JSON.stringify(wrote.body));
     const alone = page.locator(".adp-alone"), face = (label) => alone.getByRole("button", { name: label.split(" ")[0], exact: true }), done = page.locator(".ok-done"), given = () => writes.filter((one) => one === "/api/admin/permisos").length;
     const leaving = async (person) => { await page.goto(`${origin}/equipo/?abre=${person}`); await page.getByRole("button", { name: "Se va de la empresa" }).click(); await page.locator(".adp-leaves").waitFor(); };
@@ -35,15 +39,30 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     };
 
     // The role's own list is empty, but each member's list limits the applications it gives.
-    await page.goto(origin + "/equipo/?ver=puestos&abre=member");
     const each = "Cada persona, solo con los clientes de su lista.";
-    await page.locator('[data-grant="context"]').getByText(each).waitFor();
+    for (const role of ["admin", "member"]) {
+      await page.goto(origin + "/equipo/?ver=puestos");
+      const card = page.locator(`[data-role="${role}"]`);
+      await card.getByText("Lo que sabemos", { exact: true }).waitFor();
+      await card.getByRole("link", { name: "Cambiar lo que da" }).press("Enter");
+      await page.locator('[data-grant="context"]').getByText(each).waitFor();
+    }
     await page.getByRole("button", { name: "Dar otra aplicación" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.locator("select").selectOption("context");
     await dialog.getByText(each).waitFor();
-    assert.doesNotMatch(await dialog.innerText(), /No da ningún cliente/);
+    assert.doesNotMatch(await dialog.innerText(), /No da ningún cliente|Ya lo tiene, de todos los clientes/);
     await page.keyboard.press("Escape");
+
+    // Nora follows the role. Adding the café keeps this client but starts a personal list.
+    const inherited = id("Autoescuela Timón");
+    assert.equal((await api("/api/admin/permisos", "PUT", { version: (await read()).version,
+      changes: [{ kind: "rol", role: "member", app: "clientes", action: "leer", clients: [inherited] }] })).status, 200);
+    await page.goto(origin + "/equipo/?abre=" + NORA);
+    await page.getByRole("button", { name: "Dar " + CAFE + " a Nora" }).click();
+    await page.locator(".adp-mini").getByText("Nora ya no seguirá la lista de su puesto.").waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await listOf(NORA), null);
 
     // Nobody chosen: the access is taken away all the same, and it goes on being said.
     await leaving(HUGO);
@@ -56,9 +75,9 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     assert.equal(given(), before);
     // What the title asks for stays first: the clients are beside it, with what has been closed.
     assert.equal(await page.locator(".adp-open .adp-alone").count(), 0);
-    const warning = alone.getByText("Nora dejará de seguir la lista de clientes de su puesto.");
+    const warning = alone.getByText("Nora ya no seguirá la lista de su puesto.");
     await face(sample.people.bea).click();
-    assert.doesNotMatch(await alone.innerText(), /dejará de seguir/);
+    assert.doesNotMatch(await alone.innerText(), /ya no seguirá/);
     await face(sample.people.nora).click();
     await warning.waitFor();
     await scope(alone, /Nora.*podrá/);
@@ -82,11 +101,11 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     await scope(done, "También puede");
     await alone.waitFor({ state: "detached" });
     assert.equal(given(), before + 1);
-    assert.deepEqual(await listOf(NORA), [id(CAFE)]);
+    assert.deepEqual(await listOf(NORA), [id(CAFE), inherited].sort());
     assert.deepEqual((await read()).exceptions[NORA]["plane-tasks"].terminar, [id(CAFE)]);
     await done.getByText("Deshacer").click();
     await alone.getByRole("heading", { name: CAFE + " se queda sin nadie" }).waitFor();
-    assert.deepEqual(await listOf(NORA) ?? [], []);
+    assert.equal(await listOf(NORA), null);
 
     assert.deepEqual((await read()).exceptions[NORA], had);
 
@@ -99,7 +118,7 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     await warning.waitFor();
     await alone.locator('[aria-pressed="true"]').getByText("Nora").waitFor();
     assert.equal(given(), before);
-    assert.deepEqual(await listOf(NORA) ?? [], []);
+    assert.equal(await listOf(NORA), null);
     await page.getByRole("button", { name: "Quitarle el acceso" }).dblclick();
     await done.getByText("Bea ya no entra en OikSys").waitFor();
     await done.getByText(`${BOOKS} lo ve Nora`).waitFor();
@@ -107,7 +126,7 @@ for (const { name, context, launch } of browsers()) test(`${name}: the clients t
     await page.locator(".adp-shut").waitFor({ state: "attached" });
     assert.equal(await alone.count(), 0);
     assert.equal(given(), before + 1);
-    assert.deepEqual(await listOf(NORA), [id(BOOKS)]);
+    assert.deepEqual(await listOf(NORA), [id(BOOKS), inherited].sort());
     assert.deepEqual((await read()).exceptions[NORA]["plane-tasks"], had["plane-tasks"]);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing goes over the side");
 

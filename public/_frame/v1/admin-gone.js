@@ -112,9 +112,9 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
         const summary = html`<span class="adp-effects">${seen.flatMap(plan => effects(plan, true, seen.length === 1)).join(" ")}</span>`;
         return leaving ? [gone, html`${W.given(found.names, seen.map(({ who }) => firstOf(who)))}. ${summary}`] : [W.did(firstOf(seen[0].who), found.names), summary];
       }
-      const left = known && personOf(one.id) && alone(personOf(one.id));
+      const source = personOf(one.id), left = known && source && alone(source);
       const still = left && ids.every(id => left.clients.some(client => client.id === id));
-      const message = still ? W.notGiven(found.names) : note === "moved" ? W.moved : W.unconfirmed;
+      const message = [still && W.notGiven(found.names), note === "moved" && W.moved].filter(Boolean).join(" ") || W.unconfirmed;
       return leaving ? [gone, message] : [message, ""];
     };
   }
@@ -123,6 +123,7 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
     const { form } = state(), n = found.names.length, off = Boolean(form?.saving) || form?.problem?.kind === "unknown";
     const pressed = (leaving || (form?.action === "lend" && form.person.id === one.id)) ? form.chosen ?? [] : [];
     const plans = choices(one, found, pressed);
+    const still = !leaving && form?.action === "lend" && form.problem?.kind === "changed" && !plans.length && !state().stale;
     const mark = who => {
       const remove = pressed.includes(who.id);
       if (!leaving) return remove ? admin.closeForm() : admin.ask("lend", { person: one, chosen: [who.id], quiet: true });
@@ -136,7 +137,7 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
     };
     const tick = (key, checked) => admin.change({ copy: checked ? [...(form.copy ?? []), key] : form.copy.filter(value => value !== key) });
     return html`<section class="adp-alone" aria-labelledby="adp-alone"><p class="adp-alone-of">${found.clients.slice(0, SEEN).map((each) => client(each, "l"))}${n > SEEN ? html`<b>${W.more(n - SEEN)}</b>` : nothing}</p>
-      <h3 id="adp-alone">${W.title(found.names)}</h3><p>${n > 1 ? P.list(found.names) + ". " : ""}${leaving ? W.before(firstOf(one), n, found.admins) : W.after(n, found.admins)}${found.people.length ? " " + W.whom(n) : ""}</p>
+      <h3 id="adp-alone">${still ? W.notGiven(found.names) : W.title(found.names)}</h3><p>${n > 1 ? P.list(found.names) + ". " : ""}${leaving ? W.before(firstOf(one), n, found.admins) : W.after(n, found.admins)}${found.people.length ? " " + W.whom(n) : ""}</p>
       ${found.people.length ? html`<div class="adp-faces" role="group" aria-label=${W.faces}>${repeat(found.people, ({ id }) => id, (who) => html`<button type="button" data-key=${who.id} aria-pressed=${String(pressed.includes(who.id))} ?disabled=${off} @click=${() => mark(who)}>${portrait(who, "l")}<small>${firstOf(who)}</small></button>`)}</div>` : nothing}
       ${repeat(plans, plan => plan.who.id, plan => html`<p role="status">${effects(plan).map(text => html`<span class="adp-effects">${text}</span>`)}
         ${followsRoleList(state().permits, plan.who) ? html`<span class="adp-effects">${P.clients.separate(firstOf(plan.who))}</span>` : nothing}</p>
@@ -145,7 +146,6 @@ export function goneView({ admin, exits, looks, name, verb, firstOf, portrait, m
             <span><b>${W.copy(firstOf(one), n > 1 ? client.name : null, plans.length > 1 ? firstOf(plan.who) : null)}</b>
               <small>${P.list(extra.map(describe))}</small></span></label>`)}`)}
       ${plans.length ? html`<p class="adp-outside">${W.outside}</p>` : nothing}
-      ${!leaving && form?.action === "lend" && form.problem?.kind === "changed" && !plans.length && !state().stale ? html`<p>${W.notGiven(found.names)}</p>` : nothing}
       ${!leaving && form?.action === "lend" ? trouble(form) : nothing}
       ${!leaving && plans.length ? html`<div class="adp-do">${button({ label: W.offer(firstOf(plans[0].who), found.names), variant: "primary", disabled: off, click: give })}</div>` : nothing}</section>`;
   }

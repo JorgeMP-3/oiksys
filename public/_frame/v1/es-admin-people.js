@@ -97,7 +97,7 @@ export default catalogue({
     planeIn: (when) => `En su proyecto de Plane sigue dentro: mirado ${when}.`, planeUnknown: (when) => `No se ha podido mirar en su proyecto de Plane desde ${when}: puede que siga dentro.`, planeNotYet: "Falta mirar si sigue en su proyecto de Plane.", planeOld: "El enlace lleva al último proyecto que se conoce.", takePlane: `Quitárse${it} en Plane`, gone: (name) => `${name}, en Plane`,
     willLose: (first, name) => `${first} deja de ver ${name} al pulsar`, willSee: (first, name) => `${first} verá ${name} al pulsar`, choose: `Desde ahora ${agree("los", "las")} eliges tú: ${aNew} no le saldrá hasta que se ${it} des.`, plane: "Sigue en su proyecto de Plane", planeYou: `De allí se ${it} quitas tú`, planeLooks: "OikSys mirará si ya está fuera",
     didTake: (first, name) => `${first} ya no ve ${name}`, didGive: (first, name) => `${first} vuelve a ver ${name}`, planeMaybe: "Puede que siga en su proyecto de Plane",
-    separate: (who, mine) => mine ? clientText("Dejarás de seguir la lista de clientes de tu puesto.") : phrase`${who} dejará de seguir la lista de clientes de su puesto.`,
+    separate: (who, mine) => mine ? "Ya no seguirás la lista de tu puesto." : `${who} ya no seguirá la lista de su puesto.`,
     onlyOf: (names) => `De ${list(names)} solo verá ${names.length === 1 ? "la ficha" : "las fichas"} y los datos de contacto.`, takeAll: (n) => `Quitar ${theClients(n)}`,
     only: "Solo verá la ficha y los datos de contacto.", pick: (first, name) => `Quitar ${name} a ${first}`, offer: (first, name) => `Dar ${name} a ${first}`,
     // The same words when the page is one's own.
