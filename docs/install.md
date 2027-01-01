@@ -329,7 +329,7 @@ sudo deploy/server/oiksys tools-off --close-pages
 | `--close-pages` | The same | Nobody opens them, by the menu or by their address |
 
 - **Nothing is deleted.** The pages, what was waiting, the permissions and the key stay on the server and in its copies. You can go from one choice to the other with the same order.
-- **It takes some seconds,** in which the portal does not answer. If it is cut, `sudo deploy/server/oiksys start` finishes what was ordered.
+- **It takes some seconds.** Pages wait for the portal to restart while the proxy stays up. If the command is cut, `sudo deploy/server/oiksys start` finishes what was ordered.
 - **It stays off** after a restart, an update, a rollback and a restored copy. A copy made *before* you turned them off, or closed the pages, brings them back as they were that day.
   The restore says so before the portal opens. To have them closed from the first moment, ask for it in the same order: `restore COPY --close-pages`.
 - **After a rollback to a release from before this order,** they are off and the published pages are closed too, whatever you chose. They open again with the next update.
@@ -1013,6 +1013,8 @@ Verify that both the page and health URL return 404. Restoring an older backup c
 grants. Repeat any later removals before opening the restored host to the team.
 
 ## The door for agents
+
+**When only the portal restarts**, the proxy tries to reconnect for up to ten seconds. Pages and their files can arrive a few seconds later. The proxy never resends a write once connected. If the reply is lost, check what was saved before submitting again. The [update page](#update-and-return) and the monitor do not wait.
 
 **Private page drafts are off by default.** With the agent door open, run `sudo deploy/server/oiksys open-drafts`.
 Check `sudo deploy/server/oiksys status` for «Borradores privados activados» and a running rebuilder.

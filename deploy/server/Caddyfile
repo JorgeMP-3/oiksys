@@ -50,6 +50,7 @@
 		root /data
 		try_files /updating
 	}
+	@immediate vars immediate yes
 	# What somebody was saving when it closed. Nobody knows whether it was saved, so nobody is invited to repeat it.
 	@halfway {
 		not method GET HEAD
@@ -115,13 +116,44 @@
 	}
 }
 
+# Only on the way to the portal. During an update and for the installer's checks
+# (including watch.py), let the first failure reach the usual error handler.
+(to-portal) {
+	vars @updating immediate yes
+	handle @immediate {
+		{args[0]} portal:8080 {
+			transport http {
+				keepalive off
+			}
+			{block}
+		}
+	}
+	handle {
+		{args[0]} portal:8080 {
+			# Caddy 2.11.9 retries any method if it could not connect. Once
+			# connected, only reads, excluding sign-in links that spend a code.
+			lb_try_duration 10s
+			lb_try_interval 250ms
+			lb_retry_match {
+				method GET HEAD
+				not path /auth/oidc/* /auth/mcp/* /auth/plane/* /auth/login /auth/callback
+			}
+			# A fresh connection also avoids transport retries on a stale one.
+			transport http {
+				keepalive off
+			}
+			{block}
+		}
+	}
+}
+
 # The key of a person, at the gateway of its application, with a pass of its own (docs/contracts/oiksys-way-out-v1.md).
 (key) {
 	@key-{args[0]} path_regexp ^/(?:api/)?{args[1]}/_key/
 	handle @key-{args[0]} {
 		route {
 			import no-worker key-{args[0]}
-			forward_auth portal:8080 {
+			import to-portal forward_auth {
 				uri /internal/auth/v1/verify
 				header_up Host {$PORTAL}
 				header_up X-Oiksys-Module clave:{args[0]}
@@ -151,11 +183,13 @@
 		route {
 			import no-worker app-{args[0]}
 			@check-{args[0]} expression `{http.request.orig_method} != 'GET' || {http.request.orig_uri} != '{args[2]}'`
-			forward_auth @check-{args[0]} portal:8080 {
-				uri /internal/auth/v1/verify
-				header_up Host {$PORTAL}
-				header_up X-Oiksys-Module {args[0]}
-				copy_headers X-Oiksys-Identity
+			route @check-{args[0]} {
+				import to-portal forward_auth {
+					uri /internal/auth/v1/verify
+					header_up Host {$PORTAL}
+					header_up X-Oiksys-Module {args[0]}
+					copy_headers X-Oiksys-Identity
+				}
 			}
 			header Cache-Control "private, no-store"
 			@page-{args[0]} {
@@ -226,7 +260,7 @@
 		respond `{"error":"updating"}` 503
 	}
 	handle /source/oiksys-{$REVISION}.tar.gz {
-		forward_auth portal:8080 {
+		import to-portal forward_auth {
 			uri /auth/session
 			header_up Host {$PORTAL}
 		}
@@ -248,7 +282,7 @@
 		handle @unavailable {
 			import /etc/caddy/portal/*.caddy
 			rewrite * /_shell/no-disponible/{http.vars.unavailable}/?
-			reverse_proxy portal:8080 {
+			import to-portal reverse_proxy {
 				header_up Host {$PORTAL}
 				header_up -X-Oiksys-*
 				header_down -X-Oiksys-*
@@ -261,7 +295,12 @@
 	# Unknown pages otherwise send signed-out visitors to sign-in.
 	import /data/withdrawn/*.caddy
 	handle {
-		reverse_proxy portal:8080 {
+		@probe {
+			path /auth/metodos
+			header User-Agent OikSys-check
+		}
+		vars @probe immediate yes
+		import to-portal reverse_proxy {
 			header_up Host {$PORTAL}
 			header_down -X-Oiksys-*
 		}
@@ -306,7 +345,7 @@
 	# The one of now, which whoever administers changes in the portal.
 	handle /static/brand/logo.svg {
 		uri strip_prefix /static
-		reverse_proxy portal:8080 {
+		import to-portal reverse_proxy {
 			header_up Host {$PORTAL}
 			header_up -Cookie
 			header_down -X-Oiksys-*
@@ -349,7 +388,7 @@
 import /etc/caddy/agents/*.caddy
 
 (inside) {
-	reverse_proxy portal:8080 {
+	import to-portal reverse_proxy {
 		header_up Host {$PORTAL}
 		header_up X-Oiksys-Peer {remote_host}
 		header_up -Cookie

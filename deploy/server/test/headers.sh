@@ -13,10 +13,20 @@ docker run --rm --network none \
     -v "$PWD/tailnet-login.caddy:/etc/caddy/login/visitor.caddy:ro" -e HOST_SIDE=127.0.0.1 "$image" sh -ec '
     cp /fixture /tmp/Caddyfile
     mkdir -p /etc/caddy/applications
-    echo "import application concert music /api/music/status 1 /concert/" > /etc/caddy/applications/concert.caddy
+    echo "import key concert music
+    import application concert music /api/music/status 1 /concert/" > /etc/caddy/applications/concert.caddy
     echo "
     :8080, :9000 {
-        respond /internal/auth/v1/verify 200
+        @check path /internal/auth/v1/verify
+        handle @check {
+            @denied header Cookie denied=yes
+            respond @denied 403
+            @module header_regexp X-Oiksys-Module ^(clave:)?concert$
+            header @module X-Oiksys-Identity {header.X-Oiksys-Module}
+            respond @module 200
+            respond 403
+        }
+        respond /api/music/* \"checked:{header.X-Oiksys-Identity}\"
         respond /concert/ 503
         respond /if/flow/company-cancel/ \"visitor:{header.X-Forwarded-For}\"
         header Set-Cookie __Host-nexo=sample
@@ -77,6 +87,22 @@ docker run --rm --network none \
     HOST_SIDE=192.0.2.1 caddy start --config /tmp/Caddyfile >/dev/null 2>&1
     visitor 127.0.0.1 100.64.0.1
     echo "Only the host side can say the address of a device, and only one of Tailscale."
+
+    # Only the exact public health request skips the check. Both branches of the portal proxy
+    # must pass the right module to forward_auth and copy its answer to the gateway.
+    for state in open updating; do
+        if test "$state" = updating; then touch /data/updating; fi
+        music=$portal/api/music
+        test "$(wget -qO- "$music/status")" = checked:
+        test "$(wget -qO- "$music/status?other")" = checked:concert
+        test "$(wget -qO- --post-data=submit "$music/status")" = checked:concert
+        test "$(wget -qO- "$music/_key/start")" = checked:clave:concert
+        for path in private _key/start; do
+            wget -SO- --header="Cookie: denied=yes" "$music/$path" 2>&1 | grep -q "403 Forbidden"
+        done
+    done
+    rm /data/updating
+    echo "The application and its key receive their own pass, also during an update."
 
     # The unavailable page receives the already translated request. Its
     # response still needs the lab prefix, exactly once.
