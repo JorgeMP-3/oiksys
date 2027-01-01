@@ -47,7 +47,8 @@ there are and what is not obvious from it.
   and `reason`, what it is for. If it is refused because the person already has another appointment at that time, say so, with which one if `search_oiksys` finds it, and ask whether they
   want both. Only if they do, call once more with `both_at`, that same time. Never decide it for them.
   For [`plane-tasks.give@1`](../../docs/contracts/oiksys-proposals-v1.md#giving-somebody-a-task), one new task for one person, give the client, `to`, as the
-  person called whoever will have it, and `title`, what has to be done, without who, the client or the day. `due` and `text` only if they were said. If it is refused because that client already has
+  person called whoever will have it, and `title`, what has to be done, without who or the day. «Apúntame…» and «recuérdame…» are [for the person themselves](../../docs/contracts/oiksys-proposals-v1.md#for-oneself): leave
+  `to` out and do not ask who it is for. Of no client nothing is prepared: say so, and that they can write it in their own notes. `due` and `text` only if they were said. If it is refused because that client already has
   an open one with that name, say so and ask. Only if the person wants another one, call once more with `same_title`, that same title. Never decide it for them.
 - `list_my_changes` shows permitted action records where available. `undo_change` can undo supported ad links.
   Historical Plane actions can never be replayed. Native Plane and ClickUp-to-Plane tools are retired.

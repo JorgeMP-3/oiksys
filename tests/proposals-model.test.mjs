@@ -1,6 +1,7 @@
 // A list of changes with one yes, in Inicio: what its row says, what is sent, and what is said when an answer does not come.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { kindOf } from "../public/_frame/v1/es-proposals.js";
 import { byClient, listsOf } from "../public/_frame/v1/home-model.js";
 import { apartIn, callsIn, changeRows, createChanges, PROPOSALS, toldOf, whyOf } from "../public/_frame/v1/proposals-model.js";
 
@@ -156,6 +157,17 @@ test("a task for somebody says for whom, what and by when, and how it ended with
   assert.deepEqual([ends("done").kind, ends("done").context.split(" · ")[0], ends("none", "same_title").kind, ends("unknown").context.split(" · ")[0]], ["notice", "Tarea puesta", "decision", "Tarea nueva"]);
   // Its words are only of one thing that has them, and only while it waits.
   for (const wrong of [given({}, { words: null }), given({}, { words: { title: 255 } }), given({}, { words: { title: 255, text: 0 } }), given({}, { subject: null }), given({ things: 2, items: [item("a"), item("b")] }), { ...ends("done").list, words }]) assert.throws(() => rowsOf(wrong), { message: "proposals_invalid" });
+});
+
+test("a task for oneself says so before the yes and after it, and never names them as somebody else", () => {
+  const own = { for_you: true }, { words, ...sealed } = given({}, own), ends = (outcome) => rowsOf({ ...sealed, ...begun, state: "ended", seen: undefined, parts: [{ ...given().parts[0], state: outcome === "done" ? "done" : "stopped", made: outcome === "done" ? 1 : 0, outcome: [outcome], reason: null }] })[0];
+  const [row] = rowsOf(given({}, own)), [other] = rowsOf(given());
+  assert.deepEqual([row.label, row.title, row.context, row.list.for_you, row.list.words], ["Tarea para ti", "Una tarea para ti: «Enviar el presupuesto»", other.context, true, words]);
+  assert.deepEqual([ends("done").title, ends("done").context.split(" · ")[0], ends("unknown").kind], ["Una tarea para ti: «Enviar el presupuesto»", "Tarea apuntada", "decision"]);
+  // Without the words of a client that they do not see any more, it is still theirs.
+  assert.equal(rowsOf({ ...sealed, ...begun, state: "approved", seen: undefined, subject: null, parts: [{ ...given().parts[0], client: null, items: null, text: null, without: null, state: "waiting", made: 0, outcome: null, reason: null }] })[0].title, "Una tarea para ti");
+  // A change that has no words of its own for that is called as always.
+  assert.deepEqual([kindOf("plane-tasks.copy@1", true), kindOf("other.thing@1", true)], [kindOf("plane-tasks.copy@1"), kindOf("other.thing@1")]);
 });
 
 test("emojis joined in one stay one in a title, nobody has corrected it for that, and what turns the line round goes out", async () => {

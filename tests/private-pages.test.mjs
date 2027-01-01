@@ -211,6 +211,12 @@ test("the upgrade forgets old box reports and preserves compiler errors, also af
   const day = 86400000;
   const expiry = () => db.query("SELECT personal_revision, personal_grant, expires FROM oiksys_private_pages WHERE state='ready'");
   assert.deepEqual(await expiry(), [{ personal_revision: null, personal_grant: null, expires: 1 + 7 * day }]);
+  await copy(history.find(one => one.version === 75));
+  await assert.rejects(db.tx(async tx => { await migrate(tx, dir); throw new Error("interrupted"); }), /interrupted/);
+  assert.deepEqual(await migrate(db, dir), [75]);
+  assert.deepEqual(await migrate(db, dir), []);
+  assert.deepEqual(await db.query("SELECT reads_revision, page_reads FROM oiksys_private_pages WHERE state='ready'"),
+    [{ reads_revision: null, page_reads: [] }]);
   // Old opening writes still renew the correct lifetime. A change of display never inherits the choice.
   await db.run("UPDATE oiksys_private_pages SET personal_revision=revision WHERE state='ready'");
   await db.run("UPDATE oiksys_private_pages SET opened=42, displayed=gen_random_uuid() WHERE state='ready'");

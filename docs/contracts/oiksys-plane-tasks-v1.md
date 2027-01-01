@@ -347,8 +347,8 @@ From a task of theirs that is not a step, a person copies it to another client. 
 
 #### Given to somebody by an agent
 
-[`plane-tasks.give@1`](oiksys-proposals-v1.md#giving-somebody-a-task), from 1.16.0: one task that is no piece, for another person. It is the same way of creating as a copy, `propuesta`, `aprobada` and `hecha`, with one task and without the file of the kinds, that it does not need.
-It has no button in Tareas, because Plane already does that by hand. Its text has no format: each line is a paragraph, and nothing in it is read as HTML, a link or a mention. Whoever has the task is whoever was named, and not whoever creates it.
+[`plane-tasks.give@1`](oiksys-proposals-v1.md#giving-somebody-a-task), from 1.16.0: one task that is no piece, for another person or, from 1.17.0, [for whoever asks](oiksys-proposals-v1.md#for-oneself). It is the same way of creating as a copy, `propuesta`, `aprobada` and `hecha`, with one task and without the file of the kinds, that it does not need.
+It has no button in Tareas, because Plane already does that by hand. Its text has no format: each line is a paragraph, and nothing in it is read as HTML, a link or a mention. Whoever has the task is whoever was named, and only if nobody was, whoever creates it.
 
 #### The text
 

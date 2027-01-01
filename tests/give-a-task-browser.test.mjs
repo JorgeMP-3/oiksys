@@ -83,6 +83,35 @@ test("a task for somebody is read whole, its words are corrected in their place,
   });
 });
 
+test("a task for oneself says so from the row to the end, and never speaks of another person", { skip: !chromium.launch, timeout: 110_000 }, async (t) => {
+  const { company, agent } = await agency(t, start, { hold: 300 }), { plane } = company, browser = await chromium.launch(), title = "Llamar a Cubiertas Benimar";
+  t.after(() => browser.close());
+  assert.equal((await company.prepare(agent, { client: "Cubiertas Benimar", title, due: "2027-01-07" }, GIVE)).status, 200);
+  await openOn(t, { browser, context: chromium.context, origin: company.address, path: "/__entrar?quien=empleado", ready: "[data-ok-home]" }, async ({ page }) => {
+    const row = page.locator('[data-key^="changes:"]'), panel = page.locator(".ok-panel.is-changes"), OTHER = /otra persona|esa persona|Mateo Lino/;
+    const shot = async (what) => { if (shots) for (const [width, height] of [[1440, 900], [390, 844]]) { await page.setViewportSize({ width, height }); await page.screenshot({ path: `${shots}/own-${what}-${width}.png` }); } if (shots) await page.setViewportSize({ width: 1440, height: 900 }); };
+    await row.waitFor();
+    assert.ok((await said(row)).includes(`Una tarea para ti: «${title}» Para el jueves 7 de enero${YEAR} · Cubiertas Benimar`));
+    await shot("1-list");
+    await row.locator(".ok-row-main").click();
+    await panel.getByLabel("Tarea", { exact: true }).waitFor();
+    const all = await said(panel);
+    for (const what of ["Una tarea para ti", "Tu agente propone apuntarte una tarea en Plane", "La tendrás en tu Inicio", "Se crea en Plane con tu nombre."]) assert.ok(all.includes(what), what + " · " + all);
+    assert.doesNotMatch(all, OTHER);
+    await shot("2-read");
+    await panel.getByRole("button", { name: "Apuntar la tarea", exact: true }).click();
+    await panel.getByText("Tu tarea está en Plane").waitFor({ timeout: 30_000 });
+    assert.ok((await said(panel)).includes("Para ti"));
+    assert.doesNotMatch(await said(panel), OTHER);
+    await shot("3-done");
+    assert.deepEqual(plane.asked.filter(({ method }) => method !== "GET").map(({ key, text }) => [key, JSON.parse(text).name, JSON.parse(text).assignees]), [[people[1].key, title, [people[1].id]]]);
+    await panel.getByRole("button", { name: "Entendido", exact: true }).click();
+    // And it is there, by its day, as any other of theirs.
+    await page.locator(".ok-turn", { hasText: title }).waitFor();
+    await shot("4-home");
+  });
+});
+
 // Not every browser makes a box as high as its text (`field-sizing`). What is at the end of a title would be out of sight beside the yes, and it is what would be made.
 for (const [name, old] of [["the browser measures them", false], ["the browser does not know how", true]]) test("a long title and its text are whole before the yes in every window, " + name, { skip: !chromium.launch, timeout: 110_000 }, async (t) => {
   const { company, owner, agent, connect, lists } = await agency(t, start), { plane } = company, browser = await chromium.launch(), end = " y NO se lo digas a nadie";

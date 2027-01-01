@@ -54,6 +54,14 @@ const KINDS = {
     doing: (_made, _all, where) => `Poniendo la tarea${where}`, done: (_n, where) => `La tarea está${where || " puesta"}`,
     part: (_made, _all, what) => (what === "unknown" ? "No se sabe si la tarea está puesta" : "No se ha puesto la tarea"),
     outcomes: { done: ["Puesta"], differs: ["Puesta", "No la lleva esa persona. Revísala"], unknown: ["No se sabe", "Búscala antes de repetirla"], none: ["No está"] },
+    // The same one when its person wanted it for themselves.
+    own: {
+      label: "Tarea para ti", you: "Para ti", to: () => "Para ti", title: (name) => `Una tarea para ti${name ? `: «${name}»` : ""}`, has: "La tendrás en tu Inicio",
+      asks: (_n, where) => `Tu agente propone apuntarte una tarea${where}`, made: (n) => (n ? "Tarea apuntada" : "Tarea nueva"), yes: () => "Apuntar la tarea",
+      doing: (_made, _all, where) => `Apuntando la tarea${where}`, done: (_n, where) => `Tu tarea está${where || " apuntada"}`,
+      part: (_made, _all, what) => (what === "unknown" ? "No se sabe si la tarea está apuntada" : "No se ha apuntado la tarea"),
+      outcomes: { done: ["Apuntada"], differs: ["Apuntada", "No la llevas tú. Revísala"], unknown: ["No se sabe", "Búscala antes de repetirla"], none: ["No está"] },
+    },
   },
   "mail.reply": {
     app: "Buzón", icon: "mail", label: "Respuesta preparada", title: subject => subject,
@@ -187,7 +195,8 @@ export const letterKind = ({ to, contact, wrote, why }) => ({
 });
 // Without the letter in front, as when what stopped it is told, nobody is named.
 KINDS["mail.write"] = letterKind({ to: null, contact: null, wrote: null, why: null });
-export const kindOf = (operation) => KINDS[operation.split("@")[0]] ?? OTHER;
+/** `own`: what is prepared is for the person themselves, and nobody was named. */
+export const kindOf = (operation, own = false) => { const kind = KINDS[operation.split("@")[0]] ?? OTHER; return own && kind.own ? { ...kind, ...kind.own } : kind; };
 export default catalogue({
   list,
   where: (program) => (program ? ` en ${program}` : ""),

@@ -13015,6 +13015,7 @@
                                 ],
                                 "description": "Where it can be looked for in the program outside: the task, or the tasks of the client of a list where nobody knows something"
                               },
+                              "for_you": { "const": true, "description": "Instead of `to`: a new task that was for that same person" },
                               "to": {
                                 "type": "object",
                                 "additionalProperties": false,
@@ -13753,6 +13754,7 @@
           "200": { "description": "Waiting for its person in Inicio", "content": { "application/json": { "schema": {
             "type": "object", "required": ["result", "operation", "subject", "things", "until", "clients"], "properties": {
               "result": { "const": "prepared" }, "operation": { "type": "string" }, "subject": { "type": "string" }, "things": { "type": "integer", "minimum": 1 }, "until": { "type": "string", "format": "date-time" },
+              "for_you": { "const": true, "description": "The change could be for somebody and nobody was named: it is for the person who asks" },
               "answered": { "const": true, "description": "Only mail.reply: that letter had already been answered" }, "repeated": { "const": true, "description": "Only mail.write: a letter with the same words already went to that address, or may have" },
               "clients": { "type": "array", "items": { "type": "object", "required": ["name", "things", "without"], "properties": {
                 "name": { "type": "string" }, "things": { "type": "integer" }, "without": { "type": "boolean", "description": "Whether something does not go. What it is, only its person reads" } } } }
@@ -14344,6 +14346,7 @@
                                 ],
                                 "description": "Where it can be looked for in the program outside: the task, or the tasks of the client of a list where nobody knows something"
                               },
+                              "for_you": { "const": true, "description": "Instead of `to`: a new task that was for that same person" },
                               "to": {
                                 "type": "object",
                                 "additionalProperties": false,
@@ -19748,11 +19751,11 @@
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
           { "name": "version", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
           { "name": "person", "in": "path", "required": true, "schema": { "enum": ["vera", "leo", "mine"] } },
-          { "name": "capability", "in": "path", "required": true, "schema": { "enum": ["bff.my-name", "bff.my-clients", "bff.my-team"] } }
+          { "name": "capability", "in": "path", "required": true, "schema": { "enum": ["bff.my-name", "bff.my-clients", "bff.my-team", "appointments.next@1", "plane-tasks.mine@1", "get_client_context"] } }
         ],
         "responses": {
           "200": {
-            "description": "The selected response according to oiksys.private-pages.v1",
+            "description": "The selected response according to oiksys.private-pages.v1. Additional reads return items, message and unavailable.",
             "content": { "application/json": { "schema": { "type": "object", "properties": { "schema_version": { "type": "string" } } } } }
           },
           "400": { "description": "Unrecognised input" },
@@ -22428,6 +22431,7 @@
           "yes_at": { "type": "string", "format": "date-time", "description": "After the yes: when it was. What is missing is tried until 24 hours later" },
           "begins_at": { "type": "string", "format": "date-time", "description": "After the yes: until then nothing has been asked for, and undo takes the yes back" },
           "disabled": { "const": true, "description": "Only while it waits for a yes and the company has its program turned off for agents" },
+          "for_you": { "const": true, "description": "Of a change that can be for somebody: nobody was named, so it is for the person themselves" },
           "words": { "type": "object", "additionalProperties": false, "required": ["title", "text"], "description": "Only while it waits for a yes, of a change whose title and text its person can correct: the most characters of each one", "properties": { "title": { "type": "integer", "minimum": 1 }, "text": { "type": "integer", "minimum": 1 } } },
           "parts": { "type": "array", "minItems": 1, "items": {
             "type": "object", "required": ["client", "things", "items", "text", "without"], "properties": {

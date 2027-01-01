@@ -68,6 +68,14 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
     if (me.user?.id !== pass.sub || me.user.member_type !== "team" || me.authorization_version !== pass.authorization_version) throw new Refused(403, "forbidden");
     // The search of the portal and Inicio, for an agent (docs/contracts/oiksys-agent-search-v1.md, oiksys-agent-home-v1.md): only the clients for which the portal has let it ask.
     if (search || home) return { person: pass.sub, reads: new Set(me.clientes.map(({ id }) => id).filter((id) => clientes.includes(id))), waiting: null };
+    // Only the portal's live identity answer can request a batch. The agent's
+    // normal operation still needs exactly the one client that it named.
+    if (next && me.input?.by_client === true) {
+      const visible = new Set(clientes);
+      if (!Array.isArray(me.clientes) || !me.clientes.length || me.clientes.some(({ id, nivel }) => nivel !== "read" || !visible.has(id)))
+        throw new Refused(403, "forbidden");
+      return { nextFor: me.clientes.map(({ id }) => id) };
+    }
     if (agent || approved) {
       const client = me.clientes?.[0];
       if (!Array.isArray(me.clientes) || me.clientes.length !== 1 || client?.nivel !== "read"
@@ -187,6 +195,7 @@ export function appointments({ app, issuer, jwk, authorization, visits, base = "
         visits[operation === MAKE ? "approvedMake" : "approvedMove"](part, who.person, client, seal[0]);
         return json(200, { done: true, items: ["done"] });
       }
+      if (who.nextFor) return json(200, { operation: NEXT, status: "complete", items: visits.nextFor(who.nextFor) });
       if (who.next) {
         const next = visits.next(who.next);
         return json(200, { operation: NEXT, status: "complete", items: next ? [{ ...next, client: { id: who.next } }] : [] });

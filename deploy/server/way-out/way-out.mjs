@@ -363,9 +363,9 @@ export function wayOut({ application, path, issuer, jwk, credential, address, sa
     }
     const [own_, at] = String(body.external_id).split(":"), n = Number(at), seen = approval.seal[n];
     if (method !== "POST" || task || body.external_source !== "oiksys" || own_ !== nameOf(sub, part) || String(n) !== at || !seen) wrong();
-    // One task for somebody else: its words are in the seal as its person left them, and it leaves only for the account that whoever was named has connected now.
+    // One new task: its words are in the seal as its person left them, and it leaves only for the account that whoever was named has connected now. If nobody was, for their own.
     if (seen.title !== undefined) {
-      const receiver = seen.to !== sub && approval.people?.includes(seen.to) ? keep.row(seen.to) : null;
+      const receiver = (seen.to === sub ? !approval.people : approval.people?.includes(seen.to)) ? keep.row(seen.to) : null;
       if (approval.seal.length !== 1 || body.name !== seen.title || (body.description_html ?? null) !== (seen.text ? paragraphs(seen.text) : null) || (body.target_date ?? null) !== seen.due || body.labels?.length || body.parent !== undefined
         || seen.by !== pass.account || receiver?.state !== "connected" || receiver.until <= now() || !same_(body.assignees, seen.people) || !same_(body.assignees, [receiver.account])) wrong();
       return n;

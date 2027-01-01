@@ -96,6 +96,9 @@ const GET = { method: "GET", credentials: "same-origin", redirect: "error", cach
 // that follow (`caja_revocada` or `caja_desactualizada`) and calls `onRevoke` with that code so that the page closes the box.
 export function createRelay(config, { origin, fetchImpl = fetch, maxInFlight = 8, onRevoke = () => {}, confirm = async () => false } = {}) {
   const inFlight = new Map(), access = new URL(config.acceso ?? `/api/herramientas/v1/${encodeURIComponent(config.nombre)}`, origin).href;
+  // Private pages need at most six reads for a full sheet. Keep a second
+  // pass for remounts. Charge before the access check, even on cancellation.
+  const recent = config.acceso?.startsWith("/api/bff/v1/private-pages/") ? [] : null;
   let revoked = null;
   const revoke = (id, status, code) => { if (!revoked) { revoked = { status, code }; queueMicrotask(() => onRevoke(code)); } return failure(id, status, code); };
   async function attend(message) {
@@ -105,6 +108,13 @@ export function createRelay(config, { origin, fetchImpl = fetch, maxInFlight = 8
     if (revoked) return failure(p.id, revoked.status, revoked.code);
     if (inFlight.has(p.id)) return failure(p.id, 400, "caja_mensaje_invalido");
     if (inFlight.size >= maxInFlight) return failure(p.id, 429, "caja_demasiadas");
+    if (recent) {
+      const now = performance.now();
+      while (recent.length && recent[0].at <= now - 60_000) recent.shift();
+      if (recent.length >= 12 || recent.filter(one => one.url === p.url).length >= 2)
+        return failure(p.id, 429, "caja_demasiadas");
+      recent.push({ at: now, url: p.url });
+    }
     const cut = new AbortController();
     inFlight.set(p.id, cut);
     try {

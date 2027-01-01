@@ -66,7 +66,7 @@ One line for each change, that is [a list with one yes](oiksys-proposals-v1.md).
 - `change` is the identifier with its version, and `purpose`, what the card of the program calls it, for a page without words of its own. `null` when it has no card any more.
 - **`href` leads to where it can be looked for in its program,** because no name is kept: the task, or, of a list of which nobody knows something, the tasks of
   the client where it is. A list where all is known has none, nor one with more than one client to look in.
-- `to`: to whom a task was going to be handed over. Only that change has it and, of a list, when everything in sight is for the same person.
+- `to`: to whom a task was going to be handed over, or who was going to have a new one. Only those changes have it and, of a list, when everything in sight is for the same person. A new task [for oneself](oiksys-proposals-v1.md#for-oneself) has `for_you: true`. With neither, nobody knows any more for whom it was: it was discarded or expired.
 - The reason of a refusal is in the logs, and not here. Nor is a change that its program did not prepare: nobody was asked anything.
 
 ## What is only of its person
