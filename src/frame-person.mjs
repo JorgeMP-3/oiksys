@@ -61,8 +61,9 @@ export function aroundModule(html, { data }, { current = "", at = "" }) {
  * @param {string} html  a document of the build, with its marks
  * @param {{ person: { name: string, role: string, photo?: { src: string, width: number, height: number } | null }, menu: Entry[], foot: Entry[], search: boolean, data: object }} o
  *   menu: the entries of this person in their order; foot: Todo, Ayuda and, for who administers, Administración; data: what the scripts of the page read.
+ *   list: Clientes is opened by its list and not by one client, so its place has the look of the list from the first paint and nothing moves when it is drawn.
  */
-export function writeFrame(html, { person, foot, search = false, data = {}, now = new Date() }) {
+export function writeFrame(html, { person, foot, search = false, list = false, data = {}, now = new Date() }) {
   // The written guides, the sheets of the applications and their map are under Ayuda, which opens them.
   const named = /data-ok-current="([^"]*)"/.exec(html)?.[1] ?? "", current = ["guias", "aplicaciones", "conexiones"].includes(named) ? "help" : named, all = foot.find((item) => item.id === "all");
   // Its name leads to it, except the one of a page inside another, as a written guide of Ayuda.
@@ -83,9 +84,11 @@ export function writeFrame(html, { person, foot, search = false, data = {}, now 
     own: home ? `<a class="ok-topbar-own" href="${PAGES.home}?ver=llegado" data-ok-view="arrived" title="${esc(T.home.views.arrived)}">${glyph("notice")}<span class="ok-sr">${esc(T.home.views.arrived)}</span><span class="ok-views-n" data-ok-view-count></span></a>` : "",
     day: `<time class="ok-topbar-day" datetime="${date}" data-ok-day><b>${esc(weekday)}</b> <span>${esc(day)}</span></time>`,
     catalogue: catalogue.filter((group) => group.items.length || notes[group.id] || (group.id === "tools" && make)).map(groupOf(make, notes)).join(""),
-    name: esc(person.name), role: esc(person.role), initials: face,
+    name: esc(person.name), role: esc(person.role), initials: face, list: list ? '<section class="ok-list-area is-directory" aria-busy="true"></section>' : "",
     // Data, not a script: the browser never runs this type, and «<» cannot close it.
     data: `<script type="application/json" id="ok-data">${JSON.stringify({ ...data, ...(current === "perfil" ? { role: person.role } : {}), search }).replaceAll("<", "\\u003c")}</script>`,
   };
-  return html.replace(/<!--ok:([a-z]+)-->/g, (mark, name) => marks[name] ?? mark);
+  // Over the blue of the list, the names of the bar are light, as clients.js leaves them.
+  const page = list ? html.replace('<div class="ok-topbar">', '<div class="ok-topbar" data-ok-ground="hero">') : html;
+  return page.replace(/<!--ok:([a-z]+)-->/g, (mark, name) => marks[name] ?? mark);
 }
