@@ -303,7 +303,7 @@ export default catalogue({
     groups: { clientes: "Clientes", contactos: "Contactos", herramientas: "Herramientas", respuestas: "Lo que sabemos", personas: "Personas", inicio: "tu Inicio", ayuda: "Ayuda" },
     // The line under each thing: what it is, and of whom.
     said: {
-      client: "Cliente", office: "Es de la oficina", officeConfirmed: "Es de la oficina. Lo último confirmado", contact: "Contacto de {client}", role: "{role} de {client}", known: "Lo que sabemos de {client}", confirmed: "Lo último confirmado de {client}",
+      client: "Cliente", officeLine: "Cómo hacemos las cosas aquí", office: "Es de la oficina", officeConfirmed: "Es de la oficina. Lo último confirmado", contact: "Contacto de {client}", role: "{role} de {client}", known: "Lo que sabemos de {client}", confirmed: "Lo último confirmado de {client}",
       tool: "Herramienta del equipo", app: "Aplicación", admin: "Administra {marca}", out: "Sin acceso", help: "Ayuda",
       late: "Venció {day}", due: "Vence {day}", at: "{day}, a las {hour}", asks: "{person} {asks}",
       // What an application calls its work, by its id: with its client, and without one. Another one has its name.

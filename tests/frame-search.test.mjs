@@ -171,9 +171,13 @@ test("the office goes before clients by its exact name, and namesakes keep their
   assert.deepEqual(placesOf({ ...body, clients: [] }, PAGES.clients), []);
   const found = results(answer(body.clients.map(({ id, name }) => client(id, name)), []));
   for (const [first, other] of [clientsOf(body, PAGES.clients, T), found.groups[0].items]) {
-    assert.equal(first.context, "Es de la oficina");
+    assert.equal(first.context, "Cómo hacemos las cosas aquí");
     assert.equal(other.context, "Cliente");
   }
+  // What is found inside it says whose it is.
+  const note = (anterior) => ({ tipo: "respuesta", id: "n" + anterior, titulo: "La oficina · Vacaciones", asunto: "Vacaciones", contexto: "Se piden en marzo.", anterior, cliente: { id: "cl_work", nombre: "La oficina" }, url: "/next/clientes/?cliente=cl_work" });
+  const notes = results({ ...answer([], []), fuentes: [...answer([], []).fuentes, { fuente: "respuestas", estado: "ok", resultados: [note(false), note(true)] }] }).groups.find(({ id }) => id === "respuestas").items;
+  assert.deepEqual(notes.map(({ context }) => context), ["Es de la oficina", "Es de la oficina. Lo último confirmado"]);
   const all = { complete: true, office: true, count: 4, known: true, pieces: true, visits: true, apps: true };
   assert.equal(T.noMatch.where(all), "Buscado en la oficina, en tus cuatro clientes, sus piezas, sus citas y lo que sabemos de ellos, y en las aplicaciones.");
   assert.doesNotMatch(T.noMatch.where({ ...all, office: false, visits: false, known: false }), /oficina|citas|sabemos/);

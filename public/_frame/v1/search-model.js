@@ -48,7 +48,7 @@ function aboutAnswer(one, t) {
   return fill(one.anterior === true ? t.said.confirmed : t.said.known, { client: written(one.cliente.nombre) });
 }
 const SAID = {
-  clientes: (one, t) => ({ title: written(one.titulo), context: sentences(isCompany(one.titulo) ? t.said.office : t.said.client, written(one.contexto)), look: { client: one.cliente ?? { nombre: written(one.titulo) } } }),
+  clientes: (one, t) => ({ title: written(one.titulo), context: sentences(isCompany(one.titulo) ? t.said.officeLine : t.said.client, written(one.contexto)), look: { client: one.cliente ?? { nombre: written(one.titulo) } } }),
   contactos: (one, t) => { const client = written(one.cliente?.nombre), role = written(one.contexto);
     return { title: written(one.titulo), context: sentences(written(one.telefono), fill(role ? t.said.role : t.said.contact, { role, client })), look: { client: one.cliente } }; },
   // Its name is only a part of what is read large.
