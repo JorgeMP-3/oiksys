@@ -121,6 +121,7 @@
 	}
 }
 
+# Docker allows ten seconds for active requests to finish. Leave another five for startup.
 # Only on the way to the portal. During an update and for the installer's checks
 # (including watch.py), let the first failure reach the usual error handler.
 (to-portal) {
@@ -135,9 +136,14 @@
 	}
 	handle @read {
 		{args[0]} portal:8080 {
-			lb_try_duration 10s
+			lb_try_duration 15s
 			lb_try_interval 250ms
 			lb_retry_match method GET HEAD
+			# Reuse connections across the files of a page, but release idle
+			# sockets before Node's five-second timeout and Docker's stop limit.
+			transport http {
+				keepalive 2s
+			}
 			{block}
 		}
 	}
@@ -145,7 +151,7 @@
 		{args[0]} portal:8080 {
 			# Caddy 2.11.9 still retries a failed dial. After connecting,
 			# neither Caddy nor the transport may send a write a second time.
-			lb_try_duration 10s
+			lb_try_duration 15s
 			lb_try_interval 250ms
 			lb_retry_match expression `false`
 			transport http {

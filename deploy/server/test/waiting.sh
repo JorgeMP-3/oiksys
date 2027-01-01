@@ -44,9 +44,9 @@ portal=8083 login=8084 agents=8085 page="OikSys se está actualizando" flow=/if/
 behind ""
 back="/buzon/_key/return"
 # Keep the client connected past the retry window. The probe must still see the first failure.
-asked 14 $portal / >"$folder/page" & home=$!
-asked 14 $portal "$back?state=STATE&code=4%2FCODE" >"$folder/return" & callback=$!
-asked 14 $portal "$back" >"$folder/clean" & clean_url=$!
+asked 19 $portal / >"$folder/page" & home=$!
+asked 19 $portal "$back?state=STATE&code=4%2FCODE" >"$folder/return" & callback=$!
+asked 19 $portal "$back" >"$folder/clean" & clean_url=$!
 expect "the monitor does not wait for a restart" "$(asked 3 $portal /auth/metodos GET '*/*' OikSys-check)" "HTTP/1.1 502"
 wait "$home" "$callback" "$clean_url"
 answer=$(cat "$folder/page")

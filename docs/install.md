@@ -1014,7 +1014,7 @@ grants. Repeat any later removals before opening the restored host to the team.
 
 ## The door for agents
 
-**When only the portal restarts**, the proxy tries to reconnect for up to ten seconds. Pages and their files can arrive a few seconds later. The proxy never resends a write once connected. If the reply is lost, check what was saved before submitting again. The [update page](#update-and-return) and the monitor do not wait.
+**When only the portal restarts**, the proxy tries to reconnect for up to fifteen seconds. Pages and their files can arrive a few seconds later. The proxy never resends a write once connected. If the reply is lost, check what was saved before submitting again. The [update page](#update-and-return) and the monitor do not wait.
 
 **Private page drafts are off by default.** With the agent door open, run `sudo deploy/server/oiksys open-drafts`.
 Check `sudo deploy/server/oiksys status` for «Borradores privados activados» and a running rebuilder.
