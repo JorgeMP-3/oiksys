@@ -64,6 +64,8 @@ First run on 2 January 2027, before adding the accented sort check. The worker b
 | Firefox 162.0.1 | 5 | 0 | 135 ms | 230 ms | 96 ms |
 | WebKit 27.2 | 4 | 0 | 42 ms | 151 ms | 109 ms |
 
+A second run from a clean box included accented client name ordering. All checks passed again,
+with paired medians of +73 ms, +106 ms and +103 ms in the same order.
 WebKit is the Playwright build on Linux. No Apple device or older engine was tested.
 DNS control counts can vary with retries. The only required result for the control is at least one.
 
