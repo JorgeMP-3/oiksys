@@ -11,7 +11,7 @@ Choose a release from `main` and confirm that a backup has been restored. Ask so
 ## Prepare the installation
 
 - **Owner.** Authorize the installation and decide who operates the server and who can reach it. Check access to the server and the original inbox even without your phone. Reuse existing connectivity, mail, off-site storage and monitoring where possible. Approve any new costs separately.
-- **Operator.** Set aside a dedicated Linux x86-64 environment with the [installer prerequisites](install.md), 4 GB of memory and 10 GB of free disk to start, plus room for data, updates and copies. Check its actual limits and leave room for the host and other work. Take a copy before making changes.
+- **Operator.** Set aside a dedicated Linux x86-64 environment with the [installer prerequisites](install.md), **four processors**, 4 GB of memory and 10 GB of free disk to start, plus room for data, updates and copies. Check its actual limits and leave room for the host and other work. Take a copy before making changes.
 - **Together.** Choose private or public access. Keep server administration private in both cases.
 
 **If the company needs to rent**, the same checks apply. On 29 December 2026 [OVHcloud VPS-1](https://eu.api.ovh.com/1.0/order/catalog/public/vps?ovhSubsidiary=ES) cost €4.49 and separate [BX11 backup storage](https://www.hetzner.com/storage/storage-box/bx11/) €3.20 per month before tax. Check local rates, recovery costs and renewal terms.
@@ -41,7 +41,16 @@ Choose a release from `main` and confirm that a backup has been restored. Ask so
 
 In a [two-core lab with 4 GB](https://github.com/JorgeMP-3/oiksys/pull/170), installation with the connector took 17 minutes and peaked at 2.61 GiB. Images, build cache and data took about 6 GB. Backup and an update with no code or dependency changes took eight minutes together. That run did not cover concurrent users, public certificates or real mail.
 
-**Twenty people at once** were measured on 1 January 2027 in a copy of the invented agency, on eight cores of a busy machine. Each opened a page every six seconds or so: half of the pages came in 0.6 s or less, and 95 of 100 in 1.9 s or less. Nobody has measured it on two cores.
+**Twenty people at once need four processors.** Measured on 2 January 2027 in a copy of the invented agency, with each person opening a page every six seconds or so:
+
+| Processors | Half of the pages | 95 of 100 | Parts of a page that did not come |
+|---|---|---|---|
+| 8 | 0.6 s | 1.3 s | None |
+| **4** | **1.2 s** | **2.5 s** | None |
+| 3 | 3.4 s | 5 s | None |
+| 2 | 11 s | 14 s | One in eight |
+
+With two, and a page every half minute for each person, half of them came in 1.8 s and 95 of 100 in 6.3 s. OikSys took less than 2 GB of memory with the twenty inside, without Plane. So what runs short first is the processor, and most of it goes to the database and the portal.
 
 **The whole day was rehearsed on 31 December 2026,** from an empty server, by two agents that had only the page of that day. The second got to a restored copy without asking: about 25 minutes of attention and 40 of waiting. OikSys with Citas, Campañas and Tareas, and Plane beside it, took 2.7 GB at most, with three people working. Real mail, a real private network and a real fingerprint were not tried.
 
