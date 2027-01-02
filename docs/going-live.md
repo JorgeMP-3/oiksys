@@ -59,6 +59,14 @@ If the [nightly copy](nightly-copy.md#what-happens-every-night) was interrupted,
 
 **Each one connects an agent with an account of their own.** A connection made from the web of Claude [belongs to that account](https://support.claude.com/en/articles/11175166-custom-connectors) and not to the computer, so whoever shares it could read as the person who connected it. Its [terms](https://www.anthropic.com/legal/consumer-terms) do not allow sharing the access either. The file and the command that the portal gives stay on one computer, and on 1 January 2027 [every plan of Claude](https://claude.com/pricing), the free one too, can install that file.
 
+**Before an agent reads anything of a real client, each person needs a seat in a plan for companies.** The maker of the agent then handles that data for the company, and the [European regulation](https://www.boe.es/doue/2016/119/L00001-00088.pdf) asks for a contract, in its article 28. Read on 2 January 2027:
+
+- **[Claude Team](https://claude.com/pricing)** carries the contract [in its terms](https://www.anthropic.com/legal/commercial-terms) and does not train on what it reads. From two people, $25 a month each, or $20 by the year.
+- **[ChatGPT Business](https://openai.com/business/chatgpt-pricing/),** with Codex, offers [its own](https://openai.com/policies/data-processing-addendum/) and [does not train on it](https://openai.com/enterprise-privacy/) unless somebody says so. €26 a month each, or €21 by the year.
+- **The personal plans** of both may train on the chats unless the person turns it off, and no such contract was found for them.
+
+These two weeks leave client data out, so any plan will do. In February 2026 the Spanish authority published [guidance on agents](https://www.aepd.es/guias/orientaciones-ia-agentica.pdf). Whoever advises the company on data protection reads it before the first real client.
+
 - **Week one.** Each writes and confirms their three answers in **Clientes → La oficina → Lo que sabemos**, finds a colleague's answer unaided and corrects stale advice. One explains how to order supplies and another finds the deadline. If the connector is open and approved, compare the answer from an agent.
 - **Week two.** Give no reminders. Let people decide when they need an answer.
 
