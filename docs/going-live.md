@@ -65,7 +65,7 @@ If the [nightly copy](nightly-copy.md#what-happens-every-night) was interrupted,
 - **[ChatGPT Business](https://openai.com/business/chatgpt-pricing/),** with Codex, offers [its own](https://openai.com/policies/data-processing-addendum/) and [does not train on it](https://openai.com/enterprise-privacy/) unless somebody says so. €26 a month each, or €21 by the year.
 - **The personal plans** of both may train on the chats unless the person turns it off, and no such contract was found for them.
 
-These two weeks leave client data out, so any plan will do. In February 2026 the Spanish authority published [guidance on agents](https://www.aepd.es/guias/orientaciones-ia-agentica.pdf). Whoever advises the company on data protection reads it before the first real client.
+These two weeks leave client data out, so any plan will do. In February 2026 the Spanish authority published [guidance on agents](https://www.aepd.es/guias/orientaciones-ia-agentica.pdf). Whoever advises the company on data protection reads it before the first real client, with [what OikSys keeps, for how long and who receives it](data-protection.md).
 
 - **Week one.** Each writes and confirms their three answers in **Clientes → La oficina → Lo que sabemos**, finds a colleague's answer unaided and corrects stale advice. One explains how to order supplies and another finds the deadline. If the connector is open and approved, compare the answer from an agent.
 - **Week two.** Give no reminders. Let people decide when they need an answer.

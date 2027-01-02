@@ -8,6 +8,10 @@ What is known to be missing or in need of proof, by subject. It comes from the p
 
 The [rehearsal](installation-rehearsal.md) covered installation with invented accounts, second factors, invitations, physical restore, update and rollback. It used a local inbox and a lab certificate. Administration cannot disable or unlink the owner. A host operator can [recover the original account](install.md) and resume an interrupted recovery ([PR 58](https://github.com/JorgeMP-3/oiksys/pull/58)). Real mail, public certificates and daily use remain to be demonstrated.
 
+### Before the first real client
+
+Data protection asks for [five things that OikSys lacks](data-protection.md#what-oiksys-lacks). None of them is needed for the two weeks of the trial, which leave client data out.
+
 ### Before activation
 
 **Installer safeguards.** [PR 68](https://github.com/JorgeMP-3/oiksys/pull/68) checks cold copies at creation and restore, frees the destination after failed startup, resumes interrupted setup, limits password attempts by source address and switches mail settings and the password together. Unopened invitation and recovery links keep working after a service restart until used, replaced or expired.
