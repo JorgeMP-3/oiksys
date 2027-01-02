@@ -22,6 +22,33 @@ const connected = { id: "00000000-0000-4000-8000-000000000001", program: "Assist
 const withAgents = (page, agents) => page.route("**/api/bff/v1/agents", route => route.fulfill({ json: {
   schema_version: "oiksys.bff-agents.v1", address: "https://agentes.example/mcp", may_connect: true, agents } }));
 
+/** How well the names of the bar are read: their colour against the one most seen around their letters. Taken from a picture, because what is behind them is drawn by another part of the page. */
+async function readInBar(page, blank) {
+  const { box, names } = await page.evaluate(() => {
+    const bar = document.querySelector(".ok-topbar"), { x, y, width, height } = bar.getBoundingClientRect();
+    return { box: { x, y, width, height }, names: [...bar.querySelectorAll(".ok-topnav > ul > li > a, .ok-brand-company")].filter((one) => one.checkVisibility() && one.getBoundingClientRect().width > 1)
+      .map((one) => { const at = one.getBoundingClientRect(); return { name: one.textContent.trim(), colour: getComputedStyle(one).color, at: [at.x - x, at.y - y, at.width, at.height] }; }) };
+  });
+  return blank.evaluate(async ({ picture, wide, names }) => {
+    const image = new Image(), canvas = document.createElement("canvas");
+    image.src = `data:image/png;base64,${picture}`;
+    await image.decode();
+    Object.assign(canvas, { width: image.width, height: image.height });
+    const pen = canvas.getContext("2d", { willReadFrequently: true }), scale = image.width / wide;
+    const light = (rgb) => { const [r, g, b] = rgb.map((one) => one / 255).map((one) => (one <= 0.04045 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    pen.drawImage(image, 0, 0);
+    return names.map(({ name, colour, at }) => {
+      const seen = new Map(), { data } = pen.getImageData(...at.map((one) => Math.round(one * scale)));
+      for (let i = 0; i < data.length; i += 4) { const key = [data[i], data[i + 1], data[i + 2]].join(); seen.set(key, (seen.get(key) ?? 0) + 1); }
+      const ground = [...seen].sort((one, other) => other[1] - one[1])[0][0].split(",").map(Number), ink = document.createElement("canvas").getContext("2d");
+      ink.fillStyle = colour;
+      ink.fillRect(0, 0, 1, 1);
+      const [more, less] = [light(ground), light([...ink.getImageData(0, 0, 1, 1).data].slice(0, 3))].sort((one, other) => other - one);
+      return { name, contrast: Math.round((more + 0.05) / (less + 0.05) * 10) / 10 };
+    });
+  }, { picture: (await page.screenshot({ clip: box })).toString("base64"), wide: box.width, names });
+}
+
 for (const { name, launch, context } of browsers(["computer"])) {
   describe(name.split(",")[0], { skip: launch ? false : "the engine is not installed" }, () => {
     let browser;
@@ -228,6 +255,21 @@ for (const { name, launch, context } of browsers(["computer"])) {
         assert.deepEqual(marked, ["/next/perfil/", "/next/guias/"].includes(path) ? [] : [title], `${path} has its own name lit in the bar`);
         assert.equal(h1, 1, `${path} has one title`);
       }
+    });
+
+    open("the names of the bar are read over what each page puts behind them, in light and in dark", "/next/", async ({ page, origin }) => {
+      const blank = await page.context().newPage(), faint = [];
+      let read = 0;
+      for (const colorScheme of ["light", "dark"]) {
+        await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        for (const path of [...PAGES, "/next/clientes/?cliente=cl_sur", "/equipo/?rol=admin"]) {
+          await page.goto(origin + path);
+          await page.locator(".ok-topnav > ul > li > a:visible").first().waitFor();
+          for (const { name, contrast } of await readInBar(page, blank)) if (++read && contrast < 4.5) faint.push(`${path} ${colorScheme}: ${name} ${contrast}`);
+        }
+      }
+      assert.deepEqual(faint, []);
+      assert.ok(read >= 2 * 7 * 3, `it read ${read} names`);
     });
 
     open("the search finds a page of the whole list, a client, and a page by its former name", "/next/", async ({ page }) => {

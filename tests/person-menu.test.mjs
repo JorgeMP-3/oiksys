@@ -107,6 +107,9 @@ test("the place of Clientes has the look of its list from the first paint, and n
   const page = (more) => writeFrame('<div class="ok-topbar"></div><div data-ok-clients><!--ok:list--></div>', { person: { name: "Ana", role: "Admin" }, menu: [], foot: [], ...more });
   assert.equal(page({ list: true }), '<div class="ok-topbar" data-ok-ground="hero"></div><div data-ok-clients><section class="ok-list-area is-directory" aria-busy="true"></section></div>');
   assert.equal(page(), '<div class="ok-topbar"></div><div data-ok-clients></div>');
+  // The server says it of every page whose address names no client: one without that place keeps its bar, or its names would be white on white.
+  const other = '<div class="ok-topbar"></div><main></main>';
+  assert.equal(writeFrame(other, { person: { name: "Ana", role: "Admin" }, menu: [], foot: [], list: true }), other);
 });
 
 test("Todo lists first what a person uses, and last the administration and their account", () => {

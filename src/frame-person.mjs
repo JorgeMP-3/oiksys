@@ -88,7 +88,7 @@ export function writeFrame(html, { person, foot, search = false, list = false, d
     // Data, not a script: the browser never runs this type, and «<» cannot close it.
     data: `<script type="application/json" id="ok-data">${JSON.stringify({ ...data, ...(current === "perfil" ? { role: person.role } : {}), search }).replaceAll("<", "\\u003c")}</script>`,
   };
-  // Over the blue of the list, the names of the bar are light, as clients.js leaves them.
-  const page = list ? html.replace('<div class="ok-topbar">', '<div class="ok-topbar" data-ok-ground="hero">') : html;
+  // Over the blue of the list, the names of the bar are light, as clients.js leaves them. Only where the list has its place: in any other page they would be white on white.
+  const page = list && html.includes("<!--ok:list-->") ? html.replace('<div class="ok-topbar">', '<div class="ok-topbar" data-ok-ground="hero">') : html;
   return page.replace(/<!--ok:([a-z]+)-->/g, (mark, name) => marks[name] ?? mark);
 }
