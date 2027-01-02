@@ -109,7 +109,7 @@ export default catalogue({
       channelApart: "Se decide aparte, porque compara los perfiles del canal con los contactos del cliente.",
       apart: "Este permiso se da por separado.", lacksMail: "Para contestar, también tiene que poder leer tu correo.",
       left: (names, some) => `No se ha podido permitir ${names}.${some ? " Lo demás, sí." : ""}`, leftAll: "No se ha podido permitir nada. Prueba otra vez.",
-      summary: "Lee lo que sabemos de tus clientes, y lo que marques aquí. Nunca aprueba, envía ni borra, ni ve más que tú.", stays: "Lo que lea puede quedar en el chat.",
+      summary: "Lee lo que sabemos de tus clientes, y lo que marques aquí. Nunca aprueba, envía ni borra, ni ve más que tú.", stays: "Lo que lea llega a la empresa que hace ese programa, y puede quedar en el chat.",
       readFailed: "No se pudo confirmar el permiso. Vuelve a mirar la lista.",
       text: "Un agente es tu programa de inteligencia artificial. Entra con tu cuenta y nunca puede más que tú.", down: "Los agentes no responden ahora: no podemos saber cuáles tienes conectados.", list: "Conectados", connect: "Conectar tu agente", another: "Conectar otro agente", which: "Qué programa usas",
       select: "¿Qué programa usas?", other: "¿Qué otro programa usas?",

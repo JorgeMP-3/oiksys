@@ -10,7 +10,7 @@ The [rehearsal](installation-rehearsal.md) covered installation with invented ac
 
 ### Before the first real client
 
-Data protection asks for [five things that OikSys lacks](data-protection.md#what-oiksys-lacks). None of them is needed for the two weeks of the trial, which leave client data out.
+Data protection asks for [four things that OikSys lacks](data-protection.md#what-oiksys-lacks). None of them is needed for the two weeks of the trial, which leave client data out.
 
 ### Before activation
 
