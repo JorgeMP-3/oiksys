@@ -18,7 +18,7 @@ export function disagrees({ singular, plural, gender }) {
 
 // A masculine word that stands alone: «Todos», «Ver todos», «no lo incluyen», «archivarlo», «Sigue archivado». Nothing beside it
 // says what it names, so with a feminine noun each one has to be known (KNOWN): in «Obra: Todos» it named the works.
-const L = "(?<!\\p{L})", R = "(?!\\p{L})", NOUNS = "(?:módulos?|títulos?|vínculos?|capítulos?|artículos?|cálculos?|símbolos?|resultados?|estados?|lados?|contenidos?|periodos?|sentidos?|pedidos?|demasiados?|cuidado)";
+const L = "(?<!\\p{L})", R = "(?!\\p{L})", NOUNS = "(?:sábados?|módulos?|títulos?|vínculos?|capítulos?|artículos?|cálculos?|símbolos?|resultados?|estados?|lados?|contenidos?|periodos?|sentidos?|pedidos?|demasiados?|cuidado)";
 const END = `(?=$|[.,;:!?»)…]| (?:en|de|con|a|al|que|y|sin|para|por|o|si|cuando|no|se|te|ya|más|desde|hasta|es|está|están|son|sale|salen|ha|han|hay|tiene|tienen|sus?|tus?|el|la|los|las|le|lo)${R})`;
 const ALONE = `(?<!${L}(?:lo|algo|nada|de|lo más) )(?:todos|ninguno|algunos?|otros?|unos?|muchos|varios|cuántos|nuevos?|estos|esos|ellos|primeros?|últimos?|suyos?|tuyos?)${END}|(?<=${L}(?:a|de|con|por|para|en|sin) )(?:él|ellos)${R}`;
 const DONE = `(?!${NOUNS}${R})\\p{L}{2,}(?:ad|id)os?`, STATE = `(?:está|están|estar|esté|sigue|siguen|queda|quedan|ser|es|son|sido) ${DONE}${R}|^${DONE}$`;
