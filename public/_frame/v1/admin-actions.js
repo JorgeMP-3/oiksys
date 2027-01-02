@@ -1,7 +1,7 @@
 // OikSys frame v1 · everything Administración can change: where each thing is asked for, what is sent, how it is taken
 // back and why it was not done. One list for the panel, the menus and the questions. No DOM and no text
 // (tests/admin-state.test.mjs). A request is sent once: when nobody knows whether it was saved, the person checks.
-import { changed, invitationOffice, isUuid, levelOf, permitBack, permitChange, same, settingOf, thingOf, union, valueOf } from "./admin-model.js";
+import { changed, invitationAgent, invitationOffice, isUuid, levelOf, permitBack, permitChange, same, settingOf, thingOf, union, valueOf } from "./admin-model.js";
 import { changeProblem } from "./work-actions.js";
 import { URL_GITHUB } from "./admin-github.js";
 
@@ -58,8 +58,8 @@ const sameChange = (a, b) => same(a.clients, b.clients) && same(a.permitido, b.p
  */
 export const ACTIONS = {
   invite: { ask: (form, state) => {
-    const office = invitationOffice(state, form);
-    return [URLS.invites, { nombre: form.name.trim(), correo: form.email.trim().toLowerCase(), role: form.role, ...(office ? { office } : {}) }];
+    const office = invitationOffice(state, form), agent = invitationAgent(state, form)?.choice;
+    return [URLS.invites, { nombre: form.name.trim(), correo: form.email.trim().toLowerCase(), role: form.role, ...(office ? { office } : {}), ...(agent ? { agent } : {}) }];
   },
     missing: ({ name, email, role }) => (!name?.trim() ? "name" : !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email?.trim() ?? "") ? "email" : !role ? "role" : null) },
   send: { ask: invite("resend") }, resend: { ask: invite("resend") }, retry: { ask: invite("retry") }, cancelInvite: { ask: invite("cancel") },

@@ -38,7 +38,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     }
   };
   fromTab();
-  let state = { ...placeOf(address.search()), kind: "loading", filter: "", people: [], inPlane: [], roles: [], clients: [], archived: new Map(), permits: null, access: null, config: null, missing: [], has: {}, plane: undefined, form: null, done: null, focus: null,
+  let state = { ...placeOf(address.search()), kind: "loading", agentsDoor: where.agents === true, filter: "", people: [], inPlane: [], roles: [], clients: [], archived: new Map(), permits: null, access: null, config: null, missing: [], has: {}, plane: undefined, form: null, done: null, focus: null,
     record: { kind: "loading", rows: [], next: null }, reads: { kind: "loading", lines: [], total: 0, asked: { lines: [], total: 0 }, changes: { lines: [], total: 0 }, agents: [], clients: [], agent: "" }, topics: [], tokens: null, jev: null, github: null, programs: {}, connected: null, stale: false, admins: null, agentsPage: false, adoption: null, adoptionBack: false };
   let round = 0, readsRound = 0, bodies = {};
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
@@ -319,7 +319,7 @@ export function createAdmin({ read, send, address, me, where, kept = { get: () =
     readHere();
   }
   return {
-    start, go, topics, switchSetting, switchRole, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, programs, me, local, agentsDoor: where.agents === true, agentSince,
+    start, go, topics, switchSetting, switchRole, ask, change, pick, save, check, undo, one, agents, roles, readRecord, readReads, readsKind, readTokens, readJev, github, programs, me, local, agentsDoor: state.agentsDoor, agentSince,
     readConnected, state: () => state, filter: (filter) => set({ filter }), closeForm: () => set({ form: null }), dismiss: () => set({ done: null }), forget: () => set({ adoption: null }),
     /** The list of this view, by groups, with what was written in the filter. */
     groups() { const rows = found([...state.people, ...agents()], state.filter), of = new Map(); for (const row of rows) { const id = groupOf(row, state.permits, !locked(me, row, state.admins)); of.set(id, [...(of.get(id) ?? []), row]); } return of; },

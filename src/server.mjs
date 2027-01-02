@@ -355,7 +355,7 @@ export function createBffServer(config, { fetchImpl = fetch, now = Date.now, pro
   // Own login: only with config.oidc. Without it, the paths /auth/oidc/* do not exist and an OIDC session
   // already created stops being valid on its next request.
   const identities = config.oidc ? new IdentityMap({ db, now, owners: roles.owners }) : null;
-  const invitations = identities && config.accountsGateway ? new Invitations({ db, gateway: config.accountsGateway, roles,
+  const invitations = identities && config.accountsGateway ? new Invitations({ db, gateway: config.accountsGateway, roles, agents: Boolean(agents),
     issuer: config.oidc.client.issuer, now }) : null;
   const adoptedResends = invitations && config.adoptedResend === true ? new AdoptedResends({ db, gateway: config.accountsGateway,
     issuer: config.oidc.client.issuer, now }) : null;

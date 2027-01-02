@@ -49,7 +49,14 @@
 .ok-ask:has(.adm-clients) .ok-ask-end { position: sticky; bottom: calc(-1.5rem - 1px); margin-inline: -0.25rem; padding: 0.75rem 0.25rem; background: var(--ok-raised); }
 .ok-work .ok-fill .ok-pick:has(small) { padding-block: 0.5rem; }
 .ok-work .ok-fill .ok-pick small { color: var(--ok-fg-3); font-size: var(--ok-t-small); }
-.ok-panel .ok-fill .ok-pick small { display: block; }
+.ok-panel .ok-fill .ok-pick small, .adm-invite ~ .ok-pick small { display: block; }
+.adm-invite { display: grid; gap: var(--ask-gap); }
+@media (min-width: 45rem) {
+  .adm-invite { grid-template-columns: 2fr 3fr; }
+}
+@media (min-width: 45rem) and (max-height: 50rem) {
+  .ok-ask:has(.adm-invite) { --ask-gap: 0.75rem; --ask-top: 1.25rem; --ask-end: 1.25rem; }
+}
 .ok-pick:has(:disabled) { opacity: 0.6; }
 
 @media (max-width: 59.99rem) {

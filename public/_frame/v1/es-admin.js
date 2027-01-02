@@ -81,6 +81,8 @@ export default catalogue({
   // ── Questions and forms. Each one says to whom and what ──
   forms: {
     invite: { title: "Invitar a alguien", text: "Le llega un correo para crear su cuenta.", yes: "Enviar invitación", name: "Nombre", email: "Correo", role: "Puesto", pick: "Elige un puesto", guest: "De fuera del equipo. Solo ve lo suyo.",
+      prepare: "Permitir que su agente prepare cambios", readOnly: "Si no marcas la casilla, solo lee. La persona decide si aprueba cada cambio.", approve: "La persona tendrá que aprobar lo que prepare su agente.",
+      inherited: "Con este puesto, su agente ya puede preparar cambios para que la persona los apruebe.", closed: "Con este puesto no puede conectar un agente.",
       office: "Dar acceso a La oficina", about: "Podrá leer lo que el equipo ha escrito sobre cómo trabajamos.", reads: (what, of) => `Leerá ${what} ${of}.`, ownList: "Se quedará con una lista propia, sin La oficina. No verá automáticamente a quien se añada después." },
     denied: "sin acceso",
     opens: (sees, pages, invitation) => (sees.length || pages.length ? `${invitation ? "Con esta invitación" : "Con este puesto"} ve ${list([...new Set([...pages, ...sees])])}.` : "Este puesto todavía no da nada."),

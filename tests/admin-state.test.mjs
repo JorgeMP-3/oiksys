@@ -28,7 +28,7 @@ function page({ search = "", down = [], fail = null, more = {}, pages, local = t
   };
   let query = search, hash = "";
   const address = { search: () => query, hash: () => hash, push: (next) => (query = next), replace: (next) => { query = next; hash = ""; } };
-  return { server, admin: createAdmin({ read, send, address, kept, me, where: { agents, local, issuer: "", installed: ["crm"], uuid, pages } }), query: () => query, paste: (tab) => { [query, hash] = ["", tab]; } };
+  return { server, admin: createAdmin({ read, send, address, kept, me, where: { agents, local, issuer: "", installed: agents ? ["crm", "mcp"] : ["crm"], uuid, pages } }), query: () => query, paste: (tab) => { [query, hash] = ["", tab]; } };
 }
 const ana = (admin) => admin.state().people.find((one) => one.id === ANA);
 const give = (admin, clients) => { admin.pick(null, { target: ana(admin), give: true }); admin.pick("crm"); admin.change({ clients }); };
@@ -174,6 +174,30 @@ test("each view says what it lacks, and reading again brings it back", async () 
   down.length = 0;
   await admin.start();
   assert.deepEqual(admin.lacks(), { down: [], factor: false });
+});
+
+test("preparing changes is an explicit choice for a team role that only grants reading", async () => {
+  const mcp = { leer: "*" }, more = {
+    "/api/admin/permisos": () => ({ schema_version: "oiksys.permisos.v1", version: 5, actions: ["leer", "editar"],
+      apps: [{ id: "mcp", label: "Agentes" }], templates: { studio: { mcp }, admin: { mcp } } }),
+  };
+  const invite = async (prepare, role = "studio", options = {}) => {
+    const { admin, server } = page({ agents: true, more, ...options });
+    await admin.start();
+    admin.ask("invite", { name: "Nora", email: "nora@example.test", role, prepare });
+    await admin.save();
+    return server.writes.at(-1)[2].agent;
+  };
+  assert.equal(await invite(), undefined);
+  assert.deepEqual(await invite(true), { prepare: true, version: 5 });
+  assert.equal(await invite(true, "client"), undefined);
+  assert.equal(await invite(true, "admin", { me: { id: ME, role: "admin", owner: false } }), undefined);
+  assert.equal(await invite(true, "studio", { agents: false }), undefined);
+  mcp.editar = "*";
+  assert.equal(await invite(true), undefined);
+  mcp.leer = [];
+  delete mcp.editar;
+  assert.equal(await invite(true), undefined);
 });
 
 test("the invitation offers one office to the team only, with the choice and the versions the inviter saw", async () => {

@@ -97,7 +97,7 @@ def test_what_it_proposes_waits_for_the_person_and_the_answer_says_that_nothing_
 
 def test_what_the_portal_refuses_is_said_with_what_to_do(use, board):
     for refusal, result, words in ((no(409, 'too_many_waiting', waiting=20, limit=20), 'too_many_waiting', '20 wait already'), (no(404, 'text_not_found', place=0), 'no_such_text', 'In fact 1'),
-                                   (no(403, 'agent_only_reads'), 'not_allowed', '«Agentes», «Editar»'), (no(403, 'not_theirs_to_write'), 'not_allowed', '«Lo que sabemos», «Escribir»')):
+                                   (no(403, 'agent_only_reads'), 'not_allowed', '«Proponerle cambios»'), (no(403, 'not_theirs_to_write'), 'not_allowed', '«Lo que sabemos», «Escribir»')):
         board.says['propose'] = refusal
         said = use(facts=[FACT])
         assert (said['result'], 'Nothing was proposed' in said['message'], words in said['message']) == (result, True, True), said

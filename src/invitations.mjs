@@ -18,8 +18,8 @@ const check = (ok, status, code, field) => { if (!ok) throw new InvitationError(
 const expiry = result => Number.isSafeInteger(result.expires_at) && result.expires_at > 0 ? result.expires_at : null;
 
 export class Invitations {
-  constructor({ db, gateway, roles, issuer, now = Date.now }) {
-    this.db = db; this.gateway = gateway; this.roles = roles; this.issuer = issuer; this.now = now;
+  constructor({ db, gateway, roles, issuer, agents = false, now = Date.now }) {
+    this.db = db; this.gateway = gateway; this.agents = agents; this.roles = roles; this.issuer = issuer; this.now = now;
   }
   async list() {
     const rows = await this.db.query(`SELECT v.id, v.user_id, v.name, v.email, v.role,
@@ -130,25 +130,35 @@ export class Invitations {
     }
     return required;
   }
-  /** Only a choice made in the invitation form. The role and both lists are still the ones the inviter saw.
-   * A personal list replaces the role's list, so keep its other entries and write only the exceptions needed. */
-  async office(tx, actor, user, role, { id, read, version, revision }) {
+  /** Check both choices against the same snapshot, before either changes the permission version. */
+  async choices(tx, actor, user, role, office, agent) {
     const permissions = this.roles.permissions;
     check(await this.roles.mayManage(tx, actor, { people: [user] }), 403, "forbidden");
+    const version = await permissions.version(tx);
+    check((!office || office.version === version) && (!agent || agent.version === version), 409, "version_conflict");
+    const { tree, invalid } = await permissions.templateRows(tx, role), template = tree[role];
+    const changes = office ? await this.office(tx, actor, user, template, invalid, office) : [];
+    if (agent) {
+      check(template?.mcp?.leer === "*" && !invalid.some(one => one.app === "mcp" && ["leer", "editar"].includes(one.action)), 409, "version_conflict");
+      if (template.mcp.editar !== "*") changes.push({ kind: "persona", subject: user, app: "mcp", action: "editar", clients: "*" });
+    }
+    if (changes.length) await permissions.write(tx, actor, changes, {}, {}, []);
+  }
+  /** A personal list replaces the role's list, so keep its other entries and write only the exceptions needed. */
+  async office(tx, actor, user, template, invalid, { id, read, revision }) {
+    const permissions = this.roles.permissions;
     const [listed, known] = await permissions.reaches(actor, [["clientes", "leer"], ["context", "leer"]], tx);
     check(listed.has(id) && known.has(id), 403, "forbidden");
     const active = await tx.query("SELECT id, name FROM oiksys_clients WHERE state='active'"), offices = active.filter(one => one.name === OFFICE);
     const [registry] = await tx.query("SELECT revision FROM oiksys_client_registry");
-    check(offices.length === 1 && offices[0].id === id && revision === Number(registry.revision) && version === await permissions.version(tx), 409, "version_conflict");
-    const { tree, invalid } = await permissions.templateRows(tx, role);
+    check(offices.length === 1 && offices[0].id === id && revision === Number(registry.revision), 409, "version_conflict");
     check(!invalid.some(one => ["clientes", "context"].includes(one.app) && one.action === "leer"), 409, "version_conflict");
     const projects = await tx.query("SELECT project_id FROM oiksys_plane_owners WHERE client_id=$1", [id]);
-    const changes = officeChanges(tree[role], { id, read }, active, new Map(projects.map(row => [row.project_id, id]))).map(change => {
+    return officeChanges(template, { id, read }, active, new Map(projects.map(row => [row.project_id, id]))).map(change => {
       const { app } = change, clients = scope(app, change.clients);
       check(clients, 400, "invalid_invitation", "office");
       return { kind: "persona", subject: user, app, action: "leer", clients };
     });
-    if (changes.length) await permissions.write(tx, actor, changes, {}, {}, []);
   }
   /** `later`: only the person, prepared. Their first mail is asked for apart (`release`). */
   async create(actor, body, authorized, { later = false } = {}) {
@@ -158,7 +168,9 @@ export class Invitations {
     check(typeof correo === "string" && correo.length <= 254 && EMAIL.test(correo), 400, "invalid_invitation", "correo");
     const guest = role === "client";
     check(this.roles.matrix.roles.some(r => r.id === role) && (!guest || !SERVICES.plane), 400, "invalid_invitation", "role");
-    const { office } = body;
+    const { office, agent } = body;
+    if (Object.hasOwn(body, "agent")) check(this.agents && !guest && !later && agent?.prepare === true
+      && Number.isSafeInteger(agent.version) && Object.keys(agent).length === 2, 400, "invalid_invitation", "agent");
     if (Object.hasOwn(body, "office")) check(!guest && !later && typeof office?.id === "string" && CLIENT_ID.test(office.id)
       && typeof office.read === "boolean" && Number.isSafeInteger(office.version) && Number.isSafeInteger(office.revision)
       && Object.keys(office).length === 4, 400, "invalid_invitation", "office");
@@ -188,7 +200,7 @@ export class Invitations {
       if (!guest) {
         await tx.run("INSERT INTO role_assignments (user_id,role,confirmed_by,updated_at) VALUES ($1,$2,$3,$4)", [userId, role, actor.id, now]);
         await tx.run("INSERT INTO role_audit (actor_id,target_id,previous_role,new_role,confirmed_at) VALUES ($1,$2,NULL,$3,$4)", [actor.id, userId, role, now]);
-        if (office) await this.office(tx, actor.id, userId, role, office);
+        if (office || agent) await this.choices(tx, actor.id, userId, role, office, agent);
       }
       await tx.run(`INSERT INTO invitations (id,user_id,name,email,role,actor,state,operation_id,next_attempt,created,updated,plane_requested)
         VALUES ($1,$2,$3,$4,$5,$6,$9,$1,$7,$7,$7,$8)`, [id, userId, nombre.trim(), correo, role, actor.id, now, planeRequested, later ? "prepared" : "pending"]);
