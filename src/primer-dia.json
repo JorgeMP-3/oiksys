@@ -86,7 +86,7 @@
   },
   {
     "titulo": "Entrar cada día",
-    "cambia": "La página que hay entre la puerta y tu Inicio. Pide lo mismo que hoy, con el aspecto de las demás, y dice qué hacer si has perdido la contraseña o el móvil.",
+    "cambia": "La página que hay entre la puerta y tu Inicio. Pide lo mismo que antes, con el aspecto de las demás, y dice qué hacer si has perdido la contraseña o el móvil.",
     "hoy": "hoy/entrar-d.png",
     "abre": "entrar.html"
   },
