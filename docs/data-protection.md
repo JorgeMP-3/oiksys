@@ -26,7 +26,7 @@ What a person talks about with their agent is not in OikSys.
 
 | Who receives it | What | When |
 |---|---|---|
-| **The maker of each person's agent,** such as Anthropic or OpenAI | What that agent reads: clients, contacts, tasks and appointments, and mail only if its person allowed it apart | At each read. It may stay in that chat, in the account of its person |
+| **The maker of each person's agent,** such as Anthropic or OpenAI | What that agent reads: clients, contacts, tasks and appointments, and mail only if its person allowed it apart | At each read. It may stay in that chat, in the account of its person. Mi perfil says both beside what its person allows |
 | **The program where a change is made:** a mailbox, Plane, Slack or Telegram | What that person approved, with those words | After their yes |
 | **Whoever carries the notices,** by mail or Telegram | [One sentence and a link](contracts/oiksys-work-notices-v1.md), without names | When something has waited for ten minutes |
 | **Whoever watches the server** | [That it works, or what is wrong](fall-notice.md#what-leaves-the-server) | Every few minutes |
@@ -62,5 +62,4 @@ The authority published [guidance on agents](https://www.aepd.es/guias/orientaci
 | **A term for its records,** that whoever administers chooses. What is older is erased | The first real client, to choose it. Erasing can come later, before that term passes |
 | **Erasing somebody who left:** their name, address and photo. What they wrote stays, without saying who | The first one who asks |
 | **A link to the privacy notice of the company,** on the page to sign in and in Mi perfil | The first person from outside the team who signs in |
-| **Mi perfil says** that what an agent reads may stay in the chat, and not that it reaches the maker of that program | The first real client |
 | **A ceiling of clients** that one agent may read in an hour | The end of the two weeks, with their numbers. In the invented agency the most was two |
