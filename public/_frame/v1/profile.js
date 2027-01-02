@@ -37,7 +37,7 @@ addEventListener("popstate", profile.moved);
 // Whoever comes back from saying yes in another tab finds their agent here, without asking for it.
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) profile.closeCard();
-  else if (profile.state().agents.kind === "ready") profile.readAgents();
+  else if (profile.state().agents.kind === "ready") { profile.readCan(); profile.readAgents(); }
   else if (profile.state().open === "registro") profile.readAgentReads();
 });
 addEventListener("pagehide", profile.closeCard);

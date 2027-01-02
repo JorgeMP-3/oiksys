@@ -654,10 +654,27 @@ def test_missing_permissions_explain_a_change_without_offering_it_or_naming_anyo
     assert answer['missing_permissions'] == [labels] and answer['changes'] == []
     assert 'administrator' in answer['message'] and 'company has disabled' in answer['message']
     assert HIDDEN not in str(answer) and MARTA not in str(answer)
+    change = {key: labels[key] for key in ('app', 'purpose')}
+    result['agent_read_only'] = {'changes': [{**change, 'person': MARTA, 'client': HIDDEN, 'id': HIDDEN, 'input': {}}], 'search': False}
+    both = discovery()['structuredContent']
+    assert both['agent_read_only'] == [change] and both['missing_permissions'] == [labels] and both['changes'] == []
+    assert 'same request' in both['message'] and 'quién administra' not in both['message']
+    assert HIDDEN not in str(both) and MARTA not in str(both)
+    result['agent_read_only']['search'] = True
     result['missing_permissions'] = [{**labels, 'permission': {'client': HIDDEN}}]
     assert discovery()['isError']
     del result['missing_permissions']
-    assert 'missing_permissions' not in discovery()['structuredContent']
+    limited = discovery()['structuredContent']
+    assert 'missing_permissions' not in limited and limited['agent_read_only'] == [change]
+    message = limited['message']
+    assert 'can only read' in message and 'search_oiksys with words="quién administra"' in message
+    steps = ['«Administración»', '«Personas»', '«Su agente»', '«Cambiar»', '«Proponerle cambios»', '«Mi perfil»', '«Tu agente»', '«Preparar cambios»', '«Permitir»']
+    assert [message.index(step) for step in steps] == sorted(message.index(step) for step in steps)
+    for wrong in ({'search': 1, 'changes': [change]}, {'search': True, 'changes': []}, {'search': True, 'changes': [{'app': HIDDEN}]}):
+        result['agent_read_only'] = wrong
+        assert discovery()['isError']
+    del result['agent_read_only']
+    assert 'agent_read_only' not in discovery()['structuredContent']
 
 
 def test_a_client_that_is_not_found_is_said_as_that_and_the_one_that_was_read_by_its_whole_name(client, ask, monkeypatch):

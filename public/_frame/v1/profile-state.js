@@ -22,7 +22,7 @@ const good = (answer) => answer?.status >= 200 && answer.status < 300;
  */
 export function createProfile({ read, send, session, address, about, data = {} }) {
   const listeners = new Set(), waiting = { kind: "loading" };
-  let agentsRun = 0, readsRun = 0, pendingRun = 0;
+  let canRun = 0, agentsRun = 0, readsRun = 0, pendingRun = 0;
   let state = { open: openOf(address.search()), ready: false, session: null, profile: waiting, can: waiting, clients: waiting, keys: about.local ? { kind: "off" } : waiting, whatsapp: null, agents: waiting, agentReads: waiting, doubt: null, pending: { rows: [] }, secret: null, busy: null, problem: null, done: null, focus: null };
   const set = (change) => { state = { ...state, ...change }; for (const tell of listeners) tell(); };
   const quiet = (url) => read(url).then((body) => ({ status: 200, body }), (error) => ({ status: error?.status ?? 0, body: null }));
@@ -41,11 +41,13 @@ export function createProfile({ read, send, session, address, about, data = {} }
   // ── What is read ──
   const readProfile = async () => { const { status, body } = await quiet(PROFILE); set({ profile: status === 200 ? { kind: "ready", value: body?.profile ?? null } : { kind: "down" } }); };
   async function readCan() {
+    const run = ++canRun;
     await known;
     if (state.can.kind === "down") set({ can: waiting });
     const [clients, permissions, tools] = await Promise.all([quiet("/api/bff/v1/my-clients"),
       quiet("/api/bff/v1/profile-permissions").then(answer => answer.status === 404 ? quiet("/api/bff/v1/my-permissions") : answer),
       state.session?.capabilities?.herramientas === false ? null : quiet("/api/bff/v1/my-tools")]);
+    if (run !== canRun) return;
     set({ clients: clients.status === 200 && Array.isArray(clients.body?.clients) ? { kind: "ready", items: clients.body.clients } : { kind: "down" },
       // Without Plane the answer still names the applications of the product: the ones this person cannot use are not said.
       can: permissionsView({ permissions, tools, clients, alone: about.local, agents: state.session?.capabilities?.agents === true || !about.local }) });

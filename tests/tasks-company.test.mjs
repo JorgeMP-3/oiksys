@@ -725,6 +725,12 @@ test("the agent can explain a missing permission only for a program this person 
   const known = await list(mine);
   assert.deepEqual(known.missing_permissions, [required, { ...required, purpose: "Preparar una tarea nueva, para mí o para otra persona" }]);
   assert.deepEqual(known.changes, []);
+  assert.equal(known.agent_read_only, undefined, "the connection itself only reads");
+  mine.areas.mcp = "write";
+  const both = await list(mine);
+  assert.ok(both.agent_read_only.changes.some(one => one.purpose === known.missing_permissions[1].purpose));
+  assert.deepEqual(both.missing_permissions, known.missing_permissions);
+  mine.areas.mcp = "read";
   assert.deepEqual(await list(other), empty);
   assert.deepEqual(await list(theirs), { ...empty, not_allowed: [...LOOKS, TEAM_ACTIVITY, OPEN, TEAM] });
   assert.equal(plane.asked.length, before);

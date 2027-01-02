@@ -17,7 +17,7 @@ export const leftOf = ({ left, some }) => problemLine(some || left.length === 1 
 export const inGroup = (problem, one, proposal) => problem?.kind === "left" && problem.agent === one.id && problem.proposal === proposal;
 
 /** Two groups for each agent. When a group has no decision yet, leave it open to choose. */
-export function grantView(profile, redraw) {
+export function grantView(profile, redraw, readOnly) {
   const unfolded = new Map(), wide = matchMedia("(min-width: 2200px) and (min-height: 900px)");
   let cutting = null, lastPress = null, held = null;
   // A fast reply can arrive before the second half of a double press.
@@ -103,10 +103,19 @@ export function grantView(profile, redraw) {
     // A connection with wider or narrower access still needs its own explanation.
     const usual = may && rows.length && ["read", "write"].includes(one.areas.mcp) && one.areas.context === "read"
       && Object.entries(one.areas).every(([area, level]) => ["mcp", "context"].includes(area) || level === "none");
+    // The consent on the connection cannot give the person a permission that their account lacks.
+    const writes = state.can.rows?.find(row => row.id === "mcp")?.cells.find(cell => cell.action === "editar")?.scope;
+    const summary = () => {
+      if (may && one.areas.mcp === "write" && writes !== "yes") {
+        if (writes === "no") return readOnly();
+        return state.can.kind === "loading" ? nothing : d.unknownAccess;
+      }
+      return usual ? d.summary : mayDo(one, may);
+    };
     const toRead = rows.filter(row => !row.proposal).sort((a, b) => apart(a) - apart(b)), toPrepare = rows.filter(row => row.proposal);
     return html`<section class="ok-lets" data-key=${one.id}>
       <header><h3 tabindex="-1">${d.heading}${several ? " · " + quoted(one.program) : ""}</h3>
-        <p>${usual ? d.summary : mayDo(one, may)}</p>
+        <p>${summary()}</p>
         ${several ? html`<p>${d.since(when(one.since))}. ${one.used === null ? d.never : d.used(when(one.used))}.</p>` : nothing}
         ${one.goesTo ? html`<p>${d.from(one.goesTo)}</p>` : nothing}
         <p class="ok-sr">${one.goesTo ? nothing : d.device} ${one.verified ? nothing : d.unverified}

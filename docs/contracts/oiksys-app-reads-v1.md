@@ -21,6 +21,18 @@ by the hint. Only `changes` lists callable changes. The connector asks the agent
 administrator grants the named permission. Missing consent or a read-only connection alone never
 implies the person lacks an application permission.
 
+**When the account only lets an agent read.** A connection that accepts proposals (`mcp: write`) whose
+person lacks `mcp.editar` can receive `agent_read_only` from the portal. Its `changes` contains only
+`{app, purpose}` labels for enabled programs already visible on that connection. For a change within
+a client, at least one active client must be visible to the person in both Clientes and the application
+and covered by the change permission. If the person lacks that permission too, the corresponding
+`missing_permissions` entry supplies the second label to request at the same time. Neither list grants access.
+
+The connector returns these labels as `agent_read_only` and explains both steps in `message`. An administrator
+can enable «Proponerle cambios» in Personas, then the person can allow the particular change in «Mi perfil»,
+«Tu agente». The portal's `search` boolean lets the connector suggest [looking up who can grant it](oiksys-agent-search-v1.md)
+only when search is on and this connection has the separate consent to search. Discovery contains no names.
+
 **What its person has not allowed yet.** Discovery adds `not_allowed`, one `{app, purpose}` for each thing that this person may allow
 to this connection and has not: the same lines, with the same words, that «Mi perfil», «Tu agente», offers them with «Permitir», the
 search of the portal among them. It comes also when nothing is allowed. What the person may not do is not there, nor what a connection

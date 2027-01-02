@@ -235,6 +235,7 @@ test('of the team, whoever administers finds everybody; the rest, only who admin
     await f.server.db.run("INSERT INTO role_assignments VALUES ($1, 'admin', $2, 0)", [id, OWNER]); }
   const listed = (await (await f.request('/api/bff/v1/administrators', await f.signIn(ANA))).json()).administrators.map(({name}) => name);
   assert.equal(listed.length, 10);
+  assert.deepEqual((await found(ANA, 'quién administra')).map(one => one.titulo), listed);
   assert.deepEqual((await found(ANA, 'dora')).map(one => one.titulo), listed.filter(name => name.startsWith('Dora')));
   assert.deepEqual([await found(ANA, 'dora k'), (await found(OWNER, 'dora k')).map(one => one.titulo)], [[], ['Dora K']], 'the eleventh, only for whoever administers');
 });

@@ -1,5 +1,6 @@
 // Search adapters query their owners on every request; they never build an index.
 import { mayUse } from './tools.mjs';
+import T from './es.mjs';
 import { SERVICES } from './installation.mjs';
 import { LOOK, lookOf, seenClients } from './my-clients.mjs';
 import { teamNow, toAsk } from './administrators.mjs';
@@ -155,7 +156,8 @@ export function searchAdapters({permissions, context, tools, toolPermission: too
       const {roles} = permissions, words = wordsOf(read(asking.query)), all = asking.identity.can_manage_roles === true;
       const team = await teamNow(tx, roles.membership, roles, {out:all});
       // The same names that they read there, and neither an identifier nor a photo, whose address has it.
-      if (!all) return toAsk(team, roles, asking.identity).filter(({name}) => matches(words, fold(name))).map(({name}) => ({tipo:'persona', titulo:name, administra:true, url:`${PAGES.guias}?abrir=falta`}));
+      const askingWho = fold(read(asking.query).trim()) === fold(T.agentSearch.administrators);
+      if (!all || askingWho) return toAsk(team, roles, asking.identity).filter(({name}) => askingWho || matches(words, fold(name))).map(({name}) => ({tipo:'persona', titulo:name, administra:true, url:`${PAGES.guias}?abrir=falta`}));
       const label = id => roles.matrix.roles.find(role => role.id === id)?.label ?? '';
       const found = team.filter(person => matches(words, fold(person.name + ' ' + label(person.role)))).slice(0, SEARCH_LIMIT + 1);
       const photos = await photosOf(tx, found.map(({id}) => id));

@@ -12,6 +12,52 @@ const noted = (visits, client) => visits.list({ from: TODAY, days: 7, reads: new
 /** What Citas has that day, as the person reads it there. */
 const agenda = async (member) => (await member(APP + "lista?desde=" + DAY)).body.items;
 
+test("for a visible appointment, explain the account permission before the agent's own consent", async t => {
+  const { wire, agent, db, a, b, member, prepare, put, consent, turn } = await open(t);
+  const list = async (one = agent) => (await wire.ask(one, "app-reads/v1/list")).body;
+  const { reads, proposals } = (await member(AGENTS)).body.agents[0];
+  const changes = proposals.filter(one => [MAKE, MOVE].includes(one.id)).map(({ app, purpose }) => ({ app, purpose }));
+  const allow = async (id, method = "PUT") => assert.equal((await member(AGENTS + "/" + agent.id + "/reads/" + reads.find(one => one.id === id).stamp, method)).status, 200);
+  assert.equal((await consent("DELETE")).status, 200);
+  await put([grant("editar", [], "mcp")]);
+  assert.equal((await list()).agent_read_only, undefined);
+  await allow("appointments.next@1");
+  const limited = await list();
+  assert.deepEqual(limited.agent_read_only, { changes, search: false });
+  assert.deepEqual([limited.changes, limited.missing_permissions, await prepare()], [[], undefined, hidden]);
+  const other = await wire.connect(db, ANA);
+  other.areas.mcp = "write";
+  assert.equal((await list(other)).agent_read_only, undefined);
+  // Names only come back on a separate, consented search. The list itself never names anybody.
+  const ask = () => wire.ask(agent, "app-reads/v1/search", { words: "quién administra" });
+  assert.deepEqual(await ask(), hidden);
+  await allow("oiksys.search@1");
+  assert.deepEqual((await list()).agent_read_only, { changes, search: true });
+  const { administrators } = (await member("/api/bff/v1/administrators")).body;
+  assert.ok(administrators.length);
+  assert.deepEqual((await ask()).body.found, administrators.map(({ name }) => ({
+    kind: "person", title: name, administers: true, url: "/next/guias/?abrir=falta"
+  })));
+  await allow("oiksys.search@1", "DELETE");
+  assert.deepEqual(await ask(), hidden);
+  assert.deepEqual((await list()).agent_read_only, { changes, search: false });
+  await turn(false);
+  assert.equal((await list()).agent_read_only, undefined);
+  await turn(true);
+  await put([grant("leer", [a, b], "clientes"), grant("editar", [b])]);
+  assert.equal((await list()).agent_read_only, undefined, "no common client");
+  await put([grant("editar", [])]);
+  const both = await list();
+  assert.deepEqual(both.agent_read_only, { changes, search: false });
+  assert.deepEqual(both.missing_permissions, changes.map(row => ({ ...row, permission: "Apuntar y anular citas" })));
+  await put([grant("editar", "*", "mcp"), grant("editar", [a])]);
+  const next = await list();
+  assert.equal(next.agent_read_only, undefined);
+  assert.ok(next.not_allowed.some(one => one.id === MAKE));
+  assert.equal((await consent("PUT")).status, 200);
+  assert.equal((await prepare()).body.result, "prepared");
+});
+
 test("its person reads client, day, hour and what for, and one yes makes it once, noted by them", async t => {
   const { wire, agent, db, a, owner, member, prepare, lists, yes, ended } = await open(t);
   // A line of its own: whoever has allowed one of them has not allowed the other.
