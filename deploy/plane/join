@@ -1,0 +1,56 @@
+#!/bin/bash
+# Inside the portal instance. The input directory comes from the operator over a trusted channel.
+set -euo pipefail
+kit=$(dirname "$(realpath "$0")")
+cd /var/lib/oiksys
+src=${1:?absolute path to the connection directory or --check}
+# Require private routing and a Tareas that understands waits, finishes and sign-in-safe task links.
+(cd release/deploy/server && python3 -B - "$kit/es.json" <<'PY'
+import json
+import re
+import subprocess
+import sys
+version = json.load(open("../plane-tasks/oiksys-modulo.json"))["version"]
+if (not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or tuple(map(int, version.split("."))) < (1, 7, 2)
+        or b"--private-outside" not in subprocess.check_output(["./oiksys", "add-app", "--help"])):
+    raise SystemExit(json.load(open(sys.argv[1]))["tasks"])
+PY
+)
+test ! -L private-outside
+test ! -L private-outside/plane-tasks
+if [[ ${2-} != kinds ]]; then
+    test "$#" -eq 1
+    test ! -e applications/plane-tasks
+    test ! -e private-outside/plane-tasks
+    if [[ $src == --check ]]; then exit 0; fi
+fi
+test -f "$src/root.crt"
+read -r host ip slug < "$src/target"
+[[ $host =~ ^[a-z0-9.-]+$ && $ip =~ ^[0-9.]+$ && $slug =~ ^[a-z][a-z0-9-]*$ ]]
+if [[ ${2-} == kinds ]]; then
+    # Only after all projects have both completed states. Ask the running reader
+    # to validate the exact bytes before publishing them in a single rename.
+    cmp release/deploy/plane-tasks/oiksys-modulo.json site/modules/plane-tasks/oiksys-modulo.json
+    cmp "$src/root.crt" private-outside/plane-tasks/root.crt
+    cmp <(printf '%s %s\n' "$host" "$ip") private-outside/plane-tasks/host
+    test ! -e applications/plane-tasks/data/kinds.json
+    docker exec -i oiksys-app-plane-tasks-1 node --input-type=module -e '
+      import { readKinds, FILE } from "/server/kinds.mjs";
+      import { readFileSync, writeFileSync, renameSync } from "node:fs";
+      const text = readFileSync(0, "utf8");
+      readKinds(text);
+      writeFileSync(FILE + ".new", text, {flag: "wx", mode: 0o644});
+      renameSync(FILE + ".new", FILE);' < "$src/kinds.json"
+    docker exec oiksys-app-plane-tasks-1 node /server/kinds.mjs
+    exit 0
+fi
+curl -fsS --noproxy '*' --cacert "$src/root.crt" --resolve "$host:443:$ip" "https://$host/api/instances/" |
+  python3 -c 'import json,sys; data=json.load(sys.stdin); sys.exit(0 if data["instance"]["is_setup_done"] and not data["config"]["enable_signup"] and data["config"]["is_workspace_creation_disabled"] else 1)'
+release/deploy/server/oiksys backup "/root/before-plane-$(date +%Y%m%d-%H%M%S).tar.gz"
+install -d -m 700 private-outside/plane-tasks
+printf '%s %s\n' "$host" "$ip" > private-outside/plane-tasks/host
+install -m 644 "$src/root.crt" private-outside/plane-tasks/root.crt
+release/deploy/server/oiksys add-app release/deploy/plane-tasks --roles admin member --outside "https://$host/$slug" --private-outside
+docker exec oiksys-way-out-plane-tasks-1 node -e '
+  fetch(new URL("/api/instances/",process.env.OIKSYS_OUTSIDE),{redirect:"error",signal:AbortSignal.timeout(5000)})
+    .then(r=>r.json()).then(data=>{if(!data.instance.is_setup_done || data.config.enable_signup)process.exit(1)})'

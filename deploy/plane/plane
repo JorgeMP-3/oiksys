@@ -1,0 +1,255 @@
+#!/usr/bin/python3 -B
+"""Run as root in a dedicated, unprivileged system container."""
+import argparse
+import datetime
+import fcntl
+import getpass
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import subprocess
+import sys
+import time
+from board import read, tasks, TEXT
+from stack import compose, ROOT, HERE, GATEWAY, FRONT, APP, BASE
+
+STORE = ROOT / "plane.creds"
+BOARD = ROOT / "board.json"
+KINDS = ROOT / "kinds.json"
+VERSION = ROOT / "version"
+DUMP = ROOT / "plane.dump"
+CA = ROOT / "tls/caddy/pki/authorities/local/root.crt"
+UNIT = Path("/etc/systemd/system")
+HOOK = Path("/etc/oiksys/backup-pre")
+stage = "start"
+
+
+def run(*cmd, **kwargs):
+    return subprocess.run(cmd, check=True, **kwargs)
+
+
+def atomic(path, content, mode=0o600):
+    temp = path.with_suffix(path.suffix + ".new")
+    with temp.open("wb") as target:
+        target.write(content)
+        os.fchmod(target.fileno(), mode)
+        os.fsync(target.fileno())
+    temp.replace(path)
+
+
+def dc(*args, **kwargs):
+    return run("docker", "compose", "--project-name", "plane", "--env-file", "/dev/null",
+               "-f", ROOT / "compose.json", *args, **kwargs)
+
+
+def phase(label):
+    global stage
+    stage = label
+    print(label, flush=True)
+
+
+def config(data, version):
+    atomic(ROOT / "compose.json", json.dumps(compose(data, version)).encode())
+    env = run("systemd-creds", "decrypt", STORE, "-", stdout=subprocess.PIPE).stdout
+    os.environ.update(json.loads(env))
+
+
+def socket_unit(name, listen, destination):
+    # All listeners live outside Docker. The internal bridge has no route out.
+    unit = UNIT / ("plane-" + name)
+    atomic(unit.with_suffix(".service"), f"""[Unit]
+After=docker.service
+[Service]
+DynamicUser=yes
+NoNewPrivileges=yes
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd {destination}
+""".encode(), 0o644)
+    atomic(unit.with_suffix(".socket"), f"""[Socket]
+FreeBind=true
+ListenStream={listen}
+[Install]
+WantedBy=sockets.target
+""".encode(), 0o644)
+    run("systemctl", "daemon-reload")
+    run("systemctl", "enable", "--now", unit.name + ".socket")
+
+
+def wait(*cmd, seconds=180):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            return run(*cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=4).stdout
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            time.sleep(1)
+    raise TimeoutError(stage)
+
+
+def db_ready():
+    dc("up", "-d", *BASE)
+    name = dc("ps", "-q", "plane-db", stdout=subprocess.PIPE).stdout.decode().strip()
+    wait("docker", "exec", name, "pg_isready", "-h", "127.0.0.1", "-U", "plane")
+
+
+def check(data):
+    phase("HTTPS")
+    host = data["host"]
+    response = wait("curl", "--max-time", "3", "--noproxy", "*", "--fail", "--silent",
+                    "--resolve", f"{host}:443:{FRONT}", "--cacert", CA, "https://" + host + "/api/instances/")
+    info = json.loads(response)
+    flags = info["config"]
+    expected = dict(enable_signup=False, is_workspace_creation_disabled=True, has_llm_configured=False,
+                    has_unsplash_configured=False, is_magic_login_enabled=True, is_smtp_configured=True,
+                    is_email_password_enabled=False, file_size_limit=data["file_limit_mib"] * 1024**2)
+    if (any(flags.get(k) != v for k, v in expected.items()) or info["instance"]["is_telemetry_enabled"]
+            or not info["instance"]["is_setup_done"]):
+        raise ValueError("configuration")
+    running = dc("ps", "--status", "running", "--services", stdout=subprocess.PIPE).stdout.decode().split()
+    if not set(BASE + APP) <= set(running):
+        raise RuntimeError("services")
+    print(TEXT["ready"])
+
+
+def backup():
+    phase("pg_dump")
+    tmp = DUMP.with_suffix(".partial")
+    with tmp.open("wb") as target:
+        dc("exec", "-T", "plane-db", "pg_dump", "-Fc", "-U", "plane", "plane", stdout=target)
+        os.fsync(target.fileno())
+    with tmp.open("rb") as source:
+        dc("exec", "-T", "plane-db", "pg_restore", "--file=/dev/null", stdin=source)
+    tmp.replace(DUMP)
+
+
+def empty():
+    if subprocess.run(["docker", "compose", "version"], stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL).returncode:
+        raise SystemExit(TEXT["compose"])
+    for resource in ("volume", "network", "container"):
+        if run("docker", resource, "ls", "-q", "--filter", "label=com.docker.compose.project=plane",
+               stdout=subprocess.PIPE).stdout.strip():
+            raise SystemExit(TEXT["exists"])
+    if HOOK.exists():
+        raise SystemExit(TEXT["new"])
+
+
+def eligible(version):
+    if version == "1.5.3" and datetime.date.today() < datetime.date(2027, 1, 4):
+        raise SystemExit(TEXT["early"])
+
+
+def seed(data, password=None, make_board=True):
+    if KINDS.exists():
+        raise SystemExit(TEXT["exists"])
+    phase("board" if make_board else "workspace")
+    dc("exec", "-T", "api", "python", "manage.py", "shell", "-c", "exec(open('/seed.py').read())",
+       input=json.dumps([data, password, make_board]).encode(), stdout=subprocess.DEVNULL)
+    dc("exec", "-T", "api", "python", "manage.py", "clear_cache")
+    if make_board:
+        atomic(KINDS, json.dumps(tasks(data)).encode())
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=["validate", "install", "board", "backup", "restore", "upgrade", "check"])
+    parser.add_argument("file", nargs="?")
+    parser.add_argument("--version", choices=["1.5.1", "1.5.3"], default="1.5.1")
+    parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--password-stdin", action="store_true")
+    parser.add_argument("--defer-board", action="store_true")
+    parser.add_argument("--relay-ca", type=Path)
+    args = parser.parse_args()
+    action = args.action
+    if action in ("install", "validate"):
+        if not args.file:
+            parser.error("board.json")
+        data = read(args.file)
+        if action == "validate":
+            print(TEXT["check"])
+            return
+    else:
+        data = read(BOARD)
+    import ipaddress
+    bind = ipaddress.IPv4Address(args.bind)
+    if not bind.is_private or bind.is_unspecified:
+        raise ValueError("bind")
+    guard = open("/run/lock/plane-install", "w")
+    try:
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit(TEXT["busy"])
+    if action == "install":
+        eligible(args.version)
+        empty()
+        if ROOT.exists():
+            raise SystemExit(TEXT["exists"])
+        password = sys.stdin.readline().rstrip("\r\n") if args.password_stdin else getpass.getpass(TEXT["password"])
+        if not password:
+            raise ValueError("SMTP")
+        ROOT.mkdir(mode=0o700)
+        for folder in ("tls", "uploads"):
+            (ROOT / folder).mkdir()
+        if args.relay_ca:
+            shutil.copyfile(args.relay_ca, ROOT / "relay-ca.pem")
+        atomic(BOARD, json.dumps(data).encode())
+        atomic(VERSION, args.version.encode())
+        keys = {key: secrets.token_hex(32) for key in ["APP", "LIVE", "MQ", "STORE", "DB"]}
+        run("systemd-creds", "encrypt", "--with-key=host", "-", STORE, input=json.dumps(keys).encode())
+    version = VERSION.read_text().strip()
+    if version not in ("1.5.1", "1.5.3"):
+        raise ValueError("version")
+    eligible(version)
+    if action == "restore":
+        empty()
+        if not DUMP.is_file() or not (ROOT / "uploads").is_dir() or not CA.is_file():
+            raise FileNotFoundError("copy")
+    config(data, version)
+    if action == "board":
+        return seed(data)
+    if action == "backup":
+        return backup()
+    if action == "check":
+        return check(data)
+    if action == "upgrade":
+        eligible("1.5.3")
+        if version != "1.5.1":
+            raise ValueError("version")
+        check(data)
+        # Keep the original root, the uploads and the image cache in the external snapshot.
+        dc("stop", *reversed(APP))
+        backup()
+        config(data, "1.5.3")
+    phase("Docker")
+    dc("pull", "--policy", "missing", "--quiet")
+    db_ready()
+    if action == "restore":
+        phase("pg_restore")
+        with DUMP.open("rb") as source:
+            dc("exec", "-T", "plane-db", "pg_restore", "--single-transaction", "--exit-on-error",
+               "-U", "plane", "-d", "plane", stdin=source)
+    phase("migrate")
+    dc("run", "--rm", "-T", "--no-deps", "migrator")
+    socket_unit("mail", GATEWAY + ":587", data["mail"]["host"] + ":587")
+    dc("up", "-d", "api")
+    api = dc("ps", "-q", "api", stdout=subprocess.PIPE).stdout.decode().strip()
+    wait("docker", "exec", api, "python", "-c", "import socket; socket.create_connection(('127.0.0.1',8000),1)")
+    if action == "install":
+        seed(data, password, make_board=not args.defer_board)
+    dc("up", "-d", *APP)
+    check(data)
+    if action == "upgrade":
+        atomic(VERSION, b"1.5.3")
+    else:
+        HOOK.parent.mkdir(parents=True, exist_ok=True)
+        atomic(HOOK, f"#!/bin/sh\nexec {HERE}/plane backup\n".encode(), 0o700)
+        socket_unit("https", f"{bind}:443", FRONT + ":443")
+        socket_unit("http", f"{bind}:8080", FRONT + ":80")
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    try:
+        main()
+    except Exception as error:
+        sys.exit(TEXT["stop"].format(stage + " (" + type(error).__name__ + ")"))
