@@ -6,7 +6,7 @@ The owner accepted these six blocks on 30 December 2026. Inside them, whoever le
 
 ## The six blocks
 
-**Everything here works with invented data, and no company uses it.** As it is on 1 January 2027:
+**Everything here works with invented data, and no company uses it.** As it is on 2 January 2027:
 
 | | Block | What works | What is left | Waits for |
 |---|---|---|---|---|
@@ -25,9 +25,10 @@ The owner accepted these six blocks on 30 December 2026. Inside them, whoever le
 
 | What | Ends when | Limit |
 |---|---|---|
-| **The owner's walk** | They have gone through the invented agency, which since 1 January at 14:02 has all that was joined before noon, and said what they would change. It goes in the same day | Theirs |
-| **The next update of the invented agency** | What the owner corrects is in it, with the small things that came out since 14:02: a jump of Clientes on a phone, and the page where an account is opened, in dark | The day that they correct |
-| **`main` moves again** | The version of 14:02 passes the whole suite. One review is missing, of who may see what, in five changes of the night | The day after the owner says who may make it |
+| **The owner's walk** | They have gone through the invented agency, which since 2 January at 09:07 has all that was joined until then, and said what they would change. It goes in the same day | Theirs |
+| **The next update of the invented agency** | What the owner corrects is in it, with a box for whoever invites somebody: the agent of the new person may prepare things from the first day, or only read | The day that they correct, or 3 January at 10:00 |
+| **`main` moves again** | The version of 2 January at 09:07 passes the whole suite. One review is missing, of who may see what, in five changes of 31 December and in the way in | The day after the owner says who may make it |
+| **A trial, apart from the product: a colleague opens the page of an agent, and nobody has to read its code first** | It is known in Chrome, Safari and Firefox, with the pages that agents have already made, and with what it costs. Today [a name can still leave](contracts/oiksys-caja-v1.md#known-limit) in some browsers | 2 January, 13:00 |
 
 Each piece has files of its own, and the limit is the machine. All of it is tried in one place, the invented agency.
 
