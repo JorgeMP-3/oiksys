@@ -40,7 +40,7 @@ export default {
     },
   },
   // The search of the portal by the agent of a person (agent-search.mjs): its line in «Permitir», and its name among the programs.
-  agentSearch: { purpose: "Buscar en OikSys lo mismo que encuentro yo", program: "Búsqueda", known: "Lo que sabemos" },
+  agentSearch: { administrators: "Quién administra", purpose: "Buscar en OikSys lo mismo que encuentro yo", program: "Búsqueda", known: "Lo que sabemos" },
   privatePages: { program: "Borradores", purpose: "Ver qué páginas tengo y crear, leer y cambiar mis borradores con datos inventados",
     printHelp: "Para imprimir la hoja entera, pulsa «Imprimir» en la página o usa Ctrl+P o ⌘P.",
     stopped: "Esta página ha pedido demasiados archivos.",

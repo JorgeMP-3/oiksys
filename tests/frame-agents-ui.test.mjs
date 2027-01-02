@@ -61,6 +61,25 @@ for (const { name, launch, context } of browsers()) {
       });
     });
 
+    open("a team member sees who can let their agent prepare and the summary updates on return", async ({ page, origin, go, look, part, back }) => {
+      await page.goto(origin + "/__entrar?quien=empleado");
+      const mine = await wire.connect(db, ANA, { program: "Codex" });
+      mine.areas.mcp = mine.areas.context = "write";
+      await go();
+      const header = part.locator(".ok-lets header");
+      await header.getByText(/solo puede leer.*Lucía Roble.*Proponerle cambios/).waitFor({ timeout: 5000 });
+      assert.doesNotMatch(await header.innerText(), /preparar preguntas/);
+      if (context.viewport.width <= 820) await header.evaluate(el => el.scrollIntoView({ block: "center" }));
+      await look("read-only");
+      await page.route("**/api/bff/v1/profile-permissions", async route => {
+        const response = await route.fetch(), json = await response.json();
+        json.apps.find(app => app.id === "mcp").actions.editar.all = true;
+        await route.fulfill({ response, json });
+      });
+      await back();
+      await header.getByText(/ver y preparar preguntas/).waitFor({ timeout: 5000 });
+    });
+
     open("a proposed answer shows the initials of the person who asked when no picture is available", async ({ page, go, part }) => {
       await wire.connect(db, OWNER);
       const request = { id: "one", question: "¿Cuándo abren?", client: { id: "one", name: "Calamiga" },

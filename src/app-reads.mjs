@@ -100,16 +100,36 @@ export class AppReads {
   // A wildcard or a stale grant can have no active client behind it. Neither discloses a switch
   // or which permissions would be needed. Keep the scope check here, never in the agent.
   async #visiblePrograms(tx, person, ids) {
-    const visible = new Set(), apps = [];
+    const visible = new Map(), apps = [];
     for (const id of ids) {
-      if (OURS.has(id) || INSTALLED.get(id)?.perClient === false) visible.add(id);
+      if (OURS.has(id) || INSTALLED.get(id)?.perClient === false) visible.set(id, null);
       else apps.push(id);
     }
     if (!apps.length) return visible;
     const [clients, ...scopes] = await this.context.permissions.reaches(person,
       [["clientes", "leer"], ...apps.map(id => [id, "leer"])], tx);
-    apps.forEach((id, i) => { if (!clients.isDisjointFrom(scopes[i])) visible.add(id); });
+    apps.forEach((id, i) => {
+      const shared = clients.intersection(scopes[i]);
+      if (shared.size) visible.set(id, shared);
+    });
     return visible;
+  }
+
+  // For a client-scoped change, the permission must reach an active client this person can read.
+  // A missing application permission already has its own public label. Ask for both together.
+  async #blockedChanges(tx, person, permissions, visible, known, missing) {
+    const blocked = new Set(missing), scoped = [];
+    for (const op of known) {
+      if (blocked.has(op)) continue;
+      const grant = permissions[op.dueno][op.permission];
+      if (grant === "*") blocked.add(op);
+      else if (visible.get(op.dueno) && Array.isArray(grant) && grant.length) scoped.push(op);
+    }
+    if (scoped.length) {
+      const scopes = await this.context.permissions.reaches(person, scoped.map(op => [op.dueno, op.permission]), tx);
+      scoped.forEach((op, i) => { if (!visible.get(op.dueno).isDisjointFrom(scopes[i])) blocked.add(op); });
+    }
+    return known.filter(op => blocked.has(op)).map(op => ({ app: op.listed.app, purpose: op.purpose }));
   }
 
   // The portal is updated before its applications. While the installed declarations
@@ -319,11 +339,19 @@ export class AppReads {
         if (waiting.length) result.not_allowed = waiting.map(op => ({ app: programLabel(op.dueno), purpose: op.purpose, ...(OURS.has(op.dueno) ? {} : { id: op.id, kind: op.tipo === "accion" ? "change" : "read" }) }));
         // A missing personal permission is different from consent withheld on this connection.
         // Only give labels for a program the agent can already use. No targets or callable inputs.
-        const missing = changes.filter(op => enabled.has(op.dueno) && visible.has(op.dueno)
-          && !who.permisos[op.dueno][op.permission] && ACTION_LABELS[op.dueno]?.[op.permission]);
+        const known = changes.filter(op => enabled.has(op.dueno) && visible.has(op.dueno));
+        const missing = known.filter(op => !who.permisos[op.dueno][op.permission] && ACTION_LABELS[op.dueno]?.[op.permission]);
         if (missing.length) result.missing_permissions = missing.map(op => ({
           app: op.listed.app, purpose: op.purpose, permission: ACTION_LABELS[op.dueno][op.permission]
         }));
+        // A connection limited to reading by its person would still be unable to prepare after an administrator's grant.
+        if (known.length && one.areas.mcp === "write" && who.permisos.mcp?.editar !== "*") {
+          const blocked = await this.#blockedChanges(tx, given.person_id, who.permisos, visible, known, missing);
+          if (blocked.length) result.agent_read_only = {
+            changes: blocked,
+            search: Boolean(this.search && enabled.has(this.search.op.dueno) && granted(this.search.op))
+          };
+        }
         return result;
       });
       this.check({ given });

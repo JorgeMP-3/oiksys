@@ -132,6 +132,9 @@ export default catalogue({
       // With no application among what the person allowed, and each application by its name otherwise.
       alone: { read: "Solo ver, y nunca más que tú. No puede cambiar ni borrar nada.", write: "Ver y cambiar, y nunca más que tú. No puede borrar nada.", delete: "Ver, cambiar y borrar, y nunca más que tú." }, known: "Lo que sabemos de tus clientes", rest: "Para lo demás necesita tu permiso.", levels: { read: "ver", write: "ver y cambiar", delete: "ver, cambiar y borrar" },
       // Of what is known, an agent changes nothing: it asks and drafts, and a person approves.
+      readOnly: "Tu agente solo puede leer hasta que {who} active «Proponerle cambios» en tu ficha de Personas.",
+      readOnlyOwner: "Tu agente solo puede leer hasta que actives «Proponerte cambios» en tu ficha de Personas.",
+      unknownAccess: "No se ha podido comprobar si tu agente puede preparar cambios.",
       asks: "ver y preparar preguntas y respuestas", neverApproves: "No puede enviar, aprobar, cambiar ni borrar nada.", asYou: "Nunca más que tú.", onlyReads: "No puede cambiar ni borrar nada.", nothing: "Ahora no puede nada: tu cuenta no tiene permiso para usar agentes.", notAllowed: "No puede nada: al conectarlo no le diste ningún permiso.",
       end: "Desconectar", endOf: (program, since) => `Desconectar ${program}, conectado ${since}`, ask: (program) => `¿Desconectar ${program}?`, askText: "Dejará de entrar y no se puede deshacer. Para volver a usarlo tendrás que conectarlo otra vez.",
       still: (program) => `${program} sigue conectado: no se ha podido desconectar.`, unknown: (program) => `No sabemos si ${program} se ha desconectado, porque los agentes no responden. Vuelve a mirarlo antes de darlo por hecho.`, did: { allowRead: "Permiso concedido", allowAll: "Permisos concedidos", stopRead: "Permiso quitado", end: "Agente desconectado", arrived: "Agente conectado" },

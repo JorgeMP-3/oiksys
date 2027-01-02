@@ -41,7 +41,7 @@ export function mountProfile(place, { profile, about, data, people, who, contact
   const retry = (click) => html`<button type="button" @click=${click}>${W.retry}</button>`;
   const user = () => profile.state().session?.user ?? null, roleName = (id) => about.roles.find((one) => one.id === id)?.label ?? labelOf(ROLE_OPTIONS, id);
 
-  const looks = looksOf(draw), record = recordView({ redraw: draw, ...looks, details: profileCard(profile, looks.client), collapse: profile.closeCard }), grants = grantView(profile, draw);
+  const looks = looksOf(draw), record = recordView({ redraw: draw, ...looks, details: profileCard(profile, looks.client), collapse: profile.closeCard }), grants = grantView(profile, draw, () => owner ? d.readOnlyOwner : asked(d.readOnly));
   const notices = noticePreference(draw), connect = connections({ profile, about, draw });
   const jump = key => event => { if (plain(event)) { event.preventDefault(); go(key); } };
   const link = (key, text) => html`<a data-part=${key} href=${at(key)} @click=${jump(key)}>${text}</a>`;

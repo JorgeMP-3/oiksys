@@ -19208,6 +19208,16 @@
           "200": { "description": "Permitted operations and explanations for programs already available to this connection", "content": { "application/json": { "schema": {
             "type": "object", "required": ["operations"], "properties": {
               "disabled": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+              "agent_read_only": {
+                "type": "object", "additionalProperties": false, "required": ["changes", "search"],
+                "properties": {
+                  "search": { "type": "boolean" },
+                  "changes": { "type": "array", "minItems": 1, "items": {
+                    "type": "object", "additionalProperties": false, "required": ["app", "purpose"],
+                    "properties": { "app": { "type": "string" }, "purpose": { "type": "string" } }
+                  } }
+                }
+              },
               "missing_permissions": { "type": "array", "items": {
                 "type": "object", "additionalProperties": false, "required": ["app", "purpose", "permission"],
                 "properties": {
