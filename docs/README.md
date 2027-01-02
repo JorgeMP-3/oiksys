@@ -27,6 +27,7 @@ The rest, when you need it:
 | How step 3 of the Core would be built: the company writes a job once, for every agent | [One way of working](one-way-of-working.md), a plan |
 | How a tool that somebody makes with their agent goes to the company's GitHub, and from there to the portal | [Tools from GitHub](tools-from-github.md), a plan |
 | What a two-week trial with three people needs, and what it costs | [Will three people come back?](going-live.md), a proposal |
+| What is kept, for how long and who receives it, for whoever advises on data protection | [What does OikSys keep?](data-protection.md) |
 | What is known to be missing in each subject | [Open points](open-points.md) |
 | How a screen of OikSys is designed | [The design guide](../.agents/skills/oiksys-design/SKILL.md), which agents read before they draw one |
 | How good work applications are made, and what serves OikSys | [Interface research](interface-research.md), before the design |
