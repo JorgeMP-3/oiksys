@@ -1,11 +1,68 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { connector } from "../test-support/connected-agents.mjs";
 import { fileURLToPath } from "node:url";
 
 process.env.OIKSYS_INSTALLATION_DIR = fileURLToPath(new URL("../deploy/workshop/", import.meta.url));
 const { company } = await import("../test-support/context-company.mjs");
 const { MATRIX } = await import("../src/installation-roles.mjs");
+
+test("only the invited person can prepare, until the administrator withdraws the exception", async t => {
+  const [owner, admin, member] = [randomUUID(), randomUUID(), randomUUID()], sent = [];
+  const f = await company(t, { names: { [owner]: "Marta", [admin]: "Luz", [member]: "Leo" }, wire: connector(),
+    roles: { [admin]: "admin", [member]: "carpentry" },
+    accountsGateway: { async send(order, body) { sent.push(body.correo); return { subject: randomUUID() }; } } });
+  const office = await f.client("La oficina"), hotel = await f.client("Hotel");
+  await f.give(owner, [office, hotel], "clientes.leer", "context.leer", "context.editar", "context.confirmar");
+  await f.give(admin, office, "clientes.leer", "context.leer", "context.editar", "context.confirmar");
+  const permissions = async () => (await f.as(owner, "GET", "/api/admin/permisos")).body;
+  const grant = async change => assert.equal((await f.as(owner, "PUT", "/api/admin/permisos", { version: (await permissions()).version,
+    changes: [{ app: "mcp", action: "editar", ...change }] })).status, 200);
+  const choice = async () => ({ prepare: true, version: (await permissions()).version });
+  const invite = (name, agent, role = "carpentry", who = owner, extra = {}) => f.as(who, "POST", "/api/admin/invitations",
+    { nombre: name, correo: name + "@example.test", role, agent, ...extra });
+  const ask = (id, client = office) => f.agent(id, client, { path: "/internal/requests/v1/ask", area: "admin",
+    question: "¿Cómo se piden vacaciones?", about: null, another: false });
+  const initial = await choice();
+  for (const bad of [null, {}, false, { ...initial, prepare: "true" }, { ...initial, action: "borrar" }])
+    assert.equal((await invite("ana", bad)).status, 400);
+  assert.equal((await invite("ana", initial, "client")).status, 400);
+  assert.equal((await invite("ana", initial, "admin", admin)).status, 403);
+  assert.equal((await invite("ana", initial, "carpentry", member)).status, 403);
+  const role = { kind: "rol", role: "carpentry" };
+  await grant({ ...role, action: "leer", clients: [] });
+  assert.equal((await invite("ana", initial)).status, 409);
+  assert.equal((await invite("ana", await choice())).status, 409);
+  await grant({ ...role, action: "leer", clients: "*" });
+  const only = (await invite("noa", await choice(), "carpentry", admin)).body.user_id;
+  assert.deepEqual((await permissions()).exceptions[only], { mcp: { editar: "*" } });
+  assert.equal((await ask(only, hotel)).status, 404);
+  assert.deepEqual(await f.db.query("SELECT actor_id FROM permisos_audit WHERE target_id=$1", [only]), [{ actor_id: admin }]);
+  const agent = await choice(), both = { office: { id: office, read: true, version: agent.version,
+    revision: (await f.as(owner, "GET", "/api/admin/client-registry")).body.revision } };
+  const together = () => invite("ana", agent, "carpentry", owner, both);
+  await f.db.run("ALTER TABLE invitations ADD CONSTRAINT stop_here CHECK (name <> 'ana')");
+  assert.ok((await together()).status >= 500);
+  assert.deepEqual([sent, await choice(), await f.db.query("SELECT name FROM identities WHERE name='ana'")], [["noa@example.test"], agent, []]);
+  await f.db.run("ALTER TABLE invitations DROP CONSTRAINT stop_here");
+  const result = await together(), id = result.body.user_id;
+  assert.equal(result.status, 202);
+  assert.equal((await together()).status, 409);
+  assert.deepEqual(sent, ["noa@example.test", "ana@example.test"]);
+  assert.deepEqual((await permissions()).exceptions[id], { clientes: { leer: [office] }, context: { leer: [office] }, mcp: { editar: "*" } });
+  assert.equal((await ask(id)).body.request.state, "prepared");
+  assert.equal((await ask(id, hotel)).status, 404);
+  const other = (await invite("isa")).body.user_id;
+  assert.equal((await permissions()).exceptions[other], undefined);
+  assert.equal((await ask(other)).body.error.code, "agent_only_reads");
+  await grant({ kind: "persona", user_id: id, clients: null });
+  assert.equal((await ask(id)).body.error.code, "agent_only_reads");
+  await grant({ ...role, clients: "*" });
+  const inherited = (await invite("vera", await choice())).body.user_id;
+  assert.ok(inherited);
+  assert.equal((await permissions()).exceptions[inherited], undefined);
+});
 
 test("the office goes with an explicit invitation choice, in the same transaction, for team members only", async t => {
   const [owner, admin] = [randomUUID(), randomUUID()], sent = [];
@@ -24,6 +81,8 @@ test("the office goes with an explicit invitation choice, in the same transactio
     assert.equal((await f.as(owner, "PUT", "/api/admin/permisos", { changes, version: await version() })).status, 200);
   };
   const initial = await choose(true);
+  assert.equal((await f.as(owner, "POST", "/api/admin/invitations", { nombre: "Ana", correo: "ana@example.test", role: "carpentry",
+    agent: { prepare: true, version: initial.version } })).status, 400, "no personal agents in this company");
   assert.equal((await invite("ana", initial, "client")).status, 400);
   assert.equal((await invite("ana", { ...initial, read: "false" })).status, 400);
   assert.equal((await invite("ana", { ...initial, id: shop })).status, 409);

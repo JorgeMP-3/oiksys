@@ -147,7 +147,9 @@ def test_what_stops_a_question_is_said_and_nothing_else_is_sent(use, desk):
     desk.says['areas'] = ok(areas=[])
     assert asks(use)['result'] == use('ask_area', client=BAKERY, question=QUESTION)['result'] == 'nobody_can_answer'
     desk.says['ask'] = no(403, 'agent_only_reads')
-    assert '«Dar un permiso», «Agentes», «Editar»' in asks(use)['message'] and asks(use)['result'] == 'not_allowed'
+    refusal = asks(use)
+    assert refusal['result'] == 'not_allowed'
+    assert all(word in refusal['message'] for word in ('whoever administers', '«Personas»', '«Su agente»', '«Cambiar»', '«Proponerle cambios»'))
     desk.says['ask'] = no(404, 'not_found')
     assert asks(use, about=SECOND)['result'] == 'no_such_text'
     desk.says['areas'] = no(404, 'not_found')

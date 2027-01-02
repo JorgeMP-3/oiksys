@@ -12,7 +12,7 @@ from plane_mcp.installation import PORTAL_ORIGIN
 from plane_mcp.mcp_server import WRITE
 from plane_mcp.oiksys_context import NotTheirs, Over, Unreadable, card, text
 from plane_mcp.oiksys_requests import Refused
-from plane_mcp.tools.client_context import ASKS, NOBODY, OVER, PROFILE, connection_of, named
+from plane_mcp.tools.client_context import ASKS, ASK_ADMIN, NOBODY, OVER, PROFILE, connection_of, named
 from plane_mcp.tools.requests import Id
 
 # What is worth knowing of any client (public/_frame/v1/es-known-topics.js), as the agent looks for it.
@@ -43,8 +43,7 @@ ALL_KNOWN = 'Nothing was proposed, because all of it is written already about th
 STATES = {'proposed': 'waits for the person', 'waiting': 'waited already with the same words', 'known': 'is written already'}
 CONNECT_AGAIN = (f'The person has not allowed this agent to prepare what is written about a client. Tell them how to allow it: connect this agent again from «Tu agente», in {PROFILE}. '
                  'The page that opens says what it will be able to do. Nothing was read or proposed.')
-ONLY_READS = ('Nothing was proposed. The account of this person lets their agent read, and not write. Whoever administers can allow it in the portal, in Administración, in the page of the person or of their role: '
-              '«Dar un permiso», «Agentes», «Editar». Tell the person so.')
+ONLY_READS = 'Nothing was proposed. ' + ASK_ADMIN
 NOT_THEIRS = ('Nothing was proposed. This person reads what is known of this client and may not write about it, so they could not keep it. Whoever administers can allow it in the portal, in Administración, in the '
               'page of the person or of their role: «Dar un permiso», «Lo que sabemos», «Escribir». Tell the person so.')
 NO_TEXT = 'Nothing was proposed. In fact {place}, `replaces` is not a text of this client now. Call again with only `client` to see the ones there are.'

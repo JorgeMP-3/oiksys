@@ -11,12 +11,11 @@ from plane_mcp.installation import PORTAL_ORIGIN
 from plane_mcp.mcp_server import READ, WRITE
 from plane_mcp.oiksys_context import NotTheirs, Over, Unreadable, text
 from plane_mcp.oiksys_requests import Refused
-from plane_mcp.tools.client_context import ASKS, NOBODY, OVER, PROFILE, SHOWN, connection_of, named, named_in, office_of
+from plane_mcp.tools.client_context import ASKS, ASK_ADMIN, NOBODY, OVER, PROFILE, SHOWN, connection_of, named, named_in, office_of
 
 CONNECT_AGAIN = (f'The person has not allowed this agent to prepare questions and messages for other areas, to read theirs or to draft answers. Tell them how to allow it: connect '
                  f'this agent again from «Tu agente», in {PROFILE}. The page that opens says what it will be able to do. Nothing was read or written.')
-ONLY_READS = ('Nothing was written. The account of this person lets their agent read, and not write questions, messages or drafts. Whoever administers can allow it in the portal, in '
-              'Administración, in the page of the person or of their role: «Dar un permiso», «Agentes», «Editar». Tell the person so.')
+ONLY_READS = 'Nothing was written. ' + ASK_ADMIN
 UNREADABLE = ('OikSys could not be read now. This does not mean that there are no requests. Tell the person that you could not check it, and that '
               'they can ask again in a moment.')
 UNKNOWN = ('OikSys did not answer, and nobody knows whether {what} was kept. Tell the person exactly that. To know it, look at my_requests, or call again '

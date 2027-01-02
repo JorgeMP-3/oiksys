@@ -8966,6 +8966,25 @@
                   "role": {
                     "type": "string",
                     "description": "Team role from the installation. Without Plane, client creates a guest directly with no team role."
+                  },
+                  "agent": {
+                    "description": "For a new team member whose role allows agent reading. Allow their agent to prepare changes with their consent. Omit to follow the role.",
+                    "type": "object",
+                    "properties": {
+                      "prepare": {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      "version": {
+                        "type": "integer",
+                        "description": "Current permissions version, also used by the office choice."
+                      }
+                    },
+                    "required": [
+                      "prepare",
+                      "version"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [

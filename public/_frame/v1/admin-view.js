@@ -8,7 +8,7 @@ import T from "./es-work.js";
 import A from "./es-admin.js";
 import { departurePanel } from "./admin-departures.js";
 import { drafts, leaving, read, send } from "./work-frame.js";
-import { LEVELS, LIST, admits, agentIn, clientNamed, followsRoleList, homeOf, invitationOffice, levelOf, limitOf, officeChanges, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
+import { LEVELS, LIST, admits, agentIn, clientNamed, followsRoleList, homeOf, invitationAgent, invitationOffice, levelOf, limitOf, officeChanges, ownsList, permitChange, reasons, roleScopes, seen, thingOf, union, valueOf } from "./admin-model.js";
 import { wayOut } from "./work-actions.js";
 import { ask, askEnd, button, detailPanel, doneLine, empty, focusRow, programIcon, loading, onNarrow, plain, problemLine, walk } from "./work-controls.js";
 import { moreOf, problemWords } from "./admin-more.js";
@@ -196,6 +196,16 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
           ${form.scope === "some" ? html`<div class="adm-clients">${picks(html`<span class="ok-sr">${p.scopes.some}</span>`, [...clients.map((one) => [one.id, one.name, had.includes(one.id) ? p.had : "", had.includes(one.id)]), ...missing.map((id) => [id, clientName(id)])], ids, (id, on) => admin.change({ clients: toggle(form.clients, id, on) }), "checkbox")}${clients.length ? nothing : quiet(p.noClients)}</div>` : nothing}`}${limits(form, thing)}` : full ? html`<p class="ok-fill-note">${p.already("")}</p>` : nothing}
         ${whose ? html`<p class="ok-fill-note">${now.role.length ? p.roleGives(whose, scope(thing, now.role)) : p.roleNot(whose)}</p>` : target.kind === "role" ? html`<p class="ok-fill-note">${p.affects(target.people.filter((one) => form.actions.some((action) => valueOf(all, one, thing, action).own === undefined)).map(name))}</p>` : nothing}`}`;
   }
+  function agentChoice(form) {
+    const agent = invitationAgent(state(), { ...form, me: admin.me });
+    if (!agent) return nothing;
+    if (agent.closed) return html`<p class="ok-fill-note">${f.invite.closed}</p>`;
+    const wide = state().permits.apps.some(app => ["plane", "anuncios", "crm", "tableros"].includes(app.id));
+    const more = wide && (agent.inherited || agent.choice) ? html`<small>${P.opens.alsoChanges}</small>` : nothing;
+    if (agent.inherited) return html`<p class="ok-fill-note">${f.invite.inherited} ${more}</p>`;
+    return html`<label class="ok-pick"><input type="checkbox" .checked=${Boolean(agent.choice)} ?disabled=${form.saving} @change=${event => admin.change({ prepare: event.target.checked })}>
+      <span>${f.invite.prepare}<small>${agent.choice ? f.invite.approve : f.invite.readOnly}</small>${more}</span></label>`;
+  }
   function officeChoice(form, office) {
     if (!office) return nothing;
     const all = state().permits.templates[form.role]?.[LIST]?.leer === "*";
@@ -205,8 +215,8 @@ export function mountAdmin(place, { admin, company, data, looksOf }) {
   const BODIES = {
     invite: (form) => {
       const office = invitationOffice(state(), { ...form, me: admin.me });
-      return html`${written(form, "name", f.invite.name)}${written(form, "email", f.invite.email, { type: "email", max: 254, mode: "email" })}
-      <label><span>${f.invite.role}</span><span class="ok-select"><select aria-invalid=${form.problem?.field === "role" ? "true" : nothing} @change=${(event) => admin.change({ role: event.target.value })}><option value="" disabled .selected=${!form.role}>${f.invite.pick}</option>${admin.givable().map((one) => html`<option value=${one.id} .selected=${one.id === form.role}>${one.label}</option>`)}${admin.local && state().roles.some((one) => one.id === "client") ? html`<option value="client" .selected=${form.role === "client"}>${f.invite.guest}</option>` : nothing}</select></span></label>${officeChoice(form, office)}${notGiven()}${form.role === "client" ? nothing : opens(form.role, office, true)}`;
+      return html`<div class="adm-invite">${written(form, "name", f.invite.name)}${written(form, "email", f.invite.email, { type: "email", max: 254, mode: "email" })}</div>
+      <label><span>${f.invite.role}</span><span class="ok-select"><select aria-invalid=${form.problem?.field === "role" ? "true" : nothing} @change=${(event) => admin.change({ role: event.target.value, prepare: false })}><option value="" disabled .selected=${!form.role}>${f.invite.pick}</option>${admin.givable().map((one) => html`<option value=${one.id} .selected=${one.id === form.role}>${one.label}</option>`)}${admin.local && state().roles.some((one) => one.id === "client") ? html`<option value="client" .selected=${form.role === "client"}>${f.invite.guest}</option>` : nothing}</select></span></label>${officeChoice(form, office)}${agentChoice(form)}${notGiven()}${form.role === "client" ? nothing : opens(form.role, office, true)}`;
     },
     role: (form) => html`${picks(A.facts.role, admin.givable().map((one) => [one.id, one.label, one.id === form.person.proposed && one.id !== form.person.role ? f.role.proposed : ""]), form.role, (id) => admin.change({ role: id }))}${notGiven()}${opens(form.role)}`,
     level: (form) => html`${picks(A.roles.levelLegend, LEVELS.map((id) => [id, A.levels[id]]), form.level, (id) => admin.change({ level: id }))}<p class="ok-fill-note">${p.affects(form.people.map(name))}</p>`,

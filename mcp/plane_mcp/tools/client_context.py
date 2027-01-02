@@ -127,6 +127,8 @@ def allowed(session, call, *areas):
     return True
 
 
+ASK_ADMIN = ('The agent of this person can only read. Tell the person to ask whoever administers OikSys '
+              'to open «Administración» → «Personas», choose their name, find «Su agente», press «Cambiar» and turn on «Proponerle cambios».')
 ASKS = (('context', 'write'), ('mcp', 'write'))
 
 

@@ -260,6 +260,16 @@ export const locked = (me, target, admins) => !me || (!me.owner && target.kind !
 /** The roles that this person may give. */
 export const givable = (roles, me, admins) => roles.filter((role) => role.id !== "client" && !locked(me, { kind: "role", id: role.id }, admins));
 
+/** An invitation never opens a connection that the role has closed. */
+export function invitationAgent({ agentsDoor, permits, roles, admins, has, stale }, { role, me, prepare }) {
+  if (!agentsDoor || stale || has.invites !== "ready" || !givable(roles, me, admins).some(one => one.id === role)) return null;
+  const agent = thingOf(permits, "mcp"), template = permits.templates[role]?.mcp;
+  if (!agent?.actions.includes("editar") || !template || ["leer", "editar"].some(action => permits.invalid.has([role, "mcp", action].join("|")))) return null;
+  if (template.leer !== "*") return { closed: true };
+  if (template.editar === "*") return { inherited: true };
+  return { choice: prepare === true ? { prepare: true, version: permits.version } : null };
+}
+
 /** Only offer the one active office the inviter can read, for a team role they may give. Use the same choice when sending. */
 export function invitationOffice({ clients, revision, permits, roles, admins, has, stale }, { role, me, withOffice = true }) {
   if (stale || has.invites !== "ready" || has.clients !== "ready" || !Number.isSafeInteger(revision) || !givable(roles, me, admins).some(one => one.id === role)) return null;

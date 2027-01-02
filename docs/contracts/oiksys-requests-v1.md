@@ -436,7 +436,7 @@ moment,** and has less:
 | Draft, or replace a draft | As above | The same, with `mcp · editar`, and only a draft of its own person. That of somebody else is replaced by hand |
 | Say «Visto», approve, throw a draft away, delete | As above | **Never.** There is no route and no tool for it |
 
-`mcp · editar` is «Agentes → Editar» in Administración. Everybody of the team starts with `mcp · leer` alone, and
+`mcp · editar` is «Su agente» → «Cambiar» → «Proponerle cambios» in Administración → Personas. It can also be given [when inviting](oiksys-invitaciones-v1.md). Everybody of the team starts with `mcp · leer` alone, and
 [an agent without the other only reads](oiksys-permisos-v1.md#a-permission). So whoever administers has to give it before an agent prepares a question or drafts.
 
 ### The consent
